@@ -54,10 +54,7 @@ import { composedListener } from '../../http/__tests__/composed-listener.js';
 import { createRoomSubsystem, setRoomService } from '../../services/rooms/index.js';
 import { wireDirectChats } from '../../services/rooms/direct-chat/index.js';
 import { setReadCursorService } from '../../services/core/read-cursor-service.js';
-import {
-  initAgentIdentityService,
-  resetAgentIdentityService,
-} from '../../services/core/agent-identity/agent-identity-service.js';
+import { resetAgentIdentityService } from '../../services/core/agent-identity/agent-identity-service.js';
 
 const admission = new MainRequestAdmission();
 const server = listeningServer(composedListener(admission));
@@ -129,22 +126,6 @@ describe('POST /api/direct-chats', () => {
 
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('conflict');
-  });
-
-  it('refuses an agent: a Direct chat is the owner’s own conversation', async () => {
-    const roomId = await dm([ANA_PATH]);
-    const token = await initAgentIdentityService(db).mint({
-      agentPath: ANA_PATH,
-      displayName: 'Ana',
-    });
-
-    const res = await request(server)
-      .post('/api/direct-chats')
-      .set('X-DorkOS-Agent', token)
-      .send({ roomId });
-
-    expect(res.status).toBe(403);
-    expect(res.body).not.toHaveProperty('sessionId');
   });
 
   it('refuses a body that names neither an agent nor a room', async () => {

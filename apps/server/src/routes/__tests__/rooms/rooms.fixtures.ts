@@ -12,7 +12,7 @@ import { listeningServer } from '@dorkos/test-utils/listening-server';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { agents, type Db } from '@dorkos/db';
 import { MainRequestAdmission } from '../../../services/core/lifecycle/main-request-admission.js';
-import { composedListener } from '../../../http/__tests__/composed-listener.js';
+import { composedListener, withReadState } from '../../../http/__tests__/composed-listener.js';
 import { createRoomSubsystem, setRoomService } from '../../../services/rooms/index.js';
 import { setReadCursorService } from '../../../services/core/read-cursor-service.js';
 import {
@@ -26,7 +26,9 @@ import '../../../__tests__/wire-member-directory.js';
 
 // The server's real routing: `/api/read-cursors` and the rooms routes answer
 // from the one app.
-export const testServer = listeningServer(composedListener(new MainRequestAdmission()));
+export const testServer = listeningServer(
+  composedListener(new MainRequestAdmission(), withReadState())
+);
 
 export const ANA_PATH = '/agents/ana';
 export const BO_PATH = '/agents/bo';

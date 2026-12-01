@@ -20,8 +20,10 @@ const AVATAR_FIELD = 'avatar';
 export function createProfileMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   return {
-    updateProfile(displayName: string): Promise<ProfileUpdateResponse> {
-      return api.call('profile.update', { body: { displayName } });
+    // A capability on the mount (DOR-4978) with no permission area, so it never waits on an
+    // approval: the answer is the saved name.
+    async updateProfile(displayName: string): Promise<ProfileUpdateResponse> {
+      return (await api.call('profile.update', { body: { displayName } })) as ProfileUpdateResponse;
     },
 
     // Stays hand-written: uploads a multipart body (DOR-5473).
@@ -39,15 +41,15 @@ export function createProfileMethods(baseUrl: string) {
 
     /** The route answers 204, so there is no body to read back. */
     async deleteProfileAvatar(): Promise<void> {
-      await api.call('profile.deleteAvatar', {});
+      await api.call('profile.remove_photo', {});
     },
 
     /** Both directions answer 204; the roster is what the caller re-reads. */
     async setIdentityLinkedToMe(memberId: string, linked: boolean): Promise<void> {
       const path = { authorId: memberId };
       await (linked
-        ? api.call('profile.createIdentities', { path })
-        : api.call('profile.deleteIdentities', { path }));
+        ? api.call('profile.link_identity', { path })
+        : api.call('profile.unlink_identity', { path }));
     },
   };
 }

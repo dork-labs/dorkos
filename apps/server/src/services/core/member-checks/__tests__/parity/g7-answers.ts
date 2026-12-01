@@ -33,7 +33,8 @@ const OPERATOR: Refusal = {
   refuse: 'OPERATOR_ONLY',
   words: 'Only the person who owns DorkOS has Direct chats.',
 };
-const UNVERIFIED: Refusal = {
+/** An agent token this machine could not verify, refused at both doors (G8a's rows too). */
+export const UNVERIFIED: Refusal = {
   refuse: 'AGENT_IDENTITY_UNVERIFIED',
   words:
     'That agent identity could not be verified. Its token may have been revoked, or it may have expired.',

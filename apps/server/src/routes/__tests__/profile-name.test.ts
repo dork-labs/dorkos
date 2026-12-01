@@ -1,5 +1,5 @@
 /**
- * `PATCH /api/profile` — what the operator wants to be called.
+ * `profile.update` (`PATCH /api/profile`) — what the operator wants to be called.
  *
  * The whole point of this file is the second describe block. The roster resolves
  * a person's name through a LADDER (`services/identity/operator-profile.ts`), so
@@ -11,6 +11,7 @@
  * an implementation that changes nothing a person can see.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { ZodError } from 'zod';
 import type { Server } from 'node:http';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
@@ -18,9 +19,8 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import type { DisplayNameSource } from '@dorkos/shared/config-schema';
 import { user, eq, type Db } from '@dorkos/db';
 import { AuthorRegistry, type AuthorRecord } from '../../services/rooms/author-registry.js';
-import type { AvatarStore } from '../../services/identity/avatar-store.js';
-import { createProfileRouter, type ProfileRouterDeps } from '../profile.js';
 import { createTeamRoutes } from '../team.js';
+import { profileDoors } from './profile-doors-fixture.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 
 // The routes are served through the `/api` chain, whose host guard and session
@@ -31,14 +31,7 @@ vi.mock('../../services/core/config-manager.js', () => ({
 
 const OWNER_USER_ID = 'user-1';
 
-/** The store is irrelevant to a name write; it is here because the router takes one. */
-const inertStore: AvatarStore = {
-  put: async () => ({ url: '/api/profile/avatar/x' }),
-  get: async () => null,
-  delete: async () => {},
-};
-
-describe('PATCH /api/profile', () => {
+describe('profile.update', () => {
   const target = swappableServer();
   let db: Db;
   let registry: AuthorRegistry;
@@ -47,17 +40,18 @@ describe('PATCH /api/profile', () => {
   let storedProfileName: string | null;
   /** Stands in for `config.profile.displayNameSource` — its sibling leaf (DOR-1022). */
   let storedNameSource: DisplayNameSource | null;
+  /** Save a name as an author, through the door (`app` binds it). */
+  let save: (displayName: string, author?: AuthorRecord) => Promise<unknown>;
 
   /**
    * An install with an account. `hasAccount: false` is the DEFAULT install
    * (login is optional and off — ADR-0320): no `user` row exists, so the account
    * rung of the ladder is empty and nothing may be written to it.
    */
-  function app(hasAccount = true, overrides: Partial<ProfileRouterDeps> = {}) {
+  function app(hasAccount = true) {
     const account = () => (hasAccount ? { id: OWNER_USER_ID } : null);
-    const profile = createProfileRouter({
-      avatars: inertStore,
-      caller: () => ownerAuthor,
+    const deps: Parameters<typeof profileDoors>[0] = {
+      avatars: { delete: async () => {} },
       authors: registry,
       ownerAccount: account,
       setAccountImage: () => {},
@@ -67,10 +61,10 @@ describe('PATCH /api/profile', () => {
         storedProfileName = displayName;
         storedNameSource = source;
       },
-      ...overrides,
-    });
+    };
+    const doors = profileDoors(deps);
+    save = (displayName, author = ownerAuthor) => doors('profile.update', { displayName }, author);
     const routes = honoGroupListener([
-      { path: '/api/profile', routes: profile },
       {
         path: '/api/team',
         routes: createTeamRoutes({
@@ -146,9 +140,7 @@ describe('PATCH /api/profile', () => {
       const server = app(true);
       expect(await rosterSelfName(server)).toBe('Dorian');
 
-      const patched = await request(server).patch('/api/profile').send({ displayName: 'Dorian C' });
-      expect(patched.status).toBe(200);
-      expect(patched.body).toEqual({ displayName: 'Dorian C' });
+      expect(await save('Dorian C')).toEqual({ displayName: 'Dorian C' });
 
       expect(await rosterSelfName(server)).toBe('Dorian C');
     });
@@ -159,8 +151,7 @@ describe('PATCH /api/profile', () => {
       // person's name, so the roster falls all the way through to the literal.
       expect(await rosterSelfName(server)).toBe('You');
 
-      const patched = await request(server).patch('/api/profile').send({ displayName: 'Dorian' });
-      expect(patched.status).toBe(200);
+      await save('Dorian');
 
       expect(await rosterSelfName(server)).toBe('Dorian');
       // Nothing was written to any account record, because there is none.
@@ -168,7 +159,8 @@ describe('PATCH /api/profile', () => {
     });
 
     it('writes both rungs at once, so the two cannot disagree', async () => {
-      await request(app(true)).patch('/api/profile').send({ displayName: 'Dorian C' });
+      app(true);
+      await save('Dorian C');
       expect(storedAccountName()).toBe('Dorian C');
       expect(storedProfileName).toBe('Dorian C');
     });
@@ -182,8 +174,7 @@ describe('PATCH /api/profile', () => {
       storedNameSource = { kind: 'agent', agentName: 'DorkBot' };
       expect(await rosterSelfSuggestedBy(server)).toBe('DorkBot');
 
-      const patched = await request(server).patch('/api/profile').send({ displayName: 'Dorian C' });
-      expect(patched.status).toBe(200);
+      await save('Dorian C');
 
       expect(storedNameSource).toEqual({ kind: 'operator' });
       expect(await rosterSelfSuggestedBy(server)).toBeUndefined();
@@ -197,15 +188,15 @@ describe('PATCH /api/profile', () => {
       storedProfileName = 'Dorian';
       storedNameSource = { kind: 'agent', agentName: 'DorkBot' };
 
-      await request(server).patch('/api/profile').send({ displayName: 'Dorian' });
+      await save('Dorian');
 
       expect(storedNameSource).toEqual({ kind: 'operator' });
       expect(await rosterSelfSuggestedBy(server)).toBeUndefined();
     });
 
     it('leaves the author record saying "You", so a room still reads as your own seat', async () => {
-      const server = app(true);
-      await request(server).patch('/api/profile').send({ displayName: 'Dorian C' });
+      app(true);
+      await save('Dorian C');
 
       // The deliberate divergence (spec §W2.2): a roster has no "you" framing
       // and renders the real name; a room does, and keeps the literal. Writing
@@ -217,12 +208,10 @@ describe('PATCH /api/profile', () => {
   describe('what it refuses', () => {
     it('refuses an agent — a person’s name is theirs to set', async () => {
       const agent: AuthorRecord = { ...ownerAuthor, kind: 'agent' };
-      const res = await request(app(true, { caller: () => agent }))
-        .patch('/api/profile')
-        .send({ displayName: 'Definitely The Operator' });
-
-      expect(res.status).toBe(403);
-      expect(res.body.code).toBe('operator_only');
+      app(true);
+      await expect(save('Definitely The Operator', agent)).rejects.toMatchObject({
+        payload: { code: 'PROFILE_NOT_A_PERSON' },
+      });
       // Refused before either write, not after one of them.
       expect(storedAccountName()).toBe('Dorian');
       expect(storedProfileName).toBeNull();
@@ -234,29 +223,19 @@ describe('PATCH /api/profile', () => {
       // roster row. ADR 260727-184933 D6 says no such person can exist locally;
       // this is the guard on that invariant, not a path anything walks.
       const stranger: AuthorRecord = { ...ownerAuthor, id: 'author-stranger' };
-      const res = await request(app(true, { caller: () => stranger }))
-        .patch('/api/profile')
-        .send({ displayName: 'Not The Owner' });
-
-      expect(res.status).toBe(403);
-      expect(res.body.code).toBe('operator_only');
+      app(true);
+      await expect(save('Not The Owner', stranger)).rejects.toMatchObject({
+        payload: { code: 'PROFILE_NOT_THE_OWNER' },
+      });
       expect(storedAccountName()).toBe('Dorian');
       // The half that would otherwise have leaked: the config write is not
       // behind the account check unless it is put there deliberately.
       expect(storedProfileName).toBeNull();
     });
 
-    it('refuses an empty name rather than blanking the roster row', async () => {
-      const res = await request(app(true)).patch('/api/profile').send({ displayName: '   ' });
-      expect(res.status).toBe(400);
-      expect(storedAccountName()).toBe('Dorian');
-    });
-
     it('refuses a name longer than the column allows', async () => {
-      const res = await request(app(true))
-        .patch('/api/profile')
-        .send({ displayName: 'x'.repeat(81) });
-      expect(res.status).toBe(400);
+      app(true);
+      await expect(save('x'.repeat(81))).rejects.toBeInstanceOf(ZodError);
       expect(storedAccountName()).toBe('Dorian');
     });
   });

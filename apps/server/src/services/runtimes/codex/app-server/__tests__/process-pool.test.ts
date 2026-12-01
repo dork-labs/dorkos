@@ -215,6 +215,24 @@ describe('idle reaping', () => {
 });
 
 describe('shutdown', () => {
+  it('runs the before-shutdown stop first, and a stuck one cannot hold the exit', async () => {
+    const host = new FakeAppServerHost();
+    const pool = new CodexAppServerPool({
+      spawn: host.spawn,
+      timing: { shutdownStepMs: 20, commandsStopMs: 50 },
+    });
+    pools.push(pool);
+    await pool.acquire(PERSON);
+    const order: string[] = [];
+    pool.onBeforeShutdown(async () => void order.push(`stop while open: ${pool.list().length}`));
+    pool.onBeforeShutdown(() => new Promise<void>(() => {})); // never settles
+    const started = Date.now();
+    await pool.shutdown();
+    expect(order).toEqual(['stop while open: 1']);
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(pool.list()).toEqual([]);
+  });
+
   it('shortens an in-progress normal shutdown when authority is removed', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const host = new FakeAppServerHost();

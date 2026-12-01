@@ -2,6 +2,9 @@
  * DOR-3936: the three to-do promise tools are decided in their own To-dos area (`todos`), driven
  * through the real registry and the real permission gate. Before, they had no area, so a person's
  * Blocked stored for one of them was read by nothing and the call still ran.
+ *
+ * The area itself (declared, Blocked, Ask, reads through on Ask) is pinned for every to-do tool in
+ * `todo-tools-permission-area.test.ts`; this file keeps the per-action and pre-0.133-id cases.
  */
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
@@ -118,12 +121,6 @@ describe('the to-do promise tools — the To-dos permission area (DOR-3936)', ()
     );
   }
 
-  it('declares the To-dos area on all three', () => {
-    for (const capability of todoPromisesDomain.capabilities) {
-      expect(capability.area, capability.id).toBe('todos');
-    }
-  });
-
   it.each([null, 'careful', 'balanced', 'full', 'trusted'] as const)(
     'runs all three by default on the %s preset (the control)',
     async (chosen) => {
@@ -145,27 +142,10 @@ describe('the to-do promise tools — the To-dos permission area (DOR-3936)', ()
     }
   );
 
-  it.each(CALLS)('refuses %s when the To-dos area is Blocked for everyone', async (id, input) => {
-    defaults = { areas: { todos: 'blocked' }, actions: {} };
-    expect(await callAsAna(id, input)).toMatchObject({ reason: 'permission_blocked' });
-    expect(serviceCalls()).toBe(0);
-  });
-
   it.each(CALLS)('refuses %s when the action is Blocked for everyone', async (id, input) => {
     defaults = { areas: {}, actions: { [id]: 'blocked' } };
     expect(await callAsAna(id, input)).toMatchObject({ reason: 'permission_blocked' });
     expect(serviceCalls()).toBe(0);
-  });
-
-  it.each(CALLS.slice(0, 2))('asks before %s when the To-dos area is Ask', async (id, input) => {
-    agent = { areas: { todos: 'ask' } };
-    expect(await callAsAna(id, input)).toMatchObject({ status: 'approval_required' });
-    expect(serviceCalls()).toBe(0);
-  });
-
-  it('lets todo_promises.list through on Ask, as every read is (only Blocked stops a read)', async () => {
-    agent = { areas: { todos: 'ask' } };
-    expect(await callAsAna(...CALLS[2])).toBe('ran');
   });
 
   it('blocks only the action named, and leaves the other two running', async () => {

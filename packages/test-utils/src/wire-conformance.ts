@@ -28,6 +28,7 @@ import type { RelayError } from '@dorkos/shared/session-relay';
 import type { WireSocket } from './relay-socket-pair.js';
 import type { FakeComputer, FakeHome } from './wire-fakes.js';
 import { HELLO_CASES } from './wire-cases/hello.js';
+import { DIAL_CASES } from './wire-cases/dial.js';
 import { IDENTITY_CASES } from './wire-cases/identity.js';
 import { inProcessRunner, overWireRunner } from './wire-runners.js';
 
@@ -121,6 +122,27 @@ export interface UncheckedEnds {
   drop(): void;
 }
 
+/**
+ * A computer that started as a process does, with no `viewer_open`, on timers
+ * the case has faked (step W4). Each dial meets a new home connection.
+ */
+export interface BootEnds {
+  /** The home's end of the latest connection. */
+  readonly home: { connected(): boolean };
+  /** The computer's end. */
+  readonly computer: { connected(): boolean };
+  /** When each dial began, on the faked clock. */
+  dials(): readonly number[];
+  /** While on, every new dial fails as an unreachable address does. */
+  unreachable(on: boolean): void;
+  /** Cut the link, as a network drop does. */
+  drop(): void;
+  /** Let `ms` pass on the faked timers, delivering every frame as it goes. */
+  wait(ms: number): void;
+  /** Stop the computer, as at shutdown, and cut the link. */
+  shutdown(): void;
+}
+
 /** One way of running a case: in process, or over the wire. */
 export interface WireRunner {
   /** `in process` or `over the wire`. */
@@ -129,6 +151,8 @@ export interface WireRunner {
   start(options: WireStart): Promise<WireEnds>;
   /** Connect a computer that sends whatever it is handed. */
   startUnchecked(options: WireStart): Promise<UncheckedEnds>;
+  /** Start a computer as at boot; over the wire only, where dialing exists. */
+  boot?(options: WireStart): Promise<BootEnds>;
 }
 
 /** One case, written once and run under both runners. */
@@ -194,6 +218,10 @@ export interface OverWireParts {
     call(call: RelayCall): Promise<WireCallOutcome>;
     /** Dial, as a `viewer_open` would. */
     open(): void;
+    /** Start as at boot: keep the pin connected, with no `viewer_open`. */
+    boot(): void;
+    /** Stop, as at shutdown. */
+    close(): void;
   };
   /** A computer that runs the real handshake, then seals whatever it is handed. */
   rawComputer(
@@ -210,7 +238,7 @@ export interface WireParts {
 }
 
 /** The cases every step has added. */
-export const WIRE_CASES: readonly WireCase[] = [...HELLO_CASES, ...IDENTITY_CASES];
+export const WIRE_CASES: readonly WireCase[] = [...HELLO_CASES, ...IDENTITY_CASES, ...DIAL_CASES];
 
 /**
  * Register every case, each run in process and over the wire.
@@ -262,6 +290,15 @@ export async function runWireCase(
         slot.drop = () => ends.drop();
         return ends;
       },
+      ...(runner.boot
+        ? {
+            boot: async (options: WireStart) => {
+              const ends = await runner.boot!(options);
+              opened.push({ drop: () => ends.shutdown() });
+              return ends;
+            },
+          }
+        : {}),
     };
     const assertionsBefore = expect.getState().assertionCalls;
     try {

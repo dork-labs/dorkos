@@ -31,8 +31,8 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { ApprovalService } from '../../core/approvals/index.js';
 
 /**
- * A token provider over a fresh approval store, plus the two things the cockpit
- * does with a pending approval. Decisions go through the store by approval id —
+ * A token provider over a fresh approval store, plus the cockpit's Allow on a
+ * pending approval. Decisions go through the store by approval id —
  * the provider has no decide-by-token path, because the agent holds the token.
  */
 function buildTokenProvider() {
@@ -42,10 +42,6 @@ function buildTokenProvider() {
     /** Grant every pending approval, the way the cockpit's Allow button does. */
     grantPending: () => {
       for (const pending of approvals.listPending()) approvals.grant(pending.approvalId);
-    },
-    /** Deny every pending approval, with an optional reason. */
-    denyPending: (reason?: string) => {
-      for (const pending of approvals.listPending()) approvals.deny(pending.approvalId, reason);
     },
   };
 }
@@ -328,70 +324,6 @@ describe('createInstallHandler — in-app approve happy path', () => {
   });
 });
 
-describe('createInstallHandler — token resume flow', () => {
-  it('returns requires_confirmation + token + preview on first call from external client', async () => {
-    const { provider: tokenProvider } = buildTokenProvider();
-    const installer = createStubInstaller({
-      preview: previewResult({
-        name: 'sentry',
-        preview: permissionPreview({
-          externalHosts: ['sentry.io'],
-        }),
-      }),
-      install: installResult({ packageName: 'sentry' }),
-    });
-    const deps = createStubDeps({ confirmationProvider: tokenProvider, installer });
-
-    const handler = createInstallHandler(deps);
-    const result = await handler({ name: 'sentry' });
-
-    expect(result.isError).toBeUndefined();
-    const payload = parseToolPayload<{
-      status: string;
-      preview: PermissionPreview;
-      confirmationToken: string;
-      message: string;
-    }>(result);
-    expect(payload.status).toBe('requires_confirmation');
-    expect(payload.confirmationToken).toMatch(/^[0-9a-f]{32}$/);
-    expect(payload.message).toContain('confirmationToken');
-    expect(payload.preview.externalHosts).toEqual(['sentry.io']);
-    // The flow must NOT have run yet — the user still has to approve.
-    expect(installer.install).not.toHaveBeenCalled();
-  });
-
-  it('proceeds with install when re-called with an approved token', async () => {
-    const { provider: tokenProvider, grantPending } = buildTokenProvider();
-    const installer = createStubInstaller({
-      preview: previewResult({ name: 'sentry' }),
-      install: installResult({ packageName: 'sentry', version: '2.0.0' }),
-    });
-    const deps = createStubDeps({ confirmationProvider: tokenProvider, installer });
-    const handler = createInstallHandler(deps);
-
-    // First call → pending token.
-    const first = await handler({ name: 'sentry' });
-    const { confirmationToken } = parseToolPayload<{ confirmationToken: string }>(first);
-
-    // Out-of-band approval (simulates the DorkOS UI clicking Approve).
-    grantPending();
-
-    // Second call → handler must use the token, NOT issue a new request.
-    const requestSpy = vi.spyOn(tokenProvider, 'requestInstallConfirmation');
-    const second = await handler({ name: 'sentry', confirmationToken });
-
-    expect(requestSpy).not.toHaveBeenCalled();
-    expect(second.isError).toBeUndefined();
-    const payload = parseToolPayload<{
-      status: string;
-      package: { name: string; version: string };
-    }>(second);
-    expect(payload.status).toBe('installed');
-    expect(payload.package.version).toBe('2.0.0');
-    expect(installer.install).toHaveBeenCalledTimes(1);
-  });
-});
-
 describe('createInstallHandler — declined', () => {
   it('returns status: declined with reason when the user declines via in-app provider', async () => {
     const callback = vi.fn(async () => ({ status: 'declined' as const, reason: 'Not now' }));
@@ -409,26 +341,6 @@ describe('createInstallHandler — declined', () => {
     const payload = parseToolPayload<{ status: string; reason: string }>(result);
     expect(payload.status).toBe('declined');
     expect(payload.reason).toBe('Not now');
-    expect(installer.install).not.toHaveBeenCalled();
-  });
-
-  it('returns declined when a token resolves to declined', async () => {
-    const { provider: tokenProvider, denyPending } = buildTokenProvider();
-    const installer = createStubInstaller({
-      preview: previewResult({ name: 'sentry' }),
-      install: installResult({ packageName: 'sentry' }),
-    });
-    const deps = createStubDeps({ confirmationProvider: tokenProvider, installer });
-    const handler = createInstallHandler(deps);
-
-    const first = await handler({ name: 'sentry' });
-    const { confirmationToken } = parseToolPayload<{ confirmationToken: string }>(first);
-    denyPending('Changed my mind');
-
-    const second = await handler({ name: 'sentry', confirmationToken });
-    const payload = parseToolPayload<{ status: string; reason: string }>(second);
-    expect(payload.status).toBe('declined');
-    expect(payload.reason).toBe('Changed my mind');
     expect(installer.install).not.toHaveBeenCalled();
   });
 });

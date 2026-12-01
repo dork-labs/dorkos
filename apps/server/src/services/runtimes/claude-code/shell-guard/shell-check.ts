@@ -329,7 +329,7 @@ export async function commandReachesProtectedRead(
     ]);
     for (const script of scriptTexts(segment)) words.push([script, true]);
     for (const [word, pieces] of words) {
-      const paths = resolve(word, { pieces });
+      const paths = resolve(word, { pieces })?.paths ?? null;
       if (paths === null) return true;
       for (const target of paths) {
         if (checked.has(target)) continue;
@@ -344,7 +344,7 @@ export async function commandReachesProtectedRead(
     const named: string[] = [];
     for (const word of searchedWords(verb, args)) {
       // A word too much to open used to vanish, sending the search to the wrong folder.
-      const paths = resolve(word, { pieces: false });
+      const paths = resolve(word, { pieces: false })?.paths ?? null;
       if (paths === null) return true;
       named.push(...paths);
     }
@@ -614,13 +614,13 @@ export function shellWriteVerdict(
       // Removing a whole folder can reach a home by any name, so nothing narrows that one.
       const keep = (name: string) => guarded(name) || listed?.mayName(name, cwd) === true;
       const options = { pieces, writingFrom: cwd, ...(whole ? {} : { keep }) };
-      const targets = resolve(word, options);
+      const targets = resolve(word, options)?.paths ?? null;
       if (targets === null) return 'unreadable';
       for (const target of targets) {
         if (reaches(target, whole) || reaches(realLocation(target), whole)) return 'writes';
         if (!sources || !isFolder(target)) continue;
         for (const source of sources) {
-          const from = resolve(source, { pieces: false, writingFrom: cwd });
+          const from = resolve(source, { pieces: false, writingFrom: cwd })?.paths ?? null;
           if (from === null) return 'unreadable';
           for (const one of from) {
             for (const name of namesLanding(one, source)) {

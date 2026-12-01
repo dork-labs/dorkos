@@ -14,7 +14,6 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { noopLogger } from '@dorkos/shared/logger';
 import type { PermissionConfigInput } from '@dorkos/shared/permissions';
-import { searchHintFrom } from '../../../../runtimes/shared/tools/tool-exposure-policy.js';
 import { createDorkOsToolServer } from '../../../../runtimes/claude-code/mcp-tools/index.js';
 import { createExternalMcpServer } from '../../../mcp-server.js';
 import {
@@ -113,16 +112,6 @@ const external = registered(createExternalMcpServer(deps()));
 beforeEach(() => startSpinOff.mockClear());
 
 describe('session_start (D4)', () => {
-  it('keeps its name and words on both servers, and its search hint in session', () => {
-    expect(capability.description).toBe(START_SPIN_OFF_DESCRIPTION);
-    for (const server of [inSession, external]) {
-      expect(server.session_start?.description).toBe(START_SPIN_OFF_DESCRIPTION);
-    }
-    expect(inSession.session_start!._meta?.['anthropic/searchHint']).toBe(
-      searchHintFrom(START_SPIN_OFF_DESCRIPTION)
-    );
-  });
-
   it('keeps its audit name, tier, area, card title and card fields', () => {
     expect(capability.gateActionId).toBe('session_start');
     expect(capability.auditAction).toBe('mcp.session_start');

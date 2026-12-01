@@ -305,6 +305,13 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // about a port.
   'errors.report': 'local',
   'workbench.check_port': 'local',
+  // The person's profile writes and read cursors (DOR-4978): an agent is refused each; each
+  // answers a name the person typed, nothing, or a read position.
+  'profile.update': 'local',
+  'profile.remove_photo': 'local',
+  'profile.link_identity': 'local',
+  'profile.unlink_identity': 'local',
+  'read-cursors.advance': 'local',
   'mcp.list': 'local',
   'mcp.add': 'local',
   'mcp.import': 'local',
@@ -418,6 +425,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // A chat's run records: statuses, ids, endings and fixed DorkOS lines. A
   // turn's words stay in its queue row and its runtime's transcript (§4.1).
   'runs.chat_runs': 'local',
+  // The computer record: names a person set and ids the home minted (W5).
+  'space-computers.list': 'local',
+  'space-computers.get': 'local',
+  'space-computers.rename': 'local',
   // The work graph's tree and work reads (DOR-4970): ids, states, relations, PR and ticket
   // references and dates, never a title or a chat's words.
   'work-graph.chat_tree': 'local',

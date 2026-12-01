@@ -410,17 +410,5 @@ describe('an unverifiable agent token on a room route', () => {
       expect(res.status).toBe(401);
       expect(res.body.code).toBe(REFUSAL_CODE);
     });
-
-    it('refuses one on a read cursor, which is not a room route but shares the seam', async () => {
-      const { id } = await room();
-
-      const res = await request(server)
-        .put(`/api/read-cursors/room/${id}`)
-        .set('X-DorkOS-Agent', UNVERIFIABLE)
-        .send({ lastReadSeq: 1 });
-
-      expect(res.status).toBe(401);
-      expect(res.body.code).toBe(REFUSAL_CODE);
-    });
   });
 });

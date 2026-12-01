@@ -196,7 +196,7 @@ export interface UseCloudLink {
   cancel: () => Promise<void>;
   starting: boolean;
   unlinking: boolean;
-  /** Friendly message when `start` fails (e.g. the cloud was unreachable). */
+  /** Why the last `start` or `cancel` failed (e.g. the cloud was unreachable). */
   startError: string | null;
   /** Why the last `unlink` changed nothing (e.g. only the install's owner may unlink). */
   unlinkError: string | null;
@@ -246,6 +246,9 @@ function land(queryClient: QueryClient): Promise<unknown> {
     queryClient.invalidateQueries({ queryKey: configKeys.all }),
   ]);
 }
+
+/** Said when a cancel failed for a reason other than the owner bar. */
+const CANCEL_FAILED = 'Couldn’t cancel linking. Try again.';
 
 /** Extract a friendly message from a transport error. */
 function cloudErrorMessage(err: unknown): string {
@@ -392,18 +395,20 @@ export function useCloudLink(): UseCloudLink {
   }, [queryClient, start]);
 
   const cancel = useCallback(async () => {
+    const before = queryClient.getQueryData<LinkFlowEntry>(cloudLinkFlowKey) ?? NO_FLOW;
     setFlow(null);
     await queryClient.cancelQueries({ queryKey: cloudLinkStatusKey });
     try {
       queryClient.setQueryData(cloudLinkStatusKey, await transport.cancelCloudLink());
     } catch (err) {
-      // The server keeps its own state; the next status read reconciles it.
-      queryClient.setQueryData(cloudLinkStatusKey, null);
-      // A refusal (only the owner of this DorkOS may stop a link) is said, so
-      // the person is not left wondering why the code came back.
-      if ((err as { status?: unknown }).status === 403) {
-        setFlow({ startError: cloudErrorMessage(err) });
-      }
+      // Nothing says the server stopped waiting (a 404 may be a route an update
+      // removed), so the code stays, the failure is said, and the flow re-read.
+      const refused = (err as { status?: unknown }).status === 403;
+      setFlow({ ...before, startError: refused ? cloudErrorMessage(err) : CANCEL_FAILED });
+      await queryClient.invalidateQueries({ queryKey: cloudLinkStatusKey });
+      // The flow ended anyway: nothing is left to cancel, so say nothing.
+      const now = queryClient.getQueryData<CloudLinkStatus | null>(cloudLinkStatusKey);
+      if (!refused && now && now.state !== 'pending') setFlow({ startError: null });
     }
     await queryClient.invalidateQueries({ queryKey: cloudStatusKey });
   }, [transport, queryClient, setFlow]);

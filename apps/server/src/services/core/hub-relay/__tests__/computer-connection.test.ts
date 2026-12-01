@@ -22,7 +22,8 @@ vi.mock('../../../../lib/logger.js', () => ({
 }));
 
 import { pinnableKey } from '../../session-relay/channel.js';
-import { RelayDialer, type RelayRequestServer } from '../../session-relay/relay-dialer.js';
+import { RelayDialer } from '../../session-relay/relay-dialer.js';
+import type { RelayRequestServer } from '../../session-relay/dialer/relay-dialer-types.js';
 import { RELAY_HUB_COMPUTER_LINK, type RelayPin } from '../../session-relay/pin-store.js';
 import {
   HUB_RELAY_HANDSHAKE_TIMEOUT_MS,

@@ -998,21 +998,45 @@ check "workflow: the decision sees only whether each secret is set" present \
     "          HAVE_SECOND_OAUTH: \${{ secrets.CLAUDE_CODE_OAUTH_TOKEN_FALLBACK != '' }}" \
     "          HAVE_API_KEY: \${{ secrets.CLAUDE_REVIEW_API_KEY != '' }}")" "$workflow_text")"
 # Before the second attempt runs, the first attempt's log is moved aside (the
-# verdict must never read the stopped run's result as the second's) and any
-# Security lens details the stopped run saved are cleared (only the attempt
-# whose verdict is on the PR may reach Security). Both happen after the `none`
-# exit, so a review that is not retried keeps its log and its findings.
+# verdict must never read the stopped run's result as the second's), and so are
+# any Security lens details the stopped run saved: the retry starts with an
+# empty folder, and the post step sends the first set only when the retry saved
+# none (t2d, #4823). Both happen after the `none` exit, so a review that is not
+# retried keeps its log and its findings where they were.
 # shellcheck disable=SC2016
-check "workflow: the retry clears the stopped run's findings, then moves its log aside" present \
+check "workflow: the retry moves the stopped run's findings aside, then its log" present \
   "$(presence "$(printf '%s\n' \
-    '          rm -rf "$REVIEW_FINDINGS_DIR"' \
+    '          first_findings="$REVIEW_FINDINGS_DIR.first"' \
+    '          rm -rf "$first_findings"' \
+    '          if [ -d "$REVIEW_FINDINGS_DIR" ]; then' \
+    '            mv "$REVIEW_FINDINGS_DIR" "$first_findings"' \
+    '          fi' \
     '' \
     '          primary_log="$RUNNER_TEMP/claude-execution-output.first.json"' \
     '          if mv "$exec_file" "$primary_log" 2>/dev/null; then' \
     '            echo "primary_log=$primary_log" >> "$GITHUB_OUTPUT"')" "$workflow_text")"
 # shellcheck disable=SC2016
-check "workflow: the findings clear and the log move come after the none exit" 1 \
-  "$(awk '/id: review-fallback$/{f=1} f&&/if \[ "\$use" = none \]/{n=NR} f&&/rm -rf "\$REVIEW_FINDINGS_DIR"/{r=NR} f&&/if mv "\$exec_file"/{m=NR; exit} END{print (n && r>n && m>r) ? 1 : 0}' "$workflow")"
+check "workflow: the findings move and the log move come after the none exit" 1 \
+  "$(awk '/id: review-fallback$/{f=1} f&&/if \[ "\$use" = none \]/{n=NR} f&&/mv "\$REVIEW_FINDINGS_DIR"/{r=NR} f&&/if mv "\$exec_file"/{m=NR; exit} END{print (n && r>n && m>r) ? 1 : 0}' "$workflow")"
+# The decision step deletes exactly one thing, the aside folder it is about to
+# fill, never the live findings folder (t2d, #4823).
+# shellcheck disable=SC2016
+check "workflow: the retry decision runs exactly one rm -rf, on the aside folder" '1 0' \
+  "$(awk '/id: review-fallback$/{f=1; next} f&&/^      - name: /{exit} f&&/rm -rf/{n++} f&&/rm -rf "\$REVIEW_FINDINGS_DIR"/{live++} END{print n+0, live+0}' "$workflow")"
+# The post step sends the first set only when the retry saved none, and its
+# trap removes both folders on every path.
+# shellcheck disable=SC2016
+check "workflow: the post step falls back to the first attempt's details, and removes both" present \
+  "$(presence "$(printf '%s\n' \
+    '          trap '"'"'rm -rf "$FINDINGS_DIR" "$FIRST_FINDINGS_DIR"'"'"' EXIT' \
+    '          post_dir="$FINDINGS_DIR"' \
+    '          if [ ! -s "$FINDINGS_DIR/findings.txt" ] && [ -s "$FIRST_FINDINGS_DIR/findings.txt" ]; then')" "$workflow_text")"
+# shellcheck disable=SC2016
+check "workflow: the aside folder is the same path in both steps" 1 \
+  "$(grep -c 'FIRST_FINDINGS_DIR: ${{ runner.temp }}/security-findings.first$' "$workflow")"
+# shellcheck disable=SC2016
+check "workflow: the post step posts the folder it chose" present \
+  "$(presence '          bash "$tools/security-findings.sh" post "$post_dir" "$tools/recipients.txt" ||' "$workflow_text")"
 # The folder cleared is the folder the review writes and the post step reads:
 # one value, three steps.
 # shellcheck disable=SC2016

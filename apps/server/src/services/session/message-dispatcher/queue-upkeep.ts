@@ -32,7 +32,6 @@ import {
   orphanedSessions,
   pending,
   pendingCompactions,
-  privateLaunches,
   sweptWhileLaunching,
 } from './state.js';
 import { dropCompaction } from './agent-compaction.js';
@@ -204,17 +203,6 @@ export async function rearmChatQueues(opts: {
  */
 export function listQueuedMessages(sessionId: string): QueuedMessage[] {
   return (getMessageQueueStore()?.listShown(queueKeyOf(sessionId)) ?? []).map(toQueuedMessage);
-}
-
-/** Drop only a stopped host lane's timers; its accepted receipts and queue rows remain durable. */
-export async function suspendPrivateDispatches(signal: AbortSignal): Promise<void> {
-  if (!signal.aborted) throw new Error('Private dispatch lifetime is still active.');
-  for (const [id, entry] of pending) {
-    if (entry.privateDispatchSignal !== signal) continue;
-    clearTimeout(entry.timer);
-    pending.delete(id);
-  }
-  await Promise.allSettled([...(privateLaunches.get(signal) ?? [])]);
 }
 
 /**

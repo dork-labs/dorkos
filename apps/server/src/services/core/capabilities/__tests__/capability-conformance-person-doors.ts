@@ -9,7 +9,8 @@ import type { CapabilityDeps } from '../capability-definition.js';
  * A person's MCP servers for every agent, chat from the web switched off,
  * agent folders where no agent lives, the owner's connection doors and the
  * person's extension doors and lists, an empty Inbox and no push devices, the
- * crash-report intake and the port check.
+ * crash-report intake and the port check, and the profile and read-state doors,
+ * which refuse any call with no room author before these run.
  */
 export const conformancePersonDoorDeps: Pick<
   CapabilityDeps,
@@ -23,6 +24,8 @@ export const conformancePersonDoorDeps: Pick<
   | 'pushDoorDeps'
   | 'clientErrorDeps'
   | 'portCheckDeps'
+  | 'profileDoorDeps'
+  | 'readStateDoorDeps'
 > = {
   // `/api/programs`: behind the person bar, so a call with no mount pass is refused
   // before any of these run (DOR-5313).
@@ -61,6 +64,10 @@ export const conformancePersonDoorDeps: Pick<
   // `/api/errors` drops every report, and `/api/workbench/port-checks` finds nothing listening.
   clientErrorDeps: { capture: async () => undefined },
   portCheckDeps: { probe: async () => false, personalComputer: () => true },
+  // `/api/profile` and `PUT /api/read-cursors`: no room author off the REST path, so each
+  // call is refused before any of these run (DOR-4978).
+  profileDoorDeps: {} as NonNullable<CapabilityDeps['profileDoorDeps']>,
+  readStateDoorDeps: {} as NonNullable<CapabilityDeps['readStateDoorDeps']>,
   // `GET /api/agents/current` and the persona move: no agent lives in any folder.
   agentHomeDeps: { agentAt: async () => null },
   // `/api/mcp-servers`: person-only, so the anonymous probe is refused before any of these run.
@@ -77,7 +84,7 @@ export const conformancePersonDoorDeps: Pick<
     updatePin: async () => null,
     clearPin: () => undefined,
     closeRelay: () => undefined,
-    connected: () => false,
+    dial: { connected: () => false, homeProblem: () => null },
     suggestedName: () => 'conformance',
     presence: () => ({ active: false, devices: [] }),
     devices: () => [],

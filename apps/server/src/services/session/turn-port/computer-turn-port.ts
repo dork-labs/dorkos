@@ -84,6 +84,8 @@ import { queueKeyOf } from '../resolution/session-key-registry.js';
 import { isRunHeld, turnFacts } from './facts.js';
 import { toRuns } from '../message-dispatcher/run-feed.js';
 import { chatBoxLaunchOf, landedWithoutTurn } from './chat-box-launch.js';
+import { protectedRuntimeMoved, protectedTurnOf } from './protected-start.js';
+import { markLaunchDead } from './protected-line.js';
 import { stopRunTurn } from './run-events.js';
 import type { ComputerTurnPort, HandOverResult } from './computer-face.js';
 import { turnPortClientId } from './client-id.js';
@@ -101,6 +103,11 @@ export interface ComputerTurnPortDeps {
   ) => Promise<DispatchSessionMessageResult | LaunchCapFull>;
   /** What a room turn's launch needs (T10); without it this computer refuses room turns. */
   roomLaunch?: RoomLaunchDeps;
+  /**
+   * The runtime a chat is bound to, or `undefined` when it has none (never a
+   * default): what a protected start's binding is checked against (T11b).
+   */
+  boundRuntimeOf?: (sessionId: string) => string | undefined;
 }
 
 /** The launch path's refusals, as the port names them. */
@@ -228,6 +235,10 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
     if (request.relay && !isRelayOrigin(request.origin)) {
       throw new Error('Only a relay delivery’s run carries a relay turn’s level');
     }
+    // The binding (T11b, §4.7): a protected start names the runtime its source
+    // was accepted for, and a chat bound to another since is refused here.
+    if (protectedRuntimeMoved(request, deps.boundRuntimeOf))
+      return { answer: { refused: 'runtime_mismatch' } };
     let agentPath: string | undefined;
     if (request.agentId !== undefined) {
       agentPath = deps.meshCore()?.getProjectPath(request.agentId);
@@ -287,6 +298,7 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
             }
           : {}),
         ...(request.relay ? { relayTurn: request.relay } : {}),
+        ...(request.protectedWords ? { protectedTurn: protectedTurnOf(request) } : {}),
       },
     }).finally(() => inFlight.delete(request.runId));
     if (result === 'runtime_mismatch') return { answer: { refused: 'runtime_mismatch' } };
@@ -352,6 +364,8 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
   return {
     holds,
     withdraw: (runId) => {
+      // A protected launch already under way is dropped at the line (T11b).
+      markLaunchDead(runId);
       if (inFlight.has(runId) || launching.has(runId)) return false;
       if (pending.has(runId)) cancelPendingDispatch(runId);
       return true;

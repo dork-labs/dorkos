@@ -62,6 +62,7 @@ import { letGoOfWakeWords, WAKE_SOURCE } from './effects/wakes.js';
 import { StartPayloadSchema, startPayloadOf, type StartPayload } from './effects/start-payload.js';
 import { composerWordsOf, savedStartOf } from './effects/composer-words.js';
 import { isUndecided, type RunStore, type TurnRun } from './run-store.js';
+import type { RequeueCause } from './run-types.js';
 import { writeStopReceipt, writeStopRequest } from './run-stops.js';
 import { RUN_ENDS, runTurnEvents, stopRun, type RunTurnReading } from './run-turn-stream.js';
 
@@ -180,6 +181,48 @@ export interface WordSource {
    * @param run - The run, `cancelled`.
    */
   endedWithoutTurn?(id: string, run: TurnRun): void;
+  /**
+   * The source is a protected source's (T11b, §4.7): its runs' words are
+   * claimed when the run is let go, and a claim is given back only on the
+   * computer's own word that the runtime was not given them. A flag the source
+   * declares; the record never reads it from `source_ref`.
+   */
+  readonly protected?: true;
+  /**
+   * Whether a `queued` protected run's claim is made (its receipt left
+   * `accepted`): such a run is never built again (§4.7).
+   *
+   * @param id - The source's own id.
+   * @param run - The run, `queued`.
+   */
+  claimed?(id: string, run: TurnRun): boolean;
+  /**
+   * Give a protected run's claim back: the computer answered that the runtime
+   * was not given the words, and the reason is a wait. Called inside the
+   * transaction that records the wait or the move back in line.
+   *
+   * @param id - The source's own id.
+   * @param run - The run.
+   */
+  giveBack?(id: string, run: TurnRun): void;
+  /**
+   * A protected run went back in line from `starting` (8), or was handed back
+   * while still `queued`, with its cause (T11b). Called inside the move's
+   * transaction. Only a cause on {@link REQUEUE_CAUSES} gives the claim back.
+   *
+   * @param id - The source's own id.
+   * @param run - The run, `queued`.
+   * @param cause - Why, when the writer said.
+   */
+  backInLine?(id: string, run: TurnRun, cause: RequeueCause | undefined): void;
+  /**
+   * A protected run ended after `started`: the source settles its record with
+   * the run's ending, inside the transaction that writes the ending (T11b).
+   *
+   * @param id - The source's own id.
+   * @param run - The run, `ended`.
+   */
+  endedAfterStart?(id: string, run: TurnRun): void;
 }
 
 /**
@@ -192,7 +235,12 @@ export interface WordSource {
 export type BuiltTurn =
   | { kind: 'turn'; input: StartTurnInput; within?: <T>(fn: () => T) => T }
   | { kind: 'nothing'; why: string }
-  | { kind: 'busy' };
+  /**
+   * Not now. A protected source names when to try again and why (`retryAt`,
+   * `wait`, T11b): the run waits that long, and the wait does not count
+   * toward the worker's attempts. A room's `busy` names neither.
+   */
+  | { kind: 'busy'; retryAt?: number; wait?: WaitReason };
 
 /** Which runs a watcher hears. */
 export type RunWatchFilter = { runId: string } | { sessionId: string } | undefined;
@@ -280,6 +328,40 @@ export class SpaceTurnPort {
     input: StartTurnInput,
     opts: { runId?: string; handOverAt?: number } = {}
   ): StartTurnResult {
+    // Only the server's own save marks a start protected, and only its claim carries a
+    // page's events (T11b): never a caller.
+    const serverOnly = (['protectedWords', 'docEvents'] as const).find(
+      (field) => input?.[field] !== undefined
+    );
+    if (serverOnly) {
+      throw new TurnStartRefusedError(
+        'invalid_input',
+        `The turn could not be started: ${serverOnly} is set only by DorkOS.`
+      );
+    }
+    return this.save(input, opts);
+  }
+
+  /**
+   * Save a protected source's run and its `start_turn` (T11b, §4.7), inside
+   * the caller's transaction (the acceptance service's, so the source, its
+   * receipt, its run and its start are one write). The run holds no words: its
+   * source builds them at hand-over and claims them there.
+   *
+   * @param input - The start, `protectedWords: true`, with a `sourceRef`.
+   * @returns The run's id and status.
+   */
+  startProtected(input: StartTurnInput): StartTurnResult {
+    if (input.protectedWords !== true || input.sourceRef === undefined) {
+      throw new Error('A protected start names its source and is marked protected');
+    }
+    return this.save(input, {});
+  }
+
+  private save(
+    input: StartTurnInput,
+    opts: { runId?: string; handOverAt?: number }
+  ): StartTurnResult {
     const parsed = StartTurnInputSchema.safeParse(input);
     if (!parsed.success) {
       const tooLong =
@@ -318,9 +400,11 @@ export class SpaceTurnPort {
     const app =
       start.origin.kind === 'extension-message' || start.origin.kind === 'extension-start';
     // A send to a chat by id names no agent or folder: its chat's agent answers.
-    const paused = app
-      ? this.deps.pausedAgent?.(start.agentId ?? null, start.cwd, start.sessionId)
-      : undefined;
+    // A protected source's start is saved and waits `paused` (§4.7).
+    const paused =
+      app && !start.protectedWords
+        ? this.deps.pausedAgent?.(start.agentId ?? null, start.cwd, start.sessionId)
+        : undefined;
     if (paused) {
       // Today's words and today's rule: nothing is queued, nothing kept for later.
       throw new TurnStartRefusedError('agent_paused', `${paused.name} is paused.`);
@@ -358,7 +442,7 @@ export class SpaceTurnPort {
       });
       return [created, false];
     });
-    if (!again) this.words.set(run.id, start.content);
+    if (!again && !start.protectedWords) this.words.set(run.id, start.content);
     if (start.room) this.roomContexts.set(run.id, start.room.context);
     return { runId: run.id, status: run.status, queuePosition: this.queuePositionOf(run) };
   }
@@ -683,6 +767,60 @@ export class SpaceTurnPort {
         error: err instanceof Error ? err.message : String(err),
       });
     }
+  }
+
+  /**
+   * Whether a run's source declares itself protected (T11b).
+   *
+   * @param run - The run.
+   */
+  isProtected(run: Pick<TurnRun, 'sourceRef'>): boolean {
+    return this.sourceOf(run)?.source.protected === true;
+  }
+
+  /**
+   * Whether a `queued` protected run's claim is made, asked of its source. A
+   * run that is not protected is never claimed.
+   *
+   * @param run - The run.
+   */
+  claimed(run: TurnRun): boolean {
+    const found = this.sourceOf(run);
+    return found?.source.protected === true && found.source.claimed?.(found.id, run) === true;
+  }
+
+  /**
+   * Give a protected run's claim back, inside the caller's transaction. See
+   * {@link WordSource.giveBack}.
+   *
+   * @param run - The run.
+   */
+  giveBack(run: TurnRun): void {
+    const found = this.sourceOf(run);
+    if (found?.source.protected) found.source.giveBack?.(found.id, run);
+  }
+
+  /**
+   * A run went back in line, or was handed back while `queued`, with its
+   * cause: its protected source hears it, inside the move's transaction.
+   *
+   * @param run - The run, `queued`.
+   * @param cause - Why, when the writer said.
+   */
+  backInLine(run: TurnRun, cause: RequeueCause | undefined): void {
+    const found = this.sourceOf(run);
+    if (found?.source.protected) found.source.backInLine?.(found.id, run, cause);
+  }
+
+  /**
+   * A run ended after `started`: its protected source settles its record,
+   * inside the transaction that writes the ending.
+   *
+   * @param run - The run, `ended`.
+   */
+  endedAfterStart(run: TurnRun): void {
+    const found = this.sourceOf(run);
+    if (found?.source.protected) found.source.endedAfterStart?.(found.id, run);
   }
 
   /**

@@ -12,10 +12,6 @@ import type { TriggerTurnResult } from '../trigger-turn.js';
 import { emitQueueUpdate } from '../queue-stream-events.js';
 import { logger } from '../../../lib/logger.js';
 import { captureDispatchScope } from '../../../lib/dispatch-context.js';
-import {
-  getPrivateSessionMessageAcceptanceService,
-  PrivateSessionMessageRefusalError,
-} from '../private-messages/acceptance.js';
 import { emitLifecycle, inFlight, pending, steering, sweptWhileLaunching } from './state.js';
 import { launchDispatch } from './launch.js';
 import { schedulePump } from './pump.js';
@@ -304,6 +300,8 @@ export function unwatchedSettle(plan: DispatchPlan): {
  * @param opts.budgetMs - How long THIS park may last, when that is less than the
  *   plan's whole budget. A re-park passes what is left of the original wait
  *   rather than the whole of it again; see {@link returnToQueue}.
+ * @param opts.notBefore - Not before this time: the run it waits behind named
+ *   when to try again ({@link reparkBehindLiveRun}).
  * @param opts.noTimer - No wait bound at all: only the pump starts it, at the
  *   settle of the run it waits behind ({@link reparkBehindLiveRun}).
  */
@@ -314,15 +312,10 @@ export function parkDispatch(
     waitingOnLock?: boolean;
     budgetMs?: number;
     notBefore?: string;
-    schedulingRetry?: boolean;
     held?: QueuedWaitingOn;
     noTimer?: true;
   }
 ): void {
-  if (plan.turn.privateDispatchSignal?.aborted) {
-    settle.resolve({ accepted: false, suspended: true });
-    return;
-  }
   // Taken HERE, where the message was accepted, and applied wherever the pump
   // eventually calls `launch` — which is inside the PREVIOUS turn's scope on
   // both routes that reach it: the projector's `turn_end`, and the turn handing
@@ -332,23 +325,7 @@ export function parkDispatch(
   // below never had the problem, because a timer captures its creation context;
   // this makes the two paths agree.
   const scope = captureDispatchScope();
-  const deadline = (): number | undefined => {
-    const receiptId = plan.turn.privateReceiptId;
-    const durable = receiptId
-      ? getPrivateSessionMessageAcceptanceService()?.dispatchNotBefore(receiptId)
-      : undefined;
-    const dates = [durable, opts?.notBefore].filter((date) => date !== undefined);
-    if (dates.some((date) => !Number.isFinite(Date.parse(date))))
-      throw new PrivateSessionMessageRefusalError(
-        'invalid_source_deferral',
-        'This private message cannot be scheduled.'
-      );
-    return dates.length ? Math.max(...dates.map((date) => Date.parse(date))) : undefined;
-  };
-  // A failed schedule read proves no authority loss. Retry its real gate after a bounded
-  // delay, without changing the source's durable budget deadline or claiming a runtime slot.
-  const schedulingRetryMs = 1000;
-  const notBefore = opts?.schedulingRetry ? Date.now() + schedulingRetryMs : deadline();
+  const notBefore = opts?.notBefore !== undefined ? Date.parse(opts.notBefore) : undefined;
   const rearmDeadline = (): void => {
     clearTimeout(entry.timer);
     entry.timer = setTimeout(
@@ -365,9 +342,6 @@ export function parkDispatch(
   const entry: PendingDispatch = {
     abandon: () => plan.turn.onSettled?.('failed'),
     folded: () => plan.turn.onSettled?.('ok'),
-    ...(plan.turn.privateDispatchSignal
-      ? { privateDispatchSignal: plan.turn.privateDispatchSignal }
-      : {}),
     messageId: plan.messageId,
     ...(plan.runId !== undefined ? { runId: plan.runId } : {}),
     sessionKey: plan.sessionKey,
@@ -389,38 +363,7 @@ export function parkDispatch(
         }
         return;
       }
-      if (plan.turn.privateDispatchSignal?.aborted) {
-        clearTimeout(entry.timer);
-        pending.delete(plan.messageId);
-        settle.resolve({ accepted: false, suspended: true });
-        return;
-      }
-      // Recheck durable authority even when the ordinary wait-budget timer forces a launch.
-      try {
-        entry.notBefore = deadline();
-      } catch (error) {
-        const receiptId = plan.turn.privateReceiptId;
-        const service = getPrivateSessionMessageAcceptanceService();
-        if (receiptId && !service?.isPreclaimRefusal(receiptId, error)) {
-          entry.notBefore = Date.now() + schedulingRetryMs;
-          rearmDeadline();
-          return;
-        }
-        clearTimeout(entry.timer);
-        pending.delete(plan.messageId);
-        if (receiptId && service) {
-          service.cancel(
-            receiptId,
-            error instanceof PrivateSessionMessageRefusalError
-              ? error.code
-              : 'authority_changed_before_dispatch'
-          );
-          emitQueueUpdate(entry.sessionKey);
-        }
-        settle.reject(error);
-        schedulePump(entry.sessionKey);
-        return;
-      }
+      // Not before its time, even when the wait bound forces the launch.
       if (entry.notBefore !== undefined && entry.notBefore > Date.now()) {
         rearmDeadline();
         schedulePump(entry.sessionKey);

@@ -122,6 +122,22 @@ export interface DispatcherRunFeed {
    */
   handBack(runId: string): void;
   /**
+   * The chat's busy state may have ended: called where the dispatcher wakes
+   * its pump for that chat, so a protected run waiting `chat_busy` on the space
+   * side is tried again at that state's own wake, not only at the worker's
+   * backoff (T11b, §4.7 "Never parked").
+   *
+   * @param chatKey - The chat, by the id its queue rows are kept under.
+   */
+  chatMayBeFree?(chatKey: string): void;
+  /**
+   * Whether a run is `starting` now: the record's half of a protected launch's
+   * last check at the line (T11b, §4.7).
+   *
+   * @param runId - The run.
+   */
+  runStarting?(runId: string): boolean;
+  /**
    * The chat's live run (`starting`, `started` or `running`), by id: what the
    * computer face reads before it takes a run whose words stay at their
    * source (§3.1, `chat_busy`).
@@ -177,6 +193,30 @@ export interface DispatcherRunFeed {
    * @param why - What ended it, kept in `ending_detail`.
    */
   cancel(runId: string, why: string): void;
+  /**
+   * A protected run a gone boot's death ended after `started` (T11b): it is
+   * marked `outcome_unknown`, so recovery never carries it on (§7.3).
+   *
+   * @param runId - The run, just ended.
+   * @returns Whether it was such a run and is now marked.
+   */
+  outcomeUnknownAfterDeadBoot(runId: string): boolean;
+  /**
+   * A protected run whose receipt nobody can know the outcome of (T11b): a
+   * `queued` or `starting` run is cancelled `outcome_unknown`; one a gone boot
+   * left `started` or `running` ends in doubt. This boot's own live turn runs on.
+   *
+   * @param runId - The run.
+   */
+  outcomeUnknown(runId: string): void;
+  /**
+   * A protected run's page moved to another chat (T11b): a `queued` run moves
+   * with it. A run already handed over stays where its turn is.
+   *
+   * @param runId - The run.
+   * @param toChatKey - The chat it waits in now.
+   */
+  moveQueued(runId: string, toChatKey: string): void;
   /**
    * A waiting row's words joined another run's turn (transition 6). Called
    * inside the transaction that removes the row.

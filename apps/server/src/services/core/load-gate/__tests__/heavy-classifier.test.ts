@@ -126,6 +126,13 @@ const WRAPPED: readonly (readonly [string, string | null])[] = [
   ["bash -lc 'tsc -p .'", 'tsc'],
   ['echo "$(tsc --noEmit)"', 'tsc'],
   ['sh -c "ls -la"', null],
+  // What the guard's word reading changed leaves these as they were.
+  ['echo x > $(tsc --noEmit)', 'tsc'],
+  ['echo x > `pnpm build`', 'pnpm'],
+  ['for f in a; do for g in b; do pnpm build; done; done', 'pnpm'],
+  // A here-string or arithmetic `<<` no longer hides the next line as a heredoc.
+  ['cat <<< hi\npnpm verify', 'pnpm'],
+  ['echo $((x<<y))\npnpm verify', 'pnpm'],
 ];
 
 describe('classifyCommand, built-in list', () => {

@@ -20,7 +20,7 @@
  * server already composed.
  *
  * It happens one step earlier instead, in the async wrapper that already awaits
- * the caller's identity (`mcp-tool-gate.ts`), and the resolved subject is handed
+ * the caller's identity (`registry.invoke`), and the resolved subject is handed
  * to the gate as data. That is the same shape `resolveContext` already has, for
  * the same reason.
  *

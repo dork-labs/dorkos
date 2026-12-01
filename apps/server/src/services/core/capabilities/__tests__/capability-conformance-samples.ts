@@ -322,6 +322,10 @@ export function conformanceSampleInputs(
     'push.remove_subscription': { id: 'conformance-device' },
     // A port is required; the conformance probe finds nothing listening.
     'workbench.check_port': { port: 9 },
+    // The profile and read-state doors refuse a call with no room author (DOR-4978).
+    'profile.link_identity': { authorId: 'conformance-author' },
+    'profile.unlink_identity': { authorId: 'conformance-author' },
+    'read-cursors.advance': { kind: 'session', id: 'conformance-session', lastReadSeq: 1 },
     'mcp.check_global_tools': { name: 'conformance-srv' },
     'mcp.undo_global_allow': {
       name: 'conformance-srv',
@@ -331,6 +335,10 @@ export function conformanceSampleInputs(
     // A chat id is required, so `{}` would be a ZodError. With no run record
     // wired here, the handler answers its own `NOT_READY` refusal.
     'runs.chat_runs': { id: '00000000-0000-4000-8000-0000000c0a55' },
+    // A computer's id is required. With no records installed here, each answers its own
+    // `NOT_READY`; the rename refuses the caller first (W5).
+    'space-computers.get': { hostId: '01JZZZZZZZZZZZZZZZZZZZZZZZ' },
+    'space-computers.rename': { hostId: '01JZZZZZZZZZZZZZZZZZZZZZZZ', name: 'Probe' },
     // An agent or chat is required. No agent is registered and no work graph is
     // installed here, so each answers its own `WORK_GRAPH_AGENT_NOT_FOUND` or `NOT_READY`.
     // The chat domain (DOR-3040): no calling chat here, so each one refuses.

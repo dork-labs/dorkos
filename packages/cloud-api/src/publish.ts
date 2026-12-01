@@ -70,6 +70,13 @@ export * from './publish-files.js';
  *
  * **No answer echoes a secret.** No error answer carries a link, a link key, a
  * token or a password. A password appears only in the one answer that made it.
+ * Every answer that carries a link or a password is sent with
+ * `Cache-Control: no-store`.
+ *
+ * **Who learns a page's identity.** A caller with the same answers whether a
+ * page is its own, another account's, or missing, and whether or not it holds
+ * the ability: a refusal is the same bytes in each case, so a service may check
+ * the ability before or after it looks the page up.
  *
  * This file names no host. A page's link is opaque and given by the service.
  */
@@ -489,8 +496,10 @@ export const PublishPageDetailSchema = z
 /**
  * `GET /v1/publish/pages/{pageId}/versions/{version}/files`: a version's file
  * list. Needs `pages:read`. The bytes come as one zip from
- * `…/versions/{version}/download` (`application/zip`, as an attachment), so
- * this API never serves a page's own files under their own types.
+ * `…/versions/{version}/download`, sent as `application/zip` with
+ * `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff` and
+ * `Content-Security-Policy: sandbox`, so this API never serves a page's own
+ * files under their own types and a browser never runs one.
  */
 export const PublishVersionFilesSchema = z
   .object({

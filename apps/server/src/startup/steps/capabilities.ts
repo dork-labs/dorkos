@@ -30,6 +30,7 @@ import { eventFanOut } from '../../services/core/event-fan-out.js';
 import { bindReadOnlyMcpToolRegistry } from '../../services/core/external-mcp/tool-security.js';
 import { movedToolTierOf } from '../../services/core/capabilities/declarations/gate-action.js';
 import { bindMovedToolTiers } from '../../services/runtimes/claude-code/messaging/classifier-context.js';
+import { bindDorkosToolNames } from '../../services/audit/record-tool-use.js';
 import { initApprovalSubjectResolvers } from '../../services/core/approvals/index.js';
 import { initCapabilityTierGate } from '../../services/core/capabilities/index.js';
 import { onTrustStopChange } from '../../services/core/operator/config-write.js';
@@ -86,6 +87,8 @@ import { sessionRelayDoorDeps } from '../../routes/session-relay.js';
 import { captureClientError } from '../../services/core/error-reporter.js';
 import { probeLoopbackPort } from '../../services/workbench-serve/index.js';
 import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
+import { readStateDoorDeps } from '../../routes/read-cursors.js';
+import { profileDoorDeps } from '../../routes/profile.js';
 import { writeDefaultAgent } from '../../routes/config.js';
 import { managedCloudRefusalCode } from '../../routes/managed-cloud-error.js';
 import { extensionPersonDoorDeps } from '../../routes/extensions-approval.js';
@@ -218,6 +221,11 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // The app's crash reports and the dev-server port check, on every server (DOR-4978).
       clientErrorDeps: { capture: captureClientError },
       portCheckDeps: { probe: probeLoopbackPort, personalComputer: isPersonalComputer },
+      // The person's profile writes, on `/api/profile` beside its photo routes (DOR-4978).
+      ...(deps.profile && { profileDoorDeps: profileDoorDeps(deps.profile) }),
+      // A person's read cursors, on `/api/read-cursors` (DOR-4978): the stores the hand
+      // route reached, read at call time.
+      readStateDoorDeps,
       // `templates.list` reads the data directory the template routes write.
       ...(deps.templates && { templateDeps: { dorkHome: deps.templates.dorkHome } }),
       // The default agent's writer, on `/api/config/agents/defaultAgent` on every server (DOR-4978).
@@ -348,13 +356,12 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   // A running extension's tools join and leave the registry (DOR-2685); every
   // open window re-fetches the catalog and the permissions page when they do.
   wireCapabilitiesChangedBroadcast(refs.capabilityRegistry, eventFanOut);
-  // The login-off `/mcp` carve-out reads each capability's own `readOnlyCarveOut` from this
-  // registry; until here nothing is tokenless (C9b).
-  bindReadOnlyMcpToolRegistry(refs.capabilityRegistry);
-  // Auto mode's notes keep covering the hand tools that moved onto the registry: a capability
-  // gated by its old tool name answers with its own tier, and nothing else does (C9b).
+  // From here (C9b): the login-off carve-out reads each capability's own flag, Auto mode's notes
+  // read a moved tool's own tier, and Doe's DorkOS tools are the names capabilities list.
   const composed = refs.capabilityRegistry;
+  bindReadOnlyMcpToolRegistry(composed);
   bindMovedToolTiers((name) => movedToolTierOf(composed, name));
+  bindDorkosToolNames(composed);
   // Extensions started at boot, before the registry existed: hand every
   // running one's tools over now, and every later start hands its own over
   // as it starts. An uninstall clears the removed extension's per-tool

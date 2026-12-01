@@ -17,8 +17,6 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { composeCapabilityRegistryForDocs } from '../../self-description/dorkos-registry.js';
-import { MCP_TOOL_TIERS } from '../../mcp-tool-tiers.js';
-import { gateHandRegisteredMcpTools } from '../../mcp-tool-gate.js';
 import { ApprovalService } from '../../approvals/index.js';
 import { eventFanOut } from '../../event-fan-out.js';
 import { defineCapability } from '../capability-definition.js';
@@ -98,10 +96,9 @@ describe('the census: every DorkOS tool is classed', () => {
     ...composeCapabilityRegistryForDocs().capabilities.map(
       (capability) => gateViewOf(capability).id
     ),
-    ...Object.keys(MCP_TOOL_TIERS),
   ];
 
-  it('names every capability and hand-registered tool an agent can reach', () => {
+  it('names every capability an agent can reach', () => {
     const unclassed = reachable().filter((name) => !Object.hasOwn(DORKOS_TOOL_READS, name));
     expect(
       unclassed,
@@ -110,7 +107,7 @@ describe('the census: every DorkOS tool is classed', () => {
   });
 
   it('names nothing that no longer exists', () => {
-    const names = new Set(reachable());
+    const names = new Set<string>(reachable());
     expect(Object.keys(DORKOS_TOOL_READS).filter((name) => !names.has(name))).toEqual([]);
   });
 
@@ -250,10 +247,10 @@ describe('a DorkOS tool that returns outside text marks the turn', () => {
 
   describe('a list that may name a third-party package', () => {
     // Moved onto the registry gated by these names (C9b): read through a stand-in there.
-    const MOVED_READS = ['mesh_list', 'mesh_inspect', 'list_extensions', 'test_extension'] as const;
+    type MovedRead = 'mesh_list' | 'mesh_inspect' | 'list_extensions' | 'test_extension';
     // The agent directory reads are capabilities gated by their old names (C9b): a stand-in
     // under that name answers `body`, so only the marking by that name is under test.
-    const viaRegistry = (gateId: (typeof MOVED_READS)[number], body: unknown) =>
+    const viaRegistry = (gateId: MovedRead, body: unknown) =>
       composeRegistry(
         [
           {
@@ -285,26 +282,7 @@ describe('a DorkOS tool that returns outside text marks the turn', () => {
           retryChannel: 'mcp-argument',
         }
       );
-    const call = (name: string, body: unknown) =>
-      (MOVED_READS as readonly string[]).includes(name)
-        ? viaRegistry(name as (typeof MOVED_READS)[number], body)
-        : (
-            gateHandRegisteredMcpTools(
-              [
-                {
-                  name,
-                  description: 'probe',
-                  inputSchema: {},
-                  handler: async () => ({
-                    content: [{ type: 'text' as const, text: JSON.stringify(body) }],
-                  }),
-                },
-              ],
-              async () => ({ identity: AGENT }),
-              undefined,
-              () => ({ sessionId: chat })
-            )[0]!.handler as (a: unknown, b: unknown) => Promise<unknown>
-          )({}, {});
+    const call = (name: MovedRead, body: unknown) => viaRegistry(name, body);
     let chat = '';
 
     it('marks an agent list naming an agent installed from a marketplace package', async () => {
