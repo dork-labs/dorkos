@@ -24,4 +24,6 @@ Watch beside it: `main-green`. Squash merges leave one commit per PR on `main`; 
 
 Revert (set `grouping_strategy` back to `ALLGREEN`, same commands, status `reverted`) if a red episode on `main` traces to a PR that merged on a later entry's build, if entries ahead of a red last entry get ejected with it, or if `wasted-queue-builds` is not below 0.05 after 14 days.
 
+Before applying: known-failures M3 (`packages/ci-steward/src/known-failures.ts`) must first cover every PR in `merge_group.base_sha..HEAD`, not only `HEAD^1..HEAD`; until then the tool reads the queue's grouping at run time and gives an empty list under anything but ALLGREEN.
+
 The minimum group size (3) is deliberately not changed here: a second change to the queue in the same window would confound this verdict.

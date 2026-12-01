@@ -11,6 +11,9 @@
  *
  *  - the run is a `merge_group` build. The pull-request leg is not built (it
  *    waits on S7, the gate's KNOWN LIMIT);
+ *  - main's active branch rules, read at run time, hold exactly one
+ *    `merge_queue` rule, and its `grouping_strategy` is `ALLGREEN` (below).
+ *    An unreadable answer or any other shape gives an empty list;
  *  - the queue entry's PR, found with main's `queue-repeat-guard.sh
  *    pr-from-ref`, comes from this repository, is not Dependabot's, and its
  *    change touches no dependency manifest, lockfile or patch (M3);
@@ -19,8 +22,8 @@
  *    facts and its creation time are read: never its body or comments (M5);
  *  - main's newest completed push run of the workflow, chosen by file path
  *    with `event == push`, `head_branch == main` and a head repository that is
- *    this repository, failed (M1). Its report artifacts are the only source of
- *    the list's contents (M5);
+ *    this repository, failed (M1), on its first attempt (`run_attempt == 1`).
+ *    Its report artifacts are the only source of the list's contents (M5);
  *  - the red stretch began at most four hours ago (S2), measured from the
  *    earlier of the issue's creation and main's first red run after its last
  *    green one;
@@ -29,13 +32,19 @@
  *    report job that ran (test-binary, codex-sandbox), and no other.
  *
  * ENTRIES AHEAD IN THE QUEUE: this relies on the queue's ALLGREEN grouping
- * (ruleset 19893973). M3 reads only this entry's PR and `HEAD^1..HEAD`, not
- * the entries ahead of it in `merge_group.base_sha..HEAD`. Under ALLGREEN each
+ * (ruleset 19893973), which `queueGrouping` reads before anything else. M3
+ * reads only this entry's PR and `HEAD^1..HEAD`, not the entries ahead of it
+ * in `merge_group.base_sha..HEAD`. Under ALLGREEN each
  * entry ahead has its own queue build, with its own list under the same M3
  * rules, and must pass for anything behind it to merge; if it fails, the queue
  * rebuilds the entries behind it without it. Under HEADGREEN a group merges on
  * its last entry's build alone, so switching (ledger 261031-091500) must first
- * extend M3 to every PR in `merge_group.base_sha..HEAD`.
+ * extend M3 to every PR in `merge_group.base_sha..HEAD`. Until then a switch
+ * empties every list.
+ *
+ * A RE-RUN SOURCE: the artifacts API names no attempt, so a report from an
+ * earlier attempt cannot be told from one of the latest. A run with
+ * `run_attempt` other than 1 gives an empty list.
  *
  * WHAT IT LISTS: tests whose every result in that run is `failed`, each with
  * its failure signature (S1). It never lists a test that passed or flaked
@@ -123,6 +132,24 @@ function empty(opts: KnownOptions, why: string, extra: Partial<KnownList> = {}):
 const at = (o: Obj, ...keys: string[]): unknown =>
   keys.reduce<unknown>((v, k) => (isObj(v) ? v[k] : undefined), o);
 
+/** The queue's grouping on main: why it is not ALLGREEN, or null. */
+function queueGrouping(opts: KnownOptions, deps: KnownDeps): string | null {
+  let doc: unknown;
+  try {
+    doc = deps.api(`repos/${opts.repo}/rules/branches/main?per_page=100`);
+  } catch {
+    doc = undefined;
+  }
+  if (!Array.isArray(doc) || doc.length >= 100) return "main's branch rules could not be read";
+  const queue = doc.filter((r) => isObj(r) && r.type === 'merge_queue');
+  if (queue.length !== 1)
+    return `main's branch rules hold ${queue.length} merge_queue rules, not one`;
+  const grouping = at(queue[0] as Obj, 'parameters', 'grouping_strategy');
+  if (grouping !== 'ALLGREEN')
+    return `main's merge queue groups by ${JSON.stringify(grouping ?? null)}, not ALLGREEN`;
+  return null;
+}
+
 /** M3: why this queue entry's PR gets no list, or null. */
 function refusesPr(opts: KnownOptions, deps: KnownDeps): string | null {
   const pr = deps.prFromRef(opts.ref);
@@ -180,6 +207,8 @@ interface MainRun {
   sha: string;
   conclusion: string;
   created: number;
+  /** `run_attempt`, NaN when it is not a number. */
+  attempt: number;
 }
 
 /** M1: main's completed push runs of the workflow, newest first. */
@@ -211,7 +240,8 @@ function mainRuns(opts: KnownOptions, deps: KnownDeps): MainRun[] | string {
       continue;
     const created = Date.parse(String(r.created_at));
     if (Number.isNaN(created)) continue;
-    out.push({ id: r.id, sha: r.head_sha, conclusion: r.conclusion, created });
+    const attempt = typeof r.run_attempt === 'number' ? r.run_attempt : NaN;
+    out.push({ id: r.id, sha: r.head_sha, conclusion: r.conclusion, created, attempt });
   }
   return out.sort((a, b) => b.created - a.created || b.id - a.id);
 }
@@ -266,6 +296,8 @@ function build(opts: KnownOptions, deps: KnownDeps): KnownList {
     return empty(opts, `${opts.workflow} with ${opts.runner} is not a workflow this list serves`);
   if (opts.event !== 'merge_group')
     return empty(opts, `a ${opts.event} run; the list serves merge-queue builds only`);
+  const grouping = queueGrouping(opts, deps);
+  if (grouping !== null) return empty(opts, grouping);
   const pr = refusesPr(opts, deps);
   if (pr !== null) return empty(opts, pr);
   const issue = alarmIssue(opts, wf.name, deps);
@@ -282,6 +314,8 @@ function build(opts: KnownOptions, deps: KnownDeps): KnownList {
   };
   if (run.conclusion !== 'failure')
     return empty(opts, `main's newest push run concluded '${run.conclusion}'`, ctx);
+  if (run.attempt !== 1)
+    return empty(opts, `main's run ${run.id} is attempt ${run.attempt}, not its first`, ctx);
   // S2: the stretch began at main's first red run after its last green one.
   const green = runs.findIndex((r) => r.conclusion === 'success');
   if (green < 0) return empty(opts, 'no green push run is among the newest fifty', ctx);

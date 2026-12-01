@@ -336,10 +336,11 @@ function checkDocBlocks(root: string, files: HandFiles, fix: boolean, fixed: str
 /**
  * Main's known-failures list reaches only `test` and `browser-test` (DOR-5579,
  * Security's M4). A workflow other than those two, or any script under
- * `scripts/`, that names `known-failures` or `--known` is a finding, so wiring
- * the list into another gate (security-gate, security-verdict, pr-gates,
- * scripts-test, fixtures, harness), directly or through a script that hands
- * `--known` to quarantine-gate, cannot happen quietly.
+ * `scripts/` or `.github/scripts/` (a script extension, or none at all),
+ * that names `known-failures` or `--known` is a finding, so wiring the list
+ * into another gate (security-gate, security-verdict, pr-gates, scripts-test,
+ * fixtures, harness), directly or through a script that hands `--known` to
+ * quarantine-gate, cannot happen quietly.
  *
  * @param root - Repo root.
  * @param dir - The workflows directory, repo-relative.
@@ -357,9 +358,12 @@ export function checkKnownFailuresHomes(root: string, dir: string): Finding[] {
   const walk = (rel: string): string[] =>
     readdirSync(path.join(root, rel), { withFileTypes: true }).flatMap((e) => {
       if (e.isDirectory()) return e.name === 'node_modules' ? [] : walk(`${rel}/${e.name}`);
-      return e.isFile() && /\.(?:sh|bash|[cm]?[jt]s|py)$/.test(e.name) ? [`${rel}/${e.name}`] : [];
+      const script = /\.(?:sh|bash|[cm]?[jt]s|py)$/.test(e.name) || !e.name.includes('.');
+      return e.isFile() && script ? [`${rel}/${e.name}`] : [];
     });
-  const scripts = existsSync(path.join(root, 'scripts')) ? walk('scripts') : [];
+  const scripts = ['scripts', '.github/scripts'].flatMap((d) =>
+    existsSync(path.join(root, d)) ? walk(d) : []
+  );
   return [...workflows, ...scripts.sort()].filter(names).map((file) => ({
     code: 'known/elsewhere',
     file,

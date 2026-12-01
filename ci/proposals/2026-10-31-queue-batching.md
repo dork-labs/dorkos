@@ -65,6 +65,8 @@ Under HEADGREEN, an earlier entry merges on the last entry's build. That is safe
 
 No required job reads a PR number from the `gh-readonly-queue/.../pr-N` ref or reads labels on `merge_group`.
 
+**Before HEADGREEN: known-failures M3.** The known-failures list in `test`'s planner (DOR-5579) reads the queue entry's PR from that ref and checks only `HEAD^1..HEAD`. M3 must first cover every PR in `merge_group.base_sha..HEAD` before the queue moves to HEADGREEN. Until it does, the tool reads main's `merge_queue` rule at run time and gives an empty list unless `grouping_strategy` is `ALLGREEN`.
+
 ### 2. `security-gate.mjs` still fails closed when a group merges on a later entry's result
 
 `groupMembers` (`.github/scripts/security-gate.mjs:47`) starts at the event's `head_sha` and walks each entry's `baseCommit` back to `base_sha`. So the LAST entry's `security-gate` run checks the approval of every PR ahead of it in the build, each against its own queued diff, and throws on the first one without a `security-review` success on its exact head. HEADGREEN therefore cannot skip a security check: the build the group merges on is the build that checks everyone.
