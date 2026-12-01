@@ -131,6 +131,24 @@ export function canTakeWork(row: RankedAccount, mainForAgents = true): boolean {
   return mayPickAccount(accountFactOf(signedIn, 0), { mainForAgents });
 }
 
+/**
+ * Whether an agent may be put on this account as its standing default, on a
+ * person's yes (DOR-3591). The same filter every pick reads, {@link reseatCandidates}
+ * then `mayPickAccount`: the same runtime, never DorkOS credits or the main sign-in
+ * unless `mainForAgents` (both judged by folder), never one kept out of automatic
+ * moves, not allowed in the project, or whose sign-in needs a look. Room does not
+ * count: a default waits for its account, so one that is out or signed out may be
+ * proposed and its card says so.
+ *
+ * @param row - The ranked account.
+ * @param runtime - The agent's runtime once the change lands.
+ * @param mainForAgents - The person's `runtimes.agentsUseMainSignIn`.
+ */
+export function mayStandOn(row: RankedAccount, runtime: string, mainForAgents: boolean): boolean {
+  if (reseatCandidates([row], runtime).length === 0) return false;
+  return mayPickAccount({ ...accountFactOf(row, 0), room: 'ok' }, { mainForAgents });
+}
+
 /** When an out or nearly-out account is usable again, or `null` when unknown. */
 function usableAgainAt(usage: AccountUsage): string | null {
   if (usage.state === 'limited') return usage.limit?.resetsAt ?? null;

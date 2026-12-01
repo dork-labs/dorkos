@@ -13,7 +13,7 @@ import type { AgentRegistry } from '@dorkos/mesh';
 import type { McpAppServerConnection } from '@dorkos/shared/agent-runtime';
 
 import {
-  isTrustedCaller,
+  personIsBehind,
   type CapabilityDeps,
   type CapabilityHandlerContext,
 } from '../core/capabilities/index.js';
@@ -224,10 +224,7 @@ export function personRepin<T>(
   context: CapabilityHandlerContext,
   write: () => Promise<T>
 ): Promise<T> {
-  // Only a card a person answered for THIS call (`via: 'approval'`). A standing
-  // Allowed permission (`via: 'permission'`) or a waited-out hold is no person.
-  const person = context.approval?.via === 'approval' || isTrustedCaller(context.trusted);
-  if (!person) return write();
+  if (!personIsBehind(context)) return write();
   // The pin is a convenience on top of the write: a registry that can't name
   // the agent's home leaves the pin alone (the next turn asks) and never
   // stands in the way of the person's change.
