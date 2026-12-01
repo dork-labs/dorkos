@@ -3,6 +3,7 @@ covers:
   - 'fix(protected-paths): a name too long for any file system, or a path through a file, names nothing'
   - "fix(shell-guard): every runtime refuses a shell write it can't read exactly, and Claude Code checks the whole protected list"
   - 'refactor(shell-guard): the desktop-data check takes its folders, so the shell guard keeps one import of the protected list'
+  - 'fix(shell-guard): the sqlite3 program reads a protected database only with -safe and a read-only open'
 ---
 
 ### Fixed

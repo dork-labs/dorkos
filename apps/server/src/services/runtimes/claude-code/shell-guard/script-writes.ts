@@ -36,3 +36,52 @@ export function scriptWrites(script: string): boolean {
   if (SCRIPT_WRITES.test(script)) return true;
   return DATABASE_OPENS.test(script.replace(READ_ONLY_CONNECT, ''));
 }
+
+/** `sqlite3` options that take the next word as their value, so it isn't the database. */
+const SQLITE_VALUE_OPTIONS = new Set([
+  '-cmd',
+  '-init',
+  '-separator',
+  '-newline',
+  '-nullvalue',
+  '-vfs',
+  '-mmap',
+  '-lookaside',
+  '-pagecache',
+  '-heap',
+  '-maxsize',
+]);
+
+/**
+ * The database a `sqlite3` call opens, and whether it opens it only to read (DOR-5469, Security).
+ * It reads only with `-safe` and either `-readonly` or a `file:` URI with `mode=ro`: without
+ * `-safe`, the SQL text can write files or run programs through dot commands, `ATTACH` or
+ * `load_extension`, where the guard can't see. A `file:` URI is read as the path it names.
+ *
+ * @param args - The words after `sqlite3`.
+ */
+export function sqliteOpen(
+  args: readonly string[]
+): { database: string; reads: boolean } | undefined {
+  let database: string | undefined;
+  for (let at = 0; at < args.length; at++) {
+    const arg = args[at]!;
+    if (SQLITE_VALUE_OPTIONS.has(arg.replace(/^--/, '-'))) at += 1;
+    else if (!arg.startsWith('-')) {
+      database = arg;
+      break;
+    }
+  }
+  if (database === undefined) return undefined;
+  const flags = new Set(
+    args.filter((arg) => arg.startsWith('-')).map((arg) => arg.replace(/^--/, '-'))
+  );
+  const uri = /^file:/i.test(database);
+  const readOnly = flags.has('-readonly') || (uri && /[?&]mode=ro(?:&|$)/.test(database));
+  const named = uri
+    ? decodeURIComponent(
+        database.replace(/^file:(?:\/\/localhost(?=\/)|\/\/(?=\/))?/i, '').split('?')[0]!
+      )
+    : database;
+  return { database: named, reads: flags.has('-safe') && readOnly };
+}

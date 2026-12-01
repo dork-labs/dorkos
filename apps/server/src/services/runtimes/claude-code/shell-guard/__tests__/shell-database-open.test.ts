@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { checkShellCall, refusalWords } from '../refusal-words.js';
 import { shellWriteVerdict, type ShellGuardRoots } from '../shell-check.js';
 
 const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'shell-database-open-')));
@@ -65,5 +66,35 @@ describe('a script that opens a protected database', () => {
 
   it('leaves a script that only names the database alone', () => {
     expect(shellWriteVerdict(`python3 -c "print('${db}')"`, roots)).toBe('none');
+  });
+});
+
+describe('the sqlite3 program on a protected database (Security)', () => {
+  it.each([
+    ['a plain open', `sqlite3 ${db} 'select 1'`],
+    ['-readonly without -safe', `sqlite3 -readonly ${db} 'select 1'`],
+    ['-safe without a read-only open', `sqlite3 -safe ${db} 'select 1'`],
+    ['a file: URI without mode=ro', `sqlite3 -safe 'file:${db}' 'select 1'`],
+    ['a file: URI with mode=rw', `sqlite3 -safe 'file:${db}?mode=rw' 'select 1'`],
+    ['a write, read-only or not', `sqlite3 ${db} 'delete from sessions'`],
+    ['options before the database', `sqlite3 -cmd '.mode csv' ${db} 'select 1'`],
+  ])('refuses %s', (_form, command) => {
+    expect(shellWriteVerdict(command, roots)).toBe('writes');
+  });
+
+  it.each([
+    ['-readonly -safe', `sqlite3 -readonly -safe ${db} 'select 1'`],
+    ['-safe -readonly, in either order', `sqlite3 -safe -readonly ${db} 'select 1'`],
+    ['a file: URI with mode=ro and -safe', `sqlite3 -safe 'file:${db}?mode=ro' 'select 1'`],
+  ])('lets %s read', (_form, command) => {
+    expect(shellWriteVerdict(command, roots)).toBe('none');
+  });
+
+  it('tells the agent the read form first, then DorkOS’s tools, then a person', async () => {
+    const answer = await checkShellCall(`sqlite3 ${db} 'select 1'`, roots, false);
+    const said = refusalWords(answer)!;
+    expect(said).toContain('sqlite3 -readonly -safe');
+    expect(said.indexOf('-readonly -safe')).toBeLessThan(said.indexOf('DorkOS’s own tools'));
+    expect(said.indexOf('DorkOS’s own tools')).toBeLessThan(said.indexOf('ask a person'));
   });
 });

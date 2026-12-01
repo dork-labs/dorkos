@@ -22,7 +22,7 @@ import { realLocation } from '../tool-gate/held-turn-reads.js';
 import { cookieStoreRules, namesCookieStore, writesCookieStore } from './cookie-store-writes.js';
 import { desktopDataTest } from './desktop-data.js';
 import { protectedWrites } from './protected-writes.js';
-import { scriptWrites } from './script-writes.js';
+import { scriptWrites, sqliteOpen } from './script-writes.js';
 import { NO_START, startingFolder } from './call-folder.js';
 import {
   commandOf,
@@ -498,8 +498,10 @@ export function writtenWords(segment: ShellSegment, previous?: ShellSegment): Wr
   }
   if (verb === 'patch') written.push(...operands.map((word) => plain(word)));
   // A database tool can write the file it opens, so its file counts as written: a cookie store
-  // takes a planted row as easily as a copied file (DOR-4136).
-  if (verb === 'sqlite3' && operands[0] !== undefined) written.push(plain(operands[0]));
+  // takes a planted row as easily as a copied file (DOR-4136). Only `-safe` with a read-only open
+  // reads it and nothing more (`sqliteOpen`, DOR-5469).
+  const database = verb === 'sqlite3' ? sqliteOpen(args) : undefined;
+  if (database && !database.reads) written.push(plain(database.database));
   if (verb === 'git') {
     const rest = args[0] === '-C' ? args.slice(2) : args;
     const sub = rest.find((arg, i) => !arg.startsWith('-') && !/^-c$/.test(rest[i - 1] ?? ''));

@@ -69,7 +69,7 @@ const UNCLEAR_WORDS: Readonly<Record<UnclearWhy, string>> = {
 
 /** What the agent is told for a write to DorkOS's own database. */
 export const SHELL_DATABASE_WRITE_REASON =
-  'An agent’s shell can’t open DorkOS’s database, so this command didn’t run. Use DorkOS’s own tools to read or change its data, or ask a person.';
+  'An agent’s shell can’t open DorkOS’s database in a way that can change it, so this command didn’t run. To read it, use sqlite3 -readonly -safe <the database> "<your query>", which needs sqlite3 3.37 or later. To change it, use DorkOS’s own tools, or ask a person.';
 
 /**
  * The words for a refused write that has a reason to say more about, or `undefined` for the
