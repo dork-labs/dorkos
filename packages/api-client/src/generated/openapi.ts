@@ -5756,7 +5756,7 @@ export interface paths {
         };
         /**
          * List the models a runtime offers
-         * @description The models the resolved runtime offers: `runtime` if named, else the runtime of `sessionId`, else the default runtime. A session on DorkOS credits (or `account=dorkos-credits` with no session) gets only the models credits serve on the runtime’s protocol, the recommended one first, once the service says which protocols its models are on. When the service cannot be read, the last list it answered stands, marked out of date.
+         * @description The models the resolved runtime offers: `runtime` if named, else the runtime of `sessionId`, else the default runtime. A chat on DorkOS credits (or `account=dorkos-credits` with no chat) gets only the models credits serve on the runtime’s protocol, the recommended one first, once the service says which protocols its models are on. When the service cannot be read, the last list it answered stands, marked out of date.
          */
         get: operations["models.get"];
         put?: never;
@@ -6128,7 +6128,7 @@ export interface paths {
          * See how DorkOS reaches apps
          * @description **Preview.** This operation may change in any release.
          *
-         *     Each provider’s setup: whether its key is saved and it registered, how it holds sign-ins, and the error when a saved key was refused. `appConnections` lists every way set up to reach apps and names the one new apps use. Never carries a secret.
+         *     Each way DorkOS can reach apps: whether its key is saved and it registered, how it holds sign-ins, and the error when a saved key was refused. `appConnections` lists every way set up to reach apps and names the one new apps use. Never carries a secret.
          */
         get: operations["connectors.list_providers"];
         put?: never;
@@ -9436,7 +9436,7 @@ export interface paths {
         };
         /**
          * List the projects this machine knows
-         * @description Every git main checkout the server has seen as a session, agent, workspace or install folder whose folder exists right now, sorted by name. A root only an extension reported or a lookup named is not listed until it is seen. A project whose folder is gone is hidden, not forgotten (a drive may be unplugged). Each project's `name` is URL-safe, unique, and never changes once given: the folder's name, or `name~parent` when another project already had it. `originRepo` is the `owner/name` of a GitHub `origin` remote, else null. A page at a time: pass `nextCursor` back as `cursor` for the next page. A project seen or hidden while paging can repeat or be missed.
+         * @description Every git main checkout the server has seen as a chat, agent, workspace or install folder whose folder exists right now, sorted by name. A root only an extension reported or a lookup named is not listed until it is seen. A project whose folder is gone is hidden, not forgotten (a drive may be unplugged). Each project's `name` is URL-safe, unique, and never changes once given: the folder's name, or `name~parent` when another project already had it. `originRepo` is the `owner/name` of a GitHub `origin` remote, else null. A page at a time: pass `nextCursor` back as `cursor` for the next page. A project seen or hidden while paging can repeat or be missed.
          */
         get: operations["projects.list"];
         put?: never;

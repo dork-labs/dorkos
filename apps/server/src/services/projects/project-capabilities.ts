@@ -44,7 +44,7 @@ const projectsListCapability = defineCapability({
   id: 'projects.list',
   title: 'List the projects this machine knows',
   description:
-    'Every git main checkout the server has seen as a session, agent, workspace or install ' +
+    'Every git main checkout the server has seen as a chat, agent, workspace or install ' +
     'folder whose folder exists right now, sorted by name. A root only an extension reported ' +
     'or a lookup named is not listed until it is seen. A ' +
     'project whose folder is gone is hidden, not forgotten (a drive may be unplugged). Each ' +

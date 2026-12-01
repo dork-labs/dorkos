@@ -171,8 +171,8 @@ const modelsCapability = defineCapability({
   title: 'List the models a runtime offers',
   description:
     'The models the resolved runtime offers: `runtime` if named, else the runtime of ' +
-    '`sessionId`, else the default runtime. A session on DorkOS credits (or ' +
-    '`account=dorkos-credits` with no session) gets only the models credits serve on the ' +
+    '`sessionId`, else the default runtime. A chat on DorkOS credits (or ' +
+    '`account=dorkos-credits` with no chat) gets only the models credits serve on the ' +
     'runtime’s protocol, the recommended one first, once the service says which protocols its ' +
     'models are on. When the service cannot be read, the last list it answered stands, marked ' +
     'out of date.',

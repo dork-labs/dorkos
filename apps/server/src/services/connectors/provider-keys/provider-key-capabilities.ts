@@ -49,7 +49,7 @@ export const listProvidersCapability = defineCapability({
   id: 'connectors.list_providers',
   title: 'See how DorkOS reaches apps',
   description:
-    'Each provider’s setup: whether its key is saved and it registered, how it holds sign-ins, ' +
+    'Each way DorkOS can reach apps: whether its key is saved and it registered, how it holds sign-ins, ' +
     'and the error when a saved key was refused. `appConnections` lists every way set up to ' +
     'reach apps and names the one new apps use. Never carries a secret.',
   tier: 'observe',
