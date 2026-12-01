@@ -14,6 +14,7 @@
       "workspace",
       "core/agent-computer",
       "core/browser-registry",
+      "core/computer-owner",
       "core/credential-env.ts",
       "core/credential-provider.ts",
       "core/file-lister.ts",

@@ -13,6 +13,7 @@ import {
 } from '../local-browser-profiles.js';
 import type { ApiEnv } from '../../http/api-chain.js';
 import type { RequestFacts } from '../../http/request-facts.js';
+import { setComputerOwner } from '../../services/core/computer-owner/computer-owner.js';
 
 /** The request that confirmed the step-up: the same browser session that held it. */
 const CONFIRMING = { user: { sessionId: 'sess-a' } } as unknown as RequestFacts;
@@ -21,11 +22,14 @@ const CONFIRMING = { user: { sessionId: 'sess-a' } } as unknown as RequestFacts;
 const bar = vi.hoisted(() => ({ atThisComputer: true, owner: true, person: true, marked: false }));
 vi.mock('../../services/core/auth/gate-policy.js', () => ({
   isAtThisComputer: () => bar.atThisComputer,
+  personSessionRequired: () => true,
 }));
 vi.mock('../../lib/caller-authority.js', () => ({
-  requirePersonAtThisComputer: () => (bar.person ? undefined : 'agent'),
-  refuseUnlessAccountOwner: () => (bar.owner ? undefined : 'not-the-owner'),
+  personHereRefusal: () => (bar.person ? undefined : 'not-a-person'),
+  clearsTheAgentBar: () => true,
 }));
+// The confirming account is this computer's owner unless a test says otherwise.
+setComputerOwner({ is: () => bar.owner, accountId: () => 'made-up-owner' });
 vi.mock('../../http/request-facts.js', () => ({
   honoRequestFacts: () => ({ user: { sessionId: 'sess-a' } }),
 }));

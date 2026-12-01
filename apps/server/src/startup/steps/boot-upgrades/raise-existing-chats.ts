@@ -5,7 +5,7 @@
  * under its own note and done file. Runs after the person-set floor is seeded,
  * since that is the level a chat is raised to.
  *
- * @module startup/steps/raise-existing-chats
+ * @module startup/steps/boot-upgrades/raise-existing-chats
  */
 import path from 'node:path';
 
@@ -15,9 +15,9 @@ import type { PermissionStop } from '@dorkos/shared/agent-runtime';
 import { isNoLooserThan, levelOfMode } from '@dorkos/shared/permission-semantics';
 import { PERMISSION_CHANGED_EVENT } from '@dorkos/shared/permissions';
 
-import { logger } from '../../lib/logger.js';
-import type { ActivityService } from '../../services/activity/activity-service.js';
-import { permissionGateSources } from '../../services/core/capabilities/permission-enforcement.js';
+import { logger } from '../../../lib/logger.js';
+import type { ActivityService } from '../../../services/activity/activity-service.js';
+import { permissionGateSources } from '../../../services/core/capabilities/permission-enforcement.js';
 import {
   EXISTING_CHATS_NOTE,
   raiseExistingChats,
@@ -25,13 +25,13 @@ import {
   SPIN_OFF_CHATS_NOTE,
   SPIN_OFF_ORIGINS,
   type ChatModePort,
-} from '../../services/core/permissions/existing-chats-raise.js';
-import { chatLaunchMarks } from '../../services/core/permissions/chat-launch-marks.js';
-import type { PersonSetPermissions } from '../../services/core/permissions/person-set-permissions.js';
-import type { PermissionAgentRef } from '../../services/core/permissions/permission-service.js';
-import { runtimeRegistry } from '../../services/core/runtime-registry.js';
-import type { ServerRefs } from '../server-refs.js';
-import { resolveUnattendedDefaultStop } from '../../services/session/resolution/resolve-session-defaults.js';
+} from '../../../services/core/permissions/existing-chats-raise.js';
+import { chatLaunchMarks } from '../../../services/core/permissions/chat-launch-marks.js';
+import type { PersonSetPermissions } from '../../../services/core/permissions/person-set-permissions.js';
+import type { PermissionAgentRef } from '../../../services/core/permissions/permission-service.js';
+import { runtimeRegistry } from '../../../services/core/runtime-registry.js';
+import type { ServerRefs } from '../../server-refs.js';
+import { resolveUnattendedDefaultStop } from '../../../services/session/resolution/resolve-session-defaults.js';
 
 /** What the step needs. */
 export interface RaiseExistingChatsInput {

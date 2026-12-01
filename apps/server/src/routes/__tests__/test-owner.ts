@@ -9,6 +9,8 @@ import path from 'node:path';
 import { user, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { initAuth } from '../../services/core/auth/index.js';
+// The owner is this computer's owner too, as boot wires it.
+import '../../__tests__/wire-computer-owner.js';
 
 let db: Db | undefined;
 
