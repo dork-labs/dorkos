@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(shell-guard): the shell reader says whether it read each word exactly'
+  - 'refactor(shell-guard): one verdict list, a shared conformance suite and a count-only dry run'
 ---
 
 ### Fixed

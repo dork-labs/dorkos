@@ -15,10 +15,12 @@ import {
   pathPieces,
   type ShellSegment,
   type WordFacts,
+  withKnownOutputs,
 } from './shell-words.js';
 import {
   factsByWord,
   forList,
+  knownOutputs,
   movesUnclearly,
   nameState,
   namesSetBy,
@@ -345,6 +347,14 @@ export function readCommand(
   const facts = factsByWord(parsed);
   const runTime = new Set<string>();
   const state = (name: string) => nameState(name, { runTime, lists, vars });
+  const assigned = new Set(
+    parsed.flatMap(({ words }) =>
+      words.flatMap((word) => /^([A-Za-z_]\w*)\+?=/.exec(word)?.[1] ?? [])
+    )
+  );
+  const outputs = knownOutputs(command, assigned);
+  // `mktemp` makes its file in the temp folder; a stand-in there names the same folder.
+  const known = (text: string) => withKnownOutputs(text, vars.TMPDIR ?? '/tmp');
   // Sticky: once part of the command couldn't be read, nothing about the rest can be trusted. A
   // `cd` that couldn't be opened used to mean "stayed put", which hid a write to a setup file.
   let unreadable = false;
@@ -352,7 +362,7 @@ export function readCommand(
     const { words } = segment;
     const { verb, args } = commandOf(segment);
     for (const name of namesSetBy(verb, args)) runTime.add(name);
-    const list = forList(segment, facts, state);
+    const list = forList(segment, facts, state, outputs);
     if (list?.unclear) runTime.add(list.name);
     if (list) {
       // The shell opens a list's wildcards before the loop runs: `for f in *.md; do … "$f.bak"`.
@@ -371,14 +381,15 @@ export function readCommand(
       const assigned = /^([A-Za-z_]\w*)(\+?)=(.*)$/s.exec(word);
       if (!assigned) continue;
       const [, name, append, raw] = assigned as unknown as [string, string, string, string];
-      const value = expandVariables(raw, where.home, vars);
+      const value = expandVariables(known(raw), where.home, vars);
       if (value === null) {
         unreadable = true;
         continue;
       }
       const before = vars[name];
       const own = shiftFacts(segment.wordFacts?.[at], name.length + append.length + 1);
-      if (append || (before !== undefined && before !== value) || wordUnclear(raw, own, state)) {
+      const why = wordUnclear(raw, own, state, outputs);
+      if (append || (before !== undefined && before !== value) || why) {
         runTime.add(name);
       }
       vars[name] = append ? `${before ?? ''}${value}` : value;
@@ -420,7 +431,7 @@ export function readCommand(
         if (!budget.spend(piece.length)) return null;
         // Where the command stands is a relative path, so it follows the `cd`s below.
         const named = expandVariables(
-          piece.replace(/(\$\(pwd\)|\$PWD|\$\{PWD\})\/?/g, './'),
+          known(piece).replace(/(\$\(pwd\)|\$PWD|\$\{PWD\})\/?/g, './'),
           where.home,
           vars
         );
@@ -447,7 +458,7 @@ export function readCommand(
       cwds.add(current);
       if (
         target !== undefined &&
-        (opened?.length !== 1 || wordUnclear(target, facts.get(target), state))
+        (opened?.length !== 1 || wordUnclear(target, facts.get(target), state, outputs))
       ) {
         folderUnclear = true;
       }
@@ -457,7 +468,7 @@ export function readCommand(
     if (gitFolder === undefined) return { segment, cwd: current };
     const opened = open(gitFolder);
     if (opened === null) unreadable = true;
-    folderUnclear ||= !!wordUnclear(gitFolder, facts.get(gitFolder), state);
+    folderUnclear ||= !!wordUnclear(gitFolder, facts.get(gitFolder), state, outputs);
     const cwd = path.resolve(current, opened?.[0] ?? '');
     cwds.add(cwd);
     return { segment, cwd };
@@ -468,7 +479,7 @@ export function readCommand(
       if (unreadable || cwds.size > MAX_CWDS) return null;
       // A script's text is another language; only a plain word is judged.
       const own = pieces ? undefined : facts.get(word);
-      let unclear = pieces ? undefined : wordUnclear(word, own, state);
+      let unclear = pieces ? undefined : wordUnclear(word, own, state, outputs);
       // An empty word names no path (a redirect to an unquoted `$(…)` is kept empty).
       if (word === '') return { paths: [], ...(unclear ? { unclear } : {}) };
       const words = open(keptLiteral(word, own));

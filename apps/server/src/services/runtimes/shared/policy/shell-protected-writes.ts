@@ -25,6 +25,7 @@ import { logger } from '../../../../lib/logger.js';
 import type { ProtectedPathRoots } from '../../../core/protected-paths/protected-path-check.js';
 import type { ShellChecker } from '../../claude-code/shell-guard/guard-host.js';
 import { goingOnWithoutCheck, guardHost } from '../../claude-code/shell-guard/guard-service.js';
+import { unreachableVerdict } from '../../claude-code/shell-guard/verdict.js';
 
 /** What the model is told when a shell write to a protected file is refused. */
 const SHELL_PROTECTED_WRITE_REASON =
@@ -33,6 +34,10 @@ const SHELL_PROTECTED_WRITE_REASON =
 /** What the model is told when the command is too much to check, or the check broke on it. */
 const SHELL_UNCHECKED_WRITE_REASON =
   'DorkOS could not check this command, so it did not run. If it is long or opens into many paths, split it into smaller commands.';
+
+/** What the model is told when it can't be read exactly which file a command writes. */
+const SHELL_UNCLEAR_WRITE_REASON =
+  'DorkOS couldn’t tell which file this command writes, so it didn’t run. Write the path out in full, without variables or $(…).';
 
 /** What the model is told at Full when the check didn't start: most often just load (DOR-4304). */
 const SHELL_CHECK_DOWN_REASON =
@@ -103,7 +108,16 @@ export async function checkShellProtectedWrites(
     return refuse(SHELL_CHECK_DOWN_REASON, 'no-check');
   }
   if (result.outcome === 'failed') return refuse(SHELL_UNCHECKED_WRITE_REASON, 'failed');
-  if (result.write === 'writes') return refuse(SHELL_PROTECTED_WRITE_REASON, 'writes');
-  if (result.write === 'unreadable') return refuse(SHELL_UNCHECKED_WRITE_REASON, 'unreadable');
-  return { allowed: true };
+  switch (result.write) {
+    case 'none':
+      return { allowed: true };
+    case 'writes':
+      return refuse(SHELL_PROTECTED_WRITE_REASON, 'writes');
+    case 'unreadable':
+      return refuse(SHELL_UNCHECKED_WRITE_REASON, 'unreadable');
+    case 'unclear':
+      return refuse(SHELL_UNCLEAR_WRITE_REASON, 'unclear');
+    default:
+      return unreachableVerdict(result.write);
+  }
 }

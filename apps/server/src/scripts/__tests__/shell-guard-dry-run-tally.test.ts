@@ -1,0 +1,122 @@
+/**
+ * The count-only dry run's tally: it counts the calls the guard's rule would newly refuse, by why,
+ * and keeps nothing but numbers. Every line here is made up.
+ *
+ * @vitest-environment node
+ */
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import type { ShellGuardRoots } from '../../services/runtimes/claude-code/shell-guard/shell-check.js';
+import {
+  callsInLine,
+  summarise,
+  tallyCall,
+  type DryRunTally,
+} from '../shell-guard-dry-run-tally.js';
+
+const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'dry-run-tally-')));
+const work = path.join(root, 'work');
+const agent = path.join(root, 'data', 'agents', 'scout');
+mkdirSync(path.join(agent, '.claude'), { recursive: true });
+mkdirSync(work);
+const roots: ShellGuardRoots = {
+  cwd: work,
+  dorkHome: path.join(root, 'data'),
+  home: path.join(root, 'home'),
+  accounts: [],
+  env: { TMPDIR: '/tmp/' },
+  agentHomes: () => [agent],
+};
+
+afterAll(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+/** A made-up assistant line holding one shell call. */
+const line = (command: string, extra: Record<string, unknown> = {}, name = 'Bash') =>
+  JSON.stringify({
+    type: 'assistant',
+    timestamp: '2026-11-30T10:00:00Z',
+    cwd: work,
+    ...extra,
+    message: {
+      content: [
+        { type: 'text', text: 'made up' },
+        { type: 'tool_use', name, input: { command } },
+      ],
+    },
+  });
+
+/** Tally made-up lines. */
+const tallied = (...lines: string[]): DryRunTally => {
+  const tally: DryRunTally = {};
+  for (const one of lines) for (const call of callsInLine(one, work)) tallyCall(tally, call, roots);
+  return tally;
+};
+
+describe('reading a transcript line', () => {
+  it('takes the shell tools’ calls, with the day and the folder the call started in', () => {
+    expect(callsInLine(line('echo x > a'), work)).toEqual([
+      { day: '2026-11-30', tool: 'Bash', command: 'echo x > a', cwd: work, launchCwd: work },
+    ]);
+  });
+
+  it('skips other tools, other lines and lines that aren’t JSON', () => {
+    expect(callsInLine(line('x', {}, 'Read'), work)).toEqual([]);
+    expect(callsInLine('{"type":"user"}', work)).toEqual([]);
+    expect(callsInLine('{"tool_use" not json', work)).toEqual([]);
+  });
+});
+
+describe('tallying calls', () => {
+  it('counts what the rule would newly refuse, by why, and how far from a protected path', () => {
+    const day = tallied(
+      line('echo x > out.txt'),
+      line('read f <<< x; echo y > $f'),
+      line('echo y > "$(echo a)"'),
+      line(`echo x > ${agent}/.claude/settings.json`),
+      line('cd sub && echo y > rel.txt', { cwd: path.join(work, 'sub') }),
+      line('Get-ChildItem', {}, 'PowerShell')
+    )['2026-11-30']!;
+    expect(day).toMatchObject({
+      calls: 6,
+      writing: 5,
+      refusedToday: 1,
+      unclear: { 'set-at-run-time': 1, substitution: 1 },
+      unclearFarFromProtected: 2,
+      startFolderDiffers: 1,
+      powershell: 1,
+      failed: 0,
+    });
+  });
+
+  it('counts a write to the protected-files list Claude Code’s guard leaves alone', () => {
+    const day = tallied(line(`echo x > ${roots.dorkHome}/config.json`))['2026-11-30']!;
+    expect(day.listWrites).toBe(1);
+  });
+
+  it('keeps nothing but numbers', () => {
+    const secret = 'made-up-token-4f2a';
+    const tally = tallied(line(`echo ${secret} > "$NOPE/${secret}"`));
+    expect(JSON.stringify(tally)).not.toContain(secret);
+    expect(JSON.stringify(tally)).not.toContain(work);
+  });
+});
+
+describe('the summary', () => {
+  it('is over the line at more than one far refusal a day', () => {
+    const tally = tallied(line('echo y > "$(echo a)"'), line('echo y > "$(echo b)"'));
+    expect(summarise(tally)).toMatchObject({
+      days: 1,
+      unclearFarFromProtected: 2,
+      overThreshold: true,
+    });
+  });
+
+  it('is under it when the rule refuses nothing far from a protected path', () => {
+    const tally = tallied(line('echo x > out.txt'), line('echo x > log-$(date +%s).txt'));
+    expect(summarise(tally)).toMatchObject({ unclear: 0, overThreshold: false });
+  });
+});
