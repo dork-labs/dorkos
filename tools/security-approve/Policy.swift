@@ -27,8 +27,10 @@ let gatePathEntries = #"""
 ^apps/server/src/services/core/(protected-paths|untrusted-text)/
 ^apps/server/src/services/core/runtime-seam/(session-location-store|person-draft-settings)\.ts$
 ^apps/server/src/services/runtimes/claude-code/(folder-secrets|folder-settings|secret-files|shell-guard)/
+^apps/server/src/services/runtimes/claude-code/audit-tool-hooks\.ts$
 ^apps/server/src/services/runtimes/(codex/policy|shared/policy|shared/tools)/
 ^apps/server/src/services/runtimes/opencode/messaging/protected-files\.ts$
+^apps/server/src/services/runtimes/opencode/events/session-event-mapper\.ts$
 ^apps/server/src/services/runtimes/opencode/(messaging/(project-plugin-(guard|recheck)|keep-asks)|server-manager|sidecar-custody|tool-turn/prompt)\.ts$
 ^packages/shared/src/(git-hardening|directory-grants)\.ts$
 ^apps/server/src/services/core/(child-bundle|room-turn-ref|skills-ledger|room-conventions|room-worktree-name|connections-lease|agent-tool-kit|tool-names)/
