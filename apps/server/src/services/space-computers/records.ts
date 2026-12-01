@@ -5,7 +5,7 @@
  * - **One way a record is made.** A link made from a code and the boot's repair
  *   of a row with no record both go through {@link writeRecordThenRow}: the
  *   record is written first, then the channel's row names it. A row that fails
- *   to write takes back the record it was given.
+ *   to write takes back the record it was given, or, on a relink, the relink.
  * - **One at a time.** A link, an unlink and the repair each run whole in one
  *   queue ({@link inRecordQueue}) and read the rows inside it, so two links at
  *   once cannot both pass the kind check, and a row never ends up naming a
@@ -18,9 +18,11 @@
  * - **From the code, never the computer.** The kind and `linkedBy` come from
  *   the spent code alone ({@link linkFromCode} takes only what `consume()`
  *   made). `linkedBy` is the minter's account id when the minter was a person,
- *   otherwise null. A repaired record is `added`, the kind whose role is the
- *   row's own (`agent-computer`), with no minter and a `repaired` event, so it
- *   never reads as linked by the space's owner or as made from a code.
+ *   otherwise null; a relink takes it from the new code, replacing the first
+ *   link's (Security, DOR-5593). A repaired record is `added`, the kind whose
+ *   role is the row's own (`agent-computer`), with no minter and a `repaired`
+ *   event, so it never reads as linked by the space's owner or as made from a
+ *   code.
  * - **An unreadable file changes nothing.** The repair reads the rows through
  *   a reader that tells a missing file (no computers) from one that does not
  *   parse; for the second it does nothing and says so, rather than take every
@@ -176,7 +178,7 @@ function changedWhat(current: SpaceComputerRecord, target: RecordThenRow['target
 
 /**
  * The one way a record is made: write the record, then the row that names it.
- * A row that cannot be written takes the new record back.
+ * A row that cannot be written takes the new record, or the relink, back.
  */
 async function writeRecordThenRow(write: RecordThenRow): Promise<SpaceComputerRecord> {
   const { store, target, channel, rows } = write;
@@ -186,10 +188,22 @@ async function writeRecordThenRow(write: RecordThenRow): Promise<SpaceComputerRe
   }
   const current = row ? recordForChannel(store, rows, channel.computerId) : null;
   if (current && changedWhat(current, target)) throw new ComputerLinkRefusedError('kind_changed');
-  if (current) {
+  if (current && write.source === 'repair') {
     await write.writeRow(hostRefOf(current.id));
-    if (write.source === 'link') store.relinked(current.id);
     return current;
+  }
+  if (current) {
+    // A relink is a new link: who linked it now is the new code's minter.
+    // The record first, then the row; a row that fails takes the relink back.
+    const relinked = store.relinked(current.id, write.linkedBy);
+    if (!relinked) throw new Error('The computer’s record went while it was relinked');
+    try {
+      await write.writeRow(hostRefOf(current.id));
+    } catch (error) {
+      store.undoRelink(current.id, relinked.undo);
+      throw error;
+    }
+    return relinked.record;
   }
   const created = store.createLinked({
     channelComputerId: channel.computerId,
@@ -212,8 +226,8 @@ async function writeRecordThenRow(write: RecordThenRow): Promise<SpaceComputerRe
  * Record an agent computer linking with a code, in the queue: its record
  * first, then its row naming it, deciding from the rows as they are inside
  * the queue. A relink as the same kind (and the same cloud computer) keeps its
- * record; anything else is refused, as is an id linked under another key or
- * as a Mac.
+ * record and takes `linkedBy` from the new code; anything else is refused, as
+ * is an id linked under another key or as a Mac.
  *
  * @param store - The records.
  * @param redeemed - The spent code, exactly as `consume()` made it.

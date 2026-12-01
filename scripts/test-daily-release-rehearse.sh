@@ -239,7 +239,7 @@ check 'rehearse: the checkout must exist' 2 "$?"
 code=$(grep -vE '^[[:space:]]*#' "$LIB")
 check 'the script names its read-only helpers' 1 "$(count '^rehearse\(\) \{$' "$code")"
 check 'the script calls no write, dispatch, issue or live step' 0 \
-  "$(count '"\$GH" (workflow|pr|issue|release)|--method|needs_hand|APP_TOKEN=|(^|[[:space:];&|])(surfaces|backmerge|homebrew) "|--commit' "$code")"
+  "$(count '"\$GH" (workflow|pr|issue|release)|--method|needs_hand|APP_TOKEN=|(^|[[:space:];&|])(surfaces|backmerge|rebackmerge|homebrew) "|--commit' "$code")"
 contains 'the back-merge runs with --dry-run and no token (pinned)' \
   'if env -u GH_TOKEN -u GITHUB_TOKEN GITHUB_REPOSITORY="$REPO" "$NODE" "$TOOLS/scripts/release/backmerge.ts" --dry-run \' "$code"
 check 'backmerge.ts is called once, in that line' 1 "$(count 'backmerge\.ts' "$(grep -v '"backmerge.ts' <<<"$code")")"
@@ -283,7 +283,7 @@ check 'cut skips on a rehearsal' "    if: >-
 check 'advance skips on a rehearsal' "    if: >-
       !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.live == 'true' &&
       !inputs.rehearse &&
-      contains(fromJSON('[\"tag\",\"publish\",\"surfaces\",\"homebrew\",\"backmerge\"]'), needs.plan.outputs.step)" "$(key "$(job advance)" if)"
+      contains(fromJSON('[\"tag\",\"publish\",\"surfaces\",\"homebrew\",\"backmerge\",\"rebackmerge\"]'), needs.plan.outputs.step)" "$(key "$(job advance)" if)"
 check 'inputs.rehearse is never compared with a string' 0 "$(count "inputs\.rehearse *[!=]=|[!=]= *inputs\.rehearse|event\.inputs\.rehearse" "$(cat "$wf")")"
 # hold and advance carry !cancelled() and plan's success, as cut does: with no
 # status function GitHub adds success(), false when any ancestor was skipped,

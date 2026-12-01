@@ -61,6 +61,10 @@
 #   packages/connector-providers/        built inside the image before shared,
 #                                        which re-exports its connector schemas
 #   packages/cli/scripts/build.ts        how the packaged `dorkos` is bundled
+#   apps/server/src/services/runs/       the restart recovery: the proof restarts
+#     recovery/                          the local app, and #4833 (Dec 1) broke it
+#                                        from here ("replayed a historical
+#                                        Community entry into an agent turn")
 #   pnpm-lock.yaml, pnpm-workspace.yaml  the image's install and the
 #                                        `deploy --prod` of the Community
 #   scripts/sweep-ephemeral-docker.sh    run.sh calls it before anything starts
@@ -141,6 +145,7 @@ SCOPE_PATTERNS=(
   '^packages/cloud-api/'
   '^packages/connector-providers/'
   '^packages/cli/scripts/build\.ts$'
+  '^apps/server/src/services/runs/recovery/'
   '^pnpm-lock\.yaml$'
   '^pnpm-workspace\.yaml$'
   '^scripts/sweep-ephemeral-docker\.sh$'

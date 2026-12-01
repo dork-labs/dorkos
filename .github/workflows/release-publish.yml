@@ -1,27 +1,20 @@
 name: Release Publish
 
 # Publishes a release cut on release/vX.Y.Z to npm (DOR-4638, ADR 261118-135124).
-# Dispatched on main ONLY: this file and every proof it runs come from main, and
-# the release branch is checked out as data at the exact SHA QA and the PM named.
-# On a release/* ref the branch's own copy of this file would run, and a PR there
-# could change the checks without the approver seeing it (Security, 2026-11-17).
+# Dispatched on main ONLY: this file and every proof it runs come from main, and the
+# release branch is checked out as data at the exact SHA named (Security, 2026-11-17):
+# on a release/* ref the branch's own copy of this file would run instead.
 #
 # prove:   proves the branch (tip, base, cherry-picks) with main's scripts BEFORE
 #          anything from the branch is installed or run: node builtins, git, gh.
-# prepare: only after that passes, installs the release checkout, builds and
-#          packs the three packages with main's release-cli (which proves again).
-#          No npm or deploy rights.
-# gate:    after both, right before npm (DOR-5123, ADR clause 6): main's
-#          scripts/release-gate.sh must answer exactly SHIP for P, the release
-#          point prove verified (the branch's merge-base with main). REFUSE
-#          fails the job, so publish never starts. Read-only token, no secrets.
-# smoke:   after prepare, on ubuntu and macOS: installs the exact packed
-#          tarballs into a clean prefix and runs main's smoke test, one browser
-#          check that a chat gets a reply, and an import of the two libraries.
-#          Read-only, no secrets, no environment (DOR-5123, design §6).
+# prepare: then installs the release checkout, and builds and packs the three
+#          packages with main's release-cli (which proves again). No npm rights.
+# gate:    right before npm, main's release-gate.sh must answer SHIP for P.
+# smoke:   installs the packed tarballs on ubuntu and macOS, runs main's smoke checks.
 # publish: waits for a person's approval on npm-release, checks that approval
 #          inside the job, re-checks the tip, then publishes the exact packed
 #          tarballs with npm trusted publishing (OIDC, no npm token).
+# record:  after publish, one closed public release-record issue (DOR-5574, R4).
 on:
   workflow_dispatch:
     inputs:
@@ -65,8 +58,7 @@ jobs:
     permissions:
       contents: read
     outputs:
-      # P, the release point: set only after proof.ts has shown it is the
-      # branch's merge-base with main (routine mode). The gate job reads it.
+      # P, the release point: set only once proof.ts showed it is the merge-base.
       p: ${{ steps.proven.outputs.p }}
     steps:
       - name: Refuse anything but main's copy and strict inputs
@@ -110,8 +102,7 @@ jobs:
         id: proven
         run: |
           set -euo pipefail
-          # Reached only when the proof passed: in routine mode proof.ts asserts
-          # that the merge-base of the tip and main equals this base.
+          # Reached only when the proof passed: the tip's merge-base with main is this base.
           [[ "$RELEASE_MODE" == routine && "$RELEASE_BASE" =~ ^[0-9a-f]{40}$ ]]
           echo "p=$RELEASE_BASE" >>"$GITHUB_OUTPUT"
 
@@ -217,13 +208,10 @@ jobs:
           retention-days: 7
 
   gate:
-    # Right before npm (DOR-5123; ADR 261118-135124 clause 6): main's
-    # scripts/release-gate.sh must print exactly SHIP for P. It re-proves at
-    # publish time what made P worth releasing: on main's first-parent history,
-    # not reverted, no open auto-revert PR, its full run on main green, and
-    # every required check green in its merge-queue build. Anything else is
-    # REFUSE <reason>: this job fails, so publish never starts. After prepare,
-    # so the answer is as fresh as it can be before npm.
+    # Right before npm (DOR-5123; ADR 261118-135124 clause 6), after prepare so the
+    # answer is fresh: main's scripts/release-gate.sh must print exactly SHIP for P
+    # (first-parent on main, not reverted, no open auto-revert PR, its full run on
+    # main and its merge-queue checks green). REFUSE fails this job, so no publish.
     needs: [prove, prepare]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -236,9 +224,7 @@ jobs:
       pull-requests: read
     env:
       P: ${{ needs.prove.outputs.p }}
-      # The workflows whose newest completed push/schedule run on P must have
-      # passed: the full browser suite and, since #4257 made it a rolling run
-      # on main, the full unit sweep.
+      # Their newest completed push/schedule run on P must have passed (#4257).
       FULL_RUN_WORKFLOWS: browser-test.yml test.yml
     steps:
       - name: Refuse anything but main's copy, routine mode and a proven P
@@ -247,8 +233,7 @@ jobs:
           [[ "$GITHUB_REF" == refs/heads/main ]]
           [[ "$GITHUB_WORKFLOW_REF" == "$GITHUB_REPOSITORY/.github/workflows/release-publish.yml@refs/heads/main" ]]
           [[ "$RELEASE_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
-          # Hotfix mode is refused (ADR clause 6) and prove already stopped it;
-          # the gate refuses it again rather than trust job order alone.
+          # Hotfix is refused (ADR clause 6); prove stopped it, and so does this.
           if [[ "$RELEASE_MODE" != routine ]]; then
             echo "::error::release-gate: mode $RELEASE_MODE is not gated for npm; only routine publishes."
             exit 1
@@ -257,8 +242,7 @@ jobs:
       - name: Check out main's gate script only
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # github.sha is main's commit this run's own file came from (the job
-          # runs only on refs/heads/main). Never the release branch.
+          # Main's commit this run's own file came from. Never the release branch.
           ref: ${{ github.sha }}
           persist-credentials: false
           sparse-checkout: scripts/release-gate.sh
@@ -287,13 +271,10 @@ jobs:
           fi
 
   smoke:
-    # The exact tarballs prepare packed, installed and run before npm sees them
-    # (DOR-5123, design §6): their sha256 again, `npm i -g` into a clean prefix,
-    # main's scripts/smoke-test.sh, one browser check that a chat gets a reply,
-    # and an import of the two libraries. Everything the job runs beyond the
-    # tarballs is main's own copy. Read-only, no secrets, no environment, no
-    # id-token: the server runs the built-in test runtime on a throwaway home,
-    # so no model is reached.
+    # The packed tarballs, run before npm sees them (DOR-5123, design §6): sha256
+    # again, `npm i -g` into a clean prefix, main's smoke test, a chat that gets a
+    # reply, and the two libraries imported. All else is main's copy. Read-only, no
+    # secrets, environment or id-token; the test runtime reaches no model.
     needs: prepare
     if: github.ref == 'refs/heads/main'
     strategy:
@@ -322,7 +303,6 @@ jobs:
       - name: Check out main's smoke test and browser check
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Main's commit this run's own file came from. Never the release branch.
           ref: ${{ github.sha }}
           path: trusted
           persist-credentials: false
@@ -352,13 +332,9 @@ jobs:
           npm install -g --prefix "$prefix" "$RUNNER_TEMP/packed/dorkos.tgz"
           echo "$prefix/bin" >> "$GITHUB_PATH"
           home="$RUNNER_TEMP/home"
-          mkdir -m 700 -p "$home/.dork" "$home/.claude"
-          {
-            echo "HOME=$home"
-            echo "DORK_HOME=$home/.dork"
-            echo "CLAUDE_CONFIG_DIR=$home/.claude"
-            echo "DORKOS_TEST_RUNTIME=true"
-          } >> "$GITHUB_ENV"
+          (umask 077 && mkdir -p "$home/.dork" "$home/.claude")
+          printf '%s\n' "HOME=$home" "DORK_HOME=$home/.dork" "CLAUDE_CONFIG_DIR=$home/.claude" \
+            DORKOS_TEST_RUNTIME=true >> "$GITHUB_ENV"
           version=$("$prefix/bin/dorkos" --version)
           if [[ "$version" != *"$RELEASE_VERSION"* ]]; then
             echo "::error::dorkos --version printed '$version', not $RELEASE_VERSION."
@@ -507,3 +483,27 @@ jobs:
             fi
             npm publish "$tarball" --access public
           done
+
+  record:
+    # After npm (DOR-5574, Security R4): one closed, public release-record issue per publish,
+    # assigned to Dorian so GitHub notifies him. P is RELEASE_BASE, which gate held to prove's P.
+    needs: publish
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Check out main's record script only
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts/release-record.sh
+          sparse-checkout-cone-mode: false
+      - name: Open, assign and close the release record
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: bash scripts/release-record.sh "$RELEASE_VERSION" "$RELEASE_BASE" "$GITHUB_RUN_ID"

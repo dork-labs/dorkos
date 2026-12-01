@@ -87,13 +87,17 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
   // A server for every agent runs in every session (DOR-3213, Security's M1).
   // Widening stays a hand route; the arguments check, removal, tool check and Undo are
   // person-only capabilities (DOR-4978): the mount's person bar, then the front-door bar
-  // as a request fact the dispatcher works out. The two lists ask the agent bar's answer.
+  // as a request fact the dispatcher works out. The two lists are person-only too, and
+  // still ask the agent bar's answer.
   'routes/mcp-servers.ts': ['refuseFrontDoorChange'],
   'services/mesh/global-mcp/global-mcp-person-capabilities.ts': [
     "audience: 'person'",
     'frontDoorOwner',
   ],
-  'services/mesh/global-mcp/global-mcp-read-capabilities.ts': ['clearsAgentBar'],
+  'services/mesh/global-mcp/global-mcp-read-capabilities.ts': [
+    "audience: 'person'",
+    'clearsAgentBar',
+  ],
   'routes/capability-dispatch.ts': ['frontDoorRefusal(facts)', 'assessPerson(facts'],
   // A person's Heartbeat page and persona move are person-only capabilities (DOR-4978); the
   // page shows held words only to the owner, a request fact the dispatcher works out.

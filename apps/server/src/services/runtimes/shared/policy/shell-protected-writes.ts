@@ -25,6 +25,9 @@ import { logger } from '../../../../lib/logger.js';
 import type { ProtectedPathRoots } from '../../../core/protected-paths/protected-path-check.js';
 import type { ShellChecker } from '../../claude-code/shell-guard/guard-host.js';
 import { goingOnWithoutCheck, guardHost } from '../../claude-code/shell-guard/guard-service.js';
+import { namesCookieStore } from '../../claude-code/shell-guard/cookie-store-writes.js';
+import { namesProtectedWrite } from '../../claude-code/shell-guard/protected-writes.js';
+import { namesSetup } from '../../claude-code/shell-guard/shell-check.js';
 
 /** What the model is told when a shell write to a protected file is refused. */
 const SHELL_PROTECTED_WRITE_REASON =
@@ -45,8 +48,18 @@ type ShellProtectedWriteVerdict = { allowed: true } | { allowed: false; reason: 
 interface ShellProtectedWriteCheck {
   /** The command, as the runtime's ask carries it; anything but a string can't be read. */
   command: unknown;
-  /** The turn's protected roots, with `cwd` the folder the command runs in. */
+  /** The turn's protected roots, with `cwd` the turn's folder. */
   roots: ProtectedPathRoots;
+  /**
+   * The folder this call starts in, when it isn't the turn's (OpenCode's `workdir`); `null` when
+   * the runtime couldn't say, so a write to a relative path can't be read.
+   */
+  start?: string | null;
+  /**
+   * Whether this runtime, at this call's mode, puts the call to a person on a card. Below Full that
+   * card is the only stop when no check runs, so without one the call is refused.
+   */
+  raisesCard: boolean;
   /** Whether the command runs at Full, its ceilings applied. */
   full: boolean;
   /** Which runtime asked, for the log line. */
@@ -59,7 +72,8 @@ interface ShellProtectedWriteCheck {
  * Whether a shell command may run as far as the protected-files list goes. Fails closed at Full,
  * where nothing else stops it: a command that can't be read, a check that breaks and a check that
  * never started all refuse. Below Full, a command with no check to run goes on to the person's
- * card, which these runtimes raise for every shell command below Full.
+ * card only when the runtime raises one at this mode, and only when it names no protected or
+ * setup file; otherwise it is refused too.
  *
  * Never logs the command: it may hold a token.
  *
@@ -73,8 +87,10 @@ export async function checkShellProtectedWrites(
     logger.info('[ShellGuard] refused a shell command', { runtime, verdict });
     return { allowed: false, reason };
   };
+  // Below Full the person's card is the stop when nothing is checked: only when there is one.
+  const toCard = (named: boolean): boolean => !full && call.raisesCard && !named;
   if (typeof command !== 'string') {
-    return full ? refuse(SHELL_UNCHECKED_WRITE_REASON, 'unreadable') : { allowed: true };
+    return toCard(false) ? { allowed: true } : refuse(SHELL_UNCHECKED_WRITE_REASON, 'unreadable');
   }
   const check = call.check ?? ((...args) => guardHost().check(...args));
   let result: Awaited<ReturnType<ShellChecker>>;
@@ -83,6 +99,7 @@ export async function checkShellProtectedWrites(
       command,
       {
         cwd: roots.cwd,
+        ...(call.start !== undefined ? { start: call.start } : {}),
         dorkHome: roots.data,
         home: roots.home,
         accounts: roots.accounts,
@@ -99,7 +116,10 @@ export async function checkShellProtectedWrites(
     result = { outcome: 'failed' };
   }
   if (result.outcome === 'unavailable') {
-    if (!full || goingOnWithoutCheck()) return { allowed: true };
+    if (full && goingOnWithoutCheck()) return { allowed: true };
+    // Below Full, as Claude Code does: a command naming a protected or setup file never goes on.
+    const named = namesSetup(command) || namesCookieStore(command) || namesProtectedWrite(command);
+    if (toCard(named)) return { allowed: true };
     return refuse(SHELL_CHECK_DOWN_REASON, 'no-check');
   }
   if (result.outcome === 'failed') return refuse(SHELL_UNCHECKED_WRITE_REASON, 'failed');

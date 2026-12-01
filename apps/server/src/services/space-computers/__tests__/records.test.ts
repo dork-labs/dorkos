@@ -100,6 +100,58 @@ describe('linking from a code', () => {
     expect(store.all()).toHaveLength(1);
   });
 
+  it('takes `linkedBy` on a relink from the new code, null when its minter is not a person', async () => {
+    // A clock that moves on each read, so a rewritten `linkedAt` would show.
+    let tick = 0;
+    store = new SpaceComputerStore(db, () => new Date(Date.UTC(2026, 11, 1, 0, 0, tick++)));
+    const fields = row('box-1');
+    const relink = (mintedBy?: typeof PERSON) =>
+      link(redeemed({ kind: 'added' }, mintedBy), { ...fields, secretHash: key() });
+    const first = await link(redeemed({ kind: 'added' }, PERSON), fields);
+    const byOther = await relink({ ...PERSON, accountId: 'acct_other', name: 'Bo' });
+    expect(byOther).toMatchObject({ id: first.id, linkedBy: 'acct_other' });
+    expect(store.get(first.id)).toMatchObject({ linkedBy: 'acct_other', linkedAt: first.linkedAt });
+    expect(linkedByOwner(store.get(first.id)!, 'acct_owner')).toBe(false);
+    for (const notPerson of [AGENT, undefined]) {
+      await relink(PERSON);
+      expect((await relink(notPerson)).linkedBy).toBeNull();
+      expect(store.get(first.id)?.linkedBy).toBeNull();
+    }
+  });
+
+  it('takes a relink back when its row fails to write: the first minter and events stand', async () => {
+    const fields = row('box-1');
+    const first = await link(redeemed({ kind: 'added' }, PERSON), fields);
+    const before = store.get(first.id);
+    await expect(
+      linkFromCode(store, redeemed({ kind: 'added' }, AGENT), {
+        computerId: fields.computerId,
+        computerKey: fields.computerKey,
+        computerName: 'Box',
+        rows: () => ({ ok: true, rows: readLinkedComputers(home) }),
+        writeRow: async () => {
+          throw new Error('the disk is full');
+        },
+      })
+    ).rejects.toThrow('the disk is full');
+    expect(store.get(first.id)).toEqual(before);
+    expect(linkedByOwner(store.get(first.id)!, 'acct_owner')).toBe(true);
+  });
+
+  it('writes no row when a relink cannot write the record', async () => {
+    const fields = row('box-1');
+    await link(redeemed({ kind: 'added' }, PERSON), fields);
+    const rows = readLinkedComputers(home);
+    // The records still read; only a write to them fails.
+    db.$client.exec(
+      "CREATE TRIGGER refuse_writes BEFORE UPDATE ON space_computers BEGIN SELECT RAISE(ABORT, 'the disk is full'); END"
+    );
+    await expect(
+      link(redeemed({ kind: 'added' }, AGENT), { ...fields, secretHash: key() })
+    ).rejects.toThrow('the disk is full');
+    expect(readLinkedComputers(home)).toEqual(rows);
+  });
+
   it('refuses a cloud relink that names another cloud computer', async () => {
     const fields = row('box-1');
     const first = await link(redeemed({ kind: 'cloud', cloudComputerId: 'cc_a' }), fields);

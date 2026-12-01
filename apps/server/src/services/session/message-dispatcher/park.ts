@@ -91,19 +91,40 @@ function keepWaitingOnPerson(plan: DispatchPlan): void {
  * a launch the write-lock refused, while a machine-generated trigger that asked
  * not to wait must not be left sitting in their composer.
  *
- * A refusing plan is given up, never re-parked: no row was written for it, and
- * one its caller was told was accepted (a refusing plan the drain window let
- * in, which is dropped first as {@link DispatchPlan.transient}) hears `failed`.
- * Since T10b-2 no caller waits behind its own turn as a refusing plan; a room's
- * turn keeps its words at the room and is handed back instead.
+ * **{@link DispatchPlan.answered} outranks `whenBusy`**, because by then the
+ * refusal the caller asked for is no longer available: it is holding an
+ * `accepted: true` and there is no channel to take that back. Dropping the
+ * message would leave it waiting for a turn nothing will ever start — for a room
+ * that is a claim held to its ceiling and a "something went wrong" an hour
+ * later, over a message the model never saw. It goes back in line instead, which
+ * is what the acceptance promised.
+ *
+ * **A refusing plan's second chance is bounded by its ORIGINAL budget**, and the
+ * bound is what keeps "goes back in line" from meaning "forever". Every
+ * re-park used to arm a fresh {@link DispatchPlan.budgetMs} timer while
+ * `startedWaitingAt` was never reset, so a stranger who kept the session simply
+ * kept the cycle going: refused, re-parked, refused again, once per
+ * `SESSIONS.LOCK_TTL_MS` for as long as the process lived. What is re-parked
+ * here is therefore what is LEFT of the wait the caller was accepted under —
+ * computed from the original `startedWaitingAt`, never restarted — and when
+ * nothing is left the plan is dropped, once, with a warning. A trigger whose
+ * whole point was not to run late has no business running an hour late on its
+ * fourth attempt.
+ *
+ * Dropping is safe HERE in a way it is not at acceptance, because the drop is
+ * terminal and reported: {@link DispatchMessageOpts.onSettled} fires `'failed'`,
+ * which is the caller's cue to take whatever its own "could not answer" path is
+ * (for a room, the wait its collector is already holding). What the acceptance
+ * promised was an answer or an honest failure, and this is the second.
  *
  * A message already gone from the queue — removed from another window between
  * the launch and its refusal — is left gone.
  */
 export function returnToQueue(plan: DispatchPlan): void {
   // **Checked FIRST** (DOR-1239). A transient plan has no later moment worth
-  // running at: it is dropped and reported, never re-parked or forced through
-  // with `budgetExhausted` into a stream that is still open.
+  // running at, and it is `answered: true` by construction — so the bounded
+  // second chance below would otherwise re-park it and, at the bound, force it
+  // through with `budgetExhausted` into a stream that is still open.
   if (plan.transient) {
     dropTransient(plan, 'the launch could not start it');
     return;
@@ -120,9 +141,39 @@ export function returnToQueue(plan: DispatchPlan): void {
   }
   if (plan.whenBusy !== 'queue') {
     // No row was ever written for a refusing plan (see the module doc), so
-    // giving up on one is declining to re-park it. One its caller was told was
-    // accepted hears that no turn will start for it.
-    giveUpRefusing(plan);
+    // giving up on one is simply declining to re-park it.
+    if (!plan.answered) {
+      cancelRun(plan, 'refused_busy');
+      return;
+    }
+    const remainingMs = plan.budgetMs - (Date.now() - plan.startedWaitingAt);
+    // Waiting on a person is not a turn gone dark (DOR-3113): the trigger
+    // waits behind the approval, as long as the approval itself may wait,
+    // instead of being dropped as a failure after five minutes.
+    if (remainingMs <= 0 && waitsOnPerson(plan)) {
+      keepWaitingOnPerson(plan);
+      parkDispatch(plan, unwatchedSettle(plan), { waitingOnLock: true });
+      return;
+    }
+    if (remainingMs <= 0) {
+      logger.warn('[MessageDispatcher] a refusing trigger spent its whole wait and was dropped', {
+        sessionId: plan.sessionKey,
+        messageId: plan.messageId,
+        budgetMs: plan.budgetMs,
+        waitedMs: Date.now() - plan.startedWaitingAt,
+      });
+      // Reported here or nowhere: this plan's caller was answered
+      // `accepted: true` at acceptance and has been waiting on the turn ever
+      // since, and no turn will now start for it. The refusal names a wait on
+      // a person for a caller that reads it.
+      cancelRun(plan, 'wait_spent');
+      plan.turn.onSettled?.(
+        'failed',
+        stillWaitingOnPerson(plan.sessionKey) ? 'pending-interaction' : undefined
+      );
+      return;
+    }
+    parkDispatch(plan, unwatchedSettle(plan), { waitingOnLock: true, budgetMs: remainingMs });
     return;
   }
   const store = getMessageQueueStore();
@@ -245,24 +296,28 @@ export function reparkBehindLiveRun(
   }
   const remainingMs = budgetExhausted ? 0 : plan.budgetMs - (Date.now() - plan.startedWaitingAt);
   if (plan.whenBusy !== 'queue') {
-    giveUpRefusing(plan);
-    return;
+    if (!plan.answered) {
+      cancelRun(plan, 'refused_busy');
+      return;
+    }
+    if (remainingMs <= 0 && waitsOnPerson(plan)) {
+      keepWaitingOnPerson(plan);
+      parkDispatch(plan, unwatchedSettle(plan));
+      return;
+    }
+    if (remainingMs <= 0) {
+      cancelRun(plan, 'wait_spent');
+      plan.turn.onSettled?.(
+        'failed',
+        stillWaitingOnPerson(plan.sessionKey) ? 'pending-interaction' : undefined
+      );
+      return;
+    }
   }
   parkDispatch(plan, unwatchedSettle(plan), {
     ...(remainingMs > 0 ? { budgetMs: remainingMs } : { noTimer: true as const }),
     ...(retryAt !== undefined ? { notBefore: new Date(retryAt).toISOString() } : {}),
   });
-}
-
-/**
- * A refusing plan meets a turn it will not wait behind: its run is cancelled
- * `refused_busy`, and a caller already told it was accepted hears `failed`.
- *
- * @param plan - The refusing plan.
- */
-function giveUpRefusing(plan: DispatchPlan): void {
-  cancelRun(plan, 'refused_busy');
-  if (plan.answered) plan.turn.onSettled?.('failed');
 }
 
 /**

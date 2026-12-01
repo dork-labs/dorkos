@@ -156,13 +156,7 @@ export function frameDecided(self: RoomTriggerDispatcher, target: TriggerTarget)
  * @param cut - Set when the chain ended cut and was not carried on.
  */
 export function savedFacts(run: TurnRun, answered: boolean, cut?: TurnCut): OutcomeFacts {
-  // A halt or a leave that took a continuation back wrote its own line (M1).
-  const tookBack = run.endingDetail.cancelledBecause;
-  const halted =
-    run.ending === 'stopped' ||
-    (run.endingDetail.stopRequests?.length ?? 0) > 0 ||
-    tookBack === 'halted' ||
-    tookBack === 'left';
+  const halted = run.ending === 'stopped' || (run.endingDetail.stopRequests?.length ?? 0) > 0;
   const broke = run.ending === 'failed' || run.ending === 'limited' || run.ending === 'refused';
   return {
     halted,

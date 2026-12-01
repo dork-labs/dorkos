@@ -96,7 +96,7 @@ import { createPermissionsRoutes, type PermissionsRouterDeps } from '../routes/p
 import { createProfileRouter, type ProfileRouterDeps } from '../routes/profile.js';
 import projectRoutes from '../routes/projects.js';
 import { createRuntimesRoutes } from '../routes/runtimes.js';
-import { createPushRoutes, type PushRouterDeps } from '../routes/push.js';
+import type { PushDoorDeps } from '../services/notifications/doors/push-door-capabilities.js';
 import { createRelayRoutes, type RelayRouteDeps } from '../routes/relay.js';
 import { relayWebhookBodyRule } from '../routes/relay-webhooks.js';
 import readCursorRoutes from '../routes/read-cursors.js';
@@ -182,8 +182,8 @@ export interface ComposedGroupDeps {
   marketplace?: MarketplaceRouteDeps;
   /** The Inbox (`/api/notifications`). */
   notifications?: NotificationService;
-  /** Web push devices (`/api/push`). */
-  push?: PushRouterDeps;
+  /** Web push devices and their key, for the `/api/push` doors on the mount. */
+  push?: PushDoorDeps;
   /** Request cards and their answers (`/api/approvals`). */
   approvals?: { service: ApprovalService; options: ApprovalsRouterOptions };
   /** Answers to extension decisions (`/api/extension-decisions`). */
@@ -461,7 +461,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
     app.route('/api/tasks', createTasksRoutes(deps.tasks));
   }
   if (deps.connectors) app.route('/api/connectors', createConnectorRoutes(deps.connectors));
-  if (deps.push) app.route('/api/push', createPushRoutes(deps.push));
   if (deps.approvals) {
     const { service, options } = deps.approvals;
     app.route('/api/approvals', createApprovalsRoutes(service, options));

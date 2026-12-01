@@ -81,7 +81,8 @@
  * than accepted, whose sender is long gone and cannot retype it. A message that
  * did not start goes back in line instead.
  *
- * The one exception is a refusing caller (`whenBusy: 'refuse'`), which is never written to the queue AT ALL. A queue row
+ * The one exception is a refusing caller — `whenBusy: 'refuse'` or
+ * `'refuse-foreign'` — which is never written to the queue AT ALL. A queue row
  * is a person's words waiting to be said, and a refusing caller's message is
  * neither: it is a trigger a machine generated on somebody's behalf, and it has
  * already said it would rather not run than run late. A row for one would put a
@@ -92,8 +93,9 @@
  * survived the wait. It is the same call {@link dispatchCommandIntent} already
  * makes about a `/compact`, for the same reason.
  *
- * A refusing dispatch that was nonetheless ACCEPTED (the drain window) is given
- * up and reported, never re-parked; see {@link returnToQueue}.
+ * A refusing dispatch that was nonetheless ACCEPTED — a `'refuse-foreign'` that
+ * waited out its caller's own turn — is bounded rather than abandoned; see
+ * {@link returnToQueue}.
  *
  * Rows earlier builds DID write for a room are swept rather than adopted, so the
  * promise holds for installs that predate this; see {@link adoptQueuedMessages}.
@@ -515,7 +517,7 @@ export async function dispatchMessage(opts: DispatchMessageOpts): Promise<Messag
   // Asked and answered before anything is written: a caller that refuses rather
   // than waits must not leave a row behind for a message it is about to disown.
   const open = inFlight.get(sessionKey);
-  if (open && refusesOpenTurn({ whenBusy, open, sessionKey, projector })) {
+  if (open && refusesOpenTurn({ whenBusy, open, clientId, sessionKey, projector })) {
     return {
       accepted: false,
       queued: false,
@@ -669,9 +671,9 @@ export async function dispatchMessage(opts: DispatchMessageOpts): Promise<Messag
     return waiting();
   };
   if (inFlight.has(sessionKey) || (runtimeTurns.get(sessionKey)?.open ?? 0) > 0) {
-    // Told it was accepted, so it can no longer be quietly dropped (a refusing
-    // caller reaching here is the drain window's, `transient`). See
-    // {@link DispatchPlan.answered}.
+    // Told it was accepted, so it can no longer be quietly dropped — including
+    // for the refusing caller that reaches here, which is a `'refuse-foreign'`
+    // waiting out its own turn. See {@link DispatchPlan.answered}.
     return parkOrHandBack();
   }
 
@@ -711,9 +713,12 @@ export async function dispatchMessage(opts: DispatchMessageOpts): Promise<Messag
     return waiting();
   }
   if (result.accepted) return { ...result, queued: false, outcome, queuePosition };
-  // The write-lock said no. For a refusing caller that is the answer. For
-  // everybody else the message kept its place in the queue and runs when the
-  // holder lets go.
+  // The write-lock said no. For a refusing caller that is the answer — and for
+  // `'refuse-foreign'` too, because the lock is the one place a caller's OWN
+  // turn never refuses it: a same-client trigger waits in `SessionTurnQueue`
+  // before it ever reaches the lock, so a refusal here is a stranger by
+  // construction. For everybody else the message kept its place in the queue and
+  // runs when the holder lets go.
   if (whenBusy !== 'queue') {
     // Named from the lock that just said no, asked under the id it is actually
     // keyed by — the canonical one, which a route does not necessarily hold.
