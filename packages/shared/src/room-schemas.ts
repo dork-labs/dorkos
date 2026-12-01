@@ -1401,6 +1401,12 @@ export const RoomEntryBodySchema = z
     canvas: RoomCanvasChangeSchema.optional(),
     fileChange: RoomFileChangeEventSchema.optional(),
     waitingKind: RoomWaitingKindSchema.optional(),
+    turnCut: z
+      .enum(['restart', 'stopped'])
+      .optional()
+      .describe(
+        "Set on a `turn_failed` line for a turn that was cut before it finished, from the turn's saved record: `restart` when DorkOS restarted under it, `stopped` otherwise. Such a line points at no chat, since the chat holds nothing to see."
+      ),
     greeting: z
       .enum(['first-run'])
       .optional()

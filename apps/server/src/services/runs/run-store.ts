@@ -471,6 +471,15 @@ export class RunStore {
   }
 
   /**
+   * Every run of a chain, its first and each continuation.
+   *
+   * @param chainId - The chain: its first run's id.
+   */
+  runsInChain(chainId: string): TurnRun[] {
+    return this.db.select().from(turnRuns).where(eq(turnRuns.chainId, chainId)).all().map(toRun);
+  }
+
+  /**
    * How many continuations a chain already has (§7.1, "in a row").
    *
    * @param chainId - The chain: its first run's id.

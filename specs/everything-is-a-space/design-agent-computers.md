@@ -44,7 +44,7 @@
 1. When the hub makes or starts a computer that is not linked yet, it mints a **machine link code** bound to that computer's `CloudComputerSchema.id` and the role `agent-computer`, and hands it to Cloud (`POST /v1/computers/{id}/link-code`).
 2. The computer reads `GET /v1/agent-computers/self/assignment`: the hub's origin and the one-time code.
 3. The computer redeems the code at `POST /api/hub/link` as a Mac does. It learns the hub's key from the hub's own signed answer over TLS, not from Cloud, and pins it on its own disk.
-4. `LinkedComputerSchema` moves to v2 with `role: 'computer' | 'agent-computer'` and `cloudComputerId`.
+4. `LinkedComputerSchema` moves to v2 with `role: 'computer' | 'agent-computer'`, taken from the link code, and `hostId`, the id of the computer's record. A cloud computer's `CloudComputerSchema.id` is a field of that record, not of `LinkedComputer` (`specs/space-computer-contract/02-specification.md` §4.2 and §8; W2 declares `hostId`, W5 fills it).
 
 What we accept: Cloud carries the code, so a compromised Cloud could link a fake computer. Cloud already runs these computers, so this adds no new power, and the docs say so.
 

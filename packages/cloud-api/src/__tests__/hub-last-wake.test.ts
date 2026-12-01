@@ -53,12 +53,10 @@ describe('why a hub was woken', () => {
   });
 
   it('names exactly the causes in the list of what wakes a hub, and nothing else', () => {
-    // hub-wake.ts lists six things; its owner and its agents both arrive
+    // hub-wake.ts lists five things; its owner and its agents both arrive
     // through the front door, which never reads what a request asks for.
     const kinds = HubWakeCauseSchema.options.map((option) => option.shape.kind.value);
-    expect(kinds.sort()).toEqual(
-      ['computer', 'content_host', 'front_door', 'next_wake', 'wake_pass'].sort()
-    );
+    expect(kinds.sort()).toEqual(['computer', 'front_door', 'next_wake', 'wake_pass'].sort());
     expect(HubWakeCauseSchema.safeParse({ kind: 'admin' }).success).toBe(false);
   });
 
@@ -73,6 +71,11 @@ describe('why a hub was woken', () => {
       at: '2026-12-02T09:00:00Z',
       cause: { kind: 'unrecognised' },
     });
+    // A cause this release no longer lists still reads, as unrecognised.
+    const withdrawn = HubLastWakeResponseSchema.parse({
+      lastWake: { ...lastWake, cause: { kind: 'content_host' } },
+    });
+    expect(withdrawn.lastWake).toMatchObject({ id: 'wk_0001', cause: { kind: 'unrecognised' } });
     // A known kind that is malformed is refused, not passed off as unknown.
     const broken = { ...lastWake, cause: { kind: 'wake_pass', reason: 'mention' } };
     expect(HubLastWakeResponseSchema.safeParse({ lastWake: broken }).success).toBe(false);

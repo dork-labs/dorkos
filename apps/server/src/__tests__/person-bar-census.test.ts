@@ -133,12 +133,14 @@ describe('the person bar census', () => {
       'readCallerAuthority',
       'requireOperatorCookieUnderLogin',
       'refuseUnlessAccountOwner',
+      'personHereRefusal',
       'requirePersonAtThisComputer',
     ]) {
       const start = source.indexOf(`export function ${fn}(`);
       expect(start, fn).toBeGreaterThan(-1);
       const body = source.slice(start, source.indexOf('\n}\n', start));
-      expect(body, fn).toMatch(/personSessionRequired|sessionAskedOf/);
+      // `requirePersonAtThisComputer` asks through `personHereRefusal`, held to the same rule here.
+      expect(body, fn).toMatch(/personSessionRequired|sessionAskedOf|personHereRefusal\(facts\)/);
       expect(body, fn).not.toContain('credentialGated(');
     }
   });

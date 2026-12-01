@@ -124,6 +124,8 @@ export function conformanceSampleInputs(
     // The account tools and create_agent (C9b): with nothing wired, each answers that.
     'runtimes.probe_account_usage': { account: 'default' },
     'agents.create_agent': { name: 'conformance-agent' },
+    // `session_start` (C9b): with nothing wired to reach, it answers that.
+    'chat.start_spin_off': { prompt: 'Conformance', cwd: fixture.sandboxCwd },
     // The mini app builder tools (C9b): with no extension manager, each answers that.
     'extensions.create_extension': { name: 'conformance-card' },
     'extensions.test_extension': { id: 'conformance-card' },

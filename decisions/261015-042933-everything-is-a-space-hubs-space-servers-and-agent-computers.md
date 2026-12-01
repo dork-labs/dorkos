@@ -34,7 +34,7 @@ Accepted (operator decision, #dorkos, 2026-10-15: "lets move forward with your p
 
 **Amended by** [261124-194115](261124-194115-your-mac-is-the-home-of-your-private-space.md) (accepted 2026-11-24): "Two hubs (Mac and cloud) are peers that do not sync" is retired. A person's own computer is the home of their private space when they have one; their DorkOS in the cloud is the home only when they have none, and otherwise a way in.
 
-**Amended by** [261125-183122](261125-183122-a-published-page-is-a-saved-copy-on-an-always-on-home.md) (accepted 2026-11-25): rule 3's cloud hubs still run no agents. They gain one job: a person's DorkOS in the cloud holds the pages that person published, and runs a published mini app's server half in a sealed box of its own.
+**Amended by** [261125-183122](261125-183122-a-published-page-is-a-saved-copy-on-an-always-on-home.md) (accepted 2026-11-25): rule 3's cloud hubs still run no agents. They gain one job: a person's DorkOS in the cloud holds the pages that person published, and runs a published mini app's server half in a sealed box of its own. **Withdrawn 2026-11-30** by the amendment of that date in the same record: published pages live on DorkOS Publish, a service of its own, and a person's DorkOS in the cloud holds none.
 
 ## Context
 

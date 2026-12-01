@@ -285,7 +285,8 @@ describe('a defaulted argument may be omitted (DOR-2053)', () => {
 
   it('keeps the hand-tool once-only parse guard independent', () => {
     const hand = handRegisteredInSessionTools(createFullDeps());
-    expect(hand.length).toBeGreaterThan(0);
+    // No hand tool is left (C9b); the guard holds over none until the half goes (C9b-10).
+    expect(hand).toEqual([]);
     // Hand tools receive the SDK's parsed result directly. This deliberately
     // narrow authoring guard survives the capability raw-map retirement.
     expect(hand.flatMap((entry) => defaultedFields(entry.name, entry.inputSchema))).toEqual([]);

@@ -43,4 +43,11 @@ read a clean run's `result` field: it is a successful review whose own summary
 quotes every phrase the matcher looks for, because the PR it reviewed contained
 them. It must classify as no limit at all.
 
+`limit-no-reset.json` and `rate-limit-with-time.json` belong to the `fallback`
+and `resets` modes (DOR-5189). The first is a usage limit that names no reset
+time, so the second credential is still tried and the PR's line simply has no
+time in it. The second names a time but is an API rate limit, not a usage
+limit: it must neither start a second, differently-billed review nor have its
+time reported as a reset. Both are synthetic.
+
 Add a fixture here whenever the classifier grows a branch.

@@ -130,6 +130,14 @@ export interface DispatcherRunFeed {
    */
   liveRunOf(chatKey: string): string | undefined;
   /**
+   * Whether someone asked the run to stop (its saved stop request, a pause's
+   * aside): read last before its runtime is called, so a turn stopped while it
+   * was starting does no work at all (DOR-5562).
+   *
+   * @param runId - The run.
+   */
+  stopAsked(runId: string): boolean;
+  /**
    * The run of a queue row this process is adopting: the one its acceptance
    * wrote, its `paused` wait cleared (transition 3) since a re-arm is what a
    * resume does; or, for a row an earlier build accepted, a new one

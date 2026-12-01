@@ -34,6 +34,7 @@ import {
   setRoomSlotSeat,
   handOverTurn,
   installRunRecord,
+  recoverRuns,
   turnPort,
   uninstallRunRecord,
   type RunRecord,
@@ -65,6 +66,12 @@ export interface RealDoor {
   inputs: StartTurnInput[];
   /** Mark a chat as bound to a runtime, as a turn that ran on it would have. */
   bindChat(sessionId: string, runtime: string, agentPath: string): void;
+  /**
+   * The process dies and the next boots on the same database: the dead one's
+   * frames hear nothing more, its dispatcher and record go, every lease runs out,
+   * and recovery runs before the new record's worker. `record` is the new one.
+   */
+  restart(): void;
 }
 
 /**
@@ -120,13 +127,29 @@ export function useRealRoomTurnDoor(): RealDoor {
       roomSessionPlace: () => undefined,
       roomLaunch: { runtimes: runtimeRegistry, runtimeTypeOf: resolveTurnRuntimeType },
     });
-    installRunRecord(world.db, {
-      epoch: '01BXXTEPXCHREAD0XXR0000000',
-      computer: () => computer,
-      agentHome: () => (id) => [ANA, BO].find((agent) => agent.id === id)?.home,
-      admission: { admission: { pausedAgent: () => undefined, machineFull: isAgentLaunchCapFull } },
-    });
-    world.record = getRunRecord()!;
+    const install = (epoch: string, now?: () => number): void => {
+      installRunRecord(world.db, {
+        epoch,
+        ...(now ? { now } : {}),
+        computer: () => computer,
+        agentHome: () => (id) => [ANA, BO].find((agent) => agent.id === id)?.home,
+        admission: {
+          admission: { pausedAgent: () => undefined, machineFull: isAgentLaunchCapFull },
+        },
+      });
+      world.record = getRunRecord()!;
+    };
+    install('01BXXTEPXCHREAD0XXR0000000');
+    const listening = new Set<() => void>();
+    world.restart = () => {
+      for (const off of listening) off();
+      listening.clear();
+      resetMessageDispatcher();
+      uninstallRunRecord();
+      const later = Date.now() + 60 * 60_000;
+      install('01BXXTEPXCHREAD0XXR0000001', () => later);
+      recoverRuns({});
+    };
     setTurnPreparer('room-files', (preparation, sessionId) =>
       runRoomFilesStep(preparation, sessionId)
     );
@@ -136,8 +159,11 @@ export function useRealRoomTurnDoor(): RealDoor {
         world.inputs.push(input);
         return handOverTurn(input, opts) ?? Promise.reject(new Error('no run record'));
       },
-      watchSessionEvents: (runId, hear, ended) =>
-        turnPort()?.watchSessionEvents(runId, hear, ended) ?? (() => undefined),
+      watchSessionEvents: (runId, hear, ended) => {
+        const off = turnPort()?.watchSessionEvents(runId, hear, ended) ?? (() => undefined);
+        listening.add(off);
+        return off;
+      },
       stopTurn: (runId) => turnPort()?.stopTurn(runId) ?? Promise.resolve(undefined),
       withdraw: (runId, why) => turnPort()?.withdraw(runId, why) ?? false,
       waitsOnPerson: (runId) => turnPort()?.waitsOnPerson(runId) ?? false,

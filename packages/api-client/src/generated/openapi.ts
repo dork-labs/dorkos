@@ -1055,7 +1055,7 @@ export interface paths {
          * Link a computer with a code
          * @description **Preview.** This operation may change in any release.
          *
-         *     Open only on a hub; on a computer it asks for a sign-in like anywhere else. Sent by DorkOS on the computer, never a browser, with no sign-in: the link code is the credential. The request is signed with the computer's own key; the answer carries the hub's key and is signed with it. A wrong, expired or used code and a bad signature get the same 401.
+         *     Open only on a hub; on a computer it asks for a sign-in like anywhere else. Sent by DorkOS on the computer, never a browser, with no sign-in: the link code is the credential. The request is signed with the computer's own key; the answer carries the hub's key and is signed with it. A wrong, expired or used code and a bad signature get the same 401. A v2 request gets a v2 answer, which also signs what the code linked the computer as, the pipe it linked over and the path it dials; a v1 request gets v1.
          */
         post: operations["hub.link"];
         delete?: never;
@@ -14005,6 +14005,11 @@ export interface components {
             fileChange?: components["schemas"]["RoomFileChangeEvent"];
             waitingKind?: components["schemas"]["RoomWaitingKind"];
             /**
+             * @description Set on a `turn_failed` line for a turn that was cut before it finished, from the turn's saved record: `restart` when DorkOS restarted under it, `stopped` otherwise. Such a line points at no chat, since the chat holds nothing to see.
+             * @enum {string}
+             */
+            turnCut?: "restart" | "stopped";
+            /**
              * @description Set on an agent's scripted greeting DorkOS wrote for it, such as DorkBot's first-run welcome in #team. It woke nobody, and it stays in the app: a chat bridge never delivers it.
              * @enum {string}
              */
@@ -21132,6 +21137,15 @@ export interface operations {
                     secretHash: string;
                     computerName: string;
                     signature: string;
+                } | {
+                    /** @enum {number} */
+                    v: 2;
+                    code: string;
+                    computerId: string;
+                    computerKey: string;
+                    secretHash: string;
+                    computerName: string;
+                    signature: string;
                 };
             };
         };
@@ -21149,6 +21163,19 @@ export interface operations {
                         ownerAccountId?: string;
                         issuer?: string;
                         signature: string;
+                    } | {
+                        /** @enum {number} */
+                        v: 2;
+                        hubKey: string;
+                        ownerAccountId?: string;
+                        issuer?: string;
+                        signature: string;
+                        /** @enum {string} */
+                        role: "computer" | "agent-computer";
+                        /** @enum {string} */
+                        linkedVia: "https" | "ssh-forward" | "local-vm";
+                        /** @enum {string} */
+                        dialPath: "/api/relay/computer" | "/relay/computer";
                     };
                 };
             };
@@ -21188,7 +21215,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description That computer id is already linked under another key (`already_linked`), or the hub cannot link another (`computer_limit_reached`) */
+            /** @description That computer id is already linked under another key or as another role (`already_linked`), or the hub cannot link another (`computer_limit_reached`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -21199,6 +21226,15 @@ export interface operations {
             };
             /** @description The body is over 4 KB (`request_too_large`) */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A v1 request redeemed a code minted for an agent computer; the code is spent (`needs_update`) */
+            426: {
                 headers: {
                     [name: string]: unknown;
                 };

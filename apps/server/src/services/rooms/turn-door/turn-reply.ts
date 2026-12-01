@@ -151,6 +151,8 @@ export interface ReplyCollector {
   afterDeadline: Promise<LateRoomReply>;
   /** Stop collecting — the turn never started. */
   cancel(): void;
+  /** Whether the late ceiling gave the turn up (not a cancel). */
+  gaveUp(): boolean;
 }
 
 /**
@@ -304,6 +306,7 @@ export function collectReply(
   }
 ): ReplyCollector {
   const abort = new AbortController();
+  let cancelled = false;
   const startedAt = Date.now();
   // Waits again while the turn is parked on a person: an ask, an approval, a
   // capability hold, as the turn's own chat answers it (DOR-3113).
@@ -507,7 +510,9 @@ export function collectReply(
       waitedMs: turn.waitedMs,
       ...(turn.failed ? failedReply(turn) : {}),
     })),
+    gaveUp: () => abort.signal.aborted && !cancelled,
     cancel: () => {
+      cancelled = true;
       abort.abort();
       ceiling.clear();
       clearTimeout(deadline);

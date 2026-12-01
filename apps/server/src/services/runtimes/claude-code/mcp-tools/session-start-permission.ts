@@ -35,15 +35,29 @@ import type { McpToolSession } from './types.js';
 
 /**
  * The ceiling for a caller that has no chat (the external `/mcp` server) and no
- * Files & commands stop to go by: Claude Code's `acceptEdits`. There is no chat
- * level to inherit, so it keeps the limit every caller had before chats could
- * pass on their own. A registered agent with a stop is held to that stop
- * instead (spec `trusted-by-default-flip` §5.2).
+ * Files & commands stop to go by: the new chat's runtime's own `act` stop, the
+ * position Claude Code's `acceptEdits` sits at. There is no chat level to
+ * inherit, so it keeps the limit every caller had before chats could pass on
+ * their own, on whichever runtime the chat runs (C9b). A registered agent with a
+ * stop is held to that stop instead (spec `trusted-by-default-flip` §5.2).
  */
-const NO_CHAT_CEILING_MODE = 'acceptEdits';
+const NO_CHAT_CEILING_STOP: PermissionStop = 'act';
 
-/** The runtime {@link NO_CHAT_CEILING_MODE} is named on. */
-export const NO_CHAT_CEILING_RUNTIME = 'claude-code';
+/** A runtime DorkOS cannot name: it declares no modes, so its ceiling is {@link FLOOR}. */
+export const UNKNOWN_RUNTIME = '';
+
+/**
+ * How a calling chat's mode is carried onto a chat on ANOTHER runtime: a CLOSED table, by the
+ * calling chat's runtime, of the dial position each of its modes sits at (Security S2, C9b). The
+ * new chat inherits the mode its own runtime declares at that position. A mode not on the table,
+ * or a runtime not on it, inherits the strictest mode the new chat's runtime declares. Full is on
+ * no row: on another runtime it is granted only when named. A chat on the same runtime inherits
+ * its own mode id, as before, and every grant still fits under the ceiling.
+ */
+const CROSS_RUNTIME_STOPS: Readonly<Record<string, Readonly<Record<string, PermissionStop>>>> =
+  Object.freeze({
+    'claude-code': Object.freeze({ default: 'ask', acceptEdits: 'act' }),
+  });
 
 /**
  * The level held when nothing better is known: reads only. What a ceiling falls
@@ -179,6 +193,8 @@ interface Ceiling {
   exact: boolean;
   /** Whether the call came from a chat, which decides how a refusal reads. */
   inChat: boolean;
+  /** The runtime {@link inheritId} is a mode of. */
+  runtime: string;
   /** Whether the calling chat never asks: set to, or running at, "Never ask". */
   neverAsks: boolean;
   /**
@@ -252,20 +268,26 @@ async function storedModeOf(sessionId: string | null): Promise<string | null> {
  * 2. In a chat with no live mode: its stored settings row.
  * 3. Neither, or an id its runtime does not declare: that runtime's declared
  *    default, and {@link FLOOR} when even that cannot be found. Fails closed.
- * 4. No chat at all: the calling agent's own Files & commands stop, as the new
- *    chat's runtime declares it; {@link NO_CHAT_CEILING_MODE} when it has none
- *    or that runtime declares no mode at it.
+ * 4. No chat at all: the calling agent's own Files & commands stop, else
+ *    {@link NO_CHAT_CEILING_STOP}, as the new chat's runtime declares it, and
+ *    {@link FLOOR} when it declares no mode there.
  */
 async function ceilingOf(
   chat: CallingChat | null,
   noChat: { stop: PermissionStop | null; runtimeType: string }
 ): Promise<Ceiling> {
   if (!chat) {
-    const ownStop = resolveStopMode(noChat.stop, declaredModes(noChat.runtimeType).values);
-    const found = ownStop
-      ? declaredModes(noChat.runtimeType).values.find((m) => m.id === ownStop)
-      : declaredModes(NO_CHAT_CEILING_RUNTIME).values.find((m) => m.id === NO_CHAT_CEILING_MODE);
-    const base = { callerMode: null, exact: false, inChat: false, neverAsks: false, live: false };
+    const values = declaredModes(noChat.runtimeType).values;
+    const ownStop = resolveStopMode(noChat.stop ?? NO_CHAT_CEILING_STOP, values);
+    const found = ownStop ? values.find((m) => m.id === ownStop) : undefined;
+    const base = {
+      callerMode: null,
+      exact: false,
+      inChat: false,
+      neverAsks: false,
+      live: false,
+      runtime: noChat.runtimeType,
+    };
     return found
       ? { ...base, level: found, label: found.label, inheritId: null }
       : { ...base, level: FLOOR, label: FLOOR_LABEL, inheritId: null };
@@ -281,6 +303,7 @@ async function ceilingOf(
       callerMode: own.id,
       exact: true,
       inChat: true,
+      runtime: chat.runtime,
       neverAsks: chat.neverAsks === true || isPersonOnlyMode(own.id),
       live: chat.permissionMode !== null,
     };
@@ -290,6 +313,7 @@ async function ceilingOf(
     callerMode: id ?? null,
     exact: false,
     inChat: true,
+    runtime: chat.runtime,
     neverAsks: chat.neverAsks === true || isPersonOnlyMode(id ?? undefined),
     live: false,
     // Only a chat with no live and no saved level is "could not find": a level
@@ -376,6 +400,37 @@ function neverAsksRefusal(mode: PermissionModeDescriptor): Grant {
 }
 
 /**
+ * The mode an absent `permissionMode` inherits on the new chat's runtime: the caller's own id on
+ * the same runtime; on another, the mode declared at the position {@link CROSS_RUNTIME_STOPS}
+ * gives it, else the strictest mode that runtime declares, never Full.
+ *
+ * @param ceiling - The ceiling, whose `inheritId` is a mode of `ceiling.runtime`.
+ * @param runtimeType - The runtime the new chat runs on.
+ * @param values - That runtime's declared modes.
+ */
+function inheritedMode(
+  ceiling: Ceiling,
+  runtimeType: string,
+  values: readonly PermissionModeDescriptor[]
+): PermissionModeDescriptor | undefined {
+  if (!ceiling.inheritId) return undefined;
+  if (ceiling.runtime === runtimeType) return values.find((m) => m.id === ceiling.inheritId);
+  const stop = CROSS_RUNTIME_STOPS[ceiling.runtime]?.[ceiling.inheritId];
+  const mapped = stop ? resolveStopMode(stop, values) : undefined;
+  return mapped ? values.find((m) => m.id === mapped) : strictestMode(values);
+}
+
+/** The strictest mode a runtime declares: the least reach, then the most asking. */
+function strictestMode(
+  values: readonly PermissionModeDescriptor[]
+): PermissionModeDescriptor | undefined {
+  return values.reduce<PermissionModeDescriptor | undefined>(
+    (strictest, mode) => (!strictest || isNoLooserThan(strictest, mode) ? mode : strictest),
+    undefined
+  );
+}
+
+/**
  * The mode a start runs at, against the target runtime's declared modes: the one
  * asked for when it is not above the ceiling; with none asked for, the caller's
  * own (when the target declares it and it fits), else the target's default
@@ -411,7 +466,7 @@ function grantMode(requested: string | undefined, ceiling: Ceiling, runtimeType:
     if (fits(mode)) return { ok: true, mode };
     return callerNeverAsks ? neverAsksRefusal(mode) : aboveRefusal(ceiling, mode);
   }
-  const own = ceiling.inheritId ? target.values.find((m) => m.id === ceiling.inheritId) : undefined;
+  const own = inheritedMode(ceiling, runtimeType, target.values);
   if (own && fits(own)) return { ok: true, mode: own };
   const fallback = target.values.find((m) => m.id === target.default);
   if (fallback && fits(fallback)) return { ok: true, mode: fallback };
@@ -525,7 +580,7 @@ export async function chatlessCallerStop(
  * @param runtimeType - The runtime the new chat runs on.
  * @param callerStop - With no chat, the calling agent's own resolved Files &
  *   commands stop (its own, then the runtime's, then the global one), which
- *   is its ceiling; `null` keeps {@link NO_CHAT_CEILING_MODE}. Ignored in a
+ *   is its ceiling; `null` keeps {@link NO_CHAT_CEILING_STOP}. Ignored in a
  *   chat, whose own level is the ceiling.
  * @param marked - Whether the starting turn carries a mark: the new chat is
  *   then also held to its runtime's default ({@link cappedForMarkedStart}).

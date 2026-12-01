@@ -139,9 +139,9 @@ describe('CommandStream', () => {
     h.stream.stop();
   });
 
-  // Pins the drop until the step that serves published pages carries the
-  // take-down out; that step removes this test with the drop.
-  it('logs a page take-down and never hands it on, so it is never acknowledged', async () => {
+  // The contract withdrew the page take-down. One from an older service is a
+  // kind this build cannot read: logged, never handed on, never acknowledged.
+  it('logs a withdrawn page take-down and never hands it on, so it is never acknowledged', async () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
     const h = harness();
     void h.stream.start();

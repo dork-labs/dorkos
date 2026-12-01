@@ -1,0 +1,6 @@
+{
+  "code": "scope_required",
+  "status": 403,
+  "title": "This key may not do that.",
+  "missingAbility": "pages:share"
+}

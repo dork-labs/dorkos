@@ -17,7 +17,10 @@
  *   click, never block linking.
  *
  * A code also remembers who minted it, so the link it is redeemed for is
- * recorded as theirs.
+ * recorded as theirs, and **the role it links a computer as** (spec
+ * `space-computer-contract` §4.2, step W2): every minter names the role, with
+ * no default, and the home's record of the computer takes it from the code,
+ * never from what the computer sends.
  *
  * @module services/core/hub-relay/link-codes
  */
@@ -29,6 +32,7 @@ import {
   RELAY_LINK_CODE_TTL_MS,
   normalizeRelayLinkCode,
 } from '@dorkos/shared/session-relay-link';
+import type { ComputerRole } from '@dorkos/shared/wire/link';
 
 /** Most codes outstanding at once. */
 export const HUB_LINK_MAX_OUTSTANDING = 3;
@@ -49,7 +53,7 @@ export interface MintedLinkCode {
 
 /** What redeeming a code came to. */
 export type LinkCodeRedemption =
-  | { ok: true; mintedBy: AuditActor | undefined }
+  | { ok: true; mintedBy: AuditActor | undefined; role: ComputerRole }
   /** Wrong, expired or already used: one answer for all three. */
   | { ok: false; reason: 'invalid' }
   /** Too many wrong codes lately, from anywhere. */
@@ -59,6 +63,7 @@ interface Outstanding {
   hash: Buffer;
   expiresAt: number;
   mintedBy: AuditActor | undefined;
+  role: ComputerRole;
 }
 
 function hashOf(code: string): Buffer {
@@ -82,9 +87,10 @@ export class LinkCodeBook {
    * the failure count: the owner asking for a code is never held back by
    * someone else's wrong ones.
    *
+   * @param role - What the computer that redeems it is linked as.
    * @param mintedBy - Who asked for it, to record the link as theirs.
    */
-  mint(mintedBy?: AuditActor): MintedLinkCode {
+  mint(role: ComputerRole, mintedBy?: AuditActor): MintedLinkCode {
     const now = this.now();
     let code = '';
     for (let i = 0; i < RELAY_LINK_CODE_LENGTH; i++) {
@@ -94,7 +100,7 @@ export class LinkCodeBook {
     this.failures = [];
     this.outstanding = [
       ...this.live(now).slice(-(HUB_LINK_MAX_OUTSTANDING - 1)),
-      { hash: hashOf(code), expiresAt, mintedBy },
+      { hash: hashOf(code), expiresAt, mintedBy, role },
     ];
     return { code, expiresAt };
   }
@@ -121,7 +127,7 @@ export class LinkCodeBook {
       return { ok: false, reason: 'invalid' };
     }
     this.outstanding = this.outstanding.filter((entry) => entry !== found);
-    return { ok: true, mintedBy: found.mintedBy };
+    return { ok: true, mintedBy: found.mintedBy, role: found.role };
   }
 
   /** The codes that have not expired, dropping the rest. */
