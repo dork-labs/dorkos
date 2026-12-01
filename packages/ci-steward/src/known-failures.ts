@@ -137,8 +137,11 @@ function queueGrouping(opts: KnownOptions, deps: KnownDeps): string | null {
   let doc: unknown;
   try {
     doc = deps.api(`repos/${opts.repo}/rules/branches/main?per_page=100`);
-  } catch {
-    doc = undefined;
+  } catch (err) {
+    // Only the HTTP status is kept, so a refusal (403, 404) reads apart from a
+    // network failure without putting the error text in the log.
+    const status = /HTTP (\d{3})/.exec(err instanceof Error ? err.message : String(err))?.[1];
+    return `main's branch rules could not be read (${status ? `HTTP ${status}` : 'no HTTP status'})`;
   }
   if (!Array.isArray(doc) || doc.length >= 100) return "main's branch rules could not be read";
   const queue = doc.filter((r) => isObj(r) && r.type === 'merge_queue');

@@ -82,6 +82,7 @@ import type { InitiateConsentGate, InitiateConsentDecision } from '@dorkos/relay
 import { requiresInitiateConsent, isConsoleSubject, AGENT_SUBJECT_PREFIX } from '@dorkos/relay';
 import { parseHumanSubject } from './human-subject.js';
 import { BRIDGE_PRINCIPAL_PREFIX, parseBridgePrincipal } from './bridge-principal.js';
+import { bridgedRoomOf } from './chat-bridge/bound-subject.js';
 
 /** Minimal binding-store surface the gate reads. */
 export interface ConsentBindingStore {
@@ -453,11 +454,13 @@ function checkBridgePrincipal(
   }
 
   const binding = bindingStore.resolve(adapterId, chatId, channelType);
-  if (!binding) {
+  // A bridge delivery needs a binding that bridges this chat to a room. Which room is
+  // the delivery resolver's check (`subjectWhileBound`): this principal carries none.
+  if (!binding || bridgedRoomOf(binding) === null) {
     return {
       allowed: false,
       code: 'NO_BINDING',
-      reason: `bridge delivery denied: no binding for adapter "${adapterId}" chat "${chatId ?? ''}"`,
+      reason: `bridge delivery denied: no bridged binding for adapter "${adapterId}" chat "${chatId ?? ''}"`,
     };
   }
 

@@ -19,6 +19,7 @@ export {
   type IngestRoomOps,
   type IngestLifecycle,
 } from './ingest.js';
+export { bridgedRoomOf, subjectWhileBound } from './bound-subject.js';
 export {
   BridgeLifecycle,
   type BridgeLifecycleDeps,
