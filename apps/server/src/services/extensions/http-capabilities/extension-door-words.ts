@@ -122,6 +122,15 @@ export const EXTENSION_DOOR_TOOL_REFUSALS = {
     code: 'internal_error',
     detail: 'Couldn’t list sets waiting. Try again.',
   },
+  // The approval lists (`extension-approval-list-capabilities.ts`) kept theirs too.
+  EXTENSION_PENDING_FAILED: {
+    code: 'internal_error',
+    detail: 'Couldn’t list extensions waiting. Try again.',
+  },
+  EXTENSION_STALE_FAILED: {
+    code: 'internal_error',
+    detail: 'Couldn’t list leftover approvals. Try again.',
+  },
   // The rescans (`extension-folder-capabilities.ts`) kept their hand routes' sentences.
   EXTENSION_RESCAN_FAILED: {
     code: 'internal_error',

@@ -194,10 +194,8 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       return await api.call('relay.createAdapters', { body: { type, id, config } });
     },
 
-    removeRelayAdapter(id: string): Promise<{ ok: boolean }> {
-      return fetchJSON(baseUrl, `/relay/adapters/${encodeURIComponent(id)}`, {
-        method: 'DELETE',
-      });
+    async removeRelayAdapter(id: string): Promise<{ ok: boolean }> {
+      return (await api.call('relay.remove_connection', { path: { id } })) as { ok: boolean };
     },
 
     confirmRelayAdapterReferences(
@@ -268,11 +266,8 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       return (answer as { binding: AdapterBinding }).binding;
     },
 
-    // Stays hand-written: `DELETE /api/relay/bindings/{id}` has no operationId (DOR-5473).
     async deleteBinding(id: string): Promise<void> {
-      await fetchJSON<{ ok: boolean }>(baseUrl, `/relay/bindings/${encodeURIComponent(id)}`, {
-        method: 'DELETE',
-      });
+      await api.call('relay.delete_binding', { path: { id } });
     },
 
     async updateBinding(id: string, updates: UpdateBindingRequest): Promise<AdapterBinding> {

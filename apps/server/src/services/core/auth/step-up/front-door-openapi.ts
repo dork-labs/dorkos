@@ -44,6 +44,8 @@ export const HELD_WRITES = new Set([
   // Making a program, and giving one more (DOR-5313).
   'post /api/programs',
   'patch /api/programs/{programId}',
+  // Removing a chat connection (A1 ruling R6, DOR-4978).
+  'delete /api/relay/adapters/{id}',
   'post /api/tasks',
   'patch /api/tasks/{id}',
   'patch /api/mesh/agents/{id}',

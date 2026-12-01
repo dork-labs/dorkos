@@ -3,7 +3,8 @@
  * which loaded mini apps keep it off, and the one fix DorkOS does for a
  * person, moving a mini app out of an agent's folder.
  *
- * - `GET /step-up-risks` lists them, as the step-up sheet names them.
+ * - `GET /step-up-risks` lists them, as the step-up sheet names them: the
+ *   capability `extensions.list_step_up_risks` on the mount (DOR-4978).
  * - `POST /:id/move-out` copies one into DorkOS's own folder, verifies it,
  *   and removes the original (`services/extensions/move-extension-out.ts`).
  *   A person only: an agent could otherwise move code it wrote wherever it
@@ -62,7 +63,7 @@ export interface ExtensionStepUpRouteDeps {
 }
 
 /**
- * Mount the step-up risk and move routes onto the extensions router.
+ * Mount the move route onto the extensions router.
  *
  * @param router - The `/api/extensions` router.
  * @param deps - See {@link ExtensionStepUpRouteDeps}.
@@ -73,7 +74,7 @@ export function registerExtensionStepUpRoutes(
 ): void {
   const { manager, dorkHome, safeId, activity } = deps;
 
-  router.get('/step-up-risks', (c) => c.json({ risks: currentStepUpExtensionRisks() }));
+  // GET /step-up-risks is `extensions.list_step_up_risks` on the capability mount (DOR-4978).
 
   router.post('/:id/move-out', async (c) => {
     const id = c.req.param('id');

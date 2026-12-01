@@ -1,7 +1,9 @@
 /**
  * The census of hand routes that call the member gate's helper (spec `member-checks`
  * §7.5, V24): every route that calls `memberGateForRoute` names itself, and each name
- * must be on item 1's pending list (`http/hand-routes/pending.json`). As item 1
+ * must be on item 1's pending list (`http/hand-routes/pending.json`), or on the
+ * permanent hand-route allowlist (`http/hand-routes/allowlist.ts`: the capability
+ * catalog stays a hand route by A1 ruling R14, and keeps its member view). As item 1
  * converts a route, its call moves into the registry and leaves this list; a route
  * that is already a capability, or a new route, may not call the helper.
  */
@@ -9,6 +11,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { HAND_ROUTE_ALLOWLIST } from '../hand-routes/allowlist.js';
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PENDING = new Set(
@@ -17,6 +20,10 @@ const PENDING = new Set(
       routes: string[];
     }
   ).routes
+);
+/** The routes that stay hand routes for good, `METHOD /path` as the pending list writes them. */
+const ALLOWLISTED = new Set(
+  HAND_ROUTE_ALLOWLIST.map(({ method, path: route }) => `${method} ${route}`)
 );
 
 /** Every non-test `.ts` file under `src/`. */
@@ -43,7 +50,9 @@ function censusProblems(files: ReadonlyMap<string, string>): string[] {
     for (const match of text.matchAll(CALL)) {
       const route = match[1] ?? match[2];
       if (route === undefined) problems.push(`${file}: names its route with ${match[3]!.trim()}`);
-      else if (!PENDING.has(route)) problems.push(`${file}: ${route} is not a pending hand route`);
+      else if (!PENDING.has(route) && !ALLOWLISTED.has(route)) {
+        problems.push(`${file}: ${route} is not a pending hand route`);
+      }
     }
   }
   return problems;

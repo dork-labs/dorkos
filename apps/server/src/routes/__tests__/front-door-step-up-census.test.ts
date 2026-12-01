@@ -141,10 +141,8 @@ const EXCEPTIONS: Record<string, string> = {
   'extensions DELETE /:id/settings/:key': 'Removes an extension’s setting.',
   'relay-adapters POST /adapters/reload':
     'Re-reads the chat connections a person already saved; adds none.',
-  'relay-adapters DELETE /adapters/:id': 'Removes a chat connection.',
   'extensions DELETE /:id/enabled': 'Turns an extension off.',
   'relay-adapters DELETE /adapters/:id/enabled': 'Turns a chat connection off.',
-  'relay-adapters DELETE /bindings/:id': 'Removes a chat route.',
   'relay-adapters POST /bindings/:id/test': 'Sends a test message on a saved chat route.',
 };
 const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
@@ -208,8 +206,6 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   // Writes that only narrow, answer once, or touch the person's own records (N).
   'canvas-doc-work-review.ts': 'Replays or clears one batch of a page’s events (N).',
   'connector-execution.ts': 'Runs a call under grants already given; grants nothing (N).',
-  'extensions-removal.ts':
-    'Lists approvals left behind; removing and forgetting are on the mount (N).',
   'extensions-start-work.ts': 'Starts one chat, capped from Wi-Fi; grants nothing lasting (N).',
   'extensions-step-up.ts': 'Moves an extension out; the moved copy is never re-trusted (N).',
   'hook-review-routes.ts': 'Asks about a hook again; grants nothing (N).',
