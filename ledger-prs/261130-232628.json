@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261130-232628",
+ "file": "ci/ledger/261130-232628-review-retry-clears-findings.md",
+ "pr": 4823,
+ "merged_at": "2026-12-01T00:10:39Z",
+ "sha": "fdb67790bdd3b882a936bf58f48220827a60b635",
+ "resolved_at": "2026-12-01T23:40:05.944Z"
+}

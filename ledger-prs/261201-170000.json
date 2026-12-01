@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261201-170000",
+ "file": "ci/ledger/261201-170000-bisect-schedule-sweep.md",
+ "pr": 4906,
+ "merged_at": "2026-12-01T16:47:57Z",
+ "sha": "dae8995587b00f8bed2c8b8dbed42beef9072d2a",
+ "resolved_at": "2026-12-01T23:40:05.944Z"
+}

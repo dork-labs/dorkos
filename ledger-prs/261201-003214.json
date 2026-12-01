@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261201-003214",
+ "file": "ci/ledger/261201-003214-test-ratio-deletions-pass.md",
+ "pr": 4835,
+ "merged_at": "2026-12-01T01:21:30Z",
+ "sha": "94aa6b4cf0810d35d97ee48bc9122c76f9af48d0",
+ "resolved_at": "2026-12-01T23:40:05.944Z"
+}

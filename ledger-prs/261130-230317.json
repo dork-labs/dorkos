@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261130-230317",
+ "file": "ci/ledger/261130-230317-repeat-rule-skips-state-checks.md",
+ "pr": 4819,
+ "merged_at": "2026-11-30T23:53:18Z",
+ "sha": "1eec72176b3dc05df07e295dc813b5964d4cb3d2",
+ "resolved_at": "2026-12-01T23:40:05.944Z"
+}

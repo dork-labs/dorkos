@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261201-031027",
+ "file": "ci/ledger/261201-031027-known-failures-queue.md",
+ "pr": 4853,
+ "merged_at": "2026-12-01T04:16:42Z",
+ "sha": "a54a6288eb70b0b7fbea814df4fb095df7f3993d",
+ "resolved_at": "2026-12-01T23:40:05.944Z"
+}

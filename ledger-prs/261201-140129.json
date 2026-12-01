@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261201-140129",
+ "file": "ci/ledger/261201-140129-auto-revert-first-live-fixes.md",
+ "pr": 4899,
+ "merged_at": "2026-12-01T15:26:37Z",
+ "sha": "01d0ae5497bc40bc99ec401589d303c61ccd270e",
+ "resolved_at": "2026-12-01T23:40:05.944Z"
+}

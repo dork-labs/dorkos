@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "date": "2026-11-28",
- "computed_at": "2026-11-30T16:44:39.962Z",
+ "computed_at": "2026-12-01T23:40:05.944Z",
  "constraint": "collector-health",
  "canary_since": "2026-09-21T05:17:15Z",
  "open": [
@@ -69,6 +69,17 @@
    "action": "Take its path from ci/slos.yaml.",
    "ledger_entry": "260919-175509",
    "first_fired": "2026-09-20",
+   "last_fired": "2026-11-28"
+  },
+  {
+   "id": "slo-floor:queue-green",
+   "rule": "slo-floor",
+   "severity": "red",
+   "scope": "queue-green",
+   "what": "queue-green under floor: 76.3% (n=666, 2026-11-22 to 2026-11-28).",
+   "action": "Take its path from ci/slos.yaml.",
+   "ledger_entry": "260919-175500",
+   "first_fired": "2026-11-28",
    "last_fired": "2026-11-28"
   },
   {
@@ -507,7 +518,7 @@
    "scope": "wf.pr-gates.pr-gates",
    "what": "wf.pr-gates.pr-gates failed on 7 of 40 queue ejections in 7d; 1 real.",
    "action": "Quarantine or fix what fails without the code being wrong. The rest are wasted builds.",
-   "ledger_entry": null,
+   "ledger_entry": "261201-134200",
    "first_fired": "2026-11-23",
    "last_fired": "2026-11-28"
   },

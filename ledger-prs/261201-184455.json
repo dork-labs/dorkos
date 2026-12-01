@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261201-184455",
+ "file": "ci/ledger/261201-184455-bisect-waits-for-probe.md",
+ "pr": 4928,
+ "merged_at": "2026-12-01T19:56:15Z",
+ "sha": "02434369d88a4c499a80b500ce4f6fe5a0313224",
+ "resolved_at": "2026-12-01T23:40:05.944Z"
+}

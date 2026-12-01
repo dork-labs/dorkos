@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261201-045516",
+ "file": "ci/ledger/261201-045516-known-failures-s4-followup.md",
+ "pr": 4863,
+ "merged_at": "2026-12-01T05:29:38Z",
+ "sha": "13350e791ca00cabc22480b5731ff8bca5920ba7",
+ "resolved_at": "2026-12-01T23:40:05.944Z"
+}

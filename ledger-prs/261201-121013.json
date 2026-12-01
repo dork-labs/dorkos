@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261201-121013",
+ "file": "ci/ledger/261201-121013-daily-release-rebackmerge.md",
+ "pr": 4880,
+ "merged_at": "2026-12-01T15:47:45Z",
+ "sha": "b5cc6a9e0f9b20754dba345c84b209caf92c61cc",
+ "resolved_at": "2026-12-01T23:40:05.944Z"
+}
