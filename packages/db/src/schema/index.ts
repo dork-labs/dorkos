@@ -75,6 +75,7 @@ export * from './heartbeats/heartbeats.js';
 export * from './remote/remote-commands.js';
 export * from './runs/turn-runs.js';
 export * from './runs/turn-effects.js';
+export * from './runs/turn-run-bindings.js';
 export * from './space-computers/space-computers.js';
 
 export * from './session/room-seat-launch-requirements.js';
