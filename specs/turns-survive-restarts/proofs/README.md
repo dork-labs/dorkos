@@ -10,6 +10,6 @@ Each step of the build order (section 9 of [the specification](../02-specificati
 
 ## Next free block
 
-F146 to F155, K54 to K58.
+F159 to F168, K59 to K63.
 
 F66 is taken by the pull request for DOR-4440, which adds it to the file for its step.
