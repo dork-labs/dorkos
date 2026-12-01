@@ -564,6 +564,8 @@ export function capabilityRequestFacts(
     get managesNotifications() {
       return (manages ??= notificationEntitlement(readCallerPrincipal(facts)) === 'manage');
     },
+    // The hand routes' cross-site check, exactly: only `cross-site` refuses.
+    sameSiteRequest: facts.headers['sec-fetch-site'] !== 'cross-site',
     personOnRestPath,
   });
 }

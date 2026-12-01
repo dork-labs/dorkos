@@ -97,6 +97,7 @@
   "rooms.reseat_options GET /api/rooms/{id}/members/{authorId}/reseat-options (observe)",
   "runs.chat_runs GET /api/sessions/{sessionId}/runs (observe)",
   "runtimes.openrouter_sign_in_status GET /api/runtimes/opencode/openrouter/oauth/status (observe)",
+  "session-locations.get GET /api/session-locations/{id} (observe)",
   "session-relay.status GET /api/session-relay/status (observe)",
   "sessions.get_runtime_type GET /api/sessions/{sessionId}/runtime-type (observe)",
   "sessions.get_settings GET /api/sessions/{sessionId}/settings (observe)",

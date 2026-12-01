@@ -97,6 +97,8 @@ import {
 import { computerReader } from '../runtime-settings-reader.js';
 import { sessionReadsDomain } from '../../services/core/self-description/dorkos-registry.js';
 import { turnControlDomain } from '../../services/core/runtime-doors/turn-control-capabilities.js';
+import { continueOptionsDomain } from '../../services/core/runtime-doors/continue-options-capability.js';
+import { continueOptionsDeps } from '../../startup/steps/capability-wiring/route-door-deps.js';
 import { registerClaudeCodeFacts } from '../../startup/register-claude-code-facts.js';
 
 // What the server's startup registers (DOR-4928): unregistered, the protected-path policy
@@ -113,10 +115,14 @@ const sessionDeps: { meshCore?: never } = {};
 const server = listeningServer(
   composedListener(admission, {
     capabilities: composeRegistry(
-      [diffDomain, sessionReadsDomain, turnControlDomain, ...computerReadsDomains],
-      {
-        logger: noopLogger,
-      }
+      [
+        diffDomain,
+        sessionReadsDomain,
+        turnControlDomain,
+        continueOptionsDomain,
+        ...computerReadsDomains,
+      ],
+      { logger: noopLogger, continueOptionsDeps }
     ),
     sessions: sessionDeps,
   })
@@ -336,7 +342,6 @@ const everyRoute = [
   ['get', '/settings'],
   ['get', '/runtime-type'],
   ['get', '/limit-history'],
-  ['get', '/continue-options'],
   ['get', '/canvas'],
   ['post', '/fork'],
   ['post', '/messages'],
@@ -380,12 +385,13 @@ describe('the guard in front of every session route', () => {
     }
   );
 
-  // Stopping a chat or a task, and reading its queue, are a person's (DOR-4978): an agent
-  // is refused before the chat is looked up.
+  // Stopping a chat or a task, reading its queue, and where it could continue are a person's
+  // (DOR-4978, Security R2): an agent is refused before the chat is looked up.
   it.each([
     ['post', '/interrupt', AGENT],
     ['post', '/tasks/t1/stop', AGENT],
     ['get', '/queue', AGENT],
+    ['get', '/continue-options', AGENT],
   ] as const)('%s /:id%s is person_only to %o', async (verb, tail, headers) => {
     const res = await request(server)[verb](`/api/sessions/${PRIVATE}${tail}`).set(headers);
 

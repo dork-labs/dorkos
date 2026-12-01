@@ -7,11 +7,16 @@ import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { sessionLocations } from '@dorkos/db';
+import { noopLogger } from '@dorkos/shared/logger';
 import { initBoundary } from '../../lib/boundary.js';
 import { createSessionLocationsRoutes, MAX_SESSION_LOCATIONS } from '../session-locations.js';
 import { sessionLocationStore } from '../../services/core/runtime-seam/session-location-store.js';
 import type { RequestFacts } from '../../http/request-facts.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
+import { sessionLocationDomain } from '../../services/core/runtime-doors/session-location-capability.js';
 
 vi.mock('../../lib/http/person-bar.js', () => ({
   PERSON_BAR_CROSS_SITE: 'Open this from the DorkOS app.',
@@ -35,12 +40,26 @@ let root: string;
 let db: ReturnType<typeof createTestDb>;
 const listener = swappableServer();
 function app(owner = 'owner-a') {
+  // Reading a saved folder is `session-locations.get` on the mount (DOR-4978), on its REST
+  // path and on `/invoke`.
+  const sessionLocationDeps = {
+    store: sessionLocationStore(db),
+    ownerAccountId: () => undefined,
+  };
+  const registry = composeRegistry([sessionLocationDomain], {
+    logger: noopLogger,
+    sessionLocationDeps,
+  });
   return listener.mount(
     honoGroupListener(
-      {
-        path: '/api/session-locations',
-        routes: createSessionLocationsRoutes(sessionLocationStore(db)),
-      },
+      [
+        capabilityGroup(sessionLocationDomain, { sessionLocationDeps }),
+        { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
+        {
+          path: '/api/session-locations',
+          routes: createSessionLocationsRoutes(sessionLocationStore(db)),
+        },
+      ],
       {
         // The signed-in person the session gate would have resolved.
         before: async (c, next) => {
@@ -181,5 +200,35 @@ describe('opaque session locations', () => {
       .send({ cwd: root })
       .expect(403);
     expect(db.select().from(sessionLocations).all()).toHaveLength(0);
+  });
+  it('reads a saved folder from the same site, and refuses another site’s page (Security R9)', async () => {
+    const created = await request(app())
+      .post('/api/session-locations')
+      .send({ cwd: root })
+      .expect(201);
+    const url = `/api/session-locations/${created.body.id}`;
+    for (const site of ['same-origin', 'same-site', 'none']) {
+      await request(app())
+        .get(url)
+        .set('sec-fetch-site', site)
+        .expect(200, {
+          cwd: realpathSync(root),
+        });
+    }
+    const crossSite = { code: 'person_only', detail: 'Open this from the DorkOS app.' };
+    const refused = await request(app()).get(url).set('sec-fetch-site', 'cross-site').expect(403);
+    expect(refused.body).toMatchObject(crossSite);
+    // The same answer through `/invoke`, whatever the input says.
+    const invoked = await request(app())
+      .post('/api/capabilities/session-locations.get/invoke')
+      .set('sec-fetch-site', 'cross-site')
+      .send({ id: created.body.id, sameSiteRequest: true });
+    expect(invoked.status).toBe(403);
+    expect(invoked.body).toMatchObject(crossSite);
+    const sameSite = await request(app())
+      .post('/api/capabilities/session-locations.get/invoke')
+      .send({ id: created.body.id });
+    expect(sameSite.status).toBe(200);
+    expect(sameSite.body).toMatchObject({ cwd: realpathSync(root) });
   });
 });

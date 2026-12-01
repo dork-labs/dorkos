@@ -45,6 +45,8 @@ import { HARNESS_TOOL_REFUSALS } from '../services/core/runtime-doors/harness-st
 import { CLAIM_FEED_TOOL_REFUSALS } from '../services/relay/claim-feed/claim-feed-words.js';
 import { PROJECT_TOOL_REFUSALS } from '../services/projects/project-capabilities.js';
 import { TEAM_TOOL_REFUSALS } from '../services/identity/team-capabilities.js';
+import { CONTINUE_OPTIONS_TOOL_REFUSALS } from '../services/core/runtime-doors/continue-options-capability.js';
+import { SESSION_LOCATION_TOOL_REFUSALS } from '../services/core/runtime-doors/session-location-capability.js';
 import {
   CAPABILITY_SERVICES,
   serviceOffSentence,
@@ -353,6 +355,9 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   ...FILE_TOOL_REFUSALS,
   // The chat reads kept the hand routes' codes and sentences (`session/reads/session-read-refusals.ts`).
   ...SESSION_READ_TOOL_REFUSALS,
+  // Where a chat that ran out could continue, and a saved chat folder (DOR-4978).
+  ...CONTINUE_OPTIONS_TOOL_REFUSALS,
+  ...SESSION_LOCATION_TOOL_REFUSALS,
   // The connection and extension doors kept the hand routes' codes and sentences (DOR-4978).
   ...CONNECTION_OWNER_TOOL_REFUSALS,
   ...EXTENSION_DOOR_TOOL_REFUSALS,

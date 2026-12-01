@@ -4,7 +4,10 @@ import { z } from 'zod';
 import { AgentManifestSchema } from '@dorkos/shared/mesh-schemas';
 import { problemResponse } from '../../core/openapi/problem-openapi.js';
 
-/** Register launch-location reads and reservations without exposing paths in links. */
+/**
+ * Register launch-location reservations without exposing paths in links. Reading one is
+ * the mount's (`session-locations.get`).
+ */
 export function registerSessionLocationsOpenApi(registry: OpenAPIRegistry): void {
   const error = problemResponse;
   registry.registerPath({
@@ -87,23 +90,6 @@ export function registerSessionLocationsOpenApi(registry: OpenAPIRegistry): void
       403: error('Caller or request origin refused.'),
       404: error('Registered agent not found.'),
       409: error('The issued chat id was already in use.'),
-    },
-  });
-  registry.registerPath({
-    method: 'get',
-    path: '/api/session-locations/{id}',
-    tags: ['Sessions'],
-    summary: 'Resolve a private session folder reference',
-    description:
-      'Resolves only the caller’s own reference and revalidates the current filesystem boundary. Unknown references and references owned by someone else both return 404.',
-    request: { params: z.object({ id: z.uuid() }) },
-    responses: {
-      200: {
-        description: 'Allowed folder.',
-        content: { 'application/json': { schema: z.object({ cwd: z.string() }) } },
-      },
-      403: error('Caller, request origin or filesystem boundary refused.'),
-      404: error('Reference not found.'),
     },
   });
 }

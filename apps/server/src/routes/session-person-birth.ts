@@ -37,9 +37,14 @@ export function assessSessionLocationPerson(facts: RequestFacts): PersonRefusal 
   return assessPerson(facts, PERSON_BAR);
 }
 
+/** The install owner's account id, the owner of a saved folder asked for with no signed-in account. */
+export function installOwnerAccountId(): string | undefined {
+  return readOwnerAccount()?.id;
+}
+
 /** The owner key used by the existing saved-location routes. */
 export function sessionLocationOwnerId(facts: RequestFacts): string {
-  return facts.user?.userId ?? readOwnerAccount()?.id ?? 'local';
+  return facts.user?.userId ?? installOwnerAccountId() ?? 'local';
 }
 
 /** The same response for a missing or differently owned acknowledged chat. */

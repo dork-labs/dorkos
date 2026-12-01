@@ -62,6 +62,8 @@ import { extensionPersonDomain } from '../../extensions/http-capabilities/extens
 import { extensionListDomain } from '../../extensions/http-capabilities/extension-list-capabilities.js';
 import { notificationReadDomain } from '../../notifications/reads/notification-read-capabilities.js';
 import { pushDoorDomain } from '../../notifications/doors/push-door-capabilities.js';
+import { continueOptionsDomain } from '../../core/runtime-doors/continue-options-capability.js';
+import { sessionLocationDomain } from '../../core/runtime-doors/session-location-capability.js';
 import { clientErrorDomain } from '../telemetry/client-error-capability.js';
 import { workbenchPortCheckDomain } from '../runtime-doors/port-check-capability.js';
 import { terminalCloseDomain } from '../runtime-doors/terminal-close-capability.js';
@@ -261,6 +263,8 @@ export function composeDorkOsCapabilityRegistry(
   // one, and the push devices beside it (DOR-4978).
   if (deps.notificationReadDeps) domains.push(notificationReadDomain);
   if (deps.pushDoorDeps) domains.push(pushDoorDomain);
+  // A person's saved chat folder, where its hand routes are mounted (DOR-4978).
+  if (deps.sessionLocationDeps) domains.push(sessionLocationDomain);
   // The person's profile writes and read cursors, each on the caller's room author (DOR-4978).
   if (deps.profileDoorDeps) domains.push(profileDoorDomain);
   if (deps.readStateDoorDeps) domains.push(readStateDoorDomain);
@@ -361,8 +365,10 @@ export function composeDorkOsCapabilityRegistry(
   // Where remote access stands, on every server as the hand route was (DOR-4978).
   domains.push(createRemoteAccessReadDomain(readRemoteAccessReport));
   // A person stops a chat or one of its tasks, and reads its queue, and a window's own reads
-  // and report (DOR-4978); still starting until the session routes wire them.
+  // and report (DOR-4978); still starting until the session routes wire them. And where a
+  // chat that ran out of usage could continue, a person's read on every server (DOR-4978).
   domains.push(turnControlDomain, chatWindowDomain);
+  if (deps.continueOptionsDeps) domains.push(continueOptionsDomain);
   // The DorkOS account's reads, on every server as the hand routes were (DOR-4978).
   domains.push(cloudReadDomain);
   // Unconditional too: the folder picker, the diff review and the workspace
@@ -501,6 +507,8 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     createRemoteAccessReadDomain(readRemoteAccessReport),
     turnControlDomain,
     chatWindowDomain,
+    continueOptionsDomain,
+    sessionLocationDomain,
     cloudReadDomain,
     connectionAccessDomain,
     providerKeyDomain,
@@ -532,6 +540,8 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     extensionPersonDeps: {} as CapabilityDeps['extensionPersonDeps'],
     notificationReadDeps: {} as CapabilityDeps['notificationReadDeps'],
     pushDoorDeps: {} as CapabilityDeps['pushDoorDeps'],
+    sessionLocationDeps: {} as CapabilityDeps['sessionLocationDeps'],
+    continueOptionsDeps: {} as CapabilityDeps['continueOptionsDeps'],
     clientErrorDeps: {} as CapabilityDeps['clientErrorDeps'],
     portCheckDeps: {} as CapabilityDeps['portCheckDeps'],
     terminalCloseDeps: {} as CapabilityDeps['terminalCloseDeps'],

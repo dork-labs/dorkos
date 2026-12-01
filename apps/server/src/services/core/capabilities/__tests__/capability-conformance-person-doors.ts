@@ -10,8 +10,9 @@ import type { CapabilityDeps } from '../capability-definition.js';
  * agent folders where no agent lives, the owner's connection doors and the
  * person's extension doors and lists, an empty Inbox and no push devices, the
  * crash-report intake, the port check, closing a terminal, a project's
- * agent-file status, an empty claim feed, and the profile and read-state doors,
- * which refuse any call with no room author before these run.
+ * agent-file status, an empty claim feed, the profile and read-state doors,
+ * which refuse any call with no room author before these run, and no saved
+ * chat folders.
  */
 export const conformancePersonDoorDeps: Pick<
   CapabilityDeps,
@@ -32,6 +33,8 @@ export const conformancePersonDoorDeps: Pick<
   | 'claimFeedDeps'
   | 'profileDoorDeps'
   | 'readStateDoorDeps'
+  | 'sessionLocationDeps'
+  | 'continueOptionsDeps'
 > = {
   // `/api/programs`: behind the person bar, so a call with no mount pass is refused
   // before any of these run (DOR-5313).
@@ -80,8 +83,15 @@ export const conformancePersonDoorDeps: Pick<
       markAllRead: () => ({ ok: true, marked: 0, unreadCount: 0 }),
     },
   },
-  // `/api/push/subscriptions`: refused before the store, like the Inbox's writes.
-  pushDoorDeps: { subscriptions: { upsert: () => ({}) as never, remove: () => 0 } },
+  // `/api/push`: person-only reads and writes refused before the store, like the Inbox's writes.
+  pushDoorDeps: {
+    subscriptions: { upsert: () => ({}) as never, remove: () => 0, list: () => [] },
+    channel: { publicKey: () => null },
+  },
+  // `GET /api/session-locations/{id}`: behind the person bar; no folder is saved.
+  sessionLocationDeps: { store: { owned: () => undefined }, ownerAccountId: () => undefined },
+  // `GET /api/sessions/{id}/continue-options`: person-only; no chat ran out.
+  continueOptionsDeps: { read: async () => 'no-limit' },
   // `/api/errors` drops every report, and `/api/workbench/port-checks` finds nothing listening.
   clientErrorDeps: { capture: async () => undefined },
   portCheckDeps: { probe: async () => false, personalComputer: () => true },

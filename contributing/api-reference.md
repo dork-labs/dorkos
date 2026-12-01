@@ -744,9 +744,9 @@ Schedules support an optional `agentId` field for agent-linked scheduling. When 
 
 `POST /api/tasks` requires `reason` when the caller does not clear the agent bar (no session cookie, presenting an agent identity or an approval token), and one with no `reason` is refused with `400`. Such a schedule is clamped, and is armed at once only when the caller presented a verified agent token on a Trusted install (ADR 261006-225605); otherwise it is parked at `status: 'pending_approval'`. The `tasks_create` MCP tool (both the in-session and external `/mcp` servers) requires `reason` unconditionally, since every call there is by construction an agent asking; the in-session server arms on a Trusted install, the external one always parks. A parked schedule's row carries `reason`, `proposedBySessionId`, and `proposedByAgentPath` (DOR-1394; `packages/db/src/schema/tasks.ts`); `GET`/`PATCH` responses additionally resolve `proposedByName` live from agent identity rather than storing it, and populate `nextRuns` (the next three occurrences, from `previewNextRuns`) only for `pending_approval` rows, since that is the only state the live scheduler cannot answer for itself.
 
-## Notifications (`routes/notifications.ts`) and Push (`routes/push.ts`)
+## Notifications and Push
 
-Always mounted, no feature flag: `/api/notifications` and `/api/push` (spec `notification-system`, DOR-1383/1385).
+Always mounted, no feature flag: `/api/notifications` and `/api/push` (spec `notification-system`, DOR-1383/1385). Every push path is a capability on the mount (`services/notifications/doors/push-door-capabilities.ts`, DOR-4978); the two reads are a person's only, so an agent or a key is refused `403 person_only`.
 
 | Method | Path                          | Description                                                    |
 | ------ | ----------------------------- | -------------------------------------------------------------- |

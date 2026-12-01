@@ -67,8 +67,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     // pull request it opened (work-graph.record-pr, DOR-5264) and the work graph's reads
     // of an agent's chats, a chat's tree and the work linked to either (DOR-4970), and
     // the app's chat reads and a person's stops (sessions.*: a chat's runtime, stored
-    // settings, queue, and stopping it or one of its tasks) ride here with no words of
-    // their own (DOR-4978).
+    // settings, queue, where one that ran out could continue, and stopping it or one of
+    // its tasks) ride here with no words of their own (DOR-4978). A person's saved chat
+    // folder (session-locations.get) rides here too; it refuses every agent.
     covers: [
       'chat.',
       'session_start',
@@ -78,6 +79,7 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'runs.',
       'work-graph.',
       'sessions.',
+      'session-locations.',
     ],
     areas: ['agents', 'messages', 'own_chat'],
   },

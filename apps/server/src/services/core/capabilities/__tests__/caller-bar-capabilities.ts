@@ -48,6 +48,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'space-computers.rename': 'person',
   'chat.view_received_message': 'chat-turn',
   'directory.create': 'person',
+  'session-locations.get': 'person',
   'work-claims.create_program_claim': 'program',
   'work-claims.delete_program_claim': 'program',
   'work-claims.list_program_claims': 'program',
