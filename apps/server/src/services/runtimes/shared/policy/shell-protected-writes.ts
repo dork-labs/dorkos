@@ -28,6 +28,7 @@ import { goingOnWithoutCheck, guardHost } from '../../claude-code/shell-guard/gu
 import { namesCookieStore } from '../../claude-code/shell-guard/cookie-store-writes.js';
 import { namesProtectedWrite } from '../../claude-code/shell-guard/protected-writes.js';
 import { namesSetup } from '../../claude-code/shell-guard/shell-check.js';
+import { refusalWords } from '../../claude-code/shell-guard/refusal-words.js';
 import { unreachableVerdict } from '../../claude-code/shell-guard/verdict.js';
 
 /** What the model is told when a shell write to a protected file is refused. */
@@ -132,11 +133,14 @@ export async function checkShellProtectedWrites(
     case 'none':
       return { allowed: true };
     case 'writes':
-      return refuse(SHELL_PROTECTED_WRITE_REASON, 'writes');
+      return refuse(refusalWords(result) ?? SHELL_PROTECTED_WRITE_REASON, 'writes');
     case 'unreadable':
       return refuse(SHELL_UNCHECKED_WRITE_REASON, 'unreadable');
     case 'unclear':
-      return refuse(SHELL_UNCLEAR_WRITE_REASON, 'unclear');
+      return refuse(
+        refusalWords(result) ?? SHELL_UNCLEAR_WRITE_REASON,
+        `unclear/${result.why ?? 'unknown'}`
+      );
     default:
       return unreachableVerdict(result.write);
   }

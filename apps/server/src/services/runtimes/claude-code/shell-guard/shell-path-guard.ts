@@ -32,7 +32,9 @@ import type { PermissionModeId } from '@dorkos/shared/schemas';
 import { chosenFullAutonomy, gatePermissionMode, type CeilingedMode } from '../turn-permission.js';
 import type { ShellChecker } from './guard-host.js';
 import { namesSetup, type ShellGuardRoots } from './shell-check.js';
+import { refusalWords } from './refusal-words.js';
 import { unreachableVerdict, type ShellRefusalVerdict } from './verdict.js';
+import type { UnclearWhy } from './word-exactness.js';
 
 /** What the model is told when a shell read is put to a person. */
 export const SHELL_READ_ASK_REASON =
@@ -75,6 +77,8 @@ export type ShellRefusalRecorder = (call: {
   command: string;
   agentId?: string;
   verdict: ShellRefusalVerdict;
+  /** For `unclear`: why, so the rate can be counted by reason. */
+  why?: UnclearWhy;
 }) => void;
 
 /** What the hook needs beyond the session. */
@@ -112,14 +116,15 @@ export function createShellPathGuardHook(
     const command = input?.command;
     if (typeof command !== 'string') return {};
     /** Refuse and audit. Never the command in the log: it may hold a token. */
-    const refuse = (reason: string, verdict: ShellRefusalVerdict) => {
-      log.info('[ShellGuard] refused a shell command', { verdict });
+    const refuse = (reason: string, verdict: ShellRefusalVerdict, why?: UnclearWhy) => {
+      log.info('[ShellGuard] refused a shell command', { verdict, ...(why ? { why } : {}) });
       recordRefusal({
         toolName: hookInput.tool_name,
         toolUseId: hookInput.tool_use_id,
         command,
         ...(hookInput.agent_id ? { agentId: hookInput.agent_id } : {}),
         verdict,
+        ...(why ? { why } : {}),
       });
       return decision('deny', reason);
     };
@@ -158,11 +163,11 @@ export function createShellPathGuardHook(
       case 'none':
         break;
       case 'writes':
-        return refuse(SHELL_WRITE_DENY_REASON, 'writes');
+        return refuse(refusalWords(result) ?? SHELL_WRITE_DENY_REASON, 'writes');
       case 'unreadable':
         return refuse(SHELL_UNREADABLE_DENY_REASON, 'unreadable');
       case 'unclear':
-        return refuse(SHELL_UNCLEAR_DENY_REASON, 'unclear');
+        return refuse(refusalWords(result) ?? SHELL_UNCLEAR_DENY_REASON, 'unclear', result.why);
       default:
         return unreachableVerdict(result.write);
     }
