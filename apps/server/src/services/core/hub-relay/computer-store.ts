@@ -31,6 +31,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { withFileLock } from '@dorkos/shared/atomic-write';
 import { RelayPinnedHubKeySchema } from '@dorkos/shared/session-relay';
+import { HostRefSchema } from '@dorkos/shared/space-computers';
 import { ComputerRoleSchema, LinkedViaSchema } from '@dorkos/shared/wire/link';
 import { resolveDorkHome } from '../../../lib/dork-home.js';
 import { logger } from '../../../lib/logger.js';
@@ -80,10 +81,14 @@ export const LinkedComputerSchema = LinkedComputerV1Schema.extend({
   /** The pipe it was linked over, from the link code. Only `https` before step W6. */
   linkedVia: LinkedViaSchema,
   /**
-   * The id of its computer record, `dork:host:<id>`. Declared here and never
-   * written before step W5, which mints and fills it.
+   * The id of its computer record, exactly `dork:host:` and a ULID the home
+   * minted (step W5, `services/space-computers/`). Only an agent computer has
+   * one: a Mac linked for the chat operations has no record.
    */
-  hostId: z.string().min(1).max(128).optional(),
+  hostId: HostRefSchema.optional(),
+}).refine((row) => row.hostId === undefined || row.role === 'agent-computer', {
+  message: 'only an agent computer has a record',
+  path: ['hostId'],
 });
 
 /** See {@link LinkedComputerSchema}. */
@@ -109,7 +114,7 @@ const FileSchema = z.array(StoredComputerSchema).max(HUB_RELAY_MAX_COMPUTERS);
 /** What the linking flow hands {@link linkComputer}. */
 export type LinkComputerInput = Pick<
   LinkedComputer,
-  'computerId' | 'secretHash' | 'computerKey' | 'computerName' | 'role' | 'linkedVia'
+  'computerId' | 'secretHash' | 'computerKey' | 'computerName' | 'role' | 'linkedVia' | 'hostId'
 >;
 
 function filePath(dorkHome: string): string {
@@ -289,6 +294,35 @@ export async function unlinkComputer(
     const kept = all.filter((c) => c.computerId !== computerId);
     if (kept.length === all.length) return false;
     await writeList(dorkHome, write, kept);
+    return true;
+  });
+}
+
+/**
+ * Write the id of an agent computer's record into its row (step W5): what the
+ * record's writer does when a row has no valid record, after it made one.
+ * Writes nothing for a computer that is not linked, or not an agent computer.
+ *
+ * @param computerId - The computer, by its channel id.
+ * @param hostId - The record's reference, `dork:host:<ULID>`.
+ * @param dorkHome - The data folder; defaults to the live one.
+ * @returns Whether a row was written.
+ */
+export async function setLinkedComputerHostId(
+  computerId: string,
+  hostId: string,
+  dorkHome: string = resolveDorkHome()
+): Promise<boolean> {
+  return withFileLock(filePath(dorkHome), async (write) => {
+    const all = readLinkedComputers(dorkHome);
+    const row = all.find((c) => c.computerId === computerId);
+    if (!row || row.role !== 'agent-computer') return false;
+    const updated = LinkedComputerSchema.parse({ ...row, hostId });
+    await writeList(
+      dorkHome,
+      write,
+      all.map((c) => (c === row ? updated : c))
+    );
     return true;
   });
 }

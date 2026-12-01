@@ -28,6 +28,7 @@ export {
   LinkedComputerRoleMismatchError,
   readLinkedComputers,
   relaySecretHash,
+  setLinkedComputerHostId,
   type LinkComputerInput,
   type LinkedComputer,
 } from './computer-store.js';
@@ -61,6 +62,7 @@ export {
   hubLinkCodes,
   type LinkCodeRedemption,
   type MintedLinkCode,
+  type RedeemedLinkCode,
 } from './link-codes.js';
 export {
   ComputerWaker,

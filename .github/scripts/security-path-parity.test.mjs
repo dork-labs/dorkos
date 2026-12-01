@@ -197,6 +197,14 @@ const additions = [
   ],
   // DOR-5286 (W2): the link messages and their signed transcripts, v1 of them.
   ['packages/shared/src/session-relay-link.ts', 'packages/shared/src/session-relay-links.ts'],
+  // DOR-5168 (W5): the computer record, its shapes, and the boot that repairs it and decides
+  // `linkedBy`.
+  [
+    'apps/server/src/services/space-computers/records.ts',
+    'apps/server/src/services/space-computer/records.ts',
+  ],
+  ['packages/shared/src/space-computers.ts', 'packages/shared/src/space-computers-old.ts'],
+  ['apps/server/src/startup/space-computers.ts', 'apps/server/src/startup/space-computer.ts'],
 ];
 for (const [match, miss] of additions) {
   test(`new trust path and rename: ${match}`, () => {

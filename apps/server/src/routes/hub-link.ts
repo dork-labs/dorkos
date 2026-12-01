@@ -26,11 +26,15 @@
  *   is spent the moment it matches, so a bad signature costs the code too;
  * - a v1 request redeeming a code minted for an agent computer (426, the code
  *   spent): a computer that asks for a v1 answer cannot pin its role;
- * - a relink as another role than the computer's record holds (409).
+ * - a relink as another role than the computer's record holds, or, for an
+ *   agent computer, as another kind than its computer record holds (409).
  *
  * Accepted, it stores the computer (its id, key, name and the hash of its
  * relay secret, never the secret; and its role, taken from the code, never
- * from the request) and answers with the hub's key, and the owner's account
+ * from the request). An agent computer also gets its computer record, written
+ * before its row and named by it (`services/space-computers/`, spec
+ * `space-computer-contract` §8); a Mac linked for its chats gets none. Then it
+ * answers with the hub's key, and the owner's account
  * when the hub is assigned to one, signed with the hub key over the request it
  * answers. A v2 request gets a v2 answer, which also signs the role, the pipe
  * and the path to dial (`@dorkos/shared/wire/link`); a v1 request, v1's.
@@ -65,10 +69,19 @@ import {
   hubLinkSigner,
   linkComputer,
   liveServingOrigin,
+  readLinkedComputers,
   type HubLinkSigner,
   type LinkCodeRedemption,
   type LinkComputerInput,
+  type RedeemedLinkCode,
 } from '../services/core/hub-relay/index.js';
+import {
+  ComputerLinkRefusedError,
+  linkFromCode,
+  spaceComputerStore,
+  type SpaceComputerStore,
+} from '../services/space-computers/index.js';
+import { resolveDorkHome } from '../lib/dork-home.js';
 import {
   relayLinkAnswerBytes,
   relayLinkCodeHash,
@@ -89,8 +102,43 @@ export interface HubLinkRouteDeps {
   owner: () => { ownerAccountId: string; issuer: string } | null;
   /** Redeem a code. */
   consume: (code: string) => LinkCodeRedemption;
-  /** Store the computer. */
-  link: (input: LinkComputerInput) => Promise<unknown>;
+  /** Store the computer, from the code it spent. */
+  link: (input: LinkComputerInput, redeemed: RedeemedLinkCode) => Promise<unknown>;
+}
+
+/** Thrown when an agent computer's link finds no computer records yet (the server is starting). */
+class ComputerRecordsNotReadyError extends Error {
+  constructor() {
+    super('The computer records are not installed yet');
+    this.name = 'ComputerRecordsNotReadyError';
+  }
+}
+
+/**
+ * Store a linked computer: a Mac for its chats as its row alone; an agent
+ * computer as its record first, then its row naming it (`linkFromCode`).
+ *
+ * @param where - The data folder and the records; the live ones by default.
+ */
+export function linkWithRecord(
+  where: { dorkHome?: string; store?: () => SpaceComputerStore | undefined } = {}
+): HubLinkRouteDeps['link'] {
+  const storeOf = where.store ?? spaceComputerStore;
+  return async (input, redeemed) => {
+    const dorkHome = where.dorkHome ?? resolveDorkHome();
+    if (redeemed.role !== 'agent-computer') return linkComputer(input, dorkHome);
+    const store = storeOf();
+    if (!store) throw new ComputerRecordsNotReadyError();
+    return linkFromCode(store, redeemed, {
+      computerId: input.computerId,
+      computerKey: input.computerKey,
+      computerName: input.computerName ?? input.computerId,
+      rows: readLinkedComputers(dorkHome),
+      writeRow: async (hostId) => {
+        await linkComputer({ ...input, hostId }, dorkHome);
+      },
+    });
+  };
 }
 
 const liveDeps: HubLinkRouteDeps = {
@@ -104,7 +152,7 @@ const liveDeps: HubLinkRouteDeps = {
     return { ownerAccountId, issuer };
   },
   consume: (code) => hubLinkCodes.consume(code),
-  link: (input) => linkComputer(input),
+  link: linkWithRecord(),
 };
 
 /** The one answer for a wrong, expired or used code and a bad signature. */
@@ -242,14 +290,17 @@ export function createHubLinkRoutes(deps: HubLinkRouteDeps = liveDeps): Hono<Api
       return problem(c, 'temporarily_unavailable', { detail: NOT_READY });
     }
     try {
-      await deps.link({
-        computerId: request.computerId,
-        secretHash: request.secretHash,
-        computerKey: request.computerKey,
-        computerName: request.computerName,
-        role: redeemed.role,
-        linkedVia: 'https',
-      });
+      await deps.link(
+        {
+          computerId: request.computerId,
+          secretHash: request.secretHash,
+          computerKey: request.computerKey,
+          computerName: request.computerName,
+          role: redeemed.role,
+          linkedVia: 'https',
+        },
+        redeemed
+      );
     } catch (error) {
       logger.warn('[HubRelay] A computer could not be linked', { error: (error as Error).name });
       if (error instanceof LinkedComputerKeyMismatchError) {
@@ -261,6 +312,15 @@ export function createHubLinkRoutes(deps: HubLinkRouteDeps = liveDeps): Hono<Api
         // A role changes only by unlinking and linking again, never by a code.
         auditLink(redeemed.mintedBy, request, 'refused', 'role_changed');
         return problem(c, 'already_linked', { detail: ALREADY_LINKED });
+      }
+      if (error instanceof ComputerLinkRefusedError) {
+        // Another key, a Mac's id, or another kind: the computer keeps what it had.
+        auditLink(redeemed.mintedBy, request, 'refused', error.reason);
+        return problem(c, 'already_linked', { detail: ALREADY_LINKED });
+      }
+      if (error instanceof ComputerRecordsNotReadyError) {
+        auditLink(redeemed.mintedBy, request, 'failed', 'records_not_ready');
+        return problem(c, 'temporarily_unavailable', { detail: NOT_READY });
       }
       auditLink(redeemed.mintedBy, request, 'refused', 'store_refused');
       return problem(c, 'computer_limit_reached', {

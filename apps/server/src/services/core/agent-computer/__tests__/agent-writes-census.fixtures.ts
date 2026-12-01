@@ -120,10 +120,20 @@ export const PROGRAM_CLAIMS_REFUSED: RefusedGroup = [
   ['POST /api/program-claims', 'DELETE /api/program-claims'],
 ];
 
+/**
+ * The computer record (spec `space-computer-contract` §8, W5): a home keeps it, a person writes
+ * it, and an agent computer is no home. Its agents never change where they run.
+ */
+export const SPACE_COMPUTERS_REFUSED: RefusedGroup = [
+  'the computer record is the home’s, and a person’s to change; an agent computer is no home',
+  ['PATCH /api/space-computers/:hostId'],
+];
+
 /** The groups above, in the census's refused list. */
 export const MOVED_REFUSED: readonly RefusedGroup[] = [
   CONNECTIONS_REFUSED,
   FILE_BROWSER_REFUSED,
   PROGRAMS_REFUSED,
   PROGRAM_CLAIMS_REFUSED,
+  SPACE_COMPUTERS_REFUSED,
 ];

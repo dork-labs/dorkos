@@ -17,10 +17,11 @@
  *   click, never block linking.
  *
  * A code also remembers who minted it, so the link it is redeemed for is
- * recorded as theirs, and **the role it links a computer as** (spec
- * `space-computer-contract` §4.2, step W2): every minter names the role, with
- * no default, and the home's record of the computer takes it from the code,
- * never from what the computer sends.
+ * recorded as theirs, and **what it makes the computer** (spec
+ * `space-computer-contract` §4.2 and §8, steps W2 and W5): every minter names a
+ * {@link LinkCodeTarget}, with no default, its role follows from one fixed
+ * table, and the home's record of the computer takes both from the code, never
+ * from what the computer sends. No code makes the home's own record.
  *
  * @module services/core/hub-relay/link-codes
  */
@@ -32,6 +33,11 @@ import {
   RELAY_LINK_CODE_TTL_MS,
   normalizeRelayLinkCode,
 } from '@dorkos/shared/session-relay-link';
+import {
+  LinkCodeTargetSchema,
+  ROLE_OF_LINK_CODE,
+  type LinkCodeTarget,
+} from '@dorkos/shared/space-computers';
 import type { ComputerRole } from '@dorkos/shared/wire/link';
 
 /** Most codes outstanding at once. */
@@ -51,9 +57,25 @@ export interface MintedLinkCode {
   expiresAt: number;
 }
 
+/** Marks a redemption only {@link LinkCodeBook.consume} made. */
+declare const REDEEMED: unique symbol;
+
+/**
+ * A spent code, as only {@link LinkCodeBook.consume} makes one: who minted it,
+ * what it makes the computer, and the role that follows. The record's writer
+ * takes this value and nothing assembled by hand.
+ */
+export interface RedeemedLinkCode {
+  readonly ok: true;
+  readonly mintedBy: AuditActor | undefined;
+  readonly target: LinkCodeTarget;
+  readonly role: ComputerRole;
+  readonly [REDEEMED]: true;
+}
+
 /** What redeeming a code came to. */
 export type LinkCodeRedemption =
-  | { ok: true; mintedBy: AuditActor | undefined; role: ComputerRole }
+  | RedeemedLinkCode
   /** Wrong, expired or already used: one answer for all three. */
   | { ok: false; reason: 'invalid' }
   /** Too many wrong codes lately, from anywhere. */
@@ -63,7 +85,7 @@ interface Outstanding {
   hash: Buffer;
   expiresAt: number;
   mintedBy: AuditActor | undefined;
-  role: ComputerRole;
+  target: LinkCodeTarget;
 }
 
 function hashOf(code: string): Buffer {
@@ -87,10 +109,12 @@ export class LinkCodeBook {
    * the failure count: the owner asking for a code is never held back by
    * someone else's wrong ones.
    *
-   * @param role - What the computer that redeems it is linked as.
+   * @param target - What the computer that redeems it becomes; never the home's own record.
    * @param mintedBy - Who asked for it, to record the link as theirs.
    */
-  mint(role: ComputerRole, mintedBy?: AuditActor): MintedLinkCode {
+  mint(target: LinkCodeTarget, mintedBy?: AuditActor): MintedLinkCode {
+    // Checked whole, so a cast or a value from elsewhere can't name another kind.
+    const checked = LinkCodeTargetSchema.parse(target);
     const now = this.now();
     let code = '';
     for (let i = 0; i < RELAY_LINK_CODE_LENGTH; i++) {
@@ -100,7 +124,7 @@ export class LinkCodeBook {
     this.failures = [];
     this.outstanding = [
       ...this.live(now).slice(-(HUB_LINK_MAX_OUTSTANDING - 1)),
-      { hash: hashOf(code), expiresAt, mintedBy, role },
+      { hash: hashOf(code), expiresAt, mintedBy, target: checked },
     ];
     return { code, expiresAt };
   }
@@ -127,7 +151,12 @@ export class LinkCodeBook {
       return { ok: false, reason: 'invalid' };
     }
     this.outstanding = this.outstanding.filter((entry) => entry !== found);
-    return { ok: true, mintedBy: found.mintedBy, role: found.role };
+    return {
+      ok: true,
+      mintedBy: found.mintedBy,
+      target: found.target,
+      role: ROLE_OF_LINK_CODE[found.target.kind],
+    } as RedeemedLinkCode;
   }
 
   /** The codes that have not expired, dropping the rest. */

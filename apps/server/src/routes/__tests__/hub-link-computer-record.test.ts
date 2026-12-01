@@ -1,0 +1,149 @@
+/**
+ * @vitest-environment node
+ *
+ * R1 (spec `space-computer-contract` §15.4, W5), through the real link route
+ * handler: an agent computer that links gets a record with a home-minted
+ * `dork:host` id and the channel id as a field, and its row names it. The kind
+ * and `linkedBy` come from the code alone; a relink keeps the record; a relink
+ * with another kind's code is refused 409; a Mac linked for its chats gets no
+ * record. Real codes, real Ed25519 signatures, the relay's real file and a real
+ * SQLite store. An agent caller's write to the record is refused in
+ * `services/space-computers/__tests__/space-computer-doors.test.ts`.
+ */
+import { generateKeyPairSync, randomBytes, sign } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Hono } from 'hono';
+import { createTestDb } from '@dorkos/test-utils/db';
+import { parseDorkReference } from '@dorkos/shared/dork-ref';
+import { hostIdOfRef } from '@dorkos/shared/space-computers';
+import type { AuditActor } from '@dorkos/shared/audit-schemas';
+import type { LinkCodeTarget } from '@dorkos/shared/space-computers';
+import type { RelayLinkRequest } from '@dorkos/shared/session-relay-link';
+import type { RelayLinkRequestV2 } from '@dorkos/shared/wire/link';
+import type { ApiEnv } from '../../http/api-chain.js';
+import {
+  LinkCodeBook,
+  readLinkedComputers,
+  type HubLinkSigner,
+} from '../../services/core/hub-relay/index.js';
+import { pinnableKey } from '../../services/core/session-relay/channel.js';
+import { signRelayLinkRequest } from '../../services/core/session-relay/link-signature.js';
+import { SpaceComputerStore } from '../../services/space-computers/index.js';
+import { createHubLinkRoutes, linkWithRecord } from '../hub-link.js';
+
+const ORIGIN = 'https://hub.made-up.example';
+const OWNER: AuditActor = { accountId: 'acct_owner', kind: 'person', name: 'Ada' };
+const hubKey = generateKeyPairSync('ed25519').privateKey;
+const signer: HubLinkSigner = {
+  sign: (data) => sign(null, data, hubKey),
+  publicKey: pinnableKey(hubKey),
+};
+
+let home: string;
+let store: SpaceComputerStore;
+let codes: LinkCodeBook;
+let app: Hono<ApiEnv>;
+
+beforeEach(() => {
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-link-record-'));
+  store = new SpaceComputerStore(createTestDb());
+  codes = new LinkCodeBook();
+  app = new Hono<ApiEnv>();
+  // The chain's body parser, as `http/request-body.ts` sets it.
+  app.use(async (c, next) => {
+    c.set('body', await c.req.json());
+    await next();
+  });
+  app.route(
+    '/',
+    createHubLinkRoutes({
+      isHub: () => true,
+      servingOrigin: () => ORIGIN,
+      signer: () => signer,
+      owner: () => null,
+      consume: (code) => codes.consume(code),
+      link: linkWithRecord({ dorkHome: home, store: () => store }),
+    })
+  );
+});
+afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
+
+/** A computer's v2 link request, signed with its own key. */
+function request(
+  code: string,
+  computerKey = generateKeyPairSync('ed25519').privateKey,
+  computerId = 'box-1'
+): RelayLinkRequestV2 {
+  const fields: Omit<RelayLinkRequest, 'computerKey' | 'signature'> = {
+    v: 1,
+    code,
+    computerId,
+    secretHash: randomBytes(32).toString('base64url'),
+    computerName: 'Garage box',
+  };
+  return signRelayLinkRequest<RelayLinkRequestV2>({ ...fields, v: 2 }, ORIGIN, computerKey);
+}
+
+const post = (body: unknown) =>
+  app.request('/', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+const mint = (target: LinkCodeTarget, by: AuditActor | undefined = OWNER) =>
+  codes.mint(target, by).code;
+
+describe('R1: linking an agent computer makes its record', () => {
+  it('gives it a home-minted dork:host id, the channel id as a field, and a row naming it', async () => {
+    const res = await post(request(mint({ kind: 'added' })));
+    expect(res.status).toBe(200);
+    const [row] = readLinkedComputers(home);
+    const id = hostIdOfRef(row!.hostId!)!;
+    const ref = parseDorkReference(row!.hostId!, 'host');
+    expect(ref).toMatchObject({ ok: true, value: { kind: 'host', id } });
+    expect(store.get(id)).toMatchObject({
+      id,
+      kind: 'added',
+      channelComputerId: 'box-1',
+      name: 'Garage box',
+      linkedBy: 'acct_owner',
+      unlinkedAt: null,
+    });
+  });
+
+  it('takes the kind and `linkedBy` from the code, never the request', async () => {
+    const forged = { ...request(mint({ kind: 'added' }, undefined)), kind: 'cloud' };
+    expect((await post(forged)).status).toBe(400);
+    const res = await post(
+      request(mint({ kind: 'local-sealed' }, { ...OWNER, kind: 'agent' }), undefined, 'box-2')
+    );
+    expect(res.status).toBe(200);
+    const [record] = store.all();
+    expect(record).toMatchObject({ kind: 'local-sealed', linkedBy: null });
+  });
+
+  it('keeps the record on a relink, and refuses a code of another kind with 409', async () => {
+    const key = generateKeyPairSync('ed25519').privateKey;
+    expect((await post(request(mint({ kind: 'added' }), key))).status).toBe(200);
+    const first = store.all();
+    expect((await post(request(mint({ kind: 'added' }), key))).status).toBe(200);
+    expect(store.all().map((r) => r.id)).toEqual(first.map((r) => r.id));
+    const rows = readLinkedComputers(home);
+    const res = await post(request(mint({ kind: 'cloud', cloudComputerId: 'cc_1' }), key));
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { code: string }).code).toBe('already_linked');
+    expect(readLinkedComputers(home)).toEqual(rows);
+    expect(store.all()).toHaveLength(1);
+  });
+
+  it('gives a Mac linked for its chats no record, and its row no hostId', async () => {
+    expect((await post(request(mint({ kind: 'chats' })))).status).toBe(200);
+    expect(readLinkedComputers(home)[0]).toMatchObject({ role: 'computer' });
+    expect(readLinkedComputers(home)[0]?.hostId).toBeUndefined();
+    expect(store.all()).toEqual([]);
+  });
+});

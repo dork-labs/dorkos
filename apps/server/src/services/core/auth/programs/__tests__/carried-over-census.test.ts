@@ -63,12 +63,18 @@ import {
 import { composeCapabilityRegistryForDocs } from '../../../self-description/dorkos-registry.js';
 import { extensionPersonDomain } from '../../../../extensions/http-capabilities/extension-person-capabilities.js';
 import { directoryDomain } from '../../../directory/directory-capabilities.js';
+import { spaceComputersDomain } from '../../../../space-computers/space-computer-capabilities.js';
 import { conformancePersonDoorDeps } from '../../../capabilities/__tests__/capability-conformance-person-doors.js';
 import { conformanceSampleInputs } from '../../../capabilities/__tests__/capability-conformance-samples.js';
 import { programDomain } from '../program-capabilities.js';
 
 /** The domains that hold every person-barred capability, with stand-in deps. */
-const BARRED_DOMAINS = [programDomain, extensionPersonDomain, directoryDomain];
+const BARRED_DOMAINS = [
+  programDomain,
+  extensionPersonDomain,
+  directoryDomain,
+  spaceComputersDomain,
+];
 
 const SNAPSHOT = new URL('./carried-over-reach.snapshot.json', import.meta.url);
 const OWNER = 'user-owner';
