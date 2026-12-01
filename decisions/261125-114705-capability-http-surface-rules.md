@@ -63,6 +63,15 @@ Decided with Security (t2d) and the architect (t1m) on DOR-4978.
 12. **One more request fact: `managesNotifications`.** A yes/no answer: the caller's notification entitlement, as the hand routes asked it. It extends amendment 5's list. It lands with the Inbox and push doors (#4745).
 13. **The caller's room author sits beside `context.caller`.** The HTTP dispatcher alone sets it, on a capability's own REST path only, by the same `resolveCaller` the room routes run, with read or write taken from the capability's declaration (`roomAuthorAccess`; a write when it says nothing). It holds an author id and kind and nothing else. It is worked out only when a handler asks. It refuses with the room routes' own answers, and the dispatcher sends that refusal whatever the handler does next. It agrees with `context.caller`: where `context.caller` names a party, it is that party's author, and where `context.caller` names nobody it is only the verified agent's own author or the person at this computer (a request from this computer, never Wi-Fi, a tunnel or remote access, carrying no account, key, agent token or approval token, while login is off or no owner exists yet). Where `context.caller` names nobody, it is never a signed-in account's author or another agent's, and a token that doesn't verify never gets one. It is absent on `/invoke`, MCP, in-session and in-process calls, where a handler that needs it refuses. It is not a request fact: amendment 5 stands.
 
+## Amendment (2026-11-30, the A1 train): three more request answers
+
+Decided with Security and the architect on DOR-4978. Each is enforced by code and a pinned test.
+
+14. **Two more request facts and one request question.** They extend amendment 5's pinned list, and each is still a yes/no answer. The mount works each one out from the gate's facts, freezes it, and never reads it from the input or a header. All three are absent on MCP, in-session and in-process calls, where every answer counts as no.
+    - `notAnAgentCaller`: yes when the caller is a person or a program, from `readCallerPrincipal`. It differs from `clearsAgentBar`, which a program does not clear.
+    - `sameSiteRequest`: yes when the browser says the request came from the same site. A handler that kept a cross-site check on its hand route asks it.
+    - `isOwnDeviceSession(targetId)`: the handler hands over the id it was asked to act on and gets back whether that is the caller's own device session. The caller's own session id never reaches the handler. The device sign-out handler asks it for its Wi-Fi rule and still reads `frontDoorOwner`, as amendment 10 says.
+
 ## Consequences
 
 ### Positive
