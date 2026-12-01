@@ -176,7 +176,6 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
     connectorOwner,
     deps,
     connectorRoutes,
-    connectionAccessDeps,
     connectorProgramPrincipals,
     connectorEventSubscriptions,
     connectorOwnsAgent,
@@ -277,7 +276,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         managedCloudRefusalCode
       ),
       // The owner's access doors and the app keys, on the hand routes' instances (DOR-4978).
-      connectionAccessDeps,
+      connectionAccessDeps: built.connectionAccessDeps,
       providerKeyDeps: connectorRoutes.providers,
       ...extensionPersonDoorDeps(refs.extensionManager, activityService), // DOR-4978
       sessionRelayDeps: sessionRelayDoorDeps(), // chat from the web's doors (DOR-4978)
