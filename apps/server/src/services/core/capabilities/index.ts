@@ -21,7 +21,6 @@ export {
   type CapabilityRegistry,
   type ContributeResult,
   type CapabilityHandlerContext,
-  type HandToolReach,
   type CapabilityInvocationContext,
   type CapabilityInvocationObserver,
   type CapabilityPreflightResult,

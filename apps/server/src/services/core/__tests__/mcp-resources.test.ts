@@ -2,8 +2,8 @@
  * Runtime validation for the external MCP server's `dorkos://` resources
  * (sessions, agents, skills).
  *
- * Follows the real-pipeline pattern established by `mcp-structured-output.test.ts`
- * and the marketplace `tools-list.test.ts`: a REAL `McpServer` + `Client` pair
+ * Follows the real-pipeline pattern established by `mcp-structured-output.test.ts`:
+ * a REAL `McpServer` + `Client` pair
  * connected over `InMemoryTransport`, driven through the standard MCP
  * `resources/list`, `resources/templates/list`, and `resources/read` requests
  * — the same requests an external MCP client (Claude Code, Cursor, Codex)

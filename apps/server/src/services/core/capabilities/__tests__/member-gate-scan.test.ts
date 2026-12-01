@@ -35,14 +35,16 @@ const CALLEES = new Set(['memberGate', 'gateMember', 'memberGateFor', 'memberGat
 const EXPECTED = [
   // The hand-route helper asks the gate once.
   'http/member-gate.ts › memberGateForRoute › memberGate × 1',
+  // G7's hand routes, once per route: the two Direct chats routes, the search, the receipts.
+  'routes/direct-chats.ts › createDirectChatRoutes › memberGateForRoute × 2',
+  'routes/relay-delivery-receipts.ts › createReceiptStatusHandler › memberGateForRoute × 1',
+  'routes/search.ts › createSearchRoutes › memberGateForRoute × 1',
   // The registry's one call of the gate, which both of its paths share.
   'services/core/capabilities/registry.ts › gateMember › memberGate × 1',
   'services/core/capabilities/registry.ts › invoke › gateMember × 1',
   'services/core/capabilities/registry.ts › memberGateFor › gateMember × 1',
   // A route that performs a capability itself, through the registry's gate.
   'services/core/capabilities/tier-enforcement.ts › authorizeCapability › memberGateFor × 1',
-  // The hand-registered MCP tools.
-  'services/core/mcp-tool-gate.ts › runGate › memberGate × 1',
 ];
 
 /** Every `.ts` file under `apps/server/src`, excluding tests and declaration files. */

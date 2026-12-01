@@ -15,7 +15,6 @@
  * @module services/session/message-dispatcher/run-turn
  */
 import { getMessageQueueStore } from '../message-queue-store.js';
-import { getPrivateSessionMessageAcceptanceService } from '../private-messages/acceptance.js';
 import { queueKeyOf } from '../resolution/session-key-registry.js';
 import { TURN_NO_ANSWER } from '../launch/turn-not-started.js';
 import { feedRun, reportRun } from './run-feed.js';
@@ -52,12 +51,7 @@ export function recordTurnStart(plan: DispatchPlan, seq: number): void {
         ...(plan.turn.launchWarnings?.length ? { warnings: plan.turn.launchWarnings } : {}),
       });
     }
-    const receiptId = plan.turn.privateReceiptId;
-    if (receiptId !== undefined) {
-      getPrivateSessionMessageAcceptanceService()?.markTurnStarted(receiptId, seq);
-    } else {
-      getMessageQueueStore()?.markInTurn(plan.messageId);
-    }
+    getMessageQueueStore()?.markInTurn(plan.messageId);
   });
 }
 

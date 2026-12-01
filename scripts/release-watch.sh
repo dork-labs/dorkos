@@ -3,7 +3,7 @@
 #
 #   scripts/release-watch.sh due [--gap <minutes>] [X.Y.Z]
 #   scripts/release-watch.sh checks-plan
-#   scripts/release-watch.sh check <npx|npm-view|docker|homebrew|download|issues> <X.Y.Z>
+#   scripts/release-watch.sh check <npx|npm-view|docker|homebrew|download|github|issues> <X.Y.Z>
 #   scripts/release-watch.sh report <results-dir> <X.Y.Z> <run-url>
 #
 # DOR-5123, design §6 "Watch" (one release a day, release fast, fix forward).
@@ -19,7 +19,7 @@
 #   checks-plan  the check ids one watch must report, one per line. An id with
 #                no result in `report` is a failure ("no result").
 #   check        runs one check and prints one JSON line per check id:
-#                {"check": id, "status": pass|fail|skip|info, "detail": text}.
+#                {"check": id, "status": pass|fail|skip|owed|info, "detail": text}.
 #                Exits 0 whatever the status; 2 on usage.
 #     npx        `npx -y dorkos@X.Y.Z --version` prints X.Y.Z, from a clean npm
 #                cache and prefix (id npx/<linux|macos|windows>, from RUNNER_OS).
@@ -28,20 +28,29 @@
 #                /api/health.
 #     homebrew   the tap's Formula/dorkos.rb points at dorkos-X.Y.Z.tgz.
 #     download   dorkos.ai/download/{mac,windows} 302 to /releases/download/vX.Y.Z/.
+#     github     GitHub's Latest release is vX.Y.Z or newer (id github/latest).
+#                The desktop app's updater and GitHub's front page follow it.
 #     issues     issues opened since publish that name X.Y.Z (a signal: info).
 #   report       groups the results by the part of the id before `/` (npx,
 #                npm-view, docker, homebrew, download). A failing group opens
 #                or updates ONE issue, "Release watch: vX.Y.Z <group> fails",
 #                labelled release-watch (made if missing); a group that passes
-#                closes its open issue. Prints a Markdown summary. Exit 1 when a
+#                closes its open issue. Every `owed` result goes in ONE more
+#                issue, "Release watch: vX.Y.Z still owes surfaces" (rewritten
+#                each watch, closed when nothing is owed, and closed as
+#                superseded once a newer version is watched); owed alone never
+#                turns the run red. Prints a Markdown summary. Exit 1 when a
 #                group failed (the issue is written), so the run is red too.
 #
-# SURFACES. Docker, Homebrew and the desktop downloads ship by hand until the
+# SURFACES. Docker, Homebrew and the desktop release ship by hand until the
 # daily release dispatches them (design §7). A surface that is simply behind
-# (no image yet, an older formula or download) is `skip` while
-# RELEASE_WATCH_SURFACES is not `daily`, and always within SURFACE_GRACE_MIN
-# (default 180) minutes of the npm publish; after that, with `daily`, it fails.
+# (no image yet, an older formula, download or Latest release) is `skip`
+# within SURFACE_GRACE_MIN (default 180) minutes of the npm publish. After
+# that it is `owed` while RELEASE_WATCH_SURFACES is not `daily` (tracked in the
+# version's "still owes" issue, the run stays green), and `fail` with `daily`.
 # A surface that is there but broken (pull, health, a non-302) always fails.
+# `owed` used to be a silent `skip`: v0.143.0 (Nov 29) skipped its desktop,
+# Docker and Homebrew steps and nothing tracked that they were never done.
 #
 # The room ping: the red-main alarm is a local task, with no cloud path, so the
 # issue (and the red run) is the alert. Text written here is public: versions,
@@ -152,7 +161,7 @@ due() {
 checks_plan() {
   printf '%s\n' npx/linux npx/macos npx/windows \
     npm-view/dorkos npm-view/cloud-api npm-view/connector-providers \
-    docker homebrew download/mac download/windows issues
+    docker homebrew download/mac download/windows github/latest issues
 }
 
 result() { jq -cn --arg c "$1" --arg s "$2" --arg d "$3" '{check: $c, status: $s, detail: $d}'; }
@@ -164,7 +173,7 @@ behind() {
   if [ "$age" -lt "$SURFACE_GRACE_MIN" ]; then
     result "$id" skip "$detail; within $SURFACE_GRACE_MIN min of the npm publish"
   elif [ "$SURFACES" != daily ]; then
-    result "$id" skip "$detail; this surface does not ship daily yet"
+    result "$id" owed "$detail; this surface ships by hand and is still owed"
   else
     result "$id" fail "$detail"
   fi
@@ -278,10 +287,11 @@ check_download() {
     else
       got=$(sed -nE "s#.*/releases/download/v(${SEMVER})/.*#\1#p" <<<"$url")
       if [ "$p" = windows ]; then
-        # No .exe on the release (the Windows build is not gating): the link
-        # rightly keeps the previous version.
-        exes=$("$GH" api "repos/$REPO/releases/tags/v$v" --jq '[.assets[].name | select(endswith(".exe"))] | length' 2>/dev/null) || exes=
-        if [ "$exes" = 0 ]; then
+        # A macOS installer but no .exe on the release (the Windows build is
+        # not gating): the link rightly keeps the previous version. With no
+        # desktop assets at all, the desktop release itself is behind.
+        exes=$("$GH" api "repos/$REPO/releases/tags/v$v" --jq '[.assets[].name] | "\(map(select(endswith(".exe"))) | length) \(map(select(endswith(".dmg"))) | length)"' 2>/dev/null) || exes=
+        if [[ "$exes" =~ ^0\ [1-9][0-9]*$ ]]; then
           result "download/$p" skip "v$v has no Windows installer, so the link rightly serves an older one"
           continue
         fi
@@ -289,6 +299,26 @@ check_download() {
       behind "download/$p" "302 to $([ -n "$got" ] && echo "v$got" || echo 'another release')"
     fi
   done
+}
+
+check_github() {
+  local v=$1 latest top
+  if ! latest=$("$GH" api "repos/$REPO/releases/latest" --jq '.tag_name // ""' 2>/dev/null); then
+    result github/latest skip "GitHub's Latest release could not be read"
+    return 0
+  fi
+  if [ "$latest" = "v$v" ]; then
+    result github/latest pass "Latest is v$v"
+    return 0
+  fi
+  if [[ "$latest" =~ ^v${SEMVER}$ ]]; then
+    top=$(printf '%s\n' "$latest" "v$v" | sort -V | tail -n 1)
+    if [ "$top" = "$latest" ]; then
+      result github/latest pass "Latest is $latest, newer than v$v"
+      return 0
+    fi
+  fi
+  behind github/latest "Latest is ${latest:-no release}"
 }
 
 check_issues() {
@@ -315,7 +345,7 @@ check() {
   case "$name" in
     npx) check_npx "$v" ;;
     npm-view) check_npm_view "$v" ;;
-    docker | homebrew | download | issues)
+    docker | homebrew | download | github | issues)
       if [ -z "${PUBLISHED_AT:-}" ]; then
         PUBLISHED_AT=$(published_at "$v") || err "npm has no publish time for dorkos@$v"
       fi
@@ -333,6 +363,7 @@ ensure_label() {
 }
 
 title_for() { printf 'Release watch: v%s %s fails' "$1" "$2"; }
+owed_title() { printf 'Release watch: v%s still owes surfaces' "$1"; }
 
 find_issue() {
   "$GH" api --paginate "repos/$REPO/issues?state=open&labels=$LABEL&per_page=100" \
@@ -342,7 +373,7 @@ find_issue() {
 
 report() {
   local dir=$1 v=$2 url=$3
-  local all plan id st detail groups g failed=0 lines title n body signal labelled=0
+  local all plan id st detail groups g failed=0 lines title n body signal labelled=0 owed rows num old
   [ -d "$dir" ] && is_version "$v" && [[ "$url" =~ ^https://[A-Za-z0-9./_-]+$ ]] || usage
   # Every result line from every file, kept only when it is well formed and
   # its id is planned.
@@ -350,7 +381,7 @@ report() {
   # Files in a fixed order (find's order differs between Linux and macOS).
   all=$(find "$dir" -type f \( -name '*.json' -o -name '*.jsonl' \) -print 2>/dev/null | LC_ALL=C sort |
     while IFS= read -r f; do cat "$f"; done |
-    jq -cR 'fromjson? | select(type == "object" and (.check | type) == "string" and (.status | IN("pass","fail","skip","info")) and (.detail | type) == "string")' 2>/dev/null |
+    jq -cR 'fromjson? | select(type == "object" and (.check | type) == "string" and (.status | IN("pass","fail","skip","owed","info")) and (.detail | type) == "string")' 2>/dev/null |
     jq -sc --arg plan "$plan" '($plan | split("\n")) as $p | map(select(.check as $c | $p | index($c)))')
   [ -n "$all" ] || all='[]'
   for id in $plan; do
@@ -410,6 +441,52 @@ The watch runs hourly for 24 hours after the publish (\`release-watch.yml\`, DOR
         ;;
     esac
   done
+
+  # Surfaces that ship by hand and are still behind: one issue per version,
+  # rewritten each watch (no comment per run), closed when nothing is owed.
+  owed=$(jq -r '.[] | select(.status == "owed") | "- `\(.check)`: \(.detail)"' <<<"$all")
+  title=$(owed_title "$v")
+  n=$(find_issue "$title") || err "could not list the open $LABEL issues"
+  if [ -n "$owed" ]; then
+    body="v$v is on npm, but these places still serve an older version:
+
+$owed
+
+Docker, Homebrew and the desktop release ship by hand until the daily release dispatches them. To catch up, run \`desktop-release.yml\` (\`gh workflow run desktop-release.yml --ref main -f tag=v$v\`, which also marks the release Latest), then \`publish-docker.yml\` and \`update-homebrew.yml\` with the same tag (\`/system:release\` 6.11b). Each watch rewrites this list (\`release-watch.yml\`, hourly for 24 hours after the publish); it closes itself when nothing is owed, or when a newer release is watched. After the 24 hours, \`gh workflow run release-watch.yml -f version=$v\` checks again.
+
+Last run: $url"
+    [ "$labelled" = 1 ] || { ensure_label; labelled=1; }
+    if [ -n "$n" ]; then
+      "$GH" api --method PATCH "repos/$REPO/issues/$n" -f body="$body" >/dev/null || err "could not update #$n"
+      echo "Updated #$n: $title" >&2
+    else
+      n=$("$GH" api --method POST "repos/$REPO/issues" -f title="$title" -f body="$body" \
+        -f "labels[]=$LABEL" --jq .number) || err "could not open an issue for $title"
+      echo "Opened #$n: $title" >&2
+    fi
+  elif [ -n "$n" ]; then
+    "$GH" api --method POST "repos/$REPO/issues/$n/comments" -f body="Nothing is owed any more: $url" >/dev/null ||
+      err "could not comment on #$n"
+    "$GH" api --method PATCH "repos/$REPO/issues/$n" -f state=closed -f state_reason=completed >/dev/null ||
+      err "could not close #$n"
+    echo "Closed #$n: $title" >&2
+  fi
+  # An older version's list is moot once a newer one is watched: the newer
+  # release's own list says what it still owes.
+  rows=$("$GH" api --paginate "repos/$REPO/issues?state=open&labels=$LABEL&per_page=100" \
+    --jq '.[] | select(.pull_request == null) | "\(.number) \(.title)"') || err "could not list the open $LABEL issues"
+  while read -r num rest; do
+    [[ "${num:-}" =~ ^[0-9]+$ ]] || continue
+    [[ "$rest" =~ ^Release\ watch:\ v(${SEMVER})\ still\ owes\ surfaces$ ]] || continue
+    old=${BASH_REMATCH[1]}
+    [ "$old" != "$v" ] || continue
+    [ "$(printf '%s\n' "$old" "$v" | sort -V | tail -n 1)" = "$v" ] || continue
+    "$GH" api --method POST "repos/$REPO/issues/$num/comments" -f body="Superseded: v$v is watched now, and its own list says what it still owes. $url" >/dev/null ||
+      err "could not comment on #$num"
+    "$GH" api --method PATCH "repos/$REPO/issues/$num" -f state=closed -f state_reason=not_planned >/dev/null ||
+      err "could not close #$num"
+    echo "Closed #$num as superseded by v$v" >&2
+  done <<<"$rows"
   return "$failed"
 }
 

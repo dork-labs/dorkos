@@ -47,7 +47,6 @@ function setup(file = ':memory:') {
   f.db.$client.exec(
     'CREATE TABLE IF NOT EXISTS fixture_doc_warning (batch_id TEXT, generation TEXT, warned_at TEXT, PRIMARY KEY(batch_id,generation))'
   );
-  const nudge = vi.fn(() => undefined);
   const observations: DocPumpObservation[] = [];
   const options: DocBatchPumpOptions = {
     db: f.db,
@@ -57,7 +56,6 @@ function setup(file = ':memory:') {
     now,
     capacity: () => ({ available: true }),
     budget: () => ({ available: true }),
-    nudge,
     observe: (event) => {
       observations.push(event);
       return undefined;
@@ -69,7 +67,6 @@ function setup(file = ':memory:') {
   return {
     f,
     options,
-    nudge,
     observations,
     advance: (ms: number) => {
       time += ms;
@@ -87,14 +84,13 @@ async function complete(f: BatchFixture, id: string, outcome: 'ok' | 'failed' = 
   f.admission.acceptance.settle(id, outcome);
 }
 describe('durable document delivery pump', () => {
-  it('leases one due generation for two pumps and nudges only committed acceptance', () => {
+  it('leases one due generation for two pumps and accepts only committed work', () => {
     const h = setup();
     h.f.input();
     expect(h.pump().run().admitted).toBe(0);
     h.advance(1001);
     expect(h.pump().run().admitted).toBe(1);
     expect(h.pump().run().admitted).toBe(0);
-    expect(h.nudge).toHaveBeenCalledExactlyOnceWith('session-1', [receipt(h.f).id]);
     expect(h.f.db.select().from(sessionMessageAcceptanceReceipts).all()).toHaveLength(1);
     expect(h.f.store.getBatch(receipt(h.f).sourceId)?.attempt).toBe(1);
   });
@@ -131,7 +127,6 @@ describe('durable document delivery pump', () => {
     expect(h.pump().run().waiting).toBe(1);
     expect(h.observations.filter((event) => event.outcome === 'warning')).toHaveLength(1);
     expect(h.options.capacity).not.toHaveBeenCalled();
-    expect(h.nudge).not.toHaveBeenCalled();
     expect(h.f.db.select().from(sessionMessageQueue).all()).toEqual([]);
     // Status retention cannot erase the independent durable warning marker.
     h.f.db.delete(canvasDocEvents).where(eq(canvasDocEvents.direction, 'system')).run();
@@ -158,7 +153,7 @@ describe('durable document delivery pump', () => {
     expect(h.observations.filter((event) => event.outcome === 'warning')).toHaveLength(1);
     expect(h.pump().run().waiting).toBe(0);
   });
-  it('expires old unadmitted work with explicit replay and no receipt/runtime nudge', () => {
+  it('expires old unadmitted work with explicit replay and no receipt', () => {
     const h = setup();
     h.f.input();
     h.f.db
@@ -170,7 +165,6 @@ describe('durable document delivery pump', () => {
       h.f.store.getBatch(h.f.db.select().from(canvasDocBatches).all()[0]!.batchId)?.status
     ).toBe('expired');
     expect(h.f.db.select().from(sessionMessageAcceptanceReceipts).all()).toEqual([]);
-    expect(h.nudge).not.toHaveBeenCalled();
     const status = h.f.db
       .select()
       .from(canvasDocEvents)

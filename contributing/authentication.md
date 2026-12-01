@@ -46,13 +46,13 @@ DorkOS has one identity core — [Better Auth](https://better-auth.com) — embe
 
 The gate is decided per request, not by one global login flag. `gateAccessFor` in `apps/server/src/services/core/auth/gate-policy.ts` classifies where the caller came from, then `decideSessionGate` applies that answer to gated paths:
 
-| Request                                            | Gate policy                                                                           |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| This computer                                      | Open unless `auth.enabled` asks for a password here too                               |
-| Another device, including Wi-Fi, a tunnel or proxy | Credential required; the ownerless container exception is defined in `gate-policy.ts` |
-| Hub                                                | Credential required                                                                   |
-| Agent computer                                     | A local caller needs an agent credential; other callers are refused                   |
-| Session relay                                      | Refused by this gate; the relay has its own chat-only path                            |
+| Request                                                              | Gate policy                                                                           |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| This computer                                                        | Open unless `auth.enabled` asks for a password here too                               |
+| Another device, including a device on the network, a tunnel or proxy | Credential required; the ownerless container exception is defined in `gate-policy.ts` |
+| Hub                                                                  | Credential required                                                                   |
+| Agent computer                                                       | A local caller needs an agent credential; other callers are refused                   |
+| Session relay                                                        | Refused by this gate; the relay has its own chat-only path                            |
 
 `session-gate.ts` also keeps exempt login/health/static paths reachable. On an open request it can still record a verified browser session with the app's person proof; open does not mean that every program is the person. Person-only writes use `personSessionRequired`, which requires a browser session once an owner exists even on this computer with `auth.enabled: false`. An API key is not that browser session. Changing the local password setting is read per request and needs no restart.
 
@@ -103,7 +103,7 @@ A human author's natural key is `user:<betterAuthUserId>` — opaque, free of pe
 
 `resolveCaller` (`routes/room-caller.ts`) is the only caller, and it runs the rebind on the owner's first request after the account exists. That is what covers **both** ways an owner is created: the web enable-login flow, and `dorkos auth enable`, which runs in its own process and has no server hook to fire. Its no-session branch resolves the owner too, rather than minting a fresh `'local'` author — otherwise turning **Require login** back off would strand every room, membership and cursor behind an author id nothing points at.
 
-That no-session read reaches the owner only for a request the gate classifies as this computer, with "Ask for a password on this computer too" off (DOR-5534). `room-caller.ts` does not read the request's class itself: the gate refuses a request from Wi-Fi or a tunnel that carries no sign-in, and an agent header that does not verify is refused before any branch. `routes/__tests__/room-entries-read-this-computer-only.test.ts` drives the real gate to pin the allowed read at this computer and its refusals: Wi-Fi, both kinds of tunnel, and an unverified agent header. A valid agent header reads as its agent, not the owner (the V7 table in `routes/__tests__/room-caller-person-session.test.ts`).
+That no-session read reaches the owner only for a request the gate classifies as this computer, with "Ask for a password on this computer too" off (DOR-5534). `room-caller.ts` does not read the request's class itself: the gate refuses a request from the network or a tunnel that carries no sign-in, and an agent header that does not verify is refused before any branch. `routes/__tests__/room-entries-read-this-computer-only.test.ts` drives the real gate to pin the allowed read at this computer and its refusals: the network, both kinds of tunnel, and an unverified agent header. A valid agent header reads as its agent, not the owner (the V7 table in `routes/__tests__/room-caller-person-session.test.ts`).
 
 ### Exposure guard: BOTH facts required
 
@@ -148,7 +148,7 @@ Do not confuse it with a locality check. `Host` says which name the caller asked
 - **Open request on this computer, `/a2a`:** `GET` agent-card discovery can pass without a token; `POST` execution needs one.
 - **Credential-required or sealed agent-computer request:** no tokenless access on either surface. Another device cannot use this computer's local token. A sealed agent computer can accept its local token, but not anonymous reads.
 
-The earlier app-wide session gate covers `/mcp`. Where that gate requires a person credential, a session cookie or per-user API key must pass it before the MCP acceptors run; the static override alone cannot satisfy that earlier gate. A2A is authorized by its own MCP-auth path. On the Wi-Fi route, `verifyRequestAuth` ignores session cookies for these tool surfaces and requires a bearer key. See `apps/server/src/middleware/mcp-auth.ts`; do not infer any of these rules solely from `auth.enabled`.
+The earlier app-wide session gate covers `/mcp`. Where that gate requires a person credential, a session cookie or per-user API key must pass it before the MCP acceptors run; the static override alone cannot satisfy that earlier gate. A2A is authorized by its own MCP-auth path. On the network route, `verifyRequestAuth` ignores session cookies for these tool surfaces and requires a bearer key. See `apps/server/src/middleware/mcp-auth.ts`; do not infer any of these rules solely from `auth.enabled`.
 
 The old global `dork_mcp_*` key is folded into a per-user key by `seedLegacyMcpApiKey(db)`, run on the owner-creation seam and at startup. It inserts the exact key value as an owner-owned Better Auth key (via the plugin's `defaultKeyHasher`) and clears `config.mcp.apiKey` in the same operation — idempotent, so existing MCP clients keep working without a restart. The removed `POST /api/config/mcp/generate-key` and `DELETE /api/config/mcp/api-key` endpoints are replaced by the Better Auth `/api/auth/*` API-key endpoints (client UI in `features/auth`). `GET /api/config` reports the MCP `authSource` as `'env' | 'user-keys' | 'local-token' | 'none'` — `'local-token'` being the normal login-off answer, and `'none'` only the degenerate case where no token could be generated. `authConfigured` is `authSource !== 'none'`, so a default install reports the surface as gated, because it is.
 

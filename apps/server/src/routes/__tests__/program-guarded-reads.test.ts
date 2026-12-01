@@ -25,7 +25,8 @@ import type { LocalBrowserService } from '../../services/session/local-browser/s
 import cloudRoutes from '../cloud.js';
 import { createDebugRoutes } from '../debug.js';
 import { createLocalBrowserRoutes } from '../local-browser.js';
-import { createMcpServerRoutes } from '../mcp-servers.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { globalMcpPersonDomain } from '../../services/mesh/global-mcp/global-mcp-person-capabilities.js';
 
 const target = swappableServer();
 const KEY = 'live-key-for-guarded-reads';
@@ -74,6 +75,7 @@ describe('with login off, a key is refused where only the person reads', () => {
     expect(person.body).toEqual({ browsers: [] });
   });
 
+  // On the capability mount since DOR-4978: the handler asks the agent bar's answer first.
   describe('the global MCP servers (the agent bar)', () => {
     const store = {
       list: () => [{ name: 'files' }],
@@ -81,7 +83,11 @@ describe('with login off, a key is refused where only the person reads', () => {
     } as never as GlobalMcpStore;
     beforeAll(() =>
       target.mount(
-        honoGroupListener({ path: '/api/mcp-servers', routes: createMcpServerRoutes(store) })
+        honoGroupListener(
+          capabilityGroup(globalMcpPersonDomain, {
+            globalMcpPersonDeps: { store, ledger: {} as never, agents: () => [] },
+          })
+        )
       )
     );
 

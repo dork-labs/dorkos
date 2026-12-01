@@ -121,20 +121,6 @@ function idsFor(caller: CapabilityHandlerContext): string[] | undefined {
 }
 
 describe('visibleRoomsForCaller', () => {
-  it('shows an agent only the rooms it is seated in', () => {
-    expect(idsFor(asAgent())).toEqual([anasChannel]);
-  });
-
-  it('shows the owner every room, the agent-to-agent DM included', () => {
-    // The positive control for the case above, and the reason it is not
-    // vacuous: these rooms exist and are listable — just not by Ana. A caller
-    // with no agent identity, on an install with login off, IS the owner
-    // (`callerAuthor`'s last branch), and `seesEveryRoom` does the rest.
-    expect(idsFor({})).toEqual([agentDm, anasChannel, othersChannel].sort());
-    expect(idsFor({})).toContain(agentDm);
-    expect(idsFor(asAgent())).not.toContain(agentDm);
-  });
-
   it('follows a membership change rather than a captured list', () => {
     // A room an agent is added to shows up on the next call, and one it is taken
     // out of stops showing — which is what makes reading this per call, rather

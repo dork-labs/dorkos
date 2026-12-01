@@ -332,17 +332,6 @@ export class DocumentEventBatchSource implements PrivateSessionMessageSourceAdap
         .run();
     });
   }
-  /** Non-human sender stamped solely from the linked durable document identity. */
-  sender(receipt: SessionMessageAcceptanceReceipt): string {
-    const batch = this.store.getBatch(receipt.sourceId);
-    if (
-      !batch ||
-      batch.admissionReceiptId !== receipt.id ||
-      batch.generation !== receipt.sourceGeneration
-    )
-      refuseDocBatch();
-    return `relay.doc.${batch.documentId}`;
-  }
   /** Correlate an observed projected start, without claiming durable runtime admission. */
   onTurnStarted(
     tx: DbTransaction,
@@ -361,6 +350,20 @@ export class DocumentEventBatchSource implements PrivateSessionMessageSourceAdap
     now: string
   ): undefined {
     this.transition(tx, receipt, outcome === 'ok' ? 'turn_done' : 'failed', now);
+  }
+  /** A claim given back unused (T11b): the batch waits `accepted` again for the next claim. */
+  onClaimGivenBack(tx: DbTransaction, receipt: SessionMessageAcceptanceReceipt, now: string): void {
+    tx.update(canvasDocBatches)
+      .set({ status: 'accepted', updatedAt: now })
+      .where(
+        and(
+          eq(canvasDocBatches.batchId, receipt.sourceId),
+          eq(canvasDocBatches.generation, receipt.sourceGeneration),
+          eq(canvasDocBatches.admissionReceiptId, receipt.id),
+          eq(canvasDocBatches.status, 'dispatching')
+        )
+      )
+      .run();
   }
   /** Stop accepted work after a final refusal without reopening its immutable generation. */
   onCancelled(

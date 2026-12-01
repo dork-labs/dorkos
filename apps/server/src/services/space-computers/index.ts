@@ -1,0 +1,79 @@
+/**
+ * The computer record (spec `space-computer-contract` §8 and §9, step W5,
+ * DOR-5168): which computers this space's agents may run on, and where each
+ * one runs. Space side. The only writer of `space_computers`; it writes no
+ * placement before step W18.
+ *
+ * Its callers are the link and unlink routes (`routes/hub-link.ts`,
+ * `routes/hub-computer-links.ts`), its own capabilities, and startup
+ * (`startup/space-computers.ts`), which installs the store and repairs the
+ * records. The tables move to the space store with item 16; no caller changes.
+ *
+ * @module services/space-computers
+ */
+import type { Db } from '@dorkos/db';
+import { SpaceComputerStore } from './record-store.js';
+import type { ComputerPresenceReader } from './views.js';
+
+export { SpaceComputerStore, type SpaceComputerRecord } from './record-store.js';
+export type { ComputerPresenceReader } from './views.js';
+export {
+  ComputerLinkRefusedError,
+  inRecordQueue,
+  linkFromCode,
+  linkedByOwner,
+  recordForChannel,
+  recordUnlinked,
+  repairLinkedComputers,
+  type ChannelRow,
+  type ChannelRows,
+  type RepairResult,
+} from './records.js';
+
+/** The store; `none` on an agent computer, which is no home and keeps no records. */
+let installed: SpaceComputerStore | 'none' | undefined;
+
+/**
+ * Install the store over the server's database. Startup calls it once.
+ *
+ * @param db - The server's database.
+ * @returns The installed store.
+ */
+export function installSpaceComputerStore(db: Db): SpaceComputerStore {
+  installed = new SpaceComputerStore(db);
+  return installed;
+}
+
+/**
+ * Say this computer keeps no records: it is an agent computer, and its home
+ * keeps them. Startup calls it there instead of installing a store.
+ */
+export function keepNoComputerRecords(): void {
+  installed = 'none';
+}
+
+/** Whether this computer keeps no records, by startup's word (an agent computer). */
+export function keepsNoComputerRecords(): boolean {
+  return installed === 'none';
+}
+
+/** The installed store, or `undefined` before startup installed it, and on an agent computer. */
+export function spaceComputerStore(): SpaceComputerStore | undefined {
+  return installed === 'none' ? undefined : installed;
+}
+
+let presence: ComputerPresenceReader | null = null;
+
+/**
+ * Hand the views the channel's presence (spec §4.5). Startup calls it once.
+ *
+ * @param reader - The channel's presence, by channel id.
+ */
+export function readComputerPresenceFrom(reader: ComputerPresenceReader | null): void {
+  presence = reader;
+}
+
+/** The channel's presence, or `null` before startup handed it over. */
+export function computerPresence(): ComputerPresenceReader | null {
+  return presence;
+}

@@ -1,7 +1,7 @@
 /**
- * The home's half of the agent-computer hello (spec `space-computer-contract`
- * §4.1, step W1, DOR-5164): the `features` frame, the agreed set, and the
- * calls a connection refuses while it stays open.
+ * The home's half of the agent-computer channel (spec `space-computer-contract`
+ * §4.1, steps W1 and W7): the `features` frame, the agreed set, the computer's
+ * status, and the calls a connection serves or refuses while it stays open.
  *
  * A connection takes this path only when all of these hold:
  *
@@ -16,10 +16,28 @@
  * the computer's `hello` named an agent-computer feature. It fixes the agreed
  * set once, for the life of the connection: the intersection of both signed
  * lists. It decodes every frame with `AgentComputerFrameSchema` and never falls
- * back to a looser schema. A `call` outside the agreed set, or one it cannot
- * read, is answered with a refusing `call.result` and the connection stays up;
- * past {@link HOME_MAX_REFUSALS} refusals in {@link HOME_REFUSAL_WINDOW_MS} it
- * closes. Any other frame it cannot read closes it, as today.
+ * back to a looser schema. Then:
+ *
+ * - **A status** is taken at once, on arrival, by the home's shared view
+ *   (`computer-status/home-computers.ts`): it never waits behind a call, held
+ *   or not.
+ * - **A dial that agreed `computer.status.runs` and is not live yet** may send
+ *   only its status (and heartbeats). Any other frame, a status it cannot read
+ *   included, gets the fixed refusal or none and closes it. It touches neither
+ *   the computer's calls nor its refusal count.
+ * - **A call** is admitted in the order it arrived, per computer
+ *   (`computer-status/computer-calls.ts`): the agreed set, the per-computer cap
+ *   of `AGENT_COMPUTER_MAX_INFLIGHT_CALLS` for the capped calls, then the
+ *   server's own policy. Its work runs outside that order.
+ * - **A `cancel`** aborts the named call's signal, only from the connection it
+ *   came on or another of the same boot; the call is still answered.
+ *
+ * A call outside the agreed set, one it cannot read, or one past the cap is a
+ * protocol refusal: answered with a refusing `call.result` while the
+ * connection stays up, and counted per computer; past `HOME_MAX_REFUSALS` in
+ * `HOME_REFUSAL_WINDOW_MS` the connection closes. A refusal by the server's
+ * policy is answered the same way and never counted. Any other frame it
+ * cannot read closes the connection, as today.
  *
  * @module services/core/hub-relay/agent-computer-hello
  */
@@ -30,7 +48,6 @@ import {
   readRelayCallId,
   relayCallRefusalFrame,
   type RelayCall,
-  type RelayCallFeature,
   type RelayFeaturesFrame,
 } from '@dorkos/shared/session-relay-agent-computer';
 import {
@@ -45,15 +62,32 @@ import {
   wireFeatureRefusal,
   type AgentComputerFeature,
 } from '@dorkos/shared/wire/features';
+import { COMPUTER_STATUS_REFUSED } from '@dorkos/shared/wire/status';
+import type { ComputerRole } from '@dorkos/shared/wire/link';
+import { logger } from '../../../lib/logger.js';
+import type { ChannelEnd } from './hub-relay-registry.js';
+import { isCappedCall } from './computer-status/computer-calls.js';
+import {
+  homeComputers,
+  type ComputerHello,
+  type HomeComputers,
+} from './computer-status/home-computers.js';
 
-/** What the home's own record says a linked computer is. */
-export type LinkedComputerRole = 'computer' | 'agent-computer';
+export { HOME_MAX_REFUSALS, HOME_REFUSAL_WINDOW_MS } from './computer-status/computer-calls.js';
 
-/** Most refused calls a connection may send in one window before it is closed. */
-export const HOME_MAX_REFUSALS = 32;
+/** A call past `AGENT_COMPUTER_MAX_INFLIGHT_CALLS` for this computer, on any of its connections. */
+const TOO_MANY_CALLS: RelayError = {
+  status: 429,
+  code: 'rate_limited',
+  message: 'Too many calls at once. Wait for one to finish.',
+};
 
-/** The window {@link HOME_MAX_REFUSALS} is counted over. */
-export const HOME_REFUSAL_WINDOW_MS = 60_000;
+/** A call whose id is still running. */
+const ALREADY_RUNNING: RelayError = {
+  status: 409,
+  code: 'conflict',
+  message: 'A call with that id is still running.',
+};
 
 /** A served call failed on the home: the computer's tool fails with this. */
 const CALL_FAILED: RelayError = {
@@ -62,117 +96,207 @@ const CALL_FAILED: RelayError = {
   message: 'DorkOS could not answer that call.',
 };
 
-/** The calls this home serves. Its features are the only calls it names. */
+/** The calls this home serves. Its features are the only ones it names. */
 export interface HomeCallServer {
-  /** The calls served; the home's `features` frame names these and nothing else. */
-  readonly features: readonly RelayCallFeature[];
-  /** Answer one call the computer may make. The body is checked before it is sent. */
-  serve(call: RelayCall): Promise<unknown>;
+  /** The agent-computer features served; the home's `features` frame names these and nothing else. */
+  readonly features: readonly AgentComputerFeature[];
+  /**
+   * The server's own policy for one call, run in arrival order after the
+   * channel's checks: a refusal, or `null` to serve it. Never counted as a
+   * protocol refusal.
+   */
+  admit?(call: RelayCall): RelayError | null | Promise<RelayError | null>;
+  /** Answer one call. The body is checked before it is sent. `signal` aborts on `cancel`. */
+  serve(call: RelayCall, signal: AbortSignal): Promise<unknown>;
 }
 
 /** What a connection is told about the agent-computer path. */
 export interface AgentComputerHomeOptions {
   /**
    * What the home's record says this computer is; `computer` when not given.
-   * In W1 the endpoint never sets it, so every live connection is a
-   * `computer` and only tests reach this path. Step W2 reads it from the
-   * home's record (`LinkedComputer` v2); it never comes from `hello`.
+   * The endpoint reads it from the record the dial's secret matched
+   * (`recordedConnection`); it never comes from `hello`.
    */
-  role?: LinkedComputerRole;
+  role?: ComputerRole;
   /** Whether the `remoteComputers.enabled` experiment is on, read once when the computer proves itself. */
   agentComputers?: () => boolean;
-  /** The calls this home serves. None in W1. */
+  /** The calls this home serves. */
   calls?: HomeCallServer;
-  /** The clock for counting refusals; injectable for tests. */
-  now?: () => number;
+  /** This home's view of its computers; the live one when not given. */
+  home?: HomeComputers;
 }
 
 /** What one opened inner frame from an agent computer comes to. */
 export type AgentComputerRead =
   | { kind: 'frame'; frame: RelayComputerFrame }
   | { kind: 'answered' }
-  /** Close; `refusals` when the computer passed {@link HOME_MAX_REFUSALS}. */
-  | { kind: 'close'; reason?: 'refusals' };
+  /**
+   * Close; `refusals` when the computer passed `HOME_MAX_REFUSALS`, `refused`
+   * when its status was refused (answered already).
+   */
+  | { kind: 'close'; reason?: 'refusals' | 'refused' };
 
-/** One agent computer's connection, as far as the hello and its calls go. */
+/** One agent computer's connection, as far as the hello, its status and its calls go. */
 export class AgentComputerLink {
   /** The features both sides named, fixed when the computer proved itself. */
   readonly agreed: readonly AgentComputerFeature[];
   /** The frame to send first, or `null` when the computer named no agent-computer feature. */
   readonly featuresFrame: RelayFeaturesFrame | null;
-  private readonly refusedAt: number[] = [];
+  /** Whether both sides agreed `computer.status.runs`. */
+  readonly reportsRuns: boolean;
+  /** The boot the connection's first status named; `null` before one. */
+  bootId: string | null = null;
+  /** The digest of the boot key the connection's first status named; `null` before one. */
+  bootKeyDigest: string | null = null;
+  /** When the connection's last accepted status arrived, on the home's steady clock. */
+  statusAt: number | null = null;
+  private readonly home: HomeComputers;
 
   /**
    * The link for a connection that just proved itself, or `null` when the
    * connection takes today's path.
    *
    * @param options - The connection's options.
-   * @param hello - The features the computer named in its signed `hello`.
+   * @param hello - What the computer's signed `hello` said.
    * @param send - Seal and send one inner frame's text; `false` when it could not go out.
+   * @param end - The connection itself.
    */
   static open(
     options: AgentComputerHomeOptions,
-    hello: readonly string[],
-    send: (text: string) => boolean
+    hello: ComputerHello,
+    send: (text: string) => boolean,
+    end: ChannelEnd
   ): AgentComputerLink | null {
     if ((options.role ?? 'computer') !== 'agent-computer') return null;
     if (options.agentComputers?.() !== true) return null;
-    return new AgentComputerLink(options, hello, send);
+    return new AgentComputerLink(options, hello, send, end);
   }
 
   private constructor(
     private readonly options: AgentComputerHomeOptions,
-    hello: readonly string[],
-    private readonly send: (text: string) => boolean
+    readonly hello: ComputerHello,
+    private readonly send: (text: string) => boolean,
+    private readonly end: ChannelEnd
   ) {
     const home: readonly AgentComputerFeature[] = options.calls?.features ?? [];
-    this.featuresFrame = homeFeaturesFrameFor(hello, home);
-    this.agreed = this.featuresFrame ? agreedAgentComputerFeatures(hello, home) : [];
+    this.featuresFrame = homeFeaturesFrameFor(hello.features, home);
+    this.agreed = this.featuresFrame ? agreedAgentComputerFeatures(hello.features, home) : [];
+    this.reportsRuns = this.agreed.includes('computer.status.runs');
+    this.home = options.home ?? homeComputers;
+    this.home.registry.noteLink(end, this);
   }
 
   /**
    * Read one opened inner frame. A frame the chat operations use comes back
-   * for the connection to handle; a call is answered here.
+   * for the connection to handle; a status, a call or a `cancel` is taken here.
    *
    * @param inner - The opened inner frame's text.
    */
   read(inner: string): AgentComputerRead {
     const frame = decodeRelayFrame(inner, AgentComputerFrameSchema);
+    // A dial that reports its runs and is not live yet may send its status
+    // and heartbeats, nothing else. Anything else, a status it cannot read
+    // included, closes it without touching the computer's counts.
+    if (this.reportsRuns && !this.home.registry.isLive(this.end)) {
+      if (frame?.type === 'heartbeat') return { kind: 'frame', frame };
+      if (frame?.type === 'call' && frame.call.op === 'computer.status') {
+        return this.status(frame.id, frame.call);
+      }
+      const id = frame === null ? readRelayCallId(inner) : null;
+      return id === null ? { kind: 'close', reason: 'refused' } : this.refuseCopy(id);
+    }
     if (frame === null) {
       // Only a call is answered rather than closed on, and its refusal names
       // nothing from it but the id it is answering.
       const id = readRelayCallId(inner);
       return id === null ? { kind: 'close' } : this.refuse(id, wireFeatureRefusal());
     }
+    if (frame.type === 'cancel') {
+      if (!this.agreed.includes('call.cancel')) return this.counted();
+      this.home.calls.cancel(this.end.computerId, frame.id, this.caller());
+      return { kind: 'answered' };
+    }
     if (frame.type !== 'call') return { kind: 'frame', frame };
     const missing = missingRelayCallFeature(this.agreed, frame.call);
     if (missing !== null) return this.refuse(frame.id, wireFeatureRefusal(missing));
+    if (frame.call.op === 'computer.status') return this.status(frame.id, frame.call);
     this.serve(frame.id, frame.call);
     return { kind: 'answered' };
   }
 
+  /** This connection and the boot it named: who a call or a `cancel` came from. */
+  private caller(): { end: ChannelEnd; bootId: string | null } {
+    return { end: this.end, bootId: this.bootId };
+  }
+
+  /** Take a status at once: answered, refused as a protocol refusal, or refused and closed. */
+  private status(
+    id: string,
+    call: Extract<RelayCall, { op: 'computer.status' }>
+  ): AgentComputerRead {
+    const outcome = this.home.takeStatus(this.end, this, id, call);
+    if (outcome.kind === 'protocol') return this.refuse(id, outcome.error);
+    if (outcome.kind === 'refused') return this.refuseCopy(id);
+    return this.answer(id, call, outcome.body);
+  }
+
+  /** The one fixed refusal, then close: counted nowhere. */
+  private refuseCopy(id: string): AgentComputerRead {
+    this.send(encodeRelayFrame(relayCallRefusalFrame(id, COMPUTER_STATUS_REFUSED))!);
+    return { kind: 'close', reason: 'refused' };
+  }
+
+  /** Admit one call in arrival order, then run its work outside that order. */
+  private serve(id: string, call: RelayCall): void {
+    const server = this.options.calls;
+    if (!server) return;
+    const { computerId } = this.end;
+    const failed = () => this.send(encodeRelayFrame(relayCallRefusalFrame(id, CALL_FAILED))!);
+    const admitted = this.home.calls.admit(computerId, async () => {
+      const capped = isCappedCall(call.op);
+      if (capped && this.home.calls.full(computerId)) return this.refuseLater(id, TOO_MANY_CALLS);
+      const refused = await server.admit?.(call);
+      if (refused) {
+        this.send(encodeRelayFrame(relayCallRefusalFrame(id, refused))!);
+        return;
+      }
+      const signal = this.home.calls.start(computerId, id, this.caller(), call.op);
+      if (!signal) return this.refuseLater(id, ALREADY_RUNNING);
+      // A server that throws at once fails the one call, like one that rejects.
+      void Promise.resolve()
+        .then(() => server.serve(call, signal))
+        .then((body) => this.answer(id, call, body), failed)
+        .finally(() => this.home.calls.finish(computerId, id));
+    });
+    // A policy check that throws fails the one call, uncounted.
+    admitted.catch(failed);
+  }
+
+  private answer(id: string, call: RelayCall, body: unknown): AgentComputerRead {
+    this.send(encodeRelayCallResultFrame(id, call.op, body));
+    return { kind: 'answered' };
+  }
+
+  /** A protocol refusal, answered now: counted, and the connection closes past the limit. */
   private refuse(id: string, error: RelayError): AgentComputerRead {
-    const now = (this.options.now ?? Date.now)();
-    while (now - (this.refusedAt[0] ?? now) >= HOME_REFUSAL_WINDOW_MS) {
-      this.refusedAt.shift();
-    }
-    this.refusedAt.push(now);
-    if (this.refusedAt.length > HOME_MAX_REFUSALS) return { kind: 'close', reason: 'refusals' };
+    if (this.home.calls.refused(this.end.computerId)) return { kind: 'close', reason: 'refusals' };
     // A refusal is a few hundred bytes, so it always encodes.
     return this.send(encodeRelayFrame(relayCallRefusalFrame(id, error))!)
       ? { kind: 'answered' }
       : { kind: 'close' };
   }
 
-  private serve(id: string, call: RelayCall): void {
-    const server = this.options.calls;
-    if (!server) return;
-    // A server that throws at once fails the one call, like one that rejects.
-    Promise.resolve()
-      .then(() => server.serve(call))
-      .then(
-        (body) => this.send(encodeRelayCallResultFrame(id, call.op, body)),
-        () => this.send(encodeRelayFrame(relayCallRefusalFrame(id, CALL_FAILED))!)
-      );
+  /** A protocol refusal with nothing to answer: counted only. */
+  private counted(): AgentComputerRead {
+    return this.home.calls.refused(this.end.computerId)
+      ? { kind: 'close', reason: 'refusals' }
+      : { kind: 'answered' };
+  }
+
+  /** A protocol refusal from inside an admit step, where nothing returns to the connection. */
+  private refuseLater(id: string, error: RelayError): void {
+    if (this.refuse(id, error).kind !== 'close') return;
+    logger.warn('[HubRelay] A computer sent too many refused calls; closing');
+    this.end.close(1008);
   }
 }

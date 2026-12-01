@@ -160,8 +160,8 @@ function gatedRunner(): GatedRunner {
   };
 }
 
-/** A late-reply ceiling short enough to pass inside a test. */
-const CEILING_MS = 40;
+/** A late-reply ceiling no slow runner reaches by itself; the test moves the clock past it. */
+const CEILING_MS = 60_000;
 
 describe('a message for an agent working elsewhere', () => {
   let service: RoomService;
@@ -379,11 +379,9 @@ describe('a message for an agent working elsewhere', () => {
     await quiet();
     expect(notices(b.id)).toEqual([]);
 
-    // A waiting run past its deadline (`notAfter`, its first message plus the
-    // ceiling) is cancelled by the turn port's worker on its pass (T10b): let
-    // the deadline pass, then drive one pass rather than sleeping to its tick.
-    await new Promise((resolve) => setTimeout(resolve, CEILING_MS + 5));
-    await record.worker.runOnce();
+    // Past its deadline the turn port's worker cancels the run (T10b): move the clock, run a pass.
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + CEILING_MS + 1);
+    await record.worker.runOnce().finally(() => vi.restoreAllMocks());
     await quiet();
 
     const said = notices(b.id);

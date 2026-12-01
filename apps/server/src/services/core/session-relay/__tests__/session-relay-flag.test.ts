@@ -30,10 +30,16 @@ import {
   wireSessionRelay,
 } from '../index.js';
 import { RelayDialer } from '../relay-dialer.js';
-import { readRelayPin, withRelayPinLock, writeRelayPin, type RelayPin } from '../pin-store.js';
+import {
+  RELAY_HUB_COMPUTER_LINK,
+  readRelayPin,
+  withRelayPinLock,
+  writeRelayPin,
+  type RelayPin,
+} from '../pin-store.js';
 
 const PIN: RelayPin = {
-  v: 2,
+  ...RELAY_HUB_COMPUTER_LINK,
   computerId: 'computer-1',
   hubOrigin: 'https://dorian.hub.example.test',
   hubKey: randomBytes(32).toString('base64url'),
@@ -188,5 +194,24 @@ describe('turning Remote Access off (DOR-3650)', () => {
     expect(close).not.toHaveBeenCalled();
     listener!({ paths: ['remoteAccess.enabled'] });
     expect(close).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a switch that changes is a way in for an agent-computer pin (step W4)', () => {
+  it('asks the dialer to keep the pin up, with no arguments, for Remote Access and the experiment only', () => {
+    const keepUp = vi.spyOn(RelayDialer.prototype, 'keepUp');
+    sessionRelayDialer();
+    let listener: ((change: { paths: readonly string[] }) => void) | undefined;
+    watchSessionRelaySwitch(((fn: typeof listener) => {
+      listener = fn;
+      return () => undefined;
+    }) as never);
+    listener!({ paths: ['ui.theme'] });
+    expect(keepUp).not.toHaveBeenCalled();
+    listener!({ paths: ['remoteAccess.enabled'] });
+    listener!({ paths: ['sessionRelay'] });
+    expect(keepUp).toHaveBeenCalledTimes(2);
+    expect(keepUp.mock.calls.every((args) => args.length === 0)).toBe(true);
+    keepUp.mockRestore();
   });
 });

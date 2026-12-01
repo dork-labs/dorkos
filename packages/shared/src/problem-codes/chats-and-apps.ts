@@ -37,6 +37,11 @@ export const CHAT_AND_APP_PROBLEM_CODES = [
     title: 'This conversation runs in the room’s files now.',
   },
   { code: 'desk_not_own', status: 409, title: 'That place isn’t yours to run a chat in.' },
+  {
+    code: 'package_command_unavailable',
+    status: 409,
+    title: 'That command isn’t available here anymore.',
+  },
   { code: 'protected_folder', status: 403, title: 'That folder is protected. Choose another one.' },
   { code: 'queued_message_not_found', status: 404, title: 'That message isn’t waiting anymore.' },
   { code: 'queued_message_launching', status: 409, title: 'That message is already starting.' },
@@ -178,6 +183,12 @@ export const CHAT_AND_APP_PROBLEM_CODES = [
   { code: 'file_too_large', status: 409, title: 'A file is bigger than this room allows.' },
   { code: 'repo_cap_exceeded', status: 409, title: 'This room’s files are full.' },
   { code: 'merge_in_flight', status: 429, title: 'Another merge is running here. Try again soon.' },
+  /**
+   * No held action waits under that id: it ran, was cancelled, or DorkOS
+   * restarted. Its own code, so a client never reads a missing route's
+   * `not_found` as "too late to cancel" (DOR-5515).
+   */
+  { code: 'hold_not_waiting', status: 404, title: 'Nothing is waiting under that id.' },
   // Reading a message sent to the calling chat (`chat.view_received_message`, DOR-3040).
   /** Only a chat's own live turn, by its agent token, may read: no other caller, no lookup. */
   {

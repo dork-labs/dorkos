@@ -292,10 +292,12 @@ export function usePaletteItems(activeCwd: string | null, now: number): PaletteI
 
   const commands: CommandItemData[] = useMemo(() => {
     if (!commandsData) return [];
-    return commandsData.commands.map((cmd) => ({
-      name: cmd.fullCommand,
-      description: cmd.description,
-    }));
+    return commandsData.commands
+      .filter((cmd) => !cmd.packageCommandReference)
+      .map((cmd) => ({
+        name: cmd.fullCommand,
+        description: cmd.description,
+      }));
   }, [commandsData]);
 
   const searchableItems: SearchableItem[] = useMemo(() => {

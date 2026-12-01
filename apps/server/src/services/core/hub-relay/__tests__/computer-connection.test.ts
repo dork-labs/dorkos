@@ -22,18 +22,21 @@ vi.mock('../../../../lib/logger.js', () => ({
 }));
 
 import { pinnableKey } from '../../session-relay/channel.js';
-import { RelayDialer, type RelayRequestServer } from '../../session-relay/relay-dialer.js';
-import type { RelayPin } from '../../session-relay/pin-store.js';
+import { RelayDialer } from '../../session-relay/relay-dialer.js';
+import type { RelayRequestServer } from '../../session-relay/dialer/relay-dialer-types.js';
+import { RELAY_HUB_COMPUTER_LINK, type RelayPin } from '../../session-relay/pin-store.js';
 import {
   HUB_RELAY_HANDSHAKE_TIMEOUT_MS,
   HUB_RELAY_SILENCE_TIMEOUT_MS,
   HubComputerConnection,
+  type RelayStreamFrame,
+} from '../computer-connection.js';
+import {
   RELAY_BAD_ANSWER,
   RELAY_COMPUTER_OFFLINE,
   RELAY_HUB_BUSY,
   RELAY_TIMED_OUT,
-  type RelayStreamFrame,
-} from '../computer-connection.js';
+} from '../relay-call-errors.js';
 import { Wire } from '@dorkos/test-utils/relay-socket-pair';
 import {
   computerConnection,
@@ -100,7 +103,7 @@ function setup(options: Options = {}) {
   const hubKey = generateKeyPairSync('ed25519').privateKey;
   const computerKey: KeyObject = generateKeyPairSync('ed25519').privateKey;
   const pin: RelayPin = {
-    v: 2,
+    ...RELAY_HUB_COMPUTER_LINK,
     computerId: 'computer-1',
     hubOrigin: ORIGIN,
     hubKey: pinnableKey(hubKey),
@@ -111,7 +114,8 @@ function setup(options: Options = {}) {
     paused: false,
   };
   const fake = fakeServer(options.features ?? SESSION_RELAY_FEATURES);
-  const onOpen = vi.fn();
+  // As the registry does for a connection it makes live.
+  const onOpen = vi.fn((opened: HubComputerConnection) => opened.live());
   const onClose = vi.fn();
   const wires: Wire[] = [];
   const hubs: HubComputerConnection[] = [];

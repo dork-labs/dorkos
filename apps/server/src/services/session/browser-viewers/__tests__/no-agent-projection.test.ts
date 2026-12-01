@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { composeCapabilityRegistryForDocs } from '../../../core/self-description/dorkos-registry.js';
 import { capabilitiesForMcpServer } from '../../../core/capabilities/mcp-projection.js';
-import { MCP_TOOL_TIERS } from '../../../core/mcp-tool-tiers.js';
 
 const viewerSurface = /browser[_.-]?viewers?|screencast|page[_.-]?stream/i;
 
@@ -22,8 +21,5 @@ describe('person viewer projection boundary', () => {
         []
       );
     }
-    const handRegistered = Object.keys(MCP_TOOL_TIERS);
-    expect(handRegistered.length).toBeGreaterThan(0);
-    expect(handRegistered.filter((name) => viewerSurface.test(name))).toEqual([]);
   });
 });

@@ -68,6 +68,22 @@ describe('AdditionalContextEntrySchema', () => {
     expect(denied.success).toBe(true);
   });
 
+  it('retains a retirement on an expired verdict only', () => {
+    const data = {
+      approvalId: 'approval-1',
+      capabilityTitle: 'Archive note',
+      outcome: 'expired',
+      retirement: 'action_renamed',
+      endedAt: '2026-09-09T12:34:56.000Z',
+    };
+    const entry = { kind: 'approval_verdict', scope: 'per-turn', data };
+    expect(AdditionalContextEntrySchema.parse(entry)).toEqual(entry);
+    expect(
+      AdditionalContextEntrySchema.safeParse({ ...entry, data: { ...data, outcome: 'granted' } })
+        .success
+    ).toBe(false);
+  });
+
   it('rejects an approval_verdict whose outcome is not one of the three endings', () => {
     // `consumed` is the one `settle` fires that is NOT delivered: the ordinary
     // grant flow settles twice for one subject, so honoring it would tell an

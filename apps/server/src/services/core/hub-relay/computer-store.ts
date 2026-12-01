@@ -11,6 +11,12 @@
  * closes a replaced computer's live connection); nothing reachable over the
  * relay writes here.
  *
+ * **What each computer is** (`role`) is the home's own record, from the link
+ * code it redeemed (spec `space-computer-contract` §4.2, step W2); nothing a
+ * computer sends sets it. A record written before roles (format 1) reads as a
+ * `computer` linked over `https`. Records are always written in the newest
+ * format, which a DorkOS from before it reads as no computers: it fails closed.
+ *
  * One owner-only (`0600`) JSON file in an owner-only (`0700`) folder,
  * `<data folder>/hub-relay/computers.json`, written atomically. The parsed list
  * is kept in memory until this process writes the file or its modification
@@ -25,6 +31,8 @@ import path from 'node:path';
 import { z } from 'zod';
 import { withFileLock } from '@dorkos/shared/atomic-write';
 import { RelayPinnedHubKeySchema } from '@dorkos/shared/session-relay';
+import { HostRefSchema } from '@dorkos/shared/space-computers';
+import { ComputerRoleSchema, LinkedViaSchema } from '@dorkos/shared/wire/link';
 import { resolveDorkHome } from '../../../lib/dork-home.js';
 import { logger } from '../../../lib/logger.js';
 
@@ -42,8 +50,8 @@ const Base64url32Schema = z
   .length(43)
   .regex(/^[A-Za-z0-9_-]+$/);
 
-/** One linked computer, as stored. */
-export const LinkedComputerSchema = z.strictObject({
+/** A linked computer's record as format 1 wrote it, before roles. */
+const LinkedComputerV1Schema = z.strictObject({
   /** The record's own format, so a later release can read an older one. */
   v: z.literal(1),
   /** The computer's id, as its `hello` names it. */
@@ -65,23 +73,56 @@ export const LinkedComputerSchema = z.strictObject({
   linkedAt: z.string().datetime(),
 });
 
+/** One linked computer, as stored (format 2). */
+export const LinkedComputerSchema = LinkedComputerV1Schema.extend({
+  v: z.literal(2),
+  /** What it is, from the link code it redeemed; never from what it sent. */
+  role: ComputerRoleSchema,
+  /** The pipe it was linked over, from the link code. Only `https` before step W6. */
+  linkedVia: LinkedViaSchema,
+  /**
+   * The id of its computer record, exactly `dork:host:` and a ULID the home
+   * minted (step W5, `services/space-computers/`). Only an agent computer has
+   * one: a Mac linked for the chat operations has no record.
+   */
+  hostId: HostRefSchema.optional(),
+}).refine((row) => row.hostId === undefined || row.role === 'agent-computer', {
+  message: 'only an agent computer has a record',
+  path: ['hostId'],
+});
+
 /** See {@link LinkedComputerSchema}. */
 export type LinkedComputer = z.infer<typeof LinkedComputerSchema>;
 
-const FileSchema = z.array(LinkedComputerSchema).max(HUB_RELAY_MAX_COMPUTERS);
+/** Fields only format 2 has; a format 1 record holding one is not upgraded. */
+const V2_ONLY = ['role', 'linkedVia', 'hostId'];
+
+/**
+ * A stored record of either format, read as format 2: a format 1 record is a
+ * `computer` linked over `https`. Upgraded before the strict check, so a
+ * failure still names the field that failed.
+ */
+const StoredComputerSchema = z.preprocess((stored) => {
+  if (typeof stored !== 'object' || stored === null) return stored;
+  const old = stored as Record<string, unknown>;
+  if (old.v !== 1 || V2_ONLY.some((field) => field in old)) return stored;
+  return { ...old, v: 2, role: 'computer', linkedVia: 'https' };
+}, LinkedComputerSchema);
+
+const FileSchema = z.array(StoredComputerSchema).max(HUB_RELAY_MAX_COMPUTERS);
 
 /** What the linking flow hands {@link linkComputer}. */
 export type LinkComputerInput = Pick<
   LinkedComputer,
-  'computerId' | 'secretHash' | 'computerKey' | 'computerName'
+  'computerId' | 'secretHash' | 'computerKey' | 'computerName' | 'role' | 'linkedVia' | 'hostId'
 >;
 
 function filePath(dorkHome: string): string {
   return path.join(dorkHome, FOLDER, FILE);
 }
 
-/** The parsed list per data folder, with the file stamp it was read at. */
-const cache = new Map<string, { stamp: string; computers: LinkedComputer[] }>();
+/** The parsed list per data folder (`null`: the file did not parse), with the file stamp it was read at. */
+const cache = new Map<string, { stamp: string; computers: LinkedComputer[] | null }>();
 
 /** Make the folder owner-only, whether it is new or already there. */
 function ensureFolder(dorkHome: string): void {
@@ -121,6 +162,28 @@ export function relaySecretHash(secret: string): string {
  * @param dorkHome - The data folder; defaults to the live one.
  */
 export function readLinkedComputers(dorkHome: string = resolveDorkHome()): LinkedComputer[] {
+  const read = readLinkedComputersChecked(dorkHome);
+  return read.ok ? read.rows : [];
+}
+
+/** What {@link readLinkedComputersChecked} found. */
+export type CheckedLinkedComputers =
+  /** The file is missing (no computers), or it parsed. */
+  | { ok: true; rows: LinkedComputer[] }
+  /** The file is there and does not parse. */
+  | { ok: false };
+
+/**
+ * Every computer this hub serves, telling a missing file (no computers) from
+ * one that is there and does not parse. The channel reads either as no
+ * computers; a repair of the computer records must not, or it would take an
+ * unreadable file for every computer gone.
+ *
+ * @param dorkHome - The data folder; defaults to the live one.
+ */
+export function readLinkedComputersChecked(
+  dorkHome: string = resolveDorkHome()
+): CheckedLinkedComputers {
   const file = filePath(dorkHome);
   let stamp: string;
   try {
@@ -128,17 +191,16 @@ export function readLinkedComputers(dorkHome: string = resolveDorkHome()): Linke
     stamp = `${stat.mtimeMs}:${stat.size}`;
   } catch {
     cache.delete(dorkHome);
-    return [];
+    return { ok: true, rows: [] };
   }
   const cached = cache.get(dorkHome);
-  if (cached?.stamp === stamp) return [...cached.computers];
-  const computers = parseFile(file);
-  cache.set(dorkHome, { stamp, computers });
-  return [...computers];
+  const computers = cached?.stamp === stamp ? cached.computers : parseFile(file);
+  if (cached?.stamp !== stamp) cache.set(dorkHome, { stamp, computers });
+  return computers === null ? { ok: false } : { ok: true, rows: [...computers] };
 }
 
-/** Read and check the file; anything wrong reads as no computers. */
-function parseFile(file: string): LinkedComputer[] {
+/** Read and check the file; anything wrong is `null`. */
+function parseFile(file: string): LinkedComputer[] | null {
   let json: unknown;
   try {
     json = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -146,14 +208,14 @@ function parseFile(file: string): LinkedComputer[] {
     logger.warn('[HubRelay] The linked computers could not be read, so none can connect', {
       failed: 'not JSON',
     });
-    return [];
+    return null;
   }
   const parsed = FileSchema.safeParse(json);
   if (parsed.success) return parsed.data;
   logger.warn('[HubRelay] The linked computers could not be read, so none can connect', {
     failed: describeFailure(parsed.error),
   });
-  return [];
+  return null;
 }
 
 /** Write the list, owner-only, and drop the cached copy. */
@@ -167,6 +229,46 @@ async function writeList(
     await write(JSON.stringify(computers), { mode: FILE_MODE });
   } finally {
     cache.delete(dorkHome);
+  }
+}
+
+/**
+ * Thrown when the store will not take one more computer: the hub is full, or
+ * the relay secret already belongs to another computer. Nothing is written.
+ */
+export class LinkedComputerRefusedError extends Error {
+  /**
+   * Refuse the link, saying why.
+   *
+   * @param message - Why, never naming an id, hash or key.
+   */
+  constructor(message: string) {
+    super(message);
+    this.name = 'LinkedComputerRefusedError';
+  }
+}
+
+/**
+ * Thrown when the linked computers' file is there and does not parse. Nothing
+ * is written over it: a link would otherwise replace every computer in it
+ * with one.
+ */
+export class LinkedComputersUnreadableError extends Error {
+  constructor() {
+    super('The linked computers could not be read');
+    this.name = 'LinkedComputersUnreadableError';
+  }
+}
+
+/**
+ * Thrown when a link would change what an already linked computer is: its
+ * role. Nothing is written and no connection is closed; the owner removes the
+ * computer first, then links it again.
+ */
+export class LinkedComputerRoleMismatchError extends Error {
+  constructor() {
+    super('That computer is already linked as something else');
+    this.name = 'LinkedComputerRoleMismatchError';
   }
 }
 
@@ -186,12 +288,15 @@ export class LinkedComputerKeyMismatchError extends Error {
  * Store a computer's record, or replace the record of one already linked under
  * the same id and the same key (a relink, which rotates its secret). Mints
  * nothing: the caller (step B3) made the secret and hands over only its hash.
- * Refuses a 33rd computer, a secret hash another computer has, and an id
- * already linked under another key ({@link LinkedComputerKeyMismatchError}).
+ * Refuses a 33rd computer, a secret hash another computer has, an id already
+ * linked under another key ({@link LinkedComputerKeyMismatchError}), and a
+ * relink as another role ({@link LinkedComputerRoleMismatchError}), and any
+ * write while the file is there and does not parse
+ * ({@link LinkedComputersUnreadableError}).
  * Closes no connection: B3 calls `linkComputer` from this folder's
  * `index.ts`, which does.
  *
- * @param input - The computer's id, secret hash and public key.
+ * @param input - The computer's id, secret hash, public key, and its role and pipe from the code.
  * @param dorkHome - The data folder; defaults to the live one.
  * @returns The stored record, and whether it replaced one.
  */
@@ -200,22 +305,27 @@ export async function storeLinkedComputer(
   dorkHome: string = resolveDorkHome()
 ): Promise<{ record: LinkedComputer; replaced: boolean }> {
   const record = LinkedComputerSchema.parse({
-    v: 1,
+    v: 2,
     ...input,
     linkedAt: new Date().toISOString(),
   });
   return withFileLock(filePath(dorkHome), async (write) => {
-    const all = readLinkedComputers(dorkHome);
+    const read = readLinkedComputersChecked(dorkHome);
+    if (!read.ok) throw new LinkedComputersUnreadableError();
+    const all = read.rows;
     const existing = all.find((c) => c.computerId === record.computerId);
     if (existing && existing.computerKey !== record.computerKey) {
       throw new LinkedComputerKeyMismatchError();
     }
+    if (existing && existing.role !== record.role) throw new LinkedComputerRoleMismatchError();
     const others = all.filter((c) => c.computerId !== record.computerId);
     if (others.some((c) => c.secretHash === record.secretHash)) {
-      throw new Error('That relay secret already belongs to another computer');
+      throw new LinkedComputerRefusedError('That relay secret already belongs to another computer');
     }
     if (others.length >= HUB_RELAY_MAX_COMPUTERS) {
-      throw new Error(`A hub serves at most ${HUB_RELAY_MAX_COMPUTERS} computers`);
+      throw new LinkedComputerRefusedError(
+        `A hub serves at most ${HUB_RELAY_MAX_COMPUTERS} computers`
+      );
     }
     await writeList(dorkHome, write, [...others, record]);
     return { record, replaced: others.length !== all.length };
@@ -239,6 +349,35 @@ export async function unlinkComputer(
     const kept = all.filter((c) => c.computerId !== computerId);
     if (kept.length === all.length) return false;
     await writeList(dorkHome, write, kept);
+    return true;
+  });
+}
+
+/**
+ * Write the id of an agent computer's record into its row (step W5): what the
+ * record's writer does when a row has no valid record, after it made one.
+ * Writes nothing for a computer that is not linked, or not an agent computer.
+ *
+ * @param computerId - The computer, by its channel id.
+ * @param hostId - The record's reference, `dork:host:<ULID>`.
+ * @param dorkHome - The data folder; defaults to the live one.
+ * @returns Whether a row was written.
+ */
+export async function setLinkedComputerHostId(
+  computerId: string,
+  hostId: string,
+  dorkHome: string = resolveDorkHome()
+): Promise<boolean> {
+  return withFileLock(filePath(dorkHome), async (write) => {
+    const all = readLinkedComputers(dorkHome);
+    const row = all.find((c) => c.computerId === computerId);
+    if (!row || row.role !== 'agent-computer') return false;
+    const updated = LinkedComputerSchema.parse({ ...row, hostId });
+    await writeList(
+      dorkHome,
+      write,
+      all.map((c) => (c === row ? updated : c))
+    );
     return true;
   });
 }

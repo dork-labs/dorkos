@@ -1,0 +1,48 @@
+{
+  "page": {
+    "id": "pg_000001",
+    "title": "Garden notes",
+    "link": "https://abcdefghijklmnopqrstuvwxyz.pages.example.invalid/",
+    "linkKey": "abcdefghijklmnopqrstuvwxyz",
+    "waysIn": {
+      "list": false,
+      "password": false,
+      "link": true
+    },
+    "list": [
+      {
+        "kind": "domain",
+        "value": "example.org"
+      }
+    ],
+    "newestVersion": 2,
+    "pinnedVersion": null,
+    "shownVersion": 2,
+    "shownDigest": "93a15841415a4af0c2ba77c26dfbd8d46fcf1d175f6bde3e72c7e229db6f2125",
+    "passwordGeneration": 0,
+    "createdAt": "2026-01-02T10:00:00Z",
+    "lastChangedAt": "2026-01-02T11:00:00Z",
+    "lastChangedBy": "laptop",
+    "limits": {
+      "versionBytes": 1000000,
+      "versionFiles": 100,
+      "pages": 10,
+      "totalBytes": 5000000,
+      "openUploads": 5,
+      "versionsKept": 3,
+      "listEntries": 50,
+      "listDomains": 10,
+      "callsPerMinute": 600
+    }
+  },
+  "versions": [
+    {
+      "version": 2,
+      "digest": "93a15841415a4af0c2ba77c26dfbd8d46fcf1d175f6bde3e72c7e229db6f2125",
+      "files": 2,
+      "bytes": 26,
+      "publishedAt": "2026-01-02T11:00:00Z",
+      "publishedBy": "laptop"
+    }
+  ]
+}

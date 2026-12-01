@@ -148,6 +148,9 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       roomSessionPlace: () => refs.roomSessionPlacePort,
       // A room's turn launches on its own path (T10): the registry and the runtime ladder.
       roomLaunch: { runtimes: runtimeRegistry, runtimeTypeOf: resolveTurnRuntimeType },
+      // The runtime a chat is bound to, never a default: a protected start's binding (T11b).
+      boundRuntimeOf: (sessionId) =>
+        runtimeRegistry.getSessionBindings([sessionId]).get(sessionId)?.runtime,
     })
   );
   // A room turn's worktree refresh, run when the turn launches, by name (`room-files`).
@@ -359,13 +362,20 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       activity: activityService,
       // Read when an automatic handoff fires, long after boot: the app and its
       // Mesh and room ports exist by then (the app is created further down).
-      launchDeps: () => ({ meshCore: refs.meshCore, roomSessionPlace: refs.roomSessionPlacePort }),
+      launchDeps: () => ({
+        meshCore: refs.meshCore,
+        roomSessionPlace: refs.roomSessionPlacePort,
+        // The automatic move starts its new chat through the turn port (T6e).
+        turns: { handOver: handOverTurn, port: turnPort },
+      }),
     });
     // Waits for an account's reset, confirms it with a reading and resumes the
     // session by itself. After the planner, which settles pre-restart `auto`
     // plans before this re-arms the stored waits.
     const uninstallResume = installResumeService({
       launchDeps: () => ({ meshCore: refs.meshCore, roomSessionPlace: refs.roomSessionPlacePort }),
+      // A resume is saved as a run through the turn port, and waits for a slot (T6e).
+      port: turnPort,
       // Task 2.2's idle probe, for an account the store cannot confirm on its
       // own. An account it cannot probe is still confirmed from store readings.
       probe: probeForReset,

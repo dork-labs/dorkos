@@ -15,7 +15,6 @@ import { logger } from '../lib/logger.js';
 import type { NarrowingRefusal } from '../services/connectors/access/access-narrowing.js';
 import type { ConnectorEventAccessError } from '../services/connectors/events/access-query-service.js';
 import type { ConnectorAppActionsError } from '../services/connectors/resources/app-actions-service.js';
-import type { ConnectorSessionAccessError } from '../services/connectors/resources/session-access-service.js';
 
 import {
   AGENT_GONE,
@@ -47,15 +46,6 @@ export const APP_ACTIONS_PROBLEM: Record<ConnectorAppActionsError['code'], Conne
     detail: 'Couldn’t load what agents can do in this app. Try again.',
   },
 };
-
-/** One chat's switch for an app. */
-export const SESSION_ACCESS_PROBLEM: Record<ConnectorSessionAccessError['code'], ConnectorProblem> =
-  {
-    session_access_other_agent: {
-      code: 'other_agent_chat',
-      detail: 'This chat’s access is set for another agent, so it can’t change here.',
-    },
-  };
 
 /** A program's reads of an agent's notifications. */
 export const EVENT_ACCESS_PROBLEM: Record<ConnectorEventAccessError['code'], ConnectorProblem> = {

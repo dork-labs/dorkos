@@ -37,6 +37,7 @@ case "$*" in
   *"/actions/artifacts?"*) f=artifacts ;;
   *"/actions/runs/"*) f=run-$(sed -n 's#.*/actions/runs/\([0-9]*\).*#\1#p' <<<"$*") ;;
   *"/releases/tags/"*) f=release ;;
+  *"/releases/latest"*) f=latest-release ;;
   *"/issues?state=all"*) f=all-issues ;;
   *"/issues?"*) f=issues ;;
   *"/labels/"*) f=label ;;
@@ -302,6 +303,52 @@ reset
 run report "$tmp/results" "$V" 'not a url'
 check 'report: a bad run link is usage' 2 "$rc"
 
+# --- report: owed ------------------------------------------------------------
+reset
+all_pass_but 'homebrew github/latest'
+echo '{"check":"homebrew","status":"owed","detail":"the formula is at 0.140.1; this surface ships by hand and is still owed"}' >"$tmp/results/b.json"
+echo '{"check":"github/latest","status":"owed","detail":"Latest is v0.140.1; this surface ships by hand and is still owed"}' >"$tmp/results/c.json"
+run report "$tmp/results" "$V" "$URL"
+check 'owed only: exit 0, the run stays green' 0 "$rc"
+check 'owed opens one "still owes" issue' 1 "$(count 'issues -f title=Release watch: v0.141.0 still owes surfaces')"
+check 'owed opens no "fails" issue' 0 "$(count 'fails -f body=')"
+check 'the owed issue lists each owed check' yes "$(has "$(log)" '- `github/latest`: Latest is v0.140.1')"
+check 'and says how to catch up' yes "$(has "$(log)" 'gh workflow run desktop-release.yml --ref main -f tag=v0.141.0')"
+check 'the summary shows owed' yes "$(has "$out" '| `homebrew` | owed |')"
+
+reset
+echo '[{"number":50,"title":"Release watch: v0.141.0 still owes surfaces"}]' >"$fx/issues"
+all_pass_but homebrew
+echo '{"check":"homebrew","status":"owed","detail":"the formula is at 0.140.1; x"}' >"$tmp/results/b.json"
+run report "$tmp/results" "$V" "$URL"
+check 'still owed: the open issue is rewritten' 1 "$(count 'api --method PATCH repos/made-up/repo/issues/50 -f body=')"
+check 'still owed: no comment per run' 0 "$(count 'issues/50/comments')"
+check 'still owed: no second issue' 0 "$(count 'issues -f title=')"
+
+reset
+echo '[{"number":50,"title":"Release watch: v0.141.0 still owes surfaces"}]' >"$fx/issues"
+all_pass_but
+run report "$tmp/results" "$V" "$URL"
+check 'nothing owed: the issue gets a comment' yes "$(has "$(log)" "issues/50/comments -f body=Nothing is owed any more: $URL")"
+check 'nothing owed: and closes' yes "$(has "$(log)" 'api --method PATCH repos/made-up/repo/issues/50 -f state=closed -f state_reason=completed')"
+
+reset
+cat >"$fx/issues" <<'EOF2'
+[
+  {"number": 51, "title": "Release watch: v0.140.1 still owes surfaces"},
+  {"number": 52, "title": "Release watch: v0.150.0 still owes surfaces"},
+  {"number": 53, "title": "Release watch: v0.140.1 docker fails"},
+  {"number": 54, "title": "Release watch: v0.139.0 still owes surfaces", "pull_request": {}}
+]
+EOF2
+all_pass_but
+run report "$tmp/results" "$V" "$URL"
+check "an older version's owed issue closes as superseded" yes "$(has "$(log)" 'api --method PATCH repos/made-up/repo/issues/51 -f state=closed -f state_reason=not_planned')"
+check 'with a comment naming the newer version' yes "$(has "$(log)" 'issues/51/comments -f body=Superseded: v0.141.0 is watched now')"
+check "a newer version's owed issue stays open" 0 "$(count 'issues/52')"
+check "an older version's fails issue stays open" 0 "$(count 'issues/53')"
+check 'a PR with an owed title is left alone' 0 "$(count 'issues/54')"
+
 # --- check -------------------------------------------------------------------
 reset
 echo "$V" >"$fx/npx-out"
@@ -336,7 +383,7 @@ reset
 printf '  url "https://registry.npmjs.org/dorkos/-/dorkos-0.140.1.tgz"\n' >"$fx/formula"
 echo '{"0.141.0":"2026-11-24T06:00:00Z"}' >"$fx/time"
 run check homebrew "$V"
-check 'homebrew behind, not daily yet: skip' yes "$(has "$out" '"status":"skip","detail":"the formula is at 0.140.1; this surface does not ship daily yet"')"
+check 'homebrew behind past the grace, not daily yet: owed' '{"check":"homebrew","status":"owed","detail":"the formula is at 0.140.1; this surface ships by hand and is still owed"}' "$out"
 RELEASE_WATCH_SURFACES=daily run check homebrew "$V"
 check 'homebrew behind, daily, past the grace: fail' '{"check":"homebrew","status":"fail","detail":"the formula is at 0.140.1"}' "$out"
 echo '{"0.141.0":"2026-11-24T11:00:00Z"}' >"$fx/time"
@@ -412,6 +459,42 @@ rm "$fx/all-issues"
 run check issues "$V"
 check 'issues unreadable: a skip, never a fail' yes "$(has "$out" '"check":"issues","status":"skip"')"
 
+# github/latest: GitHub's Latest release.
+reset
+echo '{"tag_name":"v0.141.0"}' >"$fx/latest-release"
+run check github "$V"
+check 'Latest is the version: pass' '{"check":"github/latest","status":"pass","detail":"Latest is v0.141.0"}' "$out"
+
+reset
+echo '{"tag_name":"v0.142.0"}' >"$fx/latest-release"
+run check github "$V"
+check 'Latest is newer than the version: pass' '{"check":"github/latest","status":"pass","detail":"Latest is v0.142.0, newer than v0.141.0"}' "$out"
+
+reset
+echo '{"tag_name":"v0.140.1"}' >"$fx/latest-release"
+run check github "$V"
+check 'Latest behind, within the grace: skip' yes "$(has "$out" '"check":"github/latest","status":"skip","detail":"Latest is v0.140.1; within 180 min')"
+echo '{"0.141.0":"2026-11-24T06:00:00Z"}' >"$fx/time"
+run check github "$V"
+check 'Latest behind past the grace, not daily: owed' '{"check":"github/latest","status":"owed","detail":"Latest is v0.140.1; this surface ships by hand and is still owed"}' "$out"
+RELEASE_WATCH_SURFACES=daily run check github "$V"
+check 'Latest behind past the grace, daily: fail' '{"check":"github/latest","status":"fail","detail":"Latest is v0.140.1"}' "$out"
+
+reset
+run check github "$V"
+check 'Latest unreadable: a skip, never a fail' '{"check":"github/latest","status":"skip","detail":"GitHub'"'"'s Latest release could not be read"}' "$out"
+
+# A release with no desktop assets at all (the desktop step was skipped):
+# Windows is owed too, not rightly older.
+reset
+echo '{"0.141.0":"2026-11-24T06:00:00Z"}' >"$fx/time"
+echo "302 https://github.com/dork-labs/dorkos/releases/download/v0.140.1/DorkOS-0.140.1-arm64.dmg" >"$fx/dl-mac"
+echo "302 https://github.com/dork-labs/dorkos/releases/download/v0.140.1/DorkOS-0.140.1-x64.exe" >"$fx/dl-windows"
+echo '{"assets":[{"name":"community-release-v0.141.0.json"}]}' >"$fx/release"
+run check download "$V"
+check 'no desktop assets: mac owed' yes "$(has "$out" '{"check":"download/mac","status":"owed"')"
+check 'no desktop assets: windows owed, not skipped' yes "$(has "$out" '{"check":"download/windows","status":"owed"')"
+
 reset
 run check npx v0.141.0
 check 'check: a malformed version is usage' 2 "$rc"
@@ -419,7 +502,7 @@ run check nope "$V"
 check 'check: an unknown check is usage' 2 "$rc"
 
 run checks-plan
-check 'checks-plan lists eleven ids' 11 "$(grep -c . <<<"$out")"
+check 'checks-plan lists twelve ids' 12 "$(grep -c . <<<"$out")"
 
 echo "release-watch: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

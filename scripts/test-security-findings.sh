@@ -245,9 +245,14 @@ call_helper security-verdict fail 1 auth
 check 'helper: details saved for another head do not count' 2 "$rc"
 
 save $H "$CANARY"
+mkdir -p "$fdir.first" && printf '%s\n' "$CANARY" >"$fdir.first/findings.txt" && printf '%s\n' "$H" >"$fdir.first/head"
 call_helper security-verdict pass 0
 check 'helper: a pass is posted' 0 "$rc"
 check 'helper: a pass discards saved details' no "$([ -e "$fdir/findings.txt" ] && echo yes || echo no)"
+# The retry set a stopped first attempt's details aside (claude-code-review.yml);
+# the retry's own pass is the final word, so they must not be sent either.
+check 'helper: a pass discards the first attempt'"'"'s set-aside details too' 'no no' \
+  "$([ -e "$fdir.first/findings.txt" ] && echo yes || echo no) $([ -e "$fdir.first/head" ] && echo yes || echo no)"
 
 call_helper security-findings ''
 check 'helper: empty details are refused' 2 "$rc"
@@ -383,7 +388,8 @@ step=$(awk '/- name: Send the Security lens details to Security, encrypted/{on=1
   on && /^      (- name: |# )/ {exit} on' "$wf")
 check 'workflow: the send step exists' yes "$([ -n "$step" ] && echo yes || echo no)"
 check 'workflow: it always runs, so the plaintext is always deleted' yes "$(has "$step" 'if: always()')"
-check 'workflow: it deletes the findings directory on exit' yes "$(has "$step" "trap 'rm -rf \"\$FINDINGS_DIR\"' EXIT")"
+check 'workflow: it deletes the findings directory, and the retry'"'"'s aside copy, on exit' yes \
+  "$(has "$step" "trap 'rm -rf \"\$FINDINGS_DIR\" \"\$FIRST_FINDINGS_DIR\"' EXIT")"
 check 'workflow: it runs main'"'"'s copy of the scripts' yesyes \
   "$(has "$step" 'for f in security-findings.sh install-age.sh; do')$(has "$step" 'git show "origin/$DEFAULT_BRANCH:scripts/$f"')"
 check 'workflow: and not the checkout'"'"'s' no "$(has "$step" 'bash scripts/')"

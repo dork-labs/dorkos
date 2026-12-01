@@ -2,7 +2,8 @@
  * @vitest-environment node
  *
  * What a computer keeps to reach its own hub: the pin and its signing key,
- * owner-only files in the data folder.
+ * owner-only files in the data folder. A format 2 pin reads as before: a
+ * computer dialing its hub's `/api/relay/computer` over https (step W2).
  */
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
@@ -28,7 +29,10 @@ import { pinnableKey } from '../channel.js';
 let home: string;
 
 const PIN: RelayPin = {
-  v: 2,
+  v: 3,
+  role: 'agent-computer',
+  dialPath: '/relay/computer',
+  linkedVia: 'https',
   computerId: 'computer-1',
   hubOrigin: 'https://dorian.hub.example.test',
   hubKey: randomBytes(32).toString('base64url'),
@@ -82,6 +86,41 @@ describe('the relay pin', () => {
     fs.mkdirSync(path.join(home, 'session-relay'), { recursive: true });
     fs.writeFileSync(path.join(home, 'session-relay', 'pin.json'), JSON.stringify({ ...v1, v: 1 }));
     expect(readRelayPin(home)).toBeNull();
+  });
+
+  it('reads a format-2 pin as before, and writes it back as format 3', async () => {
+    const { role: _r, dialPath: _d, linkedVia: _l, ...rest } = PIN;
+    const v2 = { ...rest, v: 2 };
+    const file = path.join(home, 'session-relay', 'pin.json');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(v2));
+    const asBefore = {
+      ...rest,
+      v: 3,
+      role: 'computer',
+      dialPath: '/api/relay/computer',
+      linkedVia: 'https',
+      linkedOver: 'v1',
+    };
+    expect(readRelayPin(home)).toEqual(asBefore);
+
+    await updateRelayPin({ paused: true }, home);
+    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({ ...asBefore, paused: true });
+    // A format-2 pin never carries a role: one that does is no pin at all.
+    fs.writeFileSync(file, JSON.stringify({ ...v2, role: 'agent-computer' }));
+    expect(readRelayPin(home)).toBeNull();
+  });
+
+  it('refuses a pin saying an agent computer linked over v1: only a computer can', async () => {
+    await expect(writeRelayPin({ ...PIN, linkedOver: 'v1' }, home)).rejects.toThrow();
+    await writeRelayPin({ ...PIN, role: 'computer', linkedOver: 'v1' }, home);
+    expect(readRelayPin(home)?.linkedOver).toBe('v1');
+  });
+
+  it('refuses to pin a path to dial that is not one of the two', async () => {
+    await expect(
+      writeRelayPin({ ...PIN, dialPath: '/elsewhere' as never }, home)
+    ).rejects.toThrow();
   });
 
   it('starts at Chat and unpaused when a writer leaves both out', async () => {

@@ -82,7 +82,6 @@ async function setup({ defer = true, inMemory = false } = {}) {
       deferred: true,
       nextEligibleAt: deadline,
     });
-  const nudge = vi.fn(() => undefined);
   const pump = (fixture = f) =>
     new DocBatchDeliveryPump({
       db: fixture.db,
@@ -93,10 +92,9 @@ async function setup({ defer = true, inMemory = false } = {}) {
       capacity: () => ({ available: true }),
       budget: () => ({ available: true }),
       markWaitingWarning: (id, g, at, tx) => fixture.store.markWaitingWarning(id, g, at, tx),
-      nudge,
     });
   const pass = async () => {
-    await pump().resumeAcceptedPage();
+    await pump().inspectAcceptedPage();
     return pump().run();
   };
   return {
@@ -108,7 +106,6 @@ async function setup({ defer = true, inMemory = false } = {}) {
     deadline,
     accepted,
     prepared,
-    nudge,
     pump,
     pass,
     at: (ms: number) => {
@@ -137,11 +134,9 @@ it('warns at exactly fifteen minutes independently of a one-hour dispatch lease 
   h.at(15 * MINUTE - 1);
   await h.pass();
   expect(warnings(h.f)).toEqual([]);
-  expect(h.nudge).not.toHaveBeenCalled();
   h.at(15 * MINUTE);
   await h.pass();
   expect(snapshot(h.f, h.accepted.receipt.sourceId)).toEqual(before);
-  expect(h.nudge).not.toHaveBeenCalled();
   expect(warnings(h.f)).toHaveLength(1);
   expect(h.f.store.getBatch(h.accepted.receipt.sourceId)?.waitingWarningAt).toBe(
     h.now().toISOString()
@@ -187,7 +182,6 @@ it('canonical rekey and file restart preserve the original accepted identity and
   h.reopen();
   await h.pass();
   expect(warnings(h.f)).toHaveLength(1);
-  expect(h.nudge).not.toHaveBeenCalled();
   expect(h.f.store.getBatch(h.accepted.receipt.sourceId)?.scope).toBe(TO);
 });
 it('two actual file connection owners cannot append two warnings for one accepted generation', async () => {
@@ -210,7 +204,6 @@ it('two actual file connection owners cannot append two warnings for one accepte
   h.at(15 * MINUTE);
   await Promise.all([h.pass(), Promise.resolve().then(() => h.pump(second).run())]);
   expect(warnings(h.f)).toHaveLength(1);
-  expect(h.nudge).not.toHaveBeenCalled();
 });
 it('does not expire an accepted unclaimed wait after twenty-four hours', async () => {
   const h = await setup();
@@ -239,7 +232,6 @@ it.each(['claimed', 'started', 'terminal', 'revoked'] as const)(
     await h.pass();
     expect(warnings(h.f)).toEqual([]);
     expect(h.f.store.getBatch(h.accepted.receipt.sourceId)?.waitingWarningAt).toBeNull();
-    expect(h.nudge).not.toHaveBeenCalled();
   }
 );
 
@@ -360,7 +352,6 @@ it('pages same-session accepted waits without adopting them, wraps new earlier k
   ).toEqual(evidence);
   await expect(h.pump().inspectAcceptedWaitWarnings(undefined, 101)).rejects.toThrow(RangeError);
   await expect(h.pump().inspectAcceptedWaitWarnings(undefined, 0)).rejects.toThrow(RangeError);
-  expect(h.nudge).not.toHaveBeenCalled();
 });
 it('returns the coalescing warning deadline rather than the one-hour dispatch deadline', async () => {
   const h = await setup();
@@ -375,7 +366,6 @@ it('returns the coalescing warning deadline rather than the one-hour dispatch de
     new Date(Date.parse(NOW) + 1000).toISOString()
   );
   expect(snapshot(h.f, h.accepted.receipt.sourceId)).toEqual(before);
-  expect(h.nudge).not.toHaveBeenCalled();
 });
 it('continues after first and middle transient prepare failures, then wraps to retry without duplicate warnings', async () => {
   const h = await setup();
@@ -409,7 +399,6 @@ it('continues after first and middle transient prepare failures, then wraps to r
   const retry = await h.pump().inspectAcceptedWaitWarnings();
   expect(retry).toMatchObject({ selected: 2, warned: 2, retryableFailures: 0 });
   expect(warnings(h.f)).toHaveLength(5);
-  expect(h.nudge).not.toHaveBeenCalled();
 });
 it('stopping during held preparation prevents marker and status mutation after the await', async () => {
   const h = await setup();
@@ -433,21 +422,16 @@ it('stopping during held preparation prevents marker and status mutation after t
   expect(snapshot(h.f, h.accepted.receipt.sourceId)).toEqual(before);
   expect(h.f.store.getBatch(h.accepted.receipt.sourceId)?.waitingWarningAt).toBeNull();
   expect(warnings(h.f)).toEqual([]);
-  expect(h.nudge).not.toHaveBeenCalled();
 });
 
-it('a warning inspection failure preserves progress through the independent accepted recovery lane', async () => {
+it('a warning inspection failure is retried later and writes no warning', async () => {
   const h = await setup({ defer: false });
   const pump = h.pump();
   vi.spyOn(pump, 'inspectAcceptedWaitWarnings').mockRejectedValueOnce(
     new Error('warning storage unavailable')
   );
-  const page = await pump.resumeAcceptedPage();
+  const page = await pump.inspectAcceptedPage();
   expect(page.retryableFailures).toBe(1);
-  expect(page.notifications.get(h.accepted.receipt.sessionId)).toEqual([h.accepted.receipt.id]);
-  expect(h.nudge).toHaveBeenCalledExactlyOnceWith(h.accepted.receipt.sessionId, [
-    h.accepted.receipt.id,
-  ]);
   expect(warnings(h.f)).toEqual([]);
   expect(h.f.store.getBatch(h.accepted.receipt.sourceId)?.waitingWarningAt).toBeNull();
 });
@@ -478,5 +462,4 @@ it.each([
   expect(snapshot(h.f, h.accepted.receipt.sourceId)).toEqual(before);
   expect(h.f.store.getBatch(h.accepted.receipt.sourceId)?.waitingWarningAt).toBeNull();
   expect(warnings(h.f)).toEqual([]);
-  expect(h.nudge).not.toHaveBeenCalled();
 });

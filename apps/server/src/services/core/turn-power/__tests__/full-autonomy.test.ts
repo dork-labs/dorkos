@@ -43,7 +43,6 @@ import {
   turnHasNobodyToAsk,
 } from '../full-autonomy.js';
 import { composeCapabilityRegistryForDocs } from '../../self-description/dorkos-registry.js';
-import { gatedActionForMcpTool } from '../../mcp-tool-tiers.js';
 import { gateViewOf } from '../../capabilities/declarations/gate-action.js';
 import { ApprovalService } from '../../approvals/index.js';
 import { eventFanOut } from '../../event-fan-out.js';
@@ -89,12 +88,11 @@ async function ran(sessionId: string, stored: string, opts?: MessageOpts) {
   }
 }
 
-/** An action as the gate receives it, from the registry or the hand-tool table. */
+/** An action as the gate receives it, from the registry. */
 function actionFor(id: string): GatedAction & PermissionGatedAction {
   const registry = composeCapabilityRegistryForDocs().capabilities;
   // By the id the gate decides each as: a moved tool keeps its old name (C9b).
-  const view = registry.map((capability) => gateViewOf(capability)).find((v) => v.id === id);
-  return view ?? gatedActionForMcpTool(id);
+  return registry.map((capability) => gateViewOf(capability)).find((v) => v.id === id)!;
 }
 
 /** What the gate decides for one call by LifeOS from this chat. */

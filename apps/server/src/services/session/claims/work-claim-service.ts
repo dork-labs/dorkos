@@ -24,6 +24,7 @@
  *
  * @module services/session/claims/work-claim-service
  */
+import { CLAIM_KEY_MAX_LENGTH } from '../../../lib/session-start/input.js';
 import { and, eq, workClaims, type Db, type DbTransaction, type WorkClaimRow } from '@dorkos/db';
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import { CLAIM_NOTE_MAX_LENGTH } from '@dorkos/shared/work-graph-reads';
@@ -39,8 +40,8 @@ import {
 /** How long a claim outlives its chat's last sign of work. */
 export const CLAIM_IDLE_LIMIT_MS = 2 * 60 * 60 * 1000;
 
-/** The longest key a claim takes, after it is normalised. */
-export const CLAIM_KEY_MAX_LENGTH = 120;
+/** The longest key a claim takes, after it is normalised (shared with `session_start`'s input). */
+export { CLAIM_KEY_MAX_LENGTH };
 
 /** The longest note a claim keeps: declared once, beside the wire shapes. */
 export { CLAIM_NOTE_MAX_LENGTH };

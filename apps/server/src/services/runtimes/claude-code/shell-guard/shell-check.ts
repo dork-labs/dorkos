@@ -21,6 +21,7 @@ import {
 import { realLocation } from '../tool-gate/held-turn-reads.js';
 import { cookieStoreRules, namesCookieStore, writesCookieStore } from './cookie-store-writes.js';
 import { protectedWrites } from './protected-writes.js';
+import { NO_START, startingFolder } from './call-folder.js';
 import {
   commandOf,
   INTERPRETERS,
@@ -135,6 +136,13 @@ interface RootRule {
 export interface ShellGuardRoots {
   /** The turn's working folder. */
   cwd: string;
+  /**
+   * The folder this call really starts in, which relative words are measured from: Claude Code's
+   * shell keeps a `cd` from one call to the next, and OpenCode's takes a `workdir`. Left out, the
+   * turn's folder. `null` when the runtime couldn't say: a write to a relative path then can't be
+   * read, and reads and absolute paths go on as normal.
+   */
+  start?: string | null;
   /** DorkOS's data folder. */
   dorkHome: string;
   /** The person's home folder. */
@@ -315,7 +323,7 @@ export async function commandReachesProtectedRead(
   // One allowance for the whole command, however many searches it chains.
   const deadline = Date.now() + MAX_TREE_MS;
   const rules = fixedReadRules(roots);
-  const { segments, resolve } = readCommand(command, roots);
+  const { segments, resolve } = readCommand(command, startingFolder(roots));
   const checked = new Set<string>();
   for (const { segment, cwd } of segments) {
     const { verb, args } = commandOf(segment);
@@ -329,7 +337,7 @@ export async function commandReachesProtectedRead(
     ]);
     for (const script of scriptTexts(segment)) words.push([script, true]);
     for (const [word, pieces] of words) {
-      const paths = resolve(word, { pieces });
+      const paths = resolve(word, { pieces })?.paths ?? null;
       if (paths === null) return true;
       for (const target of paths) {
         if (checked.has(target)) continue;
@@ -344,7 +352,7 @@ export async function commandReachesProtectedRead(
     const named: string[] = [];
     for (const word of searchedWords(verb, args)) {
       // A word too much to open used to vanish, sending the search to the wrong folder.
-      const paths = resolve(word, { pieces: false });
+      const paths = resolve(word, { pieces: false })?.paths ?? null;
       if (paths === null) return true;
       named.push(...paths);
     }
@@ -597,7 +605,7 @@ export function shellWriteVerdict(
       return inHome(path.join(agents, owner), target, whole);
     });
   };
-  const { segments, resolve } = readCommand(command, roots);
+  const { segments, resolve } = readCommand(command, startingFolder(roots, true));
   // Below Full, a command that writes anything and names the desktop app's data folder in any
   // spelling is refused outright: nothing an agent needs lives there (DOR-4136).
   const namesDesktop = !full && namesDesktopAppData(command);
@@ -614,13 +622,17 @@ export function shellWriteVerdict(
       // Removing a whole folder can reach a home by any name, so nothing narrows that one.
       const keep = (name: string) => guarded(name) || listed?.mayName(name, cwd) === true;
       const options = { pieces, writingFrom: cwd, ...(whole ? {} : { keep }) };
-      const targets = resolve(word, options);
+      const targets = resolve(word, options)?.paths ?? null;
       if (targets === null) return 'unreadable';
+      // A relative target of a call whose folder isn't known names no folder this can check.
+      if (roots.start === null && targets.some((one) => one.includes(NO_START))) {
+        return 'unreadable';
+      }
       for (const target of targets) {
         if (reaches(target, whole) || reaches(realLocation(target), whole)) return 'writes';
         if (!sources || !isFolder(target)) continue;
         for (const source of sources) {
-          const from = resolve(source, { pieces: false, writingFrom: cwd });
+          const from = resolve(source, { pieces: false, writingFrom: cwd })?.paths ?? null;
           if (from === null) return 'unreadable';
           for (const one of from) {
             for (const name of namesLanding(one, source)) {

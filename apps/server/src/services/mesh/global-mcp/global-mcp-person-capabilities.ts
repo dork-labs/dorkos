@@ -13,9 +13,10 @@
  *
  * Adding and replacing a server are confirm-first capabilities behind the
  * front-door bar (`global-mcp-write-capabilities.ts`), served on the same domain.
- * The rest stay hand routes for now (`routes/mcp-servers.ts`): the two lists
- * until they page by cursor, and widening a server, whose hold its store
- * raises inside its write queue.
+ * The two lists are served on the same domain too, each refusing anyone but a
+ * person in its handler (`global-mcp-read-capabilities.ts`). Widening a server
+ * stays a hand route (`routes/mcp-servers.ts`): its store raises its hold
+ * inside its write queue.
  *
  * Secret values never come back out: every server answer is a view that
  * carries a secret's name and nothing else.
@@ -63,6 +64,10 @@ import {
   addGlobalServerCapability,
   replaceGlobalServerCapability,
 } from './global-mcp-write-capabilities.js';
+import {
+  listGlobalAllowsCapability,
+  listGlobalServersCapability,
+} from './global-mcp-read-capabilities.js';
 
 /** What the person's MCP server doors read. */
 export interface GlobalMcpPersonDeps {
@@ -344,6 +349,8 @@ export const globalMcpPersonDomain: CapabilityDomain = {
   name: 'mcp',
   assertDeps: globalMcpDepsOf,
   capabilities: [
+    listGlobalServersCapability,
+    listGlobalAllowsCapability,
     checkGlobalArgsCapability,
     addGlobalServerCapability,
     replaceGlobalServerCapability,

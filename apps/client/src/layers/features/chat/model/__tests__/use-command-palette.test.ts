@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import type { CommandEntry } from '@dorkos/shared/types';
 import type { PaletteCommandEntry } from '@/layers/entities/command';
@@ -205,3 +205,34 @@ describe('useCommandPalette — command-intent alias hints (DOR-109)', () => {
     expect(first.matchedAlias).toBe('/summarize');
   });
 });
+
+it.each(['pointer', 'keyboard'] as const)(
+  'keeps the exact installed revision and arguments on %s selection',
+  (method) => {
+    const row = {
+      fullCommand: '/greet',
+      description: 'Greet a teammate',
+      packageCommandReference: 'a'.repeat(64),
+    };
+    const onCommandPick = vi.fn();
+    const input = '/gr Alice';
+    const { result } = renderHook(() =>
+      useCommandPalette({ commands: [row], input, cursorPos: 3, onCommandPick })
+    );
+    act(() => {
+      result.current.detectCommandTrigger(input, 3);
+    });
+    act(() => {
+      const picked =
+        method === 'keyboard'
+          ? result.current.handleKeyboardSelect()
+          : result.current.handleCommandSelect(result.current.filteredCommands[0]!);
+      expect(picked).toBe('/greet Alice');
+    });
+    expect(onCommandPick).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ packageCommandReference: row.packageCommandReference }),
+      '/greet Alice',
+      true
+    );
+  }
+);

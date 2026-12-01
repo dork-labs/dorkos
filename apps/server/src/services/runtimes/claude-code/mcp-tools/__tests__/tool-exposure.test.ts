@@ -43,11 +43,7 @@ vi.mock('../../../../../lib/logger.js', () => ({
 }));
 vi.mock('@dorkos/shared/manifest', () => ({ readManifest: vi.fn().mockResolvedValue(null) }));
 
-import {
-  createDorkOsToolServer,
-  handRegisteredInSessionTools,
-  dorkosToolSurfaceOf,
-} from '../index.js';
+import { createDorkOsToolServer, dorkosToolSurfaceOf } from '../index.js';
 import {
   ALWAYS_LOADED_TOOLS,
   AGENT_TO_AGENT_TOOLS,
@@ -554,14 +550,10 @@ describe('complete full-object wire surface', () => {
             } as unknown as Parameters<typeof createDorkOsToolServer>[1]);
       const hidden = new Set(['list_capabilities', 'mesh_list']);
       const server = createDorkOsToolServer(deps, session, undefined, undefined, registry, hidden);
-      const hand = handRegisteredInSessionTools(deps, { ...(session ? { session } : {}) }).filter(
-        (entry) => !hidden.has(entry.name)
-      );
       const ordinary = capabilitiesForMcpServer(registry, 'in-session').filter(
         (cap) => !hidden.has(cap.surfaces.mcp!.toolName)
       );
       expect(ordinary.length).toBeGreaterThan(0);
-      expect(hand.length).toBeGreaterThan(0);
       const privateCaps =
         kind === 'principal'
           ? CONNECTOR_RUNTIME_CAPABILITY_IDS.map((id) => {
@@ -571,7 +563,6 @@ describe('complete full-object wire surface', () => {
             })
           : [];
       const expected = [
-        ...hand.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })),
         ...ordinary.map((cap) => ({
           name: cap.surfaces.mcp!.toolName,
           description: cap.description,

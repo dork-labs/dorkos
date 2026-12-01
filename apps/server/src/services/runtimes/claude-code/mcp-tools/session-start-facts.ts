@@ -8,13 +8,7 @@
  * @module services/runtimes/claude-code/mcp-tools/session-start-facts
  */
 import type { AgentRuntime, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
-import { logError, logger } from '../../../../lib/logger.js';
-import { getAgentIdentityService } from '../../../core/agent-identity/index.js';
-import {
-  permissionGateSources,
-  resolveCallPermission,
-} from '../../../core/capabilities/permission-enforcement.js';
-import { gatedActionForMcpTool } from '../../../core/mcp-tool-tiers.js';
+import { permissionGateSources } from '../../../core/capabilities/permission-enforcement.js';
 import { isKept } from '../../../core/permissions/existing-chats-raise.js';
 import { resolveUnattendedDefaultStop } from '../../../session/resolution/resolve-session-defaults.js';
 import {
@@ -38,6 +32,12 @@ export interface StartCaller {
   displayName?: string;
   /** The calling chat, or null with none. */
   chat: Pick<CallingChat, 'sessionId' | 'chosenFull'> | null;
+  /**
+   * Whether the gate decided this call on a permission other than Allowed (a card stood, or
+   * would have stood, before it), as the registry's own gate view says. Absent where no gate
+   * decided it: read as asking.
+   */
+  raisedCard?: boolean;
 }
 
 /** The calling agent and the call. */
@@ -87,25 +87,13 @@ export function startCarriesWords(caller: Pick<StartCaller, 'agentPath' | 'chat'
 }
 
 /**
- * Whether this call raises an approval card: its permission is anything but
- * Allowed, read the way the gate reads it. A card shows only the arguments a
- * call sent, so a start behind one passes no Full on unnamed. Fails closed.
+ * Whether this call raised an approval card: the permission the gate decided it on was anything
+ * but Allowed. Read from the gate's own view, handed in with the caller, never resolved again
+ * here (Security S2). A card shows only the arguments a call sent, so a start behind one passes
+ * no Full on unnamed. Unknown reads as raised.
  */
-async function raisesCard(input: StartFactsInput): Promise<boolean> {
-  try {
-    const identity = await getAgentIdentityService()?.describeAgent(input.caller.agentPath);
-    if (!identity || identity.inactive) return true;
-    const permission = await resolveCallPermission({
-      action: gatedActionForMcpTool('session_start'),
-      input: input.args,
-      identity,
-      ...(input.caller.chat?.sessionId ? { sessionId: input.caller.chat.sessionId } : {}),
-    });
-    return permission !== null && permission.state !== 'allowed';
-  } catch (err) {
-    logger.warn('[session_start] could not tell whether the call raises a card', logError(err));
-    return true;
-  }
+function raisesCard(input: StartFactsInput): boolean {
+  return input.caller.raisedCard !== false;
 }
 
 /**
@@ -142,6 +130,6 @@ export async function startLevelFacts(
   });
   return {
     personSetStop,
-    fullUnnamedAllowed: !held && !(await raisesCard(input)),
+    fullUnnamedAllowed: !held && !raisesCard(input),
   };
 }

@@ -13,6 +13,8 @@ import { logger } from '../../../lib/logger.js';
 import { agentKey, type ActiveClaim } from '../room-claims.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
 import { withdrawWaiting } from './waiting-runs.js';
+import { nameForAgents } from '../room-context.js';
+import type { HandedOffWork } from '../notices/notice-copy.js';
 
 /**
  * Say, in the log, that a Stop found no turn to stop (DOR-1425).
@@ -55,6 +57,26 @@ export function reportUnreachedStop(
 }
 
 /**
+ * Work this room handed to an agent's own chat that is still going there, one
+ * per chat, named for the line (DOR-5563). Stop here does not reach it, so the
+ * line says it goes on, and where to stop it. A read that fails says nothing
+ * extra rather than keep the line from being written.
+ */
+function handedOffStillGoing(self: RoomTriggerDispatcher, roomId: string): HandedOffWork[] {
+  let rows: Array<{ authorId: string; sessionId: string }> = [];
+  try {
+    rows = self.deps.store.handoffOutbox.endingsStillGoing(roomId);
+  } catch (err) {
+    logger.warn('[rooms] could not read hand-offs still going for a halt', { roomId, err });
+  }
+  const bySession = new Map(rows.map((row) => [row.sessionId, row]));
+  return [...bySession.values()].map((row) => ({
+    ...row,
+    name: nameForAgents(self.deps, row.authorId, { sentenceStart: true }),
+  }));
+}
+
+/**
  * The body of {@link RoomTriggerDispatcher.halt}, which documents it.
  *
  * @param self - The dispatcher whose state this reads and writes.
@@ -94,7 +116,7 @@ export async function halt(self: RoomTriggerDispatcher, room: Room): Promise<num
   // archived between the button and this line must not leave the turns
   // running — which is what routing it through the log rather than the writer
   // buys.
-  self.notices.reportHalted(room, claims.length);
+  self.notices.reportHalted(room, claims.length, handedOffStillGoing(self, room.id));
   // **Before the claims, and that ordering is the whole of it.** Releasing a
   // claim is what resumes a held collection, so dropping the buffers second
   // would start, one macrotask later, exactly the turns the person pressed

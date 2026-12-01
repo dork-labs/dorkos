@@ -14,17 +14,22 @@ import { SESSION_RELAY_FEATURES, type RelayWebFrame } from '@dorkos/shared/sessi
 import type { RelayCall } from '@dorkos/shared/session-relay-agent-computer';
 import { logger } from '../../../../lib/logger.js';
 import { pinnableKey } from '../../session-relay/channel.js';
-import { RelayDialer, type RelayRequestServer } from '../../session-relay/relay-dialer.js';
-import type { RelayPin } from '../../session-relay/pin-store.js';
+import { RelayDialer } from '../../session-relay/relay-dialer.js';
+import type { RelayRequestServer } from '../../session-relay/dialer/relay-dialer-types.js';
+import { RELAY_HUB_COMPUTER_LINK, type RelayPin } from '../../session-relay/pin-store.js';
 import {
   HOME_MAX_REFUSALS,
   HOME_REFUSAL_WINDOW_MS,
   type HomeCallServer,
 } from '../agent-computer-hello.js';
+import { AGENT_COMPUTER_MAX_INFLIGHT_CALLS } from '@dorkos/shared/wire/limits';
 import {
+  HUB_RELAY_HEARTBEAT_MS,
   HubComputerConnection,
   type HubComputerConnectionOptions,
 } from '../computer-connection.js';
+import { HomeComputers } from '../computer-status/home-computers.js';
+import { HubRelayRegistry } from '../hub-relay-registry.js';
 import { Wire } from '@dorkos/test-utils/relay-socket-pair';
 import { rawComputerOn } from './raw-computer.js';
 
@@ -47,12 +52,20 @@ const computerKey: KeyObject = generateKeyPairSync('ed25519').privateKey;
 
 type HomeOptions = Omit<HubComputerConnectionOptions, 'socket' | 'computer' | 'signer'>;
 
+/** A home of its own for each connection, on the faked clock, so no count carries over. */
+const freshHome = () =>
+  new HomeComputers(new HubRelayRegistry(() => Date.now()), {
+    steady: () => Date.now(),
+    wall: () => Date.now(),
+  });
+
 /** The home end over a fresh wire. */
 function home(wire: Wire, options: HomeOptions = {}) {
   return new HubComputerConnection({
     socket: wire.hub,
     computer: { computerId: 'computer-1', computerKey: pinnableKey(computerKey) },
     signer: { sign: (data) => sign(null, data, hubKey), origin: ORIGIN },
+    home: freshHome(),
     ...options,
   });
 }
@@ -90,7 +103,8 @@ function server(features: readonly string[]): RelayRequestServer {
 /** The real computer end, dialed against `home` and run to the end of the handshake. */
 function dial(features: readonly string[], options: HomeOptions = {}) {
   const pin: RelayPin = {
-    v: 2,
+    ...RELAY_HUB_COMPUTER_LINK,
+    role: 'agent-computer',
     computerId: 'computer-1',
     hubOrigin: ORIGIN,
     hubKey: pinnableKey(hubKey),
@@ -134,9 +148,9 @@ function rawComputer(features: readonly string[], options: HomeOptions) {
   return { wire, hub, received, send, results };
 }
 
-/** Deliver what was sent, letting served calls answer between rounds. */
+/** Deliver what was sent, letting calls be admitted and answered between rounds. */
 async function flush(wire: Wire): Promise<void> {
-  for (let round = 0; round < 5; round += 1) {
+  for (let round = 0; round < 200; round += 1) {
     wire.pump();
     await Promise.resolve();
   }
@@ -189,6 +203,47 @@ describe('the hello both ways', () => {
     warned.mockRestore();
   });
 
+  it(`refuses a call past ${AGENT_COMPUTER_MAX_INFLIGHT_CALLS} in flight, and counts it as a refusal`, async () => {
+    const answers: Array<() => void> = [];
+    const served: RelayCall[] = [];
+    const held: HomeCallServer = {
+      features: ['tools.call'],
+      serve: (call) => {
+        served.push(call);
+        return new Promise((resolve) => answers.push(() => resolve({ ok: true, output: 'done' })));
+      },
+    };
+    const computer = rawComputer([...CHAT_ONLY, 'tools.call'], { ...AGENT_HOME, calls: held });
+    for (let id = 1; id <= AGENT_COMPUTER_MAX_INFLIGHT_CALLS + 1; id += 1) {
+      computer.send({ type: 'call', id: `c${id}`, call: CALL });
+    }
+    await flush(computer.wire);
+    expect(served).toHaveLength(AGENT_COMPUTER_MAX_INFLIGHT_CALLS);
+    expect(computer.results()).toEqual([
+      {
+        type: 'call.result',
+        id: `c${AGENT_COMPUTER_MAX_INFLIGHT_CALLS + 1}`,
+        ok: false,
+        error: expect.objectContaining({ status: 429, code: 'rate_limited' }),
+      },
+    ]);
+    // One answer frees one slot.
+    answers.shift()!();
+    await flush(computer.wire);
+    computer.send({ type: 'call', id: 'after', call: CALL });
+    await flush(computer.wire);
+    expect(served).toHaveLength(AGENT_COMPUTER_MAX_INFLIGHT_CALLS + 1);
+    // Capped calls count toward the close, with the one already refused.
+    for (let id = 1; id < HOME_MAX_REFUSALS; id += 1) {
+      computer.send({ type: 'call', id: `x${id}`, call: CALL });
+    }
+    await flush(computer.wire);
+    expect(computer.hub.connected).toBe(true);
+    computer.send({ type: 'call', id: 'last', call: CALL });
+    await flush(computer.wire);
+    expect(computer.hub.connected).toBe(false);
+  });
+
   it('never falls back to a looser schema: an agreed call with one field too many is not served', async () => {
     const calls = serving();
     const computer = rawComputer([...CHAT_ONLY, 'tools.list'], { ...AGENT_HOME, calls });
@@ -236,7 +291,7 @@ describe('the hello both ways', () => {
     computer.send({
       type: 'call',
       id: 'c1',
-      call: { op: 'computer.status', busy: false, turns: [] },
+      call: { op: 'computer.status' },
     });
     await flush(computer.wire);
     expect(computer.results()[0]).toMatchObject({
@@ -292,8 +347,8 @@ describe('the hello both ways', () => {
   });
 
   it('keeps today’s rule without both the record and the experiment: a call closes', async () => {
-    // A `computer` record with the experiment on (every live connection in
-    // W1), and an `agent-computer` record with it off.
+    // A `computer` record with the experiment on, and an `agent-computer`
+    // record with it off.
     const todays: HomeOptions[] = [
       { agentComputers: () => true, calls: serving() },
       { role: 'agent-computer', agentComputers: () => false, calls: serving() },
@@ -305,5 +360,84 @@ describe('the hello both ways', () => {
       await flush(computer.wire);
       expect(computer.hub.connected).toBe(false);
     }
+  });
+
+  it('sends a dial that reports runs only its features and its status answer until it is live', async () => {
+    const homeState = freshHome();
+    const calls: HomeCallServer = {
+      features: ['computer.status', 'computer.status.runs'],
+      serve: async () => ({}),
+    };
+    const computer = rawComputer([...CHAT_ONLY, 'computer.status', 'computer.status.runs'], {
+      ...AGENT_HOME,
+      calls,
+      home: homeState,
+      onOpen: (opened) => homeState.registry.proved(opened),
+    });
+    // Within its 15 seconds to report, a waiting dial is sent nothing more.
+    vi.advanceTimersByTime(14_000);
+    computer.wire.pump();
+    expect(computer.received.map((frame) => frame.type)).toEqual(['features']);
+
+    const runs = {
+      bootId: AGENT,
+      bootKey: 'K'.repeat(43),
+      held: [],
+      owed: [],
+      owedMore: false,
+      chats: [],
+      facts: [],
+      factsMore: false,
+      asks: [],
+      runtimes: [],
+      outboxFull: false,
+    };
+    computer.send({ type: 'call', id: AGENT, call: { op: 'computer.status', runs } });
+    await flush(computer.wire);
+    vi.advanceTimersByTime(HUB_RELAY_HEARTBEAT_MS);
+    computer.wire.pump();
+    expect(computer.received.map((frame) => frame.type)).toEqual([
+      'features',
+      'viewers',
+      'call.result',
+      'heartbeat',
+    ]);
+  });
+
+  it('sends a dial refused for leaving computer.status.runs out no heartbeat and no viewer count', async () => {
+    const homeState = freshHome();
+    const calls: HomeCallServer = {
+      features: ['computer.status', 'computer.status.runs'],
+      serve: async () => ({}),
+    };
+    const onOpen = (opened: HubComputerConnection) => homeState.registry.proved(opened);
+    const live = rawComputer([...CHAT_ONLY, 'computer.status', 'computer.status.runs'], {
+      ...AGENT_HOME,
+      calls,
+      home: homeState,
+      onOpen,
+    });
+    const runs = {
+      bootId: AGENT,
+      bootKey: 'K'.repeat(43),
+      held: [],
+      owed: [],
+      owedMore: false,
+      chats: [],
+      facts: [],
+      factsMore: false,
+      asks: [],
+      runtimes: [],
+      outboxFull: false,
+    };
+    live.send({ type: 'call', id: AGENT, call: { op: 'computer.status', runs } });
+    await flush(live.wire);
+    expect(live.hub.connected).toBe(true);
+
+    const copy = rawComputer(CHAT_ONLY, { ...AGENT_HOME, calls, home: homeState, onOpen });
+    vi.advanceTimersByTime(HUB_RELAY_HEARTBEAT_MS);
+    copy.wire.pump();
+    expect(copy.hub.connected).toBe(false);
+    expect(copy.received).toEqual([]);
   });
 });

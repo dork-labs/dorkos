@@ -22,6 +22,9 @@ import { ExtensionManager } from '../services/extensions/extension-manager.js';
 import { broadcastExtensionReloaded } from '../routes/extensions.js';
 import { createAgentWorkspace } from '../services/core/agent-creator.js';
 import { gitTreeSource } from '../services/marketplace/lib/git/git-tree.js';
+import { installedPackageCommands } from '../services/marketplace/lib/installed-package-commands.js';
+import { ensureSnapshot } from '../services/extensions/pin/extension-snapshots.js';
+import { setPackageCommandSource } from '../services/runtimes/shared/package-commands/package-command-source.js';
 import { MarketplaceSourceManager } from '../services/marketplace/sources/marketplace-source-manager.js';
 import { MarketplaceCache } from '../services/marketplace/cache/marketplace-cache.js';
 import { PackageCacheRetention } from '../services/marketplace/cache/package-cache-retention.js';
@@ -154,6 +157,19 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
   let agentPackageInstaller: StartedMarketplace['agentPackageInstaller'];
   let marketplaceMcpDeps: MarketplaceMcpDeps | undefined;
   if (extensionManager && adapterManager) {
+    // The verified package commands every runtime reads (DOR-4440): text from
+    // the snapshot store, checked against each install's digest. Unwired, a
+    // runtime offers none.
+    setPackageCommandSource({
+      commandsIn: (projectRoot) =>
+        installedPackageCommands(
+          {
+            dorkHome,
+            snapshot: (installRoot, digest) => ensureSnapshot(dorkHome, installRoot, digest),
+          },
+          projectRoot
+        ),
+    });
     const marketplaceSourceManager = new MarketplaceSourceManager(dorkHome);
     const marketplaceCache = new MarketplaceCache(dorkHome);
     // Reclaim what no cache entry is read from: trees cached before their
@@ -455,6 +471,12 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
     // The marketplace routes (`/api/marketplace`), served from the Hono `/api`
     // app with what this sets on `honoDeps`; never mounted when the marketplace
     // did not start.
+    // A held-back package's card, raised again when a person asks, and what runs after a yes:
+    // the same for the hand routes and the capability mount's review door (DOR-4978).
+    const heldBackCards = {
+      approvals: approvalService,
+      onGranted: () => claudeRuntime?.refreshActivatedPlugins(),
+    };
     deps.honoDeps.marketplace = {
       // Read lazily: the registry is composed further down this same boot, so
       // a direct reference here would capture `undefined` forever. Until it
@@ -462,7 +484,6 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
       capabilityRegistry: currentCapabilityRegistry,
       sourceManager: marketplaceSourceManager,
       cache: marketplaceCache,
-      cacheRetention: marketplaceCacheRetention,
       fetcher: marketplaceFetcher,
       installer: marketplaceInstaller,
       uninstallFlow: marketplaceUninstallFlow,
@@ -472,10 +493,7 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
       onPluginsChanged,
       confirmationProvider,
       consent: globalConsentRecorder,
-      heldBackCards: {
-        approvals: approvalService,
-        onGranted: () => claudeRuntime?.refreshActivatedPlugins(),
-      },
+      heldBackCards,
       devLinks: devLinkService,
     };
     mountedRouters.push('marketplace');
@@ -530,6 +548,7 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
       listAgentScopes,
       devLinks: devLinkService,
       cacheRetention: marketplaceCacheRetention,
+      heldBackCards,
       logger,
     };
     logger.info('[Marketplace] MCP tools wired into external /mcp server');

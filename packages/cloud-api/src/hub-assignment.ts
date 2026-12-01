@@ -85,29 +85,6 @@ export const HubSignInClientSchema = z
 export type HubSignInClient = z.infer<typeof HubSignInClientSchema>;
 
 /**
- * A host name a hub serves published pages under: lower-case letters, digits
- * and hyphens in two or more dot-separated labels, with no scheme, port, path
- * or trailing dot. `pages.example.invalid` passes; `https://pages.example.invalid`
- * and `Pages.Example.Invalid` do not.
- *
- * The grammar is all a schema can check. The hub checks the rest before it
- * serves a page (see `contentHost` on {@link HubAssignmentSchema}).
- */
-export const ContentHostSchema = z
-  .string()
-  .max(253)
-  .regex(
-    /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/,
-    'must be a lower-case host name of two or more labels, with no scheme, port or path'
-  )
-  .describe(
-    'A lower-case host name a hub serves published pages under. No scheme, port, path or trailing dot.'
-  );
-
-/** A host name a hub serves published pages under. */
-export type ContentHost = z.infer<typeof ContentHostSchema>;
-
-/**
  * `GET /v1/hubs/self/assignment` — who this hub belongs to, and the keys it
  * serves with. Hub instance API key only; any other caller is `not_found`.
  *
@@ -173,38 +150,6 @@ export type ContentHost = z.infer<typeof ContentHostSchema>;
  * again. **Absent** (a service from before this field) means the hub has not
  * recorded anything yet: it keeps behaving as it did before the field existed
  * until a read carries a value.
- *
- * **Published pages, on a host of their own.** `contentHost` is the host name
- * this hub serves its owner's published pages under: each page answers over
- * https on its own origin, `<link key>.<contentHost>`, a site of its own,
- * apart from the app.
- * The hub uses it only when all four of these hold, and otherwise serves no
- * pages:
- *
- * 1. its registrable domain, by the Public Suffix List's public section, is
- *    not one of the product's own domains;
- * 2. that registrable domain is not the hub's `address`'s, nor `issuer`'s;
- * 3. it is neither under nor above the hub's `address` host;
- * 4. it has its own explicit rule in the Public Suffix List, found as a
- *    listed rule and never by the list's default rule for an unknown name, so
- *    each `<link key>.<contentHost>` is a site of its own.
- *
- * The front door serves every name under `contentHost`, over https only, and
- * passes each request to
- * this hub only, with the same front-door proof and the `Host` unchanged. The
- * hub admits a request whose `Host` is under `contentHost` to its page server
- * and nothing else. The front door adds nothing to a page's answer: no
- * cookie, no shared caching of an answer the hub marked `private`, and no
- * header that loosens the hub's own.
- *
- * The service keeps no copy of a page's files and serves none while the hub
- * sleeps: every request for a page reaches the hub, and a sleeping hub is
- * woken for it, within the cap in `hub-wake.ts`. So taking a page down,
- * private pages and passwords stay the hub's alone, and the first view after
- * a sleep waits for the wake. **Absent** (a service from before this field,
- * or one with no content host for this hub) means the hub serves no pages. A
- * value that is not a well-formed host name reads as absent, so it costs the
- * hub its pages and nothing else.
  */
 export const HubAssignmentSchema = z
   .discriminatedUnion('state', [
@@ -248,11 +193,6 @@ export const HubAssignmentSchema = z
           .optional()
           .describe(
             'True when this hub is the home of its owner`s private space (no computer of their own was registered to the account when it was first assigned; a computer linked to an organization never counts); false when it is their way in. Decided once, never changed by linking or unlinking a computer. The hub keeps the first value it reads. Absent from an older service: the hub records nothing and behaves as before until a read carries a value.'
-          ),
-        contentHost: ContentHostSchema.optional()
-          .catch(undefined)
-          .describe(
-            'The host name this hub serves its owner`s published pages under, each at `<link key>.<contentHost>`. The hub checks it before use (its own Public Suffix List rule, apart from the product`s and the hub`s own domains). Absent, or not a well-formed host name: the hub serves no pages.'
           ),
       })
       .describe(

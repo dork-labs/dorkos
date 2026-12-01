@@ -26,7 +26,12 @@ import {
   type MemberListFilter,
 } from '../services/core/capabilities/index.js';
 import type { MemberCaller } from '../services/core/member-checks/member-directory.js';
-import { memberGate, type GateMember } from '../services/core/member-checks/member-gate.js';
+import {
+  memberGate,
+  memberMay,
+  type GateMember,
+  type NamedActionName,
+} from '../services/core/member-checks/member-gate.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { honoRequestFacts, type RequestFacts, type RequestFactsEnv } from './request-facts.js';
 
@@ -99,6 +104,30 @@ export function memberGateForRoute(
   );
   if (!gate.allowed) return problem(c, 'forbidden', { detail: gate.refusal.error });
   return { member: gate.member };
+}
+
+/**
+ * Whether a pending hand route's caller may do a named action (§7.2, §8.5): `memberMay`
+ * over the member {@link memberGateForRoute} handed on, the space from the one builder
+ * and the request's caller facts. With no member (an agent computer) it says no.
+ *
+ * @param c - The request.
+ * @param member - What `memberGateForRoute` answered for this request.
+ * @param name - The named action the site asks.
+ */
+export function memberMayAtRoute(
+  c: Context<RequestFactsEnv>,
+  member: GateMember | undefined,
+  name: NamedActionName
+): boolean {
+  const { user, agentIdentity } = honoRequestFacts(c);
+  const context = {
+    member,
+    space: spaceInCall() ?? undefined,
+    ...(user ? { userId: user.userId } : {}),
+    ...(agentIdentity ? { identity: agentIdentity } : {}),
+  };
+  return memberMay(context, name);
 }
 
 /**

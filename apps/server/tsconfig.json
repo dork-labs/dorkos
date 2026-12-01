@@ -68,7 +68,6 @@
     "src/services/core/__tests__/context-builder.test.ts", // 5
     "src/services/core/__tests__/error-reporter.test.ts", // 2
     "src/services/core/__tests__/mcp-resources.test.ts", // 8
-    "src/services/core/__tests__/mcp-tool-gate.test.ts", // 7
     "src/services/core/__tests__/mcp-tool-server.test.ts", // 11
     "src/services/core/__tests__/runtime-registry.test.ts", // 1
     "src/services/core/approvals/__tests__/decision-authority.test.ts", // 2

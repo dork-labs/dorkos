@@ -1,6 +1,9 @@
 /**
- * Read state HTTP API (team-room-home spec §D4) — one route for every kind of
- * thread a person reads.
+ * Read state HTTP API (team-room-home spec §D4) — where a person left off in
+ * every kind of thread they read. Moving a cursor is the capability
+ * `read-cursors.advance` on the mount
+ * (`services/identity/doors/read-state-capability.ts`, DOR-4978), on the same
+ * caller's room author; reading one back stays here.
  *
  * Its own router rather than more surface on `rooms.ts`, because a read cursor
  * is not a room concept: the same table answers for rooms, agent sessions and
@@ -25,11 +28,10 @@
 import { Hono, type Context } from 'hono';
 import {
   ReadCursorParamsSchema,
-  SetReadCursorPositionRequestSchema,
   type ReadCursorResponse,
 } from '@dorkos/shared/read-cursor-schemas';
 import type { ApiEnv } from '../http/api-chain.js';
-import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
+import { problem, validationProblem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { getReadCursorService } from '../services/core/read-cursor-service.js';
 import {
@@ -37,103 +39,34 @@ import {
   getWelcomeBackGreeter,
   type AuthorRecord,
 } from '../services/rooms/index.js';
+import type { ReadStateDoorDeps } from '../services/identity/doors/read-state-capability.js';
 import { resolveCaller } from './room-caller.js';
-import { isOwnerCaller, sendRoomError } from './room-error-response.js';
+import { sendRoomError } from './room-error-response.js';
 
 const router = new Hono<ApiEnv>();
 
 /**
- * PUT /:kind/:id — advance the caller's cursor in one thread.
- *
- * Both segments are validated: an unrecognised `kind` is a 400 rather than a
- * row nothing will ever read back, since the table's own `CHECK` would take it
- * as a hard failure much later and much further from the caller.
- *
- * A bodiless PUT reads as no body at all (`readJsonBody`, as Express 5 left
- * `req.body` undefined), which the object schema refuses — so an empty request
- * answers 400 rather than throwing on a destructure.
- *
- * **Whether the thread exists, and whether the caller may see it, is the
- * addressed domain's business — and a domain that HAS an answer is asked.**
- * `kind: 'room'` delegates the whole write into `RoomService.setReadCursor`, so
- * a room cursor moved through here is the same call the room's own route makes:
- * the same `requireVisibleRoom`, the same monotonic guard, the same broadcast
- * carrying the unread count the sidebar draws. Anything else lands straight on
- * the table. That is not a shortcut for rooms — it is the difference between
- * one write path and two, and the failure it prevents is specific: a
- * cursor written here without the room's count is an event the room list has
- * nothing to patch with, so the badge on the second device stays lit.
- *
- * A session and an inbox item carry no such check because there is nothing to
- * check against — session storage is runtime-owned (ADR-0310), a cursor
- * outlives the thread it points into, and `thread_id` therefore carries no
- * foreign key. What that costs is bounded by what a cursor is: a number a
- * client stores about itself, inert until that same client reads it back.
- *
- * **Two refusals, because "not a person" is two different facts.** A caller
- * presenting an `X-DorkOS-Agent` token this machine cannot verify is refused
- * 401 by `resolveCaller` before this router sees it — the WIDER question, since
- * a revoked or expired agent is still an agent and used to fall through to the
- * operator (DOR-1361). Past that, the check is on the RESOLVED author's `kind`,
- * which is the narrower question and the right one to ask second: if
- * `resolveCaller` ever grows a fifth branch, asking what the caller turned out
- * to BE keeps holding, while asking how it authenticated quietly stops.
- * {@link personOrRefuse} is where both live.
+ * What `read-cursors.advance` writes through, as this router reached it: the
+ * read-cursor store, the room service's own cursor write, and the welcome-back
+ * greeter, each read at call time. Boot hands it to the mount
+ * (`startup/steps/capabilities.ts`), and so does a route test.
  */
-router.put('/:kind/:id', (c) => {
-  const parsedParams = ReadCursorParamsSchema.safeParse(c.req.param());
-  if (!parsedParams.success) return validationProblem(c, parsedParams.error);
-  const params = parsedParams.data;
-  const parsedBody = SetReadCursorPositionRequestSchema.safeParse(readJsonBody(c));
-  if (!parsedBody.success) return validationProblem(c, parsedBody.error);
-  const body = parsedBody.data;
-
-  const caller = personOrRefuse(c);
-  if (caller instanceof Response) return caller;
-
-  // A room thread's cursor is moved by a mini app's mark-read, which checks
-  // the room was picked for it, the person's membership and the room-write
-  // bar (DOR-3017). This route checks none of those, so it does not move one.
-  if (params.kind === 'room-thread') {
-    return problem(c, 'invalid_request', {
-      detail: 'Mark a thread read from the mini app showing it.',
-    });
-  }
-
-  // Somebody is at the keyboard, and this request is the proof: a client only
-  // marks a thread read because a person is looking at it. Told BEFORE the
-  // write, because coming back is measured from the last thing this person did
-  // and the line below is about to become that thing (team-room-home §D5.2).
-  // Never throws and never waits — a greeting must not be able to fail a read.
-  getWelcomeBackGreeter()?.personSeen(caller.id);
-
-  if (params.kind === 'room') {
-    try {
-      getRoomService().setReadCursor(params.id, caller.id, body.lastReadSeq);
-    } catch (err) {
-      // The rooms domain's own mapping, shared rather than mirrored: a caller
-      // who is not in the room gets the 404 the room route gives them, not a
-      // 500 from a router that had no opinion.
-      return sendRoomError(c, err, 'PUT /read-cursors/room/:id', () => isOwnerCaller(caller));
-    }
-    // Read back rather than returned by the delegation, because the room
-    // service answers in the ROOM's vocabulary (a membership) and this route
-    // promises a cursor. Non-null by construction: the call above wrote this
-    // exact row for this exact person — agents were refused several lines up.
-    const cursor = getReadCursorService().get(caller.id, 'room', params.id);
-    if (!cursor) throw new Error('a room read cursor vanished as it was written');
-    return c.json(cursor);
-  }
-
-  return c.json(
-    getReadCursorService().advance(caller.id, params.kind, params.id, body.lastReadSeq)
-  );
-});
+export const readStateDoorDeps: ReadStateDoorDeps = {
+  cursors: {
+    get: (userId, kind, threadId) => getReadCursorService().get(userId, kind, threadId),
+    advance: (userId, kind, threadId, seq) =>
+      getReadCursorService().advance(userId, kind, threadId, seq),
+  },
+  setRoomCursor: (roomId, authorId, seq) => {
+    getRoomService().setReadCursor(roomId, authorId, seq);
+  },
+  personSeen: (authorId) => getWelcomeBackGreeter()?.personSeen(authorId),
+};
 
 /**
  * GET /:kind/:id — where the caller left off in one thread.
  *
- * The read half of the PUT above, and it answers `{ cursor: null }` rather than
+ * The read half of `read-cursors.advance`, and it answers `{ cursor: null }` rather than
  * a 404 for a thread this person has never read: never-read is the state every
  * thread starts in, and a client that has to treat the ordinary case as an error
  * ends up treating a real failure as ordinary too.

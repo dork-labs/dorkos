@@ -49,7 +49,7 @@
  *
  * The second floor is therefore a lock no single-defect test can turn, and it is
  * kept deliberately rather than by oversight — the same posture
- * `core/__tests__/mcp-tool-gate.test.ts` records for `presentsAgentIdentity`.
+ * `core/__tests__/dorkos-tool-gate.test.ts` records for `presentsAgentIdentity`.
  * What it guards is a row the index should never have returned; nothing in the
  * shipped code can produce one while the first floor is correct, which is the
  * point of it.

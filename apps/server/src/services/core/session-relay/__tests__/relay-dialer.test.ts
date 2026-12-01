@@ -28,11 +28,13 @@ import {
   RELAY_SEND_BUFFER_MAX_BYTES,
   RELAY_SILENCE_TIMEOUT_MS,
   RelayDialer,
-  type RelayDialerDeps,
-  type RelayRequestServer,
-  type RelaySocket,
 } from '../relay-dialer.js';
-import type { RelayPin } from '../pin-store.js';
+import type {
+  RelayDialerDeps,
+  RelayRequestServer,
+  RelaySocket,
+} from '../dialer/relay-dialer-types.js';
+import { RELAY_HUB_COMPUTER_LINK, type RelayPin } from '../pin-store.js';
 
 const ORIGIN = 'https://dorian.hub.example.test';
 const LATER = '2099-01-01T00:00:00.000Z';
@@ -76,7 +78,7 @@ function keys() {
 
 function pinFor(hubKey: KeyObject): RelayPin {
   return {
-    v: 2,
+    ...RELAY_HUB_COMPUTER_LINK,
     computerId: 'computer-1',
     hubOrigin: ORIGIN,
     hubKey: pinnableKey(hubKey),

@@ -19,6 +19,7 @@ vi.mock('../../services/core/auth/index.js', async (importOriginal) => ({
   readOwnerAccount: () => (gate.owner ? { id: 'user_owner', name: 'Owner' } : null),
 }));
 
+import '../../__tests__/wire-computer-owner.js';
 import { createYourBrowserRoutes } from '../your-browser.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';

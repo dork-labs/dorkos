@@ -27,9 +27,9 @@ import { fetchJSON } from './http-client';
 export function createGlobalMcpMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   return {
-    // Stays hand-written: `GET /api/mcp-servers` has no operationId (DOR-5473).
-    listGlobalMcpServers(): Promise<GlobalMcpServerList> {
-      return fetchJSON(baseUrl, '/mcp-servers');
+    async listGlobalMcpServers(): Promise<GlobalMcpServerList> {
+      // The document also lists the capability mount's 202 approval answer; the cast keeps today's type.
+      return (await api.call('mcp.list_global_servers', {})) as GlobalMcpServerList;
     },
 
     async checkGlobalMcpArgs(args: readonly string[]): Promise<GlobalMcpArgsCheckResult> {
@@ -62,9 +62,9 @@ export function createGlobalMcpMethods(baseUrl: string) {
       return answer as GlobalMcpToolsCheck;
     },
 
-    // Stays hand-written: `GET /api/mcp-servers/{name}/allows` has no operationId (DOR-5473).
-    listGlobalMcpStandingAllows(name: string): Promise<GlobalMcpStandingAllowList> {
-      return fetchJSON(baseUrl, `/mcp-servers/${encodeURIComponent(name)}/allows`);
+    async listGlobalMcpStandingAllows(name: string): Promise<GlobalMcpStandingAllowList> {
+      const answer = await api.call('mcp.list_global_allows', { path: { name } });
+      return answer as GlobalMcpStandingAllowList;
     },
 
     async undoGlobalMcpStandingAllow(name: string, agentId: string, rule: string): Promise<void> {

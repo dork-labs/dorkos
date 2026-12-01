@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { HttpsUrlSchema, IdSchema, TimestampSchema } from './primitives.js';
+import { PublishProblemFieldsSchema } from './publish.js';
 
 /**
  * Every machine-readable failure code this contract can return.
@@ -30,8 +31,7 @@ import { HttpsUrlSchema, IdSchema, TimestampSchema } from './primitives.js';
  * `malformed_request` from an older service cannot rule out the first fact.
  *
  * Three codes are the front door's answers for a person's DorkOS in the cloud
- * (a hub), sent on the hub's own address or its content host rather than
- * under `/v1`:
+ * (a hub), sent on the hub's own address rather than under `/v1`:
  *
  *   - `sign_in_required` (`401`): the request needs the owner's sign-in and
  *     carries none the front door accepts. `actionUrl` says where to go to
@@ -46,6 +46,10 @@ import { HttpsUrlSchema, IdSchema, TimestampSchema } from './primitives.js';
  *     request is not one that wakes it, or the request's reason has met its
  *     start cap (`hub-wake.ts`), or it cannot be reached. Sent with a
  *     `Retry-After` header and `retryAfterMs`.
+ *
+ * Five codes are DorkOS Publish's (`publish.ts`, which lists each one's
+ * status and the fields it adds): `page_changed`, `source_changed`,
+ * `not_publishable`, `publish_limit` and `approval_unavailable`.
  *
  * A reader that parses with this package from before these codes (its
  * client included) does not read them as a `Problem`, because the code is not
@@ -99,6 +103,12 @@ export const ProblemCodeSchema = z
     'sign_in_required',
     'hub_starting_failed',
     'hub_unavailable',
+    // DorkOS Publish (`publish.ts`).
+    'page_changed',
+    'source_changed',
+    'not_publishable',
+    'publish_limit',
+    'approval_unavailable',
     // The server's own faults.
     'internal_error',
     'temporarily_unavailable',
@@ -175,6 +185,7 @@ export const ProblemSchema = z
       .describe(
         'The server-supplied text for a link or button that opens `actionUrl`. A malformed value is dropped.'
       ),
+    ...PublishProblemFieldsSchema.shape,
   })
   .describe(
     'The error envelope every endpoint in this contract returns in place of its success body.'

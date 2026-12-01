@@ -11,7 +11,16 @@ import { agents, authors, type Db } from '@dorkos/db';
 import { MemberRoomsResponseSchema, TeamRosterResponseSchema } from '@dorkos/shared/team-schemas';
 import { AuthorRegistry } from '../../services/rooms/author-registry.js';
 import { RoomStore } from '../../services/rooms/room-store.js';
-import { createTeamRoutes, type TeamMeshReader, type TeamRouterDeps } from '../team.js';
+import {
+  createTeamRoutes,
+  teamRosterReader,
+  type TeamMeshReader,
+  type TeamRouterDeps,
+} from '../team.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import type { MountedGroup } from '../../http/__tests__/hono-group-listener.js';
+import { setTeamRosterReader, teamDomain } from '../../services/identity/team-capabilities.js';
+
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { TeamAgentSource } from '../../services/identity/aggregate-team.js';
 
@@ -51,6 +60,15 @@ const DORKBOT: TeamAgentSource = {
   healthStatus: 'stale',
 };
 
+/**
+ * The roster on the mount (`team.list`, DOR-4978) over these deps, beside the
+ * hand routes, as the app serves them.
+ */
+function teamGroups(deps: TeamRouterDeps): MountedGroup[] {
+  setTeamRosterReader(teamRosterReader(deps));
+  return [capabilityGroup(teamDomain), { path: '/api/team', routes: createTeamRoutes(deps) }];
+}
+
 describe('GET /api/team', () => {
   let db: Db;
   let registry: AuthorRegistry;
@@ -62,9 +80,8 @@ describe('GET /api/team', () => {
       listWithHealth: () => [ANA, DORKBOT],
       listWithPaths: () => [{ id: ANA.id, projectPath: ANA_PATH }],
     };
-    return honoGroupListener({
-      path: '/api/team',
-      routes: createTeamRoutes({
+    return honoGroupListener(
+      teamGroups({
         authors: registry,
         rooms,
         meshCore: mesh,
@@ -77,8 +94,8 @@ describe('GET /api/team', () => {
         configDisplayNameSource: () => null,
         defaultAgentName: () => 'ana',
         ...overrides,
-      }),
-    });
+      })
+    );
   }
 
   beforeEach(() => {

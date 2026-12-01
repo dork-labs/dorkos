@@ -48,7 +48,6 @@ import { CanonicalConnectorAgentRequestAuthority } from '../../services/connecto
 import { ConnectorAgentRequestSourceAdapter } from '../../services/connectors/agent-request-service.js';
 import { DocBatchAdmission } from '../../services/canvas/doc-channel/delivery/batch-admission.js';
 import { privateDocTurnBudget } from '../../services/canvas/doc-channel/delivery/final-budget.js';
-import { setPrivateSessionMessageAcceptanceService } from '../../services/session/index.js';
 import type { WireCoreStoresResult } from './core-stores.js';
 import type { WireConnectorEventsAndApprovalsResult } from './connector-events-approvals.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
@@ -431,12 +430,10 @@ export async function wireConnectorServices(refs: ServerRefs, built: WireConnect
   });
   const recoveredPrivateAttempts = docBatchAdmission.initializeBoot();
   const privateAcceptance = docBatchAdmission.acceptance;
-  setPrivateSessionMessageAcceptanceService(privateAcceptance);
   if (recoveredPrivateAttempts > 0)
     logger.warn('[session messages] Quarantined interrupted private messages', {
       count: recoveredPrivateAttempts,
     });
-  const docDispatchLifetime = new AbortController();
   return {
     connectorSignIns,
     connectorReconciliation,
@@ -465,7 +462,6 @@ export async function wireConnectorServices(refs: ServerRefs, built: WireConnect
     docBatchAdmission,
     privateAcceptance,
     handoffTerminalSource,
-    docDispatchLifetime,
   };
 }
 

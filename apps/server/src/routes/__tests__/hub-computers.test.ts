@@ -32,7 +32,7 @@ vi.mock('../../services/audit/audit-trail.js', async (importOriginal) => ({
 }));
 
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import type { RelayStreamFrame } from '../../services/core/hub-relay/index.js';
+import type { LinkedComputer, RelayStreamFrame } from '../../services/core/hub-relay/index.js';
 import {
   createHubComputerRoutes,
   type HubComputerRoutesDeps,
@@ -45,7 +45,7 @@ import {
   RELAY_HUB_BUSY,
   RELAY_REQUEST_TOO_LARGE,
   RELAY_TIMED_OUT,
-} from '../../services/core/hub-relay/computer-connection.js';
+} from '../../services/core/hub-relay/relay-call-errors.js';
 
 const COMPUTER = 'computer-1';
 const AGENT = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
@@ -104,16 +104,10 @@ const links = {
   servingOrigin: () => 'https://me.dorkos.app',
   mint: vi.fn(),
   forget: vi.fn(),
+  // The routes read only the stored name and link time from a record.
   record: (computerId: string) =>
     computerId === COMPUTER
-      ? {
-          v: 1 as const,
-          computerId,
-          secretHash: 'h'.repeat(43),
-          computerKey: 'k'.repeat(43),
-          computerName: 'Studio Mac',
-          linkedAt: '2026-10-16T12:00:00.000Z',
-        }
+      ? ({ computerName: 'Studio Mac', linkedAt: '2026-10-16T12:00:00.000Z' } as LinkedComputer)
       : null,
 };
 

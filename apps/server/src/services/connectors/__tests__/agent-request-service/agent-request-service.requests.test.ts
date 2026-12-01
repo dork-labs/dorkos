@@ -272,7 +272,6 @@ describe('ConnectorAgentRequestService', () => {
       liveHoldBootEpoch: null,
       liveHoldUntil: null,
     });
-    expect(h.nudges).toContain('session-1');
   });
 
   it('returns one durable terminal result to both attached live waits', async () => {
@@ -288,7 +287,6 @@ describe('ConnectorAgentRequestService', () => {
       expect.objectContaining({ status: 'denied' }),
       expect.objectContaining({ status: 'denied' }),
     ]);
-    expect(h.nudges).toEqual(['session-1']);
     expect(requestRow(h.db, created.requestId)).toMatchObject({
       resumeState: 'resumed',
       liveHoldBootEpoch: null,
@@ -539,6 +537,5 @@ describe('ConnectorAgentRequestService', () => {
     );
     expect(requests.getForOwner(OWNER, created.requestId).status).toBe('authentication_failed');
     expect(h.db.select().from(connectionOperationGrants).all()).toEqual([]);
-    expect(h.nudges).toEqual([]);
   });
 });

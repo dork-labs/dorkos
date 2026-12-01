@@ -350,12 +350,7 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
       [terminalSource],
       'actual-runtime-oracle'
     );
-    const notices = new HandoffTerminalNotices(
-      h.store.handoffOutbox,
-      terminalSource,
-      acceptance,
-      () => {}
-    );
+    const notices = new HandoffTerminalNotices(h.store.handoffOutbox, terminalSource, acceptance);
     h.service.handoffs.initializeDurable(() => notices.flush());
     const launches: Array<{ id: string; options: Options }> = [];
     const oldText = 'Prior instruction never to replay.';

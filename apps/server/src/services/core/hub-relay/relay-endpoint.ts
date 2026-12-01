@@ -20,6 +20,11 @@
  *   secret so that a right and a wrong secret get the same answer;
  * - a missing, malformed or unknown secret (401), the same answer for each.
  *
+ * **What the computer is** comes from the record its secret matched, never
+ * from anything it sends: a `computer` keeps the chat operations' frames, and
+ * only an `agent-computer`, with the experiment on, takes the agent-computer
+ * path ({@link recordedConnection}; spec `space-computer-contract` §4.2).
+ *
  * **The origin in the transcript** is the address of the assignment the hub
  * serves now, never one it has been offered and not yet confirmed
  * (`offerHubAssignment`). So during an address change, a computer that pinned
@@ -32,14 +37,15 @@
  */
 import { WebSocketServer } from 'ws';
 import { SESSION_RELAY_MAX_FRAME_LENGTH } from '@dorkos/shared/session-relay';
+import { RELAY_HUB_DIAL_PATH } from '@dorkos/shared/wire/link';
 import type { IncomingHttpHeaders } from 'node:http';
 import type { UpgradeDecision, UpgradeRoute } from '../streams/upgrade-router.js';
 import { currentServerRole } from '../../../lib/server-role.js';
 import { hubServingState } from '../hub/hub-serving.js';
-import { RELAY_COMPUTER_PATH } from '../session-relay/relay-dialer.js';
 import { findComputerBySecret, type LinkedComputer } from './computer-store.js';
 import {
   HubComputerConnection,
+  type HubComputerConnectionOptions,
   type HubRelaySigner,
   type HubRelaySocket,
 } from './computer-connection.js';
@@ -48,6 +54,7 @@ import {
   notePendingConnection,
   promoteConnection,
 } from './hub-relay-registry.js';
+import type { HomeCallServer } from './agent-computer-hello.js';
 
 /** A relay secret as computers present it: 32 random bytes, base64url. */
 const SECRET_PATTERN = /^Bearer ([A-Za-z0-9_-]{43})$/;
@@ -130,6 +137,33 @@ export function liveServingOrigin(): string | null {
   return state.state === 'serving' ? new URL(state.assignment.address).origin : null;
 }
 
+/**
+ * What a connection is, from the home's record of the computer whose secret
+ * opened it (spec `space-computer-contract` §4.2, step W2): its role, never
+ * anything the computer sends, and whether the experiment lets an agent
+ * computer's path open at all.
+ *
+ * @param computer - The record the secret matched.
+ * @param agentComputers - Whether `remoteComputers.enabled` is on; the live
+ *   reader by default.
+ */
+export function recordedConnection(
+  computer: LinkedComputer,
+  agentComputers: () => boolean = () => remoteComputersOn()
+): Pick<HubComputerConnectionOptions, 'computer' | 'role' | 'agentComputers'> {
+  return { computer, role: computer.role, agentComputers };
+}
+
+/**
+ * What this home serves an agent computer (spec `space-computer-contract`
+ * §5): its status, which the connection takes itself, and giving up a call.
+ * No other call is served yet; each later step adds its own here.
+ */
+export const HOME_CALLS: HomeCallServer = {
+  features: ['computer.status', 'computer.status.runs', 'call.cancel'],
+  serve: () => Promise.reject(new Error('No call is served yet')),
+};
+
 /** Start a connection and register it, live. */
 function acceptLive(
   socket: HubRelaySocket,
@@ -139,13 +173,11 @@ function acceptLive(
   notePendingConnection(
     new HubComputerConnection({
       socket,
-      computer,
       signer,
       onOpen: promoteConnection,
       onClose: forgetConnection,
-      // No `role` yet: every live connection is a `computer`. Step W2 reads
-      // the role from the home's record of this computer, never from `hello`.
-      agentComputers: () => remoteComputersOn(),
+      calls: HOME_CALLS,
+      ...recordedConnection(computer),
     })
   );
 }
@@ -182,7 +214,7 @@ function fromBrowser(headers: IncomingHttpHeaders): boolean {
 export function hubRelayComputerRoute(deps: HubRelayEndpointDeps = liveDeps): UpgradeRoute {
   return {
     name: 'hub-relay-computer',
-    pattern: new RegExp(`^${RELAY_COMPUTER_PATH.replaceAll('/', '\\/')}$`),
+    pattern: new RegExp(`^${RELAY_HUB_DIAL_PATH.replaceAll('/', '\\/')}$`),
     // The relay secret is the bearer, checked in `authorize`; the sign-in gate
     // has nothing to say about a computer, which is never a signed-in user.
     credential: 'bearer-of-id',

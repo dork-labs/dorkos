@@ -94,7 +94,7 @@ export function createCloudMethods(baseUrl: string) {
     },
 
     cancelCloudLink(): Promise<CloudLinkStatus> {
-      return api.call('cloud.cancelLink', {});
+      return api.call('cloud.cancel_link_flow', {});
     },
 
     unlinkCloud(): Promise<{ ok: boolean }> {

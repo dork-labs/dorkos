@@ -11,13 +11,11 @@
  *
  * @module services/core/operator/agent-tools/__tests__/account-agent-d4
  */
-import fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { noopLogger } from '@dorkos/shared/logger';
 import type { PermissionConfigInput } from '@dorkos/shared/permissions';
-import { searchHintFrom } from '../../../../runtimes/shared/tools/tool-exposure-policy.js';
 import { createDorkOsToolServer } from '../../../../runtimes/claude-code/mcp-tools/index.js';
 import { createExternalMcpServer } from '../../../mcp-server.js';
 import {
@@ -48,7 +46,7 @@ import {
   runtimesAccountToolsDomain,
 } from '../account-agent-capabilities.js';
 
-/** The hand table's rows, as they stood before C9b (`mcp-tool-tiers.ts`), and the presets. */
+/** The hand table's rows, as they stood before C9b (the hand table, gone since C9b), and the presets. */
 const HAND_ROWS = {
   accounts_usage: {
     tier: 'observe',
@@ -122,15 +120,6 @@ afterEach(() => setAccountUsageStore(undefined));
 describe.each(ACCOUNT_AGENT_TOOL_NAMES)('%s (D4)', (name) => {
   const capability = capabilityOf(name);
   const row = HAND_ROWS[name];
-
-  it('keeps its name and words on both servers, and its search hint in session', () => {
-    for (const server of [inSession, external]) {
-      expect(server[name]?.description).toBe(capability.description);
-    }
-    expect(inSession[name]!._meta?.['anthropic/searchHint']).toBe(
-      searchHintFrom(capability.description)
-    );
-  });
 
   it('keeps its audit name, tier, area, card title and card fields', () => {
     expect(capability.auditAction).toBe(`mcp.${name}`);
@@ -233,20 +222,6 @@ describe('the account tools and create_agent beside one another (D4)', () => {
       const result = await invokeCapabilityAsMcpResult(registry, id, args, {});
       expect(payloadOf(result), id).toMatchObject({ code });
     }
-  });
-
-  it('are not offered to Codex, OpenCode or Doe: the loopback listener hides all three', () => {
-    const read = (path: string) =>
-      fs.readFileSync(new URL(`../../../../../startup/${path}`, import.meta.url), 'utf8');
-    const hidden = read('agent-tool-reach/loopback-hidden-tools.ts');
-    expect(hidden).toContain('...ACCOUNT_TOOL_NAMES,');
-    expect(hidden).toContain('...CREATE_AGENT_TOOL_NAMES,');
-    const source = read('steps/capabilities.ts');
-    const factory = source.slice(source.indexOf('agentServerFactory'));
-    expect(factory.indexOf('...LOOPBACK_HIDDEN_TOOL_NAMES')).toBeGreaterThan(-1);
-    expect(factory.indexOf('...LOOPBACK_HIDDEN_TOOL_NAMES')).toBeLessThan(
-      factory.indexOf('createAgentRuntimeMcpServer(')
-    );
   });
 });
 

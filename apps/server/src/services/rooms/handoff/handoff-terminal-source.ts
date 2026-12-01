@@ -209,7 +209,4 @@ export class HandoffTerminalSource implements PrivateSessionMessageSourceAdapter
       error.code === 'handoff_notice_unavailable'
     );
   }
-  sender(): string {
-    return 'room-handoff';
-  }
 }

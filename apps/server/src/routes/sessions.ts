@@ -21,7 +21,7 @@ import type { SessionTurns } from './session-chat-box.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import type { SessionLocationStore } from '../services/core/runtime-seam/session-location-store.js';
 import { openedChatToolWarnings } from '../services/session/launch/session-tool-warnings.js';
-import { ForkSessionRequestSchema, SessionDailyCountsQuerySchema } from '@dorkos/shared/schemas';
+import { ForkSessionRequestSchema } from '@dorkos/shared/schemas';
 import type { InterruptReceipt } from '@dorkos/shared/types';
 import type { MeshCore } from '@dorkos/mesh';
 import { getChatMessageService } from '../services/session/chat-messages/chat-message-current.js';
@@ -40,7 +40,7 @@ import { readQuery } from '../http/request-query.js';
 import { boundaryRefusal, parseSessionId } from '../lib/route-utils.js';
 import { logError, logger } from '../lib/logger.js';
 import { askForPersonBeforeChat } from '../http/person-session-refusal.js';
-import { readCallerPrincipal } from '../lib/caller-principal.js';
+import { readCallerPrincipal, type CallerPrincipal } from '../lib/caller-principal.js';
 import { askEntitlement, type AskSubject } from '../services/session/asks/ask-entitlement.js';
 import { withdrawAsksAfterIdleStop } from '../services/session/turn-stream/withdrawn-asks.js';
 import type { RoomBindingsPort, SessionOriginResolvers } from '../services/session/index.js';
@@ -66,6 +66,11 @@ import {
   setTurnControl,
   type TurnControl,
 } from '../services/core/runtime-doors/turn-control-capabilities.js';
+import {
+  setChatWindowControl,
+  type ChatWindowControl,
+} from '../services/core/runtime-doors/chat-window-capabilities.js';
+import { logStreamHealth } from './session-stream-health-handler.js';
 import { readerFor } from '../services/audit/audit-capabilities.js';
 import { auditTrail } from '../services/audit/audit-trail.js';
 import { readableSessionIds } from '../services/audit/session-visibility.js';
@@ -84,7 +89,6 @@ import { sessionMcpAppResourceHandler } from './session-mcp-app-resource-handler
 import { errorRefusalUnlessOwner } from './cloud-owner-bar.js';
 import {
   cancelContinueHandler,
-  continueOptionsHandler,
   continueSessionHandler,
   limitHistoryHandler,
   waitForResetHandler,
@@ -194,6 +198,60 @@ const sessionTurnControl: TurnControl = {
 };
 
 /**
+ * What the window doors on the capability mount do on this computer
+ * (`runtime-doors/chat-window-capabilities.ts`): the hand routes' bodies, moved.
+ *
+ * @param deps - The agent registry the day counts fan out over, and the room
+ *   bindings the prompt list names a room from.
+ */
+function chatWindowControl(
+  deps: Pick<SessionRouteDeps, 'meshCore' | 'roomSessionBindings'>
+): ChatWindowControl {
+  return {
+    mayReadChat: sessionTurnControl.mayReadChat,
+    // Machine-wide (DOR-1039): the Activity tab's week line sits above a feed of every
+    // agent, so it counts at that scope rather than one project's.
+    async dailyCounts(days) {
+      const agentPaths = deps.meshCore?.listWithPaths().map((a) => a.projectPath) ?? [];
+      const runtimes = runtimeRegistry.listRuntimes();
+      const { dailyCounts, warnings } = await countSessionsPerDay({ runtimes, agentPaths, days });
+      return { days, dailyCounts, warnings };
+    },
+    // Every prompt on this machine waiting on a person (spec `unified-conversation` §3.3),
+    // what a window reads on mount; the live stream carries the changes after. Reading that
+    // something needs a person is not deciding it, so a key sees every Ask and still cannot
+    // answer one; a caller that is no person at all gets an empty list, never a refusal, so
+    // the answer never tells a machine that Asks exist (DOR-1356).
+    async pendingInteractions(principal: CallerPrincipal) {
+      const bindings = deps.roomSessionBindings;
+      const rows = listPendingInteractionsAcrossSessions();
+      // Each row's project (spec `flow-multiproject` §6.2), resolved once per folder.
+      const projects = await projectsOfFolders(rows.map((row) => row.cwd));
+      const interactions = rows.flatMap((row) => {
+        const binding = bindings?.bindingForSession(row.sessionId);
+        // No `approvers`: nothing on a chat platform reaches this door. See `AskSubject`.
+        const subject: AskSubject = {
+          sessionId: row.sessionId,
+          ...(binding ? { roomId: binding.roomId } : {}),
+        };
+        if (askEntitlement(principal, subject) === 'none') return [];
+        return [
+          {
+            sessionId: row.sessionId,
+            cwd: row.cwd,
+            interaction: row.interaction,
+            ...(binding ? { roomId: binding.roomId, roomAuthorId: binding.authorId } : {}),
+            project: projects.get(row.cwd) ?? null,
+          },
+        ];
+      });
+      return { interactions };
+    },
+    reportStreamHealth: logStreamHealth,
+  };
+}
+
+/**
  * Build the session routes.
  *
  * @param deps - See {@link SessionRouteDeps}. A test that builds the server
@@ -220,85 +278,10 @@ export function createSessionRoutes(
   // (`session-lists.ts`). Before the `/:id` routes, which would answer `recent`.
   mountSessionListRoutes(router, deps);
 
-  // GET /api/sessions/daily-counts - Sessions started per day across ALL agents
-  // (DOR-1039). Same registration rule as `/recent` above: it MUST precede the
-  // `/:id` routes, which would otherwise answer `daily-counts` as an `:id`. Backs the
-  // Activity tab's week line, which sits above a machine-wide feed and so must
-  // count at that same machine-wide SCOPE rather than one project's sessions.
-  router.get('/daily-counts', async (c) => {
-    const parsed = SessionDailyCountsQuerySchema.safeParse(readQuery(c));
-    if (!parsed.success) {
-      return validationProblem(c, parsed.error);
-    }
-    const { days } = parsed.data;
-
-    const meshCore = deps.meshCore;
-    const agentPaths = meshCore ? meshCore.listWithPaths().map((a) => a.projectPath) : [];
-
-    const { dailyCounts, warnings } = await countSessionsPerDay({
-      runtimes: runtimeRegistry.listRuntimes(),
-      agentPaths,
-      days,
-    });
-    return c.json({ days, dailyCounts, warnings });
-  });
-
-  // GET /api/sessions/pending-interactions — every prompt anywhere on this
-  // machine that is waiting on a person (spec `unified-conversation` §3.3).
-  //
-  // MUST be registered before the `/:id` routes below, which would otherwise answer
-  // `pending-interactions` as an `:id` — the same trap `/recent` and
-  // `/daily-counts` document, and the reason this route is not `/:id/…`-shaped.
-  //
-  // The live stream carries transitions (`interaction_pending` /
-  // `interaction_resolved`), which is complete for a window that was open when
-  // each fired and empty for one that was not. This is what a window reads on
-  // mount so an Ask raised a minute ago shows up as fast as one raised now.
-  //
-  // AUTHORITY: the session gate, and then `askEntitlement` per row. Reading that
-  // something needs a person is still not deciding it, and the header pill must
-  // count for a cockpit that has not yet proven itself for a decision — a caller
-  // holding one of the person's API keys sees every Ask here and still cannot
-  // answer one. What changed (DOR-1356) is that a caller which is not a person AT
-  // ALL gets nothing: an agent presenting `X-DorkOS-Agent` could otherwise list
-  // every pending shell command in every project on the machine. Deciding runs
-  // `requirePersonToAnswer` below, which `asks/ask-entitlement.ts` is bound to by
-  // a conformance test.
-  //
-  // An unentitled caller gets `200` with an empty array, never `403`. That is the
-  // rooms domain's own rule — "not a member answers exactly as no such room" — so
-  // the response never tells a machine that Asks exist.
-  router.get('/pending-interactions', async (c) => {
-    const bindings = deps.roomSessionBindings;
-    const principal = readCallerPrincipal(honoRequestFacts(c));
-    const rows = listPendingInteractionsAcrossSessions();
-    // Each row's project (spec `flow-multiproject` §6.2), resolved once per
-    // distinct folder; cached by the registry, so a warm server runs no git.
-    const projects = await projectsOfFolders(rows.map((row) => row.cwd));
-    const interactions = rows.flatMap((row) => {
-      const binding = bindings?.bindingForSession(row.sessionId);
-      // No `approvers`: nothing on a chat platform reaches this route, so a
-      // `bridged` principal is unreachable here. See `AskSubject.approvers`.
-      const subject: AskSubject = {
-        sessionId: row.sessionId,
-        ...(binding ? { roomId: binding.roomId } : {}),
-      };
-      if (askEntitlement(principal, subject) === 'none') return [];
-      return [
-        {
-          sessionId: row.sessionId,
-          cwd: row.cwd,
-          interaction: row.interaction,
-          ...(binding ? { roomId: binding.roomId, roomAuthorId: binding.authorId } : {}),
-          project: projects.get(row.cwd) ?? null,
-        },
-      ];
-    });
-    // `warnings` is present in the schema and empty here. It exists because this
-    // is the natural home for a future runtime that cannot answer the question,
-    // and adding the field later would be a breaking response change.
-    return c.json({ interactions });
-  });
+  // GET /api/sessions/daily-counts, GET /api/sessions/pending-interactions and
+  // POST /api/sessions/:id/stream-health are capabilities the mount serves
+  // (`runtime-doors/chat-window-capabilities.ts`, DOR-4978); they act here.
+  setChatWindowControl(chatWindowControl(deps));
 
   // GET /api/sessions/:id/runtime-type and GET /api/sessions/:id/settings are
   // capabilities the mount serves (`services/session/reads/session-read-capabilities.ts`,
@@ -598,8 +581,8 @@ export function createSessionRoutes(
   router.route('/:id/canvas', createSessionCanvasRoutes(deps));
 
   // Out of usage: continue on another account or model, or wait for the reset
-  // (spec claude-account-fleet D9). Handlers in `session-continue.ts`.
-  router.get('/:id/continue-options', continueOptionsHandler);
+  // (spec claude-account-fleet D9). Handlers in `session-continue.ts`; reading where it could
+  // continue is `sessions.get_continue_options` on the capability mount (DOR-4978).
   router.post('/:id/continue', continueSessionHandler(deps));
   router.delete('/:id/continue', cancelContinueHandler);
   router.post('/:id/wait', waitForResetHandler);

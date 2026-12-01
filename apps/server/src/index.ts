@@ -10,6 +10,7 @@ import { previewListeners } from './services/workbench-serve/index.js';
 import { runtimeRegistry } from './services/core/runtime-registry.js';
 import { canExpose, checkBindAllowed } from './services/core/auth/exposure-guard.js';
 import { tunnelManager } from './services/core/tunnel-manager.js';
+import { closeSessionRelay } from './services/core/session-relay/index.js';
 import { lanAccess } from './services/core/lan-access/index.js';
 import { registerRemoteListener } from './middleware/remote-access-switch.js';
 import { exitOnPortConflict } from './services/core/lifecycle/port-conflict.js';
@@ -64,10 +65,10 @@ import { env } from './env.js';
 import { claimDataDirectory } from './startup/steps/data-directory.js';
 import { registerClaudeCodeFacts } from './startup/register-claude-code-facts.js';
 import { openConfigAndDatabase } from './startup/steps/config-and-database.js';
-import { raiseExistingChatsOnBoot } from './startup/steps/raise-existing-chats.js';
-import { recordKeptFromAutoMovesOnBoot } from './startup/steps/record-kept-from-auto-moves.js';
+import { raiseExistingChatsOnBoot } from './startup/steps/boot-upgrades/raise-existing-chats.js';
+import { recordKeptFromAutoMovesOnBoot } from './startup/steps/boot-upgrades/record-kept-from-auto-moves.js';
 import { recordCodexTrustedFoldersOnBoot } from './startup/steps/codex-trusted-folders.js';
-import { applyDmViewUpgradeOnBoot } from './startup/steps/apply-dm-view-upgrade.js';
+import { applyDmViewUpgradeOnBoot } from './startup/steps/boot-upgrades/apply-dm-view-upgrade.js';
 import { startSecretFileScanOnBoot } from './startup/steps/secret-file-scan.js';
 import { wireCoreStores } from './startup/steps/core-stores.js';
 import { wireSessionServices } from './startup/steps/session-services.js';
@@ -469,6 +470,8 @@ async function shutdownServices(reason: 'authority' | 'shutdown' = 'shutdown') {
   docNotificationCleanup?.();
   docNotificationCleanup = undefined;
   logger.info('[DorkOS] shutting down services');
+  // Before every drain: a kept-up agent-computer link must not dial its home mid-teardown.
+  closeSessionRelay();
   // Drain owned turns while their tool, account and room dependencies remain live.
   await refs.doeRuntime?.shutdown();
   refs.doeRuntime = null;

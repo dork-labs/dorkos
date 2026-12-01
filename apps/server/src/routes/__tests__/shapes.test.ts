@@ -25,6 +25,8 @@ import {
 import { eventFanOut } from '../../services/core/event-fan-out.js';
 import { composeCapabilityRegistryForDocs } from '../../services/core/self-description/dorkos-registry.js';
 import { APPLY_SHAPE_ACTION, createShapesRoutes } from '../shapes.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { shapeListDepsFrom, shapeListDomain } from '../../services/shapes/shape-list-capability.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 
 const fixtureTarget = swappableServer();
@@ -143,10 +145,13 @@ describe('shapes router', () => {
       getEnabledExtensions: () => ['linear-issues'],
     };
 
-    const app = honoGroupListener({
-      path: '/api/shapes',
-      routes: createShapesRoutes({ dorkHome, applyDeps, forkDeps }),
-    });
+    // The list is `shapes.list` on the capability mount (DOR-4978), beside the hand routes.
+    const app = honoGroupListener([
+      capabilityGroup(shapeListDomain, {
+        shapeListDeps: shapeListDepsFrom({ dorkHome, applyDeps }),
+      }),
+      { path: '/api/shapes', routes: createShapesRoutes({ dorkHome, applyDeps, forkDeps }) },
+    ]);
     return { app, dorkHome, setActiveShape, createSchedule };
   }
 

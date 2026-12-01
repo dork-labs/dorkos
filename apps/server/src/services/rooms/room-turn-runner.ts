@@ -308,6 +308,15 @@ export function createSessionRoomTurnRunner(
     // A stamp, not a limit (`outside-words.ts`): a stranger's or a mini app's
     // words (DOR-4023). A clean turn clears it only once it is accepted.
     if (request.externalAuthor || request.outsideWords) noteRoomTurnWords(sessionId, true);
+    // Stop landed before the hand-over (in an await above): nothing is handed over, so
+    // the stopped turn does no work at all. A trigger's run is taken back (DOR-5555).
+    if (turn.stopOwed) {
+      collecting.cancel();
+      forgetTurn();
+      releaseFiles();
+      if (request.handOver) port.withdraw(runId, 'halted');
+      return { sessionId, text: null, unanswered: 'busy' };
+    }
     let answer: HandOverNowAnswer;
     // The run exists from here: a stop is asked of it, and owed when nothing was there yet.
     turn.handed = true;
@@ -345,6 +354,12 @@ export function createSessionRoomTurnRunner(
         runOn(port, fresh, null)
       );
     }
+    // A turn that never started is taken back once the room has its line, so it
+    // never starts later, with the true reason: the ceiling gave it up (a report
+    // that never came), or its launch failed (its events ended with no turn).
+    void collecting.afterDeadline
+      .then(() => port.withdraw(runId, collecting.gaveUp() ? 'expired' : 'start_failed'))
+      .catch(() => undefined);
     const canonicalId = answer.receipt?.canonicalId ?? sessionId;
     if (!request.externalAuthor && !request.outsideWords) noteRoomTurnWords(sessionId, false);
     // The runtime renamed the chat, so a late halt may ask under either name.

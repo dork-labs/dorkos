@@ -17,7 +17,6 @@ import type {
 } from '@dorkos/shared/types';
 import { createTransportApiClient } from './api-client';
 import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
-import { fetchJSON } from './http-client';
 
 /** Create all Tasks scheduler methods bound to a base URL. */
 export function createTasksMethods(baseUrl: string) {
@@ -93,8 +92,8 @@ export function createTasksMethods(baseUrl: string) {
     },
 
     // Stays hand-written: `GET /api/tasks/templates` has no operationId (DOR-5473).
-    getTaskTemplates(): Promise<TaskTemplate[]> {
-      return fetchJSON<TaskTemplate[]>(baseUrl, '/tasks/templates');
+    async getTaskTemplates(): Promise<TaskTemplate[]> {
+      return (await api.call('tasks.list_templates', {})) as TaskTemplate[];
     },
   };
 }

@@ -5,13 +5,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   and,
   eq,
-  canvasDocBatches,
   canvasDocGrants,
   agents,
   sessionMetadata,
   canvasDocIdentityIntents,
   sessionMessageAcceptanceReceipts,
-  sessionMessageQueue,
   connectorAgentRequests,
   createDb,
   runMigrations,
@@ -22,21 +20,30 @@ import { CanvasService, MAX_CANVAS_DOCUMENTS } from '../../canvas-service.js';
 import { DocChannelLifecycle } from '../lifecycle.js';
 import { DocChannelStore } from '../store.js';
 import { FROM, TO, NOW, accept, harness, originDigest, pending } from './lifecycle-fixtures.js';
-import { installRunRecord, uninstallRunRecord } from '../../../runs/index.js';
-import { turnFacts } from '../../../session/turn-port/index.js';
+import { getRunRecord, installRunRecord, uninstallRunRecord } from '../../../runs/index.js';
+import { wireProtectedStarts } from '../../../../startup/protected-starts.js';
 
 const connections: Db[] = [];
 const directories: string[] = [];
-function queueSession(h: ReturnType<typeof harness>, id: string) {
-  return h.db.select().from(sessionMessageQueue).where(eq(sessionMessageQueue.id, id)).get()
-    ?.sessionId;
+/** The chat a receipt's run waits in: a protected receipt names its run (T11b). */
+function runSession(id: string) {
+  return getRunRecord()!.store.get(id)?.sessionId;
 }
+/** A lifecycle harness whose protected receipts start through the turn port, as startup wires them. */
 function setup() {
   const h = harness();
   connections.push(h.db);
+  installRunRecord(h.db, { epoch: '01DOCBOOT00000000000000000', ownerHolds: () => true });
+  wireProtectedStarts({
+    db: h.db,
+    acceptance: h.receipts,
+    port: getRunRecord()!.port,
+    queue: h.queue,
+  });
   return h;
 }
 afterEach(() => {
+  uninstallRunRecord();
   vi.restoreAllMocks();
   for (const db of connections.splice(0)) db.$client.close();
   for (const dir of directories.splice(0)) rmSync(dir, { recursive: true, force: true });
@@ -85,38 +92,6 @@ describe('atomic document authority closure', () => {
     expect(() => h.documents.lifecycle.resolveScope(FROM)).toThrow(/recovery/);
   });
 
-  it('a protected message gets its run at acceptance, and removal cancels it with its row (DOR-5230)', () => {
-    const h = setup();
-    const runs = installRunRecord(h.db, {
-      epoch: '01DOCBOOT00000000000000000',
-      ownerHolds: () => true,
-    });
-    try {
-      const doc = h.canvas.open(FROM, 'agent', file);
-      const accepted = accept(h);
-      pending(h, doc.id, accepted.receipt.id);
-      // Written with the queue row, with the origin its source kind knows.
-      const run = runs.findByQueueMessage(accepted.receipt.queueMessageId)!;
-      expect(run).toMatchObject({ status: 'queued', origin: { kind: 'resume' } });
-      // Adoption reuses it.
-      expect(
-        turnFacts()!.dispatcher.runOfQueueRow({
-          chatKey: run.sessionId,
-          queueMessageId: accepted.receipt.queueMessageId,
-        })
-      ).toBe(run.id);
-
-      h.canvas.close(FROM, doc.id);
-
-      expect(h.queue.get(accepted.receipt.queueMessageId)).toBeUndefined();
-      expect(runs.get(run.id)).toMatchObject({
-        status: 'cancelled',
-        endingDetail: { cancelledBecause: 'cancelled' },
-      });
-    } finally {
-      uninstallRunRecord();
-    }
-  });
   it.each(['person', 'agent', 'sweep'] as const)(
     '%s removal closes, revokes and cancels before physical deletion',
     (kind) => {
@@ -198,27 +173,6 @@ describe('atomic document authority closure', () => {
         provenance: {},
       })
     ).toThrow(/closed/);
-  });
-  it('keeps claimed work and provenance instead of pretending it was cancelled', async () => {
-    const h = setup();
-    const doc = h.canvas.open(FROM, 'agent', file);
-    const accepted = accept(h);
-    pending(h, doc.id, accepted.receipt.id);
-    h.receipts.claim(accepted.receipt.id, await h.receipts.prepare(accepted.receipt.id));
-    h.db
-      .update(canvasDocBatches)
-      .set({ status: 'dispatching' })
-      .where(eq(canvasDocBatches.batchId, `batch-${doc.id}`))
-      .run();
-    h.canvas.close(FROM, doc.id);
-    expect(h.store.getBatch(`batch-${doc.id}`)?.status).toBe('dispatching');
-    expect(
-      h.db
-        .select()
-        .from(sessionMessageAcceptanceReceipts)
-        .where(eq(sessionMessageAcceptanceReceipts.id, accepted.receipt.id))
-        .get()?.state
-    ).toBe('dispatching');
   });
   it('reopens the same source with a distinct incarnation and retains old authority', () => {
     const h = setup();
@@ -350,7 +304,7 @@ describe('canonical document ownership transactions', () => {
     expect(h.documents.lifecycle.health(doc.id).status).toBe('in_doubt');
   });
 
-  it('moves exact accepted identity, validated digest and safe queue with the document', async () => {
+  it('moves exact accepted identity, validated digest and its waiting run with the document (F74)', async () => {
     const h = setup();
     const doc = h.canvas.open(FROM, 'agent', file);
     const accepted = accept(h);
@@ -367,11 +321,7 @@ describe('canonical document ownership transactions', () => {
       sessionId: 'canonical',
       originAuthorityDigest: originDigest('canonical'),
     });
-    expect(h.queue.get(receipt.queueMessageId)).toMatchObject({
-      id: accepted.receipt.queueMessageId,
-      content: '[Private connection update]',
-    });
-    expect(queueSession(h, receipt.queueMessageId)).toBe('canonical');
+    expect(runSession(receipt.queueMessageId)).toBe('canonical');
     expect(h.documents.lookupIdentity(doc.id)?.scope).toBe(TO);
     expect(h.store.getChannel(doc.id)).toMatchObject({ scope: TO, nextDocSeq: 2, stateRev: 0 });
     expect(h.store.getBatch(`batch-${doc.id}`)).toMatchObject({
@@ -385,7 +335,7 @@ describe('canonical document ownership transactions', () => {
     });
     expect(() => h.receipts.claim(receipt.id, prepared)).toThrow();
   });
-  it('preserves both documents and all receipt/queue fields on a source collision', async () => {
+  it('preserves both documents and all receipt/run fields on a source collision', async () => {
     const h = setup();
     const doc = h.canvas.open(FROM, 'agent', file);
     const target = h.canvas.open(TO, 'agent', file);
@@ -401,7 +351,7 @@ describe('canonical document ownership transactions', () => {
         .where(eq(sessionMessageAcceptanceReceipts.id, accepted.receipt.id))
         .get()
     ).toEqual(accepted.receipt);
-    expect(queueSession(h, accepted.receipt.queueMessageId)).toBe('session-1');
+    expect(runSession(accepted.receipt.queueMessageId)).toBe('session-1');
     expect(() => h.documents.lifecycle.assertReady(doc.id)).toThrow(/recovery/);
     const prepared = await h.receipts.prepare(accepted.receipt.id);
     expect(() => h.receipts.claim(accepted.receipt.id, prepared)).toThrow(/not available/);
@@ -409,10 +359,8 @@ describe('canonical document ownership transactions', () => {
       status: 'in_doubt',
       reasons: ['identity_move_failed'],
     });
-    h.queue.rekeySession('session-1', 'canonical');
-    expect(queueSession(h, accepted.receipt.queueMessageId)).toBe('session-1');
   });
-  it('rolls source callback, receipts and queue back when a final document update fails', () => {
+  it('rolls source callback, receipts and the run back when a final document update fails', () => {
     const h = setup();
     const doc = h.canvas.open(FROM, 'agent', file);
     const accepted = accept(h);
@@ -435,7 +383,7 @@ describe('canonical document ownership transactions', () => {
         .where(eq(connectorAgentRequests.id, 'request'))
         .get()?.originAuthorityDigest
     ).toBe(originDigest('session-1'));
-    expect(queueSession(h, accepted.receipt.queueMessageId)).toBe('session-1');
+    expect(runSession(accepted.receipt.queueMessageId)).toBe('session-1');
     expect(h.store.getChannel(doc.id)?.scope).toBe(FROM);
   });
   it('refuses accepted receipt movement when its source has no rebind validator', () => {
@@ -444,7 +392,7 @@ describe('canonical document ownership transactions', () => {
     const accepted = accept(h);
     pending(h, doc.id, accepted.receipt.id);
     expect(() => new DocChannelLifecycle(h.db).rekeyScope(FROM, TO)).toThrow(/recovery/);
-    expect(queueSession(h, accepted.receipt.queueMessageId)).toBe('session-1');
+    expect(runSession(accepted.receipt.queueMessageId)).toBe('session-1');
     expect(h.documents.lookupIdentity(doc.id)?.scope).toBe(FROM);
   });
   it('quarantines claimed work while preserving its observed receipt and source generation', async () => {

@@ -54,6 +54,31 @@ export const WIFI_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityWifiMode> =
   ['push.remove_subscription', 'handler-rules'],
   ['errors.report', 'handler-rules'],
   ['workbench.check_port', 'handler-rules'],
+  // The account bucket (DOR-4978): behind the account-decision bar, each keeping no rule.
+  ['connectors.revoke_mini_app_access', 'handler-rules'],
+  ['connectors.set_chat_connection', 'handler-rules'],
+  // The chats train (t3, DOR-4978): a window's missed-turn report, whose handler keeps no rule.
+  ['sessions.report_stream_health', 'handler-rules'],
+  // The claim feed's quiet answers (DOR-4978): `handler-rules` rows whose handler keeps no rule.
+  ['relay.ignore_unclaimed_chat', 'handler-rules'],
+  ['relay.block_unclaimed_chat', 'handler-rules'],
+  ['relay.leave_unclaimed_chat', 'handler-rules'],
+  // The A1 train, bucket t7 (DOR-4978): signed `handler-rules` rows whose handlers keep no rule.
+  ['extensions.follow_folder', 'handler-rules'],
+  ['workspaces.read_ports', 'handler-rules'],
+  // The person's profile writes and read cursors (DOR-4978): `handler-rules` rows whose
+  // handlers keep no rule, each acting on the caller's room author.
+  ['profile.update', 'handler-rules'],
+  ['profile.remove_photo', 'handler-rules'],
+  ['profile.link_identity', 'handler-rules'],
+  ['profile.unlink_identity', 'handler-rules'],
+  ['read-cursors.advance', 'handler-rules'],
+  // Wi-Fi batch 2 (DOR-4978): each a `handler-rules` row whose handler keeps no rule.
+  ['marketplace.clear_cache', 'handler-rules'],
+  ['marketplace.prune_cache', 'handler-rules'],
+  ['marketplace.review_held_back', 'handler-rules'],
+  ['marketplace.check_files', 'handler-rules'],
+  ['config.set_default_agent', 'handler-rules'],
 ]);
 
 /**

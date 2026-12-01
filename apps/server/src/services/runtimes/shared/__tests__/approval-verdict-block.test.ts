@@ -134,6 +134,13 @@ describe('formatApprovalVerdict', () => {
     expect(body).not.toContain('Answered:');
   });
 
+  it('describes an explicitly retired approval without denying an earlier grant', () => {
+    const body = formatApprovalVerdict({ ...EXPIRED, retirement: 'action_renamed' });
+    expect(body).toContain('no longer usable');
+    expect(body).toContain('ask again without the old approval token');
+    expect(body).not.toContain('nobody answered');
+  });
+
   it('tells the agent its token is dead and not to route around it', () => {
     const body = formatApprovalVerdict(EXPIRED).toLowerCase();
     expect(body).toContain('dead');

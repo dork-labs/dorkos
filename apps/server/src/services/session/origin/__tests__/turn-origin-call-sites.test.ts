@@ -64,12 +64,12 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
   // A widget click, by a person or an agent caller (a wake, T7).
   'routes/session-ui-action-handler.ts': ['agent-launch', 'interactive'],
   // A limited session's work carried over to a new session on another account.
-  'services/session/fleet/carry-over.ts': ['account-handoff'],
+  'services/session/fleet/carry-over-launch.ts': ['account-handoff'],
   // A person chose another model for their limited session and continued it:
   // their own message, in their own session.
   'services/session/fleet/continue-on-model.ts': ['interactive'],
   // A limited session's account reset and core resumed the same session.
-  'services/session/fleet/resume-service.ts': ['account-resume'],
+  'services/session/fleet/resume-launch.ts': ['account-resume'],
   // An agent's beat found work and starts a turn in its beat chat (spec
   // `heartbeats` §7.2).
   'services/heartbeats/beat-launch.ts': ['heartbeat'],
