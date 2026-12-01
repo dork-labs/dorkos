@@ -13,8 +13,7 @@ import { toSession } from '@/layers/shared/lib';
 import { BirthCertificate } from './BirthCertificate';
 
 const LINE = 'text-muted-foreground mx-auto max-w-prose px-4 pt-3 pb-1 text-center text-xs';
-const LINK =
-  'text-foreground focus-visible:ring-ring rounded-sm font-medium underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none';
+const LINK = 'focus-ring text-foreground rounded-sm font-medium underline-offset-2 hover:underline';
 
 /**
  * The "Continued from" and "Continued on" lines for a chat, or nothing.
