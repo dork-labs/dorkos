@@ -34,7 +34,7 @@ import { isWithinWorkingHours, type ResolvedWorkingHours } from '@dorkos/shared/
 import { FAILURE_STORM_AT, type BeatClock } from './beat-scheduler.js';
 import { resolveBeatChat, type BeatChat } from './beat-chat.js';
 import type { BeatTurnLauncher } from './beat-launch.js';
-import type { AccountOutlook } from '../runs/index.js';
+import type { AccountPreview } from '../runs/index.js';
 import type { BeatAccounts } from './accounts/beat-accounts.js';
 import { MAIN_SIGN_IN_KEPT_LINE } from '@dorkos/shared/turn-account';
 import type { BeatPlan } from './beat-plan.js';
@@ -350,7 +350,7 @@ export async function runTurn(
   if (!today.isNew && deps.launcher.isBusy(today.sessionId)) return busy(deps, ctx);
   // An account out of usage would only burn the beat: move it to a fresh chat
   // on another account, or skip it when none can take it (`beat-accounts.ts`).
-  const outlook = (await deps.accounts?.outlook(agent, today.sessionId, { afterLimit })) ?? {
+  const outlook = (await deps.accounts?.preview(agent, today.sessionId, { afterLimit })) ?? {
     kind: 'stay' as const,
   };
   if (outlook.kind === 'none') return outOfAccounts(deps, ctx, outlook);
@@ -451,7 +451,7 @@ export async function runTurn(
 function outOfAccounts(
   deps: BeatCycleDeps,
   ctx: BeatContext,
-  outlook: Extract<AccountOutlook, { kind: 'none' }>
+  outlook: Extract<AccountPreview, { kind: 'none' }>
 ): BeatResult {
   const said = deps.accounts?.newEpisode(ctx.agent.id, outlook) !== false;
   const line = outlook.onlyMainHadRoom

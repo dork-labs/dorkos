@@ -2,7 +2,7 @@
  * Which account a beat turn runs on, so beats keep running when an account runs
  * out (they used to stall overnight there). The decision is the turn account
  * rule's (DOR-5190, `runs/turn-account.ts`), asked through the space face
- * before the beat starts (`SpaceTurnPort.accountOutlook`):
+ * before the beat starts (`SpaceTurnPort.previewAccount`):
  *
  * - **stay**: the beat chat's account has room (or nobody knows yet): run there.
  * - **move**: it is out, or the chat's last turn ran into a limit, and another
@@ -18,7 +18,7 @@
  *
  * @module services/heartbeats/accounts/beat-accounts
  */
-import type { AccountOutlook, SpaceTurnPort } from '../../runs/index.js';
+import type { AccountPreview, SpaceTurnPort } from '../../runs/index.js';
 import { usageLimitNow, storedUsageLimit } from '../../rooms/notices/usage-limit.js';
 
 /** The agent an account is decided for. */
@@ -39,11 +39,11 @@ export interface BeatAccounts {
    * @param opts.afterLimit - The chat's last turn just ran into a usage limit,
    *   so its account counts as out whatever the usage cache says.
    */
-  outlook(
+  preview(
     agent: BeatAccountAgent,
     sessionId: string,
     opts: { afterLimit: boolean }
-  ): Promise<AccountOutlook>;
+  ): Promise<AccountPreview>;
   /** Whether this chat's last turn ran into a usage limit that has not reset yet. */
   hitLimit(sessionId: string): boolean;
   /**
@@ -53,7 +53,7 @@ export interface BeatAccounts {
    * @param agentId - The agent.
    * @param outlook - The skip's outlook, `null` when the beat ran.
    */
-  newEpisode(agentId: string, outlook: Extract<AccountOutlook, { kind: 'none' }> | null): boolean;
+  newEpisode(agentId: string, outlook: Extract<AccountPreview, { kind: 'none' }> | null): boolean;
 }
 
 /**
@@ -70,11 +70,11 @@ export function createBeatAccounts(
 ): BeatAccounts {
   const episodes = new Map<string, string>();
   return {
-    async outlook(agent, sessionId, opts) {
+    async preview(agent, sessionId, opts) {
       const face = door();
       if (!face) return { kind: 'stay' };
       try {
-        return await face.accountOutlook({
+        return await face.previewAccount({
           sessionId,
           agentId: agent.id,
           runtime: agent.runtime,

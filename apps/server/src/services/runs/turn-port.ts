@@ -234,8 +234,13 @@ export interface WordSource {
   accountMoved?(id: string, run: TurnRun, move: AccountMove): void;
 }
 
-/** What admission would do about a run's account, asked before it starts (DOR-5190). */
-export type AccountOutlook =
+/**
+ * A preview of what admission would do about a run's account, read before the
+ * run starts (DOR-5190). Read-only and never a decision: a caller uses it only
+ * to choose whether and how to start, and handles every answer admission then
+ * gives, including one this did not predict.
+ */
+export type AccountPreview =
   | { kind: 'stay' }
   | { kind: 'move'; to: NamedAccount }
   | {
@@ -854,20 +859,22 @@ export class SpaceTurnPort {
   }
 
   /**
-   * What admission would do about the account of an agent's run that opens a
-   * chat (DOR-5190), asked before the caller starts it: stay on the account
-   * it was going to use, move to another, or neither (no account can take it).
-   * A caller that cannot wait (a beat) or move (the relay's delivery of a
-   * task) decides from this. Never throws; nothing known answers `stay`.
+   * A preview, read-only (DOR-5190): what admission would do about the account
+   * of an agent's run that opens a chat, asked before the caller starts it:
+   * stay on the account it was going to use, move to another, or neither. It
+   * never writes, moves or decides anything. A caller that cannot wait (a
+   * beat) or move (the relay's delivery of a task) uses it only to choose
+   * whether and how to start; admission's answer at the start is the one
+   * acted on. Never throws; nothing known answers `stay`.
    *
    * @param probe - The run's chat, runtime, folder, hinted account and agent;
    *   whether its task runs only on its own account; whether its chat's last
    *   turn ran into a limit; and `freshChat` when the caller would open a new
    *   chat rather than keep the one it names.
    */
-  async accountOutlook(
+  async previewAccount(
     probe: TurnAccountFactsQuestion & { pinned: boolean; afterLimit?: boolean; freshChat?: boolean }
-  ): Promise<AccountOutlook> {
+  ): Promise<AccountPreview> {
     const { pinned, afterLimit, freshChat, ...question } = probe;
     const face = this.deps.computer?.();
     const facts = face?.accountFacts ? await face.accountFacts(question) : NO_ACCOUNT_LEDGER;

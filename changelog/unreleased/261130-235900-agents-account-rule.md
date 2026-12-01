@@ -2,6 +2,7 @@
 covers:
   - 'feat(runs): beats, spin-offs and agent messages pick their account by the one rule, and keep off your main sign-in'
   - 'feat(settings): a switch in Settings → Runtimes lets agents use your main sign-in'
+  - 'refactor(runs): the account preview is read-only, and one filter decides who may be picked'
 ---
 
 ### Changed

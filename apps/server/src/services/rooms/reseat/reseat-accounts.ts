@@ -20,7 +20,7 @@ import {
   IMPLICIT_ACCOUNT_ID,
   type AccountUsage,
 } from '@dorkos/shared/account-usage';
-import type { AccountFact, AccountRoom } from '@dorkos/shared/turn-account';
+import { mayPickAccount, type AccountFact, type AccountRoom } from '@dorkos/shared/turn-account';
 import { mayAutoPick, type RankedAccount } from '../../core/usage/account-ranking.js';
 import { mayAutoPickClaudeRoot } from '../../runtimes/claude-code/accounts/account-login-metadata.js';
 
@@ -112,12 +112,19 @@ export function isMainAccount(row: Pick<RankedAccount, 'id' | 'isDefault'>): boo
 }
 
 /**
- * Whether an account can take a moved seat now: eligible and not nearly out.
+ * Whether an account can take a moved seat now: the turn account rule's own
+ * filter for who may be picked (`mayPickAccount`, DOR-5190): eligible, not
+ * nearly out, and not the main sign-in unless `mainForAgents` allows it.
  *
  * @param row - The ranked account.
+ * @param mainForAgents - Whether the main sign-in may be picked; `true` for a
+ *   person's own choice, the person's setting for an agent's or DorkOS's.
  */
-export function canTakeWork(row: RankedAccount): boolean {
-  return row.eligible && !nearlyOut(row.usage);
+export function canTakeWork(row: RankedAccount, mainForAgents = true): boolean {
+  // Sign-in is judged where the pick is made (a person may choose a signed-out
+  // account, nothing picks one on its own), so it is left out of the room here.
+  const { signedOut: _signedOut, ...signedIn } = row;
+  return mayPickAccount(accountFactOf(signedIn, 0), { mainForAgents });
 }
 
 /** When an out or nearly-out account is usable again, or `null` when unknown. */
@@ -145,6 +152,8 @@ function usableAgainAt(usage: AccountUsage): string | null {
  * @param seat.runtime - The seat's runtime; a move never crosses runtimes.
  * @param seat.currentAccountId - The account the seat runs on now, or `null` when unknown.
  * @param opts.keptOut - `true` only when a person named the one account in `ranking`.
+ * @param opts.mainForAgents - Whether the main sign-in may be picked: `true` (the default) for a
+ *   person's own move, the person's `runtimes.agentsUseMainSignIn` for an agent's or DorkOS's.
  * @returns The account to move to; or, when none qualifies, the earliest time
  *   any account the move could use (the seat's own included) is usable again,
  *   `null` when no reset time is known.
@@ -152,13 +161,17 @@ function usableAgainAt(usage: AccountUsage): string | null {
 export function pickReseatAccount(
   ranking: readonly RankedAccount[],
   seat: { runtime: string; currentAccountId: string | null },
-  opts: { keptOut?: boolean; signinHealthy?: (root: string) => boolean } = {}
+  opts: {
+    keptOut?: boolean;
+    signinHealthy?: (root: string) => boolean;
+    mainForAgents?: boolean;
+  } = {}
 ): ReseatPick {
   const candidates = reseatCandidates(ranking, seat.runtime, opts);
   const account = candidates.find(
     (row) =>
       row.id !== seat.currentAccountId &&
-      canTakeWork(row) &&
+      canTakeWork(row, opts.mainForAgents ?? true) &&
       (opts.keptOut === true || mayAutoPick(row))
   );
   if (account) return { kind: 'move', account };

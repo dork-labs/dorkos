@@ -468,7 +468,7 @@ describe('a beat whose account is out of usage', () => {
     const r = runner({
       launcher: l,
       accounts: {
-        outlook: async (_agent, sessionId, opts) => {
+        preview: async (_agent, sessionId, opts) => {
           asked.push({ sessionId, afterLimit: opts.afterLimit });
           return { kind: 'move', to: { id: 'claude5', label: 'Claude5' } };
         },
@@ -495,7 +495,7 @@ describe('a beat whose account is out of usage', () => {
   ])('skips with no account to go to, saying why once per episode', async (none, line) => {
     const r = runner({
       accounts: createBeatAccounts(
-        () => ({ accountOutlook: async () => ({ kind: 'none', ...none }) }) as never,
+        () => ({ previewAccount: async () => ({ kind: 'none', ...none }) }) as never,
         async () => '/demo/agents/juno'
       ),
     });

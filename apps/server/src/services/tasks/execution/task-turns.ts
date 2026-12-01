@@ -166,7 +166,7 @@ export function portTaskTurns(
   if (port()) door();
   return {
     keepsAccount: async (probe) => {
-      const outlook = await port()?.accountOutlook(probe);
+      const outlook = await port()?.previewAccount(probe);
       return outlook === undefined || outlook.kind === 'stay';
     },
     owesEnding: (taskRunId) =>

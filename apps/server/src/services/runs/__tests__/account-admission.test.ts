@@ -246,7 +246,7 @@ describe('a preview is never the decision', () => {
       cwd: '/demo',
       pinned: false,
     };
-    expect(await turnPort()!.keepsAccount(probe)).toBe(true);
+    expect(await turnPort()!.previewAccount(probe)).toEqual({ kind: 'stay' });
 
     // The account ran out between the preview and the start.
     facts = {
@@ -260,6 +260,35 @@ describe('a preview is never the decision', () => {
 
     expect(handed).toEqual([]);
     expect(turnRunOf(run)).toMatchObject({ status: 'queued', waitReason: 'account_out' });
+  });
+
+  it('a run the preview said would move still runs where it is when admission finds room there', async () => {
+    facts = {
+      ledger: true,
+      chatOpen: false,
+      current: account('meadow', { room: 'out', usableAgainAt: RESET }),
+      others: [account('orchard')],
+    };
+    const probe = {
+      sessionId: 'chat-preview',
+      runtime: 'claude-code',
+      cwd: '/demo',
+      pinned: false,
+    };
+    expect(await turnPort()!.previewAccount(probe)).toMatchObject({ kind: 'move' });
+
+    // The account reset between the preview and the start.
+    facts = {
+      ledger: true,
+      chatOpen: false,
+      current: account('meadow'),
+      others: [account('orchard')],
+    };
+    const run = fire();
+    await pass();
+
+    expect(handed.map((request) => request.accountRef)).toEqual(['meadow']);
+    expect(tasks.getRun(run.id)!.accountMove).toBeUndefined();
   });
 });
 
@@ -348,8 +377,8 @@ describe('the account outlook a caller asks before it starts', () => {
       others: [account('orchard')],
     };
     const port = turnPort()!;
-    expect(await port.accountOutlook({ ...probe, pinned: false })).toEqual({ kind: 'stay' });
-    expect(await port.accountOutlook({ ...probe, pinned: false, freshChat: true })).toEqual({
+    expect(await port.previewAccount({ ...probe, pinned: false })).toEqual({ kind: 'stay' });
+    expect(await port.previewAccount({ ...probe, pinned: false, freshChat: true })).toEqual({
       kind: 'move',
       to: { id: 'orchard', label: 'orchard' },
     });
@@ -362,7 +391,7 @@ describe('the account outlook a caller asks before it starts', () => {
       current: account('meadow', { room: 'out', usableAgainAt: RESET }),
       others: [account('home', { main: true })],
     };
-    expect(await turnPort()!.accountOutlook({ ...probe, pinned: false })).toEqual({
+    expect(await turnPort()!.previewAccount({ ...probe, pinned: false })).toEqual({
       kind: 'none',
       until: RESET,
       onlyMainHadRoom: true,

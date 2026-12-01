@@ -231,7 +231,7 @@ const ACCOUNT_RULE_ORIGINS: ReadonlySet<TurnOrigin['kind']> = new Set([
 
 /**
  * The kinds that wait for an account with room. A beat never waits: its loop
- * asked first (`SpaceTurnPort.accountOutlook`) and skips a beat no account can
+ * asked first (`SpaceTurnPort.previewAccount`) and skips a beat no account can
  * take, so one that meets no room here goes where its loop pointed it.
  */
 const ACCOUNT_WAIT_ORIGINS: ReadonlySet<TurnOrigin['kind']> = new Set([

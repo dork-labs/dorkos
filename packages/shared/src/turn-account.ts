@@ -195,6 +195,20 @@ function hasRoom(account: AccountFact): boolean {
   return account.room === 'ok' || account.room === 'unknown';
 }
 
+/**
+ * Whether an automatic choice may put agent work on this account: it has room
+ * (or nobody has measured it), and it is not the main sign-in unless the
+ * person allowed agents there. The one filter the rule picks by; a person's
+ * or an agent's own move to an account they name reads it too, so "who may be
+ * picked" is decided in one place.
+ *
+ * @param account - The account.
+ * @param opts.mainForAgents - Whether the main sign-in may take agent work.
+ */
+export function mayPickAccount(account: AccountFact, opts: { mainForAgents: boolean }): boolean {
+  return hasRoom(account) && (opts.mainForAgents || !account.main);
+}
+
 /** The account with the fewest live runs, ties going to the earlier (better ranked). */
 function leastBusy(accounts: readonly AccountFact[]): AccountFact | undefined {
   let best: AccountFact | undefined;
@@ -245,7 +259,9 @@ export function decideTurnAccount(
 
   const usable = facts.others.filter((account) => account.id !== current.id);
   const allowed = usable.filter((account) => question.mainForAgents || !account.main);
-  const to = question.protectedStart ? undefined : leastBusy(allowed.filter(hasRoom));
+  const to = question.protectedStart
+    ? undefined
+    : leastBusy(usable.filter((a) => mayPickAccount(a, question)));
   if (to === undefined && why === 'nearly-out') return { kind: 'stay' };
   if (to !== undefined) {
     return {

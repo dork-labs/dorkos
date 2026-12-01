@@ -92,7 +92,7 @@ export {
   type RunWatchFilter,
   type SpaceRefusalReason,
   type AccountMove,
-  type AccountOutlook,
+  type AccountPreview,
   type BuiltTurn,
   type WordSource,
 } from './turn-port.js';

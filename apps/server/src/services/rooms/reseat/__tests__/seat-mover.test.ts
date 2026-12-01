@@ -422,12 +422,17 @@ describe('an agent moving its own seat (byHand, byAgent)', () => {
   const AGENT = { by: 'Ana', hideAccounts: false, byAgent: true as const };
 
   /** A mover whose seat runs on `claude4` at `used`% of its 5-hour window. */
-  function at(used: number | null, ranking: RankedAccount[] = [row('claude4'), row('claude3')]) {
+  function at(
+    used: number | null,
+    ranking: RankedAccount[] = [row('claude4'), row('claude3')],
+    extra: Partial<SeatMoverDeps> = {}
+  ) {
     const own = row('claude4', { fiveHour: used ?? 0 });
     if (used === null) (own.usage.windows[0] as { usedPct: number | null }).usedPct = null;
     return mover({
       ranking: async () => ranking,
       accountOf: async () => ({ id: 'claude4', label: 'claude4', usage: own.usage }),
+      ...extra,
     });
   }
 
@@ -488,6 +493,17 @@ describe('an agent moving its own seat (byHand, byAgent)', () => {
     expect(withOther.m.pendingLaunch('room-1', 'ana', 'new-seat')).toMatchObject({
       accountHint: 'claude3',
     });
+  });
+
+  // DOR-5190: the same filter the account rule picks by; the person's switch lets agents onto main.
+  it('moves onto the main account only when the person allows agents there; a person may name it', async () => {
+    const main = { ...row('claude', { fiveHour: 0 }), isDefault: true as const };
+    const ranking = [row('claude4'), main];
+    const moved = { reason: { kind: 'by-hand', to: 'claude' } };
+    const allowed = at(90, ranking, { mainForAgents: () => true });
+    expect(await allowed.m.byHand(SEAT, AGENT)).toMatchObject(moved);
+    const person = { by: 'Dorian', hideAccounts: false, accountId: 'claude' };
+    expect(await at(90, ranking).m.byHand(SEAT, person)).toMatchObject(moved);
   });
 
   // Red when: an agent naming a kept-out account is let through. A person still may.
