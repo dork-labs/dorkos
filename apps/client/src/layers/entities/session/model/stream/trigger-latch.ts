@@ -49,18 +49,21 @@ export function settleSendAgainstHistory(session: TriggerLatchState): void {
 }
 
 /**
- * Whether a send moving onto `target` (a rename) has already been answered
- * there: the target took a snapshot whose history ends with the send and whose
- * chat is settled. Then neither the bubble nor the latch should move across,
- * since nothing on the target's stream would ever clear them.
+ * A rename (draft id to canonical id) whose send the target has already
+ * answered: the target took a snapshot whose history ends with the send and
+ * whose chat is settled. Then the bubble and the latch end on `source` instead
+ * of moving across, since nothing on the target's stream would ever clear them.
  *
  * @param target - The canonical id's projection.
- * @param content - The moving optimistic message's text.
+ * @param source - The retired id's projection; cleared when this returns true.
+ * @returns Whether the send was answered and dropped.
  */
-export function answeredOnTarget(target: TriggerLatchState, content: string): boolean {
-  return (
-    target.streamReadyCursor !== null &&
-    target.status?.lifecycle !== 'streaming' &&
-    historyHolds(target.messages, content)
-  );
+export function dropSendAnsweredOn(target: TriggerLatchState, source: TriggerLatchState): boolean {
+  const moving = source.optimisticUserMessage;
+  if (!moving || target.streamReadyCursor === null) return false;
+  if (target.status?.lifecycle === 'streaming') return false;
+  if (!historyHolds(target.messages, moving.content)) return false;
+  source.optimisticUserMessage = null;
+  source.triggerPending = false;
+  return true;
 }

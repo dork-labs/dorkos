@@ -58,7 +58,7 @@ import {
 } from './live-turn-retention';
 import { TURN_EVENT_TYPES } from './turn-event-types';
 import { applyRunningSubagent, rebaseRunningSubagents } from './running-subagents';
-import { answeredOnTarget, settleSendAgainstHistory } from './trigger-latch';
+import { dropSendAnsweredOn, settleSendAgainstHistory } from './trigger-latch';
 
 /** Maximum number of sessions retained before LRU eviction (mirrors the chat store). */
 const MAX_RETAINED_SESSIONS = 20;
@@ -915,14 +915,8 @@ export const useSessionStreamStore: SessionStreamStore = create<
             const hasContinuity = source.optimisticUserMessage !== null || source.triggerPending;
             if (!hasContinuity) return;
             const target = touchAndGet(state, toSessionId);
-            // The target already took a snapshot of the answered send (a fast
-            // first turn): moving either across would leave them for good.
-            const moving = source.optimisticUserMessage;
-            if (moving && answeredOnTarget(target, moving.content)) {
-              source.optimisticUserMessage = null;
-              source.triggerPending = false;
-              return;
-            }
+            // A send the target's snapshot already shows answered moves nowhere.
+            if (dropSendAnsweredOn(target, source)) return;
             // The optimistic message moves only when the target has none — a
             // target-side optimistic (e.g. a send already re-keyed by the 202
             // path) is newer and wins.
