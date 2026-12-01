@@ -525,14 +525,6 @@
       "types": "./src/turn-port.ts",
       "default": "./dist/turn-port.js"
     },
-    "./tools-port": {
-      "types": "./src/tools-port.ts",
-      "default": "./dist/tools-port.js"
-    },
-    "./computer-records": {
-      "types": "./src/computer-records.ts",
-      "default": "./dist/computer-records.js"
-    },
     "./turn-chat-box": {
       "types": "./src/turn-chat-box.ts",
       "default": "./dist/turn-chat-box.js"
