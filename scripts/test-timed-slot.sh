@@ -195,7 +195,10 @@ wired() {
   check "$wf: the cron is off minute 0" yes "$([ "$min" != 0 ] && echo yes || echo no)"
   check "$wf: the due job asks about the same slot" yes "$(has "$text" "bash scripts/timed-slot.sh due $wf $slot")"
   check "$wf: the backstop is CLI Smoke Test on main" yes "$(grep -A3 '^  workflow_run:' <<<"$text" | tr -d ' \n' | grep -F 'workflows:[CLISmokeTest]types:[completed]branches:[main]' >/dev/null && echo yes || echo no)"
-  check "$wf: one concurrency group for the whole run" yes "$(grep -A1 '^concurrency:' <<<"$text" | grep -E '^  group: [a-z-]+$' >/dev/null && echo yes || echo no)"
+  # daily-release.yml gives a rehearsal run its own group (DOR-5574), so a
+  # rehearsal never waits behind, or cancels, the day's run; every real run
+  # still shares the one group.
+  check "$wf: one concurrency group for the whole run" yes "$(grep -A1 '^concurrency:' <<<"$text" | grep -E "^  group: [a-z-]+(\\\$\\{\\{ inputs\.rehearse && '-rehearsal' \\|\\| '' \\}\\})?$" >/dev/null && echo yes || echo no)"
   # shellcheck disable=SC2016 # a literal workflow expression
   check "$wf: the marker is the name due printed" yes "$(has "$text" 'name: ${{ needs.due.outputs.marker }}')"
 }

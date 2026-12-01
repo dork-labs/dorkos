@@ -318,9 +318,9 @@ check 'no expression inside any run in the workflow' 0 "$(exprs <"$wf")"
 # The plan job's shell, run as it is written: steps by name, de-indented.
 step_run() { awk -v n="      - name: $1" '$0 == n {s = 1; next} s && /^      - / {exit}
   s && /^        run: \|/ {on = 1; next} on && $0 != "" && !/^          / {exit} on {sub(/^          /, ""); print}' "$wf"; }
-mkdir -p "$tmp/plan/tools/scripts/release" "$tmp/bin"
+mkdir -p "$tmp/planjob/tools/scripts/release" "$tmp/bin"
 printf '#!/usr/bin/env bash\necho "$1" >>"%s/called"\n[ "$1" = decide ] && echo "NONE nothing"\n[ "$1" = summary ] && echo S\nexit 0\n' "$tmp" \
-  >"$tmp/plan/tools/scripts/daily-release.sh"
+  >"$tmp/planjob/tools/scripts/daily-release.sh"
 printf '#!/usr/bin/env bash\necho "usage: release-commit.ts" >&2\nexit 2\n' >"$tmp/bin/node"
 chmod +x "$tmp/bin/node"
 step_run 'Read the state and decide the next step' >"$tmp/decide.sh"
@@ -328,7 +328,7 @@ step_run 'Write the step summary' >"$tmp/summary.sh"
 check 'the plan steps were found' yes "$([ -s "$tmp/decide.sh" ] && [ -s "$tmp/summary.sh" ] && echo yes || echo no)"
 decide() { # <REHEARSE> <ACTION> <BAD_VERSION>
   rm -f "$tmp/called"
-  (cd "$tmp/plan" && REHEARSE=$1 ACTION=$2 BAD_VERSION=$3 RUNNER_TEMP=$tmp GITHUB_OUTPUT=$tmp/o bash "$tmp/decide.sh" >"$tmp/d.out" 2>&1)
+  (cd "$tmp/planjob" && REHEARSE=$1 ACTION=$2 BAD_VERSION=$3 RUNNER_TEMP=$tmp GITHUB_OUTPUT=$tmp/o bash "$tmp/decide.sh" >"$tmp/d.out" 2>&1)
   echo "$? $(cat "$tmp/called" 2>/dev/null | head -1)"
 }
 check 'decide: a rehearsal with action=cut reads the facts' '0 facts' "$(decide true cut '')"
@@ -340,7 +340,7 @@ check 'decide: the refusal names the action and never echoes bad_version' 'yes n
 check 'decide: no rehearsal (a cron run): unchanged' '0 facts' "$(decide '' advance '')"
 live() { # <REHEARSE> <LIVE_VAR>: the live output of the summary step
   : >"$tmp/o"
-  (cd "$tmp/plan" && PATH="$tmp/bin:$PATH" REHEARSE=$1 LIVE_VAR=$2 DECISION='NONE nothing' PICK='' P='' PLAN_EXIT='' \
+  (cd "$tmp/planjob" && PATH="$tmp/bin:$PATH" REHEARSE=$1 LIVE_VAR=$2 DECISION='NONE nothing' PICK='' P='' PLAN_EXIT='' \
     VERSION='' PREVIOUS=0.141.0 ROLLBACK='' RUNNER_TEMP=$tmp GITHUB_OUTPUT=$tmp/o GITHUB_STEP_SUMMARY=$tmp/s \
     bash "$tmp/summary.sh" >/dev/null 2>&1)
   echo "$? $(sed -n 's/^live=//p' "$tmp/o")"
