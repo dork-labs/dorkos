@@ -6,7 +6,7 @@
  * merge group, so it must be fast (it reads a few dozen small files and shells
  * out to nothing) and every failure must say exactly what to change.
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { trackAllowlist } from './allowlist.ts';
 import { claudeHookGates, lefthookGates, workflowGates, type DiscoveredGate } from './discover.ts';
@@ -16,6 +16,7 @@ import { CONFIG_PATH, loadHandFiles, type HandFiles } from './load.ts';
 import { checkRequiredContexts, checkTimeouts } from './required.ts';
 import { checkWorkflowIntent } from './required-workflows.ts';
 import { checkEnvironmentJobs } from './environment-jobs.ts';
+import { KNOWN_WORKFLOWS } from './known-list.ts';
 import { checkTagGate } from './tag-gate.ts';
 import { loadWorkflows, type WorkflowModel } from './workflows.ts';
 
@@ -333,6 +334,31 @@ function checkDocBlocks(root: string, files: HandFiles, fix: boolean, fixed: str
 }
 
 /**
+ * Main's known-failures list reaches only `test` and `browser-test` (DOR-5579,
+ * Security's M4). A workflow that names `known-failures` or `--known` anywhere
+ * else is a finding, so wiring the list into another gate (security-gate,
+ * security-verdict, pr-gates, scripts-test, fixtures, harness) cannot happen
+ * quietly.
+ *
+ * @param root - Repo root.
+ * @param dir - The workflows directory, repo-relative.
+ */
+export function checkKnownFailuresHomes(root: string, dir: string): Finding[] {
+  const abs = path.join(root, dir);
+  if (!existsSync(abs)) return [];
+  return readdirSync(abs)
+    .sort()
+    .filter((f) => /\.ya?ml$/.test(f) && !(f in KNOWN_WORKFLOWS))
+    .filter((f) => /known-failures|--known\b/.test(readFileSync(path.join(abs, f), 'utf8')))
+    .map((f) => ({
+      code: 'known/elsewhere',
+      file: `${dir}/${f}`,
+      message: `${f} names main's known-failures list, which only ${Object.keys(KNOWN_WORKFLOWS).join(' and ')} may use (Security's M4).`,
+      fix: `Remove known-failures and --known from ${f}.`,
+    }));
+}
+
+/**
  * Run every census check.
  *
  * @param opts - Root, clock and fix mode.
@@ -372,6 +398,7 @@ export function runCensus(opts: CensusOptions): CensusResult {
   findings.push(...checkCanary(files, workflows));
   findings.push(...checkTagGate(files, workflows));
   findings.push(...checkEnvironmentJobs(files, workflows));
+  findings.push(...checkKnownFailuresHomes(opts.root, config.workflows_dir));
   findings.push(...checkDocBlocks(opts.root, files, opts.fix === true, fixed));
   return { findings, fixed };
 }

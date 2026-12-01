@@ -1,0 +1,13 @@
+# Tests main's known-failures list never excuses (DOR-5579, Security's M2).
+#
+# One repo-relative file per line, or a directory ending in `/`. Lines starting
+# with `#` are comments. `known-failures` reads main's copy of this file; a line
+# that is not repo-relative, or a file it cannot read, gives an empty list.
+#
+# On top of these, it never lists a test on the Security path list
+# (security-gate.yml), a census or parity suite, or anything under
+# packages/ci-steward/, scripts/ or .github/.
+apps/e2e/tests/settings/auth-login.spec.ts
+apps/e2e/tests/permissions/
+apps/e2e/tests/extensions/approval-inbox.spec.ts
+apps/e2e/tests/connections/mcp-oauth-signin.spec.ts
