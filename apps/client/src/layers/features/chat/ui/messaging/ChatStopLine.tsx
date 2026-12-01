@@ -18,6 +18,8 @@ import { toSession } from '@/layers/shared/lib';
  */
 export function ChatStopLine({ notice }: { notice: ChatStopNotice }) {
   const navigate = useNavigate();
+  // One icon for both lines, so they cannot drift apart.
+  const icon = <CircleStop aria-hidden className="size-3.5 shrink-0" />;
   // A person's "Stop all background work" (DOR-3844): never "stopped" when some may still run.
   if (notice.background || !notice.by) {
     return (
@@ -25,7 +27,7 @@ export function ChatStopLine({ notice }: { notice: ChatStopNotice }) {
         data-testid="chat-stop-line"
         className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-xs"
       >
-        <CircleStop aria-hidden className="size-3.5 shrink-0" />
+        {icon}
         <span>
           {notice.background === 'ended'
             ? 'Background work stopped'
@@ -40,7 +42,7 @@ export function ChatStopLine({ notice }: { notice: ChatStopNotice }) {
       data-testid="chat-stop-line"
       className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-xs"
     >
-      <CircleStop aria-hidden className="size-3.5 shrink-0" />
+      {icon}
       <span>
         Stopped by <span className="text-foreground/80 font-medium">{by.agentName}</span>
         {' · '}
