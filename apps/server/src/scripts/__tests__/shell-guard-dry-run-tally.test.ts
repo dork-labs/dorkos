@@ -143,7 +143,25 @@ describe('the counts that explain a reason', () => {
   it('counts a list write by entry and work, and as newly refused when nothing refuses it today', () => {
     const day = tallied(line(`sqlite3 ${roots.dorkHome}/dork.db 'select 1'`))['2026-11-30']!;
     expect(day.listNewlyRefused).toBe(day.listWrites);
-    for (const work of Object.values(day.listByEntryWork)) expect(work).toEqual({ sqlite: 1 });
+    for (const work of Object.values(day.listByEntryWork))
+      expect(work).toEqual({ 'sqlite-read': 1 });
+    for (const place of Object.values(day.listByEntryPlace)) {
+      expect(place).toEqual({ 'inside-data-folder': 1 });
+    }
+  });
+
+  it('tells a database read from a write, and the data folder from a copy elsewhere', () => {
+    const elsewhere = path.join(root, 'other-home', '.dork');
+    const day = tallied(
+      line(`sqlite3 ${roots.dorkHome}/dork.db "delete from sessions"`),
+      line(`sqlite3 -readonly ${roots.dorkHome}/dork.db`),
+      line(`python3 -c "import sqlite3; sqlite3.connect('${roots.dorkHome}/dork.db')"`),
+      line(`sqlite3 ${elsewhere}/dork.db 'select 1'`)
+    )['2026-11-30']!;
+    expect(day.listByWork).toMatchObject({ 'sqlite-write': 1, 'sqlite-read': 1 });
+    // `sqlite3.connect` isn't a write call the guard reads in a script, so only the two `sqlite3`
+    // calls count; the copy outside the data folder matches no entry at all.
+    expect(day.listByEntryPlace['data:dork*.db*']).toEqual({ 'inside-data-folder': 2 });
   });
 
   it('counts a check that throws by its error code, never its message', () => {
