@@ -5,4 +5,4 @@ covers:
 
 ### Fixed
 
-- Telegram and Slack rooms: delivery requires the chat's binding to point at the room.
+- A room sends to a Telegram or Slack chat only while that chat is connected to it.

@@ -4,7 +4,8 @@
  * nothing to a chat whose binding is off or bridged to another room, and the
  * server wires every bridged sender through that one resolver.
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createRoomHarness, scriptedRunner } from '../../../rooms/__tests__/room-test-harness.js';
@@ -119,5 +120,22 @@ describe('delivery requires the chat binding to point at the room', () => {
     expect(wrapped).toBe(1);
     expect(bare).toBe(2);
     expect(code).not.toMatch(/resolveSubject:\s*deps\.resolveBridgeSubject/);
+  });
+
+  it('no server file but that one builds a bridged sender, so a new one cannot take the bare resolver', () => {
+    const src = fileURLToPath(new URL('../../../../', import.meta.url));
+    const senders = /new (ChatBridgeDelivery|ChatBridgePresence|BridgedAskDelivery)\(/;
+    const builders = (readdirSync(src, { recursive: true }) as string[])
+      .filter((f) => f.endsWith('.ts') && !f.includes('__tests__'))
+      .filter((f) => {
+        const text = readFileSync(join(src, f), 'utf8');
+        // Lexing every file is slow; a file whose raw text never names a sender cannot build one.
+        if (!senders.test(text)) return false;
+        const { code, parseErrors } = lexWithoutComments(text, f);
+        expect(parseErrors, `${f} did not parse`).toBe(0);
+        return senders.test(code);
+      })
+      .map((f) => relative(src, join(src, f)));
+    expect(builders).toEqual(['services/relay/binding-subsystem.ts']);
   });
 });
