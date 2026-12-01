@@ -74,11 +74,11 @@ static DWORD canonical_local_directory(HANDLE directory, LPCWSTR path) {
   return error;
 }
 
-static DWORD verified_acl(HANDLE directory, PSID user) {
+static DWORD verified_acl(HANDLE file, PSID user, BOOL directory) {
   PSECURITY_DESCRIPTOR descriptor = NULL;
   PSID owner = NULL;
   PACL acl = NULL;
-  DWORD error = GetSecurityInfo(directory, SE_FILE_OBJECT,
+  DWORD error = GetSecurityInfo(file, SE_FILE_OBJECT,
                                OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
                                &owner, NULL, &acl, NULL, &descriptor);
   if (error != ERROR_SUCCESS) return error;
@@ -86,13 +86,14 @@ static DWORD verified_acl(HANDLE directory, PSID user) {
   SECURITY_DESCRIPTOR_CONTROL control;
   DWORD revision;
   ACCESS_ALLOWED_ACE *ace;
+  const BYTE inheritance = directory ? (OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE) : INHERITED_ACE;
   error = ERROR_ACCESS_DENIED;
   if (owner && IsValidSid(owner) && EqualSid(owner, user) && acl && IsValidAcl(acl) &&
       acl->AceCount == 1 &&
       GetSecurityDescriptorControl(descriptor, &control, &revision) &&
-      (control & SE_DACL_PROTECTED) &&
+      !!(control & SE_DACL_PROTECTED) == directory &&
       GetAce(acl, 0, (void **)&ace) && ace->Header.AceType == ACCESS_ALLOWED_ACE_TYPE &&
-      ace->Header.AceFlags == (OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE) &&
+      ace->Header.AceFlags == inheritance &&
       ace->Mask == FILE_ALL_ACCESS && IsValidSid(&ace->SidStart) && EqualSid(&ace->SidStart, user))
     error = ERROR_SUCCESS;
   LocalFree(descriptor);
@@ -108,14 +109,14 @@ static DWORD checked_open(LPCWSTR path, BOOL creating, PSID user, HANDLE *result
   if (!valid_leaf(path)) return ERROR_BAD_PATHNAME;
   DWORD error = local_drive_path(path);
   if (error != ERROR_SUCCESS) return error;
-  DWORD access = FILE_READ_ATTRIBUTES | READ_CONTROL;
+  DWORD access = FILE_READ_ATTRIBUTES | FILE_TRAVERSE | READ_CONTROL;
   DWORD sharing = FILE_SHARE_READ | FILE_SHARE_WRITE;
   if (creating) access |= DELETE;
   else sharing |= FILE_SHARE_DELETE; /* Permit the owner's existing DELETE handle. */
   HANDLE directory = open_directory(path, access, sharing);
   if (directory == INVALID_HANDLE_VALUE) return GetLastError();
   error = canonical_local_directory(directory, path);
-  if (error == ERROR_SUCCESS) error = verified_acl(directory, user);
+  if (error == ERROR_SUCCESS) error = verified_acl(directory, user, TRUE);
   if (error == ERROR_SUCCESS) *result = directory;
   else CloseHandle(directory);
   return error;
@@ -196,4 +197,22 @@ DWORD dorkos_remove_empty_inbox(HANDLE directory) {
   FILE_DISPOSITION_INFO disposition = {TRUE};
   return SetFileInformationByHandle(directory, FileDispositionInfo, &disposition, sizeof(disposition))
              ? ERROR_SUCCESS : GetLastError();
+}
+
+DWORD dorkos_set_inbox_record_owner(HANDLE record) {
+  TOKEN_USER *user = NULL;
+  DWORD error = process_user(&user);
+  if (error == ERROR_SUCCESS)
+    error = SetSecurityInfo(record, SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION,
+                            user->User.Sid, NULL, NULL, NULL);
+  if (user != NULL) LocalFree(user);
+  return error;
+}
+
+DWORD dorkos_verify_inbox_record_acl(HANDLE record) {
+  TOKEN_USER *user = NULL;
+  DWORD error = process_user(&user);
+  if (error == ERROR_SUCCESS) error = verified_acl(record, user->User.Sid, FALSE);
+  if (user != NULL) LocalFree(user);
+  return error;
 }
