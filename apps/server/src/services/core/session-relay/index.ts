@@ -132,6 +132,7 @@ export function sessionRelayPresence(): RelayPresence {
 const REFUSAL_SUMMARY: Record<RelayHomeRefusal, string> = {
   unrecognised: 'The home does not recognise this computer',
   unproved: 'The server at the home’s address could not prove it is the home',
+  duplicate: 'Another copy of this computer is connected to the home',
 };
 
 /**

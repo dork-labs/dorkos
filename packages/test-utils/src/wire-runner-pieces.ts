@@ -6,7 +6,7 @@
  * @module test-utils/wire-runner-pieces
  */
 import type { RelayError } from '@dorkos/shared/session-relay';
-import { fakeHome, type FakeHome } from './wire-fakes.js';
+import { WIRE_BOOT, fakeHome, type FakeHome } from './wire-fakes.js';
 import type {
   HomeParts,
   InProcessParts,
@@ -16,6 +16,7 @@ import type {
   WireIdentity,
   WireInnerFrame,
   WireRecordLog,
+  WireReport,
   WireStart,
 } from './wire-conformance.js';
 
@@ -50,6 +51,20 @@ export function outcomeOf(frame: Partial<WireInnerFrame>): WireCallOutcome {
   return frame.ok === true
     ? { ok: true, body: frame.body }
     : { ok: false, error: frame.error as RelayError };
+}
+
+/**
+ * What the computer reports, with the defaults filled in: the case's boot, or
+ * nothing for a build from before computers reported themselves.
+ *
+ * @param options - What the case started its ends with.
+ */
+export function wireReport(options: WireStart): WireReport | null {
+  if (options.reports === false) return null;
+  return {
+    bootId: options.bootId ?? WIRE_BOOT,
+    ...(options.bootKey ? { bootKey: options.bootKey } : {}),
+  };
 }
 
 /**

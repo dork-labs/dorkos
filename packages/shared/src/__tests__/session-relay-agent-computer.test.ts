@@ -79,6 +79,7 @@ const EVERY_CALL: RelayCall[] = [
     op: 'computer.status',
     runs: {
       bootId: AGENT,
+      bootKey: 'K'.repeat(43),
       held: [{ runId: AGENT, rulesVersion: 1 }],
       owed: [],
       owedMore: false,

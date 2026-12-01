@@ -20,13 +20,17 @@
  *
  * - **A status** is taken at once, on arrival, by the home's shared view
  *   (`computer-status/home-computers.ts`): it never waits behind a call, held
- *   or not. On a connection that agreed `computer.status.runs`, nothing else
- *   is served until a status has made the connection live.
+ *   or not.
+ * - **A dial that agreed `computer.status.runs` and is not live yet** may send
+ *   only its status (and heartbeats). Any other frame, a status it cannot read
+ *   included, gets the fixed refusal or none and closes it. It touches neither
+ *   the computer's calls nor its refusal count.
  * - **A call** is admitted in the order it arrived, per computer
  *   (`computer-status/computer-calls.ts`): the agreed set, the per-computer cap
- *   of `AGENT_COMPUTER_MAX_INFLIGHT_CALLS`, then the server's own policy. Its
- *   work runs outside that order.
- * - **A `cancel`** aborts the named call's signal; the call is still answered.
+ *   of `AGENT_COMPUTER_MAX_INFLIGHT_CALLS` for the capped calls, then the
+ *   server's own policy. Its work runs outside that order.
+ * - **A `cancel`** aborts the named call's signal, only from the connection it
+ *   came on or another of the same boot; the call is still answered.
  *
  * A call outside the agreed set, one it cannot read, or one past the cap is a
  * protocol refusal: answered with a refusing `call.result` while the
@@ -62,6 +66,7 @@ import { COMPUTER_STATUS_REFUSED } from '@dorkos/shared/wire/status';
 import type { ComputerRole } from '@dorkos/shared/wire/link';
 import { logger } from '../../../lib/logger.js';
 import type { ChannelEnd } from './hub-relay-registry.js';
+import { isCappedCall } from './computer-status/computer-calls.js';
 import {
   homeComputers,
   type ComputerHello,
@@ -75,13 +80,6 @@ const TOO_MANY_CALLS: RelayError = {
   status: 429,
   code: 'rate_limited',
   message: 'Too many calls at once. Wait for one to finish.',
-};
-
-/** A call before the connection's first status made it live. */
-const STATUS_FIRST: RelayError = {
-  status: 425,
-  code: 'too_early',
-  message: 'Report this computer’s status first.',
 };
 
 /** A call whose id is still running. */
@@ -148,8 +146,10 @@ export class AgentComputerLink {
   readonly reportsRuns: boolean;
   /** The boot the connection's first status named; `null` before one. */
   bootId: string | null = null;
-  /** When the computer was last heard on this connection, on the home's steady clock. */
-  heardAt: number;
+  /** The digest of the boot key the connection's first status named; `null` before one. */
+  bootKeyDigest: string | null = null;
+  /** When the connection's last accepted status arrived, on the home's steady clock. */
+  statusAt: number | null = null;
   private readonly home: HomeComputers;
 
   /**
@@ -183,7 +183,6 @@ export class AgentComputerLink {
     this.agreed = this.featuresFrame ? agreedAgentComputerFeatures(hello.features, home) : [];
     this.reportsRuns = this.agreed.includes('computer.status.runs');
     this.home = options.home ?? homeComputers;
-    this.heardAt = this.home.clock.steady();
     this.home.registry.noteLink(end, this);
   }
 
@@ -194,8 +193,18 @@ export class AgentComputerLink {
    * @param inner - The opened inner frame's text.
    */
   read(inner: string): AgentComputerRead {
-    this.heardAt = this.home.clock.steady();
     const frame = decodeRelayFrame(inner, AgentComputerFrameSchema);
+    // A dial that reports its runs and is not live yet may send its status
+    // and heartbeats, nothing else. Anything else, a status it cannot read
+    // included, closes it without touching the computer's counts.
+    if (this.reportsRuns && !this.home.registry.isLive(this.end)) {
+      if (frame?.type === 'heartbeat') return { kind: 'frame', frame };
+      if (frame?.type === 'call' && frame.call.op === 'computer.status') {
+        return this.status(frame.id, frame.call);
+      }
+      const id = frame === null ? readRelayCallId(inner) : null;
+      return id === null ? { kind: 'close', reason: 'refused' } : this.refuseCopy(id);
+    }
     if (frame === null) {
       // Only a call is answered rather than closed on, and its refusal names
       // nothing from it but the id it is answering.
@@ -204,18 +213,20 @@ export class AgentComputerLink {
     }
     if (frame.type === 'cancel') {
       if (!this.agreed.includes('call.cancel')) return this.counted();
-      this.home.calls.cancel(this.end.computerId, frame.id);
+      this.home.calls.cancel(this.end.computerId, frame.id, this.caller());
       return { kind: 'answered' };
     }
     if (frame.type !== 'call') return { kind: 'frame', frame };
     const missing = missingRelayCallFeature(this.agreed, frame.call);
     if (missing !== null) return this.refuse(frame.id, wireFeatureRefusal(missing));
     if (frame.call.op === 'computer.status') return this.status(frame.id, frame.call);
-    if (this.reportsRuns && !this.home.registry.isLive(this.end)) {
-      return this.refuse(frame.id, STATUS_FIRST);
-    }
     this.serve(frame.id, frame.call);
     return { kind: 'answered' };
+  }
+
+  /** This connection and the boot it named: who a call or a `cancel` came from. */
+  private caller(): { end: ChannelEnd; bootId: string | null } {
+    return { end: this.end, bootId: this.bootId };
   }
 
   /** Take a status at once: answered, refused as a protocol refusal, or refused and closed. */
@@ -225,11 +236,14 @@ export class AgentComputerLink {
   ): AgentComputerRead {
     const outcome = this.home.takeStatus(this.end, this, id, call);
     if (outcome.kind === 'protocol') return this.refuse(id, outcome.error);
-    if (outcome.kind === 'refused') {
-      this.send(encodeRelayFrame(relayCallRefusalFrame(id, COMPUTER_STATUS_REFUSED))!);
-      return { kind: 'close', reason: 'refused' };
-    }
+    if (outcome.kind === 'refused') return this.refuseCopy(id);
     return this.answer(id, call, outcome.body);
+  }
+
+  /** The one fixed refusal, then close: counted nowhere. */
+  private refuseCopy(id: string): AgentComputerRead {
+    this.send(encodeRelayFrame(relayCallRefusalFrame(id, COMPUTER_STATUS_REFUSED))!);
+    return { kind: 'close', reason: 'refused' };
   }
 
   /** Admit one call in arrival order, then run its work outside that order. */
@@ -237,24 +251,25 @@ export class AgentComputerLink {
     const server = this.options.calls;
     if (!server) return;
     const { computerId } = this.end;
-    void this.home.calls.admit(computerId, async () => {
-      if (this.home.calls.full(computerId)) return this.refuseLater(id, TOO_MANY_CALLS);
+    const failed = () => this.send(encodeRelayFrame(relayCallRefusalFrame(id, CALL_FAILED))!);
+    const admitted = this.home.calls.admit(computerId, async () => {
+      const capped = isCappedCall(call.op);
+      if (capped && this.home.calls.full(computerId)) return this.refuseLater(id, TOO_MANY_CALLS);
       const refused = await server.admit?.(call);
       if (refused) {
         this.send(encodeRelayFrame(relayCallRefusalFrame(id, refused))!);
         return;
       }
-      const signal = this.home.calls.start(computerId, id, this.end);
+      const signal = this.home.calls.start(computerId, id, this.caller(), call.op);
       if (!signal) return this.refuseLater(id, ALREADY_RUNNING);
       // A server that throws at once fails the one call, like one that rejects.
       void Promise.resolve()
         .then(() => server.serve(call, signal))
-        .then(
-          (body) => this.answer(id, call, body),
-          () => this.send(encodeRelayFrame(relayCallRefusalFrame(id, CALL_FAILED))!)
-        )
+        .then((body) => this.answer(id, call, body), failed)
         .finally(() => this.home.calls.finish(computerId, id));
     });
+    // A policy check that throws fails the one call, uncounted.
+    admitted.catch(failed);
   }
 
   private answer(id: string, call: RelayCall, body: unknown): AgentComputerRead {

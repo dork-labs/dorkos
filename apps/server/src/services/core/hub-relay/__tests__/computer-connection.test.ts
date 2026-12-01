@@ -29,12 +29,14 @@ import {
   HUB_RELAY_HANDSHAKE_TIMEOUT_MS,
   HUB_RELAY_SILENCE_TIMEOUT_MS,
   HubComputerConnection,
+  type RelayStreamFrame,
+} from '../computer-connection.js';
+import {
   RELAY_BAD_ANSWER,
   RELAY_COMPUTER_OFFLINE,
   RELAY_HUB_BUSY,
   RELAY_TIMED_OUT,
-  type RelayStreamFrame,
-} from '../computer-connection.js';
+} from '../relay-call-errors.js';
 import { Wire } from '@dorkos/test-utils/relay-socket-pair';
 import {
   computerConnection,

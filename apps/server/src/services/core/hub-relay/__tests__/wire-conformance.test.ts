@@ -17,6 +17,7 @@
 import { generateKeyPairSync, randomBytes, sign, type KeyObject } from 'node:crypto';
 import {
   WIRE_COMPUTER_ID,
+  wireBootKey,
   wireConformance,
   type WireHomeState,
   type WireIdentity,
@@ -28,7 +29,7 @@ import {
 import { pinnableKey } from '../../session-relay/channel.js';
 import { RelayDialer } from '../../session-relay/relay-dialer.js';
 import { RELAY_HUB_COMPUTER_LINK, type RelayPin } from '../../session-relay/pin-store.js';
-import { HubFeatureLink } from '../../session-relay/wire-clients/hub-features.js';
+import { HubFeatureLink, helloFeatures } from '../../session-relay/wire-clients/hub-features.js';
 import {
   EMPTY_REPORT,
   type ComputerReportSource,
@@ -97,9 +98,10 @@ class TestHome implements WireHomeState {
 /** The real home behind a case's state. */
 const homeOf = (state: WireHomeState): HomeComputers => (state as TestHome).home;
 
-/** What the computer reports: its boot, and the test runtime. */
+/** What the computer reports: its boot, its boot key, and the test runtime. */
 const reportOf = (report: WireReport): ComputerReportSource => ({
   bootId: () => report.bootId,
+  bootKey: () => report.bootKey ?? wireBootKey(report.bootId),
   runs: () => ({ ...EMPTY_REPORT, runtimes: [{ type: 'test' }] }),
 });
 
@@ -157,8 +159,10 @@ const parts: WireParts = {
       return link;
     },
     homeClosed: (state, end) => homeOf(state).registry.forget(end),
+    computerHello: (served, role, report) =>
+      helloFeatures(served, role, () => (report ? reportOf(report) : null)),
     computerLink: (named, role, send, report) =>
-      new HubFeatureLink(named, role, { send, report: reportOf(report) }),
+      new HubFeatureLink(named, role, { send, report: report ? reportOf(report) : null }),
   },
   overWire: {
     homeState,
@@ -187,7 +191,7 @@ const parts: WireParts = {
         server,
         connect,
         now,
-        report: () => reportOf(report),
+        report: () => (report ? reportOf(report) : null),
       });
       return {
         get connected() {

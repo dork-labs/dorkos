@@ -49,6 +49,7 @@ import { RelayKeepUp, relayProblemLine, unrefTimer } from './dialer/relay-keep-u
 import {
   HubFeatureLink,
   RELAY_HUB_OFFLINE,
+  helloFeatures,
   type RelayCallOutcome,
 } from './wire-clients/hub-features.js';
 
@@ -206,9 +207,8 @@ export class RelayDialer {
   }
 
   private dial(pin: RelayPin, computerKey: KeyObject): void {
-    // Every feature the server serves, unfiltered (spec `space-computer-contract`
-    // §4.1): the hub uses only the ones it names too.
-    const features = [...this.deps.server.features()];
+    // All its server serves (§4.1), and what it reports itself with (W7): the home uses only the overlap.
+    const features = helloFeatures(this.deps.server.features(), pin.role, this.deps.report);
     const handshake = startComputerHandshake(pin.computerId, features, this.deps.appVersion);
     const url = `${pin.hubOrigin.replace(/^https:/, 'wss:')}${pin.dialPath}`;
     const socket = this.deps.connect(url, { Authorization: `Bearer ${pin.relaySecret}` });

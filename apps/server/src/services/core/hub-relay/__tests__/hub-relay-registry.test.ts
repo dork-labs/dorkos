@@ -1,22 +1,33 @@
 /**
  * @vitest-environment node
  *
- * The registry's own timing around one live instance (spec
+ * The registry's own timing and lists around one live instance (spec
  * `space-computer-contract` §4.4, step W7). The race rules between two copies
  * run both ways in the wire conformance suite (`wire-cases/instance.ts`);
  * these are the parts with no wire form: how long a proved dial may wait for
- * its first status, and when a run of refusals ends.
+ * its first status, which dial is closed to make room, when a run of refusals
+ * ends, and when a connection is first sent what a live one is.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   HUB_RELAY_AWAIT_STATUS_MS,
+  HUB_RELAY_MAX_PENDING_DIALS,
   HubRelayRegistry,
   type ChannelEnd,
   type ChannelEndLink,
 } from '../hub-relay-registry.js';
 
-const BOOT_A = '01KJXYKJYW4N8QGQ5W4GB6YB0A';
-const BOOT_B = '01KJXYKJYW4N8QGQ5W4GB6YB0B';
+/** Boots of `computer-1`: one per process. */
+const BOOTS = ['A', 'B', 'C', 'D', 'E'].map((b) => `01KJXYKJYW4N8QGQ5W4GB6YB0${b}`);
+const KEY = 'digest-of-a-boot-key';
+
+/** A registry whose live connection is heard while `heard.now` says so. */
+function registry() {
+  const heard = { now: true };
+  const made = new HubRelayRegistry(() => Date.now());
+  made.readHeardFrom(() => heard.now);
+  return { registry: made, heard };
+}
 
 /** One connection of `computer-1`, with the link the registry reads. */
 function end(registry: HubRelayRegistry, reportsRuns = true) {
@@ -24,20 +35,34 @@ function end(registry: HubRelayRegistry, reportsRuns = true) {
     computerId: 'computer-1',
     connected: true as boolean,
     closed: false as boolean,
+    wentLive: 0,
     close() {
       connection.connected = false;
       connection.closed = true;
       registry.forget(connection);
     },
-  } satisfies ChannelEnd & { closed: boolean };
-  const link: ChannelEndLink & { bootId: string | null; heardAt: number } = {
+    live() {
+      connection.wentLive += 1;
+    },
+  } satisfies ChannelEnd & { closed: boolean; wentLive: number };
+  const link: { -readonly [K in keyof ChannelEndLink]: ChannelEndLink[K] } = {
     reportsRuns,
     bootId: null,
-    heardAt: Date.now(),
+    bootKeyDigest: null,
+    statusAt: null,
   };
   registry.noteLink(connection, link);
   registry.notePending(connection);
   return { connection, link };
+}
+
+/** Prove `one` and give it its first status, as the home does. */
+function goLive(registry: HubRelayRegistry, one: ReturnType<typeof end>, bootId: string) {
+  registry.proved(one.connection);
+  const claimed = registry.claim(one.connection, { bootId, bootKeyDigest: KEY });
+  if (claimed === 'live')
+    Object.assign(one.link, { bootId, bootKeyDigest: KEY, statusAt: Date.now() });
+  return claimed;
 }
 
 describe('HubRelayRegistry', () => {
@@ -45,55 +70,75 @@ describe('HubRelayRegistry', () => {
   afterEach(() => vi.useRealTimers());
 
   it('closes a proved dial that sends no status in time, and keeps one that does', () => {
-    const registry = new HubRelayRegistry(() => Date.now());
-    const silent = end(registry);
-    registry.proved(silent.connection);
+    const { registry: home } = registry();
+    const silent = end(home);
+    home.proved(silent.connection);
     vi.advanceTimersByTime(HUB_RELAY_AWAIT_STATUS_MS - 1);
     expect(silent.connection.closed).toBe(false);
     vi.advanceTimersByTime(1);
     expect(silent.connection.closed).toBe(true);
 
-    const prompt = end(registry);
-    registry.proved(prompt.connection);
-    expect(registry.claim(prompt.connection, BOOT_A)).toBe('live');
+    const prompt = end(home);
+    expect(goLive(home, prompt, BOOTS[0]!)).toBe('live');
     vi.advanceTimersByTime(HUB_RELAY_AWAIT_STATUS_MS);
     expect(prompt.connection.closed).toBe(false);
-    expect(registry.connection('computer-1')).toBe(prompt.connection);
+    expect(home.connection('computer-1')).toBe(prompt.connection);
   });
 
-  it('tells a run of refusals once, and again only after the computer had no live connection', () => {
-    const registry = new HubRelayRegistry(() => Date.now());
-    const told: string[] = [];
-    registry.onDuplicate((id) => told.push(id));
-    const live = end(registry);
-    registry.proved(live.connection);
-    registry.claim(live.connection, BOOT_A);
-    live.link.bootId = BOOT_A;
+  it('never closes a proved dial waiting for its status to make room for unproved ones', () => {
+    const { registry: home } = registry();
+    const waiting = end(home);
+    home.proved(waiting.connection);
+    const unproved = Array.from({ length: HUB_RELAY_MAX_PENDING_DIALS + 2 }, () => end(home));
+    expect(waiting.connection.closed).toBe(false);
+    // The unproved ones still make room among themselves.
+    expect(unproved.filter((one) => one.connection.closed)).toHaveLength(2);
+    expect(goLive(home, waiting, BOOTS[0]!)).toBe('live');
+  });
 
-    for (let copy = 0; copy < 3; copy += 1) {
-      const second = end(registry);
-      registry.proved(second.connection);
-      expect(registry.claim(second.connection, BOOT_B)).toBe('refused');
+  it('sends a dial nothing a live connection is sent until it is live', () => {
+    const { registry: home } = registry();
+    const reporting = end(home);
+    home.proved(reporting.connection);
+    expect(reporting.connection.wentLive).toBe(0);
+    home.claim(reporting.connection, { bootId: BOOTS[0]!, bootKeyDigest: KEY });
+    expect(reporting.connection.wentLive).toBe(1);
+  });
+
+  it('tells a run of refusals once, however many boots the copies name, and again after the computer had no live connection', () => {
+    const { registry: home } = registry();
+    const told: string[] = [];
+    home.onDuplicate((id) => told.push(id));
+    const live = end(home);
+    goLive(home, live, BOOTS[0]!);
+
+    for (const boot of BOOTS.slice(1)) {
+      expect(goLive(home, end(home), boot)).toBe('refused');
     }
     expect(told).toEqual(['computer-1']);
 
     live.connection.close();
-    const back = end(registry);
-    registry.proved(back.connection);
-    registry.claim(back.connection, BOOT_A);
-    back.link.bootId = BOOT_A;
-    const again = end(registry);
-    registry.proved(again.connection);
-    expect(registry.claim(again.connection, BOOT_B)).toBe('refused');
+    goLive(home, end(home), BOOTS[0]!);
+    expect(goLive(home, end(home), BOOTS[1]!)).toBe('refused');
     expect(told).toEqual(['computer-1', 'computer-1']);
   });
 
+  it('lets any boot take over once the live one is no longer heard', () => {
+    const { registry: home, heard } = registry();
+    const live = end(home);
+    goLive(home, live, BOOTS[0]!);
+    expect(goLive(home, end(home), BOOTS[1]!)).toBe('refused');
+    heard.now = false;
+    expect(goLive(home, end(home), BOOTS[2]!)).toBe('live');
+    expect(live.connection.closed).toBe(true);
+  });
+
   it('never makes a connection live from a status once it stopped waiting', () => {
-    const registry = new HubRelayRegistry(() => Date.now());
-    const late = end(registry);
-    registry.proved(late.connection);
+    const { registry: home } = registry();
+    const late = end(home);
+    home.proved(late.connection);
     vi.advanceTimersByTime(HUB_RELAY_AWAIT_STATUS_MS);
-    expect(registry.claim(late.connection, BOOT_A)).toBe('refused');
-    expect(registry.connection('computer-1')).toBeNull();
+    expect(home.claim(late.connection, { bootId: BOOTS[0]!, bootKeyDigest: KEY })).toBe('refused');
+    expect(home.connection('computer-1')).toBeNull();
   });
 });

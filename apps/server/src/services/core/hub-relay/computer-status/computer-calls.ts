@@ -2,22 +2,27 @@
  * The home's count of each agent computer's calls, across all its connections
  * (spec `space-computer-contract` §4.8, step W7, DOR-5288).
  *
- * - **The in-flight cap is per computer.** A call (`tools.call`, `asks.raise`)
- *   holds its place from the moment it is admitted until the home has finished
- *   it, whichever connection it came on. A connection that ends does not end
- *   its calls, so a computer that drops and redials cannot start a seventeenth.
+ * - **The in-flight cap is per computer.** A capped call
+ *   (`AGENT_COMPUTER_CAPPED_CALLS`) holds its place from the moment it is
+ *   admitted until the home has finished it, whichever connection it came on.
+ *   A connection that ends does not end its calls, so a computer that drops
+ *   and redials cannot start a seventeenth.
+ * - **A call is given up only by its own boot.** A `cancel` reaches a call
+ *   only from the connection it came on, or another of the same boot.
  * - **Calls are admitted in the order they arrived.** Each call's admit step
  *   (the agreed set, the cap, and the policy checks of later steps) finishes
  *   before the next call's begins. The work itself, a call held for a person
  *   included, runs outside that order, so it never holds up what comes after.
  * - **Refusals are counted per computer**, so reconnecting does not reset the
- *   count. Only protocol refusals count (a call outside the agreed set, one
- *   that cannot be read, one past the cap): a refusal by policy never does, or
- *   text an agent reads could close its own computer's channel.
+ *   count. Only protocol refusals count: a call outside the agreed set, one
+ *   that cannot be read, one past the cap. A refusal by policy never does.
  *
  * @module services/core/hub-relay/computer-status/computer-calls
  */
-import { AGENT_COMPUTER_MAX_INFLIGHT_CALLS } from '@dorkos/shared/wire/limits';
+import {
+  AGENT_COMPUTER_CAPPED_CALLS,
+  AGENT_COMPUTER_MAX_INFLIGHT_CALLS,
+} from '@dorkos/shared/wire/limits';
 
 /** Most protocol refusals one computer may draw in one window before its connection closes. */
 export const HOME_MAX_REFUSALS = 32;
@@ -28,8 +33,15 @@ export const HOME_REFUSAL_WINDOW_MS = 60_000;
 interface RunningCall {
   /** The connection the call came on. */
   readonly from: object;
+  /** The boot that connection named; `null` for a computer that reports none. */
+  readonly bootId: string | null;
+  /** Whether it holds a place under the cap. */
+  readonly capped: boolean;
   readonly abort: AbortController;
 }
+
+/** Whether a call of `op` holds a place under the cap. */
+export const isCappedCall = (op: string): boolean => AGENT_COMPUTER_CAPPED_CALLS.includes(op);
 
 interface OneComputer {
   readonly running: Map<string, RunningCall>;
@@ -84,7 +96,9 @@ export class ComputerCalls {
    * @param computerId - The computer.
    */
   full(computerId: string): boolean {
-    return this.of(computerId).running.size >= AGENT_COMPUTER_MAX_INFLIGHT_CALLS;
+    let capped = 0;
+    for (const call of this.of(computerId).running.values()) if (call.capped) capped += 1;
+    return capped >= AGENT_COMPUTER_MAX_INFLIGHT_CALLS;
   }
 
   /**
@@ -92,14 +106,20 @@ export class ComputerCalls {
    *
    * @param computerId - The computer it came from.
    * @param callId - The call's id.
-   * @param from - The connection it came on.
+   * @param from - The connection it came on, and the boot that connection named.
+   * @param op - The call's op, which says whether it holds a place under the cap.
    * @returns The signal its `cancel` aborts.
    */
-  start(computerId: string, callId: string, from: object): AbortSignal | null {
+  start(
+    computerId: string,
+    callId: string,
+    from: { readonly end: object; readonly bootId: string | null },
+    op: string
+  ): AbortSignal | null {
     const running = this.of(computerId).running;
     if (running.has(callId)) return null;
     const abort = new AbortController();
-    running.set(callId, { from, abort });
+    running.set(callId, { from: from.end, bootId: from.bootId, capped: isCappedCall(op), abort });
     return abort.signal;
   }
 
@@ -119,9 +139,17 @@ export class ComputerCalls {
    *
    * @param computerId - The computer that gave it up.
    * @param callId - The call's id.
+   * @param from - The connection that sent the `cancel`, and the boot it named.
    */
-  cancel(computerId: string, callId: string): void {
-    this.computers.get(computerId)?.running.get(callId)?.abort.abort();
+  cancel(
+    computerId: string,
+    callId: string,
+    from: { readonly end: object; readonly bootId: string | null }
+  ): void {
+    const call = this.computers.get(computerId)?.running.get(callId);
+    if (!call) return;
+    const sameBoot = call.bootId !== null && call.bootId === from.bootId;
+    if (call.from === from.end || sameBoot) call.abort.abort();
   }
 
   /**
@@ -134,7 +162,7 @@ export class ComputerCalls {
   earlier(computerId: string, from: object): number {
     let count = 0;
     for (const call of this.computers.get(computerId)?.running.values() ?? []) {
-      if (call.from !== from) count += 1;
+      if (call.capped && call.from !== from) count += 1;
     }
     return count;
   }

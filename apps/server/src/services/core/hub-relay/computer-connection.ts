@@ -59,6 +59,13 @@ import {
 import type { LinkedComputer } from './computer-store.js';
 import { AgentComputerLink, type AgentComputerHomeOptions } from './agent-computer-hello.js';
 import type { ComputerHello } from './computer-status/home-computers.js';
+import {
+  RELAY_BAD_ANSWER,
+  RELAY_COMPUTER_OFFLINE,
+  RELAY_HUB_BUSY,
+  RELAY_REQUEST_TOO_LARGE,
+  RELAY_TIMED_OUT,
+} from './relay-call-errors.js';
 import type { RelayFeaturesFrame } from '@dorkos/shared/session-relay-agent-computer';
 import type { AgentComputerFeature } from '@dorkos/shared/wire/features';
 
@@ -93,41 +100,6 @@ export interface HubRelaySocket {
   on(event: 'close', listener: () => void): void;
   on(event: 'error', listener: (error: Error) => void): void;
 }
-
-/** The computer is not connected, or the connection ended before an answer. */
-export const RELAY_COMPUTER_OFFLINE: RelayError = {
-  status: 503,
-  code: 'internal',
-  message: 'This computer is not connected right now.',
-};
-
-/** The computer did not answer in time. */
-export const RELAY_TIMED_OUT: RelayError = {
-  status: 504,
-  code: 'internal',
-  message: 'This computer did not answer in time.',
-};
-
-/** Too many requests or streams already open on this connection. */
-export const RELAY_HUB_BUSY: RelayError = {
-  status: 429,
-  code: 'rate_limited',
-  message: 'Too many requests at once. Try again in a moment.',
-};
-
-/** The request was too large to relay. */
-export const RELAY_REQUEST_TOO_LARGE: RelayError = {
-  status: 413,
-  code: 'invalid',
-  message: 'That request is too large to relay.',
-};
-
-/** The computer's answer did not match what was asked. */
-export const RELAY_BAD_ANSWER: RelayError = {
-  status: 502,
-  code: 'internal',
-  message: 'This computer sent an answer that could not be read.',
-};
 
 /** A request answered by one `result`: every request but opening a stream. */
 export type RelayCallRequest = Exclude<RelayRequest, { op: 'session.stream' }>;
@@ -327,6 +299,18 @@ export class HubComputerConnection {
    */
   setViewers(count: number): void {
     this.viewers = Math.max(0, Math.min(10_000, Math.floor(count) || 0));
+    if (this.heartbeatTimer) this.sendInner({ type: 'viewers', count: this.viewers });
+  }
+
+  /**
+   * The connection is its computer's live one: start the heartbeat and send
+   * the viewer count. Before that a dial hears only its features and answers.
+   */
+  live(): void {
+    if (this.heartbeatTimer || this.current.state !== 'open') return;
+    this.heartbeatTimer = unref(
+      setInterval(() => this.sendInner({ type: 'heartbeat' }), HUB_RELAY_HEARTBEAT_MS)
+    );
     this.sendInner({ type: 'viewers', count: this.viewers });
   }
 
@@ -450,10 +434,8 @@ export class HubComputerConnection {
     // The features frame goes first, so the computer can refuse it anywhere else.
     if (this.agent?.featuresFrame) this.sendInner(this.agent.featuresFrame);
     this.heardFromComputer();
-    this.heartbeatTimer = unref(
-      setInterval(() => this.sendInner({ type: 'heartbeat' }), HUB_RELAY_HEARTBEAT_MS)
-    );
-    this.sendInner({ type: 'viewers', count: this.viewers });
+    // A dial that reports its runs hears nothing more until its status makes it live.
+    if (!this.agent?.reportsRuns) this.live();
     logger.info('[HubRelay] A linked computer connected');
     this.options.onOpen?.(this);
   }

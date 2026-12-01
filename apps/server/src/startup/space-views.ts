@@ -29,6 +29,7 @@ import {
 } from '../services/core/session-relay/index.js';
 import { remoteAccessOn } from '../middleware/remote-access-switch.js';
 import { getRunRecord, handOverTurn } from '../services/runs/index.js';
+import { randomBytes } from 'node:crypto';
 import { ulid } from 'ulidx';
 import { COMPUTER_STATUS_MAX_RUNTIMES } from '@dorkos/shared/wire/status';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
@@ -79,13 +80,17 @@ const RUNTIME_TYPE = /^[a-z0-9][a-z0-9-]{0,31}$/;
 
 /**
  * What this computer reports to its home (spec `space-computer-contract`
- * §5.9): this process's boot, the run record's epoch, and the runtimes it
- * runs. The other lists stay empty until the steps that build their sources.
+ * §5.9): this process's boot (the run record's epoch, and a key held only in
+ * memory), and the runtimes it runs. The other lists stay empty until the
+ * steps that build their sources.
  */
 export function computerReport(): ComputerReportSource {
   const bootId = getRunRecord()?.store.epoch ?? ulid();
+  // Made here and held only in this process's memory, never written anywhere.
+  const bootKey = randomBytes(32).toString('base64url');
   return {
     bootId: () => bootId,
+    bootKey: () => bootKey,
     runs: () => ({
       ...EMPTY_REPORT,
       runtimes: runtimeRegistry

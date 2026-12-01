@@ -17,17 +17,20 @@ import {
   type ComputerStatusCall,
   type ComputerStatusRuns,
 } from '@dorkos/shared/wire/status';
+import { logger } from '../../../../lib/logger.js';
 
 /** What a computer reports, read fresh for each status. */
 export interface ComputerReportSource {
   /** A ULID made each time this computer's process starts. */
   bootId(): string;
+  /** 32 random bytes, base64url, made with the boot and held only in memory. */
+  bootKey(): string;
   /** Everything else the report carries. */
-  runs(): Omit<ComputerStatusRuns, 'bootId'>;
+  runs(): Omit<ComputerStatusRuns, 'bootId' | 'bootKey'>;
 }
 
 /** A report with nothing in it but what this build has sources for. */
-export const EMPTY_REPORT: Omit<ComputerStatusRuns, 'bootId' | 'runtimes'> = {
+export const EMPTY_REPORT: Omit<ComputerStatusRuns, 'bootId' | 'bootKey' | 'runtimes'> = {
   held: [],
   owed: [],
   owedMore: false,
@@ -70,12 +73,25 @@ export class StatusReporter {
       this.again = true;
       return;
     }
+    let call: ComputerStatusCall;
+    try {
+      call = {
+        op: 'computer.status',
+        runs: {
+          bootId: this.source.bootId(),
+          bootKey: this.source.bootKey(),
+          ...this.source.runs(),
+        },
+      };
+    } catch (error) {
+      // A source that throws skips this report; the next interval tries again.
+      logger.warn('[SessionRelay] Could not build this computer’s status', {
+        error: (error as Error).name,
+      });
+      return;
+    }
     this.sending = true;
     this.again = false;
-    const call: ComputerStatusCall = {
-      op: 'computer.status',
-      runs: { bootId: this.source.bootId(), ...this.source.runs() },
-    };
     void this.send(call).finally(() => {
       this.sending = false;
       if (this.again) this.report();

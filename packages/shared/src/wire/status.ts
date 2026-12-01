@@ -3,7 +3,8 @@
  * `space-computer-contract` §4.4, §4.5 and §5.9, step W7, DOR-5288).
  *
  * The computer sends it as a call, first on every connection and then every
- * {@link COMPUTER_STATUS_INTERVAL_MS}, and at once when a run starts or ends.
+ * {@link COMPUTER_STATUS_INTERVAL_MS} (and, from step W15, at once when a run
+ * starts or ends).
  * Each one the home's live connection receives renews the computer's presence
  * for {@link COMPUTER_PRESENCE_LEASE_MS}.
  *
@@ -22,8 +23,8 @@
  * with `factsMore`. While a mark is set the home concludes nothing from a run
  * or an agent being absent.
  *
- * The status is a report and nothing else: it grants nothing, and the home
- * never takes a trust decision from it.
+ * The status is a report: it grants nothing. Its boot (`bootId` and
+ * `bootKey`) decides only which connection of a computer is the live one.
  *
  * @module shared/wire/status
  */
@@ -77,6 +78,12 @@ export const ComputerStatusRunsSchema = z
   .strictObject({
     /** A ULID made each time the computer's process starts. */
     bootId: UlidSchema,
+    /**
+     * 32 random bytes, base64url, made with `bootId` and kept only in the
+     * computer's memory, never on disk. A reconnect of the same boot names
+     * the same key. The home keeps only its digest, in memory.
+     */
+    bootKey: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
     /** Each run it holds: accepted in this boot, its `ended` fact not yet acknowledged. */
     held: z
       .array(z.strictObject({ runId: UlidSchema, rulesVersion: z.number().int().min(0) }))

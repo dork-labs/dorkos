@@ -62,6 +62,7 @@ import {
 } from '@dorkos/shared/wire/features';
 import type { ComputerRole } from '@dorkos/shared/wire/link';
 import { COMPUTER_STATUS_REFUSED, type ComputerStatusCall } from '@dorkos/shared/wire/status';
+import { AGENT_COMPUTER_CAPPED_CALLS } from '@dorkos/shared/wire/limits';
 import { CallLanes } from './call-lanes.js';
 import { StatusReporter, type ComputerReportSource } from './status-reporter.js';
 
@@ -103,8 +104,40 @@ const TURN_STEERING_OPS: ReadonlySet<string> = new Set([
   'interaction.respond',
 ]);
 
-/** Calls that hold a place under the cap, and wait for the home with no timeout. */
-const CAPPED_OPS: ReadonlySet<RelayCall['op']> = new Set(['tools.call']);
+/**
+ * Every call id this process makes, increasing even when the wall clock steps
+ * back, so the home can tell a repeated status from a new one across redials.
+ */
+const mintCallId = monotonicFactory();
+
+/**
+ * What a computer reports itself with: named in its `hello` beside what its
+ * server serves, only by an agent-computer pin with something to report. A
+ * `computer` pin's hello is today's.
+ */
+export const COMPUTER_REPORT_FEATURES = [
+  'computer.status',
+  'computer.status.runs',
+  'call.cancel',
+] as const satisfies readonly AgentComputerFeature[];
+
+/**
+ * The features a computer names in its `hello`: everything its server serves,
+ * and, on an agent-computer pin with a report source, the features it reports
+ * itself with.
+ *
+ * @param served - What its server serves.
+ * @param role - What its pin says it was linked as.
+ * @param report - What it reports: read now; none, or one that gives none, reports nothing.
+ */
+export function helloFeatures(
+  served: readonly string[],
+  role: ComputerRole,
+  report: (() => ComputerReportSource | null) | undefined
+): string[] {
+  const reports = role === 'agent-computer' && (report?.() ?? null) !== null;
+  return reports ? [...new Set([...served, ...COMPUTER_REPORT_FEATURES])] : [...served];
+}
 
 /** A call's outcome: the checked answer body, or why there is none. */
 export type RelayCallOutcome = { ok: true; body: unknown } | { ok: false; error: RelayError };
@@ -142,7 +175,6 @@ interface PendingCall {
 export class HubFeatureLink {
   private agreedSet: readonly AgentComputerFeature[] = [];
   private heard = false;
-  private readonly mintId = monotonicFactory();
   private readonly pending = new Map<string, PendingCall>();
   private readonly lanes = new CallLanes();
   private reporter: StatusReporter | null = null;
@@ -236,11 +268,11 @@ export class HubFeatureLink {
     if (feature !== null) return { ok: false, error: wireFeatureRefusal(feature) };
     // Nothing is awaited on the way when nothing waits, so a free call goes out at once.
     if (call.op !== 'computer.status' && this.ready) await this.ready;
-    const capped = CAPPED_OPS.has(call.op);
+    const capped = AGENT_COMPUTER_CAPPED_CALLS.includes(call.op);
     if (capped && !this.lanes.take() && !(await this.lanes.acquire())) {
       return { ok: false, error: RELAY_HUB_OFFLINE };
     }
-    const id = this.mintId();
+    const id = mintCallId();
     const outcome = await this.sendCall(id, call, send, capped, signal);
     if (capped) this.lanes.release();
     return outcome;
@@ -269,7 +301,13 @@ export class HubFeatureLink {
     const encoded = encodeRelayCallFrame(id, call);
     if (!encoded.ok) return Promise.resolve({ ok: false, error: encoded.error });
     if (!send(encoded.text)) return Promise.resolve({ ok: false, error: RELAY_HUB_OFFLINE });
-    return new Promise((resolve) => {
+    return new Promise((settled) => {
+      // The abort listener goes with the call, however it ends.
+      const done = new AbortController();
+      const resolve = (outcome: RelayCallOutcome) => {
+        done.abort();
+        settled(outcome);
+      };
       // A capped call is the home's to finish: it waits for the answer or the end.
       const timer = capped
         ? null
@@ -278,7 +316,10 @@ export class HubFeatureLink {
           }, this.options.callTimeoutMs ?? RELAY_CALL_TIMEOUT_MS);
       (timer as { unref?: () => void } | null)?.unref?.();
       this.pending.set(id, { op: call.op, resolve, timer });
-      signal?.addEventListener('abort', () => this.giveUp(id, send), { once: true });
+      signal?.addEventListener('abort', () => this.giveUp(id, send), {
+        once: true,
+        signal: done.signal,
+      });
     });
   }
 
@@ -305,8 +346,6 @@ export class HubFeatureLink {
   private async sendStatus(status: ComputerStatusCall): Promise<void> {
     const outcome = await this.call(status);
     if (outcome.ok) {
-      const body = outcome.body as { earlierCalls?: number };
-      this.lanes.setEarlier(body.earlierCalls ?? 0);
       this.readyNow?.();
       this.options.onAccepted?.();
     }
@@ -333,6 +372,10 @@ export class HubFeatureLink {
       return;
     }
     const body = parseRelayCallResult(call.op, frame.body);
+    // Every status answer says how many earlier calls the home still runs.
+    if (body !== null && call.op === 'computer.status') {
+      this.lanes.setEarlier((body as { earlierCalls?: number }).earlierCalls ?? 0);
+    }
     call.resolve(body === null ? { ok: false, error: CALL_BAD_ANSWER } : { ok: true, body });
   }
 }

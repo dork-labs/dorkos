@@ -22,10 +22,15 @@ const CALL: RelayCall = {
 };
 const STATUS: RelayCall = { op: 'computer.status' };
 
-/** Feature lists that overlap in part: only `tools.list` is in both. */
+/**
+ * Feature lists that overlap in part: only `tools.list` is in both. The
+ * computer is a build that names only what its server serves (W7's report
+ * features are its own cases).
+ */
 const PARTIAL: WireStart = {
   computer: [...SESSION_RELAY_FEATURES, 'tools.list', 'tools.call'],
   home: ['tools.list', 'computer.status'],
+  reports: false,
 };
 
 /** The refusal for a feature the other side did not agree to. */

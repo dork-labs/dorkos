@@ -11,6 +11,9 @@
  */
 import type { ComputerStatusRuns } from '@dorkos/shared/wire/status';
 
+/** What a report holds: everything the status carried but its boot key, which is never kept. */
+export type ComputerReportRuns = Omit<ComputerStatusRuns, 'bootKey'>;
+
 /** One computer's latest applied report. */
 export interface ComputerReport {
   /** The boot it came from. */
@@ -18,7 +21,7 @@ export interface ComputerReport {
   /** The call id it came with: the newest applied for this boot. */
   readonly statusId: string;
   /** What it reported. */
-  readonly runs: ComputerStatusRuns;
+  readonly runs: ComputerReportRuns;
 }
 
 /** Every agent computer's latest report, as this home holds them. */
@@ -33,7 +36,7 @@ export class ComputerReports {
    * @param runs - What it reported.
    * @returns Whether it was applied: `false` for a repeat or an older one.
    */
-  apply(computerId: string, statusId: string, runs: ComputerStatusRuns): boolean {
+  apply(computerId: string, statusId: string, runs: ComputerReportRuns): boolean {
     const last = this.reports.get(computerId);
     if (last && last.bootId === runs.bootId && statusId <= last.statusId) return false;
     this.reports.set(computerId, { bootId: runs.bootId, statusId, runs });

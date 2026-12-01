@@ -42,6 +42,8 @@ export {
   RELAY_HUB_BUSY,
   RELAY_REQUEST_TOO_LARGE,
   RELAY_TIMED_OUT,
+} from './relay-call-errors.js';
+export {
   type HubComputerConnection,
   type HubRelaySigner,
   type RelayCallRequest,

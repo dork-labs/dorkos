@@ -19,6 +19,7 @@ import {
   type RelayBackoffClock,
   type RelayHomeProblem,
   type RelayHomeRefusal,
+  isHomeRefusal,
 } from './relay-backoff.js';
 
 /** What the log says about a failed dial. */
@@ -85,16 +86,19 @@ export class RelayKeepUp {
   }
 
   /**
-   * A connection proved itself. A refused copy stays named until the home
-   * takes a status ({@link accepted}), so a run of refusals is named once.
+   * A connection proved itself. For a copy its home refused, that is not yet
+   * a connection: it counts only once the home takes a status
+   * ({@link accepted}), so a run of refusals is named once and stretched.
    */
   proved(): void {
+    if (this.problem === 'duplicate') return;
     this.backoff.connected();
-    if (this.problem !== 'duplicate') this.problem = null;
+    this.problem = null;
   }
 
   /** The home took this computer's status: it is the live copy. */
   accepted(): void {
+    this.backoff.connected();
     this.problem = null;
   }
 
@@ -121,7 +125,7 @@ export class RelayKeepUp {
     if (problem === this.problem) return;
     this.problem = problem;
     logger.warn(`${relayProblemLine(problem)}${this.kept ? '; dialing again' : ''}`);
-    if (problem !== 'unrecognised' && problem !== 'unproved') return;
+    if (!isHomeRefusal(problem)) return;
     try {
       this.onRefusal(problem);
     } catch (error) {

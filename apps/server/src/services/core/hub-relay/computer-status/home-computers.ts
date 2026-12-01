@@ -19,6 +19,7 @@
  *
  * @module services/core/hub-relay/computer-status/home-computers
  */
+import { createHash } from 'node:crypto';
 import type { RelayError } from '@dorkos/shared/session-relay';
 import { wireFeatureRefusal } from '@dorkos/shared/wire/features';
 import type { ComputerStatusAnswer, ComputerStatusCall } from '@dorkos/shared/wire/status';
@@ -52,9 +53,17 @@ export interface StatusLink {
   readonly reportsRuns: boolean;
   /** The boot its first status named; `null` before one. */
   bootId: string | null;
+  /** The digest of the boot key its first status named; `null` before one. */
+  bootKeyDigest: string | null;
+  /** When its last accepted status arrived, on the steady clock; `null` before one. */
+  statusAt: number | null;
   /** What its hello said. */
   readonly hello: ComputerHello;
 }
+
+/** A boot key's digest: the home keeps this, never the key. */
+const digestOf = (bootKey: string): string =>
+  createHash('sha256').update(bootKey, 'utf8').digest('base64url');
 
 /** What to do with one status. */
 export type StatusOutcome =
@@ -94,6 +103,7 @@ export class HomeComputers<C extends ChannelEnd = ChannelEnd> {
     );
     this.reports = new ComputerReports();
     registry.onDuplicate((id) => this.toRecord((port) => port.duplicate(id)));
+    registry.readHeardFrom((id) => this.present(id));
   }
 
   /**
@@ -106,13 +116,18 @@ export class HomeComputers<C extends ChannelEnd = ChannelEnd> {
   }
 
   /**
-   * Whether the computer is present: its lease holds, or, for a computer that
-   * reports no runs, its connection is up.
+   * Whether the computer is present, which is also whether its live
+   * connection is heard: while its live connection does not report runs (an
+   * older computer, or one rolled back to one), while that connection is up;
+   * otherwise while its lease holds.
    *
    * @param computerId - The computer's channel id.
    */
   present(computerId: string): boolean {
-    return this.presence.present(computerId) ?? this.registry.connectedWithoutReports(computerId);
+    return (
+      this.registry.connectedWithoutReports(computerId) ||
+      this.presence.present(computerId) === true
+    );
   }
 
   /**
@@ -132,16 +147,21 @@ export class HomeComputers<C extends ChannelEnd = ChannelEnd> {
     }
     const runs = call.runs;
     if (!runs || !AGENT_ID_PATTERN.test(statusId)) return { kind: 'refused' };
+    const { bootKey, ...report } = runs;
+    const bootKeyDigest = digestOf(bootKey);
     if (link.bootId === null) {
-      if (this.registry.claim(end, runs.bootId) === 'refused') return { kind: 'refused' };
+      const boot = { bootId: runs.bootId, bootKeyDigest };
+      if (this.registry.claim(end, boot) === 'refused') return { kind: 'refused' };
       link.bootId = runs.bootId;
+      link.bootKeyDigest = bootKeyDigest;
       this.toRecord((port) => port.hello(computerId, link.hello));
-    } else if (link.bootId !== runs.bootId) {
+    } else if (link.bootId !== runs.bootId || link.bootKeyDigest !== bootKeyDigest) {
       return { kind: 'refused' };
     }
     if (!this.registry.isLive(end)) return { kind: 'refused' };
+    link.statusAt = this.clock.steady();
     this.presence.renew(computerId);
-    this.reports.apply(computerId, statusId, runs);
+    this.reports.apply(computerId, statusId, report);
     return {
       kind: 'answer',
       body: { ok: true, earlierCalls: this.calls.earlier(computerId, end) },

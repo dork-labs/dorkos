@@ -82,6 +82,10 @@ export interface WireStart extends Partial<WireIdentity> {
   admit?: WireAdmit;
   /** The boot the computer reports (step W7); `WIRE_BOOT` when not given. */
   bootId?: string;
+  /** The boot key it reports; {@link wireBootKey} of its boot when not given. */
+  bootKey?: string;
+  /** Whether the computer is a build that reports itself (W7 on); `true` when not given. */
+  reports?: boolean;
   /** The clock both ends read, steady and wall alike; the live clocks when not given. */
   now?: () => number;
 }
@@ -149,10 +153,11 @@ export interface WireEnds {
   /** The computer's end. */
   readonly computer: WireComputerView;
   /**
-   * Start a second process of the same computer, with the same pin and its
-   * own boot, dialling the same home (step W7). The first stays as it is.
+   * Start a second process of the same computer, with the same pin, dialling
+   * the same home (step W7). It names `bootId`, and `bootKey` (the boot's own
+   * by default) and `features` (the first's by default). The first stays.
    */
-  copy(bootId: string, features?: readonly string[]): Promise<WireComputerView>;
+  copy(copy: WireCopy): Promise<WireComputerView>;
   /** Deliver everything in flight, and let served calls answer. */
   settle(): Promise<void>;
   /** Cut the link with whatever was in flight. */
@@ -162,7 +167,11 @@ export interface WireEnds {
    * The agreed set is worked out afresh from the new hellos. Returns these
    * same ends, now on the new connection.
    */
-  restart(side: 'home' | 'computer', features: readonly string[]): Promise<WireEnds>;
+  restart(
+    side: 'home' | 'computer',
+    features: readonly string[],
+    extra?: Partial<WireStart>
+  ): Promise<WireEnds>;
   /** Cut the computer's connection and dial the same home again, as the same process. */
   redial(): Promise<void>;
   /** Stop the home's timers. */
@@ -181,6 +190,10 @@ export interface UncheckedEnds {
   post(call: RelayCall, id: string): void;
   /** Send `cancel` for a call id. */
   cancel(id: string): Promise<void>;
+  /** Send a heartbeat, as a computer does to show it is there. */
+  heartbeat(): Promise<void>;
+  /** Dial the same home again as the same computer, keeping this connection open; naming `computer` if given. */
+  another(computer?: readonly string[]): Promise<UncheckedEnds>;
   /** Deliver what is in flight. */
   settle(): Promise<void>;
   /** Cut the link. */
@@ -236,7 +249,29 @@ export interface WireCase {
 export interface WireReport {
   /** Its boot. */
   bootId: string;
+  /** Its boot key; {@link wireBootKey} of its boot when not given. */
+  bootKey?: string;
 }
+
+/** A second process of the same computer (step W7). */
+export interface WireCopy {
+  /** Its boot. */
+  bootId: string;
+  /** Its boot key; {@link wireBootKey} of its boot when not given. */
+  bootKey?: string;
+  /** What it names in its `hello`; the first process's list when not given. */
+  features?: readonly string[];
+  /** `false` for a build from before computers reported themselves. */
+  reports?: boolean;
+}
+
+/**
+ * The boot key a case's computer names for a boot when the case names none:
+ * the same for every process of one boot, as one boot's reconnects are.
+ *
+ * @param bootId - The boot.
+ */
+export const wireBootKey = (bootId: string): string => `${bootId}${'K'.repeat(17)}`;
 
 /** The home's own pieces, built once per home process (step W7). */
 export interface HomeParts {
@@ -272,12 +307,18 @@ export interface InProcessParts extends HomeParts {
   } | null;
   /** The home's connection `end` ended. */
   homeClosed(state: WireHomeState, end: InProcessEnd): void;
+  /** What a computer whose server serves `served` names in its `hello`, as the real dialer does. */
+  computerHello(
+    served: readonly string[],
+    role: WireRole,
+    report: WireReport | null
+  ): readonly string[];
   /** The computer's link, for a connection whose `hello` named `named` under a pin of `role`. */
   computerLink(
     named: readonly string[],
     role: WireRole,
     send: (text: string) => boolean,
-    report: WireReport
+    report: WireReport | null
   ): {
     readonly agreed: readonly string[];
     readonly duplicate: boolean;
@@ -309,7 +350,7 @@ export interface OverWireParts extends HomeParts {
     server: FakeComputer,
     now: (() => number) | undefined,
     identity: WireIdentity,
-    report: WireReport
+    report: WireReport | null
   ): {
     readonly connected: boolean;
     readonly agreedFeatures: readonly string[];

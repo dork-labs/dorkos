@@ -12,8 +12,14 @@
  * @module test-utils/wire-runners
  */
 import { Wire } from './relay-socket-pair.js';
-import { WIRE_BOOT, WIRE_COMPUTER_ID, fakeComputer } from './wire-fakes.js';
-import { CHAT_ONLY_HOME, HomeProcess, settle, wireIdentity } from './wire-runner-pieces.js';
+import { WIRE_COMPUTER_ID, fakeComputer } from './wire-fakes.js';
+import {
+  CHAT_ONLY_HOME,
+  HomeProcess,
+  settle,
+  wireIdentity,
+  wireReport,
+} from './wire-runner-pieces.js';
 import { bootOverWire, uncheckedInProcess, uncheckedOverWire } from './wire-runner-raw.js';
 import type {
   InProcessEnd,
@@ -32,11 +38,12 @@ const RESTARTED_BOOT = '01KJXYKJYW4N8QGQ5W4GB6YB01';
 function restarted(
   options: WireStart,
   side: 'home' | 'computer',
-  features: readonly string[]
+  features: readonly string[],
+  extra: Partial<WireStart> = {}
 ): WireStart {
   return side === 'home'
-    ? { ...options, home: features as WireStart['home'] }
-    : { ...options, computer: features, bootId: RESTARTED_BOOT };
+    ? { ...options, ...extra, home: features as WireStart['home'] }
+    : { ...options, ...extra, computer: features, bootId: RESTARTED_BOOT };
 }
 
 /**
@@ -67,18 +74,13 @@ class InProcessConnection {
       },
       close: () => this.homeClosed(),
     };
-    this.computer = parts.computerLink(options.computer, pinRole, this.toHome, {
-      bootId: options.bootId ?? WIRE_BOOT,
-    });
+    const report = wireReport(options);
+    // The hello the real dialer would send, read by both ends.
+    const hello = parts.computerHello(options.computer, pinRole, report);
+    this.computer = parts.computerLink(hello, pinRole, this.toHome, report);
     this.link =
-      parts.homeLink(
-        options.computer,
-        home.fake,
-        this.toComputer,
-        homeRole,
-        home.state,
-        this.end
-      ) ?? CHAT_ONLY_HOME;
+      parts.homeLink(hello, home.fake, this.toComputer, homeRole, home.state, this.end) ??
+      CHAT_ONLY_HOME;
     // The home's connection sends the features frame first, then nothing else.
     if (this.link.featuresFrame) this.toComputer(JSON.stringify(this.link.featuresFrame));
     this.pump();
@@ -183,10 +185,16 @@ export function inProcessRunner(parts: InProcessParts): WireRunner {
         get computer() {
           return current.view();
         },
-        copy: async (bootId, features) => {
+        copy: async ({ bootId, bootKey, features, reports }) => {
           const copy = new InProcessConnection(
             parts,
-            { ...opts, bootId, computer: features ?? opts.computer },
+            {
+              ...opts,
+              bootId,
+              ...(bootKey ? { bootKey } : {}),
+              ...(reports === false ? { reports } : {}),
+              computer: features ?? opts.computer,
+            },
             home
           );
           all.push(copy);
@@ -196,9 +204,9 @@ export function inProcessRunner(parts: InProcessParts): WireRunner {
         drop: () => {
           for (const one of all) one.drop();
         },
-        restart: async (side, features) => {
+        restart: async (side, features, extra) => {
           current.drop();
-          opts = restarted(opts, side, features);
+          opts = restarted(opts, side, features, extra);
           // A restarted home is a new home process; a restarted computer meets the same home.
           if (side === 'home') {
             home.state.stop();
@@ -250,9 +258,7 @@ export function overWireRunner(parts: OverWireParts): WireRunner {
           fakeComputer(start.computer),
           start.now,
           identity,
-          {
-            bootId: start.bootId ?? WIRE_BOOT,
-          }
+          wireReport(start)
         );
         let handshake = 0;
         const dial = () => {
@@ -290,8 +296,14 @@ export function overWireRunner(parts: OverWireParts): WireRunner {
         get computer() {
           return current.view;
         },
-        copy: async (bootId, features) => {
-          const copy = process({ ...opts, bootId, computer: features ?? opts.computer });
+        copy: async ({ bootId, bootKey, features, reports }) => {
+          const copy = process({
+            ...opts,
+            bootId,
+            ...(bootKey ? { bootKey } : {}),
+            ...(reports === false ? { reports } : {}),
+            computer: features ?? opts.computer,
+          });
           all.push(copy);
           return copy.view;
         },
@@ -305,9 +317,9 @@ export function overWireRunner(parts: OverWireParts): WireRunner {
         drop: () => {
           for (const one of all) one.drop();
         },
-        restart: async (side, features) => {
+        restart: async (side, features, extra) => {
           current.drop();
-          opts = restarted(opts, side, features);
+          opts = restarted(opts, side, features, extra);
           if (side === 'home') {
             // A restarted home is a new home process; the computer dials it again.
             home.state.stop();

@@ -7,7 +7,7 @@
  */
 import { vi } from 'vitest';
 import { Wire } from './relay-socket-pair.js';
-import { WIRE_BOOT, WIRE_COMPUTER_ID, fakeComputer } from './wire-fakes.js';
+import { WIRE_COMPUTER_ID, fakeComputer } from './wire-fakes.js';
 import {
   CHAT_ONLY_HOME,
   HomeProcess,
@@ -15,6 +15,7 @@ import {
   outcomeOf,
   settle,
   wireIdentity,
+  wireReport,
 } from './wire-runner-pieces.js';
 import type {
   BootEnds,
@@ -90,12 +91,18 @@ export function uncheckedInProcess(
       deliver({ type: 'cancel', id });
       await quiet();
     },
+    heartbeat: async () => {
+      deliver({ type: 'heartbeat' });
+      await quiet();
+    },
     settle: quiet,
     drop: () => end.close(),
     redial: async () => {
       end.close();
       return uncheckedInProcess(parts, options, home);
     },
+    another: async (computer) =>
+      uncheckedInProcess(parts, computer ? { ...options, computer } : options, home),
   };
   return ends;
 }
@@ -139,12 +146,18 @@ export function uncheckedOverWire(
       raw.send({ type: 'cancel', id });
       await pumped();
     },
+    heartbeat: async () => {
+      raw.send({ type: 'heartbeat' });
+      await pumped();
+    },
     settle: pumped,
     drop: () => wire.drop(),
     redial: async () => {
       wire.drop();
       return uncheckedOverWire(parts, options, home);
     },
+    another: async (computer) =>
+      uncheckedOverWire(parts, computer ? { ...options, computer } : options, home),
   };
 }
 
@@ -183,9 +196,13 @@ export function bootOverWire(parts: OverWireParts, options: WireStart): BootEnds
     setTimeout(() => pair.pump(), 0);
     return pair.computer;
   };
-  const computer = parts.computer(connect, fakeComputer(options.computer), options.now, identity, {
-    bootId: options.bootId ?? WIRE_BOOT,
-  });
+  const computer = parts.computer(
+    connect,
+    fakeComputer(options.computer),
+    options.now,
+    identity,
+    wireReport(options)
+  );
   computer.boot();
   wire.pump();
   return {
