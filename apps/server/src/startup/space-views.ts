@@ -28,7 +28,14 @@ import {
   type SessionRelayWiring,
 } from '../services/core/session-relay/index.js';
 import { remoteAccessOn } from '../middleware/remote-access-switch.js';
-import { handOverTurn } from '../services/runs/index.js';
+import { getRunRecord, handOverTurn } from '../services/runs/index.js';
+import { ulid } from 'ulidx';
+import { COMPUTER_STATUS_MAX_RUNTIMES } from '@dorkos/shared/wire/status';
+import { runtimeRegistry } from '../services/core/runtime-registry.js';
+import {
+  EMPTY_REPORT,
+  type ComputerReportSource,
+} from '../services/core/session-relay/wire-clients/status-reporter.js';
 
 /**
  * Hand the session-list stream who may hear about each session, and which
@@ -67,6 +74,30 @@ export function wireScheduledChatMoves(): void {
   });
 }
 
+/** A runtime type as a status may name it. */
+const RUNTIME_TYPE = /^[a-z0-9][a-z0-9-]{0,31}$/;
+
+/**
+ * What this computer reports to its home (spec `space-computer-contract`
+ * §5.9): this process's boot, the run record's epoch, and the runtimes it
+ * runs. The other lists stay empty until the steps that build their sources.
+ */
+export function computerReport(): ComputerReportSource {
+  const bootId = getRunRecord()?.store.epoch ?? ulid();
+  return {
+    bootId: () => bootId,
+    runs: () => ({
+      ...EMPTY_REPORT,
+      runtimes: runtimeRegistry
+        .listRuntimes()
+        .map((runtime) => runtime.type)
+        .filter((type) => RUNTIME_TYPE.test(type))
+        .slice(0, COMPUTER_STATUS_MAX_RUNTIMES)
+        .map((type) => ({ type })),
+    }),
+  };
+}
+
 /**
  * Wire the session relay: the owner's own DorkOS on the web is answered with
  * the same origin lookups and room port the session routes use, so a room
@@ -86,6 +117,7 @@ export function wireSessionRelayStep(
     remoteAccessOn,
     deliverSessionStream,
     ownerAudience: operatorAudience,
+    report: computerReport(),
   });
   watchSessionRelaySwitch();
 }

@@ -15,17 +15,47 @@ import {
 import type { SpaceComputerRecord, StoredPlacement } from './record-store.js';
 
 /**
+ * What the home's channel knows of a computer's presence (spec §4.5), read by
+ * its channel id. Startup hands it over; until then no computer is present.
+ */
+export interface ComputerPresenceReader {
+  /** Whether it is present now. */
+  present(channelComputerId: string): boolean;
+  /** When this home last heard it, ISO 8601, or `null` since this home started. */
+  lastHeardAt(channelComputerId: string): string | null;
+}
+
+/** Whether a record's computer is present, and when it was last seen, as of now. */
+function presenceOf(
+  record: SpaceComputerRecord,
+  reader: ComputerPresenceReader | null
+): { present: boolean; lastSeenAt: string | null } {
+  if (record.kind === 'own') return { present: true, lastSeenAt: record.lastSeenAt };
+  const channel = record.unlinkedAt === null ? record.channelComputerId : null;
+  if (channel === null || reader === null) return { present: false, lastSeenAt: record.lastSeenAt };
+  const heard = reader.lastHeardAt(channel);
+  const stored = record.lastSeenAt;
+  return {
+    present: reader.present(channel),
+    lastSeenAt: heard !== null && (stored === null || heard > stored) ? heard : stored,
+  };
+}
+
+/**
  * One record's view.
  *
  * @param record - The record.
  * @param placements - The agents placed on it.
  * @param person - Whether the caller is a person, as the server worked it out.
+ * @param presence - The channel's presence, or `null` before startup handed it over.
  */
 export function viewOf(
   record: SpaceComputerRecord,
   placements: readonly StoredPlacement[],
-  person: boolean
+  person: boolean,
+  presence: ComputerPresenceReader | null
 ): SpaceComputerView {
+  const now = presenceOf(record, presence);
   const every: Required<SpaceComputerView> = {
     hostId: record.id,
     name: record.name,
@@ -33,7 +63,8 @@ export function viewOf(
     cloudComputerId: record.cloudComputerId,
     linkedAt: record.linkedAt,
     unlinkedAt: record.unlinkedAt,
-    lastSeenAt: record.lastSeenAt,
+    lastSeenAt: now.lastSeenAt,
+    present: now.present,
     features: record.features === null ? null : [...record.features],
     appVersion: record.appVersion,
     agents: placements

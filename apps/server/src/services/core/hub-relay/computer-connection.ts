@@ -58,6 +58,7 @@ import {
 } from '../session-relay/channel.js';
 import type { LinkedComputer } from './computer-store.js';
 import { AgentComputerLink, type AgentComputerHomeOptions } from './agent-computer-hello.js';
+import type { ComputerHello } from './computer-status/home-computers.js';
 import type { RelayFeaturesFrame } from '@dorkos/shared/session-relay-agent-computer';
 import type { AgentComputerFeature } from '@dorkos/shared/wire/features';
 
@@ -180,7 +181,7 @@ export class HubComputerConnection {
   /** The computer this connection is for. */
   readonly computerId: string;
   private current: State = { state: 'hello' };
-  private advertised: readonly string[] = [];
+  private hello: ComputerHello = { features: [], appVersion: '' };
   /** The agent-computer path, or `null` on today's path. */
   private agent: AgentComputerLink | null = null;
   private viewers = 0;
@@ -233,7 +234,7 @@ export class HubComputerConnection {
 
   /** The features the computer advertised in `hello`. A hint, never a permission. */
   get features(): readonly string[] {
-    return this.advertised;
+    return this.hello.features;
   }
 
   /** The agent-computer features both sides named; empty on today's path. */
@@ -348,7 +349,7 @@ export class HubComputerConnection {
   /** Why a request cannot go out now, or `null` when it can. */
   private refusal(request: RelayRequest, atCap: boolean): RelayError | null {
     if (this.current.state !== 'open') return RELAY_COMPUTER_OFFLINE;
-    const feature = missingRelayFeature(this.advertised, request);
+    const feature = missingRelayFeature(this.hello.features, request);
     if (feature) {
       return {
         status: 501,
@@ -366,7 +367,7 @@ export class HubComputerConnection {
    * the field rather than ignore it.
    */
   private requestFrame(id: string, request: RelayRequest, device?: RelayDevice): RelayWebFrame {
-    return device && this.advertised.includes(SESSION_RELAY_DEVICE_FEATURE)
+    return device && this.hello.features.includes(SESSION_RELAY_DEVICE_FEATURE)
       ? { type: 'request', id, request, device }
       : { type: 'request', id, request };
   }
@@ -429,8 +430,8 @@ export class HubComputerConnection {
       this.close(1000);
       return;
     }
-    // `answerHello` parsed this same text already; read the features from it.
-    this.advertised = decodeRelayFrame(helloText, RelayHelloFrameSchema)?.features ?? [];
+    // `answerHello` parsed this same text already; read what it said from it.
+    this.hello = decodeRelayFrame(helloText, RelayHelloFrameSchema) ?? this.hello;
     this.current = { state: 'finishing', pending: answered.pending };
   }
 
@@ -445,9 +446,7 @@ export class HubComputerConnection {
     if (this.handshakeTimer) clearTimeout(this.handshakeTimer);
     this.handshakeTimer = null;
     this.current = { state: 'open', channel };
-    this.agent = AgentComputerLink.open(this.options, this.advertised, (text) =>
-      this.sendText(text)
-    );
+    this.agent = AgentComputerLink.open(this.options, this.hello, (t) => this.sendText(t), this);
     // The features frame goes first, so the computer can refuse it anywhere else.
     if (this.agent?.featuresFrame) this.sendInner(this.agent.featuresFrame);
     this.heardFromComputer();
@@ -467,8 +466,9 @@ export class HubComputerConnection {
       this.heardFromComputer();
       return;
     }
-    if (read?.kind === 'close' && read.reason === 'refusals') {
-      logger.warn('[HubRelay] A computer sent too many refused calls; closing');
+    if (read?.kind === 'close' && read.reason) {
+      const why = read.reason === 'refusals' ? 'sent too many refused calls' : 'was refused';
+      logger.warn(`[HubRelay] A computer ${why}; closing`);
       this.close(1008);
       return;
     }

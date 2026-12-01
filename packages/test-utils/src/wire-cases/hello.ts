@@ -20,7 +20,7 @@ const CALL: RelayCall = {
   tool: 'mesh_list',
   input: {},
 };
-const STATUS: RelayCall = { op: 'computer.status', busy: false, turns: [] };
+const STATUS: RelayCall = { op: 'computer.status' };
 
 /** Feature lists that overlap in part: only `tools.list` is in both. */
 const PARTIAL: WireStart = {

@@ -513,6 +513,10 @@
       "types": "./src/wire/limits.ts",
       "default": "./dist/wire/limits.js"
     },
+    "./wire/status": {
+      "types": "./src/wire/status.ts",
+      "default": "./dist/wire/status.js"
+    },
     "./session-relay-link": {
       "types": "./src/session-relay-link.ts",
       "default": "./dist/session-relay-link.js"

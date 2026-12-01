@@ -51,6 +51,11 @@ export {
 export { browserDevice, browserDeviceSetCookie, mintBrowserDeviceId } from './browser-device.js';
 export { closeAllComputerConnections, computerConnection } from './hub-relay-registry.js';
 export {
+  homeComputers,
+  type ComputerHello,
+  type ComputerRecordPort,
+} from './computer-status/home-computers.js';
+export {
   hubLinkSigner,
   hubRelayComputerRoute,
   liveServingOrigin,

@@ -27,6 +27,7 @@ const PROBLEM_SAYS: Record<RelayHomeProblem, string> = {
   unrecognised: 'The home does not recognise this computer',
   unproved: 'The server at the home’s address could not prove it is the home',
   outdated: 'The home needs a newer relay version than this computer has',
+  duplicate: 'Another copy of this computer is connected to the home',
 };
 
 /**
@@ -83,9 +84,17 @@ export class RelayKeepUp {
     this.problem = null;
   }
 
-  /** A connection proved itself. */
+  /**
+   * A connection proved itself. A refused copy stays named until the home
+   * takes a status ({@link accepted}), so a run of refusals is named once.
+   */
   proved(): void {
     this.backoff.connected();
+    if (this.problem !== 'duplicate') this.problem = null;
+  }
+
+  /** The home took this computer's status: it is the live copy. */
+  accepted(): void {
     this.problem = null;
   }
 

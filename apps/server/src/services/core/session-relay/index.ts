@@ -179,6 +179,7 @@ export function createSessionRelayDialer(
       sessionRelayPresence().deviceSeen(device.id);
     },
     onHomeProblem: (refusal) => recordHomeRefusal(refusal),
+    report: () => wiring?.report ?? null,
     connect,
   });
 }

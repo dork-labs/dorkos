@@ -14773,7 +14773,7 @@ export interface components {
             meta?: string;
         };
         /** @enum {string} */
-        NotificationKind: "step-up.remote-refused" | "ask.pending" | "schedule.parked" | "schedule.armed_by_agent" | "approval.pending" | "session.error" | "turn.completed" | "run.completed" | "dm.received" | "mention.received" | "agent.note" | "dead-letter.created" | "agent.unreachable" | "signin.required" | "update.installed" | "report.daily" | "account.limited" | "account.reset" | "credits.refused" | "extension.approval" | "extension.decision" | "extension.stopped" | "extension.work_not_started" | "turn.restarted" | "community.owner-replacement" | "community.teammate-limit" | "community.teammate-limits-reset" | "spending.near-limit" | "spending.limit-reached" | "spending.meter-reset" | "browser.handoff" | "heartbeat.credits-offer" | "connector.destructive_pending" | "connector.destructive_executed" | "connector.access_narrowed" | "connector.write_available" | "mcp-server.tool_added" | "mcp-server.reserved_name" | "web.new_device" | "signin.check_added" | "signin.check_removed" | "agent.secret_files" | "agent.folder_rules_too_long" | "program.carried_over" | "account.signin_review" | "shell.check_down" | "report.undelivered" | "todo.changed";
+        NotificationKind: "step-up.remote-refused" | "ask.pending" | "schedule.parked" | "schedule.armed_by_agent" | "approval.pending" | "session.error" | "turn.completed" | "run.completed" | "dm.received" | "mention.received" | "agent.note" | "dead-letter.created" | "agent.unreachable" | "signin.required" | "update.installed" | "report.daily" | "account.limited" | "account.reset" | "credits.refused" | "extension.approval" | "extension.decision" | "extension.stopped" | "extension.work_not_started" | "turn.restarted" | "community.owner-replacement" | "community.teammate-limit" | "community.teammate-limits-reset" | "spending.near-limit" | "spending.limit-reached" | "spending.meter-reset" | "browser.handoff" | "heartbeat.credits-offer" | "connector.destructive_pending" | "connector.destructive_executed" | "connector.access_narrowed" | "connector.write_available" | "mcp-server.tool_added" | "mcp-server.reserved_name" | "web.new_device" | "computer.duplicate" | "signin.check_added" | "signin.check_removed" | "agent.secret_files" | "agent.folder_rules_too_long" | "program.carried_over" | "account.signin_review" | "shell.check_down" | "report.undelivered" | "todo.changed";
         /** @enum {string} */
         NotificationTier: "blocking" | "notable" | "quiet";
         NotificationSubject: {
@@ -15656,6 +15656,8 @@ export interface components {
             unlinkedAt: string | null;
             /** @description When it was last present; null before then. */
             lastSeenAt: string | null;
+            /** @description Whether the computer has reported in the last 90 seconds. The home itself always is; a computer too old to report is present while it is connected. */
+            present: boolean;
             /** @description The features its last hello named; null before one. */
             features: string[] | null;
             /** @description The DorkOS version its last hello named. */
@@ -15674,7 +15676,7 @@ export interface components {
             /** @description Notable events, newest first, at most 50. Only for a person caller. */
             events?: {
                 /** @enum {string} */
-                code: "linked" | "relinked" | "unlinked" | "renamed" | "repaired";
+                code: "linked" | "relinked" | "unlinked" | "renamed" | "repaired" | "duplicate";
                 /** Format: date-time */
                 at: string;
             }[];
@@ -64101,7 +64103,7 @@ export interface operations {
                         paused: boolean;
                         connected: boolean;
                         /** @enum {string} */
-                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated";
+                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated" | "duplicate";
                         pinnedAt: string | null;
                         suggestedName: string;
                     };
@@ -64198,7 +64200,7 @@ export interface operations {
                         paused: boolean;
                         connected: boolean;
                         /** @enum {string} */
-                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated";
+                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated" | "duplicate";
                         pinnedAt: string | null;
                         suggestedName: string;
                     };
@@ -64327,7 +64329,7 @@ export interface operations {
                         paused: boolean;
                         connected: boolean;
                         /** @enum {string} */
-                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated";
+                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated" | "duplicate";
                         pinnedAt: string | null;
                         suggestedName: string;
                     };
@@ -64415,7 +64417,7 @@ export interface operations {
                         paused: boolean;
                         connected: boolean;
                         /** @enum {string} */
-                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated";
+                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated" | "duplicate";
                         pinnedAt: string | null;
                         suggestedName: string;
                     };
@@ -69727,7 +69729,7 @@ export interface operations {
                         paused: boolean;
                         connected: boolean;
                         /** @enum {string} */
-                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated";
+                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated" | "duplicate";
                         pinnedAt: string | null;
                         suggestedName: string;
                     };
@@ -70083,7 +70085,7 @@ export interface operations {
                         paused: boolean;
                         connected: boolean;
                         /** @enum {string} */
-                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated";
+                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated" | "duplicate";
                         pinnedAt: string | null;
                         suggestedName: string;
                     };

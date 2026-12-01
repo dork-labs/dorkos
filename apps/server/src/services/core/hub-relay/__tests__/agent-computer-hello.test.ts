@@ -27,6 +27,8 @@ import {
   HubComputerConnection,
   type HubComputerConnectionOptions,
 } from '../computer-connection.js';
+import { HomeComputers } from '../computer-status/home-computers.js';
+import { HubRelayRegistry } from '../hub-relay-registry.js';
 import { Wire } from '@dorkos/test-utils/relay-socket-pair';
 import { rawComputerOn } from './raw-computer.js';
 
@@ -49,12 +51,20 @@ const computerKey: KeyObject = generateKeyPairSync('ed25519').privateKey;
 
 type HomeOptions = Omit<HubComputerConnectionOptions, 'socket' | 'computer' | 'signer'>;
 
+/** A home of its own for each connection, on the faked clock, so no count carries over. */
+const freshHome = () =>
+  new HomeComputers(new HubRelayRegistry(() => Date.now()), {
+    steady: () => Date.now(),
+    wall: () => Date.now(),
+  });
+
 /** The home end over a fresh wire. */
 function home(wire: Wire, options: HomeOptions = {}) {
   return new HubComputerConnection({
     socket: wire.hub,
     computer: { computerId: 'computer-1', computerKey: pinnableKey(computerKey) },
     signer: { sign: (data) => sign(null, data, hubKey), origin: ORIGIN },
+    home: freshHome(),
     ...options,
   });
 }
@@ -137,9 +147,9 @@ function rawComputer(features: readonly string[], options: HomeOptions) {
   return { wire, hub, received, send, results };
 }
 
-/** Deliver what was sent, letting served calls answer between rounds. */
+/** Deliver what was sent, letting calls be admitted and answered between rounds. */
 async function flush(wire: Wire): Promise<void> {
-  for (let round = 0; round < 5; round += 1) {
+  for (let round = 0; round < 200; round += 1) {
     wire.pump();
     await Promise.resolve();
   }
@@ -280,7 +290,7 @@ describe('the hello both ways', () => {
     computer.send({
       type: 'call',
       id: 'c1',
-      call: { op: 'computer.status', busy: false, turns: [] },
+      call: { op: 'computer.status' },
     });
     await flush(computer.wire);
     expect(computer.results()[0]).toMatchObject({

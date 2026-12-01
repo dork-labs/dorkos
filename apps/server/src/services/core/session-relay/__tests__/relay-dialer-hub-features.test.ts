@@ -219,4 +219,26 @@ describe('the computer’s half of the hello', () => {
     });
     expect(home.dialer.connected).toBe(true);
   });
+
+  it.each(['session.send', 'session.interrupt', 'interaction.respond'])(
+    'refuses %s on an agent-computer pin: its turns go only through the turn port',
+    (op) => {
+      const home = rawHome(CHAT_ONLY);
+      const request =
+        op === 'interaction.respond'
+          ? { op, sessionId: SESSION, answer: { kind: 'answer', toolCallId: 't1', answers: {} } }
+          : op === 'session.send'
+            ? { op, sessionId: SESSION, content: 'hello' }
+            : { op, sessionId: SESSION };
+      home.send(home.seal({ type: 'request', id: 'r1', request }));
+      expect(home.received).toContainEqual(
+        expect.objectContaining({
+          type: 'error',
+          id: 'r1',
+          error: expect.objectContaining({ code: 'not_supported' }),
+        })
+      );
+      expect(home.dialer.connected).toBe(true);
+    }
+  );
 });

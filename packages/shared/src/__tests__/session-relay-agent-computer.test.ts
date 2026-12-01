@@ -74,8 +74,22 @@ const EVERY_CALL: RelayCall[] = [
     tool: 'memory_write',
     input: { action: 'add', text: 'Dorian prefers short reports.' },
   },
-  { op: 'computer.status', busy: true, turns: [{ agentId: AGENT, sessionId: SESSION }] },
-  { op: 'computer.status', busy: false, turns: [] },
+  { op: 'computer.status' },
+  {
+    op: 'computer.status',
+    runs: {
+      bootId: AGENT,
+      held: [{ runId: AGENT, rulesVersion: 1 }],
+      owed: [],
+      owedMore: false,
+      chats: [{ sessionId: SESSION, runtimeType: 'claude-code', cwd: '/srv/agents/scout' }],
+      facts: [],
+      factsMore: false,
+      asks: [],
+      runtimes: [{ type: 'claude-code' }],
+      outboxFull: false,
+    },
+  },
 ];
 
 /** A JSON object whose serialization is at least `bytes` UTF-8 bytes. */
@@ -200,13 +214,9 @@ describe('calls from the computer', () => {
     }
   });
 
-  it('refuses an idle computer that reports turns', () => {
-    const call = {
-      op: 'computer.status',
-      busy: false,
-      turns: [{ agentId: AGENT, sessionId: SESSION }],
-    };
-    expect(RelayCallSchema.safeParse(call).success).toBe(false);
+  it('refuses a status that says more runs are owed without a full list', () => {
+    const runs = { ...(EVERY_CALL[3] as { runs: object }).runs, owedMore: true };
+    expect(RelayCallSchema.safeParse({ op: 'computer.status', runs }).success).toBe(false);
   });
 
   it('refuses, never cuts, a tool output past its cap', () => {

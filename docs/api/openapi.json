@@ -17525,6 +17525,7 @@
           "mcp-server.tool_added",
           "mcp-server.reserved_name",
           "web.new_device",
+          "computer.duplicate",
           "signin.check_added",
           "signin.check_removed",
           "agent.secret_files",
@@ -20874,6 +20875,10 @@
             ],
             "description": "When it was last present; null before then."
           },
+          "present": {
+            "type": "boolean",
+            "description": "Whether the computer has reported in the last 90 seconds. The home itself always is; a computer too old to report is present while it is connected."
+          },
           "features": {
             "type": [
               "array",
@@ -20935,7 +20940,8 @@
                     "relinked",
                     "unlinked",
                     "renamed",
-                    "repaired"
+                    "repaired",
+                    "duplicate"
                   ]
                 },
                 "at": {
@@ -20960,6 +20966,7 @@
           "linkedAt",
           "unlinkedAt",
           "lastSeenAt",
+          "present",
           "features",
           "appVersion",
           "agents"
