@@ -583,6 +583,8 @@ function requestsFor(route: string): [method: string, path: string][] {
 
 const AS_AGENT = { host: '127.0.0.1:4242', 'x-dorkos-agent': 'agent-live' };
 const refused = REFUSED.flatMap(([, routes]) => routes);
+/** Every write route the census names, open or refused. */
+const classified = [...AGENT_COMPUTER_WRITES.keys(), ...OWN_AUTHORIZER.keys(), ...refused];
 
 beforeEach(() => {
   role.value = 'agent-computer';
@@ -590,7 +592,6 @@ beforeEach(() => {
 
 describe('the write census', () => {
   it('classifies every write route exactly once', () => {
-    const classified = [...AGENT_COMPUTER_WRITES.keys(), ...OWN_AUTHORIZER.keys(), ...refused];
     const unclassified = WRITE_ROUTES.filter((route) => !classified.includes(route));
     // A new write route lands here: add it to AGENT_COMPUTER_WRITES with why an
     // agent needs it, or to REFUSED with why it is the hub's or a person's.
@@ -600,7 +601,6 @@ describe('the write census', () => {
   });
 
   it('names only routes the server serves', () => {
-    const classified = [...AGENT_COMPUTER_WRITES.keys(), ...OWN_AUTHORIZER.keys(), ...refused];
     expect(classified.filter((route) => !WRITE_ROUTES.includes(route))).toEqual([]);
   });
 
