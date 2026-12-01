@@ -47,6 +47,8 @@ export const REPO_WIDE_SUITES = [
   '__tests__/check-design-tokens-floors.test.ts',
   // Reads apps/server/src/services and the services import boundary's baseline (DOR-4924).
   '__tests__/check-import-boundary.test.ts',
+  // Loads the import boundary's rule, which reads apps/server's side map (DOR-4924, folder moves).
+  '__tests__/import-boundary-moves.test.ts',
   // Reads the owner-checks baseline; builds a TypeScript program over a fixture (DOR-5331).
   '__tests__/check-owner-checks.test.ts',
   '__tests__/check-own-mocks.test.ts',
