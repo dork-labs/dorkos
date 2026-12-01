@@ -59,6 +59,7 @@ import {
   type AgentHaltOutcome,
   type BusyContext,
   type WaitingKind,
+  type HandedOffWork,
 } from './notice-copy.js';
 import type { BudgetRefusalScope } from '../limits/turn-budget.js';
 
@@ -761,11 +762,13 @@ export class RoomNoticeLog {
    * @param room - The room that was stopped.
    * @param stopped - How many in-flight turns were interrupted. `0` is a real
    *   answer and still speaks: it says the room was already idle.
+   * @param handedOff - Work this room handed to an agent's own chat that is
+   *   still going there, which this Stop did not reach (DOR-5563).
    */
-  reportHalted(room: Room, stopped: number): void {
+  reportHalted(room: Room, stopped: number, handedOff: HandedOffWork[] = []): void {
     if (this.noticedHalt.has(room.id)) return;
     if (
-      this.write(room.id, buildHaltedNotice(stopped), null, {
+      this.write(room.id, buildHaltedNotice(stopped, handedOff), null, {
         cascade: { root: room.id, depth: 0 },
       })
     ) {

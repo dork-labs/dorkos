@@ -16,4 +16,5 @@ them before the retry, so if the retry posted nothing, the fail verdict stood on
 details. Now the decision step moves them to `security-findings.first`: its only `rm -rf` is on that aside
 folder, and the folder is pinned. The post step sends them only when the retry saved none, and its trap
 removes both folders. Nothing measurable should move. Revert if Security ever receives a first attempt's
-details for a head whose retry posted a verdict with details of its own.
+details for a head whose retry posted any verdict. A retry's pass discards the set-aside copy
+(`review-gh.sh`, Dec 1, t2d's follow-up), and a retry's fail saves its own details, which are sent instead.

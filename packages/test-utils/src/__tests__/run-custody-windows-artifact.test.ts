@@ -201,6 +201,11 @@ async function fixturePackage(
     const modulePath = join(root, 'src', 'run-custody', 'windows', 'artifact.mjs');
     await mkdir(dirname(modulePath), { recursive: true });
     await copyFile(new URL('../run-custody/windows/artifact.mjs', import.meta.url), modulePath);
+    // artifact.mjs imports its file checks from beside it.
+    await copyFile(
+      new URL('../run-custody/windows/artifact-files.mjs', import.meta.url),
+      join(dirname(modulePath), 'artifact-files.mjs')
+    );
     const { resolveWindowsCustodyArtifact: resolve } = (await import(
       /* @vite-ignore */ pathToFileURL(modulePath).href
     )) as typeof import('../run-custody/windows/artifact.mjs');

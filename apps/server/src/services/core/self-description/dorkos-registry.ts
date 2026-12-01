@@ -64,6 +64,8 @@ import { notificationReadDomain } from '../../notifications/reads/notification-r
 import { pushDoorDomain } from '../../notifications/doors/push-door-capabilities.js';
 import { clientErrorDomain } from '../telemetry/client-error-capability.js';
 import { workbenchPortCheckDomain } from '../runtime-doors/port-check-capability.js';
+import { profileDoorDomain } from '../../identity/doors/profile-capabilities.js';
+import { readStateDoorDomain } from '../../identity/doors/read-state-capability.js';
 import { workClaimDomain } from '../../session/claims/work-claim-capabilities.js';
 import { programClaimDomain } from '../../session/claims/program-claim-capabilities.js';
 import { programClaimNotes } from '../../session/claims/program-claim-service.js';
@@ -246,6 +248,9 @@ export function composeDorkOsCapabilityRegistry(
   // one, and the push devices beside it (DOR-4978).
   if (deps.notificationReadDeps) domains.push(notificationReadDomain);
   if (deps.pushDoorDeps) domains.push(pushDoorDomain);
+  // The person's profile writes and read cursors, each on the caller's room author (DOR-4978).
+  if (deps.profileDoorDeps) domains.push(profileDoorDomain);
+  if (deps.readStateDoorDeps) domains.push(readStateDoorDomain);
   // Chat from the web, on `/api/session-relay` (DOR-4978).
   if (deps.sessionRelayDeps) domains.push(sessionRelayDomain);
   // The chat-connection setup reads on `/api/relay`, while chat connections run (DOR-4978).
@@ -427,6 +432,8 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     extensionListDomain,
     notificationReadDomain,
     pushDoorDomain,
+    profileDoorDomain,
+    readStateDoorDomain,
     sessionRelayDomain,
     relaySetupReadDomain,
     roomsDomain,
@@ -491,6 +498,8 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     pushDoorDeps: {} as CapabilityDeps['pushDoorDeps'],
     clientErrorDeps: {} as CapabilityDeps['clientErrorDeps'],
     portCheckDeps: {} as CapabilityDeps['portCheckDeps'],
+    profileDoorDeps: {} as CapabilityDeps['profileDoorDeps'],
+    readStateDoorDeps: {} as CapabilityDeps['readStateDoorDeps'],
     sessionRelayDeps: {} as CapabilityDeps['sessionRelayDeps'],
     relaySetupReadDeps: {} as CapabilityDeps['relaySetupReadDeps'],
     roomDeps: {} as CapabilityDeps['roomDeps'],

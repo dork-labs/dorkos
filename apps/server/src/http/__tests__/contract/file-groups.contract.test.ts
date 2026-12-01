@@ -930,14 +930,6 @@ contractSuite('file, diff, upload and profile groups', [
     expect: { status: 400, schema: VALIDATION_FAILED },
   },
   {
-    name: 'PATCH /api/profile refuses an agent it cannot verify',
-    method: 'PATCH',
-    path: '/api/profile',
-    headers: AGENT,
-    body: { displayName: 'Agent' },
-    expect: { status: 401, headers: PROBLEM_TYPE },
-  },
-  {
     name: 'POST /api/profile/avatar refuses an agent before reading the body',
     method: 'POST',
     path: '/api/profile/avatar',
@@ -1037,13 +1029,6 @@ contractSuite('file, diff, upload and profile groups', [
     method: 'DELETE',
     path: '/api/profile/avatar',
     expect: { status: 204, body: '' },
-  },
-  {
-    name: 'DELETE /api/profile/avatar refuses an agent',
-    method: 'DELETE',
-    path: '/api/profile/avatar',
-    headers: AGENT,
-    expect: { status: 401, headers: PROBLEM_TYPE },
   },
   {
     name: 'POST /api/profile/identities/:authorId is a 404 for an author that does not exist',

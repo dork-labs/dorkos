@@ -93,8 +93,25 @@ export function useNoticeSessionLink(roomId: string, entry: RoomEntry): NoticeSe
     [authorId, navigate, queryClient, readLocation, roomId, sessionId, transport]
   );
 
-  return useMemo(
-    () => (sessionId === null ? null : { href: sessionHref({ session: sessionId }), onOpen }),
-    [onOpen, sessionId]
+  // A halt's line about work still going in an agent's own chat names that
+  // chat itself (DOR-5563): it is not the agent's seat here, so the bindings
+  // above do not hold it, and its id does not go stale.
+  const handedOff = entry.kind === 'notice' ? entry.body.handedOff?.sessionId : undefined;
+  const openHandedOff = useCallback(
+    (event: MouseEvent<HTMLAnchorElement>) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+      event.preventDefault();
+      if (handedOff !== undefined) void navigate(toSession({ session: handedOff }));
+    },
+    [handedOff, navigate]
   );
+
+  return useMemo(() => {
+    if (handedOff !== undefined) {
+      return { href: sessionHref({ session: handedOff }), onOpen: openHandedOff };
+    }
+    return sessionId === null ? null : { href: sessionHref({ session: sessionId }), onOpen };
+  }, [handedOff, onOpen, openHandedOff, sessionId]);
 }
