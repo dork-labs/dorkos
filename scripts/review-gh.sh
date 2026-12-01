@@ -234,14 +234,16 @@ case "$sub" in
     # The details behind a fail go to Security, encrypted (security-findings
     # below). Where the workflow provides for them, a fail without them is
     # refused, so the author never gets a verdict nobody can explain. A pass is
-    # the final word, so it discards any details saved earlier in the run.
+    # the final word, so it discards any details saved earlier in the run,
+    # including a stopped first attempt's copy that the retry set aside
+    # ("$fdir.first"), which the post step would otherwise send.
     if [ -n "${REVIEW_FINDINGS_DIR:-}" ]; then
       findings_dir
       if [ "$verdict" = fail ]; then
         [ -s "$fdir/findings.txt" ] && [ "$(cat "$fdir/head" 2>/dev/null)" = "$sha" ] ||
           die "security-verdict fail needs the details saved first: run security-findings '<details>', then this again"
       else
-        rm -f "$fdir/findings.txt" "$fdir/head"
+        rm -f "$fdir/findings.txt" "$fdir/head" "$fdir.first/findings.txt" "$fdir.first/head"
       fi
     fi
 
