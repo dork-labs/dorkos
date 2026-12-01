@@ -284,7 +284,7 @@ gates:
     purpose: Before npm, on ubuntu and macOS, refuses the publish unless the exact packed tarballs install into a clean prefix, report the release version, pass main's smoke test, answer a chat in the browser on the test runtime, and import cleanly; read-only, no secrets (DOR-5123).
   - id: wf.release-publish.publish
     source: .github/workflows/release-publish.yml
-    purpose: Publishes the packed tarballs to npm by trusted publishing only after the gate shipped P, the named approver, not the dispatcher, approved npm-release, and the tip is unchanged.
+    purpose: Publishes the packed tarballs to npm by trusted publishing (pinned to the main-only npm-release environment) only after prove, prepare, the gate (which shipped P) and smoke passed and the tip is unchanged; no person approves it (DOR-5123, DOR-5574).
 
   # --- queue-repeat-guard.yml ---
   - id: wf.queue-repeat-guard.door

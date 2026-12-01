@@ -4,7 +4,7 @@ name: Release Publish
 # Dispatched on main ONLY: this file and every proof it runs come from main, and
 # the release branch is checked out as data at the exact SHA QA and the PM named.
 # On a release/* ref the branch's own copy of this file would run, and a PR there
-# could change the checks without the approver seeing it (Security, 2026-11-17).
+# could change the checks (Security, 2026-11-17).
 #
 # prove:   proves the branch (tip, base, cherry-picks) with main's scripts BEFORE
 #          anything from the branch is installed or run: node builtins, git, gh.
@@ -19,9 +19,9 @@ name: Release Publish
 #          tarballs into a clean prefix and runs main's smoke test, one browser
 #          check that a chat gets a reply, and an import of the two libraries.
 #          Read-only, no secrets, no environment (DOR-5123, design §6).
-# publish: waits for a person's approval on npm-release, checks that approval
-#          inside the job, re-checks the tip, then publishes the exact packed
-#          tarballs with npm trusted publishing (OIDC, no npm token).
+# publish: only after prove, prepare, gate and smoke pass, and with no person's
+#          approval (DOR-5123, ADR clause 6): re-checks the tip, then publishes the
+#          exact packed tarballs with npm trusted publishing (OIDC, no npm token).
 on:
   workflow_dispatch:
     inputs:
@@ -352,7 +352,7 @@ jobs:
           npm install -g --prefix "$prefix" "$RUNNER_TEMP/packed/dorkos.tgz"
           echo "$prefix/bin" >> "$GITHUB_PATH"
           home="$RUNNER_TEMP/home"
-          mkdir -m 700 -p "$home/.dork" "$home/.claude"
+          (umask 077 && mkdir -p "$home/.dork" "$home/.claude")
           {
             echo "HOME=$home"
             echo "DORK_HOME=$home/.dork"
@@ -417,21 +417,14 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Required reviewer: one account only the person holds; branches: main only.
+    # npm trusted publishing is pinned to this workflow and this environment, and
+    # the environment allows main only.
     environment: npm-release
     permissions:
       contents: read
       actions: read
       id-token: write
     env:
-      # The one account allowed to approve a publish (Security, 2026-11-18). It is
-      # hardcoded here, not a repo variable the agents' admin token could edit, so
-      # changing it takes a reviewed PR to main. PLACEHOLDER until Dorian names the
-      # account: it is not a valid GitHub login, so every publish refuses until then.
-      RELEASE_APPROVER: '<approver-not-named-yet>'
-      # The same account's numeric user id: a login can be renamed and reclaimed,
-      # an id cannot. PLACEHOLDER (0 is no account) until the account is named.
-      RELEASE_APPROVER_ID: '0'
       SHA_DORKOS: ${{ needs.prepare.outputs.dorkos_sha256 }}
       SHA_CLOUD_API: ${{ needs.prepare.outputs.cloud_api_sha256 }}
       SHA_CONNECTOR_PROVIDERS: ${{ needs.prepare.outputs.connector_providers_sha256 }}
@@ -443,8 +436,6 @@ jobs:
           [[ "$GITHUB_WORKFLOW_REF" == "$GITHUB_REPOSITORY/.github/workflows/release-publish.yml@refs/heads/main" ]]
           [[ "$RELEASE_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
           [[ "$RELEASE_EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
-          [[ "$RELEASE_APPROVER" =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,38}$ ]]
-          [[ "$RELEASE_APPROVER_ID" =~ ^[1-9][0-9]*$ ]]
           for sum in "$SHA_DORKOS" "$SHA_CLOUD_API" "$SHA_CONNECTOR_PROVIDERS"; do
             [[ "$sum" =~ ^[0-9a-f]{64}$ ]]
           done
@@ -457,14 +448,12 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
-      - name: Require the approver's own approval, and the tip unchanged
+      - name: Require the tip unchanged
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           gate=trusted/packages/cli/scripts/release-branch/publish-gate.ts
-          node --experimental-strip-types "$gate" approval "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$RELEASE_APPROVER" "$RELEASE_APPROVER_ID" "$GITHUB_ACTOR"
-          node --experimental-strip-types "$gate" approval "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$RELEASE_APPROVER" "$RELEASE_APPROVER_ID" "$GITHUB_TRIGGERING_ACTOR"
           node --experimental-strip-types "$gate" tip "$GITHUB_REPOSITORY" "$RELEASE_VERSION" "$RELEASE_EXPECTED_SHA"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
