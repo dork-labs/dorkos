@@ -33,6 +33,11 @@ import { pinnableKey } from '../../services/core/session-relay/channel.js';
 import { signRelayLinkRequest } from '../../services/core/session-relay/link-signature.js';
 import { SpaceComputerStore } from '../../services/space-computers/index.js';
 import { createHubLinkRoutes, linkWithRecord } from '../hub-link.js';
+import type { AuditEvent } from '@dorkos/shared/audit-schemas';
+import { AuditLog } from '../../services/audit/audit-log.js';
+import { AccountIds } from '../../services/audit/account-ids.js';
+import { initAuditTrail, resetAuditTrail } from '../../services/audit/audit-trail.js';
+import { readLinkedComputersChecked } from '../../services/core/hub-relay/index.js';
 
 const ORIGIN = 'https://hub.made-up.example';
 const OWNER: AuditActor = { accountId: 'acct_owner', kind: 'person', name: 'Ada' };
@@ -47,11 +52,22 @@ let store: SpaceComputerStore;
 let db: ReturnType<typeof createTestDb>;
 let codes: LinkCodeBook;
 let app: Hono<ApiEnv>;
+let audited: AuditEvent[];
+/** Pass the route's check before the code, to reach the file only once the code is spent. */
+let skipReadableCheck: boolean;
 
 beforeEach(() => {
+  skipReadableCheck = false;
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-link-record-'));
   db = createTestDb();
   store = new SpaceComputerStore(db);
+  const log = new AuditLog(db);
+  audited = [];
+  log.observe((event) => audited.push(event));
+  initAuditTrail({
+    log,
+    accounts: new AccountIds({ db, installId: 'inst-1', readOwnerAccount: () => null }),
+  });
   codes = new LinkCodeBook();
   app = new Hono<ApiEnv>();
   // The chain's body parser, as `http/request-body.ts` sets it.
@@ -68,10 +84,14 @@ beforeEach(() => {
       owner: () => null,
       consume: (code) => codes.consume(code),
       link: linkWithRecord({ dorkHome: home, store: () => store }),
+      readable: () => skipReadableCheck || readLinkedComputersChecked(home).ok,
     })
   );
 });
-afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
+afterEach(() => {
+  resetAuditTrail();
+  fs.rmSync(home, { recursive: true, force: true });
+});
 
 /** A computer's v2 link request, signed with its own key. */
 function request(
@@ -154,4 +174,52 @@ describe('R1: linking an agent computer makes its record', () => {
     expect(readLinkedComputers(home)[0]?.hostId).toBeUndefined();
     expect(store.all()).toEqual([]);
   });
+});
+
+describe('a linked computers’ file that does not parse', () => {
+  const file = () => path.join(home, 'hub-relay', 'computers.json');
+  const breakFile = () => {
+    fs.mkdirSync(path.dirname(file()), { recursive: true });
+    fs.writeFileSync(file(), '{');
+  };
+  const detail = async (res: Response) => ((await res.json()) as { detail: string }).detail;
+
+  it.each([
+    ['a Mac', { kind: 'chats' }],
+    ['an agent computer', { kind: 'added' }],
+  ] as const)('refuses %s before its code is spent, writing nothing', async (_label, target) => {
+    breakFile();
+    const body = request(mint(target));
+    const res = await post(body);
+    expect(res.status).toBe(503);
+    expect(await detail(res)).toBe(
+      'This hub can’t read its linked computers right now. Your code still works.'
+    );
+    expect(fs.readFileSync(file(), 'utf8')).toBe('{');
+    expect(store.all()).toEqual([]);
+    // The code still works once the file reads again.
+    fs.writeFileSync(file(), '[]');
+    expect((await post(body)).status).toBe(200);
+  });
+
+  it.each([
+    ['a Mac', { kind: 'chats' }],
+    ['an agent computer', { kind: 'added' }],
+  ] as const)(
+    'refuses %s found only after the code is spent, saying so, and never writes over it',
+    async (_label, target) => {
+      breakFile();
+      skipReadableCheck = true;
+      const res = await post(request(mint(target)));
+      expect(res.status).toBe(503);
+      expect(await detail(res)).toBe(
+        'This hub can’t read its linked computers. That code is used; make a new one.'
+      );
+      expect(fs.readFileSync(file(), 'utf8')).toBe('{');
+      expect(store.all()).toEqual([]);
+      expect(audited.filter((event) => event.action === 'hub.relay.computer.link')).toEqual([
+        expect.objectContaining({ outcome: 'refused', error: 'unreadable' }),
+      ]);
+    }
+  );
 });

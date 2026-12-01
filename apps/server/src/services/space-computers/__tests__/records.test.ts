@@ -18,6 +18,7 @@ import { readLinkedComputers, storeLinkedComputer } from '../../core/hub-relay/c
 import { SpaceComputerStore } from '../record-store.js';
 import {
   ComputerLinkRefusedError,
+  inRecordQueue,
   linkFromCode,
   linkedByOwner,
   recordForChannel,
@@ -177,6 +178,16 @@ describe('two links at once', () => {
     expect(second.id).toBe(first.id);
     expect(store.all()).toHaveLength(1);
     expect(readLinkedComputers(home)[0]?.hostId).toBe(hostRefOf(first.id));
+  });
+});
+
+describe('the queue', () => {
+  it('refuses a step that queues another inside itself, rather than wait on itself', async () => {
+    await expect(inRecordQueue(() => inRecordQueue(async () => 'inner'))).rejects.toThrow(
+      'cannot queue another inside itself'
+    );
+    // And it goes on after.
+    await expect(inRecordQueue(async () => 'next')).resolves.toBe('next');
   });
 });
 

@@ -87,6 +87,7 @@ const deps = {
   owner: vi.fn(() => ({ ownerAccountId: 'acct_owner', issuer: 'https://id.dorkos.ai' })),
   consume: (code: string) => codes.consume(code),
   link: vi.fn(async (_input: LinkComputerInput): Promise<unknown> => ({})),
+  readable: () => true,
 } satisfies HubLinkRouteDeps;
 
 const server = listeningServer(

@@ -31,6 +31,7 @@
  *
  * @module services/space-computers/records
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { AuditActor } from '@dorkos/shared/audit-schemas';
 import {
   SpaceComputerNameSchema,
@@ -86,15 +87,23 @@ export class ComputerLinkRefusedError extends Error {
 
 let queue: Promise<unknown> = Promise.resolve();
 
+/** Set while a step runs, so a step that queues another fails loudly instead of waiting on itself. */
+const inStep = new AsyncLocalStorage<true>();
+
 /**
  * Run one record step whole, after every step queued before it: a link, an
- * unlink or the repair. The queue goes on after a step that throws.
+ * unlink or the repair. The queue goes on after a step that throws. A step
+ * that queues another inside itself is refused at once.
  *
  * @param step - The step.
  * @returns What the step returned.
  */
 export function inRecordQueue<T>(step: () => Promise<T>): Promise<T> {
-  const run = queue.then(step, step);
+  if (inStep.getStore()) {
+    return Promise.reject(new Error('A record step cannot queue another inside itself'));
+  }
+  const runStep = () => inStep.run(true, step);
+  const run = queue.then(runStep, runStep);
   queue = run.catch(() => undefined);
   return run;
 }

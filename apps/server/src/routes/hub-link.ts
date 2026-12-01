@@ -16,7 +16,9 @@
  * - a body over {@link RELAY_LINK_MAX_BODY_BYTES} (413), or one that is not a
  *   link request (400);
  * - every request while the hub is not serving or has no signing key (503),
- *   checked before the code, so no code is spent on a link that cannot finish;
+ *   or while its linked computers' file is there and does not parse (503,
+ *   written over by nothing), each checked before the code, so no code is
+ *   spent on a link that cannot finish;
  * - past too many wrong codes lately, from anywhere (429, `link-codes.ts`);
  * - a computer id already linked under another key (409): a fresh code never
  *   takes over a computer the hub serves, and its live link stays up. The same
@@ -66,6 +68,7 @@ import {
   LinkedComputerKeyMismatchError,
   LinkedComputerRefusedError,
   LinkedComputerRoleMismatchError,
+  LinkedComputersUnreadableError,
   hubLinkCodes,
   hubLinkSigner,
   linkComputer,
@@ -105,6 +108,8 @@ export interface HubLinkRouteDeps {
   consume: (code: string) => LinkCodeRedemption;
   /** Store the computer, from the code it spent. */
   link: (input: LinkComputerInput, redeemed: RedeemedLinkCode) => Promise<unknown>;
+  /** Whether the linked computers' file reads (missing counts): checked before a code is spent. */
+  readable: () => boolean;
 }
 
 /** Thrown when an agent computer's link finds no computer records yet (the server is starting). */
@@ -154,6 +159,7 @@ const liveDeps: HubLinkRouteDeps = {
   },
   consume: (code) => hubLinkCodes.consume(code),
   link: linkWithRecord(),
+  readable: () => readLinkedComputersChecked().ok,
 };
 
 /** The one answer for a wrong, expired or used code and a bad signature. */
@@ -170,6 +176,13 @@ const ALREADY_LINKED = 'That computer is already linked. Remove it first.';
 
 /** The hub has no address or key to answer a link with yet. */
 const NOT_READY = 'This hub can’t link computers yet.';
+
+/** The linked computers' file does not parse, found before the code was spent. */
+const UNREADABLE = 'This hub can’t read its linked computers right now. Your code still works.';
+
+/** The same, found only after the code was spent. */
+const UNREADABLE_SPENT =
+  'This hub can’t read its linked computers. That code is used; make a new one.';
 
 /**
  * The body parser for the link path alone: a small cap, since a link request
@@ -241,6 +254,11 @@ export function createHubLinkRoutes(deps: HubLinkRouteDeps = liveDeps): Hono<Api
     const origin = deps.servingOrigin();
     const signer = origin ? deps.signer() : null;
     if (!origin || !signer) return problem(c, 'temporarily_unavailable', { detail: NOT_READY });
+    // A file that does not parse would be written over: refuse while the code still works.
+    if (!deps.readable()) {
+      logger.warn('[HubRelay] Refused a link while the linked computers could not be read');
+      return problem(c, 'temporarily_unavailable', { detail: UNREADABLE });
+    }
     const code = normalizeRelayLinkCode(request.code);
     const redeemed = deps.consume(request.code);
     if (!redeemed.ok) {
@@ -320,10 +338,14 @@ export function createHubLinkRoutes(deps: HubLinkRouteDeps = liveDeps): Hono<Api
         return problem(c, 'already_linked', { detail: ALREADY_LINKED });
       }
       if (
-        error instanceof ComputerRecordsNotReadyError ||
+        error instanceof LinkedComputersUnreadableError ||
         error instanceof ComputerLinkRefusedError
       ) {
-        // Starting, or the linked computers' file does not parse: nothing was written.
+        // The file stopped parsing after the check above: nothing was written, the code is spent.
+        auditLink(redeemed.mintedBy, request, 'refused', 'unreadable');
+        return problem(c, 'temporarily_unavailable', { detail: UNREADABLE_SPENT });
+      }
+      if (error instanceof ComputerRecordsNotReadyError) {
         auditLink(redeemed.mintedBy, request, 'failed', 'records_not_ready');
         return problem(c, 'temporarily_unavailable', { detail: NOT_READY });
       }

@@ -249,6 +249,18 @@ export class LinkedComputerRefusedError extends Error {
 }
 
 /**
+ * Thrown when the linked computers' file is there and does not parse. Nothing
+ * is written over it: a link would otherwise replace every computer in it
+ * with one.
+ */
+export class LinkedComputersUnreadableError extends Error {
+  constructor() {
+    super('The linked computers could not be read');
+    this.name = 'LinkedComputersUnreadableError';
+  }
+}
+
+/**
  * Thrown when a link would change what an already linked computer is: its
  * role. Nothing is written and no connection is closed; the owner removes the
  * computer first, then links it again.
@@ -278,7 +290,9 @@ export class LinkedComputerKeyMismatchError extends Error {
  * nothing: the caller (step B3) made the secret and hands over only its hash.
  * Refuses a 33rd computer, a secret hash another computer has, an id already
  * linked under another key ({@link LinkedComputerKeyMismatchError}), and a
- * relink as another role ({@link LinkedComputerRoleMismatchError}).
+ * relink as another role ({@link LinkedComputerRoleMismatchError}), and any
+ * write while the file is there and does not parse
+ * ({@link LinkedComputersUnreadableError}).
  * Closes no connection: B3 calls `linkComputer` from this folder's
  * `index.ts`, which does.
  *
@@ -296,7 +310,9 @@ export async function storeLinkedComputer(
     linkedAt: new Date().toISOString(),
   });
   return withFileLock(filePath(dorkHome), async (write) => {
-    const all = readLinkedComputers(dorkHome);
+    const read = readLinkedComputersChecked(dorkHome);
+    if (!read.ok) throw new LinkedComputersUnreadableError();
+    const all = read.rows;
     const existing = all.find((c) => c.computerId === record.computerId);
     if (existing && existing.computerKey !== record.computerKey) {
       throw new LinkedComputerKeyMismatchError();

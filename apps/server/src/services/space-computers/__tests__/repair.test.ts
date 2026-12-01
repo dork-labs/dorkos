@@ -56,6 +56,8 @@ describe('a row with no valid record', () => {
     const [box] = readLinkedComputers(home);
     const record = store.get(hostIdOfRef(box!.hostId!)!)!;
     expect(record).toMatchObject({ kind: 'added', linkedBy: null, channelComputerId: 'box-1' });
+    // Security's mapping row: `added` is an agent computer's kind, the row's own role. The
+    // repair touches only agent-computer rows, so the guard that bites is the two lines below.
     expect(ROLE_OF_LINK_CODE[record.kind as 'added']).toBe(box!.role);
     expect(record.events.map((event) => event.code)).toEqual(['repaired']);
     expect(await repair(store, home)).toEqual({ made: 0, unlinked: 0, failed: 0, skipped: false });

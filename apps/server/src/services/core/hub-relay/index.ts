@@ -27,6 +27,7 @@ export {
   LinkedComputerKeyMismatchError,
   LinkedComputerRefusedError,
   LinkedComputerRoleMismatchError,
+  LinkedComputersUnreadableError,
   readLinkedComputers,
   readLinkedComputersChecked,
   relaySecretHash,
