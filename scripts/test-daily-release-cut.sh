@@ -309,6 +309,45 @@ for bad in "v0.142.0 $P 0.141.0 $tmp/p" "0.142.0 abc 0.141.0 $tmp/p" "0.142.0 $P
   GH_TOKEN=app "$SCRIPT" cut $bad >/dev/null 2>&1
   check "G1 usage: cut $bad" 2 "$?"
 done
+# --- a manual release's dispatch (Security Q7): version to the commit, the record ---
+fx
+check 'Q7 a dispatched version goes to the release commit' "0 commit branch pr arm yes" \
+  "$(IN_VERSION=0.142.0 run_cut) $(has "$(cat "$GH_LOG")" '--commit --version 0.142.0')"
+fx
+check 'Q7 no dispatched version: no --version (the plan picks it)' "0 no" "$(run_cut | cut -d' ' -f1) $(has "$(cat "$GH_LOG")" '--version')"
+fx
+check 'Q7 a dispatched version that is not the planned one: no write' '2 ' "$(IN_VERSION=0.143.0 run_cut)"
+fx
+check 'Q7 a dispatched version on a rollback: no write' '2 ' "$(IN_VERSION=0.142.0 run_cut 0.141.0)"
+fx
+check 'Q7 a dispatched p that is not P: no write' '2 ' "$(IN_P=$B run_cut)"
+fx
+echo "{\"merge_base_commit\":{\"sha\":\"$P\"}}" >"$tmp/fx/compare"
+echo "[{\"ref\":\"refs/heads/release/v0.142.0\",\"object\":{\"sha\":\"$P\"}}]" >"$tmp/fx/branches"
+check 'Q7 a dispatched version on a resumed cut: no write' '2 ' "$(IN_VERSION=0.142.0 run_cut)"
+contains 'Q7 and says so' 'release/v0.142.0 is being resumed; a dispatch'"'"'s version and p are not applied to it.' "$(cat "$tmp/cut.err")"
+check 'Q7 a dispatched p on a resumed cut, even P itself: no write' '2 ' "$(IN_P=$P run_cut)"
+check 'Q7 a resumed cut writes no cut record of its own' '0 no' \
+  "$(CUT_RECORD=$tmp/rec.json run_cut | cut -d' ' -f1) $([ -e "$tmp/rec.json" ] && echo yes || echo no)"
+fx
+rec=$(ACTOR=alice GITHUB_EVENT_NAME=workflow_dispatch GITHUB_RUN_ID=77 IN_VERSION=0.142.0 IN_P=$P IN_CONFIRM=true \
+  CUT_RECORD=$tmp/rec.json run_cut >/dev/null; jq -c . "$tmp/rec.json")
+check 'Q7 a new cut records the dispatcher and the inputs' \
+  "{\"event\":\"workflow_dispatch\",\"actor\":\"alice\",\"version\":\"0.142.0\",\"p\":\"$P\",\"run\":\"77\",\"inputs\":{\"version\":\"0.142.0\",\"p\":\"$P\",\"confirm\":true}}" "$rec"
+fx
+rm -f "$tmp/rec.json"
+rec=$(ACTOR=x GITHUB_EVENT_NAME=schedule GITHUB_RUN_ID=78 CUT_RECORD=$tmp/rec.json run_cut >/dev/null
+  jq -c '[.event, .inputs.version, .inputs.p, .inputs.confirm]' "$tmp/rec.json")
+check 'Q7 a scheduled cut records no inputs' '["schedule","","",false]' "$rec"
+fx
+rm -f "$tmp/rec.json"
+CUT_RECORD=$tmp/rec.json NODE_FAIL=commit run_cut >/dev/null
+check 'Q7 the record is written before the first write, so a cut that stops still has it' yes "$([ -s "$tmp/rec.json" ] && echo yes || echo no)"
+check 'Q7 plan: a dispatched version goes to the dry run on a CUT' yes \
+  "$(IN_VERSION=0.142.0 plan >/dev/null; has "$(cat "$GH_LOG")" '--json --version 0.142.0')"
+check 'Q7 plan: a dispatched version with any other decision stops it' 2 \
+  "$(IN_VERSION=0.142.0 DECISION="RESUME 0.142.0 $P" PREVIOUS=0.141.0 "$SCRIPT" plan "$tmp/p" "$P" "$tmp/out" >/dev/null 2>&1; echo $?)"
+
 # The order, as written: the commit before the branch, the branch before the PR.
 LIB=$repo_root/scripts/release/daily-release-cut.sh
 at() { grep -nF -- "$1" "$LIB" | head -1 | cut -d: -f1; }
@@ -324,7 +363,7 @@ contains 'G2: the plan step plans and checks the Chromium' 'bash tools/scripts/d
 contains 'G2: the plan job permissions are unchanged, all read' $'    permissions:\n      contents: read\n      actions: read\n      checks: read\n      pull-requests: read\n      # The hold: open issues labelled release-hold.\n      issues: read\n    outputs:' "$plan_job"
 contains 'RESUME: the pick step runs for it' "startsWith(steps.decide.outputs.decision, 'RESUME ')" "$plan_job"
 contains 'RESUME: the gate must still ship P' 'pick=$(bash tools/scripts/daily-release.sh pin "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}")' "$plan_job"
-contains 'RESUME: the cut job takes it' "<<<\"\${DECISION%% *}\" | sed 's/^resume\$/cut/')" "$plan_job"
+contains 'RESUME: the cut job takes it' "<<<\"\${DECISION%% *}\" | sed 's/^resume\$/cut/')" "$(cat "$repo_root/scripts/release/daily-release-summary.sh")"
 contains 'G1: the cut job runs the cut script' '          bash tools/scripts/daily-release.sh cut "$VERSION" "$P" "$PREVIOUS" p ${ROLLBACK:+"$ROLLBACK"}' "$cut_job"
 check 'G1: the cut job writes no ref itself' 0 "$(grep -cE -- '--method|pr create|release-commit\.ts' <<<"$cut_job")"
 contains 'G1: the cut job permissions are unchanged' $'    permissions:\n      contents: read\n    env:' "$cut_job"

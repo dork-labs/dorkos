@@ -6,8 +6,8 @@
 #   scripts/daily-release.sh pick <version>
 #   scripts/daily-release.sh pin <version> <P-sha>
 #   scripts/daily-release.sh commits <checkout> <previous> <P-sha>
-#   scripts/daily-release.sh summary <state.json>
-#   scripts/daily-release.sh plan|cut ...   (scripts/release/daily-release-cut.sh)
+#   scripts/daily-release.sh summary <state.json> | step-outputs
+#   scripts/daily-release.sh plan|cut|inputs|inputs-cut|inputs-pin ...   (release/daily-release-cut.sh)
 #   scripts/daily-release.sh surfaces|homebrew <version>
 #   scripts/daily-release.sh backmerge <version> <checkout of main at B> <B>
 #   scripts/daily-release.sh rebackmerge <version>
@@ -706,13 +706,13 @@ case "${1:-}" in
   pick) [ $# -eq 2 ] && [[ "$2" =~ $SEMVER ]] || usage; pick "$2" ;;
   pin) [ $# -eq 3 ] && [[ "$2" =~ $SEMVER ]] && [[ "$3" =~ ^[0-9a-f]{40}$ ]] || usage; pin "$2" "$3" ;;
   commits) [ $# -eq 4 ] || usage; commits "$2" "$3" "$4" ;;
-  summary)
-    [ $# -eq 2 ] || usage
+  summary | step-outputs)
+    { [ "$1" = summary ] && [ $# -eq 2 ]; } || { [ "$1" = step-outputs ] && [ $# -eq 1 ]; } || usage
     # shellcheck source=release/daily-release-summary.sh
     . "$(dirname "${BASH_SOURCE[0]}")/release/daily-release-summary.sh"
-    summary "$2"
+    if [ "$1" = summary ]; then summary "$2"; else step_outputs; fi
     ;;
-  plan | cut)
+  plan | cut | inputs | inputs-cut | inputs-pin)
     # shellcheck source=release/daily-release-cut.sh
     . "$(dirname "${BASH_SOURCE[0]}")/release/daily-release-cut.sh"
     cut_command "$@"

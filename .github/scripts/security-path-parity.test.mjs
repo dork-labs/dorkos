@@ -156,6 +156,9 @@ const additions = [
   ['scripts/test-daily-release-rebackmerge.sh', 'scripts/test-daily-release-rebackmerges.sh'],
   // The cut suite pins the cut's order, its recovery, PREVIOUS and the Chromium check (DOR-5123).
   ['scripts/test-daily-release-cut.sh', 'scripts/test-daily-release-cuts.sh'],
+  // The inputs suite pins the manual release's checks and the marker a dispatched cut writes (Q7).
+  ['scripts/test-daily-release-inputs.sh', 'scripts/test-daily-release-input.sh'],
+  ['scripts/release/daily-release-inputs.sh', 'scripts/test-daily-release-inputss.sh'],
   ['scripts/release/daily-release-rehearse.sh', 'scripts/test-daily-release-rehearsal.sh'],
   ['scripts/classify-review-failure.sh', 'scripts/classify-review-failures.sh'],
   ['scripts/review-gh.sh', 'scripts/fixtures/review-gh/permissive-helper.sh'],
