@@ -46,6 +46,10 @@ import {
 } from './community-notifications.js';
 import { WEB_DEVICE_ENTRIES, type WebDevicePayloads } from './web-device-notifications.js';
 import {
+  COMPUTER_NOTICE_ENTRIES,
+  type ComputerNoticePayloads,
+} from './emitters/computer-notices.js';
+import {
   SIGN_IN_CHECK_ENTRIES,
   type SignInCheckPayloads,
 } from '../core/auth/factors/sign-in-check-notifications.js';
@@ -111,6 +115,7 @@ export interface DeclaredPayloads
     RemoteStepUpPayloads,
     ConnectorHoldPayloads,
     WebDevicePayloads,
+    ComputerNoticePayloads,
     SignInCheckPayloads,
     CommunityNotificationPayloads,
     SecretFilePayloads,
@@ -135,6 +140,7 @@ export const DECLARED_ENTRIES = {
   ...REMOTE_STEP_UP_ENTRIES,
   ...CONNECTOR_HOLD_ENTRIES,
   ...WEB_DEVICE_ENTRIES,
+  ...COMPUTER_NOTICE_ENTRIES,
   ...SIGN_IN_CHECK_ENTRIES,
   ...COMMUNITY_NOTIFICATION_ENTRIES,
   ...SECRET_FILE_ENTRIES,
@@ -165,6 +171,7 @@ export const DECLARED_WIRED_KINDS = [
   'connector.destructive_pending',
   'connector.destructive_executed',
   'web.new_device',
+  'computer.duplicate',
   'signin.check_added',
   'signin.check_removed',
   'agent.secret_files',

@@ -159,7 +159,7 @@ describe('census: every turn start passes the plugin gate', () => {
     const start = source.indexOf('private async *runOpenCodeTurn(');
     const resolved = source.indexOf('directory = await sessionDirectoryOf(', start);
     const second = source.indexOf('pluginTurn.assertNoPlugins(directory);', start);
-    const sent = source.indexOf('await pluginTurn.sent(trigger(', start);
+    const sent = source.indexOf('await pluginTurn.sent(', start);
     expect(resolved).toBeGreaterThan(start);
     expect(second).toBeGreaterThan(resolved);
     expect(sent).toBeGreaterThan(second);
@@ -167,7 +167,7 @@ describe('census: every turn start passes the plugin gate', () => {
 
   it('sends nothing on a sidecar a plugin restart began to stop (DOR-4412)', () => {
     const start = source.indexOf('private async *runOpenCodeTurn(');
-    const sent = source.indexOf('await pluginTurn.sent(trigger(', start);
+    const sent = source.indexOf('await pluginTurn.sent(', start);
     const current = source.lastIndexOf('pluginTurn.beforeSend(', sent);
     expect(current).toBeGreaterThan(start);
     // Nothing that waits sits between the check and the send.
@@ -176,7 +176,7 @@ describe('census: every turn start passes the plugin gate', () => {
 
   it("looks again first thing in the turn's teardown, before it waits on anything (DOR-4412)", () => {
     const start = source.indexOf('private async *runOpenCodeTurn(');
-    const sent = source.indexOf('await pluginTurn.sent(trigger(', start);
+    const sent = source.indexOf('await pluginTurn.sent(', start);
     const teardown = source.indexOf('} finally {', sent);
     const body = source.slice(teardown + '} finally {'.length).replace(/^\s*(\/\/.*\n\s*)*/, '');
     expect(body.startsWith('pluginTurn.afterTurn(directory);')).toBe(true);
@@ -185,10 +185,10 @@ describe('census: every turn start passes the plugin gate', () => {
   it('sends a prompt or a summary only from inside a turn the gate checked', () => {
     const turnCalls = [...source.matchAll(/yield\* this\.runOpenCodeTurn\(/g)].map((m) => m.index!);
     // The runtime sends through two helpers: the prompt and the summary.
-    const sends = [...source.matchAll(/\b(dispatchOpenCodePrompt|summarizeOpenCodeSession)\(/g)];
+    const sends = [...source.matchAll(/\b(dispatchOpenCodePrompt|dispatchOpenCodeCompaction)\(/g)];
     expect(sends.map((send) => send[1]).sort()).toEqual([
+      'dispatchOpenCodeCompaction',
       'dispatchOpenCodePrompt',
-      'summarizeOpenCodeSession',
     ]);
     for (const send of sends) {
       // Each send sits in the callback of the nearest runOpenCodeTurn call above it.
@@ -199,7 +199,7 @@ describe('census: every turn start passes the plugin gate', () => {
     }
   });
 
-  it('sends from the two helpers the runtime calls inside a turn, and nowhere else', () => {
+  it('sends from the helpers the runtime calls inside a turn, and nowhere else', () => {
     const root = join(here, '..');
     const senders = readdirSync(root, { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.ts') && !file.includes('__tests__'))
@@ -208,8 +208,11 @@ describe('census: every turn start passes the plugin gate', () => {
           readFileSync(join(root, file), 'utf8')
         )
       );
+    // An installed command's POST is built in its dispatch and sent by the prompt helper,
+    // after the turn's checks are armed (DOR-4440).
     expect(senders.sort()).toEqual([
       join('messaging', 'compaction-model.ts'),
+      join('messaging', 'installed-command-dispatch.ts'),
       join('tool-turn', 'prompt.ts'),
     ]);
   });

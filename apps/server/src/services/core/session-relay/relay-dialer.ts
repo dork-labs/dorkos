@@ -17,10 +17,8 @@
  *   at most one connection at a time, which a second dial joins.
  * - Nothing is served before the hub has proved itself and the `finish` has
  *   gone out. A frame that fails to open, parse or verify ends the connection,
- *   as does 90 seconds of silence.
- * - It names every feature its server serves in `hello`, unfiltered, and reads
- *   agent-computer frames only for an `agent-computer` pin that named one of
- *   their features (`wire-clients/hub-features.ts`).
+ *   as does 90 seconds of silence. It names every feature its server serves in
+ *   `hello`, unfiltered (`wire-clients/hub-features.ts` reads the rest).
  *
  * @module services/core/session-relay/relay-dialer
  */
@@ -51,6 +49,7 @@ import { RelayKeepUp, relayProblemLine, unrefTimer } from './dialer/relay-keep-u
 import {
   HubFeatureLink,
   RELAY_HUB_OFFLINE,
+  helloFeatures,
   type RelayCallOutcome,
 } from './wire-clients/hub-features.js';
 
@@ -65,10 +64,7 @@ export const RELAY_HANDSHAKE_TIMEOUT_MS = 15_000;
  */
 export const RELAY_SILENCE_TIMEOUT_MS = 90_000;
 
-/**
- * The most a stream may leave waiting in the socket's send buffer. Past it the
- * hub is not reading fast enough, and the stream ends rather than grow it.
- */
+/** The most a stream may leave in the send buffer; past it the hub is behind, and it ends. */
 export const RELAY_SEND_BUFFER_MAX_BYTES = 8 * 1024 * 1024;
 
 /** After a dial fails, how long `viewer_open` is ignored before dialing again. */
@@ -129,9 +125,9 @@ export class RelayDialer {
 
   /**
    * Keep an agent-computer pin connected: dial now unless already connected or
-   * dialing, and dial again after every drop. Called at boot and whenever the
-   * pin or a switch may have changed. Takes nothing: it reads the same facts
-   * as every other way in, and does nothing for a `computer` pin.
+   * dialing, and again after every drop. Called at boot and whenever the pin
+   * or a switch may have changed. Takes nothing: it reads the same facts as
+   * every other way in, and does nothing for a `computer` pin.
    */
   keepUp(): void {
     const pin = this.keptUpPin();
@@ -165,11 +161,12 @@ export class RelayDialer {
    * refused here, never sent. Never rejects.
    *
    * @param call - The call.
+   * @param signal - Give it up; the hub is told when it agreed `call.cancel`.
    */
-  call(call: RelayCall): Promise<RelayCallOutcome> {
+  call(call: RelayCall, signal?: AbortSignal): Promise<RelayCallOutcome> {
     const current = this.current;
     if (current.state !== 'open') return Promise.resolve({ ok: false, error: RELAY_HUB_OFFLINE });
-    return current.link.call(call, (text) => this.sendText(current.socket, text));
+    return current.link.call(call, undefined, signal);
   }
 
   /** End the connection, if any. Called at shutdown and when the pin is removed. */
@@ -210,9 +207,8 @@ export class RelayDialer {
   }
 
   private dial(pin: RelayPin, computerKey: KeyObject): void {
-    // Every feature the server serves, unfiltered (spec `space-computer-contract`
-    // §4.1): the hub uses only the ones it names too.
-    const features = [...this.deps.server.features()];
+    // All its server serves (§4.1), and what it reports itself with (W7): the home uses only the overlap.
+    const features = helloFeatures(this.deps.server.features(), pin.role, this.deps.report);
     const handshake = startComputerHandshake(pin.computerId, features, this.deps.appVersion);
     const url = `${pin.hubOrigin.replace(/^https:/, 'wss:')}${pin.dialPath}`;
     const socket = this.deps.connect(url, { Authorization: `Bearer ${pin.relaySecret}` });
@@ -308,7 +304,11 @@ export class RelayDialer {
         state: 'open',
         socket,
         channel: finished.channel,
-        link: new HubFeatureLink(features, pin.role),
+        link: new HubFeatureLink(features, pin.role, {
+          send: (text) => this.sendText(socket, text),
+          report: this.deps.report?.() ?? null,
+          onAccepted: () => this.keep.accepted(),
+        }),
         role: pin.role,
       };
       this.redialAfter = 0;
@@ -454,10 +454,9 @@ export class RelayDialer {
 
   /**
    * The socket closed or was dropped: forget it if it was ours, and stop its
-   * streams. A dial that ended before the hub proved itself says why: for an
-   * agent-computer pin once per run, through the keep-up state, which also
-   * dials again after the backoff's wait; for a `computer` pin in the log, as
-   * before.
+   * streams. A dial that failed, or a copy the home refused, says why: for an
+   * agent-computer pin once per run through the keep-up state, which also
+   * dials again after the backoff's wait; for a `computer` pin in the log.
    */
   private ended(socket: RelaySocket): void {
     const before = this.current;
@@ -465,7 +464,8 @@ export class RelayDialer {
     this.reset();
     const failed = before.state === 'dialing' ? before : null;
     if (failed && failed.role !== 'agent-computer') logger.warn(relayProblemLine(failed.failure));
-    this.keep.ended(failed?.role === 'agent-computer' ? failed.failure : null, () => {
+    const copy = before.state === 'open' && before.link.duplicate ? 'duplicate' : null;
+    this.keep.ended(failed?.role === 'agent-computer' ? failed.failure : copy, () => {
       const pin = this.current.state === 'idle' ? this.keptUpPin() : null;
       if (this.current.state === 'idle' && !(pin && this.dialPinned(pin))) this.keep.stop();
     });

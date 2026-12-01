@@ -45,7 +45,7 @@ import {
   RELAY_HUB_BUSY,
   RELAY_REQUEST_TOO_LARGE,
   RELAY_TIMED_OUT,
-} from '../../services/core/hub-relay/computer-connection.js';
+} from '../../services/core/hub-relay/relay-call-errors.js';
 
 const COMPUTER = 'computer-1';
 const AGENT = '01ARZ3NDEKTSV4RRFFQ69G5FAV';

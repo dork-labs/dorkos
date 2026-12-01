@@ -173,7 +173,11 @@ cat >"$tmp/gh2" <<'EOF2'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$GH_LOG"
 case "$*" in
+  # The first live run (Dec 1): the auto-revert label did not exist.
+  "pr create"*"--label auto-revert"*) echo "could not add label: 'auto-revert' not found" >&2; exit 1 ;;
   "pr create"*) echo "https://example.invalid/pull/900" ;;
+  "pr edit"*) [ -f "$GH_LABEL_OK" ] || { echo "label missing" >&2; exit 1; } ;;
+  "label create"*) touch "$GH_LABEL_OK" ;;
   "pr merge"*) ;;
   *"/pulls/"*) echo dev1 ;;
   *"--method POST"*) ;;
@@ -197,7 +201,8 @@ gitrepo() {
 }
 rv() { # sha [ANYWHERE]
   : >"$GH_LOG"
-  out=$(cd "$tmp/wc" && GH="$tmp/gh2" ANYWHERE=${2:-} "$SCRIPT" revert "$1" 12 browser-test https://example.invalid/run/77 2>&1)
+  rm -f "$tmp/label-ok"
+  out=$(cd "$tmp/wc" && GH="$tmp/gh2" GH_LABEL_OK="$tmp/label-ok" ANYWHERE=${2:-} "$SCRIPT" revert "$1" 12 browser-test https://example.invalid/run/77 2>&1)
   rc=$?
 }
 sha_of() { git -C "$tmp/wc" log --format=%H --grep="$1" -1; }
@@ -212,11 +217,20 @@ check 'the revert branch is pushed' yes "$(git -C "$tmp/origin.git" rev-parse -q
 subj=$(git -C "$tmp/origin.git" log -1 --format=%s "auto-revert/${CUL:0:12}")
 check 'the branch holds a revert of it' yes "$(grep -q '^Revert "feat: the culprit' <<<"$subj" && echo yes || echo no)"
 check 'a PR is opened with auto-merge' 1 "$(grep -c 'pr merge https://example.invalid/pull/900 --repo made-up/repo --auto' "$GH_LOG")"
+# The label never decides whether the PR opens: it is added after, and created when missing.
+check 'the PR opens without asking for the auto-revert label' 0 "$(grep -c 'pr create.*--label auto-revert' "$GH_LOG")"
+check 'a missing label is created, then added' 'label create auto-revert|pr edit https://example.invalid/pull/900 --repo made-up/repo --add-label auto-revert' \
+  "$(grep -E '^(label create auto-revert|pr edit .*auto-revert)' "$GH_LOG" | sed 's/ --repo made-up\/repo --color.*//' | tail -2 | paste -sd'|' -)"
 check 'the bisect wording' yes "$(grep -q 'a bisect found #12' "$GH_LOG" && echo yes || echo no)"
 check 'the author is told' 1 "$(grep -c 'issues/12/comments' "$GH_LOG")"
+# A re-run of a failed probe gets a fresh bisect decision (the key holds the
+# attempt), which names the same culprit again. The branch is named from the
+# culprit, not the probe, so the second call opens and pushes nothing.
 git -C "$tmp/wc" switch -q main
+before=$(git -C "$tmp/origin.git" rev-parse "refs/heads/auto-revert/${CUL:0:12}")
 rv "$CUL" 1
 check 'a revert branch already there: not twice' 0 "$(grep -c 'pr create' "$GH_LOG")"
+check 'probe attempt 2, same culprit: nothing pushed' "$before" "$(git -C "$tmp/origin.git" rev-parse "refs/heads/auto-revert/${CUL:0:12}")"
 gitrepo
 rv "$(sha_of 'release')" 1
 check 'never the release commit' 0 "$(grep -c 'pr create' "$GH_LOG")"

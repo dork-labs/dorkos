@@ -38,6 +38,7 @@ import {
   BridgeCatchUp,
   BridgedAskDelivery,
   ChatBridgePresence,
+  signalSubjectWhileBound,
   subjectWhileBound,
   type BridgeStore,
   type BridgeRoomOps,
@@ -566,12 +567,11 @@ export class BindingSubsystem {
           });
         }
 
-        // The presence forwarder (chats-as-channels §6.8), independent of entry delivery:
-        // it needs only the bridge store, the same resolver and a live relay signal emit.
-        if (resolveSubject && deps.relaySignal) {
+        // The presence forwarder (§6.8): the same rule plus a pause (a signal skips the gate).
+        if (deps.resolveBridgeSubject && deps.relaySignal) {
           const presence = new ChatBridgePresence({
             bridges: deps.roomBridges,
-            resolveSubject,
+            resolveSubject: signalSubjectWhileBound(deps.resolveBridgeSubject, bindingStore),
             publisher: { signal: deps.relaySignal },
           });
           deps.registerSignalListener?.((roomId, signal, authorId, payload) => {

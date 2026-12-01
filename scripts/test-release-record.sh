@@ -1,0 +1,239 @@
+#!/usr/bin/env bash
+# Fixture suite for scripts/release-record.sh and Release Publish's `record`
+# job (DOR-5574, Security R4). The script runs against a stubbed `gh` (GH=...)
+# that answers from files in a scenario directory and logs every call, so
+# nothing reaches GitHub. Pinned: the exact calls in order, the exact public
+# body and the words it never holds, the refusals of malformed arguments (before
+# any call, without repeating the argument), the re-run that opens nothing new,
+# the record kept when assigning fails, and the job's permissions. Needs bash
+# and jq.
+#
+#   bash scripts/test-release-record.sh
+set -uo pipefail
+
+repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+SCRIPT=$repo_root/scripts/release-record.sh
+WF=$repo_root/.github/workflows/release-publish.yml
+
+if ! command -v jq >/dev/null 2>&1; then
+  echo "release-record fixtures: needs jq on PATH" >&2
+  exit 2
+fi
+
+tmp=$(mktemp -d -t release-record-test.XXXXXX)
+trap 'rm -rf "$tmp"' EXIT
+pass=0
+fail=0
+P=0123456789abcdef0123456789abcdef01234567
+R=dork-labs/dorkos
+
+check() { # name, expected, actual
+  if [ "$2" = "$3" ]; then
+    pass=$((pass + 1))
+  else
+    fail=$((fail + 1))
+    printf 'FAIL  %s\n        expected: %s\n        actual:   %s\n' "$1" "$2" "$3" >&2
+  fi
+}
+# contains <name> <needle> <haystack>: the needle as one block.
+contains() {
+  if [[ "$3" == *"$2"* ]]; then pass=$((pass + 1)); else
+    fail=$((fail + 1))
+    printf 'FAIL  %s\n        missing: %s\n' "$1" "$2" >&2
+  fi
+}
+
+# The stub: one log line per call (the body logged as <body>, its value kept in
+# body), answers from the scenario's files.
+cat >"$tmp/gh" <<'STUB'
+#!/usr/bin/env bash
+d=$STUB_DIR
+line=''
+for a in "$@"; do
+  case "$a" in
+    body=*) printf '%s' "${a#body=}" >"$d/body"; a='body=<body>' ;;
+  esac
+  line="$line $a"
+done
+echo "${line# }" >>"$d/log"
+case "$*" in
+  *--paginate*) [ -f "$d/list.fail" ] && exit 1; cat "$d/list.json" ;;
+  "api repos/$REPO/labels/release-record") [ -f "$d/label.missing" ] && exit 1; echo '{}' ;;
+  *"--method POST repos/$REPO/labels "*) [ -f "$d/labelpost.fail" ] && exit 1; echo '{}' ;;
+  *"--method POST repos/$REPO/issues -f"*) [ -f "$d/open.fail" ] && exit 1; cat "$d/open.out" ;;
+  *"/assignees "*) [ -f "$d/assign.fail" ] && exit 1; cat "$d/assign.out" ;;
+  *"--method PATCH "*) [ -f "$d/close.fail" ] && exit 1; echo '{}' ;;
+  *) echo "stub gh: unexpected call: $*" >&2; exit 9 ;;
+esac
+STUB
+chmod +x "$tmp/gh"
+
+n=0
+# scenario: a fresh directory with the defaults (no record yet, the label there,
+# issue #42 opened and assigned). Edit its files, then `run`.
+scenario() {
+  n=$((n + 1))
+  S=$tmp/s$n
+  mkdir -p "$S"
+  : >"$S/log"
+  echo '[]' >"$S/list.json"
+  echo 42 >"$S/open.out"
+  echo true >"$S/assign.out"
+}
+out=''
+rc=0
+run() {
+  out=$(STUB_DIR=$S GH=$tmp/gh REPO=${REPO_OVERRIDE-$R} bash "$SCRIPT" "$@" 2>&1)
+  rc=$?
+}
+log() { cat "$S/log"; }
+
+L_LIST="api --paginate repos/$R/issues?labels=release-record&state=all&per_page=100"
+L_LABEL="api repos/$R/labels/release-record"
+L_LABEL_NEW="api --method POST repos/$R/labels -f name=release-record -f color=0e8a16 -f description=One closed issue per npm release"
+L_OPEN="api --method POST repos/$R/issues -f title=Released v1.2.3 -f body=<body> -f labels[]=release-record --jq .number"
+L_ASSIGN="api --method POST repos/$R/issues/42/assignees -f assignees[]=doriancollier --jq [.assignees[].login] | index(\"doriancollier\") != null"
+L_CLOSE="api --method PATCH repos/$R/issues/42 -f state=closed -f state_reason=completed"
+
+# --- a fresh record: the exact calls, in order, and the exact body ---
+scenario
+run 1.2.3 "$P" 9876543210
+check 'fresh: exit 0' 0 "$rc"
+check 'fresh: list, label, open, assign, close' \
+  "$L_LIST"$'\n'"$L_LABEL"$'\n'"$L_OPEN"$'\n'"$L_ASSIGN"$'\n'"$L_CLOSE" "$(log)"
+BODY="- Version: \`1.2.3\`
+- Release point P: \`$P\`
+- Run: [9876543210](https://github.com/$R/actions/runs/9876543210)
+- Rollback: \`gh workflow run daily-release.yml --repo dork-labs/dorkos -f action=rollback -f bad_version=1.2.3\`"
+check 'fresh: the exact body' "$BODY" "$(cat "$S/body")"
+check 'fresh: says what it recorded' 'Recorded v1.2.3: #42.' "$out"
+check 'the body names no secret, environment or approver' '' \
+  "$(grep -o -i -E 'secret|environment|\benv\b|npm-release|approv|reviewer|token|RELEASE_[A-Z]' "$S/body")"
+
+# --- the label is created when missing, and nothing opens without it ---
+scenario
+touch "$S/label.missing"
+run 1.2.3 "$P" 9876543210
+check 'no label: exit 0' 0 "$rc"
+check 'no label: created before the issue' \
+  "$L_LIST"$'\n'"$L_LABEL"$'\n'"$L_LABEL_NEW"$'\n'"$L_OPEN"$'\n'"$L_ASSIGN"$'\n'"$L_CLOSE" "$(log)"
+scenario
+touch "$S/label.missing" "$S/labelpost.fail"
+run 1.2.3 "$P" 9876543210
+check 'label cannot be made: exit 1' 1 "$rc"
+check 'label cannot be made: no issue opened' "$L_LIST"$'\n'"$L_LABEL"$'\n'"$L_LABEL_NEW" "$(log)"
+
+# --- assigning is best effort: the record is still opened and closed ---
+scenario
+touch "$S/assign.fail"
+run 1.2.3 "$P" 9876543210
+check 'assign fails: exit 0' 0 "$rc"
+check 'assign fails: still closed' "$L_LIST"$'\n'"$L_LABEL"$'\n'"$L_OPEN"$'\n'"$L_ASSIGN"$'\n'"$L_CLOSE" "$(log)"
+contains 'assign fails: a warning' '::warning::release-record: #42 was not assigned to doriancollier.' "$out"
+scenario
+echo false >"$S/assign.out"
+run 1.2.3 "$P" 9876543210
+check 'assignee dropped: exit 0' 0 "$rc"
+check 'assignee dropped: still closed' "$L_CLOSE" "$(log | tail -n 1)"
+contains 'assignee dropped: a warning' '::warning::release-record: #42 was not assigned' "$out"
+
+# --- a re-run opens nothing new ---
+scenario
+printf '%s\n' '[{"number":5,"title":"Released v1.2.30","state":"closed"}]' \
+  '[{"number":7,"title":"Released v1.2.3","state":"closed","pull_request":{}},{"number":9,"title":"Released v1.2.3","state":"closed"}]' \
+  >"$S/list.json"
+run 1.2.3 "$P" 9876543210
+check 'recorded (second page): exit 0' 0 "$rc"
+check 'recorded: only the listing' "$L_LIST" "$(log)"
+check 'recorded: names the record' 'v1.2.3 is already recorded: #9.' "$out"
+scenario
+echo '[{"number":9,"title":"Released v1.2.3","state":"open"}]' >"$S/list.json"
+run 1.2.3 "$P" 9876543210
+check 'recorded but open: exit 0' 0 "$rc"
+check 'recorded but open: closed, nothing opened' \
+  "$L_LIST"$'\n'"api --method PATCH repos/$R/issues/9 -f state=closed -f state_reason=completed" "$(log)"
+scenario
+printf '%s\n' '[{"number":5,"title":"Released v1.2.30","state":"closed"},{"number":7,"title":"Released v1.2.3","state":"open","pull_request":{}}]' >"$S/list.json"
+run 1.2.3 "$P" 9876543210
+check 'a near title or a pull request is no record' "$L_OPEN" "$(log | sed -n 3p)"
+
+# --- a failed call fails the step, and stops there ---
+scenario
+touch "$S/list.fail"
+run 1.2.3 "$P" 9876543210
+check 'listing fails: exit 1' 1 "$rc"
+check 'listing fails: nothing opened' "$L_LIST" "$(log)"
+scenario
+touch "$S/open.fail"
+run 1.2.3 "$P" 9876543210
+check 'open fails: exit 1' 1 "$rc"
+check 'open fails: no assign or close' "$L_OPEN" "$(log | tail -n 1)"
+scenario
+echo null >"$S/open.out"
+run 1.2.3 "$P" 9876543210
+check 'open gives no number: exit 1' 1 "$rc"
+check 'open gives no number: no assign or close' "$L_OPEN" "$(log | tail -n 1)"
+scenario
+touch "$S/close.fail"
+run 1.2.3 "$P" 9876543210
+check 'close fails: exit 1' 1 "$rc"
+
+# --- malformed arguments: refused before any call, never repeated ---
+refused() { # name, then the arguments
+  local name=$1
+  shift
+  scenario
+  run "$@"
+  check "$name: exit 2" 2 "$rc"
+  check "$name: no call" '' "$(log)"
+  local arg echoed=no
+  for arg in "$@" "${REPO_OVERRIDE-}"; do
+    [ "${#arg}" -ge 3 ] && [[ "$out" == *"$arg"* ]] && echoed=yes
+  done
+  check "$name: no argument repeated" no "$echoed"
+}
+refused 'version with a v' v1.2.3 "$P" 1
+refused 'version with two parts' 1.2 "$P" 1
+refused 'version with a leading zero' 01.2.3 "$P" 1
+refused 'version with a suffix' 1.2.3-zz "$P" 1
+refused 'version with a newline' $'1.2.3\nzz' "$P" 1
+refused 'P too short' 1.2.3 "${P:0:39}" 1
+refused 'P too long' 1.2.3 "${P}0" 1
+refused 'P upper case' 1.2.3 "$(tr a-f A-F <<<"$P")" 1
+refused 'P not hex' 1.2.3 "${P:0:38}zz" 1
+refused 'run id zero' 1.2.3 "$P" 0
+refused 'run id not a number' 1.2.3 "$P" 12zz
+refused 'run id negative' 1.2.3 "$P" -5
+refused 'too few arguments' 1.2.3 "$P"
+refused 'too many arguments' 1.2.3 "$P" 1 zz
+REPO_OVERRIDE='' refused 'no REPO' 1.2.3 "$P" 1
+REPO_OVERRIDE='dork-labs/dorkos/zz' refused 'REPO not owner/name' 1.2.3 "$P" 1
+check 'a refusal says which argument' yes \
+  "$(scenario; run 1.2.3 "$P" 12zz; grep -F -- 'the run id is not a number.' <<<"$out" >/dev/null && echo yes || echo no)"
+
+# --- the job: after a successful publish, issues write only, no secret ---
+job() { awk -v j="  $1:" '$0 == j {on = 1; print; next} on && /^  [A-Za-z0-9_-]+:$/ {exit} on' "$WF"; }
+rec=$(job record)
+check 'the record job is there' yes "$([ "$(wc -l <<<"$rec")" -gt 8 ] && echo yes || echo no)"
+contains 'record runs after publish, on main' $'    needs: publish\n    if: github.ref == \'refs/heads/main\'\n' "$rec"
+check 'record runs only when publish succeeded' no \
+  "$(grep -E 'always\(\)|failure\(\)|cancelled\(\)|continue-on-error' <<<"$rec" >/dev/null && echo yes || echo no)"
+contains 'record: contents read and issues write, nothing else' \
+  $'    permissions:\n      contents: read\n      issues: write\n    steps:' "$rec"
+check 'record: one permissions block' 1 "$(grep -c 'permissions:' <<<"$rec")"
+check 'record names no secret, environment or id-token' no \
+  "$(grep -i -E 'secrets\.|environment:|id-token|RELEASE_APPROVER' <<<"$rec" >/dev/null && echo yes || echo no)"
+contains 'record: the workflow token only' '          GH_TOKEN: ${{ github.token }}' "$rec"
+contains "record: main's copy of the script only" \
+  $'          ref: ${{ github.sha }}\n          persist-credentials: false\n          sparse-checkout: scripts/release-record.sh\n' "$rec"
+check 'record: no expression inside a run line' no \
+  "$(grep -E '^ +run: .*\$\{\{' <<<"$rec" >/dev/null && echo yes || echo no)"
+contains 'record: inputs reach the script through env' \
+  'run: bash scripts/release-record.sh "$RELEASE_VERSION" "$RELEASE_BASE" "$GITHUB_RUN_ID"' "$rec"
+# RELEASE_BASE is P only because gate refuses unless they are equal.
+contains 'gate holds RELEASE_BASE to the proven P' \
+  '[[ "$P" =~ ^[0-9a-f]{40}$ && "$P" == "$RELEASE_BASE" ]]' "$(job gate)"
+contains 'publish needs gate' '    needs: [prepare, gate, smoke]' "$(job publish)"
+
+echo "release-record fixtures: $pass passed, $fail failed"
+[ "$fail" -eq 0 ]

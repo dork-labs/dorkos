@@ -48,6 +48,7 @@ import type { PausedAgentRef } from '../../mesh/pause/agent-pause.js';
 import type { DispatchPlan, InFlightTurn } from './types.js';
 import { joinWaitingChatRows } from './join-chat-rows.js';
 import { withRunTurn } from './turn-deps.js';
+import { watchPersonWaits } from './person-wait.js';
 import { isOwnersCleanSend } from './owner-send.js';
 import { withKeptCeiling } from './carried-limits.js';
 import { feedRun, handBackRun, launchVerdictOf, runStopAsked } from './run-feed.js';
@@ -199,6 +200,8 @@ export function launchDispatch(
   let heldByPause: PausedAgentRef | undefined;
   // The row as this turn's start took it off the queue (DOR-4353).
   let startedRow: QueuedMessageRecord | undefined;
+  // Tells the run while its turn waits on a person (DOR-5602); stopped before the run ends.
+  let stopWaits: (() => void) | undefined;
   const remainingMs = opts.budgetExhausted
     ? 0
     : Math.max(0, plan.budgetMs - (Date.now() - plan.startedWaitingAt));
@@ -225,6 +228,9 @@ export function launchDispatch(
     schedulePump(sessionKey);
   };
   const { turn } = plan;
+  const store = getMessageQueueStore();
+  const row = store?.get(messageId);
+  const packageCommand = row?.packageCommand ?? (turn.packageCommand ? 'invalid' : undefined);
   // A sender's outside words go with its message into the turn it starts (DOR-4029), noted
   // before the turn runs so memory, the browser and the narrowing gate read them on its first
   // call. Only ever adds: a refused launch leaves the chat noted, the stricter reading. Under the
@@ -235,7 +241,7 @@ export function launchDispatch(
   const carriesWords = launchCarriesWords(clientId, messageId);
   // What the row kept of the turn's limits (DOR-4350): a plan rebuilt after a pause or a restart
   // carries none of its own, so the row's go with it. They only add.
-  const kept = getMessageQueueStore()?.get(messageId)?.carriedLimits ?? null;
+  const kept = row?.carriedLimits ?? null;
   const ownersClean = isOwnersCleanSend(plan);
   // The one verdict the turn seam reads to clear a held chat (DOR-4515), by the id the runtime gets.
   // Every launch decides afresh, so a verdict never outlives the attempt it was found for.
@@ -264,7 +270,23 @@ export function launchDispatch(
       // waited may have been reworded while it waited, and running what the
       // person first typed instead of what they left in the queue would make
       // the edit a lie.
-      content: getMessageQueueStore()?.get(messageId)?.content ?? plan.content,
+      content: row?.content ?? plan.content,
+      ...(packageCommand
+        ? {
+            packageCommand,
+            packageCommandStillQueued: () => {
+              const current = store?.get(messageId);
+              if (!row || !current || current.content !== row.content) return false;
+              const choice = current.packageCommand;
+              return packageCommand === 'invalid'
+                ? choice === 'invalid'
+                : choice !== undefined &&
+                    choice !== 'invalid' &&
+                    choice.name === packageCommand.name &&
+                    choice.reference === packageCommand.reference;
+            },
+          }
+        : {}),
       ...(turn.cwd !== undefined ? { cwd: turn.cwd } : {}),
       ...(turn.context ? { context: turn.context } : {}),
       ...(turn.roomContext ? { roomContext: turn.roomContext } : {}),
@@ -289,14 +311,13 @@ export function launchDispatch(
           clientId,
           messageId,
           withKeptCeiling(turn.permissionCeiling, kept?.ceiling),
-          getMessageQueueStore()?.get(messageId)?.heldToDefault === true
+          row?.heldToDefault === true
         );
         return ceiling !== undefined ? { permissionCeiling: ceiling } : {};
       })(),
       // A continuation's hold marks nothing only while its words are the system's own: once
       // somebody rewords the row (from Wi-Fi, say), its hold is theirs and marks (DOR-3203).
-      ...(turn.continuationHold &&
-      (getMessageQueueStore()?.get(messageId)?.content ?? plan.content) === plan.content
+      ...(turn.continuationHold && (row?.content ?? plan.content) === plan.content
         ? { continuationHold: true as const }
         : {}),
       // A mark the turn carries on from work it continues: it marks, and lowers nothing (DOR-3561).
@@ -323,6 +344,8 @@ export function launchDispatch(
         // the row is kept and nobody is told it started.
         heldByPause = pausedAgentOfPlan(plan);
         if (heldByPause) return;
+        if (plan.runId !== undefined)
+          stopWaits = watchPersonWaits(plan.runId, plan.projector.sessionId);
         recoveryFailures.delete(messageId);
         // Kept, so a pause that cuts the turn before the agent reads it can
         // put the row back (DOR-4353), even once delivery deleted it.
@@ -364,6 +387,7 @@ export function launchDispatch(
       },
       onError: turn.onError,
       onSettled: (turnOutcome, reason, agentActed) => {
+        stopWaits?.();
         // This turn has let go of the write-lock, so whatever the lock refused
         // may try again now. Its boundary is no substitute: a turn that ends and
         // then drains background work announces `turn_end` long before it lets
@@ -410,6 +434,7 @@ export function launchDispatch(
   } catch (err) {
     // What becomes of the words is decided before the slot goes back, so a
     // cancel writes 9 and only a run going back in line writes 8.
+    stopWaits?.();
     endFailedStart(plan);
     clearIfOurs();
     // Rejected with what was thrown, unchanged: `triggerTurn` throws typed

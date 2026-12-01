@@ -324,6 +324,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'notifications.list': 'local',
   'notifications.mark_all_read': 'local',
   'notifications.mark_read': 'local',
+  'push.get_vapid_public_key': 'local',
+  'push.list_subscriptions': 'local',
   'push.save_subscription': 'local',
   'push.remove_subscription': 'local',
   // The crash-report intake and the port check (DOR-4978): each answers `ok`, or a yes or no
@@ -484,6 +486,9 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'sessions.report_stream_health': 'local',
   // What became of the chat's own background work: four words, nothing another chat sent.
   'chat.stop_background_work': 'local',
+  // A person's own reads (DOR-4978): the accounts a chat could continue on, by their labels,
+  // and the folder one of their saved references names.
+  'sessions.get_continue_options': 'local',
   // The rest of the registry's doors: ids, health, counts, folders and a person's changes.
   'mesh.status': 'local',
   'mesh.topology': 'local',

@@ -37,11 +37,13 @@ export function clearComposerOnConfirmed(
   confirmed: Promise<boolean>
 ): void {
   if (!sessionId) return;
+  const choice = useSessionChatStore.getState().getSession(sessionId).packageCommand;
   void confirmed.then(
     (accepted) => {
       if (!accepted) return;
       const store = useSessionChatStore.getState();
-      if (store.getSession(sessionId).input.trim() !== dispatched.trim()) return;
+      const current = store.getSession(sessionId);
+      if (current.input.trim() !== dispatched.trim() || current.packageCommand !== choice) return;
       store.updateSession(sessionId, { input: '' });
     },
     () => {

@@ -96,7 +96,6 @@ import { sessionMcpAppResourceHandler } from './session-mcp-app-resource-handler
 import { errorRefusalUnlessOwner } from './cloud-owner-bar.js';
 import {
   cancelContinueHandler,
-  continueOptionsHandler,
   continueSessionHandler,
   limitHistoryHandler,
   waitForResetHandler,
@@ -601,8 +600,8 @@ export function createSessionRoutes(
   router.route('/:id/canvas', createSessionCanvasRoutes(deps));
 
   // Out of usage: continue on another account or model, or wait for the reset
-  // (spec claude-account-fleet D9). Handlers in `session-continue.ts`.
-  router.get('/:id/continue-options', continueOptionsHandler);
+  // (spec claude-account-fleet D9). Handlers in `session-continue.ts`; reading where it could
+  // continue is `sessions.get_continue_options` on the capability mount (DOR-4978).
   router.post('/:id/continue', continueSessionHandler(deps));
   router.delete('/:id/continue', cancelContinueHandler);
   router.post('/:id/wait', waitForResetHandler);

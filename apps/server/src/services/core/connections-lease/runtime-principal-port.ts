@@ -70,6 +70,8 @@ export interface OpenConnectorTurnResult {
   readonly expiresAt: string;
   /** Process-local authority kept outside every serialization boundary. */
   readonly renewalPermit: ConnectorTurnRenewalPermit;
+  /** The agent the server resolved for the turn, by its Mesh id; what the run link checks. */
+  readonly agentId?: string;
 }
 
 /** Inputs for renewing one unchanged runtime-turn binding. */
