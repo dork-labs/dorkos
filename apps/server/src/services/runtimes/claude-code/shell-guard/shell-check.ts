@@ -32,6 +32,7 @@ import {
 } from './shell-command.js';
 import type { ShellSegment } from './shell-words.js';
 import type { ShellWriteVerdict } from './verdict.js';
+import type { UnclearWhy } from './word-exactness.js';
 
 /**
  * The desktop app's data folders as a command's text names them, from the app-data folder down
@@ -166,6 +167,13 @@ export interface ShellGuardRoots {
    * runtime with no other stop on its shell: OpenCode and Doe (DOR-4522).
    */
   protectedWrites?: boolean;
+  /**
+   * Whether a write the check can't read exactly is refused as `unclear` (DOR-5469). Off until
+   * Security and the architect turn it on: the check then reads only what it read before.
+   */
+  unclearRefuses?: boolean;
+  /** The shell that runs the command, recorded per launch; left out, it is unknown (Z1). */
+  shell?: 'bash' | 'zsh' | 'sh' | 'unknown';
 }
 
 /** A shared path's name as a regex body: `*` stays inside one name. */
@@ -664,6 +672,10 @@ export interface ShellCheckAnswer {
   write: ShellWriteVerdict;
   /** Always `false` when the read side was not asked for. */
   reaches: boolean;
+  /** For `unclear`: why a write target can't be read exactly (`refusal-words.ts`). */
+  why?: UnclearWhy;
+  /** What a refused write is about, when its words say more: DorkOS's own database. */
+  about?: 'database';
 }
 
 /**

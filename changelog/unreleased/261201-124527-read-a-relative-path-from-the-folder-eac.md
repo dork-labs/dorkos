@@ -5,6 +5,7 @@ covers:
   - 'fix(shell-guard): read zsh qualifiers and `<>` from the parse, for the shell that runs the command'
   - 'fix(shell-guard): the dry run names the stage and error kind when it stops, and skips a bad line'
   - 'refactor(shell-guard): the dry run splits protected-list writes by place, and database reads from writes'
+  - 'feat(shell-guard): a refused shell write says how to go on, and its reason is recorded for counting'
 ---
 
 ### Fixed
