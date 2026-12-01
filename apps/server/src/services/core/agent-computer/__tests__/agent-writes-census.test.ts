@@ -584,8 +584,9 @@ function requestsFor(route: string): [method: string, path: string][] {
 
 const AS_AGENT = { host: '127.0.0.1:4242', 'x-dorkos-agent': 'agent-live' };
 const refused = REFUSED.flatMap(([, routes]) => routes);
-/** Every write route the census names, open or refused. */
-const classified = [...AGENT_COMPUTER_WRITES.keys(), ...OWN_AUTHORIZER.keys(), ...refused];
+/** The write routes an agent computer serves, and every route the census names. */
+const open = [...AGENT_COMPUTER_WRITES.keys(), ...OWN_AUTHORIZER.keys()];
+const classified = [...open, ...refused];
 
 beforeEach(() => {
   role.value = 'agent-computer';
@@ -606,7 +607,6 @@ describe('the write census', () => {
   });
 
   it('keeps every person-only grant route refused, never open to agents', () => {
-    const open = [...AGENT_COMPUTER_WRITES.keys(), ...OWN_AUTHORIZER.keys()];
     for (const route of PERSON_ONLY_GRANTS) {
       expect(open, route).not.toContain(route);
       expect(refused, route).toContain(route);
@@ -619,15 +619,12 @@ describe('the write census', () => {
 });
 
 describe('the gate, asked about every write route', () => {
-  it.each([...AGENT_COMPUTER_WRITES.keys(), ...OWN_AUTHORIZER.keys()])(
-    'lets an agent %s',
-    async (route) => {
-      for (const [method, path] of requestsFor(route)) {
-        const decision = await decideAgentComputerGate(method, path, AS_AGENT);
-        expect(decision.allowed, `${method} ${path}`).toBe(true);
-      }
+  it.each(open)('lets an agent %s', async (route) => {
+    for (const [method, path] of requestsFor(route)) {
+      const decision = await decideAgentComputerGate(method, path, AS_AGENT);
+      expect(decision.allowed, `${method} ${path}`).toBe(true);
     }
-  );
+  });
 
   it.each(refused)('refuses an agent %s', async (route) => {
     for (const [method, path] of requestsFor(route)) {
