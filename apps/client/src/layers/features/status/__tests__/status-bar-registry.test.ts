@@ -200,20 +200,14 @@ describe('STATUS_BAR_REGISTRY — promotion rules', () => {
     expect(snugAt('avatar')).toEqual(['runtime', 'plan']);
   });
 
-  it('promotes runtime when it is not the default', () => {
-    expect(
-      promotedKeys(
-        restingContext({ runtime: { type: 'codex', isDefault: false, canSelect: false } })
-      )
-    ).toContain('runtime');
-  });
-
-  it('promotes runtime pre-launch, while it can still be chosen', () => {
-    expect(
-      promotedKeys(
-        restingContext({ runtime: { type: 'claude-code', isDefault: true, canSelect: true } })
-      )
-    ).toContain('runtime');
+  it.each<[string, string, boolean, boolean, boolean?]>([
+    ['when it is not the default', 'codex', false, false],
+    ['pre-launch, while it can still be chosen', 'claude-code', true, true],
+    // A started chat another ready runtime could continue (ADR 261130-135004).
+    ['on a started chat that can move', 'claude-code', true, false, true],
+  ])('promotes runtime %s', (_why, type, isDefault, canSelect, canMove = false) => {
+    const runtime = { type, isDefault, canSelect, canMove };
+    expect(promotedKeys(restingContext({ runtime }))).toContain('runtime');
   });
 
   it('keeps runtime quiet on a started session using the default', () => {

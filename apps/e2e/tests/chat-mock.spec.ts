@@ -363,10 +363,7 @@ test.describe('Runtime UX — multi-runtime test server', () => {
     ).toBeVisible();
   });
 
-  test('?runtime= launch binds the session to that runtime; chip is read-only after start', async ({
-    page,
-    request,
-  }) => {
+  test('?runtime= launch binds the session to that runtime', async ({ page, request }) => {
     const chatPage = new ChatPage(page);
     await chatPage.goto(undefined, { dir: agentDir(), runtime: 'test-mode-b' });
 
@@ -394,11 +391,6 @@ test.describe('Runtime UX — multi-runtime test server', () => {
     const res = await request.get(`${API_URL}/api/sessions/${sessionId}/runtime-type`);
     expect(res.ok()).toBe(true);
     expect(await res.json()).toEqual({ runtime: 'test-mode-b' });
-
-    // And the chip is now a read-only identity mark (no dropdown affordance):
-    // runtime is immutable for a session's lifetime.
-    await expect(statusLine.getByText('test-mode-b')).toBeVisible();
-    await expect(statusLine.getByRole('button', { name: 'test-mode-b' })).toHaveCount(0);
   });
 
   test('session-list rows carry runtime marks naming their owning runtime', async ({

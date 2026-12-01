@@ -41,7 +41,7 @@ import { useFiles } from '@/layers/features/files';
 import { Conversation, NO_ASKS } from '@/layers/features/conversation';
 import type { ComposerInputHandle } from '@/layers/features/composer';
 import {
-  BirthCertificate,
+  SessionOriginLines,
   StartedByLine,
   CelebrationOverlay,
   TaskListPanel,
@@ -703,7 +703,7 @@ export function ChatPanel({
         data-turn-lifecycle={lifecycle ?? undefined}
         className="flex h-full w-full flex-col"
       >
-        <BirthCertificate sessionId={sessionId} />
+        <SessionOriginLines sessionId={sessionId} />
         <StartedByLine startedBy={startedBy} modes={activeCaps?.permissionModes.values} />
 
         <SessionTranscript

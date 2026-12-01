@@ -75,6 +75,7 @@ import { programNamesOf } from '../auth/programs/program-store.js';
 import { workGraphDomain } from '../../work-graph/work-graph-capabilities.js';
 import { heartbeatDomain } from '../../heartbeats/heartbeat-capabilities.js';
 import { runsDomain } from '../../runs/run-capabilities.js';
+import { runtimeMoveDomain } from '../runtime-doors/runtime-move-capabilities.js';
 import { spaceComputersDomain } from '../../space-computers/space-computer-capabilities.js';
 import { taskViewDomain } from '../../tasks/view/task-view-capabilities.js';
 import { tasksAgentToolsDomain } from '../../tasks/agent-tools/task-agent-capabilities.js';
@@ -314,15 +315,15 @@ export function composeDorkOsCapabilityRegistry(
   // Unconditional too: every agent may read its own permissions and ask past a
   // Blocked one (spec `agent-permissions` D8, D9). The request tool reaches the
   // action it asks for through `deps.registry`, back-written below.
-  domains.push(permissionsDomain);
   // One agent's permissions and level; still starting until boot sets their reader (DOR-4978).
-  domains.push(permissionViewsDomain);
+  domains.push(permissionsDomain, permissionViewsDomain);
   // Unconditional too: `end_beat` needs no service handle, and outside a beat
   // it refuses on its own (`NOT_A_BEAT`), so there is nothing to switch off.
   domains.push(heartbeatDomain);
   // Unconditional too: a chat's runs are read from the run record every server
   // keeps, and before startup wires it the read says DorkOS is still starting.
-  domains.push(runsDomain);
+  // A person continues a started chat on another runtime (ADR 261130-135004).
+  domains.push(runsDomain, runtimeMoveDomain);
   // Unconditional too: the computer record's doors say DorkOS is still starting until boot
   // installs the store (spec `space-computer-contract` §8, W5).
   domains.push(spaceComputersDomain);
@@ -336,9 +337,8 @@ export function composeDorkOsCapabilityRegistry(
   domains.push(coreAgentToolsDomain);
   // Unconditional too (C9b): the chat-connection tools, listed and run only while the
   // chat-connection manager runs (`requires`).
-  domains.push(relaySettingsAgentToolsDomain);
   // Unconditional too (C9b): the trace tools, listed and run only while Relay runs (`requires`).
-  domains.push(relayTraceAgentToolsDomain);
+  domains.push(relaySettingsAgentToolsDomain, relayTraceAgentToolsDomain);
   // Unconditional too (C9b): the agent directory tools. Mesh has no switch, so they need no
   // service; with no registry (a failed start) each answers that the directory is off.
   domains.push(meshAgentToolsDomain);
@@ -493,6 +493,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     permissionViewsDomain,
     heartbeatDomain,
     runsDomain,
+    runtimeMoveDomain,
     spaceComputersDomain,
     taskViewDomain,
     sessionReadsDomain,

@@ -392,6 +392,35 @@ export function noteTurnHold(sessionId: string, held: boolean): void {
 }
 
 /**
+ * Start a chat that continues another one on another runtime (ADR 261130-135004) held as that
+ * chat is: its summary carries the old chat's words on, so a turn in it nobody newly asked for is
+ * marked until the owner's own clean send, as it would be in the old chat, and a restart keeps it.
+ * Written on the hold store's database, so inside the caller's transaction when it holds one on
+ * the same connection (the move's, beside its link). Unlike {@link noteTurnHold} it throws: a move
+ * whose hold cannot be written is not made.
+ *
+ * @param fromId - The chat it continues.
+ * @param toId - The new chat.
+ * @param held - Whether the old chat holds words from outside (`chatHoldsOutsideText`).
+ */
+export function writeMovedChatHold(fromId: string, toId: string, held: boolean): void {
+  const stranger = chatHeldStrangerWords(fromId);
+  if (!held && !stranger) return;
+  if (!db) throw new Error('The chat hold store is not wired.');
+  const hold = {
+    lastTurnHeld: true,
+    ...(stranger ? { bridgedSender: 'stranger' as const } : {}),
+  };
+  db.insert(sessionMetadata)
+    .values({ sessionId: toId, runtime: null, createdAt: new Date().toISOString(), ...hold })
+    .onConflictDoUpdate({ target: sessionMetadata.sessionId, set: hold })
+    .run();
+  written.delete(toId);
+  written.set(toId, true);
+  if (stranger) strangers.add(toId);
+}
+
+/**
  * Whether a chat's latest turn was held, read under the chat's first id.
  * `false` when nothing is recorded, or when there is no database to record in
  * (tests, and nothing writes a hold there either); `true` when the record

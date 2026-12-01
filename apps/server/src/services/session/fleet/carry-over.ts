@@ -39,7 +39,7 @@ import { carrySessionMarks } from '../../core/turn-power/seat-marks.js';
 import type { RoomSessionPlacePort } from '../../workspace/room-session-place.js';
 import { getStartWorkService, type StartReservation } from '../../extensions/start-work.js';
 import { gatherCarryOverSummary, runGitForSummary } from './carry-over-summary.js';
-import { claudeCodeFacts } from '../resolution/claude-code-facts.js';
+import { readChatHistory, transcriptPointer } from './chat-history-source.js';
 import {
   PlanChangedError,
   cwdOf,
@@ -137,15 +137,11 @@ async function seedFor(
       window: source.limit.window,
       resetsAt: source.limit.resetsAt,
       cwd,
-      transcriptPath: claudeCodeFacts().transcriptPath(source.accountPath, cwd, source.sessionId),
+      transcriptPath: transcriptPointer(SOURCE_RUNTIME, cwd, source.sessionId, source.accountPath),
     },
     {
       runGit: runGitForSummary,
-      readHistory: async () => {
-        const runtime = await runtimeRegistry.resolveForSession(source.sessionId);
-        const internalId = runtime.getInternalSessionId(source.sessionId) ?? source.sessionId;
-        return runtime.getMessageHistory(cwd, internalId);
-      },
+      readHistory: () => readChatHistory(runtimeRegistry, source.sessionId, cwd),
     }
   );
   return { seedContext, prompt: CARRY_OVER_PROMPT };
@@ -399,20 +395,27 @@ async function launchCarriedSession(
   // `account-handoff` origin claims it without adding the operator's stop.
   // Across runtimes the target picks its own model and effort defaults (the
   // bind seeds them) and the source's stop is capped at `act`.
-  await runtimeRegistry.saveSessionSettings(
-    newId,
-    carriedSettings(settings, {
-      ...(request.model ? { model: request.model } : {}),
-      ...(crossRuntime
-        ? {
-            crossRuntime: {
-              source: capabilities[sourceRuntime]?.permissionModes,
-              target: capabilities[targetRuntime]?.permissionModes,
-            },
-          }
-        : {}),
-    })
-  );
+  const carried = carriedSettings(settings, {
+    ...(request.model ? { model: request.model } : {}),
+    ...(crossRuntime
+      ? {
+          crossRuntime: {
+            source: capabilities[sourceRuntime]?.permissionModes,
+            target: capabilities[targetRuntime]?.permissionModes,
+          },
+        }
+      : {}),
+  });
+  // No mode at the source's stop or below on the target: nothing moves there
+  // (ADR 261130-135004, decision 7); the turn waits, as at a full cap.
+  if (crossRuntime && carried.permissionMode === undefined) {
+    throw new CarryOverError(
+      409,
+      'NO_MODE',
+      'That runtime has no permission level as safe as this chat’s.'
+    );
+  }
+  await runtimeRegistry.saveSessionSettings(newId, carried);
   const { seedContext, prompt } = await seedFor(source, cwd, targetAccountId);
   const agent = await verifiedAgent(source.sessionId, launch.meshCore);
   // Nobody is watching a move the advisor's plan made: it runs unattended, like
