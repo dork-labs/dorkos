@@ -27,6 +27,7 @@ import type { CreateBridgedRoomRequest } from '../../../rooms/room-service.js';
 import {
   ChatBridgeDelivery,
   BridgeLifecycle,
+  subjectWhileBound,
   type Bridge,
   type LifecycleBinding,
 } from '../index.js';
@@ -86,6 +87,8 @@ export interface DeliveryFixture {
   harness: RoomHarness;
   /** The mutable binding the gate resolves — a test flips its switches. */
   binding: AdapterBinding;
+  /** The binding rows the lifecycle and the subject resolver read, by binding id. */
+  bindingRows: Map<string, LifecycleBinding>;
   /** The next adapter result each publish returns when the gate allows it. */
   nextAdapterResult: (attempt: number) => DeliveryResult;
   /** Every publish the delivery made: subject, payload, from. */
@@ -142,8 +145,17 @@ export function useDeliveryFixture(): DeliveryFixture {
      *   means the bridged-card path is not wired.
      */
     makeDelivery(seedBinding: LifecycleBinding, asks?: StandingCards): ChatBridgeDelivery {
+      const rows = new Map<string, LifecycleBinding>([[seedBinding.id, { ...seedBinding }]]);
+      t.bindingRows = rows;
+      // The gate resolves the chat's one binding: the test's consent switches over the
+      // bridge fields the lifecycle keeps, so an unbridge is seen by the gate too.
+      const gateBinding = () => {
+        const row = rows.get(seedBinding.id);
+        const bridge = row?.bridge === 'room' ? ('room' as const) : ('off' as const);
+        return { ...t.binding, bridge, roomId: row?.roomId ?? null };
+      };
       const gate = createInitiateConsentGate({
-        bindingStore: { resolve: () => t.binding },
+        bindingStore: { resolve: gateBinding },
         resolveAgentSubject: () => undefined,
       });
       let attempt = 0;
@@ -166,7 +178,6 @@ export function useDeliveryFixture(): DeliveryFixture {
           return { messageId: 'relay-msg', deliveredTo: ar.success ? 1 : 0, adapterResult: ar };
         }
       );
-      const rows = new Map<string, LifecycleBinding>([[seedBinding.id, { ...seedBinding }]]);
       const bindings = {
         getById: (id: string) => rows.get(id),
         update: vi.fn(
@@ -193,7 +204,7 @@ export function useDeliveryFixture(): DeliveryFixture {
         authors: t.harness.authors,
         publisher: { publish: t.publish as never },
         lifecycle,
-        resolveSubject: subjectFor,
+        resolveSubject: subjectWhileBound(subjectFor, bindings),
         operatorAuthorId: () => t.harness.human,
         operatorDisplayName: () => t.operatorDisplayName(),
         sleep: async () => {},
