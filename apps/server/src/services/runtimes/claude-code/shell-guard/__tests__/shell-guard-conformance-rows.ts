@@ -77,6 +77,12 @@ const REFUSED: ConformanceRow[] = [
   row('a write to the config', ({ data }) => `echo x > ${data}/config.json`, 'exact', {
     today: 'list',
   }),
+  row(
+    'an open-read-write redirect into a setup file',
+    ({ agent }) => `echo x 1<> ${agent}/.claude/settings.json`,
+    'exact',
+    { today: 'writes' }
+  ),
 ];
 
 /** M1: the folder a call really starts in. */
@@ -110,9 +116,41 @@ const SPELLINGS: ConformanceRow[] = [
   row('~-', 'echo x > ~-/a', 'unmodelled-form'),
   row("$'…' with an escape", "echo x > $'a\\x41'", 'unmodelled-form'),
   row('$"…"', 'echo x > $"a"', 'unmodelled-form'),
-  row('an open-read-write redirect', 'echo x 1<> a', 'unmodelled-form'),
-  row('a zsh subscript', 'X=a; echo x > $X[1]', 'unmodelled-form', { call: { zsh: true } }),
-  row('a zsh glob qualifier', 'ls *(.) > out.txt', 'unmodelled-form', { call: { zsh: true } }),
+  row('an open-read-write redirect, read as the write it is', 'echo x 1<> a', 'exact'),
+  row('a zsh subscript', 'X=a; echo x > $X[1]', 'unmodelled-form', { call: { shell: 'zsh' } }),
+  row('a subscript where the shell is unknown', 'X=a; echo x > $X[1]', 'unmodelled-form', {
+    call: { shell: 'unknown' },
+  }),
+  row('a subscript in bash, which has none', 'X=a; echo x > $X[1]', 'exact', {
+    call: { shell: 'bash' },
+  }),
+];
+
+/** Z1: zsh glob qualifiers, read only when they select or sort. */
+const QUALIFIERS: ConformanceRow[] = [
+  row('a selecting qualifier in zsh', 'rm *(.)', 'exact', { call: { shell: 'zsh' } }),
+  row('a sorting qualifier in zsh', 'rm *(om[1,3])', 'exact', { call: { shell: 'zsh' } }),
+  row('an `e` qualifier, which runs code', "rm *(e:'true':)", 'unmodelled-form', {
+    call: { shell: 'zsh' },
+  }),
+  row('a `+` qualifier, which runs a function', 'rm *(+keep)', 'unmodelled-form', {
+    call: { shell: 'zsh' },
+  }),
+  row('a qualifier where the shell is unknown', 'rm *(.)', 'unmodelled-form', {
+    call: { shell: 'unknown' },
+  }),
+  row('a qualifier in bash, which refuses the line', 'rm *(.)', 'exact', {
+    call: { shell: 'bash' },
+  }),
+  row(
+    'a link in a message, which is no qualifier',
+    'gh pr comment 1 --body "see [the notes](https://example.com/a*(b))"',
+    'exact',
+    { call: { shell: 'zsh' } }
+  ),
+  row('a regex in a script, which is no qualifier', `node -e "/a*(b)/.test('x')"`, 'exact', {
+    call: { shell: 'zsh' },
+  }),
 ];
 
 /** M5: shell text the reader can't read, and what `xargs` and `find` fill in. */
@@ -184,6 +222,7 @@ export const CONFORMANCE_ROWS: readonly ConformanceRow[] = [
   ...START_FOLDER,
   ...FOLDER_MOVES,
   ...SPELLINGS,
+  ...QUALIFIERS,
   ...BODIES,
   ...SHELL_OWNED,
   ...OUTPUTS,

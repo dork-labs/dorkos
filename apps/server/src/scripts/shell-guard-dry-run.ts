@@ -173,6 +173,10 @@ async function main(): Promise<void> {
     agentHomes: () => agentHomes,
   };
 
+  // The shell Claude Code runs commands in: its override when that names bash or zsh, else the
+  // login shell. Anything else is unknown, and the forms that depend on it stay unclear (Z1).
+  const named = path.basename(process.env.CLAUDE_CODE_SHELL || process.env.SHELL || '');
+  const shell = named === 'zsh' || named === 'bash' ? named : 'unknown';
   const tally = {};
   let transcripts = 0;
   for (const account of accounts) {
@@ -184,7 +188,8 @@ async function main(): Promise<void> {
           const found = /"cwd":"((?:[^"\\]|\\.)*)"/.exec(line)?.[1];
           if (found !== undefined) launchCwd = JSON.parse(`"${found}"`) as string;
         }
-        for (const call of callsInLine(line, launchCwd ?? home)) tallyCall(tally, call, roots);
+        for (const call of callsInLine(line, launchCwd ?? home))
+          tallyCall(tally, call, roots, shell);
       }
     }
   }

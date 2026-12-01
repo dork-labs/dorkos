@@ -64,7 +64,7 @@ const NAME = /[A-Za-z_]\w*/y;
 export function nameState(
   name: string,
   known: {
-    runTime: ReadonlySet<string>;
+    runTime: { has: (name: string) => boolean };
     lists: ReadonlyMap<string, readonly string[]>;
     vars: Readonly<Record<string, string | undefined>>;
   }
@@ -243,6 +243,9 @@ function mergeFacts(a: WordFacts | undefined, b: WordFacts | undefined): WordFac
     ...(literal.length > 0 ? { literal } : {}),
     ...(a?.cut || b?.cut ? { cut: true as const } : {}),
     ...(a?.undecoded || b?.undecoded ? { undecoded: true as const } : {}),
+    ...((a?.qualifier ?? b?.qualifier) !== undefined
+      ? { qualifier: (a?.qualifier ?? b?.qualifier)! }
+      : {}),
   };
   return Object.keys(merged).length > 0 ? merged : undefined;
 }
@@ -386,6 +389,7 @@ export type UnmodelledForm =
   | 'zsh-qualifier'
   | 'zsh-subscript'
   | 'env-split'
+  | 'unclosed-bracket'
   | 'other';
 
 /** What follows a `${NAME` that this doesn't model, by the form's name. */

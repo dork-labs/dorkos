@@ -2,6 +2,7 @@
 covers:
   - 'fix(shell-guard): read a relative path from the folder each shell call starts in'
   - "refactor(shell-guard): keep the call-folder helper and a test's tool-call events in their own files"
+  - 'fix(shell-guard): read zsh qualifiers and `<>` from the parse, for the shell that runs the command'
 ---
 
 ### Fixed

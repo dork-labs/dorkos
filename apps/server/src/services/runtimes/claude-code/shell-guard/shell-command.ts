@@ -215,6 +215,34 @@ export interface Resolved {
   unclear?: UnclearWhy;
   /** For `unmodelled-form`, which kind of form, for counting only. */
   form?: UnmodelledForm;
+  /** For `set-at-run-time`, which construct set the name, for counting only. */
+  setter?: RunTimeSetter;
+  /** The zsh glob qualifier that followed the word, when one did. */
+  qualifier?: string;
+}
+
+/** Which construct set a name in a way the reader doesn't follow. */
+export type RunTimeSetter =
+  | 'read'
+  | 'mapfile'
+  | 'getopts'
+  | 'unset'
+  | 'let'
+  | 'declare'
+  | 'printf-v'
+  | 'select'
+  | 'loop'
+  | 'append'
+  | 'reassigned'
+  | 'from-substitution'
+  | 'from-unclear-value';
+
+/** The setter a command is, by its name. */
+function setterOf(verb: string): RunTimeSetter {
+  if (verb === 'readarray') return 'mapfile';
+  if (verb === 'printf') return 'printf-v';
+  if (['declare', 'typeset', 'local', 'export', 'readonly'].includes(verb)) return 'declare';
+  return verb as RunTimeSetter;
 }
 
 /** What a word could name, and where to look. */
@@ -229,6 +257,18 @@ export interface ReadCommand {
    * @param options - How to read it.
    */
   resolve: (word: string, options: ResolveOptions) => Resolved | null;
+}
+
+/** The setter of the first run-time name a word uses. */
+function setterIn(
+  word: string,
+  runTime: ReadonlyMap<string, RunTimeSetter>
+): RunTimeSetter | undefined {
+  for (const match of word.matchAll(/\$\{?([A-Za-z_]\w*)/g)) {
+    const setter = runTime.get(match[1]!);
+    if (setter) return setter;
+  }
+  return undefined;
 }
 
 /** Stands in for a `$` the shell keeps as written, so nothing here expands it. */
@@ -349,7 +389,8 @@ export function readCommand(
   // Whether each word is read exactly (`word-exactness.ts`): what the parse saw, and the names
   // the command sets in ways this doesn't follow.
   const facts = factsByWord(parsed);
-  const runTime = new Set<string>();
+  // Each name the command sets in a way this doesn't follow, and which way, for counting.
+  const runTime = new Map<string, RunTimeSetter>();
   const state = (name: string) => nameState(name, { runTime, lists, vars });
   const assigned = new Set(
     parsed.flatMap(({ words }) =>
@@ -365,9 +406,9 @@ export function readCommand(
   for (const segment of parsed) {
     const { words } = segment;
     const { verb, args } = commandOf(segment);
-    for (const name of namesSetBy(verb, args)) runTime.add(name);
+    for (const name of namesSetBy(verb, args)) runTime.set(name, setterOf(verb));
     const list = forList(segment, facts, state, outputs);
-    if (list?.unclear) runTime.add(list.name);
+    if (list?.unclear) runTime.set(list.name, 'loop');
     if (list) {
       // The shell opens a list's wildcards before the loop runs: `for f in *.md; do … "$f.bak"`.
       const values: string[] = [];
@@ -393,9 +434,16 @@ export function readCommand(
       const before = vars[name];
       const own = shiftFacts(segment.wordFacts?.[at], name.length + append.length + 1);
       const why = wordUnclear(raw, own, state, outputs);
-      if (append || (before !== undefined && before !== value) || why) {
-        runTime.add(name);
-      }
+      const setter: RunTimeSetter | undefined = append
+        ? 'append'
+        : before !== undefined && before !== value
+          ? 'reassigned'
+          : why === 'substitution'
+            ? 'from-substitution'
+            : why
+              ? 'from-unclear-value'
+              : undefined;
+      if (setter) runTime.set(name, setter);
       vars[name] = append ? `${before ?? ''}${value}` : value;
     }
   }
@@ -527,7 +575,14 @@ export function readCommand(
         all.push(...globbed);
       }
       const form = unclear === 'unmodelled-form' ? unmodelledForm(word, own) : undefined;
-      return { paths: all, ...(unclear ? { unclear } : {}), ...(form ? { form } : {}) };
+      const setter = unclear === 'set-at-run-time' ? setterIn(word, runTime) : undefined;
+      return {
+        paths: all,
+        ...(unclear ? { unclear } : {}),
+        ...(form ? { form } : {}),
+        ...(setter ? { setter } : {}),
+        ...(own?.qualifier !== undefined ? { qualifier: own.qualifier } : {}),
+      };
     },
   };
 }
