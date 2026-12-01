@@ -29,8 +29,8 @@ import {
   createRoomHarness,
   outcomeRunner,
   type ScriptedTurnRunner,
-  viewerOf,
 } from './room-test-harness.js';
+import { postAs, postFromToolAs, reactAs, viewerOf } from './room-viewers.js';
 
 /** The agents these rooms are built from. */
 const agents = agentLookupFor({
@@ -39,12 +39,9 @@ const agents = agentLookupFor({
 });
 
 describe('a room turn that speaks only through the tool', () => {
-  let service: RoomService;
-  let authors: AuthorRegistry;
-  let store: RoomStore;
-  let runner: ScriptedTurnRunner;
-  let room: RoomWithRoster;
-  let ana: string;
+  let service: RoomService, authors: AuthorRegistry;
+  let store: RoomStore, runner: ScriptedTurnRunner;
+  let room: RoomWithRoster, ana: string;
   let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   /** Every event this room's stream carried, entries and signals alike. */
   let published: RoomEvent[];
@@ -79,7 +76,7 @@ describe('a room turn that speaks only through the tool', () => {
 
   /** Post as the human and wait for every turn it set off. */
   async function seedAndSettle(text = '@ana is the build green?'): Promise<RoomEntry> {
-    const seed = service.post(room.id, viewer, { authorId: human, text });
+    const seed = postAs(service, room.id, { authorId: human, text });
     await service.triggersIdle();
     return seed;
   }
@@ -95,9 +92,7 @@ describe('a room turn that speaks only through the tool', () => {
   }
 
   /** The notices — the room speaking in its own voice. */
-  function notices(): RoomEntry[] {
-    return log().filter((entry) => entry.kind === 'notice');
-  }
+  const notices = (): RoomEntry[] => log().filter((entry) => entry.kind === 'notice');
 
   /**
    * A runner whose turn posts through the tool mid-flight and then narrates.
@@ -111,7 +106,7 @@ describe('a room turn that speaks only through the tool', () => {
   function toolPosting(narration: string | null, posts = 1): ScriptedTurnRunner {
     return outcomeRunner((request) => {
       for (let i = 0; i < posts; i += 1) {
-        service.postFromTool(request.room.id, viewerOf(service, request.authorId), {
+        postFromToolAs(service, request.room.id, {
           authorId: request.authorId,
           text: `deliberate ${i + 1}`,
         });
@@ -242,16 +237,11 @@ describe('a room turn that speaks only through the tool', () => {
       let seedId = '';
       open(
         outcomeRunner((request) => {
-          service.toggleReaction(
-            request.room.id,
-            seedId,
-            viewerOf(service, request.authorId),
-            '✅'
-          );
+          reactAs(service, request.room.id, seedId, request.authorId, '✅');
           return { text: null };
         })
       );
-      const seed = service.post(room.id, viewer, { authorId: human, text: '@ana just ack this' });
+      const seed = postAs(service, room.id, { authorId: human, text: '@ana just ack this' });
       seedId = seed.id;
       await service.triggersIdle();
 
@@ -267,19 +257,14 @@ describe('a room turn that speaks only through the tool', () => {
       open(
         outcomeRunner((request) => {
           try {
-            service.toggleReaction(
-              request.room.id,
-              'no-such-entry',
-              viewerOf(service, request.authorId),
-              '✅'
-            );
+            reactAs(service, request.room.id, 'no-such-entry', request.authorId, '✅');
           } catch {
             // Refused. Nothing reached anybody.
           }
           return { text: null };
         })
       );
-      const seed = service.post(room.id, viewer, { authorId: human, text: '@ana just ack this' });
+      const seed = postAs(service, room.id, { authorId: human, text: '@ana just ack this' });
       await service.triggersIdle();
 
       expect(service.reactionsFor(room.id, seed.id)).toHaveLength(0);
@@ -295,17 +280,11 @@ describe('a room turn that speaks only through the tool', () => {
         outcomeRunner((request) => {
           turn += 1;
           // First turn adds, second turn removes.
-          service.toggleReaction(
-            request.room.id,
-            seedId,
-            viewerOf(service, request.authorId),
-            '✅',
-            turn === 1
-          );
+          reactAs(service, request.room.id, seedId, request.authorId, '✅', turn === 1);
           return { text: null };
         })
       );
-      const seed = service.post(room.id, viewer, { authorId: human, text: '@ana just ack this' });
+      const seed = postAs(service, room.id, { authorId: human, text: '@ana just ack this' });
       seedId = seed.id;
       await service.triggersIdle();
       expect(notices()).toHaveLength(0);
@@ -332,14 +311,14 @@ describe('a room turn that speaks only through the tool', () => {
 
     it('a turn may post in a DM', async () => {
       const scripted = outcomeRunner((request) => {
-        service.postFromTool(request.room.id, viewerOf(service, request.authorId), {
+        postFromToolAs(service, request.room.id, {
           authorId: request.authorId,
           text: 'answering in the DM',
         });
         return { text: null };
       });
       const dm = openDm(scripted);
-      service.post(dm.id, viewer, { authorId: human, text: 'are you there?' });
+      postAs(service, dm.id, { authorId: human, text: 'are you there?' });
       await service.triggersIdle();
 
       const said = service
@@ -357,10 +336,7 @@ describe('a room turn that speaks only through the tool', () => {
       // nothing to fall back to: an agent writing into a DM it is a member of is
       // an agent saying something to the person who wrote to it.
       const dm = openDm(outcomeRunner(() => ({ text: null })));
-      const entry = service.postFromTool(dm.id, viewerOf(service, ana), {
-        authorId: ana,
-        text: 'unbidden',
-      });
+      const entry = postFromToolAs(service, dm.id, { authorId: ana, text: 'unbidden' });
       expect(entry.body.text).toBe('unbidden');
     });
   });
@@ -370,7 +346,7 @@ describe('a room turn that speaks only through the tool', () => {
       let turns = 0;
       const scripted = outcomeRunner((request) => {
         turns += 1;
-        service.postFromTool(request.room.id, viewerOf(service, request.authorId), {
+        postFromToolAs(service, request.room.id, {
           authorId: request.authorId,
           text: 'answering in the DM',
         });
@@ -385,7 +361,7 @@ describe('a room turn that speaks only through the tool', () => {
         { kind: 'dm', title: 'Ana', members: [], agentPaths: ['/agents/ana'] },
         viewer
       );
-      service.post(dm.id, viewer, { authorId: human, text: 'are you there?' });
+      postAs(service, dm.id, { authorId: human, text: 'are you there?' });
       await service.triggersIdle();
 
       // One turn for the person's message, and nothing for the agent's own post:
@@ -426,10 +402,7 @@ describe('a room turn that speaks only through the tool', () => {
         { kind: 'channel', title: 'Ops', members: [], agentPaths: ['/agents/ana'] },
         viewer
       );
-      const posted = service.postFromTool(channel.id, viewerOf(service, ana), {
-        authorId: ana,
-        text: 'unbidden',
-      });
+      const posted = postFromToolAs(service, channel.id, { authorId: ana, text: 'unbidden' });
 
       expect(posted.body.answersEntryId).toBeUndefined();
       expect(posted.sessionId).toBeNull();
@@ -446,7 +419,7 @@ describe('a room turn that speaks only through the tool', () => {
     function threadPosting(pick: (answering: string) => string | undefined): ScriptedTurnRunner {
       return outcomeRunner((request) => {
         const replyTo = pick(request.entry.id);
-        service.postFromTool(request.room.id, viewerOf(service, request.authorId), {
+        postFromToolAs(service, request.room.id, {
           authorId: request.authorId,
           text: 'answered',
           ...(replyTo !== undefined ? { replyTo } : {}),
@@ -458,7 +431,7 @@ describe('a room turn that speaks only through the tool', () => {
     /** Post a top-level message, then a reply in its thread, and settle both. */
     async function seedThread(): Promise<{ root: RoomEntry; reply: RoomEntry }> {
       const root = await seedAndSettle('@ana the deploy plan is up');
-      const reply = service.post(room.id, viewer, {
+      const reply = postAs(service, room.id, {
         authorId: human,
         text: '@ana does step 3 need a migration?',
         replyTo: root.id,
@@ -501,7 +474,7 @@ describe('a room turn that speaks only through the tool', () => {
         outcomeRunner((request) => {
           for (let i = 0; i < 6; i += 1) {
             try {
-              service.postFromTool(request.room.id, viewerOf(service, request.authorId), {
+              postFromToolAs(service, request.room.id, {
                 authorId: request.authorId,
                 text: `note ${i + 1}`,
               });
@@ -559,7 +532,7 @@ describe('a room turn that speaks only through the tool', () => {
         outcomeRunner((request) => {
           turn += 1;
           if (turn === 1) {
-            service.postFromTool(request.room.id, viewerOf(service, request.authorId), {
+            postFromToolAs(service, request.room.id, {
               authorId: request.authorId,
               text: 'the late answer',
             });
@@ -568,7 +541,7 @@ describe('a room turn that speaks only through the tool', () => {
               late: Promise.resolve({ text: 'and I said so', waitedMs: 12 * 60_000 }),
             };
           }
-          service.postFromTool(request.room.id, viewerOf(service, request.authorId), {
+          postFromToolAs(service, request.room.id, {
             authorId: request.authorId,
             text: 'the next answer',
           });
@@ -634,16 +607,11 @@ describe('a room turn that speaks only through the tool', () => {
       let seedId = '';
       open(
         outcomeRunner((request) => {
-          service.toggleReaction(
-            request.room.id,
-            seedId,
-            viewerOf(service, request.authorId),
-            '\u2705'
-          );
+          reactAs(service, request.room.id, seedId, request.authorId, '\u2705');
           return { text: null };
         })
       );
-      const seed = service.post(room.id, viewer, { authorId: human, text: '@ana just ack this' });
+      const seed = postAs(service, room.id, { authorId: human, text: '@ana just ack this' });
       seedId = seed.id;
       await service.triggersIdle();
 
@@ -675,10 +643,7 @@ describe('a room turn that speaks only through the tool', () => {
       open(
         outcomeRunner((request) => {
           try {
-            service.postFromTool(elsewhere, viewerOf(service, request.authorId), {
-              authorId: request.authorId,
-              text: 'over here',
-            });
+            postFromToolAs(service, elsewhere, { authorId: request.authorId, text: 'over here' });
           } catch (err) {
             refusal = err as RoomError;
           }
@@ -713,14 +678,14 @@ describe('a room turn that speaks only through the tool', () => {
       // One path now: the offer turn calls the tool or it says nothing.
       open(
         outcomeRunner((request) => {
-          service.postFromTool(request.room.id, viewerOf(service, request.authorId), {
+          postFromToolAs(service, request.room.id, {
             authorId: request.authorId,
             text: 'want me to open the PR?',
           });
           return { text: 'I offered.' };
         })
       );
-      const about = service.post(room.id, viewer, { authorId: human, text: 'back at my desk' });
+      const about = postAs(service, room.id, { authorId: human, text: 'back at my desk' });
 
       await expect(
         service.askAside({
@@ -741,7 +706,7 @@ describe('a room turn that speaks only through the tool', () => {
       // a fifth must not start announcing itself. Nobody asked for this turn,
       // and `agent_declined` is owed only to somebody who did.
       open(outcomeRunner(() => ({ text: 'nothing worth saying' })));
-      const about = service.post(room.id, viewer, { authorId: human, text: 'back at my desk' });
+      const about = postAs(service, room.id, { authorId: human, text: 'back at my desk' });
 
       await service.askAside({
         roomId: room.id,
@@ -762,7 +727,7 @@ describe('a room turn that speaks only through the tool', () => {
       ({ service, authors, store, runner, human, viewer } = createRoomHarness({
         agents,
         runner: outcomeRunner((request) => {
-          service.postFromTool(request.room.id, viewerOf(service, request.authorId), {
+          postFromToolAs(service, request.room.id, {
             authorId: request.authorId,
             text: 'want me to open the PR?',
           });
@@ -785,10 +750,7 @@ describe('a room turn that speaks only through the tool', () => {
       // The greeter's own status line, posted BY Ana and un-provenanced, exactly
       // as the greeter posts it — stamped at the ceiling, so it starts nothing
       // and the only turn this test can count is the offer's own.
-      const about = service.post(room.id, viewerOf(service, ana), {
-        authorId: ana,
-        text: 'while you were away…',
-      });
+      const about = postAs(service, room.id, { authorId: ana, text: 'while you were away…' });
 
       await service.askAside({
         roomId: room.id,
@@ -826,7 +788,7 @@ describe('a room turn that speaks only through the tool', () => {
       expect(notices().map((n) => n.body.notice)).toEqual(['agent_declined']);
 
       // What the runtime turn's `post_to_room` call reaches, with no claim held.
-      const posted = service.postFromTool(room.id, viewerOf(service, ana), {
+      const posted = postFromToolAs(service, room.id, {
         authorId: ana,
         text: 'The build is green.',
       });

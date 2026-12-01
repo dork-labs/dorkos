@@ -47,6 +47,7 @@ import {
   settleUntil,
   type ScriptedTurnRunner,
   viewerOf,
+  postAs,
 } from './room-test-harness.js';
 
 const TANGERINES = '/agents/tangerines';
@@ -241,7 +242,7 @@ describe('offers in #team', () => {
       work: { since: () => Promise.resolve(work) },
       post: (roomId, input) => {
         posted.push(input);
-        return service.post(roomId, input).id;
+        return service.post(roomId, viewerOf(service, input.authorId), input).id;
       },
       // The REAL seam by default, so these tests exercise the room's own turn
       // machinery — the session binding, both busy ceilings, the budget and the
@@ -455,10 +456,7 @@ describe('offers in #team', () => {
     const chatty: ScriptedTurnRunner = outcomeRunner((request) => {
       if (request.prompt.includes('exactly one genuine next step')) {
         // The agent gets on with something and says so, mid-turn.
-        service.post(room.id, viewerOf(service, request.authorId), {
-          authorId: request.authorId,
-          text: 'Pushed the branch.',
-        });
+        postAs(service, room.id, { authorId: request.authorId, text: 'Pushed the branch.' });
         chatty.sayInRoom(request, 'Want me to open the PR?');
       }
       return { text: null };
@@ -493,10 +491,10 @@ describe('offers in #team', () => {
     });
 
     // The room's one turn for this hour, spent by a person asking a question.
-    service.post(room.id, viewer, { authorId: human, text: '@tangerines are we green?' });
+    postAs(service, room.id, { authorId: human, text: '@tangerines are we green?' });
     await service.triggersIdle();
     // A second question cannot be afforded, and the room says so — once.
-    service.post(room.id, viewer, { authorId: human, text: '@tangerines and now?' });
+    postAs(service, room.id, { authorId: human, text: '@tangerines and now?' });
     await service.triggersIdle();
     expect(budgetNotices()).toHaveLength(1);
 
@@ -507,7 +505,7 @@ describe('offers in #team', () => {
     expect(asked).toEqual([tangerines]);
 
     // A third question is refused again, and this refusal must be visible.
-    service.post(room.id, viewer, { authorId: human, text: '@tangerines and now?' });
+    postAs(service, room.id, { authorId: human, text: '@tangerines and now?' });
     await service.triggersIdle();
     expect(budgetNotices()).toHaveLength(2);
   });
@@ -552,7 +550,7 @@ describe('offers in #team', () => {
     // cap of one — and the question below would then be refused with a
     // `budget_reached` line instead of answered.
     limited = true;
-    service.post(room.id, viewer, { authorId: human, text: '@tangerines are we green?' });
+    postAs(service, room.id, { authorId: human, text: '@tangerines are we green?' });
     await service.triggersIdle();
 
     expect(runner.turns).toHaveLength(2);
@@ -605,10 +603,7 @@ describe('asking one agent aside', () => {
       viewer
     );
     tangerines = harness.authors.resolveAgent(TANGERINES, 'tangerines').id;
-    entry = service.post(room.id, viewerOf(service, tangerines), {
-      authorId: tangerines,
-      text: 'Worked on two sessions.',
-    });
+    entry = postAs(service, room.id, { authorId: tangerines, text: 'Worked on two sessions.' });
   }
 
   /**
@@ -638,10 +633,7 @@ describe('asking one agent aside', () => {
     standUp({
       runner: scriptedRunner(() => {
         claimed = service.listActiveClaims()[0]?.dispatchId;
-        posted = service.post(room.id, viewerOf(service, tangerines), {
-          authorId: tangerines,
-          text: 'one moment',
-        }).id;
+        posted = postAs(service, room.id, { authorId: tangerines, text: 'one moment' }).id;
         return 'Want me to open the PR?';
       }),
     });
@@ -727,7 +719,7 @@ describe('asking one agent aside', () => {
     // The busy ceiling is the thing under test: one agent is one working
     // directory, and a second turn in it is a second process in that checkout.
     standUp({ runner: outcomeRunner(() => ({ text: null, late: new Promise(() => {}) })) });
-    service.post(room.id, viewer, { authorId: human, text: '@tangerines morning' });
+    postAs(service, room.id, { authorId: human, text: '@tangerines morning' });
     // Awaited rather than read straight back: a turn now starts one macrotask
     // after the message that asked for it, because the room gathers a burst
     // before answering it (RP8, `room-collect.ts`).

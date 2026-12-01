@@ -110,7 +110,7 @@ describe('bridged-room security suite (chats-as-channels §9): the levers and th
         bridges: harness.bridges,
         bindings,
         chatNotice: async () => true,
-        operatorAuthorId: () => harness.human,
+        ownerViewer: { orRefuse: () => harness.viewer, orWait: () => harness.viewer },
         // The adopter is not a permission-mode writer; a minimal stand-in keeps
         // the create path real without a runtime transcript probe.
         adopter: { adoptAtBridge: async () => ({ adopted: false }) } as never,

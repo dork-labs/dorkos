@@ -108,8 +108,7 @@ function markingHook(marker: string): string {
 }
 
 describe('room turn placement and grants', () => {
-  let db: Db;
-  let scratch: string;
+  let db: Db, scratch: string;
   let store: RoomRepoStore;
   let service: RoomRepoService;
   let manager: RoomWorktreeManager;

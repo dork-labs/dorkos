@@ -117,7 +117,7 @@ describe('BridgeSessionAdopter + BridgeLifecycle.bridge (chats-as-channels §7.1
       bridges: harness.bridges,
       bindings,
       chatNotice: async () => true,
-      operatorAuthorId: () => harness.human,
+      ownerViewer: { orRefuse: () => harness.viewer, orWait: () => harness.viewer },
       adopter,
       refreshVisibility,
     });

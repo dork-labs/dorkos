@@ -121,7 +121,7 @@ describe('the live link lookups', () => {
       // one rung is answered with the operator author it would give.
       roomCaller: (ctx) =>
         ctx.identity || ctx.agentIdentityPresented || ctx.sessionId !== undefined
-          ? callerViewer(harness.service, ctx)
+          ? callerViewer(harness.service, ctx, 'read')
           : { author: harness.authors.getById(harness.human)!, viewer: harness.viewer },
       chatExists: async (id) => CHATS_HERE.has(id),
       agents: { get: (id) => (id === SCOUT ? { id } : undefined) },

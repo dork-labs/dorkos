@@ -144,12 +144,9 @@ function registerAgent(db: Db, name: string, projectPath: string): void {
 }
 
 describe('room files routes', () => {
-  let db: Db;
-  let dorkHome: string;
-  let store: RoomRepoStore;
-  let maxFileBytes: number;
-  let attachmentRows: AttachmentRowStore;
-  let roomSubsystem: ReturnType<typeof createRoomSubsystem>;
+  let db: Db, dorkHome: string;
+  let store: RoomRepoStore, maxFileBytes: number;
+  let attachmentRows: AttachmentRowStore, roomSubsystem: ReturnType<typeof createRoomSubsystem>;
   let attachmentStore: LocalRoomAttachmentStore;
   /** Whether rooms may have files; only ever switched off to make a plain room. */
   let filesOn: boolean;
@@ -177,7 +174,7 @@ describe('room files routes', () => {
       mutex,
       queueWaitMs: () => 5000,
       enabled: () => filesOn,
-      getRoom: (roomId, id) => rooms.service.getRoom(roomId, viewerOf(rooms.service, id)),
+      getRoom: (roomId, viewer) => rooms.service.getRoom(roomId, viewer),
       isOwnerAuthor: (authorId) => rooms.authors.isOwner(authorId, readOwnerAccount()?.id ?? null),
       operatorGitName: () => 'Dorian',
       getAuthor: () => null,
@@ -536,10 +533,7 @@ describe('room files routes', () => {
     async function readFileAt(
       roomId: string,
       filePath: string
-    ): Promise<{
-      commit: string;
-      text: string;
-    }> {
+    ): Promise<{ commit: string; text: string }> {
       const res = await request(testServer)
         .get(`/api/rooms/${roomId}/files/content`)
         .query({ path: filePath });

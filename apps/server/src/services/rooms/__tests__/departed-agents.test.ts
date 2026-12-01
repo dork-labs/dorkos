@@ -37,7 +37,8 @@ import {
   sweepDepartedAgentSeats,
   type DepartedAgentEvidence,
 } from '../manage/departed-agents.js';
-import { createRoomHarness, type RoomHarness, viewerOf } from './room-test-harness.js';
+import { createRoomHarness, type RoomHarness } from './room-test-harness.js';
+import { postAs, viewerOf } from './room-viewers.js';
 
 const ANA_PATH = '/agents/ana';
 const BO_PATH = '/agents/bo';
@@ -95,11 +96,7 @@ function fakeMesh(db: Db) {
 
 /** Disk evidence where no directory holds a manifest and nothing is denied. */
 function emptyDisk(overrides: Partial<DepartedAgentEvidence> = {}): DepartedAgentEvidence {
-  return {
-    isDenied: () => false,
-    manifestIdAt: async () => null,
-    ...overrides,
-  };
+  return { isDenied: () => false, manifestIdAt: async () => null, ...overrides };
 }
 
 const quiet = { info: () => {} };
@@ -195,10 +192,7 @@ describe('unregistering an agent cascades into its rooms', () => {
     registerAgent(harness.db, { id: 'ULID_ANA', projectPath: ANA_PATH, name: 'ana' });
     const general = channel(harness, 'general', [ANA_PATH]);
     const ana = harness.authors.resolveAgent(ANA_PATH, 'Ana');
-    const said = harness.service.post(general.id, viewerOf(harness.service, ana.id), {
-      authorId: ana.id,
-      text: 'shipped it',
-    });
+    const said = postAs(harness.service, general.id, { authorId: ana.id, text: 'shipped it' });
     const mesh = fakeMesh(harness.db);
     registerRoomUnregisterCascade(mesh, harness.service, quiet);
     expect(read(harness, general.id).formerAuthors).toEqual([]);
@@ -226,10 +220,7 @@ describe('unregistering an agent cascades into its rooms', () => {
     registerAgent(harness.db, { id: 'ULID_ANA', projectPath: ANA_PATH, name: 'ana' });
     const general = channel(harness, 'general', [ANA_PATH]);
     const ana = harness.authors.resolveAgent(ANA_PATH, 'Ana');
-    harness.service.post(general.id, viewerOf(harness.service, ana.id), {
-      authorId: ana.id,
-      text: 'hello',
-    });
+    postAs(harness.service, general.id, { authorId: ana.id, text: 'hello' });
 
     harness.service.removeMember(general.id, harness.viewer, ana.id);
 

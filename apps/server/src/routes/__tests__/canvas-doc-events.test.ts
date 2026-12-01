@@ -276,9 +276,7 @@ describe('mounted document HTTP endpoints', () => {
     const tooLarge = await post(event({ text: 'x'.repeat(17000) }));
     expect(tooLarge.status).toBe(413);
     expect(tooLarge.headers['content-type']).toContain('application/problem+json');
-    expect(tooLarge.body).toMatchObject({
-      code: 'request_too_large',
-    });
+    expect(tooLarge.body).toMatchObject({ code: 'request_too_large' });
     expect(tooLarge.body).not.toHaveProperty('reason');
   });
   it('keeps accepted retries before rate accounting and returns Retry-After for new input', async () => {

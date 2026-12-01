@@ -376,7 +376,7 @@ describe('the rooms capability domain', () => {
 
       expect(result).toEqual({ created: true, defaultBranch: 'main' });
       // Who is asking comes from the verified identity: the tool takes no author.
-      expect(enable).toHaveBeenCalledWith(channel.id, ana);
+      expect(enable).toHaveBeenCalledWith(channel.id, expect.objectContaining({ authorId: ana }));
       const notices = service
         .readHistory(channel.id, viewer, { limit: 50 })
         .filter((entry) => entry.kind === 'notice');

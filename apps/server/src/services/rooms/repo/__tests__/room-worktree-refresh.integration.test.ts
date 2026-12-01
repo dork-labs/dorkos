@@ -125,8 +125,7 @@ describe('an agent’s copy of the room’s files is brought up to date at turn 
       mutex,
       enabled: () => true,
       mergeQueueWaitMs: () => 5000,
-      requireMembership: (roomId, authorId) =>
-        harness.service.requireMembership(roomId, viewerOf(harness.service, authorId)),
+      requireMembership: (roomId, viewer) => harness.service.requireMembership(roomId, viewer),
       listAgentMembers: (roomId) => harness.service.listAgentMembers(roomId),
       listStrandedWorktrees: (roomId) => repos.listStrandedWorktrees(roomId),
       announce: (roomId, input) => harness.service.postMergeEvent(roomId, input),
@@ -264,7 +263,7 @@ describe('an agent’s copy of the room’s files is brought up to date at turn 
     const head = await runGit(['rev-parse', 'HEAD'], repoStore.repoPath(room.id), dorkHome);
     const saved = await editor.save(
       room.id,
-      { authorId: harness.human, signedIn: false },
+      { viewer: harness.viewer, signedIn: false },
       { path: 'ROOM.md', baseCommit: head, text: '# Release train\n\nShip Thursdays.\n' }
     );
     expect(saved.status).toBe('saved');

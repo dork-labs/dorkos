@@ -64,11 +64,7 @@ async function git(cwd: string, ...args: string[]): Promise<string> {
       ['-c', 'user.name=Hand', '-c', 'user.email=hand@example.com', ...args],
       {
         cwd,
-        env: {
-          ...process.env,
-          GIT_CONFIG_GLOBAL: '/dev/null',
-          GIT_CONFIG_SYSTEM: '/dev/null',
-        },
+        env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' },
       },
       (err, stdout, stderr) => (err ? reject(new Error(`${stderr}`)) : resolve(stdout.trim()))
     );

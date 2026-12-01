@@ -81,7 +81,6 @@ function boot(
   let configured = opts.defaultAgent ?? 'dorkbot';
   const deps: TeamRoomDeps = {
     service: harness.service,
-    operatorAuthorId: () => harness.human,
     agents: () => REGISTERED,
     defaultAgentName: () => configured,
   };

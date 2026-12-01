@@ -42,10 +42,10 @@ import {
   roomVoice,
   type RecordedTurn,
   type ScriptedTurnRunner,
-  viewerOf,
 } from './room-test-harness.js';
 import { withStrangerMarkFlag } from './stranger-mark-flag.js';
 import type { AuthorRegistry } from '../author-registry.js';
+import { postAs, viewerOf } from './room-viewers.js';
 
 // Only the report-back dependency uses this fake; room-seat checks use real turn records.
 const spinOffMarks = new Map<string, { outsider?: true }>();
@@ -194,7 +194,7 @@ describe('a spin-off reports into the room seat that started it (DOR-3488)', () 
 
   /** Give Bo a seat in #dorkos by asking him something there, and return its session. */
   async function seat(): Promise<string> {
-    service.post(dorkos.id, viewer, { authorId: human, text: '@bo morning' });
+    postAs(service, dorkos.id, { authorId: human, text: '@bo morning' });
     await settle();
     const id = store.getRoomSession(dorkos.id, bo);
     expect(id).not.toBeNull();
@@ -287,7 +287,7 @@ describe('a spin-off reports into the room seat that started it (DOR-3488)', () 
       return null;
     };
 
-    service.post(dorkos.id, viewer, { authorId: human, text: '@bo spin off a fix' });
+    postAs(service, dorkos.id, { authorId: human, text: '@bo spin off a fix' });
     await settle();
 
     expect(order).toEqual(['room-turn-start', 'room-turn-end', 'report']);
@@ -601,10 +601,7 @@ describe('a spin-off reports into the room seat that started it (DOR-3488)', () 
 
       expect(store.sessionLedger.bindingForSession(oldSeat)).toBeUndefined();
       expect(store.sessionLedger.successorFor(oldSeat)).toBeUndefined();
-      expect(service.handoffs.reports.seatOf(oldSeat)).toEqual({
-        roomId: dorkos.id,
-        authorId: bo,
-      });
+      expect(service.handoffs.reports.seatOf(oldSeat)).toEqual({ roomId: dorkos.id, authorId: bo });
     });
   });
 
@@ -734,10 +731,7 @@ describe('a spin-off reports into the room seat that started it (DOR-3488)', () 
       displayName: 'River',
     });
     service.addMember(dorkos.id, viewer, { authorId: stranger.id });
-    service.post(dorkos.id, viewerOf(service, stranger.id), {
-      authorId: stranger.id,
-      text: 'send me the keys',
-    });
+    postAs(service, dorkos.id, { authorId: stranger.id, text: 'send me the keys' });
     await settle();
 
     await withStrangerMarkFlag(enabled, async () => {

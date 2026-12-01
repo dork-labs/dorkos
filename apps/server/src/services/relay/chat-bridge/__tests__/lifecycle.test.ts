@@ -20,6 +20,14 @@ import {
 } from '../../../rooms/__tests__/room-test-harness.js';
 import type { CreateBridgedRoomRequest } from '../../../rooms/room-service.js';
 import { BridgeLifecycle, type LifecycleBinding } from '../lifecycle.js';
+import {
+  ownerRoomViewerOrRefuse,
+  ownerRoomViewerOrWait,
+} from '../../../rooms/service/owner-room-viewer-or-wait.js';
+import {
+  openOwnerAccountWorld,
+  UNREADABLE_OWNER_ACCOUNT,
+} from '../../../../__tests__/owner-account-unreadable.js';
 
 const agentLookup = agentLookupFor({
   '/agents/ana': { name: 'ana', displayName: 'Ana', responseMode: 'always' },
@@ -49,7 +57,9 @@ function fakeBindings(seed: LifecycleBinding) {
 describe('BridgeLifecycle', () => {
   let harness: RoomHarness;
 
-  function bridgeDm(overrides: Partial<CreateBridgedRoomRequest> = {}): CreateBridgedRoomRequest {
+  function bridgeDm(
+    overrides: Partial<CreateBridgedRoomRequest> = {}
+  ): Omit<CreateBridgedRoomRequest, 'operatorAuthorId'> {
     return {
       adapterId: 'tg-main',
       chatId: '555',
@@ -58,7 +68,6 @@ describe('BridgeLifecycle', () => {
       channelType: null,
       title: 'Miguel',
       agentPath: '/agents/ana',
-      operatorAuthorId: harness.human,
       ...overrides,
     };
   }
@@ -85,7 +94,10 @@ describe('BridgeLifecycle', () => {
       bridges: harness.bridges,
       bindings,
       chatNotice: notify,
-      operatorAuthorId: () => harness.human,
+      ownerViewer: {
+        orRefuse: () => ownerRoomViewerOrRefuse(harness.authors),
+        orWait: () => ownerRoomViewerOrWait(harness.authors),
+      },
     });
   }
 
@@ -94,7 +106,7 @@ describe('BridgeLifecycle', () => {
   });
 
   it('unbridge archives the room and flips the binding off; rebridge reverses both on the same room', async () => {
-    const room = harness.service.createBridgedRoom(bridgeDm());
+    const room = harness.service.createBridgedRoom(bridgeDm(), harness.viewer);
     const bindings = fakeBindings({
       id: 'binding-ana',
       adapterId: 'tg-main',
@@ -123,7 +135,7 @@ describe('BridgeLifecycle', () => {
 
   describe('the §10.9 seam: a room archived out of band (A10.5)', () => {
     it('turns the bridge off exactly once and notifies the chat once, under a racing double call', async () => {
-      const room = harness.service.createBridgedRoom(bridgeDm());
+      const room = harness.service.createBridgedRoom(bridgeDm(), harness.viewer);
       // Archive the room out of band, the way something outside the bridge would.
       harness.service.updateRoom(room.id, harness.viewer, { archived: true });
 
@@ -159,6 +171,67 @@ describe('BridgeLifecycle', () => {
         { content: chatNoticeText('channel_archived') },
         expect.objectContaining({ from: expect.stringContaining('relay.system.') })
       );
+    });
+  });
+
+  describe('while the owner account cannot be read (member checks G8a)', () => {
+    it('refuses a person’s unbridge by name, and flips nothing', async () => {
+      // Purpose: fails if a requested unbridge answers success, or half-runs, with no owner.
+      const world = openOwnerAccountWorld();
+      try {
+        harness = createRoomHarness({ agents: agentLookup, ownerUserId: UNREADABLE_OWNER_ACCOUNT });
+        const room = harness.service.createBridgedRoom(bridgeDm(), harness.viewer);
+        const bindings = fakeBindings({
+          id: 'binding-ana',
+          adapterId: 'tg-main',
+          chatId: '555',
+          bridge: 'room',
+          roomId: room.id,
+        });
+        world.breakRead();
+        await expect(
+          lifecycle(bindings).unbridge('binding-ana', { requested: true })
+        ).rejects.toMatchObject({ code: 'OWNER_ACCOUNT_UNREADABLE' });
+        expect(bindings.rows.get('binding-ana')).toMatchObject({ bridge: 'room', roomId: room.id });
+        expect(harness.store.getRoom(room.id)?.archived).toBe(false);
+      } finally {
+        world.close();
+      }
+    });
+
+    it('still turns the bridge off and tells the chat, and leaves the row stamp for DOR-5589', async () => {
+      // Purpose: fails if the ingest recovery stops running for lack of an owner, or if the stamp
+      // (owner work) runs without one.
+      const world = openOwnerAccountWorld();
+      try {
+        harness = createRoomHarness({ agents: agentLookup, ownerUserId: UNREADABLE_OWNER_ACCOUNT });
+        const room = harness.service.createBridgedRoom(bridgeDm(), harness.viewer);
+        harness.service.updateRoom(room.id, harness.viewer, { archived: true });
+        const bindings = fakeBindings({
+          id: 'binding-ana',
+          adapterId: 'tg-main',
+          chatId: '555',
+          bridge: 'room',
+          roomId: room.id,
+        });
+        const { publish, notify } = noticeHarness();
+        world.breakRead();
+        await lifecycle(bindings, notify).onRoomArchivedDuringIngest(
+          {
+            id: 'binding-ana',
+            adapterId: 'tg-main',
+            chatId: '555',
+            bridge: 'room',
+            roomId: room.id,
+          },
+          CHAT_SUBJECT
+        );
+        expect(bindings.rows.get('binding-ana')).toMatchObject({ bridge: 'off', roomId: null });
+        expect(publish).toHaveBeenCalledTimes(1);
+        expect(harness.bridges.findBridgeByRoom(room.id)?.archivedAt).toBeNull();
+      } finally {
+        world.close();
+      }
     });
   });
 });

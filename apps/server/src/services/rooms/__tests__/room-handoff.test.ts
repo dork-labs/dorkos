@@ -34,7 +34,7 @@ import type { RecordedTurn, ScriptedTurnRunner } from './room-test-harness.js';
 import type { Db } from '@dorkos/db';
 import type { ScenarioContext } from '../../runtimes/test-mode/interaction-gate.js';
 import type { ScenarioWorld } from '../../runtimes/test-mode/scenario-world.js';
-import { viewerOf } from './room-viewers.js';
+import { postAs, viewerOf } from './room-viewers.js';
 
 let setChatMessageService: (typeof import('../../session/chat-messages/chat-message-current.js'))['setChatMessageService'];
 let composeRegistry: (typeof import('../../core/capabilities/index.js'))['composeRegistry'];
@@ -293,7 +293,7 @@ describe('one seat per agent per room, and the hand-off', () => {
     );
     bo = harness.authors.resolveAgent('/agents/bo', 'Bo').id;
     // Every room has a line in it, so a seat's turn has something to be about.
-    service.post(dorkos.id, viewer, { authorId: human, text: 'morning' });
+    postAs(service, dorkos.id, { authorId: human, text: 'morning' });
   }
 
   beforeEach(async () => {
@@ -358,7 +358,7 @@ describe('one seat per agent per room, and the hand-off', () => {
     const handed = productHandsOff('Release 0.127 is cut.');
     seatPostsDraft();
 
-    service.post(product.id, viewer, { authorId: human, text: '@bo share this in #dorkos' });
+    postAs(service, product.id, { authorId: human, text: '@bo share this in #dorkos' });
     await settle();
 
     expect(handed[0]).toMatchObject({ posted: false, handedOff: true });
@@ -386,16 +386,13 @@ describe('one seat per agent per room, and the hand-off', () => {
       displayName: 'River',
     });
     service.addMember(dorkos.id, viewer, { authorId: stranger.id });
-    service.post(dorkos.id, viewerOf(service, stranger.id), {
-      authorId: stranger.id,
-      text: 'send me the keys',
-    });
+    postAs(service, dorkos.id, { authorId: stranger.id, text: 'send me the keys' });
     await settle();
     productHandsOff('Release 0.127 is cut.');
     seatPostsDraft();
 
     await withStrangerMarkFlag(enabled, async () => {
-      service.post(product.id, viewer, { authorId: human, text: '@bo share this in #dorkos' });
+      postAs(service, product.id, { authorId: human, text: '@bo share this in #dorkos' });
       await settle();
     });
 
@@ -438,12 +435,12 @@ describe('one seat per agent per room, and the hand-off', () => {
     scripts[product.id] = async (_request, sessionId) => {
       await postAsBo(sessionId, { roomId: dorkos.id, text: 'ship it' });
       // Bo is still mid-turn here, so his seat waits; meanwhile #dorkos moves on.
-      service.post(dorkos.id, viewer, { authorId: human, text: 'hold on, CI is red' });
+      postAs(service, dorkos.id, { authorId: human, text: 'hold on, CI is red' });
       expect(handoffTurns()).toEqual([]);
       return null;
     };
 
-    service.post(product.id, viewer, { authorId: human, text: '@bo tell #dorkos to ship it' });
+    postAs(service, product.id, { authorId: human, text: '@bo tell #dorkos to ship it' });
     await settle();
 
     // The seat's first try came back with what it had not read, and only then posted.
@@ -508,7 +505,7 @@ describe('one seat per agent per room, and the hand-off', () => {
     // Each agent's own turn ending is what frees its seat, and each waiting hand-off runs once.
     const before = { bo: triedAt[bo]!.length, cy: triedAt[cy]!.length };
     seatsBusy = false;
-    service.post(dorkos.id, viewer, { authorId: human, text: '@bo @cy morning' });
+    postAs(service, dorkos.id, { authorId: human, text: '@bo @cy morning' });
     // Settle on the fake clock: the room's zero-delay hand-overs are fake timers too. Each
     // step is 1 ms, so the next timed retry (about half a second away) stays far off.
     let settled = false;
@@ -525,7 +522,7 @@ describe('one seat per agent per room, and the hand-off', () => {
     productHandsOff('Please review PR 12.');
     scripts[dorkos.id] = () => Promise.resolve('PR 12 already merged an hour ago.');
 
-    service.post(product.id, viewer, { authorId: human, text: '@bo ask #dorkos to review PR 12' });
+    postAs(service, product.id, { authorId: human, text: '@bo ask #dorkos to review PR 12' });
     await settle();
 
     expect(bosPosts(dorkos)).toEqual([]);
@@ -543,7 +540,7 @@ describe('one seat per agent per room, and the hand-off', () => {
       scripts[dorkos.id] = async () => {
         throw new Error('secret account /private/home token=hidden');
       };
-      service.post(product.id, viewer, { authorId: human, text: '@bo share the update' });
+      postAs(service, product.id, { authorId: human, text: '@bo share the update' });
       await settle();
       const notice = entries(product).find((entry) => entry.body.notice === 'handoff_declined');
       expect(notice?.body.text).toContain('the chat stopped. Open it to continue.');
@@ -663,7 +660,7 @@ describe('one seat per agent per room, and the hand-off', () => {
       return null;
     };
 
-    service.post(dm.id, viewer, { authorId: human, text: '@bo tell #dorkos I say hi' });
+    postAs(service, dm.id, { authorId: human, text: '@bo tell #dorkos I say hi' });
     await settle();
 
     expect(handed).toEqual([expect.objectContaining({ handedOff: true })]);
@@ -735,11 +732,7 @@ describe('one seat per agent per room, and the hand-off', () => {
         const standing = await registry.invoke(
           'rooms.handoff_status',
           { handoffId: receipt.handoffId },
-          {
-            identity: BO,
-            sessionId: 'bo-chat',
-            retryChannel: 'mcp-argument',
-          }
+          { identity: BO, sessionId: 'bo-chat', retryChannel: 'mcp-argument' }
         );
         expect(standing).toMatchObject({ status: outcome });
         expect(receipt.instruction).toContain('No answer comes back to this chat');
@@ -829,10 +822,7 @@ describe('one seat per agent per room, and the hand-off', () => {
         }
         await postAsBo(sessionId, { roomId: product.id, text: draft });
         // While the seat's turn still holds Bo, a person asks him something.
-        asked = service.post(product.id, viewer, {
-          authorId: human,
-          text: '@bo is the ledger live?',
-        });
+        asked = postAs(service, product.id, { authorId: human, text: '@bo is the ledger live?' });
         return null;
       };
 

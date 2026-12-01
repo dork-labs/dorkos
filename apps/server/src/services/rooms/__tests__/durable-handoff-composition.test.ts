@@ -11,7 +11,7 @@ import type { HandoffTerminalNotices } from '../handoff/handoff-terminal-notices
 import type { PrivateSessionMessageAcceptanceService } from '../../session/private-messages/acceptance.js';
 import type { Db } from '@dorkos/db';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
-import { viewerOf } from './room-viewers.js';
+import { postAs, postFromToolAs } from './room-viewers.js';
 interface CompositionContext {
   db: Db;
   harness: RoomHarness;
@@ -165,10 +165,7 @@ beforeEach(async () => {
   );
   roomId = room.id;
   authorId = f.harness.authors.resolveAgent(agentPath, 'Casey').id;
-  f.harness.service.post(roomId, f.harness.viewer, {
-    authorId: f.harness.human,
-    text: 'Room context',
-  });
+  postAs(f.harness.service, roomId, { authorId: f.harness.human, text: 'Room context' });
   f.db
     .insert(m.db.sessionMetadata)
     .values({
@@ -234,17 +231,11 @@ describe('durable public handoff full composition', () => {
     'resumes the first hand-off waiting on a busy seat after %s',
     async (shutdown) => {
       let release!: () => void;
-      const held = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      script = async () => {
-        await held;
-      };
+      const held = new Promise<void>((resolve) => (release = resolve));
+      script = () => held;
+      const nudge = { authorId: f.harness.human, text: '@casey keep working' };
       try {
-        f.harness.service.post(roomId, f.harness.viewer, {
-          authorId: f.harness.human,
-          text: '@casey keep working',
-        });
+        postAs(f.harness.service, roomId, nudge);
         await vi.waitFor(() => expect(f.runner.requests).toHaveLength(1));
         const receipt = await f.harness.service.handoffs.handOff({
           roomId,
@@ -597,9 +588,9 @@ describe('durable public handoff full composition', () => {
     script = async (request, ctx) => {
       const owner = ctx.harness.service.handoffs.runningFor(roomId, authorId);
       if (!owner) throw new Error('Missing real running owner');
-      ctx.harness.service.postFromTool(
+      postFromToolAs(
+        ctx.harness.service,
         roomId,
-        viewerOf(ctx.harness.service, authorId),
         {
           authorId,
           text: 'Committed before crash',

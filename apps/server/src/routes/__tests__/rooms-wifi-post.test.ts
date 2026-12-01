@@ -125,8 +125,8 @@ describe('a person’s room post', () => {
     expect(here.status).toBe(202);
 
     const calls = vi.mocked(getRoomService().post).mock.calls;
-    expect(calls[0]![3]).toBe('runtime-default');
-    expect(calls[1]![3]).toBeUndefined();
+    expect(calls[0]![4]).toBe('runtime-default');
+    expect(calls[1]![4]).toBeUndefined();
   });
 
   it('holds a thread reply from Wi-Fi the same way', async () => {
@@ -136,7 +136,7 @@ describe('a person’s room post', () => {
       .set(signedIn(PHONE_PERSON))
       .send({ rootEntryId, text: 'replying from the phone' });
     expect(res.status).toBe(202);
-    expect(vi.mocked(getRoomService().post).mock.calls[0]![3]).toBe('runtime-default');
+    expect(vi.mocked(getRoomService().post).mock.calls[0]![4]).toBe('runtime-default');
   });
 
   // DOR-3330: with an owner, a write with no person's session is any program
@@ -166,7 +166,7 @@ describe('a person’s room post', () => {
       expect(res.status).toBe(202);
     }
     const calls = vi.mocked(getRoomService().post).mock.calls;
-    expect(calls.map((call) => call[3])).toEqual([undefined, undefined]);
+    expect(calls.map((call) => call[4])).toEqual([undefined, undefined]);
   });
 
   // The teammate is not a member here, so the service refuses the post itself;
@@ -177,6 +177,6 @@ describe('a person’s room post', () => {
       .set('x-test-via', 'wifi')
       .set('x-test-signed-in', 'teammate')
       .send({ text: 'from a teammate' });
-    expect(vi.mocked(getRoomService().post).mock.calls[0]![3]).toBe('runtime-default');
+    expect(vi.mocked(getRoomService().post).mock.calls[0]![4]).toBe('runtime-default');
   });
 });

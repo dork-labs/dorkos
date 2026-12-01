@@ -334,6 +334,7 @@ it.each(['interactive', 'session-relay'])(
       authors: harness.authors,
       rooms: harness.service,
       operator: () => harness.authors.getById(harness.human)!,
+      ownerViewer: () => harness.viewer,
       mintSessionId: () => 'direct-origin',
     });
     const target = direct.ensureForAgent(home, 'Bo');

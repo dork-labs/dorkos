@@ -30,6 +30,7 @@ function open(): { harness: RoomHarness; chats: DirectChats } {
     authors: harness.authors,
     rooms: harness.service,
     operator: () => harness.authors.getMany([harness.human]).get(harness.human)!,
+    ownerViewer: () => harness.viewer,
     mintSessionId: () => `session-${++minted}`,
     now: () => '2026-10-17T12:00:00.000Z',
   });

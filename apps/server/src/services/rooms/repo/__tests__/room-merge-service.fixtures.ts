@@ -229,9 +229,9 @@ export function useMergeWorld(): void {
       mutex,
       enabled: () => knobs.enabled,
       mergeQueueWaitMs: () => 5000,
-      requireMembership: (_roomId, authorId) => {
+      requireMembership: (_roomId, viewer) => {
         // The real service answers "not a member" exactly as "no such room".
-        if (!knobs.members.includes(authorId)) {
+        if (!knobs.members.includes(viewer.authorId)) {
           throw new RoomError('ROOM_NOT_FOUND', 'No such room');
         }
         return knobs.room;

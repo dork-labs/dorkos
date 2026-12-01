@@ -30,7 +30,7 @@ describe('delivery requires the chat binding to point at the room', () => {
 
   /** A bridged DM on chat 555 with one inbound message, its delivery and its scan. */
   function bridgedDm() {
-    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'));
+    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'), t.harness.viewer);
     const delivery = makeDelivery(bindingRow(room.id, '555'));
     const catchUp = new BridgeCatchUp({
       bridges: t.harness.bridges,
@@ -136,7 +136,7 @@ describe('delivery requires the chat binding to point at the room', () => {
     ['moved to another room', { roomId: 'room-elsewhere' }],
     ['paused', { enabled: false }],
   ])('binding %s: presence sends no typing signal, and does once it is bound', (_l, change) => {
-    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'));
+    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'), t.harness.viewer);
     const rows = new Map<string, LifecycleBinding & { enabled?: boolean }>([
       [BINDING_ID, { ...bindingRow(room.id, '555'), ...change }],
     ]);

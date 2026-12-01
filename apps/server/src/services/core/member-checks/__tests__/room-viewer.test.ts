@@ -13,11 +13,13 @@ import {
   authorRoomViewer,
   capabilityCaller,
   memberMay,
+  mirrorOwnerRoomViewer,
   ownerRoomViewer,
   roomViewerFor,
   type GateMember,
   type RoomViewer,
 } from '../member-gate.js';
+import type { RoomService } from '../../../rooms/room-service.js';
 import { createPrivateSpaceDirectory } from '../private-space-directory.js';
 
 const SPACE: SpaceInCall = { private: true };
@@ -99,5 +101,29 @@ describe('roomViewerFor', () => {
     const take = (viewer: RoomViewer) => viewer.authorId;
     // @ts-expect-error a literal is not a RoomViewer
     expect(take({ authorId: 'au', person: true, seesEveryRoom: true, operates: true })).toBe('au');
+  });
+});
+
+describe('mirrorOwnerRoomViewer (G8a PR 4, stop 1)', () => {
+  it('has no powers, and nothing can give it one', () => {
+    // Purpose: fails if the mirror owner's viewer carries any flag but off, or can be changed.
+    const viewer = mirrorOwnerRoomViewer({ ownerAuthorId: 'au-mirror-owner' });
+    expect({ ...viewer }).toEqual({
+      authorId: 'au-mirror-owner',
+      person: false,
+      seesEveryRoom: false,
+      operates: false,
+    });
+    expect(Object.isFrozen(viewer)).toBe(true);
+  });
+
+  it('is no RoomViewer, so no method that needs a power takes it', () => {
+    // Purpose: fails (at typecheck) if owner work, here a room update only an operator may make,
+    // accepts the mirror owner's viewer. The call is never made: it would act as the owner's id.
+    const viewer = mirrorOwnerRoomViewer({ ownerAuthorId: 'au-mirror-owner' });
+    const borrow = (rooms: RoomService) =>
+      // @ts-expect-error a mirror owner's viewer is not a RoomViewer
+      rooms.updateRoom('room-made-up', viewer, { archived: true });
+    expect(typeof borrow).toBe('function');
   });
 });

@@ -180,6 +180,7 @@ describe('deliverNotifyDm', () => {
         authors: harness.authors,
         rooms: harness.service,
         operator: () => harness.authors.getMany([harness.human]).get(harness.human)!,
+        ownerViewer: () => harness.viewer,
         mintSessionId: () => 'direct-ana',
       });
       return { harness, deps: { ...deps, directChats }, directChats };

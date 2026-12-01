@@ -46,3 +46,60 @@ export function viewerOfAuthor(author: AuthorRecord): RoomViewer {
 export function viewerOfId(authorId: string): RoomViewer {
   return authorRoomViewer({ authorId, kind: 'system', account: null }, SPACE);
 }
+
+/** A post-family method's arguments after the room, the viewer and the input. */
+type After<T extends unknown[]> = T extends [unknown, unknown, unknown, ...infer R] ? R : never;
+
+/**
+ * Post as the input's own author (member checks G8a): the viewer is that author's, as it is at
+ * every production caller of the post family today.
+ *
+ * @param rooms - The rooms service.
+ * @param roomId - The room.
+ * @param input - The post, with its author.
+ * @param rest - The rest of `post`'s arguments.
+ */
+export function postAs(
+  rooms: RoomService,
+  roomId: string,
+  input: Parameters<RoomService['post']>[2],
+  ...rest: After<Parameters<RoomService['post']>>
+): ReturnType<RoomService['post']> {
+  return rooms.post(roomId, viewerOf(rooms, input.authorId), input, ...rest);
+}
+
+/**
+ * {@link postAs} for `postFromTool`: an agent's tool post, as that agent.
+ *
+ * @param rooms - The rooms service.
+ * @param roomId - The room.
+ * @param input - The post, with its author.
+ * @param rest - The rest of `postFromTool`'s arguments.
+ */
+export function postFromToolAs(
+  rooms: RoomService,
+  roomId: string,
+  input: Parameters<RoomService['postFromTool']>[2],
+  ...rest: After<Parameters<RoomService['postFromTool']>>
+): ReturnType<RoomService['postFromTool']> {
+  return rooms.postFromTool(roomId, viewerOf(rooms, input.authorId), input, ...rest);
+}
+
+/**
+ * {@link postAs} for `toggleReaction`: a reaction by an author, as that author.
+ *
+ * @param rooms - The rooms service.
+ * @param roomId - The room.
+ * @param entryId - The entry.
+ * @param authorId - Who reacts.
+ * @param rest - The emoji, and whether it goes on.
+ */
+export function reactAs(
+  rooms: RoomService,
+  roomId: string,
+  entryId: string,
+  authorId: string,
+  ...rest: After<Parameters<RoomService['toggleReaction']>>
+): ReturnType<RoomService['toggleReaction']> {
+  return rooms.toggleReaction(roomId, entryId, viewerOf(rooms, authorId), ...rest);
+}

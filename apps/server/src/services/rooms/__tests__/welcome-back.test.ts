@@ -39,6 +39,7 @@ import {
   scriptedRunner,
   settleUntil,
   type ScriptedTurnRunner,
+  viewerOf,
 } from './room-test-harness.js';
 
 const TANGERINES = '/agents/tangerines';
@@ -385,7 +386,7 @@ describe('greeting a person in #team', () => {
           return Promise.resolve(work);
         },
       },
-      post: (roomId, input) => service.post(roomId, input).id,
+      post: (roomId, input) => service.post(roomId, viewerOf(service, input.authorId), input).id,
       lastSeenAt: () => new Date(NOW - FOUR_HOURS_MS).toISOString(),
       now: () => NOW,
     });
@@ -457,7 +458,7 @@ describe('greeting a person in #team', () => {
           return Promise.resolve([workFor(tangerines, { sessions: 3 })]);
         },
       },
-      post: (roomId, input) => service.post(roomId, input).id,
+      post: (roomId, input) => service.post(roomId, viewerOf(service, input.authorId), input).id,
       lastSeenAt: () => {
         absencesMeasured += 1;
         return new Date(NOW - FOUR_HOURS_MS).toISOString();
@@ -523,7 +524,7 @@ describe('greeting a person in #team', () => {
           return Promise.resolve(work);
         },
       },
-      post: (roomId, input) => service.post(roomId, input).id,
+      post: (roomId, input) => service.post(roomId, viewerOf(service, input.authorId), input).id,
       // Away for a coffee, not a morning.
       lastSeenAt: () => new Date(NOW - 20 * 60_000).toISOString(),
       now: () => NOW,

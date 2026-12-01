@@ -140,7 +140,6 @@ import { AgentRegistry } from '@dorkos/mesh';
 import { AgentMcpServerService } from '../../../mesh/agent-mcp-server-service.js';
 import { DocRouteGrantError } from '../../../canvas/doc-channel/grant-policy.js';
 import { DocDownstreamError } from '../../../canvas/doc-channel/downstream/service.js';
-import { viewerOf } from '../../../rooms/__tests__/room-viewers.js';
 
 /** A tmp path that need not exist — the fakes never touch real disk. */
 const SANDBOX_CWD = path.join(os.tmpdir(), 'capability-conformance-sandbox');
@@ -326,8 +325,7 @@ const roomMerges = new RoomMergeService({
   mutex: new RoomRepoMutex(),
   enabled: () => true,
   mergeQueueWaitMs: () => 5000,
-  requireMembership: (roomId, authorId) =>
-    roomHarness.service.requireMembership(roomId, viewerOf(roomHarness.service, authorId)),
+  requireMembership: (roomId, viewer) => roomHarness.service.requireMembership(roomId, viewer),
   listAgentMembers: (roomId) => roomHarness.service.listAgentMembers(roomId),
   listStrandedWorktrees: () => Promise.resolve([]),
   announce: (roomId, input) => roomHarness.service.postMergeEvent(roomId, input),
@@ -401,8 +399,7 @@ const registry = composeDorkOsCapabilityRegistry({
       mutex: new RoomRepoMutex(),
       queueWaitMs: () => 5000,
       enabled: () => false,
-      getRoom: (roomId, viewerAuthorId) =>
-        roomHarness.service.getRoom(roomId, viewerOf(roomHarness.service, viewerAuthorId)),
+      getRoom: (roomId, viewer) => roomHarness.service.getRoom(roomId, viewer),
       isOwnerAuthor: (authorId) => authorId === roomHarness.human,
       getAuthor: () => null,
       operatorGitName: () => null,
@@ -441,7 +438,7 @@ const registry = composeDorkOsCapabilityRegistry({
     lookups: createDorkLinkLookups({
       db: roomHarness.db,
       rooms: roomHarness.service,
-      roomCaller: (context) => callerViewer(roomHarness.service, context),
+      roomCaller: (context) => callerViewer(roomHarness.service, context, 'read'),
       chatExists: async () => false,
     }),
   },

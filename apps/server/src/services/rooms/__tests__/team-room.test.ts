@@ -28,12 +28,8 @@ import {
   type TeamRoomDeps,
 } from '../ensure-team-room.js';
 import { TEAM_BOARD_TITLE } from '../team-board.js';
-import {
-  agentLookupFor,
-  createRoomHarness,
-  type RoomHarness,
-  viewerOf,
-} from './room-test-harness.js';
+import { agentLookupFor, createRoomHarness, type RoomHarness } from './room-test-harness.js';
+import { viewerOf } from './room-viewers.js';
 
 const DORKBOT = '/agents/dorkbot';
 const NOVA = '/agents/nova';
@@ -67,12 +63,9 @@ function install(
   let configured = defaultAgentName;
   return {
     ...harness,
-    setDefaultAgent: (name) => {
-      configured = name;
-    },
+    setDefaultAgent: (name) => void (configured = name),
     deps: {
       service: harness.service,
-      operatorAuthorId: () => harness.human,
       agents: () => registered.map((path) => REGISTERED[path]!),
       defaultAgentName: () => configured,
     },
@@ -332,7 +325,6 @@ describe('a newly created agent', () => {
     const dark = createRoomHarness({ agents: agentLookupFor({ [DORKBOT]: { name: 'dorkbot' } }) });
     const deps: TeamRoomDeps = {
       service: dark.service,
-      operatorAuthorId: () => dark.human,
       agents: () => [REGISTERED[DORKBOT]!, REGISTERED[NOVA]!],
       defaultAgentName: () => 'dorkbot',
     };
@@ -647,13 +639,10 @@ describe('#team is a system room', () => {
       harness.viewer
     );
 
-    const renamed = harness.service.updateRoomFromTool(
-      ordinary.id,
-      viewerOf(harness.service, dorkbot),
-      {
-        title: 'Backend two',
-      }
-    );
+    const asDorkbot = viewerOf(harness.service, dorkbot);
+    const renamed = harness.service.updateRoomFromTool(ordinary.id, asDorkbot, {
+      title: 'Backend two',
+    });
 
     expect(renamed.slug).toBe('backend-two');
   });

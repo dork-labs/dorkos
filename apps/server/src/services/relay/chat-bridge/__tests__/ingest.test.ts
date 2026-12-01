@@ -76,7 +76,7 @@ describe('ChatBridge.ingest (chats-as-channels §5)', () => {
         bridges: harness.bridges,
         bindings,
         chatNotice,
-        operatorAuthorId: () => harness.human,
+        ownerViewer: { orRefuse: () => harness.viewer, orWait: () => harness.viewer },
       }),
       chatNotice,
       now,
