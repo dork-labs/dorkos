@@ -21,10 +21,7 @@ import type { ConnectorEventCapability } from '@dorkos/shared/connector-events';
 import type { ConnectorProvider } from '@dorkos/shared/connector-provider';
 import { RuntimeRegistry } from '../../../core/runtime-registry.js';
 import { MessageQueueStore, setMessageQueueStore } from '../../../session/message-queue-store.js';
-import {
-  PrivateSessionMessageAcceptanceService,
-  setPrivateSessionMessageAcceptanceService,
-} from '../../../session/private-messages/acceptance.js';
+import { PrivateSessionMessageAcceptanceService } from '../../../session/private-messages/acceptance.js';
 import { resetMessageDispatcher } from '../../../session/message-dispatcher.js';
 import { disposeProjector } from '../../../session/session-state-projector.js';
 import { ConnectorSubscriptionStore } from '../subscription-store.js';
@@ -52,7 +49,6 @@ const disposers: Array<() => void> = [];
 const projectorIds = new Set<string>();
 afterEach(() => {
   resetMessageDispatcher();
-  setPrivateSessionMessageAcceptanceService(undefined);
   setMessageQueueStore(undefined);
   for (const id of projectorIds) disposeProjector(id);
   projectorIds.clear();

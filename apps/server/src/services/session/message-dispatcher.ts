@@ -227,11 +227,7 @@ export {
   withDispatchMutex,
 } from './message-dispatcher/state.js';
 export { isTurnInFlight } from './message-dispatcher/turn-probes.js';
-export {
-  adoptAcceptedPrivateMessages,
-  adoptQueuedMessages,
-  type AdoptQueuedMessagesOpts,
-} from './message-dispatcher/adopt.js';
+export { adoptQueuedMessages, type AdoptQueuedMessagesOpts } from './message-dispatcher/adopt.js';
 export {
   hasPendingAgentCompaction,
   scheduleAgentCompaction,
@@ -247,7 +243,6 @@ export {
   listQueuedMessages,
   noteSessionOrphaned,
   rearmChatQueues,
-  suspendPrivateDispatches,
   sweepOrphanedMessageQueues,
 } from './message-dispatcher/queue-upkeep.js';
 export type {

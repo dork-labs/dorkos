@@ -68,8 +68,6 @@ export interface PrivateSessionMessageSourceAdapter<
   dispatchNotBefore?(receipt: SessionMessageAcceptanceReceipt): string | undefined;
   /** Link source admission to the actual generated receipt in the same transaction. */
   onAccepted?(tx: DbTransaction, receipt: SessionMessageAcceptanceReceipt, now: string): undefined;
-  /** Server-stamped non-human identity for the existing private queue pump. */
-  sender?(receipt: SessionMessageAcceptanceReceipt): string;
   /** Source-owned exact authority rebind; absence refuses canonical movement. */
   rebindAccepted?(
     tx: DbTransaction,

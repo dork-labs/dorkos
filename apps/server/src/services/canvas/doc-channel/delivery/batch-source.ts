@@ -332,17 +332,6 @@ export class DocumentEventBatchSource implements PrivateSessionMessageSourceAdap
         .run();
     });
   }
-  /** Non-human sender stamped solely from the linked durable document identity. */
-  sender(receipt: SessionMessageAcceptanceReceipt): string {
-    const batch = this.store.getBatch(receipt.sourceId);
-    if (
-      !batch ||
-      batch.admissionReceiptId !== receipt.id ||
-      batch.generation !== receipt.sourceGeneration
-    )
-      refuseDocBatch();
-    return `relay.doc.${batch.documentId}`;
-  }
   /** Correlate an observed projected start, without claiming durable runtime admission. */
   onTurnStarted(
     tx: DbTransaction,

@@ -159,7 +159,7 @@ export function pumpLocked(sessionKey: string): void {
 function nextToLaunch(sessionKey: string): PendingDispatch | undefined {
   const now = Date.now();
   const waiting = orderedWaiting(sessionKey).filter(
-    // Budget-held documents occupy no runtime slot and cannot block a person's work.
+    // An entry waiting for its named time occupies no slot and blocks nobody's work.
     (entry) => entry.notBefore === undefined || entry.notBefore <= now
   );
   const rows = new Set(

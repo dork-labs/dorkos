@@ -1,8 +1,7 @@
 /**
  * A protected source's launch (spec `turns-survive-restarts` §4.7, T11b,
- * DOR-5500): what its start carries, the line it passes only while its launch
- * may still give the runtime the words, and what a launch's throw leaves of a
- * receipt the launch claimed itself (a page's events, until T11b's second step).
+ * DOR-5500): what its start carries, and the line it passes only while its
+ * launch may still give the runtime the words.
  *
  * @module services/session/launch/protected-launch
  */
@@ -10,7 +9,7 @@ import type { CanvasChannelDocEventsContext } from '@dorkos/shared/canvas-channe
 import type { ProtectedHandoffCarry } from '@dorkos/shared/turn-start-carries';
 import type { AdditionalContext } from '@dorkos/shared/additional-context';
 import { appendDocEventsContext } from '../context-assembler.js';
-import type { TriggerTurnDeps, TriggerTurnOpts } from '../trigger-turn.js';
+import type { TriggerTurnOpts } from '../trigger-turn.js';
 import { joinProtectedHandoffCarry } from './dispatch-options.js';
 
 /**
@@ -34,46 +33,14 @@ export interface ProtectedTurnOpts {
 }
 
 /**
- * Whether a turn's words are a protected source's: a receipt the launch claims
- * itself (a page's events, until T11b's second step), or a start the space
- * side claimed (T11b). Such words are kept off `turn_start` and no runtime
- * hold is offered.
+ * Whether a turn's words are a protected source's, a start the space side
+ * claimed (T11b). Such words are kept off `turn_start` and no runtime hold is
+ * offered.
  *
  * @param opts - The turn's options.
  */
-export function isProtectedTurn(
-  opts: Pick<TriggerTurnOpts, 'privateReceiptId' | 'protectedTurn'>
-): boolean {
-  return opts.privateReceiptId !== undefined || opts.protectedTurn !== undefined;
-}
-
-/**
- * What a launch's throw leaves of a receipt the launch claimed itself: a
- * claim made is quarantined; a refusal proven before the claim cancels it.
- *
- * @param deps - The launch's private-message hooks.
- * @param opts - The turn's receipt.
- * @param claimed - Whether the claim was made.
- * @param privatePreflightStarted - Whether its preflight began.
- * @param err - The throw.
- */
-export function cleanUp(
-  deps: Pick<
-    TriggerTurnDeps,
-    'markPrivateOutcomeUnknown' | 'isPrivatePreclaimRefusal' | 'cancelPrivateMessage'
-  >,
-  opts: Pick<TriggerTurnOpts, 'privateReceiptId'>,
-  claimed: boolean,
-  privatePreflightStarted: boolean,
-  err: unknown
-): void {
-  const receiptId = opts.privateReceiptId;
-  if (receiptId === undefined) return;
-  if (claimed) {
-    deps.markPrivateOutcomeUnknown?.(receiptId, 'runtime_effect_not_observed');
-  } else if (privatePreflightStarted && deps.isPrivatePreclaimRefusal?.(receiptId, err) === true) {
-    deps.cancelPrivateMessage?.(receiptId, 'authority_changed_before_dispatch');
-  }
+export function isProtectedTurn(opts: Pick<TriggerTurnOpts, 'protectedTurn'>): boolean {
+  return opts.protectedTurn !== undefined;
 }
 
 /**

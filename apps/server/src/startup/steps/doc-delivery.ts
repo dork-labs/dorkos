@@ -11,7 +11,7 @@ import { HandoffTerminalNotices } from '../../services/rooms/handoff/handoff-ter
  * @module startup/steps/doc-delivery
  */
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
-import { suspendPrivateDispatches, onProjectorRekey } from '../../services/session/index.js';
+import { onProjectorRekey } from '../../services/session/index.js';
 import { logger, logError } from '../../lib/logger.js';
 import { DocBatchDeliveryPump } from '../../services/canvas/doc-channel/delivery/pump.js';
 import { createPrivateDocPumpGates } from '../../services/canvas/doc-channel/delivery/private-gates.js';
@@ -42,7 +42,6 @@ import { handBackProtectedLaunches } from '../../services/session/turn-port/prot
 
 /** What {@link wireDocDelivery} reads from the startup steps before it. */
 export interface WireDocDeliveryInput {
-  docDispatchLifetime: WireConnectorServicesResult['docDispatchLifetime'];
   privateAcceptance: WireConnectorServicesResult['privateAcceptance'];
   handoffTerminalSource: WireConnectorServicesResult['handoffTerminalSource'];
   db: OpenConfigAndDatabaseResult['db'];
@@ -81,7 +80,6 @@ export interface WireDocDeliveryInput {
  */
 export function wireDocDelivery(refs: ServerRefs, built: WireDocDeliveryInput) {
   const {
-    docDispatchLifetime,
     privateAcceptance,
     handoffTerminalSource,
     db,
@@ -193,9 +191,7 @@ export function wireDocDelivery(refs: ServerRefs, built: WireDocDeliveryInput) {
     stopDocInputHints();
     stopDocTurnHints();
     stopDocInteractionHints();
-    const draining = Promise.all([docDeliveryRunner!.stop(), docChannelHttp.fileWrites.stop()]);
-    docDispatchLifetime.abort();
-    await Promise.all([draining, suspendPrivateDispatches(docDispatchLifetime.signal)]);
+    await Promise.all([docDeliveryRunner!.stop(), docChannelHttp.fileWrites.stop()]);
   };
   if (connectorRuntimePrincipals && refs.meshCore && requestAuthority) {
     const connectorEventChannels = new ConnectorEventNativeDestination({
