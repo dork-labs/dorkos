@@ -51,11 +51,7 @@ const probeDomain: CapabilityDomain = {
       area: null,
       areaNote: 'a test probe',
       // A caller may send the facts' names; the handler never reads them from here.
-      input: z.object({
-        fromWifi: z.boolean().optional(),
-        wifiTurnHeld: z.boolean().optional(),
-        sameSiteRequest: z.boolean().optional(),
-      }),
+      input: z.object({ fromWifi: z.boolean().optional(), wifiTurnHeld: z.boolean().optional() }),
       output: z.object({ ok: z.literal(true) }),
       surfaces: { http: { method: 'get', path: '/api/probe-echo' } },
       invoke: async (_deps, _input, context) => {
@@ -92,7 +88,6 @@ describe('context.request', () => {
       'ownerOrNoAccount',
       'ownerProven',
       'personOnRestPath',
-      'sameSiteRequest',
       'wifiTurnHeld',
     ]);
     const everything = JSON.stringify(seen);
@@ -201,32 +196,5 @@ describe('context.request', () => {
       .send({ fromWifi: true, wifiTurnHeld: true })
       .expect(200);
     expect(facts()).toEqual({ fromWifi: false, wifiTurnHeld: false });
-  });
-
-  it('works out sameSiteRequest from Sec-Fetch-Site on the REST path and /invoke, never from the input (amendment 14)', async () => {
-    const registry = composeRegistry([probeDomain], { logger: noopLogger });
-    const server = fixtureTarget.mount(
-      honoGroupListener([
-        capabilityGroup(probeDomain),
-        { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
-      ])
-    );
-    const sameSite = () => seen!.request!.sameSiteRequest;
-    for (const site of [undefined, 'same-origin', 'same-site', 'none']) {
-      const asked = request(server).get('/api/probe-echo');
-      await (site ? asked.set('Sec-Fetch-Site', site) : asked).expect(200);
-      expect(sameSite()).toBe(true);
-    }
-    await request(server).get('/api/probe-echo').set('Sec-Fetch-Site', 'cross-site').expect(200);
-    expect(sameSite()).toBe(false);
-    // The input never sets it.
-    await request(server)
-      .post('/api/capabilities/probe.echo/invoke')
-      .set('Sec-Fetch-Site', 'cross-site')
-      .send({ sameSiteRequest: true })
-      .expect(200);
-    expect(sameSite()).toBe(false);
-    // Frozen: a handler cannot rewrite what the mount worked out.
-    expect(() => Object.assign(seen!.request!, { sameSiteRequest: true })).toThrow(TypeError);
   });
 });

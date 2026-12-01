@@ -37,7 +37,7 @@
       "apps/server/src/services/session/asks/session-approval-openapi.ts": 1,
       "apps/server/src/services/session/fleet/continue-openapi.ts": 4,
       "apps/server/src/services/session/local-browser/openapi.ts": 20,
-      "apps/server/src/services/session/resolution/session-locations-openapi.ts": 3
+      "apps/server/src/services/session/resolution/session-locations-openapi.ts": 4
     },
     "list-paging": {
       "devices": 1,

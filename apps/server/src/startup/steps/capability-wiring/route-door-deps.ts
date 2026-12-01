@@ -4,7 +4,7 @@
  * held, each only where its hand routes were mounted: closing a terminal, a
  * project's agent-file status, the installed Shapes, the claim feed (Relay on
  * and the claim feed's store up), the person's profile writes, the push
- * devices and their key, and a saved chat folder's read.
+ * devices and their key, and where a chat that ran out of usage could continue.
  *
  * @module startup/steps/capability-wiring/route-door-deps
  */
@@ -14,7 +14,6 @@ import { harnessStatusReader } from '../../../services/harness/status-read.js';
 import { shapeListDepsFrom } from '../../../services/shapes/shape-list-capability.js';
 import type { HonoApiDeps } from '../../../http/hono-api.js';
 import { profileDoorDeps } from '../../../routes/profile.js';
-import { installOwnerAccountId } from '../../../routes/session-person-birth.js';
 import {
   ContinueError,
   continueOptions,
@@ -44,14 +43,7 @@ export const continueOptionsDeps: ContinueOptionsDeps = {
 export function routeDoorDeps(
   deps: Pick<
     HonoApiDeps,
-    | 'terminal'
-    | 'harness'
-    | 'shapes'
-    | 'relay'
-    | 'unclaimedChats'
-    | 'profile'
-    | 'push'
-    | 'sessionLocations'
+    'terminal' | 'harness' | 'shapes' | 'relay' | 'unclaimedChats' | 'profile' | 'push'
   >
 ): Pick<
   CapabilityDeps,
@@ -61,7 +53,6 @@ export function routeDoorDeps(
   | 'claimFeedDeps'
   | 'profileDoorDeps'
   | 'pushDoorDeps'
-  | 'sessionLocationDeps'
   | 'continueOptionsDeps'
 > {
   return {
@@ -82,12 +73,5 @@ export function routeDoorDeps(
     ...(deps.profile && { profileDoorDeps: profileDoorDeps(deps.profile) }),
     // The push devices and their key, on `/api/push` (DOR-4978).
     ...(deps.push && { pushDoorDeps: deps.push }),
-    // A saved chat folder's read, where its hand routes are mounted (DOR-4978).
-    ...(deps.sessionLocations && {
-      sessionLocationDeps: {
-        store: deps.sessionLocations,
-        ownerAccountId: installOwnerAccountId,
-      },
-    }),
   };
 }

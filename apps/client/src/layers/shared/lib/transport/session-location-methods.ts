@@ -35,9 +35,8 @@ export function createSessionLocationMethods(
       return allocationReceipt.parse(result);
     },
 
-    // A person's read on the capability mount (DOR-4978): it never waits on an approval.
-    async getSessionLocation(id: string): Promise<{ cwd: string }> {
-      return (await api.call('session-locations.get', { path: { id } })) as { cwd: string };
+    getSessionLocation(id: string): Promise<{ cwd: string }> {
+      return api.call('sessionLocations.get', { path: { id } });
     },
   };
 }

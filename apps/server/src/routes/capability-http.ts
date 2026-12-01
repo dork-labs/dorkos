@@ -121,8 +121,6 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
     '`sessions.report_stream_health` folds the session read guard in: an agent gets 404 for a chat it may not read.',
   'GET /api/sessions/:sessionId/continue-options skips ALL /api/sessions/:id/*':
     'The session read guard acts only on an agent, and `sessions.get_continue_options` is a person’s: every agent is refused before it runs.',
-  'GET /api/session-locations/:id skips ALL /api/session-locations/*':
-    '`session-locations.get` folds that check in: the same person bar, then the cross-site refusal (`sameSiteRequest`).',
   // `askForPersonBeforeTaskWrite` asks for the step-up only before a write; these are reads.
   // The connector store's migration gate is folded in (`http.precheck: 'connector-store'`).
   'GET /api/connectors/connections/:connectionId/disconnect-impact skips ALL /api/connectors/*':

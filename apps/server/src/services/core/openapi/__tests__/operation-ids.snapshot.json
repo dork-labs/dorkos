@@ -227,7 +227,7 @@
   "GET /api/runtimes/{type}/accounts/usage": "runtimes.account_usage",
   "GET /api/runtimes/{type}/credential": "runtimes.key_status",
   "GET /api/search": "search.list",
-  "GET /api/session-locations/{id}": "session-locations.get",
+  "GET /api/session-locations/{id}": "sessionLocations.get",
   "GET /api/session-relay/devices": "session-relay.devices",
   "GET /api/session-relay/passkeys": "session-relay.passkeys",
   "GET /api/session-relay/presence": "session-relay.presence",

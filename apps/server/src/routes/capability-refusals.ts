@@ -46,7 +46,6 @@ import { CLAIM_FEED_TOOL_REFUSALS } from '../services/relay/claim-feed/claim-fee
 import { PROJECT_TOOL_REFUSALS } from '../services/projects/project-capabilities.js';
 import { TEAM_TOOL_REFUSALS } from '../services/identity/team-capabilities.js';
 import { CONTINUE_OPTIONS_TOOL_REFUSALS } from '../services/core/runtime-doors/continue-options-capability.js';
-import { SESSION_LOCATION_TOOL_REFUSALS } from '../services/core/runtime-doors/session-location-capability.js';
 import {
   CAPABILITY_SERVICES,
   serviceOffSentence,
@@ -357,7 +356,6 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   ...SESSION_READ_TOOL_REFUSALS,
   // Where a chat that ran out could continue, and a saved chat folder (DOR-4978).
   ...CONTINUE_OPTIONS_TOOL_REFUSALS,
-  ...SESSION_LOCATION_TOOL_REFUSALS,
   // The connection and extension doors kept the hand routes' codes and sentences (DOR-4978).
   ...CONNECTION_OWNER_TOOL_REFUSALS,
   ...EXTENSION_DOOR_TOOL_REFUSALS,

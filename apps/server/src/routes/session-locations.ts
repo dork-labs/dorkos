@@ -1,8 +1,4 @@
-/**
- * Private, durable launch folders addressed by opaque caller-scoped references.
- * Reading one is `session-locations.get` on the capability mount
- * (`services/core/runtime-doors/session-location-capability.ts`, DOR-4978).
- */
+/** Private, durable launch folders addressed by opaque caller-scoped references. */
 import { randomUUID } from 'node:crypto';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
@@ -110,6 +106,21 @@ export function createSessionLocationsRoutes(
       if (result.kind === 'missing') return locationMissing(c);
       if (result.kind === 'conflict') return chatConflict(c);
       return c.json({ sessionId: result.sessionId, launchRef: id }, 201);
+    } catch (error) {
+      if (error instanceof BoundaryError) return boundaryProblem(c, error);
+      throw error;
+    }
+  });
+  router.get('/:id', async (c) => {
+    const id = c.req.param('id');
+    if (!idSchema.safeParse(id).success) return locationMissing(c);
+    const ownerId = sessionLocationOwnerId(honoRequestFacts(c));
+    const location = store.owned(id, ownerId);
+    if (!location) return locationMissing(c);
+    try {
+      // Revalidate on every read: boundary changes and symlink retargets cannot widen access.
+      const cwd = await validateBoundaryOrDorkHome(location.cwd);
+      return c.json({ cwd });
     } catch (error) {
       if (error instanceof BoundaryError) return boundaryProblem(c, error);
       throw error;

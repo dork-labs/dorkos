@@ -213,8 +213,6 @@ export function conformanceSampleInputs(
     'sessions.queue': { id: 'conformance-not-a-chat-id' },
     'sessions.report_stream_health': { id: 'conformance-not-a-chat-id' },
     'sessions.get_continue_options': { sessionId: 'conformance-not-a-chat-id' },
-    // Behind the person bar; no folder is saved under this reference (DOR-4978).
-    'session-locations.get': { id: 'conformance-location' },
     // No Tasks running in conformance, so the handler answers its own `TASKS_UNAVAILABLE`.
     'tasks.view_run': { id: 'conformance-no-such-run' },
     // A person's writes, valid input for each; the person-only door refuses the anonymous call.

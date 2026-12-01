@@ -194,7 +194,6 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'sessions.list_pending_interactions',
   'sessions.report_stream_health',
   'sessions.get_continue_options',
-  'session-locations.get',
   'cloud.link_summary',
   'cloud.plan',
   'cloud.usage',

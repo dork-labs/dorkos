@@ -11,8 +11,8 @@ import type { CapabilityDeps } from '../capability-definition.js';
  * person's extension doors and lists, an empty Inbox and no push devices, the
  * crash-report intake, the port check, closing a terminal, a project's
  * agent-file status, an empty claim feed, the profile and read-state doors,
- * which refuse any call with no room author before these run, and no saved
- * chat folders.
+ * which refuse any call with no room author before these run, and no chat
+ * that ran out of usage.
  */
 export const conformancePersonDoorDeps: Pick<
   CapabilityDeps,
@@ -33,7 +33,6 @@ export const conformancePersonDoorDeps: Pick<
   | 'claimFeedDeps'
   | 'profileDoorDeps'
   | 'readStateDoorDeps'
-  | 'sessionLocationDeps'
   | 'continueOptionsDeps'
 > = {
   // `/api/programs`: behind the person bar, so a call with no mount pass is refused
@@ -88,8 +87,6 @@ export const conformancePersonDoorDeps: Pick<
     subscriptions: { upsert: () => ({}) as never, remove: () => 0, list: () => [] },
     channel: { publicKey: () => null },
   },
-  // `GET /api/session-locations/{id}`: behind the person bar; no folder is saved.
-  sessionLocationDeps: { store: { owned: () => undefined }, ownerAccountId: () => undefined },
   // `GET /api/sessions/{id}/continue-options`: person-only; no chat ran out.
   continueOptionsDeps: { read: async () => 'no-limit' },
   // `/api/errors` drops every report, and `/api/workbench/port-checks` finds nothing listening.

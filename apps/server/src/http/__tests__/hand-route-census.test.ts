@@ -40,7 +40,7 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
  * change that shrinks the pending list. A route added to the pending list fails
  * here, and a PR that raises this number needs the API lead's OK first.
  */
-const PENDING_CEILING = 435;
+const PENDING_CEILING = 436;
 
 /**
  * The census's `ALL` entries that are neither allowlisted nor capabilities, each
@@ -166,6 +166,25 @@ describe('hand route census', () => {
     expect(entries).toEqual([...new Set(entries)]);
     expect(entries.filter(isCapability), 'now a capability').toEqual([]);
     for (const entry of HAND_ROUTE_ALLOWLIST) expect(entry.reason.trim()).not.toBe('');
+  });
+
+  // Security's ruling R15 (DOR-4978): two exact paths of the owner's ceremonies, never a prefix;
+  // both stay hand routes, so their handlers and throttles are unchanged.
+  it('allowlists the R15 ceremony steps by their exact paths', () => {
+    const r15 = ['/api/owner-factors/', '/api/session-relay/'];
+    const steps = HAND_ROUTE_ALLOWLIST.filter(
+      (entry) =>
+        entry.category === 'sign-in-handshake' &&
+        r15.some((prefix) => entry.path.startsWith(prefix))
+    ).map((entry) => `${entry.method} ${entry.path}`);
+    expect(steps.sort()).toEqual([
+      'POST /api/owner-factors/passkeys/options',
+      'POST /api/session-relay/passkeys/finish',
+      'POST /api/session-relay/passkeys/options',
+      'POST /api/session-relay/resume',
+    ]);
+    expect(steps.filter((step) => /[*:]/.test(step))).toEqual([]);
+    for (const step of steps) expect(census).toContain(step);
   });
 
   // DOR-4973: the work graph's reads are served by the mount from their one

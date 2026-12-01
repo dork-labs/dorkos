@@ -399,6 +399,24 @@ describe('the guard in front of every session route', () => {
     expect(res.body.code).toBe('person_only');
   });
 
+  // The session read guard's one refusal on `/continue-options` (an agent, a chat it may not
+  // read) now comes from the capability's person audience, before any chat is looked up: a
+  // private chat, agent work and a chat that does not exist get one answer (Security R2).
+  it('refuses an agent where a chat could continue before looking the chat up', async () => {
+    const missing = '00000000-0000-4000-8000-0000000000d4';
+    const answers = await Promise.all(
+      [PRIVATE, WORK, missing].map((id) =>
+        request(server).get(`/api/sessions/${id}/continue-options`).set(AGENT)
+      )
+    );
+    for (const res of answers) {
+      expect(res.status).toBe(403);
+      expect(res.body).toEqual(answers[0]!.body);
+      expect(res.body.code).toBe('person_only');
+    }
+    expect(fakeRuntime.getSession).not.toHaveBeenCalled();
+  });
+
   // A key that isn't one live per-user key gets the gate's one 401 before any route runs,
   // with login off too (DOR-5313). A live key reads as a program, never the person
   // (presented-key.integration.test.ts, with a real key).

@@ -176,14 +176,6 @@ export interface CapabilityRequestFacts {
    */
   readonly managesNotifications: boolean;
   /**
-   * Whether the request did not come from another site's page: the browser
-   * said nothing (a program, the CLI), or said the page was this site's own
-   * (`Sec-Fetch-Site` other than `cross-site`). A handler whose hand route
-   * refused a cross-site request asks it (ADR 261125-114705, amendment 14).
-   * Worked out by the mount from the request's facts, never from the input.
-   */
-  readonly sameSiteRequest: boolean;
-  /**
    * Whether this call is a person's read on the capability's own REST path:
    * that path minted its person proof for an `observe` call (`personCaller`)
    * and the request carried no program credential at all, no `x-api-key` and

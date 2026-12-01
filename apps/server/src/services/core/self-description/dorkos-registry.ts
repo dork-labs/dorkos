@@ -63,7 +63,6 @@ import { extensionListDomain } from '../../extensions/http-capabilities/extensio
 import { notificationReadDomain } from '../../notifications/reads/notification-read-capabilities.js';
 import { pushDoorDomain } from '../../notifications/doors/push-door-capabilities.js';
 import { continueOptionsDomain } from '../../core/runtime-doors/continue-options-capability.js';
-import { sessionLocationDomain } from '../../core/runtime-doors/session-location-capability.js';
 import { clientErrorDomain } from '../telemetry/client-error-capability.js';
 import { workbenchPortCheckDomain } from '../runtime-doors/port-check-capability.js';
 import { terminalCloseDomain } from '../runtime-doors/terminal-close-capability.js';
@@ -263,8 +262,6 @@ export function composeDorkOsCapabilityRegistry(
   // one, and the push devices beside it (DOR-4978).
   if (deps.notificationReadDeps) domains.push(notificationReadDomain);
   if (deps.pushDoorDeps) domains.push(pushDoorDomain);
-  // A person's saved chat folder, where its hand routes are mounted (DOR-4978).
-  if (deps.sessionLocationDeps) domains.push(sessionLocationDomain);
   // The person's profile writes and read cursors, each on the caller's room author (DOR-4978).
   if (deps.profileDoorDeps) domains.push(profileDoorDomain);
   if (deps.readStateDoorDeps) domains.push(readStateDoorDomain);
@@ -508,7 +505,6 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     turnControlDomain,
     chatWindowDomain,
     continueOptionsDomain,
-    sessionLocationDomain,
     cloudReadDomain,
     connectionAccessDomain,
     providerKeyDomain,
@@ -540,7 +536,6 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     extensionPersonDeps: {} as CapabilityDeps['extensionPersonDeps'],
     notificationReadDeps: {} as CapabilityDeps['notificationReadDeps'],
     pushDoorDeps: {} as CapabilityDeps['pushDoorDeps'],
-    sessionLocationDeps: {} as CapabilityDeps['sessionLocationDeps'],
     continueOptionsDeps: {} as CapabilityDeps['continueOptionsDeps'],
     clientErrorDeps: {} as CapabilityDeps['clientErrorDeps'],
     portCheckDeps: {} as CapabilityDeps['portCheckDeps'],

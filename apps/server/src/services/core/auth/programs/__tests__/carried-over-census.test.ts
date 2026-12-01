@@ -69,7 +69,6 @@ import { spaceComputersDomain } from '../../../../space-computers/space-computer
 import { conformancePersonDoorDeps } from '../../../capabilities/__tests__/capability-conformance-person-doors.js';
 import { conformanceSampleInputs } from '../../../capabilities/__tests__/capability-conformance-samples.js';
 import { programDomain } from '../program-capabilities.js';
-import { sessionLocationDomain } from '../../../../core/runtime-doors/session-location-capability.js';
 
 /** The domains that hold every person-barred capability, with stand-in deps. */
 const BARRED_DOMAINS = [
@@ -77,7 +76,6 @@ const BARRED_DOMAINS = [
   extensionPersonDomain,
   directoryDomain,
   spaceComputersDomain,
-  sessionLocationDomain,
 ];
 
 const SNAPSHOT = new URL('./carried-over-reach.snapshot.json', import.meta.url);
