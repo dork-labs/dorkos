@@ -72,6 +72,8 @@ Decided with Security and the architect on DOR-4978. None of the three exists ye
     - `sameSiteRequest`: yes when the browser says the request came from the same site. A handler that kept a cross-site check on its hand route asks it.
     - `isOwnDeviceSession(targetId)`: the handler hands over the id it was asked to act on and gets back whether that is the caller's own device session. The caller's own session id never reaches the handler. The device sign-out handler asks it for its Wi-Fi rule and still reads `frontDoorOwner`, as amendment 10 says.
 
+Terminology (2026-12-01): this record says Wi-Fi; the product now says network, since the same listener carries wired and VPN (Tailscale) devices (DOR-5135). A later change renames the code names.
+
 ## Consequences
 
 ### Positive
