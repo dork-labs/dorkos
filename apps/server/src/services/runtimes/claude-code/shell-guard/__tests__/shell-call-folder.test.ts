@@ -281,6 +281,14 @@ describe('a write that climbs out of a link with ..', () => {
     });
   });
 
+  it('is unclear when a variable spells the link, as the shell expands it first', () => {
+    const command = `L=${path.join(work, 'lnk')}; echo x > $L/../.claude/settings.json`;
+    expect(refusalDetail(command, { ...roots, unclearRefuses: true }, 'none')).toEqual({
+      write: 'unclear',
+      why: 'unmodelled-form',
+    });
+  });
+
   it('leaves a climb out of a real folder alone', () => {
     mkdirSync(path.join(work, 'real-dir'), { recursive: true });
     const command = 'echo x > real-dir/../notes.txt';

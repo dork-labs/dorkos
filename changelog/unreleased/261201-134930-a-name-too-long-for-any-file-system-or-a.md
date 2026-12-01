@@ -5,6 +5,7 @@ covers:
   - 'refactor(shell-guard): the desktop-data check takes its folders, so the shell guard keeps one import of the protected list'
   - 'fix(shell-guard): the sqlite3 program reads a protected database only with -safe and a read-only open'
   - "fix(shell-guard): a call's folder is known only from its full input, and an unknown one is judged from each word"
+  - "fix(shell-guard): a climb out of a link with .. is found as the word's variables spell it too"
 ---
 
 ### Fixed

@@ -159,8 +159,11 @@ function writesUnclear(
     if (word.includes('{}')) return because('set-at-run-time', 'placeholder');
     const why = wordWhy(read, word, cwd, call.shell);
     if (why) return why;
-    if (linkThenParent(word, cwd, read))
+    // As its variables spell it too: `$X/..` with `X` a link climbs the same way (Security).
+    const spelled = read.resolve(word, { pieces: false, writingFrom: cwd })?.spelled ?? [];
+    if ([word, ...spelled].some((one) => linkThenParent(one, cwd, read))) {
       return { why: 'unmodelled-form', form: 'link-then-parent' };
+    }
     if (call.start === null && !isAbsoluteSpelling(word)) return because('unclear-folder');
     const zshMay = call.shell === 'zsh' || call.shell === 'unknown';
     if (zshMay && /\$\{?[A-Za-z_]\w*\}?(?:\[|:[A-Za-z])/.test(word)) {

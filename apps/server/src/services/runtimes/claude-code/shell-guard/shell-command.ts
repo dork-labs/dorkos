@@ -221,6 +221,8 @@ export interface Resolved {
   qualifier?: string;
   /** Whether the word names a path relative to where its command stands, after its variables. */
   relative?: boolean;
+  /** The word as its variables spell it, before `..` is folded away, for a plain word. */
+  spelled?: string[];
 }
 
 /** Which construct set a name in a way the reader doesn't follow. */
@@ -551,6 +553,7 @@ export function readCommand(
       const own = pieces ? undefined : facts.get(word);
       let unclear = pieces ? undefined : wordUnclear(word, own, state, outputs);
       let relative = false;
+      const spelled: string[] = [];
       // An empty word names no path (a redirect to an unquoted `$(…)` is kept empty).
       if (word === '') return { paths: [], ...(unclear ? { unclear } : {}) };
       const words = open(keptLiteral(word, own));
@@ -570,6 +573,7 @@ export function readCommand(
           const named = expandVariables(piece, where.home, vars)?.replaceAll(LITERAL_DOLLAR, '$');
           if (named === undefined) return null;
           if (!pieces && !path.isAbsolute(named)) relative = true;
+          if (!pieces) spelled.push(named);
           if (!pieces && folderUnclear && !unclear && !path.isAbsolute(named)) {
             unclear = 'unclear-folder';
           }
@@ -603,6 +607,7 @@ export function readCommand(
         ...(setter ? { setter } : {}),
         ...(own?.qualifier !== undefined ? { qualifier: own.qualifier } : {}),
         ...(relative ? { relative } : {}),
+        ...(spelled.length ? { spelled } : {}),
       };
     },
   };
