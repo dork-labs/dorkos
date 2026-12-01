@@ -26,6 +26,7 @@ present() { grep -qF -- "$1" "$wf" && echo present || echo absent; }
   check 'the verify step reads own' present "$(present '          SELF_EDIT_OWN: ${{ steps.self-edit.outputs.own }}')"
   check 'own is asked from the merge base to the head' present \
     "$(present '            if git diff --quiet "$base" "$HEAD_SHA" -- "$WORKFLOW_PATH"; then own=no; else own=yes; fi')"
+  check 'own is asked only for a 40-hex head' present "$(present '          if [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] &&')"
   check 'the behind-branch wording needs own=no' present "$(present '              if [ "${SELF_EDIT_OWN:-}" = no ]; then')"
   check 'the behind-branch wording says to merge' present "$(present 'Merge \`$DEFAULT_BRANCH\` into the branch (or rebase onto it) and push')"
   check 'the self-edit wording is kept for the rest' present "$(present 'This check is red because this pull request changes \`.github/workflows/claude-code-review.yml\`')"
@@ -78,6 +79,16 @@ g checkout -q main; g update-ref refs/remotes/origin/main main
 : >"$tmp/out"
 (cd "$tmp/r" && DEFAULT_BRANCH=main WORKFLOW_PATH=.github/workflows/claude-code-review.yml GITHUB_OUTPUT=$tmp/out HEAD_SHA=not-a-sha bash -eo pipefail "$tmp/step.sh" >/dev/null 2>&1)
 check 'an unreadable head: own=unknown' unknown "$(sed -n 's/^own=//p' "$tmp/out")"
+# A dash-led head is not a SHA: the 40-hex check keeps it out of git, and own
+# stays unknown (t2d, #4864).
+: >"$tmp/out"
+(cd "$tmp/r" && DEFAULT_BRANCH=main WORKFLOW_PATH=.github/workflows/claude-code-review.yml GITHUB_OUTPUT=$tmp/out HEAD_SHA=--output=x bash -eo pipefail "$tmp/step.sh" >/dev/null 2>&1)
+check 'a dash-led head: own=unknown' unknown "$(sed -n 's/^own=//p' "$tmp/out")"
+# A name git would resolve (HEAD) is not a SHA either. Only the 40-hex check
+# keeps it out, so this is the row that fails without that check.
+: >"$tmp/out"
+(cd "$tmp/r" && DEFAULT_BRANCH=main WORKFLOW_PATH=.github/workflows/claude-code-review.yml GITHUB_OUTPUT=$tmp/out HEAD_SHA=HEAD bash -eo pipefail "$tmp/step.sh" >/dev/null 2>&1)
+check 'a ref name as head: own=unknown' unknown "$(sed -n 's/^own=//p' "$tmp/out")"
 
 echo "review-behind-branch fixtures: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
