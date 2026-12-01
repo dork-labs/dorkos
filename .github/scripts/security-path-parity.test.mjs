@@ -202,6 +202,8 @@ const additions = [
   ],
   // DOR-5286 (W2): the link messages and their signed transcripts, v1 of them.
   ['packages/shared/src/session-relay-link.ts', 'packages/shared/src/session-relay-links.ts'],
+  // DOR-5484 (C10-2): the run fact that links a tool binding to its run.
+  ['packages/shared/src/run-fact-bound.ts', 'packages/shared/src/run-fact-bounds.ts'],
   // DOR-5168 (W5): the computer record, its shapes, and the boot that repairs it and decides
   // `linkedBy`.
   [

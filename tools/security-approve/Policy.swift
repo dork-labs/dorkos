@@ -37,6 +37,7 @@ let gatePathEntries = #"""
 ^packages/shared/src/(chat-client-id|heartbeat-schemas|room-attachment-paths|connections-lease|computer-asks|approval-text|consent-entries|folder-allows-card|agent-facts|session-relay|session-relay-agent-computer)\.ts$
 ^packages/shared/src/session-relay-link\.ts$
 ^packages/shared/src/space-computers\.ts$
+^packages/shared/src/run-fact-bound\.ts$
 ^apps/server/src/(startup|services/runtimes|services/harness)/computer-asks\.ts$
 ^apps/server/src/(startup|services/runtimes|services/harness|services/session/turn-port|services/diff)/agent-facts\.ts$
 ^apps/server/src/services/harness/marketplace-repo-key\.ts$
