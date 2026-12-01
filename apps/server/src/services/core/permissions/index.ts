@@ -8,14 +8,16 @@ import { isAlwaysAskingExtensionTool } from '../capabilities/extension-contribut
 import type { MeshCore } from '@dorkos/mesh';
 import type { AgentPermissions } from '@dorkos/shared/permissions';
 
-import { MCP_TOOL_TIERS, type McpToolTier } from '../mcp-tool-tiers.js';
 import { agentModeListedActions } from '../../tasks/agent-mode/agent-mode-actions.js';
 import type { CapabilityRegistry } from '../capabilities/index.js';
 import type { ConfigManager } from '../config-manager.js';
 import type { ActivityService } from '../../activity/activity-service.js';
 import type { PermissionObserver } from './permission-observer.js';
 import type { ArrivalRecord } from './arrival-record.js';
-import { readAgentPermissionsFromManifest } from '../capabilities/permission-enforcement.js';
+import {
+  gateViewOf,
+  readAgentPermissionsFromManifest,
+} from '../capabilities/permission-enforcement.js';
 import {
   narrowArrivedPermissions,
   stricterPermissions,
@@ -69,15 +71,16 @@ export {
 
 /**
  * Every action an agent can reach, with its area: the registry's capabilities
- * plus the hand-registered MCP tools.
+ * (every DorkOS tool is one since C9b), plus the scheduled-task experiment's two.
  *
  * @param registry - The composed registry, or `undefined` before it exists.
  */
 export function permissionActions(
   registry: CapabilityRegistry | undefined
 ): PermissionActionInfo[] {
+  // Listed by the id the gate decides it as: a moved tool keeps its old name (C9a).
   const capabilities: PermissionActionInfo[] = (registry?.capabilities ?? []).map((cap) => ({
-    id: cap.id,
+    id: gateViewOf(cap).id,
     title: cap.title,
     tier: cap.tier,
     area: cap.area,
@@ -88,18 +91,8 @@ export function permissionActions(
       : {}),
     ...(cap.source ? { source: cap.source } : {}),
   }));
-  const tools: PermissionActionInfo[] = Object.entries(
-    MCP_TOOL_TIERS as Record<string, McpToolTier>
-  ).map(([id, tool]) => ({
-    id,
-    title: tool.title,
-    tier: tool.tier,
-    area: tool.area,
-    ...(tool.consent ? { consent: tool.consent } : {}),
-    toolName: id,
-  }));
   // A scheduled task's mode and its approval, while that experiment is on (DOR-3703).
-  return [...capabilities, ...tools, ...agentModeListedActions()];
+  return [...capabilities, ...agentModeListedActions()];
 }
 
 /** The live services the production permission service is built over. */

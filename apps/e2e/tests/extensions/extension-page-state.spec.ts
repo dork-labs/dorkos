@@ -29,11 +29,10 @@ const HELLO = 'hello-world';
 const BUNDLE = (url: URL) => url.pathname === `/api/extensions/${HELLO}/bundle`;
 const LIST = (url: URL) => url.pathname === '/api/extensions';
 
-/** Turn a core extension on or off through the same route Settings uses. */
+/** Turn a core extension on or off through the same route Settings uses (`PUT`/`DELETE …/enabled`). */
 async function setEnabled(request: APIRequestContext, enabled: boolean) {
-  const response = await request.post(
-    `${API_URL}/api/extensions/${HELLO}/${enabled ? 'enable' : 'disable'}`
-  );
+  const url = `${API_URL}/api/extensions/${HELLO}/enabled`;
+  const response = await (enabled ? request.put(url) : request.delete(url));
   expect(response.ok(), `${enabled ? 'enable' : 'disable'}: ${await response.text()}`).toBe(true);
 }
 
@@ -171,12 +170,19 @@ test.describe('An app’s page while the app is still starting', () => {
     await page.route(LIST, async (route) => {
       if (!changed) return route.continue();
       const response = await route.fetch();
-      const list = (await response.json()) as Array<{ id: string; approvedToRun: boolean }>;
+      // One page of the list (DOR-4982): rewrite its rows, keep its cursor.
+      const body = (await response.json()) as {
+        extensions: Array<{ id: string; approvedToRun: boolean }>;
+        nextCursor: string | null;
+      };
       await route.fulfill({
         response,
-        json: list.map((record) =>
-          record.id === HELLO ? { ...record, approvedToRun: false } : record
-        ),
+        json: {
+          ...body,
+          extensions: body.extensions.map((record) =>
+            record.id === HELLO ? { ...record, approvedToRun: false } : record
+          ),
+        },
       });
     });
     await watchPage(page);

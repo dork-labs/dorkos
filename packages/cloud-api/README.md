@@ -47,21 +47,21 @@ body is neither.
 
 ## What is in the contract
 
-| Group                     | Covers                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Session and account       | `GET /v1/session`, `GET /v1/account`, `POST /v1/account/export`, `POST /v1/account/deletion`                                                                                                                                                                                                                                                                                                                                                       |
-| Device link               | `POST /v1/device/code`, `POST /v1/device/token` (RFC 8628)                                                                                                                                                                                                                                                                                                                                                                                         |
-| Instances                 | heartbeat, revoke, list, organization re-link                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Managed connections       | catalog, toolkits, connections, authentication flows, authority commands, executions, the lease-based event pull and acknowledgement, usage, who a grant covers (one agent or every agent)                                                                                                                                                                                                                                                         |
-| Billing                   | `GET /v1/entitlements`, `/v1/balance`, `/v1/usage`, `/v1/price-list`, `/v1/nudge`, `/v1/offers`, `POST /v1/checkout`, `/v1/topup`, `/v1/portal`, `GET /v1/statement`                                                                                                                                                                                                                                                                               |
-| Inference                 | `POST /v1/inference/tokens`, `GET /v1/inference/models`, token revocation                                                                                                                                                                                                                                                                                                                                                                          |
-| Seats, orgs and addresses | organizations, membership, invitations, agents and claims (an agent says whether a claim waits on approval, and which), seats, addresses, grants, add-ons, the seat inbox, presence, the seat activity event                                                                                                                                                                                                                                       |
-| Remote access             | status, open/close, wake tokens, enrolment and the enrolment request a person approves, canonical and custom addresses, designation and its read, usage against the published limits, instance credentials with their edge proof and self-revoke, the command stream and its acknowledgement, event batches                                                                                                                                        |
-| Hosted communities        | `GET`/`POST /v1/communities`, the short-name check, a fresh owner-claim link, keep (with a preview of what it holds) and restore, moves: start, list, poll, cancel, and the servers where the account signs a person in                                                                                                                                                                                                                            |
-| Hubs and agent computers  | a hub reads who it belongs to and confirms it (`/v1/hubs/self/assignment`) and says when to wake it next (`/v1/hubs/self/next-wake`); the account's cloud agent computers: list, make, start (with an optional reason), stop and delete; linking a computer to its hub (`link-code`, `/v1/agent-computers/self/assignment`); a computer saying it is busy (`/v1/agent-computers/self/activity`); asking a computer to dial its hub (`viewer-open`) |
-| Account directory         | `GET /v1/directory` (computers, agents and whether they are there, quiet hours and time zone, the spaces the account belongs to), an instance's own report, settings, forgetting a space                                                                                                                                                                                                                                                           |
-| Approvals from the web    | the statement a computer asks its owner to sign with a passkey (approving a tool call, adding an approvals passkey), its one canonical byte form and challenge, and the messages between a hub's page and the approve page                                                                                                                                                                                                                         |
-| Shared                    | the `Problem` envelope, bearer auth, cursor pagination, the `X-DorkOS-Wire: 1` header                                                                                                                                                                                                                                                                                                                                                              |
+| Group                     | Covers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Session and account       | `GET /v1/session`, `GET /v1/account`, `POST /v1/account/export`, `POST /v1/account/deletion`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Device link               | `POST /v1/device/code`, `POST /v1/device/token` (RFC 8628)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Instances                 | heartbeat, revoke, list, organization re-link                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Managed connections       | catalog, toolkits, connections, authentication flows, authority commands, executions, the lease-based event pull and acknowledgement, usage, who a grant covers (one agent or every agent)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Billing                   | `GET /v1/entitlements`, `/v1/balance`, `/v1/usage`, `/v1/price-list`, `/v1/nudge`, `/v1/offers`, `POST /v1/checkout`, `/v1/topup`, `/v1/portal`, `GET /v1/statement`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Inference                 | `POST /v1/inference/tokens`, `GET /v1/inference/models`, token revocation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Seats, orgs and addresses | organizations, membership, invitations, agents and claims (an agent says whether a claim waits on approval, and which), seats, addresses, grants, add-ons, the seat inbox, presence, the seat activity event                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Remote access             | status, open/close, wake tokens, enrolment and the enrolment request a person approves, canonical and custom addresses, designation and its read, usage against the published limits, instance credentials with their edge proof and self-revoke, the command stream and its acknowledgement, event batches                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Hosted communities        | `GET`/`POST /v1/communities`, the short-name check, a fresh owner-claim link, keep (with a preview of what it holds) and restore, a seat preview for one invite, moves: start, list, poll, cancel, and the servers where the account signs a person in                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Hubs and agent computers  | a hub reads who it belongs to and confirms it (`/v1/hubs/self/assignment`) and says when to wake it next (`/v1/hubs/self/next-wake`) and asks for wake passes (`/v1/hubs/self/wake-passes`) and why it was last woken (`/v1/hubs/self/last-wake`); a person's own computer or a cloud agent computer asks to wake its hub (`/v1/instances/hub-wake`); what the hub's front door reserves, lets through and refuses (`front-door.ts`); the account's cloud agent computers: list, make, start (with an optional reason), stop and delete; linking a computer to its hub (`link-code`, `/v1/agent-computers/self/assignment`); a computer saying it is busy (`/v1/agent-computers/self/activity`); asking a computer to dial its hub (`viewer-open`) |
+| Account directory         | `GET /v1/directory` (the person's homes and devices, whether each is reachable and whether a computer offers its own page, the spaces the account belongs to), an instance's own report, settings, forgetting a space                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Approvals from the web    | the statement a computer asks its owner to sign with a passkey (approving a tool call, adding an approvals passkey), its one canonical byte form and challenge, and the messages between a hub's page and the approve page                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Shared                    | the `Problem` envelope, bearer auth, cursor pagination, the `X-DorkOS-Wire: 1` header                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 ### What is deliberately not in it
 
@@ -326,7 +326,27 @@ that server's single-use owner claim; it never owns one itself.
   Either way the token stays usable. `maxBytes` is still the largest single upload. Without
   `parts`, send one `PUT`. A closed window fails the move with `upload_expired`; a failed or cancelled
   move frees its short name at once, so starting again with the same name works.
-- **New states do not break a page.** A hosted community's `state` and hold `reason`, and a
+- **A team space or a community.** A start request may carry `kind: 'team' | 'community'`
+  (`HostedSpaceKindSchema`), and each listed hosted space carries its `kind`. A request with no
+  `kind`, and a listed space with no `kind`, both read as `community`, so an older service and an
+  older app keep working. The app offers a team space only after the service supports it; until
+  then an older service ignores the field and starts a community. A repeated start compares
+  bodies as parsed, so a left-out `kind` equals `community`. A sender builds
+  `CommunityStartRequestInput`, where `kind` may be left out.
+- **A seat preview before an invite.** `GET /v1/communities/{communityId}/seat-preview`
+  (`CommunitySeatPreviewSchema`) says how many seats the space's account uses, how many are
+  included (`null` for no fixed number), whether one more person who holds no seat there would add
+  a seat to what the payer is counted for (`addsSeat`, the service's own answer, with no rule
+  tying it to `seatsIncluded`), and who pays, as numbers and the service's own words (`summary`,
+  `payer`, which names the payer by a display name or a role, never an email address or a billing
+  detail). Show the words as given and never parse them; there is no price. It is a preview only:
+  it makes no invite, holds no seat and promises nothing, and the service checks for real when a
+  person joins. It takes the space and nothing else. Only an owner or an admin of the space asks,
+  signed in as themselves, never an agent, and another member is `forbidden`; a space the caller
+  cannot see is `not_found`, like one that does not exist. When one more person would be refused,
+  the answer is `person_seat_required` with the service's words and an `actionUrl`. A space on a
+  person's own server has no hosted seats, so the app never asks for one.
+- **New states do not break a page.** A hosted community's `state`, `kind` and hold `reason`, and a
   move's `state` and `failureCode`, are tolerant (`tolerantEnum`): a value added in a later
   release reads as `unrecognised`, and every other item in the list still parses. Render it
   generically. The known members stay published as their own enums.
@@ -348,9 +368,13 @@ Every link to a community is a runtime value.
 
 ### Hubs: a person's own DorkOS in the cloud
 
-A **hub** is one person's DorkOS run by the service. It runs no agents. The service keeps a pool of
-hubs that belong to nobody, and gives one to a person the first time they open the full app.
-"Hub" is a word for the wire and for code: nothing a person reads says it.
+A **hub** is a person's DorkOS in the cloud, run by the service. For a person with no computer of
+their own it is the home of their private space; for a person with one, that computer is the home
+and the hub is their way in. Either way it is the home of the agents they run on cloud agent
+computers. It runs no agents itself. The service keeps a pool of hubs that belong to nobody, and
+gives one to a person the first time they open the full app. "Hub" is a word for the wire and for
+code: nothing a person reads says it. The app says "your DorkOS in the cloud", or "Private" where
+it is the home of the private space.
 
 - **A pooled hub has no owner.** `GET /v1/hubs/self/assignment` (that hub's own instance key; any
   other caller gets `not_found`) reads `{ state: 'pooled' }`, and the hub refuses every sign-in.
@@ -376,6 +400,13 @@ hubs that belong to nobody, and gives one to a person the first time they open t
 - **The hub makes its own auth secret.** The service never sends one and never holds one.
 - **Confirm before traffic.** `POST /v1/hubs/self/assignment/confirm` names the `assignmentId`
   applied; the front door sends a person's traffic only after that.
+- **Home or way in, decided once.** An assigned hub's `privateSpaceHome` is `true` when no computer
+  of the person's own (an instance with the role `computer`) was registered to the account when
+  the hub was first assigned, and `false` when one was. The service decides it once and never
+  changes it, except by a later move of the whole space; linking or unlinking a computer never
+  changes it. For a hub assigned before the field existed, the service decides it the same way
+  from the computers registered before that assignment. The hub keeps the first value it reads.
+  Absent, from an older service, means the hub has recorded nothing yet and behaves as before.
 
 ### Cloud agent computers
 
@@ -395,8 +426,12 @@ call.
 - `DELETE v1Path.computer(id)` deletes the computer, its disk and its snapshots. The person only,
   with a recent sign-in (an older one is `forbidden`). It cannot be undone.
 - `state` and `stopReason` are tolerant. `stopReason` is `requested`, `idle`, `out_of_credits`,
-  `held` (the account) or `suspended` (this one computer); `reasonText`, when present, is the
-  service's own words to show as given.
+  `held` (the account), `suspended` (this one computer) or `time_limit` (six hours without a
+  break); `reasonText`, when present, is the service's own words to show as given.
+- A start of a `stopping` computer answers it as it is, and no start waits behind the stop. A
+  computer stopped for `out_of_credits`, `held` or `suspended` cannot be started, not even to read
+  its history; a start answers it as it is. A create refused with `entitlement_required` makes
+  nothing, so its key may be sent again after the card step.
 
 ### How an agent computer boots, and where it may reach
 
@@ -455,17 +490,137 @@ pollAfterSeconds }`. The service deletes the code once the computer has read it 
 - **`PUT /v1/agent-computers/self/activity`** (that computer's key) takes `{ busy }` and answers 204. Busy holds for `AGENT_COMPUTER_BUSY_TTL_SECONDS` (ten minutes) unless sent again, so a
   crashed turn cannot keep a computer running forever. `AGENT_COMPUTER_BUSY_MAX_SECONDS` = 21600:
   after 6 hours in a row, the service stops the computer and tells the owner, whatever `busy` says.
-  The service stops a computer for being idle only once its idle window has passed with `busy`
-  false or expired.
+  The service stops a computer for being idle only once its idle window
+  (`AGENT_COMPUTER_IDLE_WINDOW_SECONDS`, ten minutes) has passed with `busy` false or expired. After
+  a `204` to `busy: true` it begins no idle stop until that report expires; once a stop has begun,
+  `busy: true` is answered `409` `conflict`.
+- **What ends a hub's wake:** only the hub itself. It decides by its own idle rule that it is
+  idle and exits with status zero, which the service treats as sleep: the hub stays stopped, never
+  restarted, until a wake. The service never stops a running hub for being idle. A hub is not idle
+  while a start of one of its computers that it asked for is outstanding (at most five minutes
+  after each start call) or one of its cloud agent computers is connected. A hub from a build with
+  no idle rule stays awake.
 - **`PUT /v1/hubs/self/next-wake`** (the hub's key) takes `{ at }`, a time or null, and answers 204. The service wakes the hub at `at` for its due schedules, at most once every
   `HUB_NEXT_WAKE_MIN_INTERVAL_SECONDS`. An `at` more than `HUB_NEXT_WAKE_MAX_AHEAD_DAYS` days ahead
   is ignored, not refused: a hub whose next schedule is that far out has done nothing wrong, and
-  it sends the time again the next time it is awake.
+  it sends the time again the next time it is awake. It carries a time and nothing else.
+- **What wakes a sleeping hub, and nothing else:** its own next-wake time; a request for it from
+  its signed-in owner; a request from its signed-in owner for an agent that lives on it (both
+  through the hub's front door); a person's own computer asking, with its own instance key, so it
+  can deliver a notice, or a cloud agent computer asking, with its own key, to deliver facts it
+  owes or keep a live run going; and a wake pass the hub minted, presented at its front door by
+  the pass's holder. On the hub's own address an unsigned request never wakes a hub, except a
+  wake pass, which is a credential the service issued. Nor does a request whose caller the front door
+  cannot check: a request for an agent from anybody but the signed-in owner is answered `503`
+  with `Retry-After` (`hub_unavailable`) while the hub sleeps, and wakes nothing. A wake grants
+  nothing: the hub still checks every request and dial against its own pins.
+- **How often each may start a hub.** The next-wake time starts a hub at most once every
+  `HUB_NEXT_WAKE_MIN_INTERVAL_SECONDS` (300). A wake pass has its own spacing (below). The owner
+  and a computer are each capped for each hub on their own, at most `HUB_WAKE_STARTS_PER_MINUTE`
+  (1) start a minute and `HUB_WAKE_STARTS_PER_HOUR` (30) an hour. These caps count starts, not
+  requests: a request that finds the hub awake or already starting counts toward none. Past
+  either, the request starts nothing new: the owner's answers 503 with `Retry-After`
+  (`hub_unavailable`), and a computer's answers `rate_limited` (429), even from a computer within
+  its own cap. Each computer's own request cap
+  (below) applies as well.
+- **When a hub stops.** An exit with status zero is sleep: the hub stays stopped until a wake. Any
+  other exit is a failure, and the service starts the hub again, up to
+  `HUB_FAILED_EXIT_RESTARTS_MAX` (3) times in a row. The count resets only when a wake starts the
+  hub, or when a start keeps it `serving` for `HUB_FAILED_EXIT_STABLE_SECONDS` (300) without
+  failing; a hub that never reports `serving` resets it only by a wake. A hub that
+  keeps failing stays stopped until the next allowed wake: its owner's request, a computer's wake,
+  a wake pass, or its next-wake time.
+- **No sleep right after a request.** The hub owes this through its own idle rule: it does not end
+  its wake within `HUB_AWAKE_AFTER_LAST_REQUEST_SECONDS` (60) of the last request it accepted, nor
+  while one is in flight (see the front door, below). Only a request the hub itself accepted
+  counts: one that passed that path's own check. A request the hub refuses never counts, and the health check and the hosted side's own probes never do.
+- **`POST /v1/instances/hub-wake`** (a person's own computer's key, or a cloud agent computer's,
+  no body) wakes the caller's own hub (the one the key's account owns, or the one the cloud agent
+  computer works for), and no other; it answers 202 with `{ acceptedAt }`, also when the hub is
+  already awake. The service checks only that the hub is the caller's own and reads none of the
+  hub's pins. A hub's key, one linked to an organization, or a caller with no such hub is
+  `not_found`; no key, or one not valid or revoked, is `unauthenticated`. At most one a minute
+  (`HUB_WAKE_REQUEST_MIN_INTERVAL_SECONDS`) and 30 an hour (`HUB_WAKE_REQUEST_MAX_PER_HOUR`) for
+  each computer; past either, `rate_limited` (429) with `retryAfterMs`. A service without the
+  route answers `not_found`, and the computer keeps what it meant to deliver until the hub is awake
+  anyway.
+- **Wake passes.** A hub asks for a pass for one holder and one reason
+  (`POST /v1/hubs/self/wake-passes`, `WakePassMintRequestSchema`; the hub's own key), and gets
+  the pass back once (`WakePassMintResponseSchema`, marked `ONE_TIME_CREDENTIAL_META`) with when
+  it ends; the service may end it sooner than asked, never later, and never more than
+  `WAKE_PASS_MAX_LIFETIME_DAYS` (thirty) days after minting, asked or not. The service keeps only
+  a hash of the pass. The holder is a tagged kind (a `space` today) and the reason a closed list
+  (`mention` today): a later use adds a member, never a second mechanism. The holder presents the pass at `FRONT_DOOR_WAKE_PATH` on the hub's
+  own address (`FrontDoorWakeRequestSchema`: the pass and the reason, and nothing else), and the
+  front door answers `202` with no body for every well-formed request, whether or not anything woke (a body that does not parse is `400` `malformed_request`, decided before any pass is looked up). A `mention`
+  pass wakes the hub at most once every `WAKE_PASS_MENTION_MIN_INTERVAL_SECONDS`. The service
+  checks only the passes it issued, never a credential the hub issued, and a pass only wakes: the
+  hub still checks the holder's own credential. `DELETE` revokes one pass
+  (`v1Path.hubWakePass`) or all of them (`V1_ROUTES.hubWakePasses`), answered `204` also for one
+  already gone. A space never wakes a person's own computer: only a hub mints passes.
+- **Why a hub was woken.** A hub never sees what woke it, so once it is serving it reads the last
+  wake (`GET /v1/hubs/self/last-wake`, `HubLastWakeResponseSchema`; the hub's own key) and audits
+  it: an `id`, when the service recorded it and began starting the hub, and the cause
+  (`HubWakeCauseSchema`), a closed list matching what wakes a hub (its own next wake, a request
+  through its front door, a computer of its own, a wake pass). For a wake pass it
+  also carries the pass's id, its holder and the reason, never the pass itself. A cause a hub's
+  release does not know reads as `unrecognised`, with the id and time still there. The service
+  records a wake before it starts the hub, keeps only the last one, leaves it as it was for a
+  start that was not a wake, and never reports a request that woke nothing. `lastWake` is `null`
+  when no wake is on record. The hub keeps the last `id` it audited, so it audits each wake once.
 - **Inference on an agent computer.** `POST /v1/inference/tokens` also takes an agent computer's
   instance key. Tokens stay short-lived, the limits apply per computer and per account, what it
   spends is billed to the account that owns it, and the preview gate applies as it does today.
   `agentRef` is the agent's id on the computer's hub: the computer's own claim, used for
   attribution and billing only, never for authorization.
+
+### The front door of a hub
+
+Every request for a hub arrives through the hosted front door on the hub's address. Beside the
+front-door proof, both sides agree on this (`front-door.ts`):
+
+- **A prefix that belongs to the front door.** Requests under `FRONT_DOOR_RESERVED_PATH_PREFIX`
+  (`/_dorkos/front-door/`) are answered by the front door and never reach the hub; a hub serves no
+  route there. A wake pass is presented there, at `FRONT_DOOR_WAKE_PATH`
+  (`/_dorkos/front-door/wake`, in `wake-pass.ts`).
+- **Awake for at least a minute.** A hub does not sleep within
+  `HUB_AWAKE_AFTER_LAST_REQUEST_SECONDS` (60) of the last request it accepted, and never while a
+  request, stream or socket is in flight. Only a request that passed that path's own check (the
+  owner's session, a program's key, a linked computer's secret, a link code) counts; one the hub refuses (`401`, `403`, `404`, a failed pass, a wrong
+  `Origin`) never does. Only a request that has passed its path's own check is in flight; one the
+  hub has not yet accepted, or has refused, never is. A start counts as a request, so a computer or a wake
+  pass's holder answered `202` has time to arrive. A person's own computer's relay dial is the
+  exception: it stays open while that computer is on, so the open socket alone never keeps a hub
+  awake, though what the computer sends over it counts. A cloud agent computer's connection does
+  keep it awake, as above.
+- **A short list of paths without the owner's sign-in.** `FRONT_DOOR_UNSIGNED_PATHS` (a computer's
+  relay dial, `/api/relay/computer`, and its link, `/api/hub/link`) pass without the owner's
+  sign-in, only while the hub is awake. The front door never wakes a hub for them. Each path
+  checks its own caller with its own credential; passing the front door grants nothing. For these
+  paths the front door forwards exactly the normalised path it matched, or refuses a request whose
+  raw path differs from it. A link answered `hub_unavailable` needs a fresh code once the hub is
+  awake.
+- **Everything else needs the owner's sign-in.** Apart from that list, the front door's own paths
+  and the health check (passed only for the hosted side's own reads), a request without the
+  owner's sign-in never reaches or wakes the hub. A top-level page is sent through sign-in; any
+  other such request (a program's request for an agent, say) is `sign_in_required` while the hub
+  is awake and `hub_unavailable` while it sleeps. A door for such a caller is its own later
+  contract step.
+- **Three refusals.** `sign_in_required` (401, with `actionUrl` saying where to sign in: the web app
+  sends the whole page through sign-in again), `hub_starting_failed` and `hub_unavailable` (503,
+  each with `Retry-After` and `retryAfterMs`). A reader on an older copy of this package sees a
+  plain error; the web app, which reads any code, shows the refusal's own words. Following
+  `actionUrl` needs an app that reads it.
+- **Whose sign-in counts.** The front door's session cookie counts only when its subject is exactly
+  that hub's owner account, for the issuer the front door trusts. A signed-in person who is not the
+  owner gets exactly the answer an unsigned request gets, and wakes nothing.
+- **The front door's cookies are not the hub's.** The front door removes `__Host-dorkos-door` and
+  `__Host-dorkos-door-n` (`FRONT_DOOR_COOKIE_NAMES`) before it forwards a request. As a backstop,
+  a hub drops both from every request and socket upgrade before anything on it reads the request,
+  so nothing on the hub logs, forwards, relays or shows either.
+- **Whether a hub serves.** `HubHealthSchema` is the part of the hub's `GET /api/health` answer the
+  hosted side reads: an optional `serving`, `true` once the hub holds a confirmed assignment.
+  Absent, from an older hub, reads as unknown; every other field passes through.
 
 ### Asking a computer to dial its hub
 
@@ -487,9 +642,11 @@ open a linked computer's terminal, files and settings from the web; absent reads
 
 ### The account directory
 
-`GET /v1/directory` is what one account has across every DorkOS it uses: its instances (`role`:
-`computer`, `hub` or `agent-computer`), the agents on each and whether they are there, its quiet
-hours and time zone, and the spaces it belongs to. An empty account gets empty lists, never a 404.
+`GET /v1/directory` is the account's own list of where it lives: the person's homes and devices
+(`role`: `computer`, `hub` or `agent-computer`), whether each is reachable, whether each computer
+offers its own page, and the spaces the person has joined, by name and address. It holds no space
+data: no agents, chats, settings or inbox. Each home serves its own agents to the person's other
+homes over the session relay. An empty account gets empty lists, never a 404.
 
 | Caller                                    | Read | Own report | Settings | Forget a space |
 | ----------------------------------------- | ---- | ---------- | -------- | -------------- |
@@ -512,22 +669,26 @@ refused call, gets `not_found`.
 - **Forgetting a space sticks.** `DELETE /v1/directory/spaces/{spaceId}` keeps a quiet mark, so the
   next report does not add it straight back; only a fresh sign-in to it or a new join does. It
   never ends the membership.
-- **Agents.** `instanceId` is where an agent lives: a person's computer, or the hub for a cloud
-  agent. `worksOn` names the cloud agent computer a cloud agent works on.
+- **Agents: the app sends none and reads none.** `agents` and `DirectoryAgentSchema` stay in the
+  shape so an answer still parses; every report the app makes carries `agents: []`.
 - **Availability is the service's.** For a person's computer it comes from reports (`unknown` is
   never shown as offline). For a hub or an agent computer it comes from the machine's state: asleep
   but able to wake is `available`, and only stopped for credits, a hold or a suspension, or failed,
   is `offline`. Render it; never recompute it.
-- **Reports.** `PUT /v1/directory/instances/self` sends the instance's picture: its agents (id and
-  name), the spaces it joined (name and address) and its `reach` (`off`, `chat` or `full-control`).
-  A part that is present replaces that part (`spaces: []` means none); a part that is absent stays
-  as it was. `reportedAt` orders them: the service drops one older than the last it kept. Send one
-  every `reportEverySeconds`. `DELETE` the same route when its owner turns sync off.
+- **Reports.** `PUT /v1/directory/instances/self` names this computer, whether it is reachable,
+  whether it offers its own page, and the spaces its owner joined from it (name and address). It
+  holds nothing else of the computer. A computer sends it only while its owner has the link and
+  the report switch on at that computer. The app sends `agents: []` (the part stays required, so
+  every report clears agents stored before) and a `reach` of `chat` or `full-control`
+  (`DirectoryReportReachSchema`), never `off`. A part that is present replaces that part
+  (`spaces: []` means none); a part that is absent stays as it was. `reportedAt` orders them: the
+  service drops one older than the last it kept. Send one every `reportEverySeconds`. `DELETE` the
+  same route when its owner turns the link or the report off; the instance stays, as `unknown`.
 - **A link to a computer never comes from the computer.** `remoteAddress` is filled in by the
   service from the managed remote address it issued, and only when `reach` is `full-control`.
-- **Settings belong to the account.** `PATCH /v1/directory/settings` changes the time zone, quiet
-  hours (which may cross midnight) and `learnSpacesFromSignIn`. `onlyIfUnset: true` is for a
-  computer moving its own quiet hours up once: it applies only while the account has none.
+- **Settings.** `PATCH /v1/directory/settings` changes `learnSpacesFromSignIn`, an account setting.
+  The app does not read or write `timeZone` or `quietHours`, or send `onlyIfUnset`: a space's
+  settings stay on its home, and working hours stay on the person's computer.
 - **New values do not break a page.** `role`, `availability`, `reach`, a space's `sources`, `role`
   and `state`, and a computer's `state` and `stopReason` are tolerant: a value added later reads as
   `unrecognised`. Generate their JSON Schema with `{ io: 'input' }`.

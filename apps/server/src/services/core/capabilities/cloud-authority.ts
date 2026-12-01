@@ -36,8 +36,7 @@
  *    seat path, `viewer_open` only asks this computer to dial the hub it
  *    pinned, `hub_assignment_changed` and `agent_computer_assignment_changed`
  *    only ask a hub or an agent computer to re-read its assignment, and
- *    `keepalive` is a heartbeat. A verb Cloud adds later is
- *    refused here until this list is changed on purpose, which a test forces.
+ *    `keepalive` is a heartbeat. A verb Cloud adds later is refused here until this list is changed on purpose, which a test forces.
  *    There is no `enrol`, no mode selection and no ingress configuration:
  *    those are a person's, on this computer, behind their own guards.
  * 3. **A lease token is present**, because a command without one cannot be

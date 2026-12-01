@@ -1,7 +1,8 @@
 /**
- * `GET /api/projects` and `GET /api/projects/resolve` (spec `flow-multiproject`
+ * `GET /api/projects` and `GET /api/projects/lookup` (spec `flow-multiproject`
  * §6.1), over the real boundary check and real git repositories.
  */
+import { INVALID_CURSOR_DETAIL } from '@dorkos/shared/paging';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -20,6 +21,8 @@ import { initBoundary } from '../../lib/boundary.js';
 import projectRoutes from '../projects.js';
 import type { ApiEnv } from '../../http/api-chain.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { projectsDomain } from '../../services/projects/project-capabilities.js';
 import { ProjectRegistry } from '../../services/projects/project-registry.js';
 
 const auth = vi.hoisted(() => ({ enabled: false }));
@@ -43,7 +46,13 @@ function git(cwd: string, ...args: string[]): void {
   execFileSync('git', args, { cwd, stdio: 'ignore' });
 }
 
-const server = listeningServer(honoGroupListener({ path: '/api/projects', routes: projectRoutes }));
+// The list is a capability the mount serves (DOR-4978), mounted first as the app does.
+const server = listeningServer(
+  honoGroupListener([
+    capabilityGroup(projectsDomain),
+    { path: '/api/projects', routes: projectRoutes },
+  ])
+);
 /**
  * The routes with no `/api` chain in front. Two of the route's own bars sit
  * behind a chain step that refuses first (CORS for a foreign `Origin`, the
@@ -107,9 +116,9 @@ afterAll(() => {
   rmSync(base, { recursive: true, force: true });
 });
 
-describe('GET /api/projects/resolve', () => {
+describe('GET /api/projects/lookup', () => {
   it('maps a worktree to its main checkout', async () => {
-    const res = await request(server).get('/api/projects/resolve').query({ cwd: worktree });
+    const res = await request(server).get('/api/projects/lookup').query({ cwd: worktree });
     expect(res.status).toBe(200);
     expect(ProjectResolveResponseSchema.parse(res.body)).toEqual({
       project: { root: inside, name: 'dorkos' },
@@ -119,20 +128,20 @@ describe('GET /api/projects/resolve', () => {
   it('answers null for a folder in no repository', async () => {
     const plain = path.join(base, 'home', 'plain');
     mkdirSync(plain, { recursive: true });
-    const res = await request(server).get('/api/projects/resolve').query({ cwd: plain });
+    const res = await request(server).get('/api/projects/lookup').query({ cwd: plain });
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ project: null });
   });
 
   it('refuses a folder outside the directory boundary with 403', async () => {
-    const res = await request(server).get('/api/projects/resolve').query({ cwd: outside });
+    const res = await request(server).get('/api/projects/lookup').query({ cwd: outside });
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('outside_boundary');
   });
 
   it('refuses a caller that names itself an agent with 403, and records nothing', async () => {
     const res = await request(server)
-      .get('/api/projects/resolve')
+      .get('/api/projects/lookup')
       .set('x-dorkos-agent', 'agent-token-abc')
       .query({ cwd: worktree });
     expect(res.status).toBe(403);
@@ -142,18 +151,19 @@ describe('GET /api/projects/resolve', () => {
 
   it('refuses a request from another site with 403', async () => {
     const res = await request(bareServer)
-      .get('/api/projects/resolve')
+      .get('/api/projects/lookup')
       .set('origin', 'https://evil.example')
       .query({ cwd: worktree });
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('person_only');
     expect(res.headers['content-type']).toContain('application/problem+json');
-    expect(res.body.detail).toContain('https://evil.example');
+    // A fixed sentence: the page's own origin is never repeated back (DOR-4978).
+    expect(res.body.detail).toBe('Open this from the DorkOS app.');
   });
 
   it('refuses a cross-site browser request that sends no Origin (an <img> or no-cors fetch)', async () => {
     const res = await request(server)
-      .get('/api/projects/resolve')
+      .get('/api/projects/lookup')
       .set('sec-fetch-site', 'cross-site')
       .query({ cwd: worktree });
     expect(res.status).toBe(403);
@@ -163,7 +173,7 @@ describe('GET /api/projects/resolve', () => {
 
   it('answers the app itself, which a browser marks same-origin', async () => {
     const res = await request(server)
-      .get('/api/projects/resolve')
+      .get('/api/projects/lookup')
       .set('sec-fetch-site', 'same-origin')
       .query({ cwd: worktree });
     expect(res.status).toBe(200);
@@ -172,7 +182,7 @@ describe('GET /api/projects/resolve', () => {
   it('refuses a caller without a session cookie while login is on', async () => {
     auth.enabled = true;
     try {
-      const res = await request(bareServer).get('/api/projects/resolve').query({ cwd: worktree });
+      const res = await request(bareServer).get('/api/projects/lookup').query({ cwd: worktree });
       expect(res.status).toBe(403);
       expect(res.body).not.toHaveProperty('project');
     } finally {
@@ -181,7 +191,7 @@ describe('GET /api/projects/resolve', () => {
   });
 
   it('refuses a missing cwd with 400', async () => {
-    const res = await request(server).get('/api/projects/resolve');
+    const res = await request(server).get('/api/projects/lookup');
     expect(res.status).toBe(400);
   });
 });
@@ -191,7 +201,7 @@ describe('a folder inside the boundary whose repository is outside it (real git)
     ['a linked worktree of an outside repository', () => worktreeOfOutside],
     ['a .git file pointing at an outside repository', () => fakeGitFile],
   ])('refuses %s with 403, and never names the outside folder', async (_what, dir) => {
-    const res = await request(server).get('/api/projects/resolve').query({ cwd: dir() });
+    const res = await request(server).get('/api/projects/lookup').query({ cwd: dir() });
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('outside_boundary');
     expect(JSON.stringify(res.body)).not.toContain(outside);
@@ -212,7 +222,7 @@ describe('a folder inside the boundary whose repository is outside it (real git)
 
 describe('GET /api/projects', () => {
   it('does not list a folder that was only looked up: a lookup never makes it seen', async () => {
-    await request(server).get('/api/projects/resolve').query({ cwd: worktree });
+    await request(server).get('/api/projects/lookup').query({ cwd: worktree });
     const res = await request(server).get('/api/projects');
     expect(res.status).toBe(200);
     expect(ProjectListResponseSchema.parse(res.body).projects).toEqual([]);
@@ -226,5 +236,12 @@ describe('GET /api/projects', () => {
     expect(projects).toEqual([
       expect.objectContaining({ root: inside, name: 'dorkos', originRepo: null }),
     ]);
+    expect(res.body.nextCursor).toBeNull();
+  });
+
+  it('refuses a cursor this list did not give, never answering page one', async () => {
+    const res = await request(server).get('/api/projects').query({ cursor: 'bm9wZQ' });
+    expect(res.status).toBe(400);
+    expect(res.body.detail).toBe(INVALID_CURSOR_DETAIL);
   });
 });

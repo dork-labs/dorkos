@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterAll, describe, it, expect, vi } from 'vitest';
 import { Hono } from 'hono';
 import request, { type Response, type Test } from '@dorkos/test-utils/supertest';
 
@@ -50,7 +50,10 @@ import { createExternalMcpServer } from '../../services/core/mcp-server.js';
 import type { ApiEnv } from '../../http/api-chain.js';
 import { apiRequestBody } from '../../http/request-body.js';
 import { createMcpEndpoint, createMcpRoutes } from '../mcp.js';
-import type { McpToolDeps } from '../../services/runtimes/claude-code/mcp-tools/types.js';
+import { bindReadOnlyMcpToolRegistry } from '../../services/core/external-mcp/tool-security.js';
+import { composeDorkOsCapabilityRegistry } from '../../services/core/self-description/dorkos-registry.js';
+import { noopLogger } from '@dorkos/shared/logger';
+import type { AgentToolDeps } from '../../services/core/agent-tool-kit/agent-tool-kit.js';
 
 /**
  * ONE listener for the whole file, with the app behind it swapped per test
@@ -66,16 +69,19 @@ const LOCAL_TOKEN = `dork_mcp_local_${'a'.repeat(64)}`;
 const TOKEN_PATH = '/tmp/dork/mcp-local-token';
 
 /**
- * Create minimal McpToolDeps with mock services.
+ * Create minimal AgentToolDeps with mock services.
  * Only required fields are set; optional services are omitted.
  */
-function createMinimalDeps(): McpToolDeps {
+function createMinimalDeps(): AgentToolDeps {
   return {
     transcriptReader: {
       listSessions: vi.fn().mockResolvedValue([]),
-    } as unknown as McpToolDeps['transcriptReader'],
+    } as unknown as AgentToolDeps['transcriptReader'],
     defaultCwd: '/tmp/test',
     dorkHome: '/tmp/dorkos-test-home',
+    // Relay runs, so the trace tools are listed (C9b `requires`).
+    relayCore: {} as unknown as AgentToolDeps['relayCore'],
+    traceStore: {} as unknown as AgentToolDeps['traceStore'],
   };
 }
 
@@ -190,9 +196,7 @@ describe('MCP Integration', () => {
     expect(toolNames).toContain('get_server_info');
     expect(toolNames).toContain('get_session_count');
     expect(toolNames).toContain('tasks_list');
-    expect(toolNames).toContain('relay_list_endpoints');
     expect(toolNames).toContain('mesh_discover');
-    expect(toolNames).toContain('binding_list');
     expect(toolNames).toContain('relay_get_trace');
   });
 
@@ -260,7 +264,11 @@ describe('MCP Integration', () => {
  * @returns The shared listening server, now serving this app.
  */
 function createAuthedApp(): Server {
-  return serve(createMcpRoutes(() => createExternalMcpServer(createMinimalDeps())));
+  const deps = createMinimalDeps();
+  const registry = composeDorkOsCapabilityRegistry({ logger: noopLogger, operatorDeps: deps });
+  // The carve-out reads the registry boot hands in (C9b), as `startup/steps/capabilities.ts` does.
+  bindReadOnlyMcpToolRegistry(registry);
+  return serve(createMcpRoutes(() => createExternalMcpServer(deps, undefined, registry)));
 }
 
 /** Start a POST /mcp request against the authed app, optionally with a token. */
@@ -278,6 +286,8 @@ function toolCall(name: string): Record<string, unknown> {
 }
 
 describe('MCP auth posture (end-to-end through the live /mcp mount)', () => {
+  afterAll(() => bindReadOnlyMcpToolRegistry(undefined));
+
   it('allows a tokenless read-only tools/call (ping) via the carve-out', async () => {
     const server = createAuthedApp();
     const res = await mcpPost(server).send(toolCall('ping'));

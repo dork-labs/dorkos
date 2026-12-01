@@ -23,9 +23,11 @@ import type { InstallerLike } from '../marketplace/installer/marketplace-install
 import type { MarketplaceSourceManager } from '../marketplace/sources/marketplace-source-manager.js';
 import type { PackageFetcher } from '../marketplace/package-fetcher.js';
 import type { MarketplaceCache } from '../marketplace/cache/marketplace-cache.js';
+import type { PackageCacheRetention } from '../marketplace/cache/package-cache-retention.js';
 import type { UninstallFlow } from '../marketplace/flows/uninstall/uninstall.js';
 import type { UpdateFlow } from '../marketplace/flows/update.js';
 import type { GlobalConsentRecorder } from '../marketplace/consent/global-plugin-consent.js';
+import type { AskAboutWithheldGlobalPluginsOptions } from '../marketplace/consent/ask-withheld-global-plugins.js';
 import type { AgentScopeRef } from '../marketplace/installed-scanner.js';
 import type { NotifyPluginsChanged } from '../marketplace/types.js';
 import type { DevLinkService } from '../marketplace/dev-links/index.js';
@@ -34,7 +36,7 @@ import type { ConfirmationProvider } from './confirmation-provider.js';
 
 /**
  * Dependency bundle for the marketplace MCP tools. Mirrors the existing
- * `McpToolDeps` pattern in `services/runtimes/claude-code/mcp-tools/types.ts`
+ * `AgentToolDeps` pattern in `services/runtimes/claude-code/mcp-tools/types.ts`
  * but is scoped to the marketplace surface so tool handlers do not need to
  * pull in unrelated services.
  *
@@ -88,6 +90,18 @@ export interface MarketplaceMcpDeps {
    * then refuses.
    */
   devLinks?: DevLinkService;
+  /**
+   * The package cache's cleanup, whose state the cache read reports
+   * (`GET /api/marketplace/cache`) and whose sweep `POST /cache/prune` runs.
+   * Absent in a test that does not read it.
+   */
+  cacheRetention?: Pick<PackageCacheRetention, 'status' | 'sweep'>;
+  /**
+   * How a held-back global package's card is raised when a person asks for it
+   * (`POST /api/marketplace/held-back/{name}/review`), and what runs after a
+   * yes. Absent in a test that does not raise one.
+   */
+  heldBackCards?: Pick<AskAboutWithheldGlobalPluginsOptions, 'approvals' | 'onGranted'>;
   /** Structured logger. */
   logger: Logger;
 }

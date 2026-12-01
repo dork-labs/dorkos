@@ -21,7 +21,7 @@ function openableUrl(value: string | undefined): string | undefined {
 }
 
 /**
- * Build what `POST /api/cloud/link/start` answers from the service's device
+ * Build what `POST /api/cloud/link-flows` answers from the service's device
  * code (RFC 8628). `verificationUriComplete` is forwarded only when the service
  * sent one (spec `one-minute-onboarding` §5.1).
  *

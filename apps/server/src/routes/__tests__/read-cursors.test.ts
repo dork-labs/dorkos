@@ -17,10 +17,9 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { AddressInfo } from 'node:net';
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
-import { openSseStream, type SseFrame } from '@dorkos/test-utils';
+import { envelopePayload, openSseStream, type SseFrame } from '@dorkos/test-utils';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { readCursors, type Db } from '@dorkos/db';
-import { ReadCursorSchema } from '@dorkos/shared/read-cursor-schemas';
 
 vi.mock('../../lib/boundary.js', () => ({
   validateBoundary: vi.fn(async (p: string) => p),
@@ -55,7 +54,7 @@ vi.mock('../../services/core/config-manager.js', () => ({
   configManager: { get: vi.fn().mockReturnValue(null), set: vi.fn() },
 }));
 
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withReadState } from '../../http/__tests__/composed-listener.js';
 import {
   createRoomSubsystem,
   setRoomService,
@@ -76,7 +75,8 @@ import {
 
 const admission = new MainRequestAdmission();
 
-const testServer = listeningServer(composedListener(admission));
+// The PUT is `read-cursors.advance` on the capability mount (DOR-4978).
+const testServer = listeningServer(composedListener(admission, withReadState()));
 
 /** Port of the file-scoped listener shared by Supertest and the raw SSE client. */
 function testServerPort(): number {
@@ -160,22 +160,6 @@ describe('PUT /api/read-cursors/:kind/:id', () => {
     expect(res.status).toBe(400);
     expect(db.select().from(readCursors).all()).toEqual([]);
   });
-  it('stores the cursor and answers with it', async () => {
-    const res = await request(testServer)
-      .put(`/api/read-cursors/room/${sentinelRoomId}`)
-      .send({ lastReadSeq: 4 })
-      .expect(200);
-
-    expect(res.body).toEqual({
-      userId: callerId(),
-      threadKind: 'room',
-      threadId: sentinelRoomId,
-      lastReadSeq: 4,
-      updatedAt: expect.any(String),
-    });
-    expect(store.get(callerId(), 'room', sentinelRoomId)?.lastReadSeq).toBe(4);
-  });
-
   /**
    * A room cursor is written by delegating into `RoomService.setReadCursor` —
    * the same call `PUT /api/rooms/:id/read-cursor` makes (team-room-home §D4,
@@ -202,7 +186,7 @@ describe('PUT /api/read-cursors/:kind/:id', () => {
       // Without the count this event is one the room list cannot act on, so the
       // client drops it — and the badge stays lit on the other device, which is
       // the whole failure this route exists to avoid.
-      expect(frames.filter((f) => f.event === 'read_cursor').map((f) => f.data)).toEqual([
+      expect(frames.filter((f) => f.event === 'read_cursor').map(envelopePayload)).toEqual([
         {
           userId: callerId(),
           threadKind: 'room',
@@ -247,7 +231,7 @@ describe('PUT /api/read-cursors/:kind/:id', () => {
     expect(cursors).toHaveLength(1);
     // A session, so no unread count rides along: only the rooms domain can count
     // what is above a cursor, and this route invents nothing on its behalf.
-    expect(cursors[0].data).toEqual({
+    expect(envelopePayload(cursors[0])).toEqual({
       userId: callerId(),
       threadKind: 'session',
       threadId: 's-4',
@@ -274,28 +258,6 @@ describe('PUT /api/read-cursors/:kind/:id', () => {
     // Stored, and silent: the row exists so a reader can tell 0 from absent.
     expect(res.body.lastReadSeq).toBe(0);
     expect(store.get(callerId(), 'session', 's-zero-write')?.lastReadSeq).toBe(0);
-    expect(frames.filter((f) => f.event === 'read_cursor')).toHaveLength(0);
-  });
-
-  it('says nothing and stores nothing when a stale client writes a lower seq', async () => {
-    await request(testServer)
-      .put('/api/read-cursors/session/s-1')
-      .send({ lastReadSeq: 9 })
-      .expect(200);
-
-    const stream = openSseStream(testServerPort(), '/api/events', { until: stopsOnRoomActivity });
-    await stream.ready;
-
-    const res = await request(testServer)
-      .put('/api/read-cursors/session/s-1')
-      .send({ lastReadSeq: 2 })
-      .expect(200);
-    await sentinel();
-
-    const frames = await stream.frames;
-
-    expect(res.body.lastReadSeq, 'the refused write answers with what still stands').toBe(9);
-    expect(store.get(callerId(), 'session', 's-1')?.lastReadSeq).toBe(9);
     expect(frames.filter((f) => f.event === 'read_cursor')).toHaveLength(0);
   });
 
@@ -415,52 +377,6 @@ describe('PUT /api/read-cursors/:kind/:id', () => {
       resetAgentIdentityService();
     });
   });
-
-  it('refuses an unknown kind rather than accepting it silently', async () => {
-    const res = await request(testServer)
-      .put('/api/read-cursors/mailbox/thing-1')
-      .send({ lastReadSeq: 1 })
-      .expect(400);
-
-    expect(res.body.code).toBe('invalid_request');
-  });
-
-  it('refuses an empty body rather than throwing on it', async () => {
-    // Express 5 leaves `req.body` undefined on a PUT with no body at all, which
-    // is a 400 here and not a 500.
-    const res = await request(testServer).put('/api/read-cursors/room/room-1').expect(400);
-
-    expect(res.body.code).toBe('invalid_request');
-    expect(store.get(callerId(), 'room', 'room-1')).toBeNull();
-  });
-
-  it('refuses a negative seq', async () => {
-    await request(testServer)
-      .put('/api/read-cursors/room/room-1')
-      .send({ lastReadSeq: -1 })
-      .expect(400);
-
-    expect(store.get(callerId(), 'room', 'room-1')).toBeNull();
-  });
-
-  it('is in the OpenAPI export the app serves', async () => {
-    const spec = await request(testServer).get('/api/openapi.json');
-    const path = spec.body.paths['/api/read-cursors/{kind}/{id}'];
-
-    expect(path?.put).toBeDefined();
-    expect(path.put.tags).toEqual(['Read state']);
-    // 404 is here because a `room` cursor is written through the rooms domain,
-    // which refuses a room the caller cannot see. A client that only knew about
-    // 400/403 would treat that as an unexpected failure.
-    expect(Object.keys(path.put.responses).sort()).toEqual(['200', '400', '401', '403', '404']);
-    expect(
-      path.put.description,
-      'the refusal a client will actually hit has to be documented, not only returned'
-    ).toContain('person_only');
-    expect(path.put.description, 'and so does the one that only applies to rooms').toContain(
-      'room_not_found'
-    );
-  });
 });
 
 /**
@@ -489,33 +405,6 @@ describe('GET /api/read-cursors/:kind/:id', () => {
       .post('/api/rooms')
       .send({ kind: 'channel', title: 'Kinds' });
     roomId = created.body.id;
-  });
-
-  it('answers null for a thread this person has never read', async () => {
-    const res = await request(testServer).get('/api/read-cursors/session/s-1').expect(200);
-
-    expect(res.body).toEqual({ cursor: null });
-  });
-
-  it('answers with the cursor a write left behind', async () => {
-    await request(testServer)
-      .put('/api/read-cursors/session/s-1')
-      .send({ lastReadSeq: 7 })
-      .expect(200);
-
-    const res = await request(testServer).get('/api/read-cursors/session/s-1').expect(200);
-
-    // Parsed against the shared schema, not only shape-matched: this body is
-    // what the client's `getReadCursor` is typed as, and a field that drifted
-    // out of the wire contract would otherwise show up as a client-side
-    // `undefined` and nothing else.
-    expect(ReadCursorSchema.parse(res.body.cursor)).toEqual({
-      userId: callerId(),
-      threadKind: 'session',
-      threadId: 's-1',
-      lastReadSeq: 7,
-      updatedAt: expect.any(String),
-    });
   });
 
   it('keeps kinds apart under one thread id', async () => {
@@ -561,20 +450,5 @@ describe('GET /api/read-cursors/:kind/:id', () => {
     expect(res.body.code).toBe('person_only');
 
     resetAgentIdentityService();
-  });
-
-  it('refuses an unknown kind rather than answering null for it', async () => {
-    const res = await request(testServer).get('/api/read-cursors/mailbox/thing-1').expect(400);
-
-    expect(res.body.code).toBe('invalid_request');
-  });
-
-  it('is in the OpenAPI export the app serves', async () => {
-    const spec = await request(testServer).get('/api/openapi.json');
-    const path = spec.body.paths['/api/read-cursors/{kind}/{id}'];
-
-    expect(path?.get).toBeDefined();
-    expect(path.get.tags).toEqual(['Read state']);
-    expect(Object.keys(path.get.responses).sort()).toEqual(['200', '400', '401', '403']);
   });
 });

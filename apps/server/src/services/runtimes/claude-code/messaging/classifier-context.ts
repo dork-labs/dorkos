@@ -9,7 +9,7 @@
  * which calls those are. It knows the model's own tools; it knows nothing about
  * DorkOS. So when an agent calls a DorkOS tool it sees an unfamiliar name with
  * some arguments and has to guess — and it guesses "ask", for calls DorkOS has
- * already run its own permission check on (`core/mcp-tool-gate.ts`). The person
+ * already run its own permission check on (`registry.invoke`). The person
  * gets stopped twice for one decision, and every stop that did not need to
  * happen makes the next real one easier to click through.
  *
@@ -35,23 +35,17 @@
  *    into one — not by this code and not by an edit to it later.
  *    `__tests__/classifier-context.test.ts` pins the complete set of sentences
  *    and asserts every TIERED DorkOS tool produces one of them, byte for byte.
- * 2. **The facts come from the gate's own table**, not a hand-kept list.
- *    {@link MCP_TOOL_TIERS} decides which tools can be described and what tier
- *    each carries, so a tool cannot be described here without being gated there,
- *    and a retiered tool changes its sentence with no edit.
- *
- *    That table is also the LIMIT of what gets a note, which is easy to read past.
- *    It holds the 47 hand-registered in-session tools (pinned by
- *    `core/__tests__/mcp-tool-gate.test.ts`). The in-session `dorkos` server ALSO
- *    carries the Capability Registry's own projected tools — `config_get`,
- *    `memory_write`, `list_capabilities`, `activity_list`, the `marketplace_*`
- *    set, the room verbs — which are gated inside `registry.invoke` instead and
- *    are not in this table. They share the `mcp__dorkos__` prefix and reach this
- *    hook, and they get NOTHING: no tier entry, no note, and auto mode keeps
- *    guessing about them exactly as before. Describing them would mean asserting
- *    a tier from a second source, which is the drift this module is built to
- *    avoid — so the honest coverage is "tools with a declared tier", not "DorkOS
- *    tools".
+ * 2. **The facts come from the gate's own declarations**, not a hand-kept list.
+ *    The tools that get a note are the ones that were hand-registered (C9a,
+ *    C9b), now capabilities gated by their old tool name: boot hands in
+ *    {@link bindMovedToolTiers}, which answers for a capability gated by its old
+ *    tool name (`gateActionId`, which stands for "was a hand tool") with that
+ *    capability's own tier, so a retiered tool changes its sentence with no edit.
+ *    The registry's other projected tools (`config_get`, `memory_write`,
+ *    `list_capabilities`, the room verbs) share the `mcp__dorkos__` prefix and
+ *    reach this hook, and get NOTHING, as before: describing them would assert a
+ *    tier the note set was never built from. The set of tools that get a note
+ *    is unchanged, and `__tests__/classifier-context.test.ts` lists it.
  * 3. **The operator's power level is never named.** What permission mode a
  *    session runs in, and how much the operator trusts this agent, are DorkOS's
  *    business. The classifier is told what the tool is, not who is running it.
@@ -59,8 +53,7 @@
  * ## What is deliberately NOT asserted: that a person approved this call
  *
  * The tier gate records nothing when it ALLOWS a call, including a `destructive`
- * one a person approved (see the "What is audited, and what is not" section of
- * `core/mcp-tool-gate.ts`). A first cut added a small side record keyed by tool
+ * one a person approved. A first cut added a small side record keyed by tool
  * name and a hash of the arguments to close that. Review killed it, correctly:
  * with no session in the key, one session's genuine approval could be spent on
  * a DIFFERENT session's identical unapproved call, and a Codex or OpenCode
@@ -87,8 +80,8 @@ import type { HookCallback, HookJSONOutput } from '@anthropic-ai/claude-agent-sd
 import type { CapabilityTier } from '@dorkos/shared/capabilities';
 
 import { recordClassifierAssertion } from '../../../observability/auto-mode-stops.js';
-import { MCP_TOOL_TIERS, type McpToolTier } from '../../../core/mcp-tool-tiers.js';
-import { IN_SESSION_TOOL_PREFIX, isHostServedOrUnattributed } from '../mcp-tools/tool-exposure.js';
+import { isHostServedOrUnattributed } from '../mcp-tools/tool-exposure.js';
+import { IN_SESSION_TOOL_PREFIX } from '../../../core/tool-names/tool-names.js';
 
 /**
  * Every sentence DorkOS is able to say to the classifier, written out once.
@@ -196,11 +189,29 @@ export function isClassifierContextEnabled(raw: string | undefined): boolean {
  * @returns The registered tool name, or `undefined` when this is not a gated
  *   DorkOS tool.
  */
-function dorkosToolFor(toolName: string): { bare: string; declared: McpToolTier } | undefined {
+function dorkosToolFor(
+  toolName: string
+): { bare: string; declared: { tier: CapabilityTier } } | undefined {
   if (!toolName.startsWith(IN_SESSION_TOOL_PREFIX)) return undefined;
   const bare = toolName.slice(IN_SESSION_TOOL_PREFIX.length);
-  const declared = (MCP_TOOL_TIERS as Record<string, McpToolTier | undefined>)[bare];
-  return declared ? { bare, declared } : undefined;
+  const moved = movedToolTier(bare);
+  return moved ? { bare, declared: { tier: moved } } : undefined;
+}
+
+/** A moved hand tool's tier by its old name; nothing until boot hands in the registry's. */
+let movedToolTier: (bareName: string) => CapabilityTier | undefined = () => undefined;
+
+/**
+ * Hand in how to read a moved hand tool's tier (C9a, C9b): the capability
+ * gated by that old tool name, read from the registry boot composed. Only a
+ * capability that was a hand tool answers (`gateActionId`), so the set of
+ * tools that get a note stays the hand tools'. Until boot calls this, a moved
+ * tool gets no note, which says less, never more.
+ *
+ * @param lookup - The tier of the capability gated by a bare tool name, or `undefined`.
+ */
+export function bindMovedToolTiers(lookup: (bareName: string) => CapabilityTier | undefined): void {
+  movedToolTier = lookup;
 }
 
 /** What {@link classifierContextFor} concluded about one finished tool call. */

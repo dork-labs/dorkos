@@ -19,6 +19,7 @@ import {
   agents,
   canvasDocBatches,
   sessionMetadata,
+  session,
   eq,
   type Db,
 } from '@dorkos/db';
@@ -31,7 +32,7 @@ import {
   type RoomSubsystem,
 } from '../../services/rooms/index.js';
 import { RoomRepoStore } from '../../services/rooms/repo/room-repo-store.js';
-import { createDocChannelHttpComposition } from '../../services/canvas/doc-channel/http-composition.js';
+import { composeDocChannelHttp } from '../../services/canvas/doc-channel/__tests__/doc-channel-http.js';
 import { DocWorkReview } from '../../services/canvas/doc-channel/route-controls/work-review.js';
 import { decideAsPerson } from '../../services/canvas/doc-channel/route-controls/person-decision.js';
 import { DocChannelNotFoundError } from '../../services/canvas/doc-channel/authorization.js';
@@ -66,7 +67,7 @@ let personCookie = '';
 /** The person proof the owner's app keeps beside it. */
 let personProof = '';
 let rooms: RoomSubsystem;
-let http: ReturnType<typeof createDocChannelHttpComposition>;
+let http: ReturnType<typeof composeDocChannelHttp>;
 let review: DocWorkReview;
 let approvals: ApprovalService;
 let onChanged: ReturnType<typeof vi.fn<() => void>>;
@@ -76,15 +77,18 @@ let sessionId: string;
 let documentId: string;
 
 const endpoint = () => `/api/canvas/docs/${documentId}`;
-const list = () => request(server).get(`${endpoint()}/work`);
-const act = (batchId: string, action: 'replay' | 'clear', body: object = {}) =>
-  request(server).post(`${endpoint()}/work/${batchId}/${action}`).send(body);
-function operator(owner = { kind: 'user' as const, userId: readOwnerAccount()!.id }) {
-  return {
-    surface: 'http' as const,
-    principal: createServerPrincipal({ kind: 'operator', owner }),
-  };
-}
+const list = (query = '') => request(server).get(`${endpoint()}/work${query}`);
+/** Replay is its own POST; setting aside is a PATCH of the work's status. */
+const act = (batchId: string, action: 'replay' | 'clear', body?: object) => {
+  const work = `${endpoint()}/work/${batchId}`;
+  const sent = body ?? (action === 'replay' ? {} : { status: 'set-aside' });
+  if (action === 'replay') return request(server).post(`${work}/replay`).send(sent);
+  return request(server).patch(work).send(sent);
+};
+const operator = (owner = { kind: 'user' as const, userId: readOwnerAccount()!.id }) => ({
+  surface: 'http' as const,
+  principal: createServerPrincipal({ kind: 'operator', owner }),
+});
 const batchRow = (batchId: string) =>
   db.select().from(canvasDocBatches).where(eq(canvasDocBatches.batchId, batchId)).get();
 const batchCount = () =>
@@ -188,7 +192,7 @@ beforeEach(() => {
   rooms = createRoomSubsystem({ db });
   setRoomService(rooms.service);
   approvals = new ApprovalService(db);
-  http = createDocChannelHttpComposition({
+  http = composeDocChannelHttp({
     db,
     documents: rooms.canvasDocuments,
     rooms: rooms.service,
@@ -246,7 +250,7 @@ describe('document work review over the mounted app', () => {
     const listed = await list();
     expect(listed.status).toBe(200);
     expect(listed.headers['cache-control']).toBe('no-store');
-    expect(listed.body).toEqual({ documentId, items: [] });
+    expect(listed.body).toEqual({ documentId, items: [], nextCursor: null });
   });
 
   it('lists expired and in-doubt work, oldest first, without any event payload', async () => {
@@ -269,6 +273,10 @@ describe('document work review over the mounted app', () => {
       'route_busy',
     ]);
     expect(JSON.stringify(listed.body)).not.toMatch(/PAYLOAD_SECRET|projectPath|grantId/);
+    // A page at a time in the same order; a cursor this list never gave is refused.
+    const second = await list(`?limit=1&cursor=${(await list('?limit=1')).body.nextCursor}`);
+    expect([second.body.items[0].batchId, second.body.nextCursor]).toEqual([uncertain, null]);
+    expect((await list('?cursor=nope')).status).toBe(400);
   });
 
   it('replays expired work once, records it, and wakes delivery', async () => {
@@ -357,6 +365,10 @@ describe('document work review over the mounted app', () => {
       .send({});
     expect(elsewhere.status).toBe(404);
     expect((await act(batchId, 'replay', { grantId: 'mine' })).status).toBe(400);
+    // Setting aside takes exactly one status; any other, or none, changes nothing.
+    for (const body of [{ status: 'cleared' }, {}, { status: 'set-aside', grantId: 'x' }]) {
+      expect((await act(batchId, 'clear', body)).status).toBe(400);
+    }
     expect(
       (await request(server).post(`${endpoint()}/work/${batchId}/replay?force=1`).send({})).status
     ).toBe(400);
@@ -371,16 +383,10 @@ describe('document work review over the mounted app', () => {
       displayName: 'Scout',
     });
     for (const action of ['replay', 'clear'] as const) {
-      const refused = await request(server)
-        .post(`${endpoint()}/work/${batchId}/${action}`)
-        .set('X-DorkOS-Agent', token)
-        .send({});
+      const refused = await act(batchId, action).set('X-DorkOS-Agent', token);
       expect(refused.status).toBe(403);
       expect(refused.body.code).toBe('person_only');
-      const unverified = await request(server)
-        .post(`${endpoint()}/work/${batchId}/${action}`)
-        .set('X-DorkOS-Agent', 'not-a-token')
-        .send({});
+      const unverified = await act(batchId, action).set('X-DorkOS-Agent', 'not-a-token');
       expect(unverified.status).toBe(403);
     }
     const requester = await request(server)
@@ -410,7 +416,7 @@ describe('document work review over the mounted app', () => {
       review.replay(documentId, batchId, {}, stranger, minted.decision)
     ).rejects.toBeInstanceOf(DocChannelNotFoundError);
     await expect(
-      review.clear(documentId, batchId, {}, stranger, minted.decision)
+      review.clear(documentId, batchId, { status: 'set-aside' }, stranger, minted.decision)
     ).rejects.toBeInstanceOf(DocChannelNotFoundError);
     await expect(review.list(documentId, stranger)).rejects.toBeInstanceOf(DocChannelNotFoundError);
     // A decision the person bars did not mint is refused too.
@@ -449,6 +455,8 @@ describe('document work review over the mounted app', () => {
     const expired = await work('expired');
     // Wi-Fi takes no password; a device signs in by code (DOR-4744).
     const wifi = (await wifiSignInCookie(getAuth()!, 'localhost')).split('; ');
+    // A replay asks an agent to run, so the device must be one the owner let run agents.
+    db.update(session).set({ wifiAgentTurnsAt: new Date() }).where(eq(session.route, 'wifi')).run();
     const replayed = await act(expired, 'replay').set('x-test-ingress', 'wifi').set('Cookie', wifi);
     expect(replayed.status).toBe(200);
     const pending = replayed.body.nextBatchId as string;
@@ -466,6 +474,8 @@ describe('document work review over the mounted app', () => {
     const uncertain = await work('in_doubt');
     // Wi-Fi takes no password; a device signs in by code (DOR-4744).
     const wifi = (await wifiSignInCookie(getAuth()!, 'localhost')).split('; ');
+    // A replay asks an agent to run, so the device must be one the owner let run agents.
+    db.update(session).set({ wifiAgentTurnsAt: new Date() }).where(eq(session.route, 'wifi')).run();
     const unconfirmed = await act(uncertain, 'replay')
       .set('x-test-ingress', 'wifi')
       .set('Cookie', wifi);

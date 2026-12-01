@@ -25,7 +25,14 @@ function binding(overrides: Partial<AdapterBinding> = {}): AdapterBinding {
 }
 
 type TestSession = { chatId?: string; userId?: string; sessionId: string; lastActivityAt?: number };
-type TestBridge = { bindingId: string; chatId: string; lastActivityAt?: string | null };
+type TestBridge = {
+  bindingId: string;
+  chatId: string;
+  lastActivityAt?: string | null;
+  /** Defaults to the binding's own room and connection: a row its binding still bridges. */
+  roomId?: string;
+  adapterId?: string;
+};
 
 /** Resolve for `agent-1` over the given bindings, sessions, and live bridge rows. */
 function resolve(
@@ -54,7 +61,15 @@ function resolve(
       ? {
           bridgeStore: {
             listLiveBridges: () =>
-              opts.bridges!.map((r) => ({ lastActivityAt: r.lastActivityAt ?? null, ...r })),
+              opts.bridges!.map((r) => {
+                const own = bindings.find((b) => b.id === r.bindingId);
+                return {
+                  roomId: own?.roomId ?? 'room-none',
+                  adapterId: own?.adapterId ?? 'adapter-none',
+                  ...r,
+                  lastActivityAt: r.lastActivityAt ?? null,
+                };
+              }),
           },
         }
       : {}),
@@ -238,5 +253,20 @@ describe('bridged bindings (§7.5)', () => {
       }
     );
     expect(result).toMatchObject({ ok: true, chatId: 'chat-good', bindingId: 'b-good' });
+  });
+});
+
+describe('a live bridge row counts only while its binding still bridges it (DOR-5592)', () => {
+  const row = { bindingId: 'b-1', roomId: 'room-1', adapterId: 'tg-main', chatId: 'chat-42' };
+
+  it.each([
+    ['turned off, the row not yet archived', binding({ chatId: 'chat-42' })],
+    ['moved to another room', binding({ bridge: 'room', roomId: 'room-2', chatId: 'chat-42' })],
+    ['re-pointed at another chat', binding({ bridge: 'room', roomId: 'room-1', chatId: 'chat-7' })],
+  ])('binding %s: the row is never picked', (_label, b) => {
+    expect(resolve([b], {}, { bridges: [row] })).toMatchObject({
+      ok: false,
+      reason: 'NO_ACTIVE_SESSIONS',
+    });
   });
 });

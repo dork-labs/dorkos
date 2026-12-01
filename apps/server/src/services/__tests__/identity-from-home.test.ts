@@ -66,18 +66,21 @@ import { buildAgentContextAppend } from '../runtimes/shared/agent-context.js';
 import { buildOpenCodeTurnContext } from '../runtimes/opencode/messaging/turn-context.js';
 import { resolveLaunch } from '../runtimes/claude-code/messaging/launch-resolver.js';
 import type { AgentSession } from '../runtimes/claude-code/agent-types.js';
-import { createGetAgentHandler } from '../runtimes/claude-code/mcp-tools/core-tools.js';
-import type { McpToolDeps } from '../runtimes/claude-code/mcp-tools/types.js';
+import { getCoreTools } from '../core/operator/agent-tools/core-tools.js';
+import { createCoreToolReach } from '../../startup/agent-tool-reach/core-tool-reach.js';
+import type { AgentToolDeps } from '../core/agent-tool-kit/agent-tool-kit.js';
 import { resolveSubjectLabel } from '../relay/subject-resolver.js';
 import { _resolveRuntimeTypeForNewSession } from '../session/launch/launch-session.js';
 import { RuntimeRegistry, runtimeRegistry } from '../core/runtime-registry.js';
 import { createTestDb } from '@dorkos/test-utils/db';
-import {
-  recordFolderConfigApproval,
-  runtimeUnlessHeld,
-} from '../runtimes/claude-code/folder-settings/folder-config-consent.js';
+import { runtimeUnlessHeld } from '../runtimes/claude-code/folder-settings/folder-config-consent.js';
 import { claudeCodeFacts, setClaudeCodeFacts } from '../session/resolution/claude-code-facts.js';
 import { readFolderConfigParts } from '../runtimes/claude-code/folder-settings/folder-config-pin.js';
+import { recordFolderConfigApproval } from '../core/approvals/computer-asks/index.js';
+import { wireTestConsent } from '../core/approvals/computer-asks/__tests__/wire-test-asks.js';
+
+// The space side's consent writes reach a config store, as at startup.
+beforeAll(() => wireTestConsent());
 
 /** One side of the fixture: what `.dork/` says. */
 interface Identity {
@@ -245,7 +248,7 @@ describe('a worktree of a home repo reads the HOME identity', () => {
   });
 
   it('row 8: get_agent about the worktree answers with the home manifest', async () => {
-    const result = await createGetAgentHandler({} as McpToolDeps)({ cwd: tree });
+    const result = await getAgent()({ cwd: tree });
     const agent = agentIn(result);
     expect(agent?.name).toBe(HOME.name);
     expect(agent?.account).toBe(HOME.account);
@@ -258,7 +261,7 @@ describe('a worktree of a home repo reads the HOME identity', () => {
 
     const { text } = await buildAgentContextAppend(homeOf(resolveAgentHome(bare)), bare);
     expect(text).toContain(HOME.soul);
-    const result = await createGetAgentHandler({} as McpToolDeps)({ cwd: bare });
+    const result = await getAgent()({ cwd: bare });
     expect(agentIn(result)?.name).toBe(HOME.name);
   });
 
@@ -270,13 +273,21 @@ describe('a worktree of a home repo reads the HOME identity', () => {
       memory: '',
     });
     expect((await buildAgentContextAppend(undefined, tree)).text).not.toContain(BRANCH.soul);
-    const result = await createGetAgentHandler({} as McpToolDeps)({ cwd: tree });
+    const result = await getAgent()({ cwd: tree });
     expect(agentIn(result)).toBeNull();
   });
 });
 
 /** The manifest a `get_agent` reply carries, or `null` when it names no agent. */
-function agentIn(result: Awaited<ReturnType<ReturnType<typeof createGetAgentHandler>>>) {
+/** `get_agent`'s handler, as the capability runs it (C9b). */
+function getAgent() {
+  const deps = { coreReach: createCoreToolReach() } as AgentToolDeps;
+  return getCoreTools(deps).find((t) => t.name === 'get_agent')!.handler as unknown as (args: {
+    cwd: string;
+  }) => ReturnType<ReturnType<typeof getCoreTools>[number]['handler']>;
+}
+
+function agentIn(result: Awaited<ReturnType<ReturnType<typeof getAgent>>>) {
   return 'structuredContent' in result
     ? ((result.structuredContent as { agent: AgentManifest | null }).agent ?? null)
     : null;

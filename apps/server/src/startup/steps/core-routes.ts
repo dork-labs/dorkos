@@ -9,7 +9,11 @@
  */
 import { setInstructionsReader } from '../../services/runtimes/context-preview/instructions-capability.js';
 import { configManager } from '../../services/core/config-manager.js';
-import { approvedByField } from '../../services/connectors/access/access-change-ledger.js';
+import {
+  accessChangeReads,
+  approvedByField,
+} from '../../services/connectors/access/access-change-ledger.js';
+import { writesBackStore } from '../../services/connectors/access/writes-back-store.js';
 import path from 'node:path';
 import { setStepUpExtensionRiskInputs } from '../../services/extensions/step-up/step-up-extension-risk.js';
 import { useStepUpRiskLedgerFile } from '../../services/extensions/step-up/step-up-risk-ledger.js';
@@ -18,14 +22,15 @@ import type { ConnectorRoutesDeps } from '../../routes/connectors.js';
 import { credentialStore } from '../../services/core/credential-provider.js';
 import { ConnectorSessionAccessService } from '../../services/connectors/resources/session-access-service.js';
 import { miniAppAccessFor } from '../../services/extensions/connections/extension-connections-ctx.js';
-import { setRelayEnabled } from '../../services/relay/relay-state.js';
-import { eventFanOut } from '../../services/core/event-fan-out.js';
+import { mountRelayRoutes } from './relay-routes.js';
 import type { SessionOriginResolvers } from '../../services/session/index.js';
 import { getSessionStartedByStore } from '../../services/session/origin/session-started-by-store.js';
 import { getSessionTouchStore } from '../../services/session/origin/session-touch-store.js';
 import * as heartbeats from '../../services/heartbeats/index.js';
+import { handOverTurn, turnPort } from '../../services/runs/index.js';
 import { sessionListBroadcaster } from '../../services/session/catalog/session-list-broadcaster.js';
 import { wireSessionVisibility } from '../../services/audit/index.js';
+import { recordAudit } from '../../services/audit/audit-trail.js';
 import { applyTrackerItemsLive } from '../../services/session/fleet/flow-run-link.js';
 import { startProjectRegistry } from '../../services/projects/project-feeds.js';
 import { projectRegistry } from '../../services/projects/project-registry.js';
@@ -33,6 +38,7 @@ import { roomSessionPlace } from '../../services/rooms/repo/room-turn-place.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { levelReachFor } from './level-reach.js';
 import { createAgentLevelReader } from '../../services/core/permissions/agent-level.js';
+import { setAgentPermissionViews } from '../../services/core/permissions/agent-permission-views.js';
 import { resolveAgentRuntimeType } from '../../services/runtimes/shared/resolve-agent-runtime-type.js';
 import { logger } from '../../lib/logger.js';
 import { subscribeRuntimeTurns } from '../../services/session/runtime-turns/runtime-turn.js';
@@ -74,11 +80,9 @@ import type { ClaimDataDirectoryResult } from './data-directory.js';
 import type { ServerRefs } from '../server-refs.js';
 import { appScreenRunsIn } from '../../routes/app-screen-runs.js';
 import { personSessionRequired } from '../../services/core/auth/gate-policy.js';
-import {
-  watchSessionRelaySwitch,
-  wireSessionRelay,
-} from '../../services/core/session-relay/index.js';
 import { wireConnectorSpending } from '../../services/connectors/spending/spending-port.js';
+import { connectorStoreUnavailable } from '../../routes/connector-owner-boundary.js';
+import { wireSessionListSpaceView, wireSessionRelayStep } from '../space-views.js';
 
 /** What {@link mountCoreRoutes} reads from the startup steps before it. */
 export interface MountCoreRoutesInput {
@@ -92,13 +96,11 @@ export interface MountCoreRoutesInput {
   connectorRegistry: WireCoreStoresResult['connectorRegistry'];
   connectorManagementReviews: WireConnectorServicesResult['connectorManagementReviews'];
   connectorReconciliation: WireConnectorServicesResult['connectorReconciliation'];
-  connectorGrantExclusions: WireConnectorServicesResult['connectorGrantExclusions'];
   connectorOperatorQueries: WireConnectorServicesResult['connectorOperatorQueries'];
   catalogLogos: WireConnectorServicesResult['catalogLogos'];
   connectorAuthenticationFlows: WireConnectorServicesResult['connectorAuthenticationFlows'];
   connectorLifecycle: WireConnectorServicesResult['connectorLifecycle'];
   connectorAppActions: WireConnectorServicesResult['connectorAppActions'];
-  connectorSignIns: WireConnectorServicesResult['connectorSignIns'];
   db: OpenConfigAndDatabaseResult['db'];
   sessionConnectorAttachmentStore: WireCoreStoresResult['sessionConnectorAttachmentStore'];
   connectorHolds: WireDocDeliveryResult['connectorHolds'];
@@ -141,13 +143,11 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     connectorRegistry,
     connectorManagementReviews,
     connectorReconciliation,
-    connectorGrantExclusions,
     connectorOperatorQueries,
     catalogLogos,
     connectorAuthenticationFlows,
     connectorLifecycle,
     connectorAppActions,
-    connectorSignIns,
     db,
     sessionConnectorAttachmentStore,
     connectorHolds,
@@ -181,6 +181,21 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
   };
   // The monthly spend limit on paid app actions (DOR-4204 PR 2): one meter for the routes, the gate and the broker.
   const connectorSpending = wireConnectorSpending(db, activityService);
+  // The owner's access doors on the mount (DOR-4978) and the writes-back switch's hand route,
+  // bound here so neither holds db.
+  const switchStore = writesBackStore(db);
+  const miniAppAccess = () => miniAppAccessFor(() => refs.extensionManager?.listRecords() ?? []);
+  const connectionAccessDeps = {
+    ledger: accessChangeReads(db),
+    writesBack: switchStore,
+    miniAppAccess,
+    sessionAccess: new ConnectorSessionAccessService({
+      db,
+      query: connectorOperatorQueries,
+      overrides: sessionConnectorAttachmentStore,
+    }),
+    audit: recordAudit,
+  };
   const connectorRoutes: ConnectorRoutesDeps = {
     providers: { bootstrapper: connectorBootstrapper, credentialStore },
     events: {
@@ -195,7 +210,6 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
       registry: connectorRegistry,
       reviews: connectorManagementReviews,
       reconciliation: connectorReconciliation,
-      exclusions: connectorGrantExclusions,
       ...connectorOwnerBoundary,
       ...(refs.connectorAgentRequests && { agentRequests: refs.connectorAgentRequests }),
       agentApprovals: (requestId: string) => approvedByField(db, requestId),
@@ -206,90 +220,27 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
       authentication: connectorAuthenticationFlows,
       lifecycle: connectorLifecycle,
       actions: connectorAppActions,
-      signIns: connectorSignIns,
-      sessionAccess: new ConnectorSessionAccessService({
-        db,
-        query: connectorOperatorQueries,
-        overrides: sessionConnectorAttachmentStore,
-      }),
       ...connectorOwnerBoundary,
     },
     holds: { holds: connectorHolds },
     spending: { spending: connectorSpending, activity: activityService },
-    accessChanges: { ...connectorOwnerBoundary, narrowing: connectorAccessNarrowing, db },
+    accessChanges: { ...connectorOwnerBoundary, narrowing: connectorAccessNarrowing },
     // A person's per-app switch; never reachable by an agent (DOR-4794).
-    writesBack: { ...connectorOwnerBoundary, db, activity: activityService },
+    writesBack: { ...connectorOwnerBoundary, store: switchStore, activity: activityService },
     // Read at request time: the extension manager starts after these routes.
-    miniAppAccess: {
-      access: () => miniAppAccessFor(() => refs.extensionManager?.listRecords() ?? []),
-      ...connectorOwnerBoundary,
-    },
+    miniAppAccess: { access: miniAppAccess, ...connectorOwnerBoundary },
   };
   deps.connectors = connectorRoutes;
+  // The account-decision bar and the connector store's 503 for the capabilities
+  // that declare them, on their REST paths and on `/invoke` (DOR-4978).
+  deps.capabilityPorts = {
+    accountDecision: connectorOwnerBoundary,
+    prechecks: { 'connector-store': () => connectorStoreUnavailable(connectorRegistry) },
+  };
   mountedRouters.push('connectors');
 
   // Relay routes, only when Relay is enabled and started.
-  if (relayEnabled && refs.relayCore) {
-    deps.relay = {
-      relayCore: refs.relayCore,
-      ...(refs.adapterManager && { adapterManager: refs.adapterManager }),
-      ...(refs.traceStore && { traceStore: refs.traceStore }),
-      activity: activityService,
-      // Follows a renamed session to its successor, so a room conversation's retired id is
-      // refused too.
-      isRoomSession: (sessionId) =>
-        roomStore.sessionLedger.bindingForSession(sessionId) !== undefined,
-      // Read at request time, as an agent registers after these routes mount.
-      agentSubjectOf: (agentPath) => refs.meshCore?.getSubjectByPath(agentPath)?.subject,
-      chatMesh: () => refs.meshCore,
-      agentSessions: () => refs.adapterManager?.getAgentSessionStore(),
-    };
-    // The claim feed (connection-scoping spec §Part 3) — mounted only when
-    // the store was actually wired (relay enabled + binding subsystem up).
-    const unclaimedChatsStore = refs.adapterManager?.getUnclaimedChats();
-    const bindingStoreForClaims = refs.adapterManager?.getBindingStore();
-    if (unclaimedChatsStore && bindingStoreForClaims) {
-      // The claim card's "Answer in a channel" primary action (DOR-882) needs
-      // the same lifecycle coordinator DOR-878's "Bridge to a channel" route
-      // uses — optional, so a claim still lands (privately) on an install
-      // where bridging isn't wired.
-      const lifecycleForClaims = refs.adapterManager?.getBridgeLifecycle();
-      // The group-add claim flow's "Leave" action (DOR-883) — bound to this
-      // one narrowed reference rather than closing over `adapterManager`
-      // itself, so the route keeps asking for exactly the one capability it
-      // needs (and so TS can see the closure below is over a value already
-      // known non-null, not the outer optional).
-      const leaveChatForClaims = refs.adapterManager;
-      deps.unclaimedChats = {
-        store: unclaimedChatsStore,
-        bindingStore: bindingStoreForClaims,
-        ...(refs.meshCore && { meshCore: refs.meshCore }),
-        ...(lifecycleForClaims && { lifecycle: lifecycleForClaims }),
-        ...(leaveChatForClaims && {
-          leaveChat: (adapterId: string, chatId: string) =>
-            leaveChatForClaims.leaveChat(adapterId, chatId),
-        }),
-      };
-    }
-    setRelayEnabled(true);
-
-    // Wire relay events to unified SSE stream
-    refs.relayCore.subscribe('relay.human.console.>', (envelope) => {
-      eventFanOut.broadcast('relay_message', envelope);
-    });
-
-    refs.relayCore.onSignal('relay.human.console.>', (_subject, signal) => {
-      const eventType = signal.type === 'backpressure' ? 'relay_backpressure' : 'relay_signal';
-      eventFanOut.broadcast(eventType, signal);
-    });
-
-    eventFanOut.broadcast('relay_connected', {
-      pattern: 'relay.human.console.>',
-      connectedAt: new Date().toISOString(),
-    });
-
-    mountedRouters.push('relay');
-  }
+  if (relayEnabled && refs.relayCore) mountRelayRoutes(refs, built);
 
   // Session-origin overlays (session-origin-legibility, team-room-home §D2.3):
   // two narrow batched lookups, mirroring the meshCore/relayCore pattern. Each
@@ -325,7 +276,6 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
   // Agents wake on a beat or an event (spec `heartbeats`); sets the beat-chat
   // label resolver, so it runs before the broadcaster takes its resolvers.
   heartbeats.startHeartbeats({
-    routes: deps,
     origins,
     db,
     meshCore: () => refs.meshCore,
@@ -334,12 +284,16 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     notifyDm,
     relay: () => refs.relayChannelDeps,
     todoPromises: todoPromises.service,
+    // A beat starts its turn through the turn port, and waits there for a free slot (T8).
+    turnPort,
   });
   sessionListBroadcaster.setOriginResolvers({ ...origins });
   // Who may read each session's transcript (spec `audit-trail` §3.4): an
   // agent sees agent work, never a person's own chat.
   const { resolveTaskOrigins, resolveStartedBy } = origins;
   wireSessionVisibility({ db, accounts: auditAccounts, resolveTaskOrigins, resolveStartedBy });
+  // And the session-list stream reads that rule from the space side (§5.12).
+  wireSessionListSpaceView();
   // Live session upserts carry the flow items a chat works on, exactly as
   // `GET /api/sessions` does, so the first upsert after a list read no longer
   // wipes them from the client's cache (spec `flow-multiproject` §6.8, D10).
@@ -376,17 +330,8 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     sessionRuntime: (sessionId) => runtimeRegistry.resolveForSession(sessionId),
   });
 
-  // The session relay answers the owner's own DorkOS on the web with the same
-  // origin lookups and room port the session routes use, so a room turn, a
-  // task run or a beat reads the same there as here (spec
-  // `everything-is-a-space` B2). Read per request, never copied.
-  wireSessionRelay({
-    meshCore: () => refs.meshCore,
-    origins,
-    roomSessionPlace: () => refs.roomSessionPlacePort,
-  });
-  // Switching Chat from the web off closes a live relay at once.
-  watchSessionRelaySwitch();
+  // The session relay, with the session routes' origin lookups (B2).
+  wireSessionRelayStep({ meshCore: () => refs.meshCore, origins });
 
   // Wire global session-list discovery → unified SSE stream (ADR-0265/0266).
   // ALWAYS ON: fans every registered runtime's transition-only session-list
@@ -435,6 +380,8 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     meshCore: refs.meshCore,
     roomSessionBindings: roomStore.sessionLedger,
     roomSessionPlace: refs.roomSessionPlacePort,
+    // A message from the chat box starts its turn through the turn port (T6c).
+    turns: { handOver: (input) => handOverTurn(input), port: turnPort },
     // An app's "opened by" mark on a canvas names only an app whose screens
     // run (DOR-3293), answered by the extension manager's own records.
     appScreenRuns: (id) =>
@@ -681,19 +628,21 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     arrivalRecord.clear(agentId);
     void permissionObserver.forget(agentId);
   });
-  deps.permissions = {
+  deps.permissions = { permissions: permissionService };
+  mountedRouters.push('permissions');
+  // One agent's permissions, the profile's Level row (the launch rule itself) and the
+  // permission history, on the mount.
+  setAgentPermissionViews({
     permissions: permissionService,
     activity: activityService,
-    // The profile's Level row: the launch rule itself, read for one agent.
-    readAgentLevel: createAgentLevelReader({
+    readLevel: createAgentLevelReader({
       agentPath: (agentId) =>
         refs.meshCore?.listWithPaths().find((agent) => agent.id === agentId)?.projectPath,
       runtimeType: resolveAgentRuntimeType,
       capabilities: (type) =>
         runtimeRegistry.has(type) ? runtimeRegistry.get(type).getCapabilities() : undefined,
     }),
-  };
-  mountedRouters.push('permissions');
+  });
 
   // What every agent is told, and what one agent will be told, for a person
   // (spec `context-viewer` phase 3). Read only.
@@ -737,6 +686,7 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
   return {
     connectorOwnerBoundary,
     connectorRoutes,
+    connectionAccessDeps,
     shapeScheduleService,
     permissionService,
     seedPersonSet,

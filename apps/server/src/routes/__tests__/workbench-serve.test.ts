@@ -31,9 +31,14 @@ vi.mock('../../services/core/config-manager.js', () => ({
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
 import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { workbenchPortCheckDomain } from '../../services/core/runtime-doors/port-check-capability.js';
+import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
 import { initBoundary } from '../../lib/boundary.js';
 import { WORKBENCH } from '../../config/constants.js';
 import {
+  probeLoopbackPort,
   previewListeners,
   PreviewPortExhaustedError,
   workbenchTokenSigner,
@@ -51,6 +56,14 @@ let outside: string;
 const admission = new MainRequestAdmission();
 // Routed as the running server routes: the moved groups answer from Hono.
 const testServer = listeningServer(composedListener(admission));
+// The port check is `workbench.check_port` on the capability mount (DOR-4978).
+const portCheckServer = listeningServer(
+  honoGroupListener(
+    capabilityGroup(workbenchPortCheckDomain, {
+      portCheckDeps: { probe: probeLoopbackPort, personalComputer: isPersonalComputer },
+    })
+  )
+);
 
 beforeAll(async () => {
   // realpath so the served root matches the canonical boundary (macOS symlinks
@@ -115,7 +128,7 @@ describe('POST /api/workbench/sign', () => {
   });
 });
 
-describe('POST /api/workbench/probe', () => {
+describe('POST /api/workbench/port-checks', () => {
   let upstream: http.Server;
   let upstreamPort: number;
 
@@ -130,7 +143,9 @@ describe('POST /api/workbench/probe', () => {
   });
 
   it('reports a port with a server on it as listening', async () => {
-    const res = await request(testServer).post('/api/workbench/probe').send({ port: upstreamPort });
+    const res = await request(portCheckServer)
+      .post('/api/workbench/port-checks')
+      .send({ port: upstreamPort });
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ listening: true });
   });
@@ -143,7 +158,9 @@ describe('POST /api/workbench/probe', () => {
     const deadPort = (probe.address() as AddressInfo).port;
     await new Promise<void>((resolve) => probe.close(() => resolve()));
 
-    const res = await request(testServer).post('/api/workbench/probe').send({ port: deadPort });
+    const res = await request(portCheckServer)
+      .post('/api/workbench/port-checks')
+      .send({ port: deadPort });
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ listening: false });
   });
@@ -165,7 +182,7 @@ describe('POST /api/workbench/probe', () => {
     }
     try {
       const port = (v6.address() as AddressInfo).port;
-      const res = await request(testServer).post('/api/workbench/probe').send({ port });
+      const res = await request(portCheckServer).post('/api/workbench/port-checks').send({ port });
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ listening: true });
     } finally {
@@ -175,12 +192,15 @@ describe('POST /api/workbench/probe', () => {
 
   it('rejects a port outside the valid range (400)', async () => {
     expect(
-      (await request(testServer).post('/api/workbench/probe').send({ port: 70000 })).status
+      (await request(portCheckServer).post('/api/workbench/port-checks').send({ port: 70000 }))
+        .status
     ).toBe(400);
-    expect((await request(testServer).post('/api/workbench/probe').send({ port: 0 })).status).toBe(
-      400
-    );
-    expect((await request(testServer).post('/api/workbench/probe').send({})).status).toBe(400);
+    expect(
+      (await request(portCheckServer).post('/api/workbench/port-checks').send({ port: 0 })).status
+    ).toBe(400);
+    expect(
+      (await request(portCheckServer).post('/api/workbench/port-checks').send({})).status
+    ).toBe(400);
   });
 });
 

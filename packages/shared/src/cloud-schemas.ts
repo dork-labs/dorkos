@@ -22,7 +22,7 @@
 export type CloudLinkState = 'idle' | 'pending' | 'linked' | 'expired' | 'denied' | 'unlinked';
 
 /**
- * `GET /api/cloud/link/status` — the live link-flow state machine, polled while a
+ * `GET /api/cloud/account-link` — the live link-flow state machine, polled while a
  * device flow transitions from `pending` to a terminal state. `accountLabel` and
  * `lastHeartbeatAt` are present only once a heartbeat has landed.
  */
@@ -62,7 +62,7 @@ export interface CloudLinkSummary {
 }
 
 /**
- * `POST /api/cloud/link/start` — the codes the human enters to approve the link.
+ * `POST /api/cloud/link-flows` — the codes the human enters to approve the link.
  * `verificationUri` is the page to open; `userCode` is the short code to type.
  */
 export interface StartLinkResult {
@@ -210,7 +210,7 @@ export interface CloudAccountExport {
   emailRequested: boolean;
 }
 
-/** `POST /api/cloud/account/export` — the export just asked for, or a refusal. */
+/** `POST /api/cloud/account/exports` — the export just asked for, or a refusal. */
 export type CloudAccountExportResponse =
   | { ok: true; export: CloudAccountExport }
   | { ok: false; problem: Problem }
@@ -464,7 +464,7 @@ export type CloudCommunityClaimLinkResponse =
 export type CloudCommunityKeepResponse =
   { ok: true; community: HostedCommunity; heldCommunityIds: string[] } | CloudCommunityRefusal;
 
-/** `POST /api/cloud/communities/:communityId/restore` — the reopened community. */
+/** `POST /api/cloud/communities/:communityId/restorations` — the reopened community. */
 export type CloudCommunityRestoreResponse =
   { ok: true; community: HostedCommunity } | CloudCommunityRefusal;
 

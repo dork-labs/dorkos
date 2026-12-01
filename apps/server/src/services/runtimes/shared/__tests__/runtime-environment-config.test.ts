@@ -18,7 +18,19 @@ vi.mock('../../../core/config-manager.js', () => ({
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { runtimeEnvironment } from '../runtime-environment-config.js';
+import { childEnvironment } from '../runtime-environment-config.js';
+import type { EnvironmentPurpose, EnvironmentRuntime } from '../runtime-environment.js';
+
+/** One runtime child's environment, by purpose. */
+function runtimeEnv(
+  runtime: EnvironmentRuntime,
+  purpose: EnvironmentPurpose,
+  overrides?: Record<string, string>
+): Record<string, string> {
+  return purpose === 'login'
+    ? childEnvironment('runtime-login', runtime, overrides)
+    : childEnvironment(runtime, purpose, overrides);
+}
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -30,7 +42,7 @@ describe('what a turn tells the /flow plugin (DOR-2405)', () => {
   it.each(['claude-code', 'codex', 'opencode', 'doe'] as const)(
     'names the runtime and DorkOS as its host: %s',
     (runtime) => {
-      expect(runtimeEnvironment(runtime, 'turn')).toMatchObject({
+      expect(runtimeEnv(runtime, 'turn')).toMatchObject({
         FLOW_RUNTIME: runtime,
         FLOW_HARNESS: 'dorkos',
       });
@@ -49,13 +61,13 @@ describe('what a turn tells the /flow plugin (DOR-2405)', () => {
       vi.stubEnv('FLOW_HARNESS', 'cmux');
       inherit[configKey] = ['FLOW_RUNTIME', 'FLOW_HARNESS'];
       expect(
-        runtimeEnvironment(runtime, 'turn', { FLOW_RUNTIME: 'person', FLOW_HARNESS: 'spoof' })
+        runtimeEnv(runtime, 'turn', { FLOW_RUNTIME: 'person', FLOW_HARNESS: 'spoof' })
       ).toMatchObject({ FLOW_RUNTIME: runtime, FLOW_HARNESS: 'dorkos' });
     }
   );
 
   it('keeps the caller’s own overrides', () => {
-    expect(runtimeEnvironment('claude-code', 'turn', { CLAUDE_CONFIG_DIR: '/synthetic' })).toEqual(
+    expect(runtimeEnv('claude-code', 'turn', { CLAUDE_CONFIG_DIR: '/synthetic' })).toEqual(
       expect.objectContaining({ CLAUDE_CONFIG_DIR: '/synthetic', FLOW_HARNESS: 'dorkos' })
     );
   });
@@ -70,7 +82,7 @@ describe('what a turn tells the /flow plugin (DOR-2405)', () => {
       'provision',
       'process-inspection',
     ] as const)(`stays out of the ${runtime} helper process: %s`, (purpose) => {
-      const env = runtimeEnvironment(runtime, purpose);
+      const env = runtimeEnv(runtime, purpose);
       expect(env).not.toHaveProperty('FLOW_RUNTIME');
       expect(env).not.toHaveProperty('FLOW_HARNESS');
     });
@@ -95,26 +107,26 @@ describe('runtimes.environment.pathPrepend', () => {
 
   it.each(runtimes)('puts the directories first, in order, in a %s turn', (runtime) => {
     pathConfig.pathPrepend = [shims, tools];
-    expect(runtimeEnvironment(runtime, 'turn').PATH).toBe(`${shims}:${tools}:/usr/bin:/bin`);
+    expect(runtimeEnv(runtime, 'turn').PATH).toBe(`${shims}:${tools}:/usr/bin:/bin`);
   });
 
   it.each(runtimes)('leaves a %s turn PATH alone when the setting is unset', (runtime) => {
-    expect(runtimeEnvironment(runtime, 'turn').PATH).toBe('/usr/bin:/bin');
+    expect(runtimeEnv(runtime, 'turn').PATH).toBe('/usr/bin:/bin');
     pathConfig.pathPrepend = [];
-    expect(runtimeEnvironment(runtime, 'turn').PATH).toBe('/usr/bin:/bin');
+    expect(runtimeEnv(runtime, 'turn').PATH).toBe('/usr/bin:/bin');
   });
 
   it.each(runtimes)('leaves out a directory that is missing or a file (%s)', (runtime) => {
     const file = path.join(root, 'file');
     writeFileSync(file, '');
     pathConfig.pathPrepend = [path.join(root, 'gone'), file, shims];
-    expect(runtimeEnvironment(runtime, 'turn').PATH).toBe(`${shims}:/usr/bin:/bin`);
+    expect(runtimeEnv(runtime, 'turn').PATH).toBe(`${shims}:/usr/bin:/bin`);
   });
 
   it('keeps one copy of a directory that is already on PATH', () => {
     vi.stubEnv('PATH', `/usr/bin:${shims}:/bin`);
     pathConfig.pathPrepend = [shims, shims];
-    expect(runtimeEnvironment('codex', 'turn').PATH).toBe(`${shims}:/usr/bin:/bin`);
+    expect(runtimeEnv('codex', 'turn').PATH).toBe(`${shims}:/usr/bin:/bin`);
   });
 
   for (const runtime of runtimes) {
@@ -128,7 +140,7 @@ describe('runtimes.environment.pathPrepend', () => {
       'process-inspection',
     ] as const)(`stays out of the ${runtime} helper process: %s`, (purpose) => {
       pathConfig.pathPrepend = [shims];
-      expect(runtimeEnvironment(runtime, purpose).PATH).toBe('/usr/bin:/bin');
+      expect(runtimeEnv(runtime, purpose).PATH).toBe('/usr/bin:/bin');
     });
   }
 });

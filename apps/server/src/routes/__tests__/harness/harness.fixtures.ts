@@ -30,11 +30,17 @@ import type {
   ApprovalRequestInput,
   ApprovalTicket,
 } from '../../../services/core/approvals/approval-service.js';
-import { _internal as approvalInternal } from '../../../services/harness/hook-approval.js';
 import { hookApprovalEntry, type HookDecisions } from '../../../services/harness/hook-consent.js';
 import { scanHookRequests } from '../../../services/harness/project-with-consent.js';
 import { createHarnessRoutes } from '../../harness.js';
 import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
+import { capabilityGroup } from '../../../http/__tests__/capability-group.js';
+import { harnessStatusDomain } from '../../../services/core/runtime-doors/harness-status-capability.js';
+import {
+  harnessStatusReader,
+  type HarnessStatusReadOptions,
+} from '../../../services/harness/status-read.js';
+import { _internal as askInternal } from '../../../services/harness/ask-withheld-hooks.js';
 
 /** Nobody has decided anything: the shape every case runs under unless it says. */
 export const NO_DECISIONS: HookDecisions = { approved: [], refused: [] };
@@ -59,7 +65,8 @@ export const harnessState = {
   /** The stored permission preset the shipped decisions reader sees. */
   storedPreset: 'trusted',
   /** Stands in for `sessionGate`'s resolved user, when a case signs one in. */
-  signedInUser: undefined as { userId: string; credential: 'cookie' | 'api-key' } | undefined,
+  signedInUser: undefined as
+    { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string } | undefined,
 };
 
 /**
@@ -157,34 +164,34 @@ export function useHarnessRoutes(options: { realConfig?: boolean } = {}): Harnes
     paths.emptyClaudeRoot = join(paths.outside, 'claude-root-that-is-not-there');
     pinEmptyClaudeRoot();
     const { dorkHome } = paths;
-    // ONE mount per server: the first group matching a path serves it, so a
-    // second `/api/harness` group beside this one would be dead code.
-    app = honoGroupListener({
-      path: '/api/harness',
-      routes: createHarnessRoutes({
+    // ONE hand mount per server: the first group matching a path serves it, so a
+    // second `/api/harness` group beside this one would be dead code. The status
+    // read is `harness.status` on the capability mount (DOR-4978), beside it.
+    const mount = (options: HarnessStatusReadOptions, approvals?: typeof gateway) =>
+      honoGroupListener([
+        capabilityGroup(harnessStatusDomain, {
+          harnessStatusDeps: { read: harnessStatusReader(options) },
+        }),
+        {
+          path: '/api/harness',
+          routes: createHarnessRoutes({ ...options, ...(approvals ? { approvals } : {}) }),
+        },
+      ]);
+    app = mount(
+      {
         dorkHome,
         readHookDecisions: () => harnessState.hookDecisions,
-        approvals: gateway,
         dorkosHarness: () => 'claude-code',
-      }),
-    });
-    shippedReaderApp = honoGroupListener({
-      path: '/api/harness',
-      routes: createHarnessRoutes({
-        dorkHome,
-        approvals: gateway,
-        dorkosHarness: () => 'claude-code',
-      }),
-    });
-    failingApp = honoGroupListener({
-      path: '/api/harness',
-      routes: createHarnessRoutes({
-        dorkHome,
-        readHookDecisions: () => {
-          throw READ_FAILURE;
-        },
-        dorkosHarness: () => 'claude-code',
-      }),
+      },
+      gateway
+    );
+    shippedReaderApp = mount({ dorkHome, dorkosHarness: () => 'claude-code' }, gateway);
+    failingApp = mount({
+      dorkHome,
+      readHookDecisions: () => {
+        throw READ_FAILURE;
+      },
+      dorkosHarness: () => 'claude-code',
     });
   });
 
@@ -203,7 +210,7 @@ export function useHarnessRoutes(options: { realConfig?: boolean } = {}): Harnes
     harnessState.storedPreset = 'trusted';
     harnessState.signedInUser = undefined;
     gateway.requested = [];
-    approvalInternal.forgetDecisions();
+    askInternal.forgetDecisions();
   });
 
   return servers;
@@ -254,7 +261,7 @@ export function readStatus(projectPath: string): Promise<TestResponse> {
 /** The sync, as the page makes it. */
 export function syncProject(projectPath: string): Promise<TestResponse> {
   return request(servers.testServer)
-    .post('/api/harness/sync')
+    .post('/api/harness/syncs')
     .send({ projectPath })
     .then((res) => res);
 }

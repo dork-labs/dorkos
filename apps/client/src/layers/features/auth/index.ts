@@ -15,21 +15,13 @@ export { OwnerSetupHost } from './ui/OwnerSetupHost';
 export { PersonStepUpHost } from './ui/PersonStepUpHost';
 export { ActionStepUpHost } from './ui/ActionStepUpHost';
 export { SecurityPanel } from './ui/SecurityPanel';
-export { ApiKeysSection } from './ui/ApiKeysSection';
+export { ProgramsSection } from './ui/ProgramsSection';
 export { SignedInDevicesSection } from './ui/SignedInDevicesSection';
 
 // ── Model: auth client seam ──────────────────────────────────────────────────
 export { AuthClientProvider, useAuthClient } from './model/auth-client-context';
 export { createAuthRestClient, authClient } from './model/auth-client';
-export type {
-  AuthClient,
-  AuthUser,
-  AuthSession,
-  AuthError,
-  AuthResult,
-  ApiKeyRecord,
-  CreatedApiKey,
-} from './model/auth-client';
+export type { AuthClient, AuthUser, AuthSession, AuthError, AuthResult } from './model/auth-client';
 
 // ── Model: hooks ─────────────────────────────────────────────────────────────
 export {
@@ -43,7 +35,6 @@ export {
   authSessionKey,
   type AuthActionResult,
 } from './model/use-auth-session';
-export { useApiKeys, useCreateApiKey, useRevokeApiKey, apiKeysKey } from './model/use-api-keys';
 export {
   useSignedInDevices,
   signedInDevicesKey,

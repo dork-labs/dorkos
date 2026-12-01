@@ -5,11 +5,10 @@
  * @module shared/lib/transport/system-methods
  */
 import { createAccountSigninMethods } from './account-signin-methods';
+import { createComputerReadMethods } from './computer-read-methods';
 import type { DoeCreditsCatalog, DoeInferenceStatus } from '@dorkos/shared/runtime-connect';
 import type { DoeInferenceConfig } from '@dorkos/shared/config-schema';
 import type {
-  BrowseDirectoryResponse,
-  CommandRegistry,
   FileListResponse,
   FileTreeResponse,
   FileContentResponse,
@@ -20,8 +19,6 @@ import type {
   ServerConfig,
   ModelOption,
   SubagentInfo,
-  GitStatusResponse,
-  GitStatusError,
   UploadResult,
   UploadProgress,
   WorkbenchProbeRequest,
@@ -44,7 +41,6 @@ import type {
   StoreCredentialResult,
   OpenRouterKeyResult,
   OpenRouterOAuthStart,
-  OpenRouterOAuthStatus,
   OllamaStatus,
   OllamaModelCatalog,
   OllamaPullProgress,
@@ -53,12 +49,11 @@ import type {
 } from '@dorkos/shared/runtime-connect';
 import type { ListActivityQuery, ListActivityResponse } from '@dorkos/shared/activity-schemas';
 import type { TemplateEntry } from '@dorkos/shared/template-catalog';
-import type { RuntimeCapabilities, SystemRequirements } from '@dorkos/shared/agent-runtime';
+import type { RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
 import { MAX_CAPABILITY_LIMIT, type CapabilityCatalog } from '@dorkos/shared/capabilities';
-import type { MemoryProviderStatus } from '@dorkos/shared/memory-provider';
-import type { KeepAwakeStatus } from '@dorkos/shared/schemas';
 import type { TransportScanOptions, TransportScanEvent } from '@dorkos/shared/mesh-schemas';
-import { fetchJSON, fetchNoContent, buildQueryString } from './http-client';
+import { createTransportApiClient } from './api-client';
+import { fetchJSON, buildQueryString } from './http-client';
 import { parseSSEStream } from './sse-parser';
 import { uploadFilesOverHttp } from './upload-methods';
 import { writeFileOverHttp } from './file-write-method';
@@ -113,29 +108,27 @@ async function postSseAction<TProgress, TResult>(
  * @param baseUrl - Server base URL
  */
 export function createSystemMethods(baseUrl: string) {
+  // The reads and file writes below that name an operationId go through the
+  // generated client (DOR-5473). The document also lists each capability's 202
+  // approval answer, which a person's own call never gets; the casts keep
+  // today's types. A flag goes out only when it is on, as it always has.
+  const api = createTransportApiClient(baseUrl);
   return {
     ...createAccountSigninMethods(baseUrl),
+    ...createComputerReadMethods(baseUrl),
     // ── Filesystem ────────────────────────────────────────────────────────
 
-    browseDirectory(dirPath?: string, showHidden?: boolean): Promise<BrowseDirectoryResponse> {
-      const qs = buildQueryString({ path: dirPath, showHidden: showHidden || undefined });
-      return fetchJSON<BrowseDirectoryResponse>(baseUrl, `/directory${qs}`);
+    async createDirectory(parentPath: string, folderName: string): Promise<{ path: string }> {
+      const answer = await api.call('directory.create', { body: { parentPath, folderName } });
+      return answer as { path: string };
     },
 
-    createDirectory(parentPath: string, folderName: string): Promise<{ path: string }> {
-      return fetchJSON<{ path: string }>(baseUrl, '/directory', {
-        method: 'POST',
-        body: JSON.stringify({ parentPath, folderName }),
-      });
+    async getDefaultCwd(): Promise<{ path: string }> {
+      return (await api.call('directory.default', {})) as { path: string };
     },
 
-    getDefaultCwd(): Promise<{ path: string }> {
-      return fetchJSON<{ path: string }>(baseUrl, '/directory/default');
-    },
-
-    listFiles(cwd: string): Promise<FileListResponse> {
-      const params = new URLSearchParams({ cwd });
-      return fetchJSON<FileListResponse>(baseUrl, `/files?${params}`);
+    async listFiles(cwd: string): Promise<FileListResponse> {
+      return (await api.call('files.list', { query: { cwd } })) as FileListResponse;
     },
 
     mediaUrl(cwd: string, filePath: string): string | null {
@@ -151,28 +144,19 @@ export function createSystemMethods(baseUrl: string) {
     async createServeUrl(cwd: string, filePath?: string): Promise<string | null> {
       const body: WorkbenchSignRequest =
         filePath !== undefined ? { kind: 'serve', cwd, path: filePath } : { kind: 'serve', cwd };
-      const res = await fetchJSON<WorkbenchSignResponse>(baseUrl, '/workbench/sign', {
-        method: 'POST',
-        body: JSON.stringify(body),
-      });
+      const res = (await api.call('workbench.sign', { body })) as WorkbenchSignResponse;
       return res.url;
     },
 
     async createProxyUrl(port: number): Promise<WorkbenchSignResponse> {
       const body: WorkbenchSignRequest = { kind: 'proxy', port };
-      return fetchJSON<WorkbenchSignResponse>(baseUrl, '/workbench/sign', {
-        method: 'POST',
-        body: JSON.stringify(body),
-      });
+      return (await api.call('workbench.sign', { body })) as WorkbenchSignResponse;
     },
 
     /** Ask whether a loopback port has a dev server on it, before framing it. */
     async probeLoopbackPort(port: number): Promise<WorkbenchProbeResponse | null> {
       const body: WorkbenchProbeRequest = { port };
-      return fetchJSON<WorkbenchProbeResponse>(baseUrl, '/workbench/probe', {
-        method: 'POST',
-        body: JSON.stringify(body),
-      });
+      return (await api.call('workbench.check_port', { body })) as WorkbenchProbeResponse;
     },
 
     // ── Workbench file service ────────────────────────────────────────────
@@ -182,39 +166,36 @@ export function createSystemMethods(baseUrl: string) {
       cwd: string,
       options?: { path?: string; depth?: number; showHidden?: boolean }
     ): Promise<FileTreeResponse> {
-      const qs = buildQueryString({
+      const query = {
         cwd,
         path: options?.path,
         depth: options?.depth,
         // Only 'true' is ever sent; the server defaults absent → false.
-        showHidden: options?.showHidden || undefined,
-      });
-      return fetchJSON<FileTreeResponse>(baseUrl, `/files/tree${qs}`);
+        showHidden: options?.showHidden ? ('true' as const) : undefined,
+      };
+      return api.call('files.list_tree', { query }) as Promise<FileTreeResponse>;
     },
 
     /** Read a text file's content plus its SHA-256 fingerprint. */
-    readFileContent(cwd: string, filePath: string): Promise<FileContentResponse> {
-      const qs = buildQueryString({ cwd, path: filePath });
-      return fetchJSON<FileContentResponse>(baseUrl, `/files/content${qs}`);
+    async readFileContent(cwd: string, filePath: string): Promise<FileContentResponse> {
+      const query = { cwd, path: filePath };
+      return (await api.call('files.read_text', { query })) as FileContentResponse;
     },
 
     /** Resolve a file's diff baseline + current content for the review surface (DOR-212). */
-    readDiffBaseline(
+    async readDiffBaseline(
       cwd: string,
       filePath: string,
       sessionId: string,
       mode?: 'session' | 'head'
     ): Promise<DiffBaselineResponse> {
-      const qs = buildQueryString({ cwd, path: filePath, sessionId, mode });
-      return fetchJSON<DiffBaselineResponse>(baseUrl, `/diff/baseline${qs}`);
+      const query = { cwd, path: filePath, sessionId, mode };
+      return (await api.call('diff.baseline', { query })) as DiffBaselineResponse;
     },
 
     /** Advance a file's diff baseline to current disk (finish-review; DOR-212). */
     async advanceDiffBaseline(cwd: string, filePath: string, sessionId: string): Promise<void> {
-      await fetchJSON<{ ok: true }>(baseUrl, '/diff/baseline/advance', {
-        method: 'POST',
-        body: JSON.stringify({ cwd, path: filePath, sessionId }),
-      });
+      await api.call('diff.advance_baseline', { body: { cwd, path: filePath, sessionId } });
     },
 
     /** Baseline image bytes URL for the image-diff "before" layer (DOR-212 Chunk B). */
@@ -225,45 +206,34 @@ export function createSystemMethods(baseUrl: string) {
 
     /** Restore a file's baseline bytes to disk, whole-file (image-diff reject; DOR-212 Chunk B). */
     async revertDiffBaseline(cwd: string, filePath: string, sessionId: string): Promise<void> {
-      await fetchJSON<{ ok: true }>(baseUrl, '/diff/revert', {
-        method: 'POST',
-        body: JSON.stringify({ cwd, path: filePath, sessionId }),
-      });
+      await api.call('diff.revert', { body: { cwd, path: filePath, sessionId } });
     },
 
     /** Create a file or directory; rejects (409) if the target already exists. */
-    createEntry(
+    async createEntry(
       cwd: string,
       filePath: string,
       type: 'file' | 'dir',
       content?: string
     ): Promise<CreateEntryResponse> {
-      return fetchJSON<CreateEntryResponse>(baseUrl, '/files', {
-        method: 'POST',
-        body: JSON.stringify({ cwd, path: filePath, type, content }),
-      });
+      const body = { cwd, path: filePath, type, content };
+      return (await api.call('files.create', { body })) as CreateEntryResponse;
     },
 
     /** Delete a file or directory; a non-empty directory needs `recursive`. */
-    deleteEntry(
+    async deleteEntry(
       cwd: string,
       filePath: string,
       options?: { recursive?: boolean }
     ): Promise<FileMutationResponse> {
-      const qs = buildQueryString({
-        cwd,
-        path: filePath,
-        recursive: options?.recursive || undefined,
-      });
-      return fetchJSON<FileMutationResponse>(baseUrl, `/files${qs}`, { method: 'DELETE' });
+      const recursive = options?.recursive ? ('true' as const) : undefined;
+      const query = { cwd, path: filePath, recursive };
+      return (await api.call('files.delete', { query })) as FileMutationResponse;
     },
 
     /** Move or rename an entry; rejects (409) if the target exists. */
-    renameEntry(cwd: string, from: string, to: string): Promise<FileMutationResponse> {
-      return fetchJSON<FileMutationResponse>(baseUrl, '/files/rename', {
-        method: 'POST',
-        body: JSON.stringify({ cwd, from, to }),
-      });
+    async renameEntry(cwd: string, from: string, to: string): Promise<FileMutationResponse> {
+      return (await api.call('files.rename', { body: { cwd, from, to } })) as FileMutationResponse;
     },
 
     /** Copy an entry (recursively for directories); rejects (409) if the target exists. */
@@ -277,45 +247,19 @@ export function createSystemMethods(baseUrl: string) {
     /** The server runs on a real desktop, so it can drive a file manager. */
     supportsReveal: true as const,
 
-    /**
-     * Show an entry in the server machine's file manager. The route answers
-     * `204 No Content`, so this goes through `fetchNoContent` — `fetchJSON`
-     * would try to parse an empty body and turn every success into an error.
-     */
+    /** Show an entry in the server machine's file manager. The route answers `204 No Content`. */
     async revealEntry(cwd: string, filePath: string): Promise<void> {
-      await fetchNoContent(baseUrl, '/files/reveal', {
-        method: 'POST',
-        body: JSON.stringify({ cwd, path: filePath }),
-      });
+      await api.call('files.reveal', { body: { cwd, path: filePath } });
     },
 
-    writeFile: (...args: Parameters<Transport['writeFile']>) => writeFileOverHttp(baseUrl, ...args),
-
-    getGitStatus(cwd?: string): Promise<GitStatusResponse | GitStatusError> {
-      const qs = buildQueryString({ dir: cwd });
-      return fetchJSON<GitStatusResponse | GitStatusError>(baseUrl, `/git/status${qs}`);
-    },
+    writeFile: (...args: Parameters<Transport['writeFile']>) => writeFileOverHttp(api, ...args),
 
     // ── Commands ──────────────────────────────────────────────────────────
 
-    getCommands(
-      refresh = false,
-      cwd?: string,
-      opts?: { sessionId?: string; runtime?: string }
-    ): Promise<CommandRegistry> {
-      const qs = buildQueryString({
-        refresh: refresh || undefined,
-        cwd,
-        sessionId: opts?.sessionId,
-        runtime: opts?.runtime,
-      });
-      return fetchJSON<CommandRegistry>(baseUrl, `/commands${qs}`);
-    },
-
     // ── Config & Health ───────────────────────────────────────────────────
 
-    health(): Promise<HealthResponse> {
-      return fetchJSON<HealthResponse>(baseUrl, '/health');
+    async health(): Promise<HealthResponse> {
+      return (await api.call('health.get', {})) as HealthResponse;
     },
 
     getConfig(): Promise<ServerConfig> {
@@ -323,22 +267,17 @@ export function createSystemMethods(baseUrl: string) {
     },
 
     async updateConfig(patch: Record<string, unknown>): Promise<void> {
-      await fetchJSON<void>(baseUrl, '/config', {
-        method: 'PATCH',
-        body: JSON.stringify(patch),
-      });
+      await api.call('config.update', { body: patch });
     },
 
-    rotateMcpLocalToken(): Promise<{ localToken: string }> {
-      return fetchJSON<{ localToken: string }>(baseUrl, '/config/mcp/rotate-token', {
-        method: 'POST',
-      });
+    async rotateMcpLocalToken(): Promise<{ localToken: string }> {
+      const answer = await api.call('config.createMcpRotateToken', {});
+      return answer as { localToken: string };
     },
 
-    revealMcpLocalToken(): Promise<{ localToken: string }> {
-      return fetchJSON<{ localToken: string }>(baseUrl, '/config/mcp/reveal-token', {
-        method: 'POST',
-      });
+    async revealMcpLocalToken(): Promise<{ localToken: string }> {
+      const answer = await api.call('config.createMcpRevealToken', {});
+      return answer as { localToken: string };
     },
 
     async reportError(report: ClientErrorReport): Promise<void> {
@@ -357,33 +296,38 @@ export function createSystemMethods(baseUrl: string) {
       }
     },
 
-    getModels(opts?: {
+    async getModels(opts?: {
       sessionId?: string;
       runtime?: string;
       account?: string;
       cwd?: string;
     }): Promise<ModelOption[]> {
-      const qs = buildQueryString({
+      const query = {
         sessionId: opts?.sessionId,
         runtime: opts?.runtime,
         account: opts?.account,
         cwd: opts?.cwd,
-      });
-      return fetchJSON<{ models: ModelOption[] }>(baseUrl, `/models${qs}`).then((r) => r.models);
+      };
+      const answer = (await api.call('models.get', { query })) as { models: ModelOption[] };
+      return answer.models;
     },
 
-    getSubagents(opts?: { sessionId?: string }): Promise<SubagentInfo[]> {
-      const qs = buildQueryString({ sessionId: opts?.sessionId });
-      return fetchJSON<{ subagents: SubagentInfo[] }>(baseUrl, `/subagents${qs}`).then(
-        (r) => r.subagents
-      );
+    async getSubagents(opts?: { sessionId?: string }): Promise<SubagentInfo[]> {
+      const query = { sessionId: opts?.sessionId };
+      const answer = (await api.call('subagents.list', { query })) as {
+        subagents: SubagentInfo[];
+      };
+      return answer.subagents;
     },
 
-    getCapabilities(): Promise<{
+    async getCapabilities(): Promise<{
       capabilities: Record<string, RuntimeCapabilities>;
       defaultRuntime: string;
     }> {
-      return fetchJSON(baseUrl, '/capabilities');
+      return (await api.call('capabilities.get', {})) as {
+        capabilities: Record<string, RuntimeCapabilities>;
+        defaultRuntime: string;
+      };
     },
 
     async getCapabilityCatalog(opts?: { area?: string }): Promise<CapabilityCatalog> {
@@ -404,17 +348,17 @@ export function createSystemMethods(baseUrl: string) {
       // count beside them — so a dropped tail renders a wrong number with
       // nothing failing. If it ever throws, follow `nextCursor` rather than
       // raising the ceiling again.
-      const params = new URLSearchParams({
-        detail: 'full',
-        limit: String(MAX_CAPABILITY_LIMIT),
-      });
-      if (opts?.area) params.set('area', opts.area);
-      const page = await fetchJSON<{
+      const query = {
+        detail: 'full' as const,
+        limit: MAX_CAPABILITY_LIMIT,
+        ...(opts?.area ? { area: opts.area } : {}),
+      };
+      const page = (await api.call('capabilities.list', { query })) as {
         catalogVersion: string;
         generatedAt: string;
         total: number;
         capabilities: CapabilityCatalog['capabilities'];
-      }>(baseUrl, `/capabilities/catalog?${params.toString()}`);
+      };
       if (page.total > page.capabilities.length) {
         throw new Error(
           `Capability catalog truncated: ${page.capabilities.length} of ${page.total} returned`
@@ -428,18 +372,6 @@ export function createSystemMethods(baseUrl: string) {
         generatedAt: page.generatedAt,
         capabilities: page.capabilities,
       };
-    },
-
-    checkRequirements(): Promise<SystemRequirements> {
-      return fetchJSON<SystemRequirements>(baseUrl, '/system/requirements');
-    },
-
-    getKeepAwake(): Promise<KeepAwakeStatus> {
-      return fetchJSON<KeepAwakeStatus>(baseUrl, '/keep-awake');
-    },
-
-    getMemoryProviderStatus(): Promise<MemoryProviderStatus> {
-      return fetchJSON<MemoryProviderStatus>(baseUrl, '/system/memory');
     },
 
     provisionRuntime(
@@ -456,8 +388,8 @@ export function createSystemMethods(baseUrl: string) {
 
     // ── Runtime Connect (terminal-free auth) ──────────────────────────────
 
-    getDoeInference(): Promise<DoeInferenceStatus> {
-      return fetchJSON(baseUrl, '/runtimes/doe/inference');
+    async getDoeInference(): Promise<DoeInferenceStatus> {
+      return (await api.call('runtimes.doe_model_setup', {})) as DoeInferenceStatus;
     },
     setDoeInference(inference: DoeInferenceConfig): Promise<{ ok: true }> {
       const init = { method: 'PUT', body: JSON.stringify(inference) };
@@ -467,10 +399,10 @@ export function createSystemMethods(baseUrl: string) {
       inference: DoeInferenceConfig,
       secret: string
     ): Promise<{ ok: true; hasKey: boolean }> {
-      return fetchJSON(baseUrl, '/runtimes/doe/credential', {
-        method: 'POST',
-        body: JSON.stringify({ inference, secret }),
-      });
+      return api.call('runtimes.createCredential', {
+        path: { type: 'doe' },
+        body: { inference, secret },
+      }) as Promise<{ ok: true; hasKey: boolean }>;
     },
     getDoeCreditsModels(protocol: DoeInferenceConfig['protocol']): Promise<DoeCreditsCatalog> {
       return fetchJSON(
@@ -479,11 +411,10 @@ export function createSystemMethods(baseUrl: string) {
       );
     },
     storeRuntimeCredential(type: string, secret: string): Promise<StoreCredentialResult> {
-      return fetchJSON<StoreCredentialResult>(
-        baseUrl,
-        `/runtimes/${encodeURIComponent(type)}/credential`,
-        { method: 'POST', body: JSON.stringify({ secret }) }
-      );
+      return api.call('runtimes.createCredential', {
+        path: { type },
+        body: { secret },
+      }) as Promise<StoreCredentialResult>;
     },
 
     storeProviderCredential(
@@ -491,14 +422,13 @@ export function createSystemMethods(baseUrl: string) {
       secret: string,
       baseURL?: string | null
     ): Promise<StoreCredentialResult> {
-      return fetchJSON<StoreCredentialResult>(baseUrl, '/runtimes/opencode/provider/credential', {
-        method: 'POST',
-        body: JSON.stringify({ providerId, secret, baseURL: baseURL ?? null }),
-      });
+      return api.call('runtimes.createOpencodeProviderCredential', {
+        body: { providerId, secret, baseURL: baseURL ?? null },
+      }) as Promise<StoreCredentialResult>;
     },
 
-    getOpenCodeDirectSetup(): Promise<OpenCodeDirectSetup> {
-      return fetchJSON<OpenCodeDirectSetup>(baseUrl, '/runtimes/opencode/provider');
+    async getOpenCodeDirectSetup(): Promise<OpenCodeDirectSetup> {
+      return (await api.call('runtimes.opencode_key_setup', {})) as OpenCodeDirectSetup;
     },
 
     checkProviderCredential(
@@ -523,11 +453,10 @@ export function createSystemMethods(baseUrl: string) {
       );
     },
 
-    getRuntimeKeyStatus(type: string): Promise<RuntimeKeyStatus> {
-      return fetchJSON<RuntimeKeyStatus>(
-        baseUrl,
-        `/runtimes/${encodeURIComponent(type)}/credential`
-      );
+    async getRuntimeKeyStatus(type: string): Promise<RuntimeKeyStatus> {
+      // The API document's runtime-name list is out of date: the route answers for any runtime.
+      const path = { type: type as 'claude-code' | 'codex' };
+      return (await api.call('runtimes.key_status', { path })) as RuntimeKeyStatus;
     },
 
     checkRuntimeCredential(type: string, secret: string | null): Promise<CredentialCheckResult> {
@@ -539,24 +468,13 @@ export function createSystemMethods(baseUrl: string) {
     },
 
     storeOpenRouterKey(key: string): Promise<OpenRouterKeyResult> {
-      return fetchJSON<OpenRouterKeyResult>(baseUrl, '/runtimes/opencode/openrouter/key', {
-        method: 'POST',
-        body: JSON.stringify({ key }),
-      });
+      return api.call('runtimes.createOpencodeOpenrouterKey', {
+        body: { key },
+      }) as Promise<OpenRouterKeyResult>;
     },
 
-    startOpenRouterOAuth(): Promise<OpenRouterOAuthStart> {
-      return fetchJSON<OpenRouterOAuthStart>(baseUrl, '/runtimes/opencode/openrouter/oauth/start', {
-        method: 'POST',
-      });
-    },
-
-    getOpenRouterOAuthStatus(state: string): Promise<OpenRouterOAuthStatus> {
-      const qs = buildQueryString({ state });
-      return fetchJSON<OpenRouterOAuthStatus>(
-        baseUrl,
-        `/runtimes/opencode/openrouter/oauth/status${qs}`
-      );
+    async startOpenRouterOAuth(): Promise<OpenRouterOAuthStart> {
+      return (await api.call('runtimes.start_openrouter_sign_in', {})) as OpenRouterOAuthStart;
     },
 
     detectOllama(): Promise<OllamaStatus> {
@@ -592,12 +510,12 @@ export function createSystemMethods(baseUrl: string) {
 
     // ── Tunnel ────────────────────────────────────────────────────────────
 
-    startTunnel(): Promise<{ url: string }> {
-      return fetchJSON<{ url: string }>(baseUrl, '/tunnel/start', { method: 'POST' });
+    async startTunnel(): Promise<{ url: string }> {
+      return (await api.call('tunnel.open_tunnel', {})) as { url: string };
     },
 
     async stopTunnel(): Promise<void> {
-      await fetchJSON<{ ok: boolean }>(baseUrl, '/tunnel/stop', { method: 'POST' });
+      await fetchJSON<{ ok: boolean }>(baseUrl, '/tunnel', { method: 'DELETE' });
     },
 
     // ── Admin ─────────────────────────────────────────────────────────────
@@ -634,7 +552,7 @@ export function createSystemMethods(baseUrl: string) {
       onEvent: (event: TransportScanEvent) => void,
       signal?: AbortSignal
     ): Promise<void> {
-      const response = await fetch(`${baseUrl}/discovery/scan`, {
+      const response = await fetch(`${baseUrl}/discovery/scans`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -655,24 +573,25 @@ export function createSystemMethods(baseUrl: string) {
     // ── Activity Feed ─────────────────────────────────────────────────────
 
     /** List activity events with optional filters and cursor-based pagination. */
-    listActivityEvents(query?: Partial<ListActivityQuery>): Promise<ListActivityResponse> {
-      const qs = buildQueryString({
+    async listActivityEvents(query?: Partial<ListActivityQuery>): Promise<ListActivityResponse> {
+      const filters = {
         limit: query?.limit,
         before: query?.before,
         categories: query?.categories,
         actorType: query?.actorType,
         actorId: query?.actorId,
         since: query?.since,
-      });
-      return fetchJSON<ListActivityResponse>(baseUrl, `/activity${qs}`);
+      };
+      return (await api.call('operator.activity_list', {
+        query: filters,
+      })) as ListActivityResponse;
     },
 
     // ── Templates & MCP Config ────────────────────────────────────────────
 
-    getTemplates(): Promise<TemplateEntry[]> {
-      return fetchJSON<{ templates: TemplateEntry[] }>(baseUrl, '/templates').then(
-        (r) => r.templates
-      );
+    async getTemplates(): Promise<TemplateEntry[]> {
+      const answer = (await api.call('templates.list', {})) as { templates: TemplateEntry[] };
+      return answer.templates;
     },
 
     getMcpConfig(projectPath: string, opts?: { runtime?: string }): Promise<McpConfigResponse> {
@@ -694,10 +613,7 @@ export function createSystemMethods(baseUrl: string) {
     // ── Default Agent ─────────────────────────────────────────────────────
 
     async setDefaultAgent(agentName: string): Promise<void> {
-      await fetchJSON<{ success: boolean }>(baseUrl, '/config/agents/defaultAgent', {
-        method: 'PUT',
-        body: JSON.stringify({ value: agentName }),
-      });
+      await api.call('config.set_default_agent', { body: { value: agentName } });
     },
   };
 }

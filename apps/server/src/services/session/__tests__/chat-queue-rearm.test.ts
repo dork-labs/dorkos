@@ -22,12 +22,13 @@ import { rearmChatQueues } from '../message-dispatcher/queue-upkeep.js';
 import { RECOVERED_START_TRIES } from '../message-dispatcher/launch.js';
 import { ChatMessageService } from '../chat-messages/chat-message-service.js';
 import { ChatMessageStore } from '../chat-messages/chat-message-store.js';
-import { chatClientId } from '../chat-messages/chat-client-id.js';
+import { chatClientId } from '@dorkos/shared/chat-client-id';
 import { passedOnLevelOf } from '../../core/turn-power/turn-levels.js';
 import { MessageQueueStore, setMessageQueueStore } from '../message-queue-store.js';
 import { SESSIONS } from '../../../config/constants.js';
 import { disposeProjector, getOrCreateProjector } from '../session-state-projector.js';
 import { logger } from '../../../lib/logger.js';
+import { turnsOver } from '../chat-messages/__tests__/chat-turns.fixture.js';
 
 let session: string;
 let runtime: FakeAgentRuntime;
@@ -67,7 +68,7 @@ beforeEach(() => {
     chatTitle: async () => 'Demo chat',
     sessionCwd: async () => undefined,
     isBusy: async () => busy,
-    dispatch: async (opts) =>
+    turns: turnsOver(async (opts) =>
       dispatchMessage({
         origin: { kind: 'interactive' },
         sessionId: opts.sessionId,
@@ -76,7 +77,8 @@ beforeEach(() => {
         messageId: opts.messageId,
         projector: getOrCreateProjector(opts.sessionId),
         runtime,
-      }),
+      })
+    ),
     interruptTurn: async () => false,
     steerInto: async () => false,
     canonicalId: async (id) => id,

@@ -36,7 +36,7 @@ import type {
   SessionContextUsage,
   SessionLifecycle,
 } from '@dorkos/shared/session-stream';
-import { deriveSessionActivity } from './activity/derive-activity.js';
+import { deriveSessionActivity } from '@dorkos/shared/session-activity';
 
 import type { HistoryMessage, PendingInteractionDTO, TaskItem } from '@dorkos/shared/types';
 import type { QueuedMessage, SessionLimit } from '@dorkos/shared/schemas';
@@ -60,7 +60,7 @@ import { devtoolsCaptureStore } from './devtools-capture-store.js';
 import { uiTurnFacts } from './browser-seat/ui-turn-facts.js';
 import type { SessionEventStore } from './session-event-store.js';
 import { getMessageQueueStore, toQueuedMessage } from './message-queue-store.js';
-import { getChatMessageStore } from './chat-messages/chat-message-store.js';
+import { chatRowsPort } from './chat-rows/chat-rows-port.js';
 import { aliasTurnLevel } from '../core/turn-power/turn-levels.js';
 import { getStagedContextStore } from './staged-context-store.js';
 import { getSessionLimitStore, withSessionLimitStore } from './fleet/session-limit-store.js';
@@ -1377,7 +1377,7 @@ export class SessionStateProjector {
    */
   resolveInteraction(
     interactionId: string,
-    resolution?: 'approved' | 'denied' | 'answered',
+    resolution?: 'approved' | 'denied' | 'answered' | 'cancelled',
     opts?: { reasonGiven?: boolean; answeredBy?: string }
   ): void {
     if (!this.interactions.has(interactionId)) return;
@@ -1519,9 +1519,13 @@ export class SessionStateProjector {
     for (const settle of [...this.turnSettledWaiters]) settle();
   }
 
-  /** Lifecycle to settle into when a turn ends: blocked if interactions remain. */
+  /**
+   * Lifecycle to settle into when a turn ends: blocked if an ask is still
+   * pending. Bounded by expiry like every other reader, so a stranded entry
+   * cannot latch every later turn at `blocked` (DOR-3202).
+   */
   private deriveIdleLifecycle(): SessionLifecycle {
-    return this.interactions.size > 0 ? 'blocked' : 'idle';
+    return this.hasPendingInteractions() ? 'blocked' : 'idle';
   }
 
   /**
@@ -2624,7 +2628,7 @@ export function rekeyProjector(oldId: string, newId: string): void {
     // And what chats sent this one, or sent from it: the Sent cards, the
     // senders on its received messages, and its read cursors (spec
     // `spin-off-chats`).
-    getChatMessageStore()?.rekeySession(fromId, newId);
+    chatRowsPort()?.rekeySession(fromId, newId);
     // The level the turn under the old id ran at, so a chat message this chat
     // sends under its new id carries that level and not the runtime's default.
     aliasTurnLevel(fromId, newId);

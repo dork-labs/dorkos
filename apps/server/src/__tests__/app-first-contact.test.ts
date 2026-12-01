@@ -79,8 +79,11 @@ function markers(): string[] {
 }
 
 /** A fresh server's routing: real API mounts, real client serving, nothing else. */
+// A production app mounts the message route only with the turn port (T6c); none is sent here.
+const NO_TURNS = { turns: { handOver: () => undefined, port: () => undefined } };
+
 function bootApp(): RequestListener {
-  return composedListener(new MainRequestAdmission());
+  return composedListener(new MainRequestAdmission(), { sessions: NO_TURNS });
 }
 
 /**

@@ -580,16 +580,35 @@ export const ROOMS = {
   SNAPSHOT_HISTORY_LIMIT: 100,
 
   /**
-   * Lock identity every room-triggered turn takes. One id, not one per turn: the
-   * session write-lock is per session and a room binds one session per agent, so
-   * two turns for the same agent in the same room are the same writer and the
-   * second must queue rather than be refused as a foreign client.
+   * The lock identity room-triggered turns took before T10b-2, when a room's turn
+   * moved to its run's own (`turn-port:<runId>`). No turn launches under it now;
+   * it is kept for the queue rows earlier builds wrote under it.
    *
-   * It lives HERE rather than in `room-turn-runner.ts` because a second module
-   * has to recognise it: the message dispatcher sweeps legacy queue rows written
-   * under it (`adoptQueuedMessages`), and the dispatcher is the neutral ingress —
-   * it must not import a room. A shared constant is the seam; see the sweep for
-   * why it can only be matched by this id.
+   * It lives HERE rather than in a room module because the message dispatcher
+   * sweeps those legacy rows (`adoptQueuedMessages`), and the dispatcher is the
+   * neutral ingress — it must not import a room. A shared constant is the seam;
+   * see the sweep for why it can only be matched by this id.
    */
   CLIENT_ID: 'dorkos-room',
+} as const;
+
+/** What recovery after a restart may do (spec `turns-survive-restarts` §7). */
+export const RUNS = {
+  /**
+   * How many times one turn may be picked back up after restarts, in total
+   * per chain (§7.1). No time window resets it: an agent whose own work
+   * restarts the server would reset a time-based count every time.
+   */
+  RESTART_CONTINUE_MAX: 3,
+  /**
+   * How old a sign of life may be and still start anything after a restart:
+   * one day. Past it a dead run is decided with its line only, and a lost
+   * background-work record wakes nobody. Recovery and the background-work
+   * wake both read this one bound, so the two never drift.
+   */
+  RESTART_AGE_BOUND_MS: 24 * 60 * 60 * 1000,
+  /** How long a continuation or a lost-work wake may wait to be made (§6.2). */
+  RESTART_FOLLOW_UP_MS: 60 * 60 * 1000,
+  /** How long a room turn's owed line is still written (`post_room_outcome`, §6.2). */
+  ROOM_OUTCOME_TTL_MS: 24 * 60 * 60 * 1000,
 } as const;

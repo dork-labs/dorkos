@@ -135,6 +135,7 @@ export type {
   UpdateTaskRequest,
   TriggerTaskRequest,
   ListTaskRunsQuery,
+  TaskRunPage,
   RelayReceiptEvent,
   MessageDeliveredEvent,
   RelayMessageEvent,
@@ -188,7 +189,7 @@ export type {
   ElicitationPart,
   MemoryRecallPart,
   CompactBoundaryPart,
-  SubmitElicitationRequest,
+  SessionAnswerRequest,
   UiCommand,
   UiCanvasContent,
   UiState,
@@ -242,7 +243,6 @@ export type {
   UpdateAccessRuleRequest,
   ResolveAgentsRequest,
   ResolveAgentsResponse,
-  CreateAgentRequest,
   HeartbeatRequest,
 } from './mesh-schemas.js';
 

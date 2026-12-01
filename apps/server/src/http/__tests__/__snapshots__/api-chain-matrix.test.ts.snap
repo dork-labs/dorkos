@@ -10759,7 +10759,11 @@ exports[`the chain matrix > login off, loopback host, loopback origin > agent to
     },
     "method": "DELETE",
     "surface": "http",
-    "user": null,
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -10871,7 +10875,11 @@ exports[`the chain matrix > login off, loopback host, loopback origin > agent to
     },
     "method": "GET",
     "surface": "http",
-    "user": null,
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -10905,7 +10913,11 @@ exports[`the chain matrix > login off, loopback host, loopback origin > agent to
     },
     "method": "GET",
     "surface": "http",
-    "user": null,
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -10939,7 +10951,11 @@ exports[`the chain matrix > login off, loopback host, loopback origin > agent to
     },
     "method": "GET",
     "surface": "http",
-    "user": null,
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -10973,7 +10989,11 @@ exports[`the chain matrix > login off, loopback host, loopback origin > agent to
     },
     "method": "GET",
     "surface": "http",
-    "user": null,
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -11052,7 +11072,11 @@ exports[`the chain matrix > login off, loopback host, loopback origin > agent to
     },
     "method": "POST",
     "surface": "http",
-    "user": null,
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -11127,7 +11151,11 @@ exports[`the chain matrix > login off, loopback host, loopback origin > agent to
     },
     "method": "POST",
     "surface": "http",
-    "user": null,
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -11215,39 +11243,10 @@ exports[`the chain matrix > login off, loopback host, loopback origin > agent to
 
 exports[`the chain matrix > login off, loopback host, loopback origin > bad api key, DELETE the probe 1`] = `
 {
-  "audit": [
-    {
-      "action": "http.delete",
-      "actor": {
-        "id": "owner",
-        "name": "owner",
-        "type": "person",
-      },
-      "operation": "remove",
-      "outcome": "ok",
-      "source": {
-        "surface": "app",
-      },
-      "summary": "DELETE /api/chain-probe (200)",
-      "target": {
-        "id": "/api/chain-probe",
-        "name": "DELETE /api/chain-probe",
-        "type": "route",
-      },
-    },
-  ],
+  "audit": [],
   "body": {
-    "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
-    },
-    "agent": null,
-    "body": null,
-    "credential": null,
-    "method": "DELETE",
-    "surface": "app",
-    "user": null,
+    "code": "AUTH_REQUIRED",
+    "error": "Unauthorized",
   },
   "complete": true,
   "headers": {
@@ -11260,14 +11259,17 @@ exports[`the chain matrix > login off, loopback host, loopback origin > bad api 
     "vary": "origin",
     "x-content-type-options": "nosniff",
   },
-  "status": 200,
+  "status": 401,
 }
 `;
 
 exports[`the chain matrix > login off, loopback host, loopback origin > bad api key, GET a route that writes the Node response itself 1`] = `
 {
   "audit": [],
-  "body": "written to the Node response",
+  "body": {
+    "code": "AUTH_REQUIRED",
+    "error": "Unauthorized",
+  },
   "complete": true,
   "headers": {
     "access-control-allow-credentials": "true",
@@ -11275,11 +11277,11 @@ exports[`the chain matrix > login off, loopback host, loopback origin > bad api 
     "access-control-allow-methods": null,
     "access-control-allow-origin": "http://localhost:4242",
     "cache-control": null,
-    "content-type": "text/plain",
+    "content-type": "application/json",
     "vary": "origin",
     "x-content-type-options": "nosniff",
   },
-  "status": 200,
+  "status": 401,
 }
 `;
 
@@ -11318,11 +11320,8 @@ exports[`the chain matrix > login off, loopback host, loopback origin > bad api 
 {
   "audit": [],
   "body": {
-    "code": "not_found",
-    "detail": "This server has no API route at that path.",
-    "status": 404,
-    "title": "That doesn’t exist here.",
-    "type": "urn:dorkos:problem:not_found",
+    "code": "AUTH_REQUIRED",
+    "error": "Unauthorized",
   },
   "complete": true,
   "headers": {
@@ -11331,11 +11330,11 @@ exports[`the chain matrix > login off, loopback host, loopback origin > bad api 
     "access-control-allow-methods": null,
     "access-control-allow-origin": "http://localhost:4242",
     "cache-control": null,
-    "content-type": "application/problem+json",
+    "content-type": "application/json",
     "vary": "origin",
     "x-content-type-options": "nosniff",
   },
-  "status": 404,
+  "status": 401,
 }
 `;
 
@@ -11343,17 +11342,8 @@ exports[`the chain matrix > login off, loopback host, loopback origin > bad api 
 {
   "audit": [],
   "body": {
-    "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
-    },
-    "agent": null,
-    "body": null,
-    "credential": null,
-    "method": "GET",
-    "surface": "app",
-    "user": null,
+    "code": "AUTH_REQUIRED",
+    "error": "Unauthorized",
   },
   "complete": true,
   "headers": {
@@ -11366,7 +11356,7 @@ exports[`the chain matrix > login off, loopback host, loopback origin > bad api 
     "vary": "origin",
     "x-content-type-options": "nosniff",
   },
-  "status": 200,
+  "status": 401,
 }
 `;
 
@@ -11374,17 +11364,8 @@ exports[`the chain matrix > login off, loopback host, loopback origin > bad api 
 {
   "audit": [],
   "body": {
-    "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
-    },
-    "agent": null,
-    "body": null,
-    "credential": null,
-    "method": "GET",
-    "surface": "app",
-    "user": null,
+    "code": "AUTH_REQUIRED",
+    "error": "Unauthorized",
   },
   "complete": true,
   "headers": {
@@ -11397,7 +11378,7 @@ exports[`the chain matrix > login off, loopback host, loopback origin > bad api 
     "vary": "origin",
     "x-content-type-options": "nosniff",
   },
-  "status": 200,
+  "status": 401,
 }
 `;
 
@@ -11405,17 +11386,8 @@ exports[`the chain matrix > login off, loopback host, loopback origin > bad api 
 {
   "audit": [],
   "body": {
-    "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
-    },
-    "agent": null,
-    "body": null,
-    "credential": null,
-    "method": "GET",
-    "surface": "app",
-    "user": null,
+    "code": "AUTH_REQUIRED",
+    "error": "Unauthorized",
   },
   "complete": true,
   "headers": {
@@ -11428,7 +11400,7 @@ exports[`the chain matrix > login off, loopback host, loopback origin > bad api 
     "vary": "origin",
     "x-content-type-options": "nosniff",
   },
-  "status": 200,
+  "status": 401,
 }
 `;
 
@@ -11436,17 +11408,8 @@ exports[`the chain matrix > login off, loopback host, loopback origin > bad api 
 {
   "audit": [],
   "body": {
-    "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
-    },
-    "agent": null,
-    "body": null,
-    "credential": null,
-    "method": "GET",
-    "surface": "app",
-    "user": null,
+    "code": "AUTH_REQUIRED",
+    "error": "Unauthorized",
   },
   "complete": true,
   "headers": {
@@ -11459,7 +11422,7 @@ exports[`the chain matrix > login off, loopback host, loopback origin > bad api 
     "vary": "origin",
     "x-content-type-options": "nosniff",
   },
-  "status": 200,
+  "status": 401,
 }
 `;
 
@@ -11478,47 +11441,16 @@ exports[`the chain matrix > login off, loopback host, loopback origin > bad api 
     "vary": "origin",
     "x-content-type-options": "nosniff",
   },
-  "status": 200,
+  "status": 401,
 }
 `;
 
 exports[`the chain matrix > login off, loopback host, loopback origin > bad api key, POST JSON to the probe 1`] = `
 {
-  "audit": [
-    {
-      "action": "http.post",
-      "actor": {
-        "id": "owner",
-        "name": "owner",
-        "type": "person",
-      },
-      "operation": "execute",
-      "outcome": "ok",
-      "source": {
-        "surface": "app",
-      },
-      "summary": "POST /api/chain-probe (200)",
-      "target": {
-        "id": "/api/chain-probe",
-        "name": "POST /api/chain-probe",
-        "type": "route",
-      },
-    },
-  ],
+  "audit": [],
   "body": {
-    "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
-    },
-    "agent": null,
-    "body": {
-      "hello": "world",
-    },
-    "credential": null,
-    "method": "POST",
-    "surface": "app",
-    "user": null,
+    "code": "AUTH_REQUIRED",
+    "error": "Unauthorized",
   },
   "complete": true,
   "headers": {
@@ -11531,58 +11463,16 @@ exports[`the chain matrix > login off, loopback host, loopback origin > bad api 
     "vary": "origin",
     "x-content-type-options": "nosniff",
   },
-  "status": 200,
+  "status": 401,
 }
 `;
 
 exports[`the chain matrix > login off, loopback host, loopback origin > bad api key, POST to a route that records itself 1`] = `
 {
-  "audit": [
-    {
-      "action": "probe.recorded",
-      "actor": {
-        "id": "owner",
-        "name": "owner",
-        "type": "person",
-      },
-      "operation": "execute",
-      "source": {
-        "surface": "app",
-      },
-      "summary": "probe",
-    },
-    {
-      "action": "http.post",
-      "actor": {
-        "id": "owner",
-        "name": "owner",
-        "type": "person",
-      },
-      "operation": "execute",
-      "outcome": "ok",
-      "source": {
-        "surface": "app",
-      },
-      "summary": "POST /api/chain-probe/records (200)",
-      "target": {
-        "id": "/api/chain-probe/records",
-        "name": "POST /api/chain-probe/records",
-        "type": "route",
-      },
-    },
-  ],
+  "audit": [],
   "body": {
-    "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
-    },
-    "agent": null,
-    "body": {},
-    "credential": null,
-    "method": "POST",
-    "surface": "app",
-    "user": null,
+    "code": "AUTH_REQUIRED",
+    "error": "Unauthorized",
   },
   "complete": true,
   "headers": {
@@ -11595,40 +11485,16 @@ exports[`the chain matrix > login off, loopback host, loopback origin > bad api 
     "vary": "origin",
     "x-content-type-options": "nosniff",
   },
-  "status": 200,
+  "status": 401,
 }
 `;
 
 exports[`the chain matrix > login off, loopback host, loopback origin > bad api key, POST to an unknown /api path 1`] = `
 {
-  "audit": [
-    {
-      "action": "http.post",
-      "actor": {
-        "id": "owner",
-        "name": "owner",
-        "type": "person",
-      },
-      "error": "HTTP 404",
-      "operation": "execute",
-      "outcome": "failed",
-      "source": {
-        "surface": "app",
-      },
-      "summary": "POST /api/no-such-route (404)",
-      "target": {
-        "id": "/api/no-such-route",
-        "name": "POST /api/no-such-route",
-        "type": "route",
-      },
-    },
-  ],
+  "audit": [],
   "body": {
-    "code": "not_found",
-    "detail": "This server has no API route at that path.",
-    "status": 404,
-    "title": "That doesn’t exist here.",
-    "type": "urn:dorkos:problem:not_found",
+    "code": "AUTH_REQUIRED",
+    "error": "Unauthorized",
   },
   "complete": true,
   "headers": {
@@ -11637,11 +11503,11 @@ exports[`the chain matrix > login off, loopback host, loopback origin > bad api 
     "access-control-allow-methods": null,
     "access-control-allow-origin": "http://localhost:4242",
     "cache-control": null,
-    "content-type": "application/problem+json",
+    "content-type": "application/json",
     "vary": "origin",
     "x-content-type-options": "nosniff",
   },
-  "status": 404,
+  "status": 401,
 }
 `;
 
@@ -12616,14 +12482,18 @@ exports[`the chain matrix > login off, loopback host, loopback origin > good api
     {
       "action": "http.delete",
       "actor": {
-        "id": "owner",
-        "name": "owner",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
+      },
+      "credential": {
+        "idHash": "<key-hash>",
+        "kind": "api-key",
       },
       "operation": "remove",
       "outcome": "ok",
       "source": {
-        "surface": "app",
+        "surface": "http",
       },
       "summary": "DELETE /api/chain-probe (200)",
       "target": {
@@ -12635,16 +12505,23 @@ exports[`the chain matrix > login off, loopback host, loopback origin > good api
   ],
   "body": {
     "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
-    "credential": null,
+    "credential": {
+      "idHash": "<key-hash>",
+      "kind": "api-key",
+    },
     "method": "DELETE",
-    "surface": "app",
-    "user": null,
+    "surface": "http",
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -12741,16 +12618,23 @@ exports[`the chain matrix > login off, loopback host, loopback origin > good api
   "audit": [],
   "body": {
     "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
-    "credential": null,
+    "credential": {
+      "idHash": "<key-hash>",
+      "kind": "api-key",
+    },
     "method": "GET",
-    "surface": "app",
-    "user": null,
+    "surface": "http",
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -12772,16 +12656,23 @@ exports[`the chain matrix > login off, loopback host, loopback origin > good api
   "audit": [],
   "body": {
     "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
-    "credential": null,
+    "credential": {
+      "idHash": "<key-hash>",
+      "kind": "api-key",
+    },
     "method": "GET",
-    "surface": "app",
-    "user": null,
+    "surface": "http",
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -12803,16 +12694,23 @@ exports[`the chain matrix > login off, loopback host, loopback origin > good api
   "audit": [],
   "body": {
     "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
-    "credential": null,
+    "credential": {
+      "idHash": "<key-hash>",
+      "kind": "api-key",
+    },
     "method": "GET",
-    "surface": "app",
-    "user": null,
+    "surface": "http",
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -12834,16 +12732,23 @@ exports[`the chain matrix > login off, loopback host, loopback origin > good api
   "audit": [],
   "body": {
     "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
-    "credential": null,
+    "credential": {
+      "idHash": "<key-hash>",
+      "kind": "api-key",
+    },
     "method": "GET",
-    "surface": "app",
-    "user": null,
+    "surface": "http",
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -12885,14 +12790,18 @@ exports[`the chain matrix > login off, loopback host, loopback origin > good api
     {
       "action": "http.post",
       "actor": {
-        "id": "owner",
-        "name": "owner",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
+      },
+      "credential": {
+        "idHash": "<key-hash>",
+        "kind": "api-key",
       },
       "operation": "execute",
       "outcome": "ok",
       "source": {
-        "surface": "app",
+        "surface": "http",
       },
       "summary": "POST /api/chain-probe (200)",
       "target": {
@@ -12904,18 +12813,25 @@ exports[`the chain matrix > login off, loopback host, loopback origin > good api
   ],
   "body": {
     "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": {
       "hello": "world",
     },
-    "credential": null,
+    "credential": {
+      "idHash": "<key-hash>",
+      "kind": "api-key",
+    },
     "method": "POST",
-    "surface": "app",
-    "user": null,
+    "surface": "http",
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -12938,27 +12854,35 @@ exports[`the chain matrix > login off, loopback host, loopback origin > good api
     {
       "action": "probe.recorded",
       "actor": {
-        "id": "owner",
-        "name": "owner",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
+      },
+      "credential": {
+        "idHash": "<key-hash>",
+        "kind": "api-key",
       },
       "operation": "execute",
       "source": {
-        "surface": "app",
+        "surface": "http",
       },
       "summary": "probe",
     },
     {
       "action": "http.post",
       "actor": {
-        "id": "owner",
-        "name": "owner",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
+      },
+      "credential": {
+        "idHash": "<key-hash>",
+        "kind": "api-key",
       },
       "operation": "execute",
       "outcome": "ok",
       "source": {
-        "surface": "app",
+        "surface": "http",
       },
       "summary": "POST /api/chain-probe/records (200)",
       "target": {
@@ -12970,16 +12894,23 @@ exports[`the chain matrix > login off, loopback host, loopback origin > good api
   ],
   "body": {
     "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": {},
-    "credential": null,
+    "credential": {
+      "idHash": "<key-hash>",
+      "kind": "api-key",
+    },
     "method": "POST",
-    "surface": "app",
-    "user": null,
+    "surface": "http",
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -13002,15 +12933,19 @@ exports[`the chain matrix > login off, loopback host, loopback origin > good api
     {
       "action": "http.post",
       "actor": {
-        "id": "owner",
-        "name": "owner",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
+      },
+      "credential": {
+        "idHash": "<key-hash>",
+        "kind": "api-key",
       },
       "error": "HTTP 404",
       "operation": "execute",
       "outcome": "failed",
       "source": {
-        "surface": "app",
+        "surface": "http",
       },
       "summary": "POST /api/no-such-route (404)",
       "target": {
@@ -14499,7 +14434,11 @@ exports[`the chain matrix > login off, loopback host, none origin > agent token 
     },
     "method": "DELETE",
     "surface": "http",
-    "user": null,
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -14611,7 +14550,11 @@ exports[`the chain matrix > login off, loopback host, none origin > agent token 
     },
     "method": "GET",
     "surface": "http",
-    "user": null,
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -14645,7 +14588,11 @@ exports[`the chain matrix > login off, loopback host, none origin > agent token 
     },
     "method": "GET",
     "surface": "http",
-    "user": null,
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -14679,7 +14626,11 @@ exports[`the chain matrix > login off, loopback host, none origin > agent token 
     },
     "method": "GET",
     "surface": "http",
-    "user": null,
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -14713,7 +14664,11 @@ exports[`the chain matrix > login off, loopback host, none origin > agent token 
     },
     "method": "GET",
     "surface": "http",
-    "user": null,
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -14792,7 +14747,11 @@ exports[`the chain matrix > login off, loopback host, none origin > agent token 
     },
     "method": "POST",
     "surface": "http",
-    "user": null,
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -14867,7 +14826,11 @@ exports[`the chain matrix > login off, loopback host, none origin > agent token 
     },
     "method": "POST",
     "surface": "http",
-    "user": null,
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -14955,39 +14918,10 @@ exports[`the chain matrix > login off, loopback host, none origin > agent token 
 
 exports[`the chain matrix > login off, loopback host, none origin > bad api key, DELETE the probe 1`] = `
 {
-  "audit": [
-    {
-      "action": "http.delete",
-      "actor": {
-        "id": "owner",
-        "name": "owner",
-        "type": "person",
-      },
-      "operation": "remove",
-      "outcome": "ok",
-      "source": {
-        "surface": "app",
-      },
-      "summary": "DELETE /api/chain-probe (200)",
-      "target": {
-        "id": "/api/chain-probe",
-        "name": "DELETE /api/chain-probe",
-        "type": "route",
-      },
-    },
-  ],
+  "audit": [],
   "body": {
-    "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
-    },
-    "agent": null,
-    "body": null,
-    "credential": null,
-    "method": "DELETE",
-    "surface": "app",
-    "user": null,
+    "code": "AUTH_REQUIRED",
+    "error": "Unauthorized",
   },
   "complete": true,
   "headers": {
@@ -15000,14 +14934,17 @@ exports[`the chain matrix > login off, loopback host, none origin > bad api key,
     "vary": "origin",
     "x-content-type-options": "nosniff",
   },
-  "status": 200,
+  "status": 401,
 }
 `;
 
 exports[`the chain matrix > login off, loopback host, none origin > bad api key, GET a route that writes the Node response itself 1`] = `
 {
   "audit": [],
-  "body": "written to the Node response",
+  "body": {
+    "code": "AUTH_REQUIRED",
+    "error": "Unauthorized",
+  },
   "complete": true,
   "headers": {
     "access-control-allow-credentials": "true",
@@ -15015,11 +14952,11 @@ exports[`the chain matrix > login off, loopback host, none origin > bad api key,
     "access-control-allow-methods": null,
     "access-control-allow-origin": null,
     "cache-control": null,
-    "content-type": "text/plain",
+    "content-type": "application/json",
     "vary": "origin",
     "x-content-type-options": "nosniff",
   },
-  "status": 200,
+  "status": 401,
 }
 `;
 
@@ -15058,11 +14995,8 @@ exports[`the chain matrix > login off, loopback host, none origin > bad api key,
 {
   "audit": [],
   "body": {
-    "code": "not_found",
-    "detail": "This server has no API route at that path.",
-    "status": 404,
-    "title": "That doesn’t exist here.",
-    "type": "urn:dorkos:problem:not_found",
+    "code": "AUTH_REQUIRED",
+    "error": "Unauthorized",
   },
   "complete": true,
   "headers": {
@@ -15071,11 +15005,11 @@ exports[`the chain matrix > login off, loopback host, none origin > bad api key,
     "access-control-allow-methods": null,
     "access-control-allow-origin": null,
     "cache-control": null,
-    "content-type": "application/problem+json",
+    "content-type": "application/json",
     "vary": "origin",
     "x-content-type-options": "nosniff",
   },
-  "status": 404,
+  "status": 401,
 }
 `;
 
@@ -15083,17 +15017,8 @@ exports[`the chain matrix > login off, loopback host, none origin > bad api key,
 {
   "audit": [],
   "body": {
-    "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
-    },
-    "agent": null,
-    "body": null,
-    "credential": null,
-    "method": "GET",
-    "surface": "app",
-    "user": null,
+    "code": "AUTH_REQUIRED",
+    "error": "Unauthorized",
   },
   "complete": true,
   "headers": {
@@ -15106,7 +15031,7 @@ exports[`the chain matrix > login off, loopback host, none origin > bad api key,
     "vary": "origin",
     "x-content-type-options": "nosniff",
   },
-  "status": 200,
+  "status": 401,
 }
 `;
 
@@ -15114,17 +15039,8 @@ exports[`the chain matrix > login off, loopback host, none origin > bad api key,
 {
   "audit": [],
   "body": {
-    "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
-    },
-    "agent": null,
-    "body": null,
-    "credential": null,
-    "method": "GET",
-    "surface": "app",
-    "user": null,
+    "code": "AUTH_REQUIRED",
+    "error": "Unauthorized",
   },
   "complete": true,
   "headers": {
@@ -15137,7 +15053,7 @@ exports[`the chain matrix > login off, loopback host, none origin > bad api key,
     "vary": "origin",
     "x-content-type-options": "nosniff",
   },
-  "status": 200,
+  "status": 401,
 }
 `;
 
@@ -15145,17 +15061,8 @@ exports[`the chain matrix > login off, loopback host, none origin > bad api key,
 {
   "audit": [],
   "body": {
-    "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
-    },
-    "agent": null,
-    "body": null,
-    "credential": null,
-    "method": "GET",
-    "surface": "app",
-    "user": null,
+    "code": "AUTH_REQUIRED",
+    "error": "Unauthorized",
   },
   "complete": true,
   "headers": {
@@ -15168,7 +15075,7 @@ exports[`the chain matrix > login off, loopback host, none origin > bad api key,
     "vary": "origin",
     "x-content-type-options": "nosniff",
   },
-  "status": 200,
+  "status": 401,
 }
 `;
 
@@ -15176,17 +15083,8 @@ exports[`the chain matrix > login off, loopback host, none origin > bad api key,
 {
   "audit": [],
   "body": {
-    "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
-    },
-    "agent": null,
-    "body": null,
-    "credential": null,
-    "method": "GET",
-    "surface": "app",
-    "user": null,
+    "code": "AUTH_REQUIRED",
+    "error": "Unauthorized",
   },
   "complete": true,
   "headers": {
@@ -15199,7 +15097,7 @@ exports[`the chain matrix > login off, loopback host, none origin > bad api key,
     "vary": "origin",
     "x-content-type-options": "nosniff",
   },
-  "status": 200,
+  "status": 401,
 }
 `;
 
@@ -15218,47 +15116,16 @@ exports[`the chain matrix > login off, loopback host, none origin > bad api key,
     "vary": "origin",
     "x-content-type-options": "nosniff",
   },
-  "status": 200,
+  "status": 401,
 }
 `;
 
 exports[`the chain matrix > login off, loopback host, none origin > bad api key, POST JSON to the probe 1`] = `
 {
-  "audit": [
-    {
-      "action": "http.post",
-      "actor": {
-        "id": "owner",
-        "name": "owner",
-        "type": "person",
-      },
-      "operation": "execute",
-      "outcome": "ok",
-      "source": {
-        "surface": "app",
-      },
-      "summary": "POST /api/chain-probe (200)",
-      "target": {
-        "id": "/api/chain-probe",
-        "name": "POST /api/chain-probe",
-        "type": "route",
-      },
-    },
-  ],
+  "audit": [],
   "body": {
-    "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
-    },
-    "agent": null,
-    "body": {
-      "hello": "world",
-    },
-    "credential": null,
-    "method": "POST",
-    "surface": "app",
-    "user": null,
+    "code": "AUTH_REQUIRED",
+    "error": "Unauthorized",
   },
   "complete": true,
   "headers": {
@@ -15271,58 +15138,16 @@ exports[`the chain matrix > login off, loopback host, none origin > bad api key,
     "vary": "origin",
     "x-content-type-options": "nosniff",
   },
-  "status": 200,
+  "status": 401,
 }
 `;
 
 exports[`the chain matrix > login off, loopback host, none origin > bad api key, POST to a route that records itself 1`] = `
 {
-  "audit": [
-    {
-      "action": "probe.recorded",
-      "actor": {
-        "id": "owner",
-        "name": "owner",
-        "type": "person",
-      },
-      "operation": "execute",
-      "source": {
-        "surface": "app",
-      },
-      "summary": "probe",
-    },
-    {
-      "action": "http.post",
-      "actor": {
-        "id": "owner",
-        "name": "owner",
-        "type": "person",
-      },
-      "operation": "execute",
-      "outcome": "ok",
-      "source": {
-        "surface": "app",
-      },
-      "summary": "POST /api/chain-probe/records (200)",
-      "target": {
-        "id": "/api/chain-probe/records",
-        "name": "POST /api/chain-probe/records",
-        "type": "route",
-      },
-    },
-  ],
+  "audit": [],
   "body": {
-    "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
-    },
-    "agent": null,
-    "body": {},
-    "credential": null,
-    "method": "POST",
-    "surface": "app",
-    "user": null,
+    "code": "AUTH_REQUIRED",
+    "error": "Unauthorized",
   },
   "complete": true,
   "headers": {
@@ -15335,40 +15160,16 @@ exports[`the chain matrix > login off, loopback host, none origin > bad api key,
     "vary": "origin",
     "x-content-type-options": "nosniff",
   },
-  "status": 200,
+  "status": 401,
 }
 `;
 
 exports[`the chain matrix > login off, loopback host, none origin > bad api key, POST to an unknown /api path 1`] = `
 {
-  "audit": [
-    {
-      "action": "http.post",
-      "actor": {
-        "id": "owner",
-        "name": "owner",
-        "type": "person",
-      },
-      "error": "HTTP 404",
-      "operation": "execute",
-      "outcome": "failed",
-      "source": {
-        "surface": "app",
-      },
-      "summary": "POST /api/no-such-route (404)",
-      "target": {
-        "id": "/api/no-such-route",
-        "name": "POST /api/no-such-route",
-        "type": "route",
-      },
-    },
-  ],
+  "audit": [],
   "body": {
-    "code": "not_found",
-    "detail": "This server has no API route at that path.",
-    "status": 404,
-    "title": "That doesn’t exist here.",
-    "type": "urn:dorkos:problem:not_found",
+    "code": "AUTH_REQUIRED",
+    "error": "Unauthorized",
   },
   "complete": true,
   "headers": {
@@ -15377,11 +15178,11 @@ exports[`the chain matrix > login off, loopback host, none origin > bad api key,
     "access-control-allow-methods": null,
     "access-control-allow-origin": null,
     "cache-control": null,
-    "content-type": "application/problem+json",
+    "content-type": "application/json",
     "vary": "origin",
     "x-content-type-options": "nosniff",
   },
-  "status": 404,
+  "status": 401,
 }
 `;
 
@@ -16356,14 +16157,18 @@ exports[`the chain matrix > login off, loopback host, none origin > good api key
     {
       "action": "http.delete",
       "actor": {
-        "id": "owner",
-        "name": "owner",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
+      },
+      "credential": {
+        "idHash": "<key-hash>",
+        "kind": "api-key",
       },
       "operation": "remove",
       "outcome": "ok",
       "source": {
-        "surface": "app",
+        "surface": "http",
       },
       "summary": "DELETE /api/chain-probe (200)",
       "target": {
@@ -16375,16 +16180,23 @@ exports[`the chain matrix > login off, loopback host, none origin > good api key
   ],
   "body": {
     "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
-    "credential": null,
+    "credential": {
+      "idHash": "<key-hash>",
+      "kind": "api-key",
+    },
     "method": "DELETE",
-    "surface": "app",
-    "user": null,
+    "surface": "http",
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -16481,16 +16293,23 @@ exports[`the chain matrix > login off, loopback host, none origin > good api key
   "audit": [],
   "body": {
     "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
-    "credential": null,
+    "credential": {
+      "idHash": "<key-hash>",
+      "kind": "api-key",
+    },
     "method": "GET",
-    "surface": "app",
-    "user": null,
+    "surface": "http",
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -16512,16 +16331,23 @@ exports[`the chain matrix > login off, loopback host, none origin > good api key
   "audit": [],
   "body": {
     "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
-    "credential": null,
+    "credential": {
+      "idHash": "<key-hash>",
+      "kind": "api-key",
+    },
     "method": "GET",
-    "surface": "app",
-    "user": null,
+    "surface": "http",
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -16543,16 +16369,23 @@ exports[`the chain matrix > login off, loopback host, none origin > good api key
   "audit": [],
   "body": {
     "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
-    "credential": null,
+    "credential": {
+      "idHash": "<key-hash>",
+      "kind": "api-key",
+    },
     "method": "GET",
-    "surface": "app",
-    "user": null,
+    "surface": "http",
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -16574,16 +16407,23 @@ exports[`the chain matrix > login off, loopback host, none origin > good api key
   "audit": [],
   "body": {
     "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
-    "credential": null,
+    "credential": {
+      "idHash": "<key-hash>",
+      "kind": "api-key",
+    },
     "method": "GET",
-    "surface": "app",
-    "user": null,
+    "surface": "http",
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -16625,14 +16465,18 @@ exports[`the chain matrix > login off, loopback host, none origin > good api key
     {
       "action": "http.post",
       "actor": {
-        "id": "owner",
-        "name": "owner",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
+      },
+      "credential": {
+        "idHash": "<key-hash>",
+        "kind": "api-key",
       },
       "operation": "execute",
       "outcome": "ok",
       "source": {
-        "surface": "app",
+        "surface": "http",
       },
       "summary": "POST /api/chain-probe (200)",
       "target": {
@@ -16644,18 +16488,25 @@ exports[`the chain matrix > login off, loopback host, none origin > good api key
   ],
   "body": {
     "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": {
       "hello": "world",
     },
-    "credential": null,
+    "credential": {
+      "idHash": "<key-hash>",
+      "kind": "api-key",
+    },
     "method": "POST",
-    "surface": "app",
-    "user": null,
+    "surface": "http",
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -16678,27 +16529,35 @@ exports[`the chain matrix > login off, loopback host, none origin > good api key
     {
       "action": "probe.recorded",
       "actor": {
-        "id": "owner",
-        "name": "owner",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
+      },
+      "credential": {
+        "idHash": "<key-hash>",
+        "kind": "api-key",
       },
       "operation": "execute",
       "source": {
-        "surface": "app",
+        "surface": "http",
       },
       "summary": "probe",
     },
     {
       "action": "http.post",
       "actor": {
-        "id": "owner",
-        "name": "owner",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
+      },
+      "credential": {
+        "idHash": "<key-hash>",
+        "kind": "api-key",
       },
       "operation": "execute",
       "outcome": "ok",
       "source": {
-        "surface": "app",
+        "surface": "http",
       },
       "summary": "POST /api/chain-probe/records (200)",
       "target": {
@@ -16710,16 +16569,23 @@ exports[`the chain matrix > login off, loopback host, none origin > good api key
   ],
   "body": {
     "actor": {
-      "id": "owner",
-      "name": "owner",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": {},
-    "credential": null,
+    "credential": {
+      "idHash": "<key-hash>",
+      "kind": "api-key",
+    },
     "method": "POST",
-    "surface": "app",
-    "user": null,
+    "surface": "http",
+    "user": {
+      "credential": "api-key",
+      "credentialId": "<key>",
+      "userId": "<owner>",
+    },
   },
   "complete": true,
   "headers": {
@@ -16742,15 +16608,19 @@ exports[`the chain matrix > login off, loopback host, none origin > good api key
     {
       "action": "http.post",
       "actor": {
-        "id": "owner",
-        "name": "owner",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
+      },
+      "credential": {
+        "idHash": "<key-hash>",
+        "kind": "api-key",
       },
       "error": "HTTP 404",
       "operation": "execute",
       "outcome": "failed",
       "source": {
-        "surface": "app",
+        "surface": "http",
       },
       "summary": "POST /api/no-such-route (404)",
       "target": {
@@ -22149,9 +22019,9 @@ exports[`the chain matrix > login on, foreign host, loopback origin > good api k
     {
       "action": "http.delete",
       "actor": {
-        "id": "<owner>",
-        "name": "<owner>",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
       },
       "credential": {
         "idHash": "<key-hash>",
@@ -22172,9 +22042,9 @@ exports[`the chain matrix > login on, foreign host, loopback origin > good api k
   ],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
@@ -22285,9 +22155,9 @@ exports[`the chain matrix > login on, foreign host, loopback origin > good api k
   "audit": [],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
@@ -22323,9 +22193,9 @@ exports[`the chain matrix > login on, foreign host, loopback origin > good api k
   "audit": [],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
@@ -22361,9 +22231,9 @@ exports[`the chain matrix > login on, foreign host, loopback origin > good api k
   "audit": [],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
@@ -22399,9 +22269,9 @@ exports[`the chain matrix > login on, foreign host, loopback origin > good api k
   "audit": [],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
@@ -22457,9 +22327,9 @@ exports[`the chain matrix > login on, foreign host, loopback origin > good api k
     {
       "action": "http.post",
       "actor": {
-        "id": "<owner>",
-        "name": "<owner>",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
       },
       "credential": {
         "idHash": "<key-hash>",
@@ -22480,9 +22350,9 @@ exports[`the chain matrix > login on, foreign host, loopback origin > good api k
   ],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": {
@@ -22521,9 +22391,9 @@ exports[`the chain matrix > login on, foreign host, loopback origin > good api k
     {
       "action": "probe.recorded",
       "actor": {
-        "id": "<owner>",
-        "name": "<owner>",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
       },
       "credential": {
         "idHash": "<key-hash>",
@@ -22538,9 +22408,9 @@ exports[`the chain matrix > login on, foreign host, loopback origin > good api k
     {
       "action": "http.post",
       "actor": {
-        "id": "<owner>",
-        "name": "<owner>",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
       },
       "credential": {
         "idHash": "<key-hash>",
@@ -22561,9 +22431,9 @@ exports[`the chain matrix > login on, foreign host, loopback origin > good api k
   ],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": {},
@@ -22600,9 +22470,9 @@ exports[`the chain matrix > login on, foreign host, loopback origin > good api k
     {
       "action": "http.post",
       "actor": {
-        "id": "<owner>",
-        "name": "<owner>",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
       },
       "credential": {
         "idHash": "<key-hash>",
@@ -24932,9 +24802,9 @@ exports[`the chain matrix > login on, foreign host, none origin > good api key, 
     {
       "action": "http.delete",
       "actor": {
-        "id": "<owner>",
-        "name": "<owner>",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
       },
       "credential": {
         "idHash": "<key-hash>",
@@ -24955,9 +24825,9 @@ exports[`the chain matrix > login on, foreign host, none origin > good api key, 
   ],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
@@ -25068,9 +24938,9 @@ exports[`the chain matrix > login on, foreign host, none origin > good api key, 
   "audit": [],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
@@ -25106,9 +24976,9 @@ exports[`the chain matrix > login on, foreign host, none origin > good api key, 
   "audit": [],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
@@ -25144,9 +25014,9 @@ exports[`the chain matrix > login on, foreign host, none origin > good api key, 
   "audit": [],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
@@ -25182,9 +25052,9 @@ exports[`the chain matrix > login on, foreign host, none origin > good api key, 
   "audit": [],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
@@ -25240,9 +25110,9 @@ exports[`the chain matrix > login on, foreign host, none origin > good api key, 
     {
       "action": "http.post",
       "actor": {
-        "id": "<owner>",
-        "name": "<owner>",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
       },
       "credential": {
         "idHash": "<key-hash>",
@@ -25263,9 +25133,9 @@ exports[`the chain matrix > login on, foreign host, none origin > good api key, 
   ],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": {
@@ -25304,9 +25174,9 @@ exports[`the chain matrix > login on, foreign host, none origin > good api key, 
     {
       "action": "probe.recorded",
       "actor": {
-        "id": "<owner>",
-        "name": "<owner>",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
       },
       "credential": {
         "idHash": "<key-hash>",
@@ -25321,9 +25191,9 @@ exports[`the chain matrix > login on, foreign host, none origin > good api key, 
     {
       "action": "http.post",
       "actor": {
-        "id": "<owner>",
-        "name": "<owner>",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
       },
       "credential": {
         "idHash": "<key-hash>",
@@ -25344,9 +25214,9 @@ exports[`the chain matrix > login on, foreign host, none origin > good api key, 
   ],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": {},
@@ -25383,9 +25253,9 @@ exports[`the chain matrix > login on, foreign host, none origin > good api key, 
     {
       "action": "http.post",
       "actor": {
-        "id": "<owner>",
-        "name": "<owner>",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
       },
       "credential": {
         "idHash": "<key-hash>",
@@ -30267,9 +30137,9 @@ exports[`the chain matrix > login on, loopback host, loopback origin > good api 
     {
       "action": "http.delete",
       "actor": {
-        "id": "<owner>",
-        "name": "<owner>",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
       },
       "credential": {
         "idHash": "<key-hash>",
@@ -30290,9 +30160,9 @@ exports[`the chain matrix > login on, loopback host, loopback origin > good api 
   ],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
@@ -30403,9 +30273,9 @@ exports[`the chain matrix > login on, loopback host, loopback origin > good api 
   "audit": [],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
@@ -30441,9 +30311,9 @@ exports[`the chain matrix > login on, loopback host, loopback origin > good api 
   "audit": [],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
@@ -30479,9 +30349,9 @@ exports[`the chain matrix > login on, loopback host, loopback origin > good api 
   "audit": [],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
@@ -30517,9 +30387,9 @@ exports[`the chain matrix > login on, loopback host, loopback origin > good api 
   "audit": [],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
@@ -30575,9 +30445,9 @@ exports[`the chain matrix > login on, loopback host, loopback origin > good api 
     {
       "action": "http.post",
       "actor": {
-        "id": "<owner>",
-        "name": "<owner>",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
       },
       "credential": {
         "idHash": "<key-hash>",
@@ -30598,9 +30468,9 @@ exports[`the chain matrix > login on, loopback host, loopback origin > good api 
   ],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": {
@@ -30639,9 +30509,9 @@ exports[`the chain matrix > login on, loopback host, loopback origin > good api 
     {
       "action": "probe.recorded",
       "actor": {
-        "id": "<owner>",
-        "name": "<owner>",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
       },
       "credential": {
         "idHash": "<key-hash>",
@@ -30656,9 +30526,9 @@ exports[`the chain matrix > login on, loopback host, loopback origin > good api 
     {
       "action": "http.post",
       "actor": {
-        "id": "<owner>",
-        "name": "<owner>",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
       },
       "credential": {
         "idHash": "<key-hash>",
@@ -30679,9 +30549,9 @@ exports[`the chain matrix > login on, loopback host, loopback origin > good api 
   ],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": {},
@@ -30718,9 +30588,9 @@ exports[`the chain matrix > login on, loopback host, loopback origin > good api 
     {
       "action": "http.post",
       "actor": {
-        "id": "<owner>",
-        "name": "<owner>",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
       },
       "credential": {
         "idHash": "<key-hash>",
@@ -33288,9 +33158,9 @@ exports[`the chain matrix > login on, loopback host, none origin > good api key,
     {
       "action": "http.delete",
       "actor": {
-        "id": "<owner>",
-        "name": "<owner>",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
       },
       "credential": {
         "idHash": "<key-hash>",
@@ -33311,9 +33181,9 @@ exports[`the chain matrix > login on, loopback host, none origin > good api key,
   ],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
@@ -33424,9 +33294,9 @@ exports[`the chain matrix > login on, loopback host, none origin > good api key,
   "audit": [],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
@@ -33462,9 +33332,9 @@ exports[`the chain matrix > login on, loopback host, none origin > good api key,
   "audit": [],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
@@ -33500,9 +33370,9 @@ exports[`the chain matrix > login on, loopback host, none origin > good api key,
   "audit": [],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
@@ -33538,9 +33408,9 @@ exports[`the chain matrix > login on, loopback host, none origin > good api key,
   "audit": [],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": null,
@@ -33596,9 +33466,9 @@ exports[`the chain matrix > login on, loopback host, none origin > good api key,
     {
       "action": "http.post",
       "actor": {
-        "id": "<owner>",
-        "name": "<owner>",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
       },
       "credential": {
         "idHash": "<key-hash>",
@@ -33619,9 +33489,9 @@ exports[`the chain matrix > login on, loopback host, none origin > good api key,
   ],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": {
@@ -33660,9 +33530,9 @@ exports[`the chain matrix > login on, loopback host, none origin > good api key,
     {
       "action": "probe.recorded",
       "actor": {
-        "id": "<owner>",
-        "name": "<owner>",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
       },
       "credential": {
         "idHash": "<key-hash>",
@@ -33677,9 +33547,9 @@ exports[`the chain matrix > login on, loopback host, none origin > good api key,
     {
       "action": "http.post",
       "actor": {
-        "id": "<owner>",
-        "name": "<owner>",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
       },
       "credential": {
         "idHash": "<key-hash>",
@@ -33700,9 +33570,9 @@ exports[`the chain matrix > login on, loopback host, none origin > good api key,
   ],
   "body": {
     "actor": {
-      "id": "<owner>",
-      "name": "<owner>",
-      "type": "person",
+      "id": "<key>",
+      "name": "<key>",
+      "type": "program",
     },
     "agent": null,
     "body": {},
@@ -33739,9 +33609,9 @@ exports[`the chain matrix > login on, loopback host, none origin > good api key,
     {
       "action": "http.post",
       "actor": {
-        "id": "<owner>",
-        "name": "<owner>",
-        "type": "person",
+        "id": "<key>",
+        "name": "<key>",
+        "type": "program",
       },
       "credential": {
         "idHash": "<key-hash>",

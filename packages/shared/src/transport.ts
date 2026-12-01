@@ -42,7 +42,6 @@ import type {
   CancelTaskRunResponse,
   CreateTaskInput,
   UpdateTaskRequest,
-  ListTaskRunsQuery,
   TaskTemplate,
   UploadResult,
   UploadProgress,
@@ -72,7 +71,6 @@ import type {
   AgentManifestUpdate,
   AgentPathEntry,
   CreateAgentRequestBody,
-  DiscoveryCandidate,
   DenialRecord,
   AgentHealth,
   MeshStatus,
@@ -118,7 +116,7 @@ import type {
   WorkbenchProbeResponse,
   WorkbenchSignResponse,
   ForkShapeRequest,
-  MessageDisposition,
+  BrowserMessageOptions,
   QueueMoveTarget,
   QueuedMessage,
   InterruptReceipt,
@@ -126,7 +124,6 @@ import type {
   UiCanvasContent,
 } from './schemas.js';
 import type { TemplateEntry } from './template-catalog.js';
-import type { ClientContext } from './additional-context.js';
 import type {
   AgentPermissionsResponse,
   PatchAgentPermissionsBody,
@@ -158,7 +155,6 @@ import type {
 } from './notification-schemas.js';
 import type {
   AggregatedPackage,
-  PackageFilter,
   MarketplacePackageDetail,
   InstallOptions,
   InstallResult,
@@ -247,8 +243,6 @@ import type {
 } from './connector-agent-request-schemas.js';
 import type {
   ConnectionId,
-  ConnectorAccessibleConnectionsResponse,
-  ConnectorAccessibleOperationsResponse,
   ConnectorAgentRequestItem,
   ConnectorExecutionResponse,
   ConnectorManagementReviewCreateRequest,
@@ -688,24 +682,24 @@ export interface Transport extends TransportSlices {
   readonly supportsWorkbenchServe: boolean;
   /**
    * List sessions across all registered runtimes, optionally scoped to a
-   * working directory. Returns the aggregation envelope (ADR-0310): `sessions`
-   * merged and sorted by `updatedAt` descending, plus optional per-runtime
-   * `warnings` when a backend failed or timed out (partial results, never a
-   * failed request).
+   * working directory: the first page of 200 (DOR-4982), in the aggregation
+   * envelope (ADR-0310), `sessions` latest `updatedAt` first, plus optional
+   * per-runtime `warnings` when a backend failed or timed out (partial results,
+   * never a failed request).
    */
   listSessions(cwd?: string): Promise<SessionListResponse>;
   /**
    * List the most-recent sessions across ALL registered agents (DOR-329),
-   * backing the sidebar's cross-agent "Recent" section. Returns the merged,
-   * `updatedAt`-descending sessions trimmed to `limit`, plus `agentActivity` (a
+   * backing the sidebar's cross-agent "Recent" section. Returns the first page
+   * of merged sessions, latest `updatedAt` first, plus `agentActivity` (a
    * per-agent `projectPath` → latest-session-`updatedAt` map that drives the
    * per-group "Recent activity" sort) and optional per-runtime `warnings`
    * (ADR-0310 degradation). Embedded mode has no multi-agent roster and returns
    * an empty envelope.
    *
-   * @param limit - Maximum sessions to return (1-50, default 10).
+   * @param limit - The page size (1-200, default 50).
    * @param touchedSince - ISO-8601 time; every chat you touched at or after it
-   *   is returned too, beyond `limit` (spec `your-activity-first` D6).
+   *   is on the first page too, beyond `limit` (spec `your-activity-first` D6).
    */
   listRecentSessions(limit?: number, touchedSince?: string): Promise<RecentSessionsResponse>;
   /**
@@ -847,16 +841,7 @@ export interface Transport extends TransportSlices {
     sessionId: string,
     content: string,
     cwd?: string,
-    options?: {
-      create?: boolean;
-      clientMessageId?: string;
-      context?: ClientContext;
-      runtime?: string;
-      agentPath?: string;
-      account?: string;
-      seedContext?: string;
-      disposition?: MessageDisposition;
-    }
+    options?: BrowserMessageOptions
   ): Promise<{ sessionId: string }>;
   /**
    * Change a waiting message's words, its place in the queue, or both.
@@ -1885,8 +1870,6 @@ export interface Transport extends TransportSlices {
    * card: the run uses it or the trial's cap, whichever is stricter (DOR-4336).
    */
   triggerTask(id: string, opts?: { permissionMode?: string }): Promise<{ runId: string }>;
-  /** List Task runs with optional filters. */
-  listTaskRuns(opts?: Partial<ListTaskRunsQuery>): Promise<TaskRun[]>;
   /** Get a specific Task run. */
   getTaskRun(id: string): Promise<TaskRun>;
   /**
@@ -2027,11 +2010,6 @@ export interface Transport extends TransportSlices {
 
   /** List registered agents with their project paths (lightweight, for onboarding). */
   listMeshAgentPaths(): Promise<{ agents: AgentPathEntry[] }>;
-  /** Discover agent candidates by scanning filesystem roots. */
-  discoverMeshAgents(
-    roots: string[],
-    maxDepth?: number
-  ): Promise<{ candidates: DiscoveryCandidate[] }>;
   /** List registered mesh agents with optional filters. */
   listMeshAgents(filters?: {
     runtime?: string;
@@ -2383,12 +2361,8 @@ export interface Transport extends TransportSlices {
 
   // --- Marketplace ---
 
-  /**
-   * List packages from all enabled marketplace sources, with optional filtering.
-   *
-   * @param filter - Optional filter by marketplace source or free-text query.
-   */
-  listMarketplacePackages(filter?: PackageFilter): Promise<AggregatedPackage[]>;
+  /** List every package from every enabled marketplace source. */
+  listMarketplacePackages(): Promise<AggregatedPackage[]>;
 
   /**
    * Fetch and validate a single package entry by name, returning its manifest
@@ -2463,7 +2437,7 @@ export interface Transport extends TransportSlices {
 
   /**
    * Say what linking a folder would do, changing nothing
-   * (`POST /api/marketplace/dev-links/preview`). Rejects with the refusal's
+   * (`POST /api/marketplace/dev-links/previews`). Rejects with the refusal's
    * `code` and sentence when the folder can't be linked.
    *
    * @param input - The folder, where it goes, and the explicit switch.
@@ -2482,7 +2456,7 @@ export interface Transport extends TransportSlices {
 
   /**
    * Stop running a package from a folder
-   * (`POST /api/marketplace/dev-links/:name/unlink`): put the installed copy
+   * (`DELETE /api/marketplace/dev-links/:name`): put the installed copy
    * back, or remove the package. The person's folder is never touched.
    *
    * @param name - The package name. Will be URL-encoded.
@@ -2664,14 +2638,14 @@ export interface Transport extends TransportSlices {
   ): Promise<PermissionWriteResult<AgentPermissionsResponse>>;
 
   /**
-   * The permission history, newest first; with `agentId`, the changes that
-   * touched that agent.
+   * The permission history, newest first, a page at a time; with `agentId`,
+   * the changes that touched that agent.
    *
-   * @param query - Optional agent, cursor and page size.
+   * @param query - Optional agent, the last page's `nextCursor`, and page size.
    */
   getPermissionHistory(query?: {
     agentId?: string;
-    before?: string;
+    cursor?: string;
     limit?: number;
   }): Promise<PermissionHistoryResponse>;
 
@@ -2746,8 +2720,8 @@ export interface Transport extends TransportSlices {
     subscription: RegisterPushSubscriptionRequest
   ): Promise<RegisterPushSubscriptionResponse>;
 
-  /** Every browser currently subscribed, for the device list in Settings. */
-  listPushSubscriptions(): Promise<ListPushSubscriptionsResponse>;
+  /** Every browser currently subscribed, every page read, for the device list in Settings. */
+  listPushSubscriptions(): Promise<Pick<ListPushSubscriptionsResponse, 'subscriptions'>>;
 
   /**
    * Stop pushing to one browser.
@@ -3208,8 +3182,8 @@ export interface Transport extends TransportSlices {
     limit?: number;
   }): Promise<ConnectorCatalogResourcePage>;
 
-  /** Read every stable connection owned by the current operator. */
-  getConnectorConnections(): Promise<ConnectorConnectionListResource>;
+  /** Read every stable connection owned by the current operator, every page, in name order. */
+  getConnectorConnections(): Promise<Pick<ConnectorConnectionListResource, 'connections'>>;
 
   /** Read owner-visible detail for one stable connection. */
   getConnectorConnection(connectionId: string): Promise<ConnectorConnectionDetail>;
@@ -3308,17 +3282,6 @@ export interface Transport extends TransportSlices {
     connectionId: string,
     update: ConnectorSessionAccessUpdate
   ): Promise<ConnectorSessionConnections>;
-
-  /** List the exact connections currently usable by one owned agent. */
-  getAccessibleConnectorConnections(
-    agentId: string
-  ): Promise<ConnectorAccessibleConnectionsResponse>;
-
-  /** List exact granted operation revisions for one owned agent and connection. */
-  getAccessibleConnectorOperations(
-    agentId: string,
-    connectionId: ConnectionId
-  ): Promise<ConnectorAccessibleOperationsResponse>;
 
   /** Execute one exact connection revision as a program acting for an owned agent. */
   executeConnector(input: ConnectorProgramExecutionRequest): Promise<ConnectorExecutionResponse>;
@@ -3487,7 +3450,7 @@ export interface Transport extends TransportSlices {
 
   /**
    * Read how much of each of a runtime's accounts is used
-   * (`GET /api/runtimes/:runtime/accounts/usage`). Claude Code answers one row
+   * (`GET /api/runtimes/:type/accounts/usage`). Claude Code answers one row
    * per account; Codex and OpenCode answer their implicit `default` row. Each
    * row carries its `runtime`.
    *
@@ -3530,8 +3493,8 @@ export interface Transport extends TransportSlices {
   waitForReset(sessionId: string, body: { autoResume?: boolean }): Promise<void>;
 
   /**
-   * Stop a scheduled automatic carry-over (`POST
-   * /api/sessions/:id/continue/cancel`). Rejects with the server's `message`
+   * Stop a scheduled automatic carry-over (`DELETE
+   * /api/sessions/:id/continue`). Rejects with the server's `message`
    * and `status`.
    *
    * @param sessionId - The limited session.

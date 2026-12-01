@@ -4,7 +4,7 @@ import { stableStringify } from '@dorkos/shared/capabilities';
 import type { ConnectorEventContent } from '@dorkos/shared/connector-event-schemas';
 import type { DbTransaction } from '@dorkos/db';
 import type { RoomEntry } from '@dorkos/shared/room-schemas';
-import type { ConnectorOwnerAuthority } from '../principal/server-principal.js';
+import type { ConnectorOwnerAuthority } from '../../core/connections-lease/index.js';
 import type { ConnectorEventInboxStore, LeasedConnectorEvent } from '../event-inbox-store.js';
 import type { PrivateSessionMessageAcceptanceService } from '../../session/private-messages/acceptance.js';
 import type { ConnectorEventProtectionPort } from './ingress-service.js';
@@ -40,8 +40,6 @@ export interface ConnectorEventDeliveryOptions {
   managed: ManagedEventConsentAuthority;
   sessions: ConnectorEventSessionSourceAdapter;
   acceptance: PrivateSessionMessageAcceptanceService;
-  /** Existing shared private-session dispatcher nudge; recovery owns retries. */
-  nudgeSession(sessionId: string): void;
   rooms: ConnectorEventRoomDestination;
   channels: ConnectorEventChannelDestination;
   /** Current owner/agent/destination permission; synchronous for the final transaction. */
@@ -111,14 +109,8 @@ export class ConnectorEventDeliveryService {
       };
       await this.options.sessions.prepareTarget(ref);
       if (signal.aborted) return;
-      const accepted = this.options.sessions.acceptPrepared(this.options.acceptance, ref);
-      if (accepted.receipt.state === 'accepted') {
-        try {
-          this.options.nudgeSession(accepted.receipt.sessionId);
-        } catch {
-          /* Durable acceptance survives; the shared dispatcher recovery will nudge again. */
-        }
-      }
+      // Its run and start are saved with the receipt; the turn port hands it over (T11b).
+      this.options.sessions.acceptPrepared(this.options.acceptance, ref);
       return;
     }
     const protector = await this.options.protection.resolve(row.providerInstanceId);

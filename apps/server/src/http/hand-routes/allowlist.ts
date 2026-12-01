@@ -8,7 +8,11 @@
  * cookie, an HTML page, the health and docs routes, or the invoke endpoint
  * every capability already runs through. One more holds writes the app makes
  * from Wi-Fi on purpose until the mount can tell an API key from a person
- * (`network-reachable`, DOR-5267). Each entry says which, and why.
+ * (`network-reachable`, DOR-5267), and three confirm-first connector writes
+ * wait until the mount can hand a confirm what was bound at the ask
+ * (`confirm-binds-at-ask`, DOR-5540). Three approval answers stay until
+ * DOR-5542 rules their person bar (`person-bar-differs`). Each entry says
+ * which, and why.
  *
  * `../__tests__/hand-route-census.test.ts` holds the line: every served `/api`
  * route is a mounted capability, on this list, or on the pending list
@@ -33,7 +37,21 @@ export type HandRouteCategory =
    * A write reachable from Wi-Fi by design, held by hand until the mount can
    * tell an API key from a person (A5, DOR-5267). Security's ruling, 2026-11-25.
    */
-  | 'network-reachable';
+  | 'network-reachable'
+  /**
+   * A confirm-first write whose confirm must run values the hand route worked
+   * out at the ask (a connection's way back into the app). NOT a hand route for
+   * good: the mount can't yet hand a confirm the values bound at the ask, so
+   * these wait for DOR-5540 and leave this list when it lands. The architect's
+   * ruling, 2026-12-01.
+   */
+  | 'confirm-binds-at-ask'
+  /**
+   * A person-only approval answer that stays a hand route until DOR-5542 rules
+   * its person bar. NOT a hand route for good: these leave this list when it
+   * lands. The architect's ruling.
+   */
+  | 'person-bar-differs';
 
 /** One route that stays a hand route. */
 export interface HandRouteAllowlistEntry {
@@ -49,6 +67,24 @@ export interface HandRouteAllowlistEntry {
 
 /** Why the scheduled-task writes stay by hand (Security's ruling on DOR-4978). */
 const TASK_WRITE_HELD = 'network-reachable by design, waits for A5 (API-key audience), DOR-5267';
+
+/** Why the confirm-first connector writes stay by hand for now (the architect's ruling). */
+const CONFIRM_BINDS_AT_ASK =
+  'The confirm must run what the ask bound, which the mount cannot hand it yet, DOR-5540';
+
+/** Why the approval answers stay by hand for now (the architect's ruling). */
+const PERSON_BAR_DIFFERS = 'Stays a hand route until DOR-5542 rules its person bar';
+
+/** A sign-in handshake step on one line: its method, its path and why. */
+type Handshake = readonly [HandRouteAllowlistEntry['method'], string, string];
+
+/** A sign-in handshake step as an allowlist entry. */
+const handshake = ([method, path, reason]: Handshake): HandRouteAllowlistEntry => ({
+  method,
+  path,
+  category: 'sign-in-handshake',
+  reason,
+});
 
 /** Every route that stays a hand route, grouped by category. */
 export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
@@ -79,37 +115,19 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   },
   {
     method: 'GET',
-    path: '/api/relay/stream',
-    category: 'stream',
-    reason: "Relay's live message stream (SSE).",
-  },
-  {
-    method: 'GET',
-    path: '/api/tunnel/stream',
-    category: 'stream',
-    reason: "The tunnel's status stream (SSE).",
-  },
-  {
-    method: 'GET',
-    path: '/api/extensions/events',
-    category: 'stream',
-    reason: "Apps' status stream (SSE).",
-  },
-  {
-    method: 'GET',
     path: '/api/extensions/:id/rooms/:roomId/threads/:entryId/events',
     category: 'stream',
     reason: "An app's thread event stream (SSE).",
   },
   {
     method: 'GET',
-    path: '/api/hub/computers/:computerId/sessions/:sessionId/stream',
+    path: '/api/hub/computers/:computerId/sessions/:sessionId/events',
     category: 'stream',
     reason: "A linked computer's chat stream, relayed by the hub (SSE).",
   },
   {
     method: 'POST',
-    path: '/api/discovery/scan',
+    path: '/api/discovery/scans',
     category: 'stream',
     reason: 'A folder scan that streams what it finds (SSE).',
   },
@@ -137,6 +155,12 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     category: 'stream',
     reason: 'An install that streams its progress (SSE).',
   },
+  {
+    method: 'POST',
+    path: '/api/runtimes/opencode/ollama/pull',
+    category: 'stream',
+    reason: 'A model download that streams its progress (SSE).',
+  },
 
   // Bytes: a file's raw bytes out, or a multipart upload in.
   { method: 'GET', path: '/api/files/raw', category: 'bytes', reason: "A file's raw bytes." },
@@ -161,7 +185,7 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   },
   {
     method: 'POST',
-    path: '/api/rooms/:id/files/upload',
+    path: '/api/rooms/:id/files',
     category: 'bytes',
     reason: 'A multipart upload into a room folder.',
   },
@@ -185,7 +209,7 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   },
   {
     method: 'GET',
-    path: '/api/rooms/:id/export',
+    path: '/api/rooms/:id/history',
     category: 'bytes',
     reason: 'A room export, streamed as a download.',
   },
@@ -232,8 +256,8 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     reason: "A service logo's bytes.",
   },
   {
-    method: 'POST',
-    path: '/api/cloud/communities/moves/:moveId/upload',
+    method: 'PUT',
+    path: '/api/cloud/communities/moves/:moveId/file',
     category: 'bytes',
     reason: "A space move's export upload.",
   },
@@ -276,49 +300,32 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     reason: "A chat connection's webhook.",
   },
 
-  // Sign-in handshakes: steps that end by setting a session cookie.
-  {
-    method: 'ALL',
-    path: '/api/auth/*',
-    category: 'sign-in-handshake',
-    reason: 'The sign-in library mounts its own routes and cookies.',
-  },
-  {
-    method: 'POST',
-    path: '/api/desktop/sign-in',
-    category: 'sign-in-handshake',
-    reason: "The desktop app's sign-in, which sets the cookie.",
-  },
-  {
-    method: 'POST',
-    path: '/api/wifi-sign-in/start',
-    category: 'sign-in-handshake',
-    reason: 'The first step of signing in from Wi-Fi, answered before the session gate.',
-  },
-  {
-    method: 'POST',
-    path: '/api/wifi-sign-in/finish',
-    category: 'sign-in-handshake',
-    reason: 'The step that sets the Wi-Fi sign-in cookie.',
-  },
-  {
-    method: 'POST',
-    path: '/api/owner-sign-in/passkey/options',
-    category: 'sign-in-handshake',
-    reason: "The first step of the owner's passkey sign-in, answered before the session gate.",
-  },
-  {
-    method: 'POST',
-    path: '/api/owner-sign-in/passkey/finish',
-    category: 'sign-in-handshake',
-    reason: "The step that sets the owner's passkey sign-in cookie.",
-  },
-  {
-    method: 'POST',
-    path: '/api/person-session',
-    category: 'sign-in-handshake',
-    reason: "The owner's password step-up, which sets its cookie.",
-  },
+  // Sign-in handshakes: steps that end by setting a session cookie. Security's ruling R15
+  // (DOR-4978) added the owner's passkey challenge and resuming chat from the web. The
+  // "Confirm it's you" steps before one held action stay hand routes too (Security t2d):
+  // a password is never a capability input.
+  ...(
+    [
+      ['ALL', '/api/auth/*', 'The sign-in library mounts its own routes and cookies.'],
+      ['POST', '/api/desktop/sign-in', "The desktop app's sign-in, which sets the cookie."],
+      ['POST', '/api/wifi-sign-in/start', 'Signing in from your network, before the session gate.'],
+      ['POST', '/api/wifi-sign-in/finish', 'Sets the cookie of a sign-in from your network.'],
+      [
+        'POST',
+        '/api/owner-sign-in/passkey/options',
+        "The owner's passkey sign-in, before the gate.",
+      ],
+      ['POST', '/api/owner-sign-in/passkey/finish', "Sets the owner's passkey sign-in cookie."],
+      ['POST', '/api/session-relay/passkeys/options', "An approvals passkey's challenge."],
+      ['POST', '/api/session-relay/passkeys/finish', 'Its answer, with no session by design.'],
+      ['POST', '/api/owner-factors/passkeys/options', "The owner's passkey challenge (R15)."],
+      ['POST', '/api/session-relay/resume', "Held for the owner's password (R15)."],
+      ['POST', '/api/person-session', "The owner's password step-up; sets its cookie."],
+      ['POST', '/api/step-up/:heldActionId/password', 'Confirms one held action; a password.'],
+      ['POST', '/api/step-up/:heldActionId/change-password', 'A new password, while confirming.'],
+      ['DELETE', '/api/step-up/:heldActionId', 'Drops one held action.'],
+    ] satisfies Handshake[]
+  ).map(handshake),
 
   // HTML pages and the files they load.
   {
@@ -411,8 +418,8 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     reason: TASK_WRITE_HELD,
   },
   {
-    method: 'POST',
-    path: '/api/tasks/runs/:id/cancel',
+    method: 'PATCH',
+    path: '/api/tasks/runs/:id',
     category: 'network-reachable',
     reason: TASK_WRITE_HELD,
   },
@@ -429,6 +436,51 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     reason: TASK_WRITE_HELD,
   },
 
+  // Confirm-first connector writes, until a confirm can run what was asked (DOR-5540).
+  {
+    method: 'POST',
+    path: '/api/connectors/connections',
+    category: 'confirm-binds-at-ask',
+    reason: CONFIRM_BINDS_AT_ASK,
+  },
+  {
+    method: 'POST',
+    path: '/api/connectors/connections/:connectionId/reconnect',
+    category: 'confirm-binds-at-ask',
+    reason: CONFIRM_BINDS_AT_ASK,
+  },
+  {
+    method: 'POST',
+    path: '/api/connectors/connections/:connectionId/resume',
+    category: 'confirm-binds-at-ask',
+    reason: CONFIRM_BINDS_AT_ASK,
+  },
+  {
+    method: 'POST',
+    path: '/api/connectors/reviews/:reviewRequestId/decision',
+    category: 'confirm-binds-at-ask',
+    reason: CONFIRM_BINDS_AT_ASK,
+  },
+  // Approval answers, until DOR-5542 rules their person bar.
+  {
+    method: 'POST',
+    path: '/api/approvals/:id/ask-again',
+    category: 'person-bar-differs',
+    reason: PERSON_BAR_DIFFERS,
+  },
+  {
+    method: 'POST',
+    path: '/api/approvals/:id/decision',
+    category: 'person-bar-differs',
+    reason: PERSON_BAR_DIFFERS,
+  },
+  {
+    method: 'POST',
+    path: '/api/approvals/:id/dismiss-suggestion',
+    category: 'person-bar-differs',
+    reason: PERSON_BAR_DIFFERS,
+  },
+
   // The generic door every capability already runs through.
   {
     method: 'POST',
@@ -441,7 +493,7 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   // stay by hand until the API-key audience (A5) lands (DOR-5267).
   {
     method: 'PATCH',
-    path: '/api/agents/:id/permissions',
+    path: '/api/agents/:agentId/permissions',
     category: 'network-reachable',
     reason: 'network-reachable to lower only, wifi-raise-guard; waits for A5, DOR-5267',
   },
@@ -460,6 +512,31 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   {
     method: 'PATCH',
     path: '/api/agents/current',
+    category: 'network-reachable',
+    reason: 'network-reachable by design, waits for A5 (API-key audience), DOR-5267',
+  }, // A person's review of a document's routes and unfinished work (Security, t1j): a replay
+  // from a held device is refused in the route (`routes/canvas-doc-work-review.ts`).
+  {
+    method: 'POST',
+    path: '/api/canvas/docs/:id/routes/:routeId/review',
+    category: 'network-reachable',
+    reason: 'network-reachable by design, waits for A5 (API-key audience), DOR-5267',
+  },
+  {
+    method: 'DELETE',
+    path: '/api/canvas/docs/:id/routes/:routeId/grant',
+    category: 'network-reachable',
+    reason: 'network-reachable by design, waits for A5 (API-key audience), DOR-5267',
+  },
+  {
+    method: 'POST',
+    path: '/api/canvas/docs/:id/work/:batchId/replay',
+    category: 'network-reachable',
+    reason: 'network-reachable by design, waits for A5 (API-key audience), DOR-5267',
+  },
+  {
+    method: 'PATCH',
+    path: '/api/canvas/docs/:id/work/:batchId',
     category: 'network-reachable',
     reason: 'network-reachable by design, waits for A5 (API-key audience), DOR-5267',
   },

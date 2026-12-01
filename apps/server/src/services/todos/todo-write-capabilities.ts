@@ -7,7 +7,7 @@
  *   move or reassign it.
  * - `todos.change_promise`: `PATCH /api/todo-promises/{id}`: close an agent's promise or move its
  *   date.
- * - `todos.confirm_promise`: `POST /api/todo-promises/{id}/confirm`: answer "was it kept?".
+ * - `todos.confirm_promise`: `PUT /api/todo-promises/{id}/confirmation`: answer "was it kept?".
  *
  * ## Who may call them
  *
@@ -40,12 +40,12 @@ import {
   TodoSchema,
   UpdateTodoRequestSchema,
 } from '@dorkos/shared/todo-schemas';
+import { type CapabilityHandlerContext } from '../core/capabilities/index.js';
 import {
   defineCapability,
   type CapabilityDeps,
   type CapabilityDomain,
-  type CapabilityHandlerContext,
-} from '../core/capabilities/index.js';
+} from '../core/capabilities/capability-definition.js';
 import { CapabilityToolError } from '../core/capabilities/mcp-envelope.js';
 import type { TodoConfirm } from './notice/todo-confirm.js';
 import type { TodoActor } from './todo-authority.js';
@@ -301,8 +301,8 @@ export const todoPromiseWriteDomain: CapabilityDomain = {
       output: TodoPromiseSchema,
       surfaces: {
         http: {
-          method: 'post',
-          path: '/api/todo-promises/{id}/confirm',
+          method: 'put',
+          path: '/api/todo-promises/{id}/confirmation',
           audience: 'person',
           agentsUse: 'Agents change their own promises with todo_promise_update.',
         },

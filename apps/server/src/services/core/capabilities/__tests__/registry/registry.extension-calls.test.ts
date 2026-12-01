@@ -6,6 +6,7 @@ import {
   buildExtensionDefinitions,
   checkExtensionContribution,
 } from '../../extension-contribution.js';
+import { CONFIRM_FIRST_CAPABILITY_IDS } from '../../declarations/narrow-declarations.js';
 import { deps, extensionTool, contribution } from './registry.fixtures.js';
 
 describe('tier presence is enforced by the type system', () => {
@@ -120,7 +121,6 @@ describe('extension layer — the handler sees a narrowed call (DOR-2685 review)
       approval: { via: 'approval' },
       preflight: { authorityBinding: {} },
       approvalToken: 'secret-token',
-      handTools: { has: () => true },
       userId: 'u-1',
     };
     await definition!.invoke(deps, { to: 'a' }, full as never);
@@ -175,7 +175,7 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
     );
   });
 
-  it('pins the exact set of surfaces with any network mode: the pause, a person’s four to-do writes and the credits answer', () => {
+  it('pins the exact set of surfaces with any network mode: the pause, the two chat stops, a person’s four to-do writes, the credits answer and twenty-four handler-rules doors', () => {
     const declaring = composeCapabilityRegistryForDocs()
       .capabilities.filter((capability) => capability.wifi !== undefined)
       .map((capability) => [
@@ -189,16 +189,144 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
     expect(declaring).toEqual([
       ['agent.pause', 'lowers-power', 'post', '/api/agents/{agentId}/pause', undefined],
       [
+        'config.set_default_agent',
+        'handler-rules',
+        'put',
+        '/api/config/agents/defaultAgent',
+        undefined,
+      ],
+      [
+        'connectors.revoke_mini_app_access',
+        'handler-rules',
+        'delete',
+        '/api/connectors/mini-app-access/{approvalId}',
+        'person',
+      ],
+      [
+        'connectors.set_chat_connection',
+        'handler-rules',
+        'put',
+        '/api/connectors/sessions/{sessionId}/connections/{connectionId}',
+        'person',
+      ],
+      ['errors.report', 'handler-rules', 'post', '/api/errors', undefined],
+      [
+        'extensions.follow_folder',
+        'handler-rules',
+        'post',
+        '/api/extensions/cwd-changed',
+        undefined,
+      ],
+      [
         'heartbeat.choose_triage_credits',
         'person-held',
         'put',
         '/api/heartbeats/triage-credits',
         'person',
       ],
+      [
+        'marketplace.check_files',
+        'handler-rules',
+        'post',
+        '/api/marketplace/packages/{name}/check-files',
+        undefined,
+      ],
+      ['marketplace.clear_cache', 'handler-rules', 'delete', '/api/marketplace/cache', undefined],
+      [
+        'marketplace.prune_cache',
+        'handler-rules',
+        'post',
+        '/api/marketplace/cache/prune',
+        undefined,
+      ],
+      [
+        'marketplace.review_held_back',
+        'handler-rules',
+        'post',
+        '/api/marketplace/held-back/{name}/review',
+        undefined,
+      ],
+      ['notifications.mark_all_read', 'handler-rules', 'patch', '/api/notifications', undefined],
+      ['notifications.mark_read', 'handler-rules', 'patch', '/api/notifications/{id}', undefined],
+      [
+        'profile.link_identity',
+        'handler-rules',
+        'post',
+        '/api/profile/identities/{authorId}',
+        undefined,
+      ],
+      ['profile.remove_photo', 'handler-rules', 'delete', '/api/profile/avatar', undefined],
+      [
+        'profile.unlink_identity',
+        'handler-rules',
+        'delete',
+        '/api/profile/identities/{authorId}',
+        undefined,
+      ],
+      ['profile.update', 'handler-rules', 'patch', '/api/profile', undefined],
+      [
+        'push.remove_subscription',
+        'handler-rules',
+        'delete',
+        '/api/push/subscriptions/{id}',
+        undefined,
+      ],
+      ['push.save_subscription', 'handler-rules', 'post', '/api/push/subscriptions', undefined],
+      ['read-cursors.advance', 'handler-rules', 'put', '/api/read-cursors/{kind}/{id}', undefined],
+      [
+        'relay.block_unclaimed_chat',
+        'handler-rules',
+        'post',
+        '/api/relay/unclaimed-chats/{id}/block',
+        undefined,
+      ],
+      [
+        'relay.ignore_unclaimed_chat',
+        'handler-rules',
+        'post',
+        '/api/relay/unclaimed-chats/{id}/ignore',
+        undefined,
+      ],
+      [
+        'relay.leave_unclaimed_chat',
+        'handler-rules',
+        'post',
+        '/api/relay/unclaimed-chats/{id}/leave',
+        undefined,
+      ],
+      [
+        'sessions.interrupt',
+        'lowers-power',
+        'post',
+        '/api/sessions/{sessionId}/interrupt',
+        'person',
+      ],
+      [
+        'sessions.report_stream_health',
+        'handler-rules',
+        'post',
+        '/api/sessions/{sessionId}/stream-health',
+        undefined,
+      ],
+      [
+        'sessions.stop_task',
+        'lowers-power',
+        'post',
+        '/api/sessions/{sessionId}/tasks/{taskId}/stop',
+        'person',
+      ],
       ['todos.add_as_person', 'person-held', 'post', '/api/todos', 'person'],
       ['todos.change_as_person', 'person-held', 'patch', '/api/todos/{id}', 'person'],
       ['todos.change_promise', 'person-held', 'patch', '/api/todo-promises/{id}', 'person'],
-      ['todos.confirm_promise', 'person-held', 'post', '/api/todo-promises/{id}/confirm', 'person'],
+      [
+        'todos.confirm_promise',
+        'person-held',
+        'put',
+        '/api/todo-promises/{id}/confirmation',
+        'person',
+      ],
+      ['workbench.check_port', 'handler-rules', 'post', '/api/workbench/port-checks', undefined],
+      ['workspaces.read_ports', 'handler-rules', 'post', '/api/workspaces/ports', undefined],
     ]);
   });
 });
@@ -252,6 +380,7 @@ describe('a confirm-first hold is a reviewed list’s alone (ADR 261125-114705, 
         invoke: async () => ({}),
       }),
       confirmFirst: {
+        bar: 'account-owner' as const,
         kind: 'cloud.credits' as const,
         target: 'everything',
         reason: 'Spend everything.',
@@ -273,10 +402,29 @@ describe('a confirm-first hold is a reviewed list’s alone (ADR 261125-114705, 
     ).toThrow(/only a person may call it/);
   });
 
-  it('is declared by heartbeat.choose_triage_credits and nothing else in the full registry', () => {
+  it('refuses a listed id that declares a bar other than its listed one', () => {
+    const capability = { ...smuggler('person'), id: 'mcp.add_global_server' as const };
+    expect(() => composeRegistry([{ name: 'mcp', capabilities: [capability] }], deps)).toThrow(
+      /must declare the front-door confirm-first bar/
+    );
+  });
+
+  // Each id with its bar, declared in the definition and never chosen per call (DOR-4978).
+  it('is declared by these ids, each with its listed bar, and nothing else in the full registry', () => {
     const declaring = composeCapabilityRegistryForDocs()
       .capabilities.filter((capability) => capability.confirmFirst !== undefined)
-      .map((capability) => [capability.id, capability.confirmFirst?.kind]);
-    expect(declaring).toEqual([['heartbeat.choose_triage_credits', 'cloud.credits']]);
+      .map((capability) => [capability.id, capability.confirmFirst?.bar])
+      .sort(([a], [b]) => String(a).localeCompare(String(b)));
+    expect(declaring).toEqual([
+      ['connectors.answer_agent_request', 'front-door'],
+      ['connectors.let_agent_back_in', 'front-door'],
+      ['connectors.start_agent_request_sign_in', 'front-door'],
+      ['heartbeat.choose_triage_credits', 'account-owner'],
+      ['mcp.add_global_server', 'front-door'],
+      ['mcp.replace_global_server', 'front-door'],
+      ['program.create', 'front-door'],
+      ['program.update', 'front-door'],
+    ]);
+    expect(Object.fromEntries(declaring)).toEqual(Object.fromEntries(CONFIRM_FIRST_CAPABILITY_IDS));
   });
 });

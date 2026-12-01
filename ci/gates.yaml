@@ -91,9 +91,6 @@ gates:
   - id: wf.browser-test.browser-test
     source: .github/workflows/browser-test.yml
     purpose: The required browser-test check; requires successful smoke shards on PRs, or the full shards and first-run journey with execution proof off PRs.
-  - id: wf.browser-test.copy-spec-drift
-    source: .github/workflows/browser-test.yml
-    purpose: Warns when a copy change will break a browser spec's expected text, so it is fixed before the queue finds it.
 
   # --- build-cache.yml ---
   - id: wf.build-cache.test-builds
@@ -131,6 +128,8 @@ gates:
   - id: wf.claude-code-review.review
     source: .github/workflows/claude-code-review.yml
     purpose: Automated Claude review of a PR against REVIEW.md; its Security lens feeds security-verdict and so pr-gates, and review-redispatch re-requests the review up to three times per head SHA.
+    outside_account: The Claude subscription behind CLAUDE_CODE_OAUTH_TOKEN; when its usage limit is spent the review cannot run.
+    second_path: In the same run, the review runs again on CLAUDE_CODE_OAUTH_TOKEN_FALLBACK (a sign-in from a different account), else on the opt-in CLAUDE_REVIEW_API_KEY, when the first run ends on a usage limit (DOR-5189). Dormant until the operator adds one; with both out the check stays red and the PR is told when the limit resets.
 
   # --- claude.yml ---
   - id: wf.claude.claude
@@ -210,7 +209,7 @@ gates:
     purpose: In a merge group only, checks whether openapi-fresh already succeeded on the entry PR's current head, so the queue can skip re-running it (DOR-5130); any doubt runs the real check.
   - id: wf.docs-openapi-check.openapi-fresh
     source: .github/workflows/docs-openapi-check.yml
-    purpose: Fails when the committed OpenAPI spec or generated API reference has drifted from the Zod schemas.
+    purpose: Fails when the committed OpenAPI spec, the generated API reference or the generated API client has drifted from the Zod schemas.
 
   # --- evals.yml ---
   - id: wf.evals.structural
@@ -285,12 +284,20 @@ gates:
     purpose: Before npm, on ubuntu and macOS, refuses the publish unless the exact packed tarballs install into a clean prefix, report the release version, pass main's smoke test, answer a chat in the browser on the test runtime, and import cleanly; read-only, no secrets (DOR-5123).
   - id: wf.release-publish.publish
     source: .github/workflows/release-publish.yml
-    purpose: Publishes the packed tarballs to npm by trusted publishing only after the gate shipped P, the named approver, not the dispatcher, approved npm-release, and the tip is unchanged.
+    purpose: Publishes the packed tarballs to npm by trusted publishing (pinned to the main-only npm-release environment) only after prove, prepare, the gate (which shipped P) and smoke passed and the tip is unchanged; no person approves it (DOR-5123, DOR-5574).
+  - id: wf.release-publish.record
+    source: .github/workflows/release-publish.yml
+    purpose: Never gates a merge. After a successful publish, opens one public issue "Released vX.Y.Z" labelled release-record (version, release point P, run link, rollback command), assigns it to doriancollier, and closes it; a re-run opens no second one. Main's release-record.sh, issues write only, no secret (DOR-5574, Security R4).
 
   # --- queue-repeat-guard.yml ---
   - id: wf.queue-repeat-guard.door
     source: .github/workflows/queue-repeat-guard.yml
     purpose: Seconds after every merge-queue entry (when its changelog-fragment-check finishes), runs from main and takes a PR back out when its head already failed the same required check in two queue builds, and tells the author once.
+
+  # --- queue-supersede.yml ---
+  - id: wf.queue-supersede.sweep
+    source: .github/workflows/queue-supersede.yml
+    purpose: Never gates a merge. About a minute after every merge-queue build starts, runs from main and cancels test, browser-test and typecheck queue runs whose build GitHub already threw away (no branch points at their commit and it is not on main), so dead builds stop using runners (DOR-5579).
 
   # --- queue-reentry.yml ---
   - id: wf.queue-reentry.sweep
@@ -298,6 +305,9 @@ gates:
     purpose: Never gates a merge. After the merge queue itself takes a PR out, turns auto-merge back on once its head is green and mergeable (at most twice per head, never after a person's dequeue, a hold or a repeat failure), and asks the author once per head to merge main when it conflicts; also tells the author, once per head, of any PR with auto-merge on that conflicts with main, since GitHub then runs no checks or review on it (DOR-5098).
 
   # --- security-verdict.yml ---
+  - id: wf.required-workflows-on-label.rerun
+    source: .github/workflows/required-workflows-on-label.yml
+    purpose: Never gates a merge. Owned by ci-steward. When hold, requeue-ok or security-reviewed is added or removed, re-runs the latest completed run of each required workflow (org ruleset 28474099's fixed ids) on the pull request's head, since the ruleset's copies do not run on label events.
   - id: wf.security-verdict.security-verdict
     source: .github/workflows/security-verdict.yml
     purpose: After each Claude review run, posts a security-verdict commit status that is success only when the review's Security lens posted a pass for that exact head (DOR-5099), then re-runs that head's finished, unpassed pr-gates runs after a pass (DOR-5119).
@@ -315,15 +325,28 @@ gates:
     source: .github/workflows/auto-revert.yml
     purpose: Never gates a merge. Opens a revert PR with auto-merge for a merge that broke main, only while the AUTO_REVERT repo variable is on (DOR-5122).
   # --- rolling-bisect.yml ---
+  - id: wf.rolling-bisect.find
+    source: .github/workflows/rolling-bisect.yml
+    purpose: Never gates a merge. Picks the run the next decision follows - the failed push run, a manual run id (default branch only), or, every 15 minutes, a bisect run that finished with no decision recorded (a bisect run's completion wakes nothing) - and its workflow, whose concurrency group every path then takes (DOR-5122).
   - id: wf.rolling-bisect.next
     source: .github/workflows/rolling-bisect.yml
-    purpose: Never gates a merge. When a rolling main run (browser-test) still fails after its re-run, binary-searches the merges since the last green run by dispatching the workflow on each midpoint, at most ceil(log2 N) runs for N <= 16 merges (DOR-5122).
+    purpose: Never gates a merge. When a rolling main run (browser-test) still fails after its re-run, binary-searches the merges since the newest earlier run that was green or passed one of the failing job families (DOR-5579) by dispatching the workflow on each midpoint, at most ceil(log2 N) runs for N <= 16 merges, and records each decision as an artifact so no later run acts on the same bisect run twice (DOR-5122).
   - id: wf.rolling-bisect.report
     source: .github/workflows/rolling-bisect.yml
     purpose: Never gates a merge. Names the bisected merge on its PR and the failure-group issues, or says once why the bisect stopped without one (DOR-5122).
   - id: wf.rolling-bisect.revert
     source: .github/workflows/rolling-bisect.yml
     purpose: Never gates a merge. Opens a revert PR for the bisected merge through auto-revert.sh's revert path, only while the AUTO_REVERT repo variable is on (DOR-5122).
+
+  # --- main-red-alarm.yml ---
+  - id: wf.main-red-alarm.poll
+    source: .github/workflows/main-red-alarm.yml
+    purpose: Never gates a merge. Owned by ci-steward. When a required-check workflow's newest completed push run on main is red, opens one main-red issue per workflow per red stretch, comments after 60 minutes (assigning doriancollier) and then at most every 2 hours, and closes it with the minutes red once that workflow is green on main (DOR-5579).
+
+  # --- red-budget.yml ---
+  - id: wf.red-budget.measure
+    source: .github/workflows/red-budget.yml
+    purpose: Never gates a merge. Owned by ci-steward. Every 30 minutes, measures main's red share, red stretches and longest stretch over the trailing 24 hours from the main-red issues, and keeps one red-budget issue saying until when the queue should run the affected test and browser suites again after a breach (DOR-5579).
 
   # --- daily-sweep.yml ---
   - id: wf.daily-sweep.due
@@ -348,7 +371,10 @@ gates:
     purpose: Never gates a merge. Cuts release/vX.Y.Z at P and opens the release PR with the merge-tail app token, only while DAILY_RELEASE_LIVE is on; a rollback cuts release/vX.Y.(Z+1) at P_prev the same way, after its hold (DOR-5123).
   - id: wf.daily-release.advance
     source: .github/workflows/daily-release.yml
-    purpose: Never gates a merge. Tags a merged release PR and dispatches the native artifact, or dispatches release-publish.yml once that is green, only while DAILY_RELEASE_LIVE is on (DOR-5123).
+    purpose: Never gates a merge. Tags a merged release PR and dispatches the native artifact, or dispatches release-publish.yml once that is green; once npm has the version, makes the draft GitHub release and dispatches desktop-release.yml and publish-docker.yml, then update-homebrew.yml once it is published, and commits the back-merge through the Git Data API and opens its PR to main, or closes that PR and deletes its branch when it conflicts with main so the next run back-merges again (after two such closes it opens the issue instead; a refused step opens one issue); only while DAILY_RELEASE_LIVE is on (DOR-5123, DOR-5574).
+  - id: wf.daily-release.rehearse
+    source: .github/workflows/daily-release.yml
+    purpose: Never gates a merge. On a dispatch with rehearse=true only, replays SURFACES, HOMEBREW and BACKMERGE for the newest version on npm, print only, with read-only permissions and no secret, and fails on any refusal the live step would give (DOR-5574).
   - id: wf.daily-release.slot-done
     source: .github/workflows/daily-release.yml
     purpose: Never gates a merge. Uploads the day's timed-slot artifact once a slot run's plan and chosen step finished, so no later cron or backstop run repeats the day's slot.
@@ -371,6 +397,8 @@ gates:
   - id: wf.pr-gates.pr-gates
     source: .github/workflows/pr-gates.yml
     purpose: Fails while the head lacks Security's sign-off, so auto-merge waits for it (DOR-5107, DOR-5119). Security's sign-off is a signed review marker or the cloud verdict (a comment whose signature verifies against main's ci/security/allowed_signers for this head, or a passing security-verdict). QA and design labels are notes for the daily sweep, not gates.
+    outside_account: The cloud verdict comes from the Claude review, which runs on the subscription behind CLAUDE_CODE_OAUTH_TOKEN (wf.claude-code-review.review).
+    second_path: The review's second credential, CLAUDE_CODE_OAUTH_TOKEN_FALLBACK or the opt-in CLAUDE_REVIEW_API_KEY, tried in the same run (DOR-5189), so the cloud verdict needs no person. Security's signed marker stays an exception path, not the second path.
 
   # --- hold-reason.yml ---
   - id: wf.hold-reason.hold-reason
@@ -434,7 +462,10 @@ gates:
   # --- typecheck.yml ---
   - id: wf.typecheck.typecheck
     source: .github/workflows/typecheck.yml
-    purpose: Full-monorepo typecheck, plus the policy gates (retired words, boundary, the 500-line ratchet, the API lint ratchet, NUL bytes, dead doc paths, one-shot browser routes) and the CI Steward census and ledger checks.
+    purpose: Full-monorepo typecheck, plus the policy gates (retired words, copy a browser spec still quotes, boundary, every ratchet in scripts/ratchets/registry.ts through one `pnpm ratchet` step, NUL bytes, dead doc paths, one-shot browser routes) and the CI Steward census and ledger checks.
+  - id: wf.typecheck.policy
+    source: .github/workflows/typecheck.yml
+    purpose: The policy gates on their own (retired words, copy length, copy a browser spec still quotes, one-shot browser routes, boundary, config migration, NUL bytes, dead doc paths, the repo-wide scripts suites, the CI Steward census and ledger checks) in their own job, so a red typecheck can come to mean tsc alone (DOR-4949). Until policy is required, typecheck runs them too.
 
   # --- update-homebrew.yml ---
   - id: wf.update-homebrew.tag-is-on-main
@@ -470,21 +501,12 @@ gates:
     source: lefthook.yml
     purpose: Fails a push that carries a broken changelog fragment, usually an unedited seed, using fragment-present's own validity command.
 
-  - id: lefthook.pre-push.max-lines
+  - id: lefthook.pre-push.ratchets
     source: lefthook.yml
-    purpose: Refuses file-size ratchet growth before pushing.
-  - id: lefthook.pre-push.own-mocks
+    purpose: Refuses a push that grows a ratchet marked for pre-push in scripts/ratchets/registry.ts (file size, own-module mocks, test budget, turn port, computer wall, import boundary) or raises its baseline by hand, through one `pnpm ratchet` run.
+  - id: lefthook.pre-push.copy-spec-drift
     source: lefthook.yml
-    purpose: Refuses new vi.mock calls on our own modules before pushing.
-  - id: lefthook.pre-push.turn-port
-    source: lefthook.yml
-    purpose: Refuses an entry of the turn port's import baseline raised or added by hand before pushing.
-  - id: lefthook.pre-push.computer-wall
-    source: lefthook.yml
-    purpose: Refuses an entry of the computer wall's baseline raised or added by hand, or a side map that places a path twice or names one that is gone, before pushing.
-  - id: lefthook.pre-push.test-ratio
-    source: lefthook.yml
-    purpose: Refuses a package adding tests faster than source past its test budget, or a budget loosened by hand, before pushing.
+    purpose: Refuses a copy change that strands a string a browser spec still asserts, before pushing.
   - id: lefthook.pre-push.ledger-coverage
     source: lefthook.yml
     purpose: Requires a ledger entry for changed pipeline paths before pushing.

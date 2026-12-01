@@ -208,7 +208,7 @@ describe('Tunnel Route', () => {
     Object.assign(mutableEnv, originalEnv);
   });
 
-  describe('POST /api/tunnel/start', () => {
+  describe('PUT /api/tunnel', () => {
     it('returns 200 with URL when NGROK_AUTHTOKEN env var is set and start succeeds', async () => {
       mutableEnv.NGROK_AUTHTOKEN = 'test-token-123';
       setConfig(undefined);
@@ -223,7 +223,7 @@ describe('Tunnel Route', () => {
         return 'https://test.ngrok.io';
       });
 
-      const res = await request(server).post('/api/tunnel/start');
+      const res = await request(server).put('/api/tunnel');
 
       expect(res.status).toBe(200);
       expect(res.body.url).toBe('https://test.ngrok.io');
@@ -248,7 +248,7 @@ describe('Tunnel Route', () => {
         return 'https://test.ngrok.io';
       });
 
-      const res = await request(server).post('/api/tunnel/start');
+      const res = await request(server).put('/api/tunnel');
 
       expect(res.status).toBe(200);
       expect(tunnelManager.start).toHaveBeenCalledWith(
@@ -263,7 +263,7 @@ describe('Tunnel Route', () => {
       setConfig(undefined);
       mockTunnelStart.mockResolvedValue('https://test.ngrok.io');
 
-      await request(server).post('/api/tunnel/start');
+      await request(server).put('/api/tunnel');
 
       expect(tunnelManager.start).toHaveBeenCalledWith(expect.objectContaining({ port: 9999 }));
     });
@@ -274,7 +274,7 @@ describe('Tunnel Route', () => {
       setConfig(undefined);
       mockTunnelStart.mockResolvedValue('https://test.ngrok.io');
 
-      await request(server).post('/api/tunnel/start');
+      await request(server).put('/api/tunnel');
 
       expect(tunnelManager.start).toHaveBeenCalledWith(expect.objectContaining({ port: 6241 }));
     });
@@ -285,7 +285,7 @@ describe('Tunnel Route', () => {
       setConfig(undefined);
       mockTunnelStart.mockResolvedValue('https://test.ngrok.io');
 
-      await request(server).post('/api/tunnel/start');
+      await request(server).put('/api/tunnel');
 
       expect(tunnelManager.start).toHaveBeenCalledWith(expect.objectContaining({ port: 4241 }));
     });
@@ -293,7 +293,7 @@ describe('Tunnel Route', () => {
     it('returns 400 when no auth token is configured', async () => {
       setConfig(undefined);
 
-      const res = await request(server).post('/api/tunnel/start');
+      const res = await request(server).put('/api/tunnel');
 
       expect(res.status).toBe(400);
       expect(res.body).toMatchObject({
@@ -312,7 +312,7 @@ describe('Tunnel Route', () => {
         url: 'https://already-running.ngrok.io',
       };
 
-      const res = await request(server).post('/api/tunnel/start');
+      const res = await request(server).put('/api/tunnel');
 
       expect(res.status).toBe(409);
       expect(res.body.code).toBe('tunnel_running');
@@ -336,7 +336,7 @@ describe('Tunnel Route', () => {
         url: 'https://reconnecting.ngrok.io',
       };
 
-      const res = await request(server).post('/api/tunnel/start');
+      const res = await request(server).put('/api/tunnel');
 
       expect(res.status).toBe(409);
       expect(res.body.code).toBe('tunnel_running');
@@ -349,7 +349,7 @@ describe('Tunnel Route', () => {
       setConfig(undefined);
       mockCanExpose.mockReturnValue(false);
 
-      const res = await request(server).post('/api/tunnel/start');
+      const res = await request(server).put('/api/tunnel');
 
       expect(res.status).toBe(409);
       expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
@@ -366,7 +366,7 @@ describe('Tunnel Route', () => {
       setConfig(undefined);
       mockTunnelStart.mockRejectedValue(new Error('Connection failed'));
 
-      const res = await request(server).post('/api/tunnel/start');
+      const res = await request(server).put('/api/tunnel');
 
       expect(res.status).toBe(500);
       // A fixed sentence: the error's own text stays in the log (DOR-4979).
@@ -382,7 +382,7 @@ describe('Tunnel Route', () => {
       setConfig(undefined);
       mockTunnelStart.mockRejectedValue(new TunnelPortMismatchError(4242, 6241));
 
-      const res = await request(server).post('/api/tunnel/start');
+      const res = await request(server).put('/api/tunnel');
 
       expect(res.status).toBe(409);
       expect(res.body).toMatchObject({
@@ -405,7 +405,7 @@ describe('Tunnel Route', () => {
       setConfig(undefined);
       mockTunnelStart.mockRejectedValue(new Error('failed to bind: ERR_NGROK_108'));
 
-      await request(server).post('/api/tunnel/start');
+      await request(server).put('/api/tunnel');
 
       expect(loggedErrors).toHaveBeenCalledWith(
         expect.stringContaining('[Tunnel]'),
@@ -435,7 +435,7 @@ describe('Tunnel Route', () => {
         return 'https://my.domain.io';
       });
 
-      await request(server).post('/api/tunnel/start');
+      await request(server).put('/api/tunnel');
 
       expect(configManager.set).toHaveBeenCalledWith(
         'tunnel',
@@ -455,7 +455,7 @@ describe('Tunnel Route', () => {
       setConfig({ enabled: false, domain: null, authtoken: null, auth: null });
       mockTunnelStart.mockResolvedValue('https://env.ngrok.app');
 
-      await request(server).post('/api/tunnel/start');
+      await request(server).put('/api/tunnel');
 
       expect(tunnelManager.start).toHaveBeenCalledWith(
         expect.objectContaining({ basicAuth: 'user:pass', domain: 'env.ngrok.app' })
@@ -472,7 +472,7 @@ describe('Tunnel Route', () => {
         setConfig(undefined);
 
         const res = await request(server)
-          .post('/api/tunnel/start')
+          .put('/api/tunnel')
           .set('x-dorkos-agent', 'agent-token-abc');
 
         expect(res.status).toBe(403);
@@ -498,7 +498,7 @@ describe('Tunnel Route', () => {
         setConfig(undefined);
         mockTunnelStart.mockResolvedValue('https://test.ngrok.io');
 
-        const res = await request(server).post('/api/tunnel/start');
+        const res = await request(server).put('/api/tunnel');
 
         expect(res.status).toBe(200);
         expect(tunnelManager.start).toHaveBeenCalled();
@@ -526,7 +526,7 @@ describe('Tunnel Route', () => {
         };
 
         const res = await request(server)
-          .post('/api/tunnel/start')
+          .put('/api/tunnel')
           .set('x-dorkos-agent', 'agent-token-abc');
 
         expect(res.status).toBe(403);
@@ -543,9 +543,9 @@ describe('Tunnel Route', () => {
           key === 'auth' ? { enabled: true } : undefined
         );
 
-        const res = await request(appWithCaller({ userId: 'u1', credential: 'api-key' })).post(
-          '/api/tunnel/start'
-        );
+        const res = await request(
+          appWithCaller({ userId: 'u1', credential: 'api-key', credentialId: 'key-1' })
+        ).put('/api/tunnel');
 
         expect(res.status).toBe(403);
         expect(res.body.code).toBe('person_only');
@@ -561,8 +561,8 @@ describe('Tunnel Route', () => {
         );
         mockTunnelStart.mockResolvedValue('https://test.ngrok.io');
 
-        const res = await request(appWithCaller({ userId: 'u1', credential: 'cookie' })).post(
-          '/api/tunnel/start'
+        const res = await request(appWithCaller({ userId: 'u1', credential: 'cookie' })).put(
+          '/api/tunnel'
         );
 
         expect(res.status).toBe(200);
@@ -574,13 +574,13 @@ describe('Tunnel Route', () => {
         mockConfigGet.mockImplementation((key: string) =>
           key === 'auth' ? { enabled: true } : undefined
         );
-        const guest = await request(appWithCaller({ userId: 'guest', credential: 'cookie' })).post(
-          '/api/tunnel/start'
+        const guest = await request(appWithCaller({ userId: 'guest', credential: 'cookie' })).put(
+          '/api/tunnel'
         );
         expect(guest.status).toBe(403);
         expect(guest.body.code).toBe('operator_only');
         const away = await request(appWithCaller({ userId: 'u1', credential: 'cookie' }))
-          .post('/api/tunnel/start')
+          .put('/api/tunnel')
           .set('X-Forwarded-For', '203.0.113.9');
         expect(away.status).toBe(403);
         expect(away.body.code).toBe('operator_only');
@@ -594,7 +594,7 @@ describe('Tunnel Route', () => {
         setConfig({ enabled: true, domain: null, authtoken: null, auth: null });
 
         const res = await request(server)
-          .post('/api/tunnel/stop')
+          .delete('/api/tunnel')
           .set('x-dorkos-agent', 'agent-token-abc');
 
         expect(res.status).toBe(200);
@@ -611,11 +611,11 @@ describe('Tunnel Route', () => {
         connected: true,
         url: 'https://made-up.ngrok.io',
       };
-      for (const path of ['/api/tunnel/status', '/api/tunnel/stream']) {
-        const res = await request(server).get(path).set('x-dorkos-agent', 'agent-token');
-        expect(res.status).toBe(403);
-        expect(JSON.stringify(res.body)).not.toContain('made-up.ngrok.io');
-      }
+      const res = await request(server)
+        .get('/api/tunnel/status')
+        .set('x-dorkos-agent', 'agent-token');
+      expect(res.status).toBe(403);
+      expect(JSON.stringify(res.body)).not.toContain('made-up.ngrok.io');
     });
 
     it('returns current tunnel status', async () => {
@@ -664,12 +664,12 @@ describe('Tunnel Route', () => {
     });
   });
 
-  describe('POST /api/tunnel/stop', () => {
+  describe('DELETE /api/tunnel', () => {
     it('stops only the own tunnel, never managed access (DOR-2086)', async () => {
       vi.mocked(tunnelManager.stopOwnTunnel).mockResolvedValue(undefined);
       setConfig({ enabled: true, domain: null, authtoken: null, auth: null });
 
-      const res = await request(server).post('/api/tunnel/stop');
+      const res = await request(server).delete('/api/tunnel');
 
       expect(res.status).toBe(200);
       expect(tunnelManager.stopOwnTunnel).toHaveBeenCalled();
@@ -686,7 +686,7 @@ describe('Tunnel Route', () => {
         auth: null,
       });
 
-      const res = await request(server).post('/api/tunnel/stop');
+      const res = await request(server).delete('/api/tunnel');
 
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ ok: true });
@@ -702,7 +702,7 @@ describe('Tunnel Route', () => {
         auth: null,
       });
 
-      await request(server).post('/api/tunnel/stop');
+      await request(server).delete('/api/tunnel');
 
       expect(configManager.set).toHaveBeenCalledWith(
         'tunnel',
@@ -714,7 +714,7 @@ describe('Tunnel Route', () => {
       vi.mocked(tunnelManager.stopOwnTunnel).mockRejectedValue(new Error('Disconnect failed'));
       setConfig(undefined);
 
-      const res = await request(server).post('/api/tunnel/stop');
+      const res = await request(server).delete('/api/tunnel');
 
       expect(res.status).toBe(500);
       expect(res.body).toMatchObject({
@@ -728,7 +728,7 @@ describe('Tunnel Route', () => {
       vi.mocked(tunnelManager.stopOwnTunnel).mockRejectedValue(new Error('Disconnect failed'));
       setConfig(undefined);
 
-      await request(server).post('/api/tunnel/stop');
+      await request(server).delete('/api/tunnel');
 
       expect(loggedErrors).toHaveBeenCalledWith(
         expect.stringContaining('[Tunnel]'),
@@ -745,7 +745,7 @@ describe('Tunnel Route', () => {
       setConfig({ enabled: true, domain: null, authtoken: null, auth: null });
       mockCanExpose.mockReturnValue(false);
 
-      const res = await request(server).post('/api/tunnel/stop');
+      const res = await request(server).delete('/api/tunnel');
 
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ ok: true });

@@ -1,6 +1,6 @@
 /**
  * The adapter routes that give a connection its settings: test, add and save
- * (`POST /adapters/test`, `POST /adapters`, `PATCH /adapters/:id/config`).
+ * (`POST /adapters/config-tests`, `POST /adapters`, `PATCH /adapters/:id/config`).
  *
  * A person's `env:` or `keychain:` setting reads the owner's own machine. Each
  * of these approves one (add, save) or resolves one (test), so when a
@@ -37,7 +37,7 @@ import {
   validationProblem,
 } from '@dorkos/http-kit';
 import type { Problem } from '@dorkos/shared/problem';
-import { presentsAgentIdentity } from '../middleware/agent-identity.js';
+import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { env } from '../env.js';
 import { readActivityActor } from '../services/activity/activity-actor.js';
@@ -278,7 +278,7 @@ export function registerSettingRoutes(router: Hono<ApiEnv>, deps: SettingRouteDe
   const { adapterManager, activity } = deps;
   const ownerExists = deps.ownerExists ?? (() => readOwnerAccount() !== null);
 
-  router.post('/adapters/test', async (c) => {
+  router.post('/adapters/config-tests', async (c) => {
     const parsed = AdapterTestRequestSchema.safeParse(readJsonBody(c));
     if (!parsed.success) return validationProblem(c, parsed.error);
     const { type, config } = parsed.data;

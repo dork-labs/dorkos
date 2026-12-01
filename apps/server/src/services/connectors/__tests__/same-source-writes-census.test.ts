@@ -26,9 +26,8 @@ import {
   PROMPT_KINDS,
   PROMPT_KIND_KEYS,
   type PromptKind,
-} from '@dorkos/shared/prompts/prompt-kinds';
+} from '../../core/prompts/prompt-kinds.js';
 import { composeCapabilityRegistryForDocs } from '../../core/self-description/dorkos-registry.js';
-import { MCP_TOOL_TIERS } from '../../core/mcp-tool-tiers.js';
 import { serializeCapability } from '../../core/capabilities/registry.js';
 import { OPERATOR_ONLY_CONFIG_PATHS } from '../../core/operator/config-write-policy.js';
 
@@ -49,6 +48,8 @@ const NAMING_FILES: Record<string, string> = {
   'services/core/prompts/connector-gate-facts.ts':
     'carries what the preflight read to the permission gate; it writes nothing',
   'services/core/prompts/should-ask.ts': 'decides on what the preflight read; it writes nothing',
+  'services/core/prompts/prompt-kinds.ts':
+    'the prompt-kind registry names the switch each kind reads; it writes nothing',
 };
 
 /**
@@ -123,11 +124,6 @@ describe('the writes-back switch is a person’s alone (DOR-4794)', () => {
       )
       .map((capability) => capability.id);
     expect(carrying).toEqual([]);
-  });
-
-  it('is no hand-registered MCP tool', () => {
-    const named = Object.keys(MCP_TOOL_TIERS).filter((id) => /writes?_?back/i.test(id));
-    expect(named).toEqual([]);
   });
 
   it('asks resolveConnectorOperator first on every route of the operator-only file', () => {

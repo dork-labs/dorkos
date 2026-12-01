@@ -337,13 +337,13 @@ export interface EvalSandbox {
  * tool has to satisfy both:
  *
  * 1. the RUNTIME's per-tool permission prompt — an `approval_required`
- *    SessionEvent answered at `POST /api/sessions/:id/approve|deny`. This is the
+ *    SessionEvent answered at `POST /api/sessions/:id/answers` (`approve` or `deny`). This is the
  *    prompt a person answers in the chat pane, and it is what stalled every
  *    tool-executing eval before this policy existed: nothing answered, so the
  *    turn sat until the harness timed out;
  * 2. the CAPABILITY TIER GATE — the `approval_required` payload a destructive
  *    capability returns instead of running, decided at
- *    `POST /api/approvals/:id/grant|deny`. This is the governance mechanism the
+ *    `POST /api/approvals/:id/decision`. This is the governance mechanism the
  *    governance suite exists to prove.
  *
  * DELIBERATELY NOT A BLANKET "SAY YES". {@link allowTools} is an allowlist and
@@ -405,7 +405,7 @@ export const ToolPermissionRecordSchema = z.object({
   answer: z.enum(['allow', 'deny']),
   /** ISO timestamp the answer was POSTed. */
   answeredAt: z.string(),
-  /** HTTP status the approve/deny route returned. */
+  /** HTTP status the answers door returned for the `approve` or `deny`. */
   status: z.number(),
 });
 
@@ -462,7 +462,7 @@ export const QuestionAnswerRecordSchema = z.object({
   toolCallId: z.string(),
   /** ISO timestamp the answer was POSTed. */
   answeredAt: z.string(),
-  /** HTTP status the submit-answers route returned. */
+  /** HTTP status the answers door returned for the `answer`. */
   status: z.number(),
 });
 

@@ -8,7 +8,7 @@
  * @module services/activity/activity-service
  */
 import { ulid } from 'ulidx';
-import { lt, gt, inArray, ne } from 'drizzle-orm';
+import { lt, gt, inArray, ne, or } from 'drizzle-orm';
 import { desc, and, eq, activityEvents, type Db } from '@dorkos/db';
 import type {
   ActivityItem,
@@ -34,6 +34,19 @@ interface EmitEvent {
   summary: string;
   linkPath?: string | null;
   metadata?: Record<string, unknown> | null;
+  /**
+   * The audit row's member mark (spec `member-checks` §7.2): `'outside'` for an allowed
+   * call by a caller the member directory made no member of. Not stored in the feed and
+   * never part of `metadata`: it is handed to observers beside the event, so the audit
+   * tee can carry it, and only server code that read the member gate's answer sets it.
+   */
+  auditMember?: 'outside';
+}
+
+/** What an observer is handed beside the event: facts the feed does not store. */
+export interface ActivityObserverFacts {
+  /** The audit row's member mark; see `EmitEvent.auditMember`. */
+  readonly auditMember?: 'outside';
 }
 
 /**
@@ -42,7 +55,7 @@ interface EmitEvent {
  * Called with the event exactly as it was written, AFTER the write succeeded —
  * so an observer never reacts to something that failed to persist.
  */
-export type ActivityObserver = (event: ActivityItem) => void;
+export type ActivityObserver = (event: ActivityItem, facts: ActivityObserverFacts) => void;
 
 /** One stored row, as the public shape: metadata parsed back into an object. */
 function toActivityItem(row: typeof activityEvents.$inferSelect): ActivityItem {
@@ -153,7 +166,10 @@ export class ActivityService {
       createdAt: now,
     };
     await this.db.insert(activityEvents).values(row);
-    this.notify({ ...row, metadata: event.metadata ?? null });
+    this.notify(
+      { ...row, metadata: event.metadata ?? null },
+      event.auditMember ? { auditMember: event.auditMember } : {}
+    );
   }
 
   /**
@@ -163,11 +179,12 @@ export class ActivityService {
    * neither the write that already happened nor the other observers.
    *
    * @param item - The event as it was written.
+   * @param facts - What the feed does not store, for the observers.
    */
-  private notify(item: ActivityItem): void {
+  private notify(item: ActivityItem, facts: ActivityObserverFacts): void {
     for (const observer of this.observers) {
       try {
-        observer(item);
+        observer(item, facts);
       } catch (err) {
         logger.warn('[Activity] An activity observer failed', { err, event: item.eventType });
       }
@@ -175,16 +192,29 @@ export class ActivityService {
   }
 
   /**
-   * Query activity events with cursor-based pagination and filtering.
+   * Query activity events with cursor-based pagination and filtering, newest
+   * first, the higher id first on a tie.
    *
    * @param query - Pagination and filter parameters
+   * @param after - For a reader paging on the whole key (the permission
+   *   history): only rows after this one in that order, ties on the time included.
    */
-  async list(query: ListActivityQuery): Promise<ListActivityResponse> {
+  async list(
+    query: ListActivityQuery,
+    after?: { at: string; id: string }
+  ): Promise<ListActivityResponse> {
     const { limit, before, categories, actorType, actorId, resourceId, since } = query;
     const conditions: SQL[] = [];
 
     if (before) {
       conditions.push(lt(activityEvents.occurredAt, before));
+    }
+    if (after) {
+      const sameTime = and(
+        eq(activityEvents.occurredAt, after.at),
+        lt(activityEvents.id, after.id)
+      );
+      conditions.push(or(lt(activityEvents.occurredAt, after.at), sameTime)!);
     }
     if (categories) {
       const cats = categories.split(',').map((c) => c.trim()) as ActivityCategory[];
@@ -208,7 +238,7 @@ export class ActivityService {
       .select()
       .from(activityEvents)
       .where(conditions.length > 0 ? and(...conditions) : undefined)
-      .orderBy(desc(activityEvents.occurredAt))
+      .orderBy(desc(activityEvents.occurredAt), desc(activityEvents.id))
       .limit(limit + 1);
 
     const hasMore = rows.length > limit;

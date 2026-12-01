@@ -64,7 +64,8 @@ import type {
   LoginEnabledLookup,
 } from '../services/core/approvals/index.js';
 import { APPROVAL_TOKEN_HEADER } from '../services/core/capabilities/index.js';
-import { presentsAgentIdentity } from '../middleware/agent-identity.js';
+import { presentsProgramCredential } from './http/program-credential.js';
+import { presentsAgentIdentity } from './http/agent-identity-header.js';
 import { isInstallOwner } from '../services/core/auth/install-owner.js';
 import {
   credentialGated,
@@ -140,6 +141,18 @@ export interface OperatorCookieRefusal {
 }
 
 /**
+ * The cookie bar's sentence for one subject, without its full stop: "Only a
+ * person signed in to DorkOS can change {subject}". One definition, so the bar
+ * and the first-Send bar's refusal ({@link firstSendBarRefusal} in
+ * `lib/http/person-bar.ts`) say the same words.
+ *
+ * @param subject - What the caller tried to change.
+ */
+export function operatorCookieRefusalError(subject: string): string {
+  return `Only a person signed in to DorkOS can change ${subject}`;
+}
+
+/**
  * Require that this request came from a person signed in to the app, proved
  * by a session cookie, wherever one can exist: whenever the gate asked for a
  * credential, and at this computer once an owner exists (DOR-3330). Allow only
@@ -193,7 +206,7 @@ export function requireOperatorCookieUnderLogin(
   return {
     status: 403,
     code: OPERATOR_COOKIE_REQUIRED_CODE,
-    error: `Only a person signed in to DorkOS can change ${subject}`,
+    error: operatorCookieRefusalError(subject),
   };
 }
 
@@ -242,13 +255,17 @@ export function requireOperatorCookieUnderLogin(
  * @param facts - The request's facts.
  * @returns True only when a person is positively established — a session cookie
  *   wherever one can exist, or the person at this computer of an install with
- *   no owner yet — with neither
- *   an agent identity nor an approval token presented.
+ *   no owner yet — with no agent identity, no approval token and no API key.
  */
 export function clearsTheAgentBar(
   facts: Pick<RequestFacts, 'headers' | 'user' | 'agentIdentity'> & GatedFacts
 ): boolean {
   if (requireOperatorCookieUnderLogin(facts, 'this') !== undefined) return false;
+  // A key is a program, never the person, in every posture (DOR-5313, Security
+  // t2d). A write already needs the person's session wherever a key can exist
+  // (a key has an owner, so an owner exists), but with login off a read asks
+  // for none, so without this a key passed every person-only read.
+  if (facts.user?.credential === 'api-key') return false;
   return resolveDecisionAuthority(readCallerAuthority(facts)).allowed;
 }
 
@@ -367,24 +384,47 @@ export function isPersonTurn(
 export type PersonAtThisComputerRefusal = 'not-at-this-computer' | 'not-a-person';
 
 /**
- * Headers only a program sends: a bearer, an API key (the gate accepts
- * `x-api-key` as one), or a proxy's credential. The app sends none of them, so
- * any one of them, valid or not, means a program rather than the person.
+ * Whether a program or an agent made this request: an agent token, an
+ * approval token or a program credential header (`lib/http/program-credential.ts`). Never the app.
+ *
+ * @param facts - The request's headers and resolved agent.
  */
-export const PROGRAM_CREDENTIAL_HEADERS = [
-  'authorization',
-  'x-api-key',
-  'proxy-authorization',
-] as const;
+export function presentsProgram(facts: Pick<RequestFacts, 'headers' | 'agentIdentity'>): boolean {
+  return (
+    presentsAgentIdentity(facts) ||
+    facts.headers[APPROVAL_TOKEN_HEADER] !== undefined ||
+    presentsProgramCredential(facts)
+  );
+}
 
 /**
- * Whether a request carries any {@link PROGRAM_CREDENTIAL_HEADERS}: a program,
- * never the app, valid or not. The one definition every person bar reads.
+ * The place, person and session halves of {@link requirePersonAtThisComputer},
+ * unchanged and in its order, without its owner test (spec `member-checks`
+ * §9.2, G10). With a proved identity it asks only that it be a browser
+ * session. A site guarding this computer's own things pairs it with
+ * `computerOwner().is(facts.user)` when the request carries a signed-in user,
+ * and refuses that as `not-a-person`; `requirePersonAtThisComputer` pairs it
+ * with `isInstallOwner`.
  *
- * @param facts - The request's headers.
+ * @param facts - The request's facts.
+ * @returns `undefined` when those halves pass, otherwise why not.
  */
-export function presentsProgramCredential(facts: Pick<RequestFacts, 'headers'>): boolean {
-  return PROGRAM_CREDENTIAL_HEADERS.some((name) => facts.headers[name] !== undefined);
+export function personHereRefusal(
+  facts: Pick<RequestFacts, 'headers' | 'user' | 'agentIdentity'> & GatedFacts
+): PersonAtThisComputerRefusal | undefined {
+  const here = isAtThisComputer(facts);
+  if (!here && !isOnEncryptedConnection(facts)) return 'not-at-this-computer';
+  if (presentsAgentIdentity(facts)) return 'not-a-person';
+  if (facts.headers[APPROVAL_TOKEN_HEADER] !== undefined) return 'not-a-person';
+  if (facts.user) return facts.user.credential === 'cookie' ? undefined : 'not-a-person';
+  // No proved identity: only the open gate at this computer, with no owner who
+  // could prove themselves, stands for a person (DOR-3330).
+  if (!here) return 'not-a-person';
+  if (personSessionRequired(facts)) {
+    notePersonSessionMissing(facts);
+    return 'not-a-person';
+  }
+  return presentsProgramCredential(facts) ? 'not-a-person' : undefined;
 }
 
 /**
@@ -411,9 +451,10 @@ export function presentsProgramCredential(facts: Pick<RequestFacts, 'headers'>):
  *   must be a browser session (never a per-user API key) of the install's
  *   owner. With none, the request must be at this computer, the gate must have
  *   been open (this computer does not ask for a password) AND the request must
- *   carry no `Authorization`, `X-Api-Key` or `Proxy-Authorization` header: an
- *   API key, an MCP token or a turn's bearer is a program, not the app, even
- *   where the open gate never read it.
+ *   present no program credential (`lib/http/program-credential.ts`): a bearer
+ *   key, an `X-Api-Key`, a `Proxy-Authorization` or any other `Authorization`
+ *   scheme is a program, not the app. A tunnel's Basic auth is no credential,
+ *   so it does not count against the person.
  *
  * With no owner yet, a program on this machine that sends no agent header and
  * no credential header reads as the app (DOR-505); once an owner exists it
@@ -425,23 +466,10 @@ export function presentsProgramCredential(facts: Pick<RequestFacts, 'headers'>):
 export function requirePersonAtThisComputer(
   facts: Pick<RequestFacts, 'headers' | 'user' | 'agentIdentity'> & GatedFacts
 ): PersonAtThisComputerRefusal | undefined {
-  const here = isAtThisComputer(facts);
-  if (!here && !isOnEncryptedConnection(facts)) return 'not-at-this-computer';
-  if (presentsAgentIdentity(facts)) return 'not-a-person';
-  if (facts.headers[APPROVAL_TOKEN_HEADER] !== undefined) return 'not-a-person';
-  if (facts.user) {
-    return facts.user.credential === 'cookie' && isInstallOwner(facts.user)
-      ? undefined
-      : 'not-a-person';
-  }
-  // No proved identity: only the open gate at this computer, with no owner who
-  // could prove themselves, stands for a person (DOR-3330).
-  if (!here) return 'not-a-person';
-  if (personSessionRequired(facts)) {
-    notePersonSessionMissing(facts);
-    return 'not-a-person';
-  }
-  return presentsProgramCredential(facts) ? 'not-a-person' : undefined;
+  const refusal = personHereRefusal(facts);
+  if (refusal !== undefined) return refusal;
+  // The front door (class (b)) keeps its own owner read (spec `member-checks` §9.2).
+  return facts.user && !isInstallOwner(facts.user) ? 'not-a-person' : undefined;
 }
 
 /** Refusal code when only the owner, at this computer, may make a change. */

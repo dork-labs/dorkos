@@ -19,44 +19,31 @@ const q = (question: string, header: string, multiSelect = false): QuestionItem 
 const questions: QuestionItem[] = [q('What size?', 'Size'), q('Which toppings?', 'Toppings', true)];
 
 describe('toSdkQuestionAnswers (canonical index-keyed → SDK question-text-keyed)', () => {
-  it('re-keys a single-select answer by question text', () => {
-    expect(toSdkQuestionAnswers({ '0': 'Large' }, questions)).toEqual({
-      'What size?': 'Large',
-    });
-  });
-
-  it('passes through a comma-joined multi-select value, re-keyed by text', () => {
-    expect(toSdkQuestionAnswers({ '0': 'Large', '1': 'Cheese, Onion' }, questions)).toEqual({
-      'What size?': 'Large',
-      'Which toppings?': 'Cheese, Onion',
-    });
-  });
-
-  it('normalizes a legacy JSON-array value to comma-separated', () => {
-    expect(toSdkQuestionAnswers({ '1': JSON.stringify(['Cheese', 'Onion']) }, questions)).toEqual({
-      'Which toppings?': 'Cheese, Onion',
-    });
-  });
-
-  it('does not reinterpret a single-select freeform answer that looks like JSON', () => {
-    // Q0 is single-select — a freeform "Other" answer must reach the agent verbatim.
-    expect(toSdkQuestionAnswers({ '0': '[1, 2, 3]' }, questions)).toEqual({
-      'What size?': '[1, 2, 3]',
-    });
-  });
-
-  it('passes non-numeric keys through unchanged (idempotent)', () => {
-    expect(toSdkQuestionAnswers({ 'What size?': 'Large' }, questions)).toEqual({
-      'What size?': 'Large',
-    });
-  });
-
-  it('passes out-of-range indices through by their key', () => {
-    expect(toSdkQuestionAnswers({ '9': 'x' }, questions)).toEqual({ '9': 'x' });
-  });
-
-  it('returns an empty object for no answers', () => {
-    expect(toSdkQuestionAnswers({}, questions)).toEqual({});
+  it.each([
+    [
+      're-keys a single-select answer by question text',
+      { '0': 'Large' },
+      { 'What size?': 'Large' },
+    ],
+    [
+      'passes a comma-joined multi-select value through, re-keyed by text',
+      { '0': 'Large', '1': 'Cheese, Onion' },
+      { 'What size?': 'Large', 'Which toppings?': 'Cheese, Onion' },
+    ],
+    [
+      'passes an answer that looks like a JSON list through exactly as typed',
+      { '0': '[1, 2, 3]', '1': '["a","b"]' },
+      { 'What size?': '[1, 2, 3]', 'Which toppings?': '["a","b"]' },
+    ],
+    [
+      'passes non-numeric keys through unchanged (idempotent)',
+      { 'What size?': 'Large' },
+      { 'What size?': 'Large' },
+    ],
+    ['passes out-of-range indices through by their key', { '9': 'x' }, { '9': 'x' }],
+    ['returns an empty object for no answers', {}, {}],
+  ])('%s', (_case, answers, expected) => {
+    expect(toSdkQuestionAnswers(answers, questions)).toEqual(expected);
   });
 });
 

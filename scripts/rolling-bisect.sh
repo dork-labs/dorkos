@@ -3,6 +3,8 @@
 #
 #   scripts/rolling-bisect.sh decide <facts.json>
 #   scripts/rolling-bisect.sh facts <run-id>
+#   scripts/rolling-bisect.sh sweep
+#   scripts/rolling-bisect.sh probe <workflow-file> <origin-run-id> [<sha>]
 #
 # DOR-5122, under DOR-5098 (Dorian, Nov 23: release fast, fix forward). The
 # decision behind .github/workflows/rolling-bisect.yml.
@@ -18,14 +20,33 @@
 # that merge out and runs the full suite on it in a concurrency group of its
 # own, so it never cancels or waits behind a rolling push run. H passing on
 # that probe is a flake: said once, no culprit. H failing again (its second
-# failure) starts the binary search for the first bad merge between the last
-# green push run (G) and H. Each dispatch halves the range, so a range of N
+# failure) starts the binary search for the first bad merge between the base
+# (G) and H. Each dispatch halves the range, so a range of N
 # merges costs one probe of H plus at most ceil(log2(N)) runs (N <= 16, so at
 # most 5 in all), plus at most one re-run of the failed jobs of each other run
 # that fails, so a flake never blames anyone. A range of one merge is H: the
 # probe alone names it.
 #
+# G is the newest completed push run before H that is green, or red with at
+# least one of H's failure families passed (main already red for another
+# reason, as on Nov 26-28, when the last green run was out of reach and the
+# answer was no-green-run-before). The bisect then looks for the families of
+# H that passed at G (bisectFamilies): one failing at G too was already broken
+# and is not this break. The newest such run is never older than the last
+# green one, so the range is never longer than from the last green run. A
+# family "passed" when the run's latest attempt has at least one job of it
+# and every one succeeded, so a family whose jobs were skipped or cancelled
+# says nothing. No such run in the push runs read: `inconclusive
+# no-green-run-before`, as before.
+#
+# The same rule reads every run in the range: one that failed only in other
+# families while every bisected family passed is a good point, at its first
+# attempt. One that failed in a bisected family is bad, after a re-run as
+# before.
+#
 # `decide` prints one line:
+#   decided <key>           this state was already decided (see THE RECORD):
+#                           nothing to do, checked before anything else;
 #   dispatch <sha>          test this merge next (H itself first);
 #   rerun <run-id>          a bisect run below H failed once: re-run its failed
 #                           jobs, so a flake never counts as a bad merge (the
@@ -40,33 +61,94 @@
 #   skip <reason>           nothing to bisect (not a rolling failure, main
 #                           recovered).
 #
+# THE RECORD (Dec 1). A bisect run's completion wakes nothing: it was
+# dispatched with the workflow's own token, and GitHub starts no workflow run
+# for an event that token caused (dispatch excepted). So the schedule sweeps
+# (`sweep`), and a decision can now be reached three ways (the failed push
+# run, a manual `run_id` dispatch, the schedule). Each state of a bisect gets
+# exactly one decision: its key is the newest finished bisect run of the
+# origin (or the origin itself before any) and its attempt, `<id>-<attempt>`.
+# rolling-bisect.yml's `next` job uploads an artifact named
+# rolling-bisect-decided-<key> for the newest decision it acted on (any but
+# `wait` and `decided`), inside the workflow's concurrency group and before
+# the report and revert jobs start, so any later run reads it (`decided`) and
+# does nothing. Since Dec 1 that job also waits for the bisect run it started
+# and decides again (scripts/rolling-bisect-next.sh), so the wake-ups above
+# are backstops.
+#
+# `sweep` finds, for each workflow in ROLLING_FILES, the bisects whose newest
+# bisect run finished in the last WINDOW seconds with none in flight and no
+# record. A bisect run is found by the workflow's path and this repository's
+# id, as a workflow_dispatch on main; only then is its title read for the run
+# it bisects. Its head must be on main, and that run is read again and must be
+# a failed push run on main of the same workflow. Prints `<run-id>
+# <workflow-id>` for one of them (each gets a turn, one per 15-minute tick),
+# or nothing. Reads only: the two listings, plus one record read per recent
+# finished bisect.
+#
 # facts.json: {origin, workflow, workflowFile, url, event, branch, sha,
-#              conclusion, attempt, good, newerGreen, workflowChanged,
-#              originFamilies, range: [{sha, subject, pr}] (oldest first, H
-#              last) | null, points: [{sha, kind, id, status, conclusion,
-#              attempt, families}]}
+#              conclusion, attempt, key, record, decided,
+#              good, goodKind (green | family | null),
+#              newerGreen, workflowChanged, originFamilies, bisectFamilies
+#              (originFamilies when absent),
+#              range: [{sha, subject, pr}] (oldest first, H last) | null,
+#              points: [{sha, kind, id, status, conclusion, attempt,
+#              families, passed}]}
 # A point is a completed push run or a bisect run of the same workflow; a
-# family is a failed job's name without its " (i/N)" shard suffix.
+# family is a job's name without its " (i/N)" shard suffix. A failed point in
+# the range carries `families` (the failed ones) and `passed` (the ones whose
+# jobs all succeeded).
 #
 # `facts` builds it from GitHub reads (GH overrides the binary; REPO defaults
-# to $GITHUB_REPOSITORY, then dork-labs/dorkos). <run-id> is the failed push
-# run, or one of its bisect runs (titled "bisect <sha> for run <id>"), which
-# resolves to the push run it bisects. Reads only.
+# to $GITHUB_REPOSITORY, then dork-labs/dorkos; REPO_ID to
+# $GITHUB_REPOSITORY_ID, then a read). <run-id> is the failed push run, or one
+# of its bisect runs (titled "bisect <sha> for run <id>", a workflow_dispatch
+# on main in this repository), which resolves to the push run it bisects; that
+# run must be of the same workflow. Reads only.
 #
 # Bisect runs use main's copy of the workflow on an older tree, which is only
 # the tree's own workflow when that file did not change since G; when it did,
 # the answer is `inconclusive workflow-changed`.
 #
+# `probe` prints the id of the newest bisect run of <origin-run-id> in
+# <workflow-file>, found as `sweep` finds them (path, repository, event,
+# branch, then the title): the one titled for <sha> in any state, or without
+# <sha> the newest still in flight. Prints nothing when there is none. Reads
+# one listing. scripts/rolling-bisect-next.sh waits on the run it names.
+#
 # Exit codes: 0 a decision was printed; 2 usage or unreadable input.
-# Fixtures: scripts/test-rolling-bisect.sh.
+# Fixtures: scripts/test-rolling-bisect.sh, scripts/test-rolling-bisect-wait.sh.
 set -uo pipefail
 
 GH=${GH:-gh}
 REPO=${REPO:-${GITHUB_REPOSITORY:-dork-labs/dorkos}}
+REPO_ID=${REPO_ID:-${GITHUB_REPOSITORY_ID:-}}
 MAX_MERGES=16
+# The rolling workflows' files, for `sweep`: rolling-bisect.yml's `workflows:`
+# as <name>.yml (scripts/test-rolling-bisect-sweep.sh fails on any drift).
+ROLLING_FILES='browser-test.yml test.yml'
+# How long after a bisect run finishes the sweep still resumes it: twelve ticks.
+WINDOW=10800
+RECORD_PREFIX=rolling-bisect-decided-
+# A workflow's bisect runs, from a listing of its workflow_dispatch runs on
+# main ($path, $repo): identified by the workflow's path, this repository, the
+# event and the branch, and only then by the title, which names the run it
+# bisects (.of).
+PROBES='[.workflow_runs[]? | select(.event == "workflow_dispatch" and .head_branch == "main"
+    and .repository.id == $repo and .head_repository.id == $repo
+    and ((.path // "") | sub("@.*$"; "")) == $path
+    and ((.display_title // "") | test("^bisect [0-9a-f]{40} for run [1-9][0-9]*$")))
+  | {id, attempt: .run_attempt, status, conclusion, head: .head_sha, wf: .workflow_id,
+     updated: .updated_at, sha: (.display_title | split(" ")[1]),
+     of: (.display_title | split(" ")[4] | tonumber)}]'
+# Per bisected run with none in flight, its newest finished bisect run.
+LATEST='group_by(.of) | map(select(all(.[]; .status == "completed")) | max_by(.updated))'
+# Red push runs before H whose jobs are read in the search for G; a green run
+# further back is still found without a read.
+SCAN=20
 
 usage() {
-  sed -n '4,5p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '4,7p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 err() {
@@ -84,17 +166,27 @@ decide() {
     # One point: pending | good | bad | rerun | other | void | ignore. A
     # failure counts once it has happened twice: a run re-run once, or the
     # probe of H, which is the second failure of H (its push run was the first).
+    # A failure only in other families, with every bisected family passed, is good.
     def state($fam; $isH):
-      if .status != "completed" then "pending"
+      . as $p
+      | if .status != "completed" then "pending"
       elif .conclusion == "success" then "good"
       elif failed then
-        if (.attempt // 1) < 2 and ((.kind == "bisect" and $isH) | not) then
-          (if .kind == "bisect" then "rerun" else "ignore" end)
-        elif any((.families // [])[]; . as $x | $fam | index($x) != null) then "bad"
-        else "other" end
+        any(($p.families // [])[]; . as $x | $fam | index($x) != null) as $mine
+        | if ($mine | not) and ($fam | length) > 0
+            and all($fam[]; . as $x | ($p.passed // []) | index($x) != null) then "good"
+          elif (.attempt // 1) < 2 and ((.kind == "bisect" and $isH) | not) then
+            (if .kind == "bisect" then "rerun" else "ignore" end)
+          elif $mine then "bad"
+          else "other" end
+      # A rolling push run is cancelled whenever a newer merge lands before it
+      # finishes (one run in flight on main), so a cancelled push run says
+      # nothing about its commit. Only a cancelled bisect run voids the search.
+      elif .kind == "push" then "ignore"
       else "void" end;
     . as $f
-    | if .event != "push" or .branch != "main" then skip("not-a-push-to-main")
+    | if .decided == true then "decided \(.key)"
+      elif .event != "push" or .branch != "main" then skip("not-a-push-to-main")
       elif (failed | not) then skip("not-a-failure")
       elif .newerGreen == true then skip("main-recovered")
       elif ((.good // "") | test("^[0-9a-f]{40}$") | not) then out("no-green-run-before")
@@ -105,7 +197,7 @@ decide() {
       else
         ($f.range | map(.sha)) as $shas
         | ($shas | length) as $n
-        | ($f.originFamilies // []) as $fam
+        | ($f.bisectFamilies // $f.originFamilies // []) as $fam
         | [ $f.points[]? | . as $p | ($shas | index($p.sha)) as $i | select($i != null)
             | {i: $i, id, kind, st: state($fam; $i == $n - 1)} ] as $pts
         | [$pts[] | select(.i == $n - 1) | .st] as $h
@@ -134,26 +226,82 @@ decide() {
       end' "$f" || err "could not decide"
 }
 
-# Failed job families of one run's latest attempt, the fan-in (the job named
-# after the workflow) dropped when anything else failed.
-families() {
+# One run's latest-attempt jobs as {failed, passed}: the failed families, the
+# fan-in (the job named after the workflow) dropped when anything else failed,
+# and the families whose jobs all succeeded.
+jobs_of() {
   local run=$1 wf=$2
   "$GH" api "repos/$REPO/actions/runs/$run/jobs?filter=latest&per_page=100" \
-    --jq "[.jobs[] | select(.conclusion == \"failure\" or .conclusion == \"timed_out\") | .name | sub(\" \\\\([0-9]+/[0-9]+\\\\)\$\"; \"\")] | unique | (. - [$(jq -Rn --arg w "$wf" '$w')]) as \$g | if (\$g | length) > 0 then \$g else . end"
+    --jq "[.jobs[] | {f: (.name | sub(\" \\\\([0-9]+/[0-9]+\\\\)\$\"; \"\")), c: .conclusion}] | group_by(.f)
+      | {failed: ([.[] | select(any(.[]; .c == \"failure\" or .c == \"timed_out\")) | .[0].f]
+          | (. - [$(jq -Rn --arg w "$wf" '$w')]) as \$g | if (\$g | length) > 0 then \$g else . end),
+         passed: [.[] | select(all(.[]; .c == \"success\")) | .[0].f]}"
+}
+families() { jobs_of "$1" "$2" | jq -c .failed; }
+
+# G for a failure at <created> in families <fam>, as {good, kind, families}:
+# the newest completed push run before it that is green (all of <fam>), or red
+# with some of <fam> passed (those; the jobs of at most SCAN red runs are
+# read). Prints nothing when there is none.
+base() {
+  local pushes=$1 created=$2 fam=$3 wf=$4 id co sha n=0 j
+  while read -r id co sha; do
+    [ -n "$id" ] || continue
+    if [ "$co" = success ]; then
+      jq -cn --arg s "$sha" --argjson f "$fam" '{good: $s, kind: "green", families: $f}'
+      return 0
+    fi
+    # A cancelled or skipped run (a rolling run replaced before it started) is
+    # passed over unread.
+    [ "$co" = failure ] || [ "$co" = timed_out ] || continue
+    n=$((n + 1))
+    [ "$n" -le "$SCAN" ] || continue
+    j=$(jobs_of "$id" "$wf") || return 1
+    j=$(jq -c --arg s "$sha" --argjson fam "$fam" '[$fam[] as $x | select(.passed | index($x) != null) | $x] as $p
+      | if ($p | length) > 0 then {good: $s, kind: "family", families: $p} else empty end' <<<"$j")
+    if [ -n "$j" ]; then
+      echo "$j"
+      return 0
+    fi
+  done < <(jq -r --arg c "$created" '[.[] | select(.status == "completed" and .created < $c)]
+    | sort_by(.created) | reverse | .[] | "\(.id) \(.conclusion) \(.sha)"' <<<"$pushes")
 }
 
+# This repository's id: REPO_ID, else one read.
+repo_id() {
+  if [ -z "$REPO_ID" ]; then
+    REPO_ID=$("$GH" api "repos/$REPO" --jq .id) || err "could not read $REPO"
+  fi
+  [[ "$REPO_ID" =~ ^[1-9][0-9]*$ ]] || err "unexpected repository id"
+}
+
+# The record's name for a decision key, and whether it exists (0 yes, 1 no).
+record_of() { echo "$RECORD_PREFIX$1"; }
+decided() {
+  local n
+  [[ "$1" =~ ^[1-9][0-9]*-[1-9][0-9]*$ ]] || err "unexpected decision key"
+  n=$("$GH" api "repos/$REPO/actions/artifacts?name=$(record_of "$1")&per_page=1" --jq .total_count) ||
+    err "could not read the record of $1"
+  [ "${n:-0}" -gt 0 ]
+}
+
+RUN='{id, attempt: .run_attempt, status, conclusion, event, branch: .head_branch, sha: .head_sha, wf: .workflow_id, name, path: ((.path // "") | sub("@.*$"; "")), repo: .head_repository.id, url: .html_url, title: .display_title, created: .created_at}'
+
 facts() {
-  local run=$1 r title origin wfid wf file h created pushes bisects good newer range changed fam pts
-  r=$("$GH" api "repos/$REPO/actions/runs/$run" \
-    --jq '{id, attempt: .run_attempt, status, conclusion, event, branch: .head_branch, sha: .head_sha, wf: .workflow_id, name, path, url: .html_url, title: .display_title, created: .created_at}') ||
-    err "could not read run $run"
+  local run=$1 r p title origin wfid wf file h created pushes bisects b good newer range changed fam pts key
+  repo_id
+  r=$("$GH" api "repos/$REPO/actions/runs/$run" --jq "$RUN") || err "could not read run $run"
   title=$(jq -r '.title // ""' <<<"$r")
+  # A bisect run of this repository's main resolves to the run it bisects,
+  # which must be of the same workflow.
   if [ "$(jq -r .event <<<"$r")" = workflow_dispatch ] &&
+    jq -e --argjson repo "$REPO_ID" '.branch == "main" and .repo == $repo' <<<"$r" >/dev/null &&
     [[ "$title" =~ ^bisect\ [0-9a-f]{40}\ for\ run\ ([1-9][0-9]*)$ ]]; then
     origin=${BASH_REMATCH[1]}
-    r=$("$GH" api "repos/$REPO/actions/runs/$origin" \
-      --jq '{id, attempt: .run_attempt, status, conclusion, event, branch: .head_branch, sha: .head_sha, wf: .workflow_id, name, path, url: .html_url, title: .display_title, created: .created_at}') ||
-      err "could not read run $origin"
+    p=$r
+    r=$("$GH" api "repos/$REPO/actions/runs/$origin" --jq "$RUN") || err "could not read run $origin"
+    jq -e --argjson p "$p" '.wf == $p.wf and .path == $p.path' <<<"$r" >/dev/null ||
+      err "run $run bisects a run of another workflow"
   fi
   origin=$(jq -r .id <<<"$r")
   wfid=$(jq -r .wf <<<"$r")
@@ -166,7 +314,10 @@ facts() {
   pushes=$("$GH" api "repos/$REPO/actions/workflows/$wfid/runs?branch=main&event=push&per_page=100" \
     --jq '[.workflow_runs[] | {sha: .head_sha, kind: "push", id, status, conclusion, attempt: .run_attempt, created: .created_at}]') ||
     err "could not read the push runs"
-  good=$(jq -r --arg c "$created" '[.[] | select(.conclusion == "success" and .created < $c)] | sort_by(.created) | last | .sha // ""' <<<"$pushes")
+  fam=$(families "$origin" "$wf") || err "could not read the jobs of run $origin"
+  b=$(base "$pushes" "$created" "$fam" "$wf") || err "could not read the jobs of the push runs before ${h:0:7}"
+  [ -n "$b" ] || b=null
+  good=$(jq -r '.good // ""' <<<"$b")
   newer=$(jq --arg c "$created" 'any(.[]; .conclusion == "success" and .created > $c)' <<<"$pushes")
 
   range=null
@@ -198,41 +349,99 @@ facts() {
     range=$(jq --argjson p "$withpr" 'map(. as $c | $c + {pr: ($p[] | select(.sha == $c.sha) | .pr)})' <<<"$range")
   fi
 
-  bisects=$("$GH" api "repos/$REPO/actions/workflows/$wfid/runs?event=workflow_dispatch&branch=main&per_page=100" \
-    --jq '[.workflow_runs[] | select((.display_title // "") | test("^bisect [0-9a-f]{40} for run [0-9]+$"))
-      | {sha: (.display_title | split(" ")[1]), kind: "bisect", id, status, conclusion, attempt: .run_attempt}]') ||
+  local dispatches
+  dispatches=$("$GH" api "repos/$REPO/actions/workflows/$wfid/runs?event=workflow_dispatch&branch=main&per_page=100") ||
     err "could not read the bisect runs"
+  bisects=$(jq -c '[.workflow_runs[]? | select((.display_title // "") | test("^bisect [0-9a-f]{40} for run [0-9]+$"))
+    | {sha: (.display_title | split(" ")[1]), kind: "bisect", id, status, conclusion, attempt: .run_attempt}]' <<<"$dispatches") ||
+    err "could not read the bisect runs"
+  # The decision key: this run's newest finished bisect run, else the run.
+  key=$(jq -r --argjson repo "$REPO_ID" --arg path "$(jq -r .path <<<"$r")" --argjson o "$origin" --argjson r "$r" \
+    "$PROBES"' | map(select(.of == $o and .status == "completed")) | max_by(.updated)
+      | if . == null then "\($r.id)-\($r.attempt)" else "\(.id)-\(.attempt)" end' <<<"$dispatches") ||
+    err "could not read the bisect runs"
+  local was=false
+  if decided "$key"; then was=true; fi
 
-  fam=$(families "$origin" "$wf") || err "could not read the jobs of run $origin"
-  # Every completed push run and every bisect run, with its families when it
-  # failed after a re-run, or when it is a probe of H (H's second failure):
-  # the only failures that count.
+  # Every completed push run and every bisect run; a failed one in the range
+  # carries its failed and passed families, the only ones decide reads.
   pts='[]'
-  local p id
+  local p id j shas
+  shas=$(jq -c 'if type == "array" then map(.sha) else [] end' <<<"$range")
   while IFS= read -r p; do
     [ -n "$p" ] || continue
-    if jq -e --arg h "$h" '.status == "completed" and (.conclusion == "failure" or .conclusion == "timed_out")
-      and (.attempt >= 2 or (.kind == "bisect" and .sha == $h))' <<<"$p" >/dev/null; then
+    if jq -e --argjson s "$shas" '.status == "completed" and (.conclusion == "failure" or .conclusion == "timed_out")
+      and (.sha as $x | $s | index($x) != null)' <<<"$p" >/dev/null; then
       id=$(jq -r .id <<<"$p")
       if [ "$id" = "$origin" ]; then
         p=$(jq --argjson f "$fam" '. + {families: $f}' <<<"$p")
       else
-        p=$(jq --argjson f "$(families "$id" "$wf")" '. + {families: $f}' <<<"$p") || err "could not read the jobs of run $id"
+        j=$(jobs_of "$id" "$wf") || err "could not read the jobs of run $id"
+        p=$(jq --argjson j "$j" '. + {families: $j.failed, passed: $j.passed}' <<<"$p")
       fi
     fi
     pts=$(jq --argjson p "$p" '. + [$p | del(.created)]' <<<"$pts")
   done < <(jq -c --argjson b "$bisects" '[.[] | select(.status == "completed")] + $b | .[]' <<<"$pushes")
 
-  jq -n --argjson r "$r" --arg file "$file" --arg good "$good" --argjson newer "$newer" \
+  jq -n --argjson r "$r" --arg file "$file" --argjson b "$b" --argjson newer "$newer" \
     --argjson range "$range" --argjson changed "$changed" --argjson fam "$fam" --argjson pts "$pts" \
+    --arg key "$key" --arg record "$(record_of "$key")" --argjson was "$was" \
     '{origin: $r.id, workflow: $r.name, workflowFile: $file, url: $r.url, event: $r.event,
       branch: $r.branch, sha: $r.sha, conclusion: $r.conclusion, attempt: $r.attempt,
-      good: (if $good == "" then null else $good end), newerGreen: $newer, workflowChanged: $changed,
-      originFamilies: $fam, range: $range, points: $pts}'
+      key: $key, record: $record, decided: $was,
+      good: $b.good, goodKind: $b.kind, newerGreen: $newer, workflowChanged: $changed,
+      originFamilies: $fam, bisectFamilies: ($b.families // $fam), range: $range, points: $pts}'
+}
+
+sweep() {
+  local now file runs c id att sha wf of o picks='[]' n
+  repo_id
+  now=${NOW:-$(date +%s)}
+  for file in $ROLLING_FILES; do
+    runs=$("$GH" api "repos/$REPO/actions/workflows/$file/runs?event=workflow_dispatch&branch=main&per_page=100") ||
+      err "could not read the dispatch runs of $file"
+    c=$(jq -r --argjson repo "$REPO_ID" --arg path ".github/workflows/$file" --argjson since $((now - WINDOW)) \
+      "$PROBES | $LATEST"' | map(select(.updated | fromdateiso8601 >= $since)) | sort_by(.updated) | .[]
+        | "\(.id) \(.attempt) \(.head) \(.wf) \(.of)"' <<<"$runs") || err "could not read the dispatch runs of $file"
+    while read -r id att sha wf of <&3; do
+      [ -n "$id" ] || continue
+      ! decided "$id-$att" || continue
+      # Its head is on main's history.
+      case $("$GH" api "repos/$REPO/compare/$sha...main" --jq .status) in
+        ahead | identical) ;;
+        *) continue ;;
+      esac
+      # The run it bisects, read again: a failed push run on main of the same workflow.
+      o=$("$GH" api "repos/$REPO/actions/runs/$of" --jq "$RUN") || err "could not read run $of"
+      jq -e --argjson repo "$REPO_ID" --argjson wf "$wf" --arg path ".github/workflows/$file" \
+        '.event == "push" and .branch == "main" and (.conclusion == "failure" or .conclusion == "timed_out")
+          and .wf == $wf and .path == $path and .repo == $repo' <<<"$o" >/dev/null || continue
+      picks=$(jq -c --argjson id "$id" --argjson wf "$wf" '. + [{id: $id, wf: $wf}]' <<<"$picks")
+    done 3<<<"$c"
+  done
+  n=$(jq length <<<"$picks")
+  [ "$n" -gt 0 ] || return 0
+  jq -r --argjson i $(((now / 900) % n)) '.[$i] | "\(.id) \(.wf)"' <<<"$picks"
+}
+
+probe() {
+  local file=$1 of=$2 sha=${3:-} runs
+  [[ " $ROLLING_FILES " == *" $file "* ]] || err "not a rolling workflow: $file"
+  repo_id
+  runs=$("$GH" api "repos/$REPO/actions/workflows/$file/runs?event=workflow_dispatch&branch=main&per_page=100") ||
+    err "could not read the dispatch runs of $file"
+  jq -r --argjson repo "$REPO_ID" --arg path ".github/workflows/$file" --argjson of "$of" --arg sha "$sha" \
+    "$PROBES"' | map(select(.of == $of and (if $sha == "" then .status != "completed" else .sha == $sha end)))
+      | max_by(.id) | .id // empty' <<<"$runs" || err "could not read the dispatch runs of $file"
 }
 
 case "${1:-}" in
   decide) [ $# -eq 2 ] || usage; decide "$2" ;;
   facts) [ $# -eq 2 ] && [[ "$2" =~ ^[1-9][0-9]*$ ]] || usage; facts "$2" ;;
+  sweep) [ $# -eq 1 ] || usage; sweep ;;
+  probe)
+    [ $# -ge 3 ] && [ $# -le 4 ] && [[ "$3" =~ ^[1-9][0-9]*$ && "${4:-0000000000000000000000000000000000000000}" =~ ^[0-9a-f]{40}$ ]] || usage
+    probe "$2" "$3" "${4:-}"
+    ;;
   *) usage ;;
 esac

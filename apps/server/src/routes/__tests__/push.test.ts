@@ -9,8 +9,10 @@ import { createDb, runMigrations, type Db } from '@dorkos/db';
 import type { RequestUser } from '../../services/core/auth/index.js';
 import { PushSubscriptionStore } from '../../services/notifications/push-subscription-store.js';
 import { WebPushChannel } from '../../services/notifications/channels/web-push.js';
-import { createPushRoutes } from '../push.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { pushDoorDomain } from '../../services/notifications/doors/push-door-capabilities.js';
+import { serveProgramKeys } from '../../http/__tests__/program-keys.js';
 
 // The routes are served through the `/api` chain, whose host guard and session
 // gate read the login setting: off, as on a fresh install.
@@ -39,8 +41,9 @@ function subscribeBody(endpoint = 'https://fcm.googleapis.com/one') {
 function buildApp(
   options: { user?: RequestUser; agentIdentity?: { agentId: string } } = {}
 ): RequestListener {
+  // Every push door is a capability on the mount (DOR-4978).
   return honoGroupListener(
-    { path: '/api/push', routes: createPushRoutes({ subscriptions, channel }) },
+    capabilityGroup(pushDoorDomain, { pushDoorDeps: { subscriptions, channel } }),
     {
       before: async (c, next) => {
         if (options.user) c.set('user', options.user);
@@ -53,6 +56,12 @@ function buildApp(
 
 /** An agent principal — the caller every route here must refuse. */
 const AS_AGENT = { agentIdentity: { agentId: 'agent-1' } };
+
+/** The mount's refusal of anyone but a person on a person's own read (Security R2). */
+const PERSON_ONLY = { code: 'person_only', detail: 'Only a person can do that, not an agent.' };
+
+/** A live key the gate verifies, as a program holding one sends it. */
+const KEY = { bearer: 'push-reads-key-secret', keyId: 'key-push', userId: 'user-program' };
 
 beforeEach(() => {
   db = createDb(':memory:');
@@ -80,13 +89,13 @@ describe('GET /api/push/vapid-public-key', () => {
     expect(res.body.key.length).toBeGreaterThan(0);
   });
 
-  it('refuses an agent, and does not create a keypair for it', async () => {
+  it('refuses an agent before the handler, and does not create a keypair for it', async () => {
     const res = await request(fixtureTarget.mount(buildApp(AS_AGENT))).get(
       '/api/push/vapid-public-key'
     );
 
     expect(res.status).toBe(403);
-    expect(res.body.code).toBe('operator_only');
+    expect(res.body).toMatchObject(PERSON_ONLY);
     // Reading the key GENERATES it on first call, so a refusal that had already
     // touched the disk would be a refusal with a side effect.
     expect(fs.existsSync(path.join(dorkHome, 'push', 'vapid.json'))).toBe(false);
@@ -136,6 +145,22 @@ describe('POST /api/push/subscriptions', () => {
     expect(res.status).toBe(403);
     expect(subscriptions.all()).toHaveLength(0);
   });
+
+  it('refuses an agent or a key before reading the body, in the hand route’s words', async () => {
+    const key = { user: { userId: 'u', credential: 'api-key', credentialId: 'k' } as RequestUser };
+    for (const app of [buildApp(AS_AGENT), buildApp(key)]) {
+      const res = await request(fixtureTarget.mount(app))
+        .post('/api/push/subscriptions')
+        .send({ endpoint: 'not-a-url' });
+      expect(res.status).toBe(403);
+      expect(res.body).toMatchObject({
+        code: 'operator_only',
+        detail:
+          'Deciding which devices DorkOS may reach is something only you can do, from inside DorkOS.',
+      });
+    }
+    expect(subscriptions.all()).toHaveLength(0);
+  });
 });
 
 describe('GET /api/push/subscriptions', () => {
@@ -151,6 +176,28 @@ describe('GET /api/push/subscriptions', () => {
       'fcm.googleapis.com',
     ]);
     expect(JSON.stringify(res.body)).not.toContain('newer');
+    expect(res.body.nextCursor).toBeNull();
+  });
+
+  it('comes a page at a time, and every page read in turn keeps the newest-first order', async () => {
+    for (const host of ['a.example', 'b.example', 'c.example']) {
+      subscriptions.upsert(subscribeBody(`https://${host}/device`));
+    }
+    const app = fixtureTarget.mount(buildApp());
+
+    const first = await request(app).get('/api/push/subscriptions?limit=2');
+    const second = await request(app).get(
+      `/api/push/subscriptions?limit=2&cursor=${encodeURIComponent(first.body.nextCursor)}`
+    );
+
+    const services = [...first.body.subscriptions, ...second.body.subscriptions].map(
+      (s: { service: string }) => s.service
+    );
+    expect(services).toEqual(subscriptions.list().map((s) => s.service));
+    expect(services).toEqual(['c.example', 'b.example', 'a.example']);
+    expect(second.body.nextCursor).toBeNull();
+    const refused = await request(app).get('/api/push/subscriptions?cursor=not-ours');
+    expect(refused.status).toBe(400);
   });
 
   it('refuses an agent — which devices can be buzzed is not a machine’s question', async () => {
@@ -170,7 +217,13 @@ describe('GET /api/push/subscriptions', () => {
     // is a different question with a different answer.
     const res = await request(
       fixtureTarget.mount(
-        buildApp({ user: { userId: 'u1', credential: 'api-key' } as unknown as RequestUser })
+        buildApp({
+          user: {
+            userId: 'u1',
+            credential: 'api-key',
+            credentialId: 'key-1',
+          } as unknown as RequestUser,
+        })
       )
     ).get('/api/push/subscriptions');
 
@@ -212,5 +265,24 @@ describe('DELETE /api/push/subscriptions/:id', () => {
 
     expect(res.status).toBe(403);
     expect(subscriptions.all()).toHaveLength(1);
+  });
+});
+
+describe('the push reads refuse a program holding a live key (Security R2)', () => {
+  it('refuses the key on both reads before the handler, on the REST path', async () => {
+    subscriptions.upsert(subscribeBody());
+    const close = await serveProgramKeys([KEY]);
+    try {
+      const app = fixtureTarget.mount(buildApp());
+      for (const url of ['/api/push/vapid-public-key', '/api/push/subscriptions']) {
+        const res = await request(app).get(url).set('Authorization', `Bearer ${KEY.bearer}`);
+        expect(res.status, url).toBe(403);
+        expect(res.body, url).toMatchObject(PERSON_ONLY);
+        expect(res.body.subscriptions, url).toBeUndefined();
+      }
+      expect(fs.existsSync(path.join(dorkHome, 'push', 'vapid.json'))).toBe(false);
+    } finally {
+      close();
+    }
   });
 });

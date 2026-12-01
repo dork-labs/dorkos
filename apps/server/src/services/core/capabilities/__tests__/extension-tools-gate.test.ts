@@ -24,10 +24,12 @@ import type { ExtensionToolSpec } from '../extension-contribution.js';
 import { ApprovalService, isAlwaysOffered } from '../../approvals/index.js';
 import { eventFanOut } from '../../event-fan-out.js';
 import { permissionActions } from '../../permissions/index.js';
-import { MCP_TOOL_TIERS } from '../../mcp-tool-tiers.js';
 import { composeCapabilityRegistryForDocs } from '../../self-description/dorkos-registry.js';
 import { resolveToolVisibility } from '../../../runtimes/shared/permission-tool-filter.js';
 import type { AgentIdentity } from '../../agent-identity/agent-identity-service.js';
+
+/** Shows every action: these rows are about Blocked, and a Mac's member sees all (member-checks §7.4). */
+const SEES_ALL = { kind: 'member', sees: () => true } as const;
 
 const AGENT: AgentIdentity = {
   agentPath: '/agents/mailer',
@@ -241,21 +243,22 @@ describe('extension tools at the gate (DOR-2685)', () => {
   it('hides a Blocked extension tool from the tool list, and only while it is registered', () => {
     // The tool-list builders read the live registry: an agent whose Extension
     // tools are Blocked never sees the tool, and a removed tool is not listed.
-    expect(resolveToolVisibility({ areas: { extensions: 'blocked' } }).hiddenToolNames).toEqual(
-      new Set(['ext_mail_app__send', 'ext_mail_app__wipe', 'probe_send', 'probe_wipe'])
-    );
-    expect(resolveToolVisibility({ areas: { extensions: 'blocked' } }).blockedAreas).toEqual([
-      'extensions',
-    ]);
-    expect(resolveToolVisibility(undefined).hiddenToolNames.size).toBe(0);
     expect(
-      resolveToolVisibility({ actions: { 'ext_mail_app.send': 'blocked' } }).hiddenToolNames
+      resolveToolVisibility({ areas: { extensions: 'blocked' } }, {}, SEES_ALL).hiddenToolNames
+    ).toEqual(new Set(['ext_mail_app__send', 'ext_mail_app__wipe', 'probe_send', 'probe_wipe']));
+    expect(
+      resolveToolVisibility({ areas: { extensions: 'blocked' } }, {}, SEES_ALL).blockedAreas
+    ).toEqual(['extensions']);
+    expect(resolveToolVisibility(undefined, {}, SEES_ALL).hiddenToolNames.size).toBe(0);
+    expect(
+      resolveToolVisibility({ actions: { 'ext_mail_app.send': 'blocked' } }, {}, SEES_ALL)
+        .hiddenToolNames
     ).toEqual(new Set(['ext_mail_app__send']));
 
     removeTools();
-    expect(resolveToolVisibility({ areas: { extensions: 'blocked' } }).hiddenToolNames).toEqual(
-      new Set(['probe_send', 'probe_wipe'])
-    );
+    expect(
+      resolveToolVisibility({ areas: { extensions: 'blocked' } }, {}, SEES_ALL).hiddenToolNames
+    ).toEqual(new Set(['probe_send', 'probe_wipe']));
   });
 });
 
@@ -268,8 +271,7 @@ describe('the extension namespace stays free of core tools (DOR-2685)', () => {
       c.id,
       ...(c.surfaces.mcp ? [c.surfaces.mcp.toolName] : []),
     ]);
-    const handNames = Object.keys(MCP_TOOL_TIERS);
     expect(registry.capabilities.length).toBeGreaterThan(50);
-    expect([...coreNames, ...handNames].filter((name) => name.startsWith('ext_'))).toEqual([]);
+    expect(coreNames.filter((name) => name.startsWith('ext_'))).toEqual([]);
   });
 });

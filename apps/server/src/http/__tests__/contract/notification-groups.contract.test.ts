@@ -138,35 +138,32 @@ contractSuite('notification, push, approval, extension-decision, permission and 
     expect: { status: 200, body: { notifications: [], nextCursor: null, unreadCount: 0 } },
   },
   {
-    name: 'PATCH /api/notifications/:id/read marks nothing for an unknown id',
+    name: 'PATCH /api/notifications/:id marks nothing for an unknown id',
     method: 'PATCH',
-    path: '/api/notifications/no-such-notification/read',
+    path: '/api/notifications/no-such-notification',
+    body: { read: true },
     expect: { status: 200, body: { ok: true, marked: 0, unreadCount: 0 } },
   },
   {
-    name: 'PATCH /api/notifications/:id/read refuses an agent',
+    name: 'PATCH /api/notifications/:id refuses an agent',
     method: 'PATCH',
-    path: '/api/notifications/no-such-notification/read',
+    path: '/api/notifications/no-such-notification',
     headers: AGENT,
     expect: { status: 403, body: NOTIFICATIONS_OPERATOR_ONLY },
   },
   {
-    name: 'POST /api/notifications/read-all marks nothing in an empty Inbox',
-    method: 'POST',
-    path: '/api/notifications/read-all',
+    name: 'PATCH /api/notifications marks nothing in an empty Inbox',
+    method: 'PATCH',
+    path: '/api/notifications',
+    body: { read: true },
     expect: { status: 200, body: { ok: true, marked: 0, unreadCount: 0 } },
   },
   {
-    name: 'POST /api/notifications/read-all refuses an agent',
-    method: 'POST',
-    path: '/api/notifications/read-all',
+    name: 'PATCH /api/notifications refuses an agent',
+    method: 'PATCH',
+    path: '/api/notifications',
     headers: AGENT,
     expect: { status: 403, body: NOTIFICATIONS_OPERATOR_ONLY },
-  },
-  {
-    name: 'GET /api/notifications/read-all is the /api 404',
-    path: '/api/notifications/read-all',
-    expect: { status: 404, body: NOT_FOUND },
   },
 
   // push
@@ -176,15 +173,15 @@ contractSuite('notification, push, approval, extension-decision, permission and 
     expect: { status: 200, headers: JSON_TYPE, schema: z.object({ key: z.string().min(1) }) },
   },
   {
-    name: 'GET /api/push/vapid-public-key refuses an agent',
+    name: 'GET /api/push/vapid-public-key refuses an agent before the handler (Security R2)',
     path: '/api/push/vapid-public-key',
     headers: AGENT,
-    expect: { status: 403, body: PUSH_OPERATOR_ONLY },
+    expect: { status: 403, schema: PROBLEM_CODE('person_only') },
   },
   {
     name: 'GET /api/push/subscriptions lists no devices',
     path: '/api/push/subscriptions',
-    expect: { status: 200, body: { subscriptions: [] } },
+    expect: { status: 200, body: { subscriptions: [], nextCursor: null } },
   },
   {
     name: 'HEAD /api/push/subscriptions answers the GET’s status with no body',
@@ -193,10 +190,10 @@ contractSuite('notification, push, approval, extension-decision, permission and 
     expect: { status: 200, headers: JSON_TYPE, body: '' },
   },
   {
-    name: 'GET /api/push/subscriptions refuses an agent',
+    name: 'GET /api/push/subscriptions refuses an agent before the handler (Security R2)',
     path: '/api/push/subscriptions',
     headers: AGENT,
-    expect: { status: 403, body: PUSH_OPERATOR_ONLY },
+    expect: { status: 403, schema: PROBLEM_CODE('person_only') },
   },
   {
     name: 'POST /api/push/subscriptions refuses an agent before reading the body',
@@ -280,7 +277,7 @@ contractSuite('notification, push, approval, extension-decision, permission and 
   {
     name: 'GET /api/approvals/pending lists nothing waiting',
     path: '/api/approvals/pending',
-    expect: { status: 200, headers: JSON_TYPE, body: { approvals: [] } },
+    expect: { status: 200, headers: JSON_TYPE, body: { approvals: [], nextCursor: null } },
   },
   {
     name: 'GET /api/approvals/pending is readable by an agent',
@@ -295,71 +292,66 @@ contractSuite('notification, push, approval, extension-decision, permission and 
     expect: { status: 200, headers: JSON_TYPE, body: '' },
   },
   {
-    name: 'POST /api/approvals/:id/grant answers 404 for an unknown approval',
+    name: 'POST /api/approvals/:id/decision answers 404 for an unknown approval',
     method: 'POST',
-    path: `/api/approvals/${UNKNOWN_ULID}/grant`,
-    expect: { status: 404, body: UNKNOWN_APPROVAL },
-  },
-  {
-    name: 'POST /api/approvals/:id/grant/ answers with a trailing slash',
-    method: 'POST',
-    path: `/api/approvals/${UNKNOWN_ULID}/grant/`,
+    path: `/api/approvals/${UNKNOWN_ULID}/decision`,
     body: { answer: 'once' },
     expect: { status: 404, body: UNKNOWN_APPROVAL },
   },
   {
-    name: 'POST /api/approvals/:id/grant refuses an answer it does not know',
+    name: 'POST /api/approvals/:id/decision/ answers with a trailing slash',
     method: 'POST',
-    path: `/api/approvals/${UNKNOWN_ULID}/grant`,
-    body: { answer: 'forever' },
-    expect: {
-      status: 400,
-      schema: VALIDATION_FAILED,
-    },
+    path: `/api/approvals/${UNKNOWN_ULID}/decision/`,
+    body: { answer: 'once' },
+    expect: { status: 404, body: UNKNOWN_APPROVAL },
   },
   {
-    name: 'POST /api/approvals/:id/grant refuses an agent before reading anything',
+    name: 'POST /api/approvals/:id/decision refuses an answer it does not know',
     method: 'POST',
-    path: `/api/approvals/${UNKNOWN_ULID}/grant`,
+    path: `/api/approvals/${UNKNOWN_ULID}/decision`,
+    body: { answer: 'forever' },
+    expect: { status: 400, schema: VALIDATION_FAILED },
+  },
+  {
+    name: 'POST /api/approvals/:id/decision refuses an agent before reading anything',
+    method: 'POST',
+    path: `/api/approvals/${UNKNOWN_ULID}/decision`,
     headers: AGENT,
     body: { answer: 'forever' },
     expect: { status: 403, body: AGENT_CANNOT_DECIDE },
   },
   {
-    name: 'POST /api/approvals/:id/grant refuses the caller holding an approval token',
+    name: 'POST /api/approvals/:id/decision refuses the caller holding an approval token',
     method: 'POST',
-    path: `/api/approvals/${UNKNOWN_ULID}/grant`,
+    path: `/api/approvals/${UNKNOWN_ULID}/decision`,
     headers: APPROVAL_TOKEN,
     expect: { status: 403, body: REQUESTER_CANNOT_DECIDE },
   },
   {
-    name: 'POST /api/approvals/:id/deny answers 404 for an unknown approval',
+    name: 'POST /api/approvals/:id/decision (deny) answers 404 for an unknown approval',
     method: 'POST',
-    path: `/api/approvals/${UNKNOWN_ULID}/deny`,
-    body: { reason: 'Not now' },
+    path: `/api/approvals/${UNKNOWN_ULID}/decision`,
+    body: { answer: 'deny', reason: 'Not now' },
     expect: { status: 404, body: UNKNOWN_APPROVAL },
   },
   {
-    name: 'POST /api/approvals/:id/deny refuses a reason that is not text',
+    name: 'POST /api/approvals/:id/decision (deny) refuses a reason that is not text',
     method: 'POST',
-    path: `/api/approvals/${UNKNOWN_ULID}/deny`,
-    body: { reason: 42 },
-    expect: {
-      status: 400,
-      schema: VALIDATION_FAILED,
-    },
+    path: `/api/approvals/${UNKNOWN_ULID}/decision`,
+    body: { answer: 'deny', reason: 42 },
+    expect: { status: 400, schema: VALIDATION_FAILED },
   },
   {
-    name: 'POST /api/approvals/:id/deny refuses an agent',
+    name: 'POST /api/approvals/:id/decision (deny) refuses an agent',
     method: 'POST',
-    path: `/api/approvals/${UNKNOWN_ULID}/deny`,
+    path: `/api/approvals/${UNKNOWN_ULID}/decision`,
     headers: AGENT,
     expect: { status: 403, body: AGENT_CANNOT_DECIDE },
   },
   {
-    name: 'POST /api/approvals/:id/deny refuses the caller holding an approval token',
+    name: 'POST /api/approvals/:id/decision (deny) refuses the caller holding an approval token',
     method: 'POST',
-    path: `/api/approvals/${UNKNOWN_ULID}/deny`,
+    path: `/api/approvals/${UNKNOWN_ULID}/decision`,
     headers: APPROVAL_TOKEN,
     expect: { status: 403, body: REQUESTER_CANNOT_DECIDE },
   },
@@ -377,8 +369,8 @@ contractSuite('notification, push, approval, extension-decision, permission and 
     expect: { status: 403, body: AGENT_CANNOT_DECIDE },
   },
   {
-    name: 'GET /api/approvals/:id/grant is the /api 404',
-    path: `/api/approvals/${UNKNOWN_ULID}/grant`,
+    name: 'GET /api/approvals/:id/decision is the /api 404',
+    path: `/api/approvals/${UNKNOWN_ULID}/decision`,
     expect: { status: 404, body: NOT_FOUND },
   },
 
@@ -522,9 +514,9 @@ contractSuite('notification, push, approval, extension-decision, permission and 
     expect: { status: 200, schema: PermissionHistoryResponseSchema },
   },
   {
-    name: 'GET /api/permissions/history refuses a cursor that is not a time',
-    path: '/api/permissions/history?before=yesterday',
-    expect: { status: 400, schema: VALIDATION_FAILED },
+    name: 'GET /api/permissions/history refuses a cursor it did not give',
+    path: '/api/permissions/history?cursor=yesterday',
+    expect: { status: 400 },
   },
   {
     name: 'PUT /api/permissions/preset refuses a preset it does not know',
@@ -574,23 +566,23 @@ contractSuite('notification, push, approval, extension-decision, permission and 
     },
   },
   {
-    name: 'POST /api/permissions/history/:eventId/undo refuses an agent',
+    name: 'POST /api/permissions/history/:eventId/reversal refuses an agent',
     method: 'POST',
-    path: '/api/permissions/history/no-such-event/undo',
+    path: '/api/permissions/history/no-such-event/reversal',
     headers: AGENT,
     expect: { status: 403, body: PERMISSIONS_PERSON_ONLY },
   },
   {
-    name: 'POST /api/permissions/history/:eventId/undo refuses a force that is not a flag',
+    name: 'POST /api/permissions/history/:eventId/reversal refuses a force that is not a flag',
     method: 'POST',
-    path: '/api/permissions/history/no-such-event/undo',
+    path: '/api/permissions/history/no-such-event/reversal',
     body: { force: 'yes' },
     expect: { status: 400, schema: VALIDATION_FAILED },
   },
   {
-    name: 'POST /api/permissions/history/:eventId/undo answers the service’s refusal for an unknown change',
+    name: 'POST /api/permissions/history/:eventId/reversal answers the service’s refusal for an unknown change',
     method: 'POST',
-    path: '/api/permissions/history/no-such-event/undo',
+    path: '/api/permissions/history/no-such-event/reversal',
     expect: {
       status: 404,
       headers: PROBLEM_TYPE,
@@ -598,7 +590,7 @@ contractSuite('notification, push, approval, extension-decision, permission and 
     },
   },
   {
-    name: 'GET /api/agents/:id/permissions answers the service’s refusal for an unknown agent',
+    name: 'GET /api/agents/:agentId/permissions answers the service’s refusal for an unknown agent',
     path: '/api/agents/no-such-agent/permissions',
     expect: {
       status: 404,
@@ -607,7 +599,7 @@ contractSuite('notification, push, approval, extension-decision, permission and 
     },
   },
   {
-    name: 'PATCH /api/agents/:id/permissions refuses an agent',
+    name: 'PATCH /api/agents/:agentId/permissions refuses an agent',
     method: 'PATCH',
     path: '/api/agents/no-such-agent/permissions',
     headers: AGENT,
@@ -615,13 +607,13 @@ contractSuite('notification, push, approval, extension-decision, permission and 
     expect: { status: 403, body: PERMISSIONS_PERSON_ONLY },
   },
   {
-    name: 'PATCH /api/agents/:id/permissions refuses an empty body',
+    name: 'PATCH /api/agents/:agentId/permissions refuses an empty body',
     method: 'PATCH',
     path: '/api/agents/no-such-agent/permissions',
     expect: { status: 400, schema: VALIDATION_FAILED },
   },
   {
-    name: 'PATCH /api/agents/:id/permissions answers the service’s refusal for an unknown agent',
+    name: 'PATCH /api/agents/:agentId/permissions answers the service’s refusal for an unknown agent',
     method: 'PATCH',
     path: '/api/agents/no-such-agent/permissions',
     body: { surface: 'agent-page' },
@@ -646,7 +638,7 @@ contractSuite('notification, push, approval, extension-decision, permission and 
   {
     name: 'GET /api/agents/pauses lists no paused agents',
     path: '/api/agents/pauses',
-    expect: { status: 200, headers: JSON_TYPE, body: { pauses: [] } },
+    expect: { status: 200, headers: JSON_TYPE, body: { pauses: [], nextCursor: null } },
   },
   {
     name: 'GET /api/agents/pauses/ answers with a trailing slash, to an agent too',
@@ -792,21 +784,19 @@ describe('contract: approvals, permissions and pause, with a registered agent (l
     const approvalId = await seedApproval(server, agent);
     await check(server, {
       method: 'POST',
-      path: `/api/approvals/${approvalId}/grant`,
+      path: `/api/approvals/${approvalId}/decision`,
       headers: { 'X-DorkOS-Agent': agent.token },
       expect: { status: 403, body: AGENT_CANNOT_DECIDE },
     });
     await check(server, {
       method: 'POST',
-      path: `/api/approvals/${approvalId}/grant`,
-      expect: {
-        status: 200,
-        body: { ok: true, approvalId, outcome: 'granted', answer: 'once' },
-      },
+      path: `/api/approvals/${approvalId}/decision`,
+      body: { answer: 'once' },
+      expect: { status: 200, body: { ok: true, approvalId, outcome: 'granted', answer: 'once' } },
     });
     await check(server, {
       method: 'POST',
-      path: `/api/approvals/${approvalId}/grant`,
+      path: `/api/approvals/${approvalId}/decision`,
       body: { answer: 'once' },
       expect: {
         status: 409,
@@ -815,7 +805,8 @@ describe('contract: approvals, permissions and pause, with a registered agent (l
     });
     await check(server, {
       method: 'POST',
-      path: `/api/approvals/${approvalId}/deny`,
+      path: `/api/approvals/${approvalId}/decision`,
+      body: { answer: 'deny' },
       expect: {
         status: 409,
         body: ALREADY_DECIDED,
@@ -827,8 +818,8 @@ describe('contract: approvals, permissions and pause, with a registered agent (l
     const approvalId = await seedApproval(server, agent);
     await check(server, {
       method: 'POST',
-      path: `/api/approvals/${approvalId}/deny/`,
-      body: { reason: 'Not today' },
+      path: `/api/approvals/${approvalId}/decision/`,
+      body: { answer: 'deny', reason: 'Not today' },
       expect: { status: 200, body: { ok: true, approvalId, outcome: 'denied' } },
     });
     await check(server, {
@@ -841,7 +832,7 @@ describe('contract: approvals, permissions and pause, with a registered agent (l
     const approvalId = await seedApproval(server, agent, 'contract.no_such_action', 'agents');
     await check(server, {
       method: 'POST',
-      path: `/api/approvals/${approvalId}/grant`,
+      path: `/api/approvals/${approvalId}/decision`,
       body: { answer: 'always' },
       expect: {
         status: 400,
@@ -856,7 +847,8 @@ describe('contract: approvals, permissions and pause, with a registered agent (l
     // Nothing was granted: the card is still open for a plain yes.
     await check(server, {
       method: 'POST',
-      path: `/api/approvals/${approvalId}/grant`,
+      path: `/api/approvals/${approvalId}/decision`,
+      body: { answer: 'once' },
       expect: { status: 200, body: { ok: true, approvalId, outcome: 'granted', answer: 'once' } },
     });
   });
@@ -865,7 +857,7 @@ describe('contract: approvals, permissions and pause, with a registered agent (l
     const approvalId = await seedApproval(server, agent, 'tasks_update', 'tasks');
     await check(server, {
       method: 'POST',
-      path: `/api/approvals/${approvalId}/grant`,
+      path: `/api/approvals/${approvalId}/decision`,
       body: { answer: 'always' },
       expect: { status: 200, body: { ok: true, approvalId, outcome: 'granted', answer: 'always' } },
     });
@@ -996,7 +988,7 @@ describe('contract: the same groups with login on', () => {
       ['GET', '/api/notifications'],
       ['GET', '/api/push/subscriptions'],
       ['GET', '/api/approvals/pending'],
-      ['POST', `/api/approvals/${UNKNOWN_ULID}/grant`],
+      ['POST', `/api/approvals/${UNKNOWN_ULID}/decision`],
       ['GET', '/api/extension-decisions'],
       ['GET', '/api/permissions'],
       ['PUT', '/api/permissions/preset'],
@@ -1014,26 +1006,27 @@ describe('contract: the same groups with login on', () => {
       expect: { status: 200, schema: ListNotificationsResponseSchema },
     });
     await check(server, {
-      method: 'POST',
-      path: '/api/notifications/read-all',
+      method: 'PATCH',
+      path: '/api/notifications',
       headers: apiKey,
       expect: { status: 403, body: NOTIFICATIONS_OPERATOR_ONLY },
     });
     await check(server, {
       path: '/api/push/subscriptions',
       headers: apiKey,
-      expect: { status: 403, body: PUSH_OPERATOR_ONLY },
+      expect: { status: 403, schema: PROBLEM_CODE('person_only') },
     });
     await check(server, {
-      method: 'POST',
-      path: '/api/notifications/read-all',
+      method: 'PATCH',
+      path: '/api/notifications',
+      body: { read: true },
       headers: cookie,
       expect: { status: 200, body: { ok: true, marked: 0, unreadCount: 0 } },
     });
     await check(server, {
       path: '/api/push/subscriptions',
       headers: cookie,
-      expect: { status: 200, body: { subscriptions: [] } },
+      expect: { status: 200, body: { subscriptions: [], nextCursor: null } },
     });
   });
 
@@ -1044,7 +1037,7 @@ describe('contract: the same groups with login on', () => {
       detail: 'Answer this inside DorkOS, signed in. An API key can’t answer for you.',
     });
     for (const id of [grantId, denyId]) {
-      for (const verb of ['grant', 'deny', 'dismiss-suggestion']) {
+      for (const verb of ['decision', 'dismiss-suggestion']) {
         await check(server, {
           method: 'POST',
           path: `/api/approvals/${id}/${verb}`,
@@ -1055,13 +1048,13 @@ describe('contract: the same groups with login on', () => {
     }
     await check(server, {
       method: 'POST',
-      path: `/api/approvals/${grantId}/grant`,
+      path: `/api/approvals/${grantId}/decision`,
       headers: { ...apiKey, 'X-DorkOS-Agent': agent.token },
       expect: { status: 403, body: AGENT_CANNOT_DECIDE },
     });
     await check(server, {
       method: 'POST',
-      path: `/api/approvals/${grantId}/grant`,
+      path: `/api/approvals/${grantId}/decision`,
       headers: cookie,
       body: { answer: 'once' },
       expect: {
@@ -1071,8 +1064,9 @@ describe('contract: the same groups with login on', () => {
     });
     await check(server, {
       method: 'POST',
-      path: `/api/approvals/${denyId}/deny`,
+      path: `/api/approvals/${denyId}/decision`,
       headers: cookie,
+      body: { answer: 'deny' },
       expect: { status: 200, body: { ok: true, approvalId: denyId, outcome: 'denied' } },
     });
   });

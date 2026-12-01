@@ -1,0 +1,208 @@
+/**
+ * `start_turn` for a run whose turn is built when it is let go (T10b, spec
+ * turns-survive-restarts §3.10): a room trigger's waiting run, whose words are
+ * the room's entries and whose context is the room as it stands then.
+ *
+ * After admission's `go`, with the slot taken in the same synchronous step, the
+ * handler asks the run's word source to build the turn (`WordSource.build`),
+ * hands what it built to the computer face, and tells the source what the
+ * computer face answered (`WordSource.handed`). A build that throws frees its
+ * slot and is retried with the worker's backoff. A build with nothing to answer
+ * cancels the run; the source has written its line. A run a halt or a leave
+ * took back while it was building is not handed over.
+ *
+ * Such a run never ends because its chat is busy: it waits like any other run
+ * (`chat_busy`), and a room's run is never left waiting `paused` (§3.5): a room
+ * run that admission finds paused is cancelled, and the room says so.
+ *
+ * **A protected source's run** (T11b, §4.7) differs only where its source
+ * declares itself protected; a room trigger's behaviour does not change:
+ *
+ * - its source's `busy` names when and why (`source_deferred`), and the wait
+ *   does not count toward the worker's attempts;
+ * - a run whose claim is made is never built again: the computer face still
+ *   holds it, or it is cancelled `outcome_unknown`;
+ * - `chat_busy`, `agent_paused` (waits `paused`), a full cap (`machine_full`)
+ *   give the claim back in the transaction that records the wait;
+ *   `unknown_runtime` gives it back and is tried again with the counted
+ *   backoff, then cancelled; any other refusal cancels the run, and its source
+ *   ends its receipt with the reason (`endedWithoutTurn`).
+ *
+ * @module services/runs/effects/handlers/start-built
+ */
+import type { HandOverResult } from '../../../session/turn-port/index.js';
+import { admit } from '../../admission.js';
+import type { TurnRun } from '../../run-store.js';
+import type { TurnEffect } from '../effect-store.js';
+import { startPayloadOf, type StartPayload } from '../start-payload.js';
+import {
+  EFFECT_MAX_ATTEMPTS,
+  failuresOf,
+  type EffectAnswer,
+  type EffectContext,
+} from '../worker.js';
+import { endOrWait, requestOf, type StartTurnDeps } from './start-turn.js';
+
+/**
+ * Let a built run go: admission, the slot, the build, the hand-over.
+ *
+ * @param deps - The handler's sources.
+ * @param run - The run, `queued`, with a word source that builds.
+ * @param effect - Its `start_turn`.
+ * @param ctx - The worker's context.
+ * @param start - Its saved start.
+ */
+export async function handOverBuilt(
+  deps: StartTurnDeps,
+  run: TurnRun,
+  effect: TurnEffect,
+  ctx: EffectContext,
+  start: StartPayload
+): Promise<EffectAnswer> {
+  if (run.origin === null) {
+    deps.starts.cancel(run.id, 'start_lost');
+    return { kind: 'done' };
+  }
+  if (deps.computer()?.holds(run.id)) return { kind: 'await' };
+  const guarded = deps.port.isProtected(run);
+  // Claimed and not held (a hand-over that threw, or no answer): never built again.
+  if (guarded && deps.port.claimed(run)) {
+    deps.starts.cancel(run.id, OUTCOME_UNKNOWN);
+    return { kind: 'done' };
+  }
+  const verdict = (deps.admit ?? admit)({ ...run, origin: run.origin }, start, {
+    runs: deps.runs,
+    ...deps.admission,
+  });
+  if ('wait' in verdict) return endOrWait(deps, run, effect, ctx, verdict, start);
+  deps.scheduleCap?.claim(run, start);
+  const letGo = (): void => deps.scheduleCap?.release(run.id);
+  let built: Awaited<ReturnType<typeof deps.port.build>>;
+  try {
+    built = await deps.port.build(run, start);
+  } catch (err) {
+    letGo();
+    throw err;
+  }
+  if (built.kind === 'nothing') {
+    letGo();
+    deps.starts.cancel(run.id, built.why);
+    return { kind: 'done' };
+  }
+  if (built.kind === 'busy') {
+    letGo();
+    const wait = built.wait ?? 'chat_busy';
+    const busy = built.retryAt !== undefined ? { wait, retryAt: built.retryAt } : { wait };
+    return endOrWait(deps, run, effect, ctx, busy, start);
+  }
+  const now = deps.runs.get(run.id);
+  if (now?.status !== 'queued') {
+    letGo();
+    deps.port.handed(run, undefined);
+    return { kind: 'done' };
+  }
+  let result: HandOverResult;
+  try {
+    const computer = deps.computer();
+    if (!computer) throw new Error('The computer face is not wired yet');
+    const { docEvents } = built.input;
+    const request = {
+      ...requestOf(
+        now,
+        built.input.origin,
+        built.input.content,
+        startPayloadOf(built.input),
+        verdict,
+        built.input.room?.context
+      ),
+      ...(docEvents ? { docEvents } : {}),
+    };
+    const handOver = (): Promise<HandOverResult> =>
+      computer.handOver
+        ? computer.handOver(request)
+        : computer.start(request).then((answer) => ({ answer }));
+    result = await (built.within ? built.within(handOver) : handOver());
+  } catch (err) {
+    letGo();
+    deps.port.handed(run, undefined);
+    // After a protected claim a throw is not a wait: the claim stands, and the
+    // next pass cancels the run `outcome_unknown` unless the computer holds it.
+    if (guarded)
+      return { kind: 'wait', retryAt: ctx.now(), outcome: { failures: failuresOf(effect) } };
+    if (failuresOf(effect) + 1 < EFFECT_MAX_ATTEMPTS) throw err;
+    deps.starts.cancel(run.id, 'start_failed');
+    return { kind: 'done' };
+  }
+  const { answer } = result;
+  if ('accepted' in answer) {
+    // Taken back while it was handed over (a Stop): its launch meets the cancelled
+    // run and starts nothing, so its source hears it was not handed (DOR-5555).
+    const gone = deps.runs.get(run.id)?.status === 'cancelled';
+    deps.port.handed(run, gone ? undefined : result);
+    return gone ? { kind: 'done' } : { kind: 'await' };
+  }
+  // The computer face is already running this run from an earlier hand-over:
+  // its slot stays, or a second turn could start over the same checkout.
+  if (answer.refused === 'already_held') {
+    deps.port.handed(run, undefined);
+    return { kind: 'await' };
+  }
+  letGo();
+  if (guarded) return protectedRefusal(deps, now, effect, ctx, start, result);
+  if (answer.refused === 'chat_busy' || result.capFull) {
+    deps.port.handed(run, undefined);
+    return endOrWait(deps, run, effect, ctx, { wait: 'chat_busy' }, start);
+  }
+  deps.starts.cancel(run.id, answer.refused);
+  deps.port.handed(run, result);
+  return { kind: 'done' };
+}
+
+/** Kept in a run's `ending_detail` when nobody can know whether its turn ran (§7.3). */
+const OUTCOME_UNKNOWN = 'outcome_unknown';
+
+/** The refusals after which a protected run waits, with its claim given back (§4.7). */
+const PROTECTED_WAITS = { chat_busy: 'chat_busy', agent_paused: 'paused' } as const;
+
+/**
+ * What a protected run does on the computer face's refusal, after its claim
+ * (T11b, §4.7 "The moments"): a wait gives the claim back in the transaction
+ * that records it; `unknown_runtime` gives it back and is tried again with the
+ * counted backoff; anything else cancels the run, and its source ends its
+ * receipt with the reason.
+ *
+ * @param deps - The handler's sources.
+ * @param run - The run, `queued`.
+ * @param effect - Its `start_turn`.
+ * @param ctx - The worker's context.
+ * @param start - Its saved start.
+ * @param result - The computer face's refusal.
+ */
+function protectedRefusal(
+  deps: StartTurnDeps,
+  run: TurnRun,
+  effect: TurnEffect,
+  ctx: EffectContext,
+  start: StartPayload,
+  result: HandOverResult
+): EffectAnswer {
+  const refused = 'refused' in result.answer ? result.answer.refused : undefined;
+  const wait = result.capFull
+    ? 'machine_full'
+    : refused !== undefined && refused in PROTECTED_WAITS
+      ? PROTECTED_WAITS[refused as keyof typeof PROTECTED_WAITS]
+      : undefined;
+  if (wait !== undefined) {
+    return deps.runs.transaction(() => {
+      deps.port.giveBack(run);
+      return endOrWait(deps, run, effect, ctx, { wait }, start);
+    });
+  }
+  if (refused === 'unknown_runtime' && failuresOf(effect) + 1 < EFFECT_MAX_ATTEMPTS) {
+    deps.port.giveBack(run);
+    throw new Error('The computer does not know the runtime this start names');
+  }
+  deps.starts.cancel(run.id, refused ?? 'start_failed');
+  deps.port.handed(run, result);
+  return { kind: 'done' };
+}

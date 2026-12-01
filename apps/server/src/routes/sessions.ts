@@ -15,27 +15,19 @@
  * @module routes/sessions
  */
 import { Hono } from 'hono';
-import type { Db } from '@dorkos/db';
 import { mountSessionSettingsPatch } from './session-settings-patch.js';
 import { mountSessionSendMessage } from './session-send-message.js';
+import type { SessionTurns } from './session-chat-box.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
+import type { SessionLocationStore } from '../services/core/runtime-seam/session-location-store.js';
 import { openedChatToolWarnings } from '../services/session/launch/session-tool-warnings.js';
-import {
-  ForkSessionRequestSchema,
-  ListSessionsQuerySchema,
-  RecentSessionsQuerySchema,
-  SessionDailyCountsQuerySchema,
-} from '@dorkos/shared/schemas';
-import type {
-  InterruptReceipt,
-  SessionListResponse,
-  StoredSessionSettingsResponse,
-} from '@dorkos/shared/types';
+import { ForkSessionRequestSchema } from '@dorkos/shared/schemas';
+import type { InterruptReceipt } from '@dorkos/shared/types';
 import type { MeshCore } from '@dorkos/mesh';
 import { getChatMessageService } from '../services/session/chat-messages/chat-message-current.js';
 import type { ChatActivityResponse } from '@dorkos/shared/chat-messages';
 import { stampHistory } from '../services/session/chat-messages/chat-message-stamps.js';
-import * as historyWindow from '../services/session/history/history-window.js';
+import * as historyWindow from '../services/session/chat-messages/screen/history-window.js';
 import { filterKickoffHistory } from '@dorkos/shared/kickoff';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, sendProblem, validationProblem } from '@dorkos/http-kit';
@@ -46,18 +38,17 @@ import { recordChatFork } from '../services/work-graph/index.js';
 import { recordStopReceipt, recordStopRequest } from '../services/runs/index.js';
 import { readQuery } from '../http/request-query.js';
 import { boundaryRefusal, parseSessionId } from '../lib/route-utils.js';
-import { DEFAULT_CWD } from '../lib/resolve-root.js';
 import { logError, logger } from '../lib/logger.js';
 import { askForPersonBeforeChat } from '../http/person-session-refusal.js';
-import { readCallerPrincipal } from '../lib/caller-principal.js';
+import { readCallerPrincipal, type CallerPrincipal } from '../lib/caller-principal.js';
 import { askEntitlement, type AskSubject } from '../services/session/asks/ask-entitlement.js';
+import { withdrawAsksAfterIdleStop } from '../services/session/turn-stream/withdrawn-asks.js';
 import type { RoomBindingsPort, SessionOriginResolvers } from '../services/session/index.js';
 import {
-  aggregateSessionList,
-  listRecentSessions,
   listPendingInteractionsAcrossSessions,
   countSessionsPerDay,
   clearQueuedMessages,
+  listQueuedMessages,
   applySessionOriginOverlays,
   applySessionFleetOverlay,
   sessionFleetOverlayDeps,
@@ -71,11 +62,24 @@ import { accountUsageForSession } from '../services/session/fleet/session-accoun
 import { projectsOfFolders } from '../services/projects/project-registry.js';
 import { getAccountUsageStore } from '../services/core/usage/current-usage-store.js';
 import { createSessionAnswerRoutes } from './session-answers.js';
+import {
+  setTurnControl,
+  type TurnControl,
+} from '../services/core/runtime-doors/turn-control-capabilities.js';
+import {
+  setChatWindowControl,
+  type ChatWindowControl,
+} from '../services/core/runtime-doors/chat-window-capabilities.js';
+import { logStreamHealth } from './session-stream-health-handler.js';
+import { readerFor } from '../services/audit/audit-capabilities.js';
+import { auditTrail } from '../services/audit/audit-trail.js';
+import { readableSessionIds } from '../services/audit/session-visibility.js';
 import { sessionUiActionHandler } from './session-ui-action-handler.js';
 import { registerSessionQueueRoutes } from './session-queue-handler.js';
 import { sessionEventsHandler } from './session-events-handler.js';
-import { guardSessionParam, readableSessions } from './session-read-guard.js';
-import { mountWindowSignalRoutes, touchedSinceKeeper } from './session-touch-handler.js';
+import { guardSessionParam } from './session-read-guard.js';
+import { mountWindowSignalRoutes } from './session-touch-handler.js';
+import { mountSessionListRoutes } from './session-lists.js';
 import { sessionCommandIntentHandler } from './session-command-intent-handler.js';
 import { sessionDevtoolsActionHandler, sessionDevtoolsIngestHandler } from './session-devtools.js';
 import { createSessionCanvasRoutes, type SessionCanvasDeps } from './session-canvas.js';
@@ -85,7 +89,6 @@ import { sessionMcpAppResourceHandler } from './session-mcp-app-resource-handler
 import { errorRefusalUnlessOwner } from './cloud-owner-bar.js';
 import {
   cancelContinueHandler,
-  continueOptionsHandler,
   continueSessionHandler,
   limitHistoryHandler,
   waitForResetHandler,
@@ -109,8 +112,8 @@ import { ControlRequestTimeoutError } from '../services/runtimes/claude-code/ses
  * left unset is a safe no-op.
  */
 export interface SessionRouteDeps extends SessionOriginResolvers, SessionCanvasDeps {
-  /** The database that owns the mounted saved-folder allocation routes. */
-  personBirthDb?: Db;
+  /** The saved folders and person allocations behind the mounted saved-folder routes. */
+  personBirth?: SessionLocationStore;
   /**
    * The agent registry: the project paths `/recent` and `/daily-counts` fan
    * out over (DOR-329), and what a message's launch and a handoff read.
@@ -123,9 +126,12 @@ export interface SessionRouteDeps extends SessionOriginResolvers, SessionCanvasD
   roomSessionBindings?: RoomBindingsPort;
   /** Where a room conversation runs, for a message that starts a turn in one (DOR-1624). */
   roomSessionPlace?: RoomSessionPlacePort;
+  /**
+   * The turn port a message is handed over through (T6c). Absent on a bare
+   * test server, whose messages take the launch path directly.
+   */
+  turns?: SessionTurns;
 }
-
-const vaultRoot = DEFAULT_CWD;
 
 /** What Switch now says to a caller that is not the owner. */
 const SWITCH_NOW = {
@@ -134,15 +140,132 @@ const SWITCH_NOW = {
 };
 
 /**
+ * What the turn controls on the capability mount do on this computer
+ * (`runtime-doors/turn-control-capabilities.ts`): the hand routes' bodies, moved.
+ */
+const sessionTurnControl: TurnControl = {
+  mayReadChat: (context, chatId) =>
+    readableSessionIds(readerFor({ accounts: auditTrail()?.accounts }, context), [chatId]).has(
+      chatId
+    ),
+  queue: (chatId) => listQueuedMessages(chatId),
+  async interrupt(sessionId) {
+    const runtime = await runtimeRegistry.resolveForSession(sessionId);
+    // Stop means stop everything queued (spec `persistent-session-runtime` §3.5,
+    // D4). The DorkOS queue is emptied FIRST, synchronously, with no await
+    // between it and the interrupt, so the turn ending here cannot let the pump
+    // release the head of the queue on its way out. The removed messages ride
+    // back on the response, on EVERY outcome, `failed` included: nothing a
+    // person typed is destroyed by a Stop, it returns to their composer.
+    const cancelledQueued = clearQueuedMessages(sessionId);
+    // On the turn's run before the runtime is asked, so a crash between the two
+    // still shows somebody asked (spec `turns-survive-restarts` §4.4).
+    const stoppedRun = recordStopRequest(sessionId, { via: 'stop' });
+    try {
+      // A receipt, not an `ok` (spec `runtime-interrupt-receipts` D3).
+      const receipt = await runtime.interruptQuery(sessionId);
+      recordStopReceipt(stoppedRun, receipt);
+      // Nothing was running, so a card still listed would never be answered.
+      withdrawAsksAfterIdleStop(peekProjector(sessionId), receipt, runtime, sessionId);
+      return { receipt, cancelledQueued };
+    } catch (err) {
+      // Adapters may not throw for an ordinary refusal (`AgentRuntime.interruptQuery`,
+      // conformance I5), so something broke. The queue is already cleared, so
+      // failing would drop `cancelledQueued` and lose the words: answer `failed`.
+      logger.warn('[POST /interrupt] interrupt threw; queue was still cleared', {
+        sessionId,
+        ...logError(err),
+      });
+      const receipt: InterruptReceipt = {
+        outcome: 'failed',
+        reason: 'delivery-failed',
+        runtime: runtime.type,
+      };
+      recordStopReceipt(stoppedRun, receipt);
+      return { receipt, cancelledQueued };
+    }
+  },
+  async stopTask(sessionId, taskId) {
+    const runtime = await runtimeRegistry.resolveForSession(sessionId);
+    try {
+      const receipt = await runtime.stopTask(sessionId, taskId);
+      if (receipt.outcome !== 'not-running') return { kind: 'stopped', receipt };
+      return { kind: 'not-running', sessionKnown: runtime.hasSession(sessionId) };
+    } catch {
+      return { kind: 'failed' };
+    }
+  },
+};
+
+/**
+ * What the window doors on the capability mount do on this computer
+ * (`runtime-doors/chat-window-capabilities.ts`): the hand routes' bodies, moved.
+ *
+ * @param deps - The agent registry the day counts fan out over, and the room
+ *   bindings the prompt list names a room from.
+ */
+function chatWindowControl(
+  deps: Pick<SessionRouteDeps, 'meshCore' | 'roomSessionBindings'>
+): ChatWindowControl {
+  return {
+    mayReadChat: sessionTurnControl.mayReadChat,
+    // Machine-wide (DOR-1039): the Activity tab's week line sits above a feed of every
+    // agent, so it counts at that scope rather than one project's.
+    async dailyCounts(days) {
+      const agentPaths = deps.meshCore?.listWithPaths().map((a) => a.projectPath) ?? [];
+      const runtimes = runtimeRegistry.listRuntimes();
+      const { dailyCounts, warnings } = await countSessionsPerDay({ runtimes, agentPaths, days });
+      return { days, dailyCounts, warnings };
+    },
+    // Every prompt on this machine waiting on a person (spec `unified-conversation` §3.3),
+    // what a window reads on mount; the live stream carries the changes after. Reading that
+    // something needs a person is not deciding it, so a key sees every Ask and still cannot
+    // answer one; a caller that is no person at all gets an empty list, never a refusal, so
+    // the answer never tells a machine that Asks exist (DOR-1356).
+    async pendingInteractions(principal: CallerPrincipal) {
+      const bindings = deps.roomSessionBindings;
+      const rows = listPendingInteractionsAcrossSessions();
+      // Each row's project (spec `flow-multiproject` §6.2), resolved once per folder.
+      const projects = await projectsOfFolders(rows.map((row) => row.cwd));
+      const interactions = rows.flatMap((row) => {
+        const binding = bindings?.bindingForSession(row.sessionId);
+        // No `approvers`: nothing on a chat platform reaches this door. See `AskSubject`.
+        const subject: AskSubject = {
+          sessionId: row.sessionId,
+          ...(binding ? { roomId: binding.roomId } : {}),
+        };
+        if (askEntitlement(principal, subject) === 'none') return [];
+        return [
+          {
+            sessionId: row.sessionId,
+            cwd: row.cwd,
+            interaction: row.interaction,
+            ...(binding ? { roomId: binding.roomId, roomAuthorId: binding.authorId } : {}),
+            project: projects.get(row.cwd) ?? null,
+          },
+        ];
+      });
+      return { interactions };
+    },
+    reportStreamHealth: logStreamHealth,
+  };
+}
+
+/**
  * Build the session routes.
  *
  * @param deps - See {@link SessionRouteDeps}. A test that builds the server
  *   bare passes none.
- * @param personBirthDb - The database shared with the mounted session location routes.
+ * @param personBirth - The store shared with the mounted session location routes.
  * @returns The routes, for `http/hono-api.ts` to mount at `/api/sessions`.
  */
-export function createSessionRoutes(deps: SessionRouteDeps = {}, personBirthDb?: Db): Hono<ApiEnv> {
+export function createSessionRoutes(
+  deps: SessionRouteDeps = {},
+  personBirth?: SessionLocationStore
+): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
+  // Stop, stop a task and the queue read are capabilities the mount serves; they act here.
+  setTurnControl(sessionTurnControl);
 
   // The read guard, once, in front of every path under `/:id`: the routes below,
   // the answer routes and the canvas group mounted here, and any route added
@@ -151,222 +274,18 @@ export function createSessionRoutes(deps: SessionRouteDeps = {}, personBirthDb?:
   // such as `/recent` reaches it as an id that does not parse, which it passes.
   router.use('/:id/*', guardSessionParam);
 
-  // GET /api/sessions - List sessions aggregated across all registered runtimes
-  // (ADR-0310). Responds with the { sessions, warnings?, accountUsage? } envelope rather than a
-  // bare array: aggregation degrades gracefully per runtime, and the in-band
-  // warnings[] must survive both transports (an HTTP header would be invisible
-  // to the Direct in-process transport). See SessionListResponseSchema.
-  router.get('/', async (c) => {
-    const parsed = ListSessionsQuerySchema.safeParse(readQuery(c));
-    if (!parsed.success) {
-      return validationProblem(c, parsed.error);
-    }
-    const { limit, cwd, runtime: runtimeFilter } = parsed.data;
-    const outside = await boundaryRefusal(cwd, { allowDorkHome: true });
-    if (outside) return sendProblem(c, outside);
-    if (runtimeFilter !== undefined && !runtimeRegistry.has(runtimeFilter)) {
-      return problem(c, 'invalid_request', { detail: `Unknown runtime: ${runtimeFilter}` });
-    }
+  // GET /api/sessions and GET /api/sessions/recent, a page at a time
+  // (`session-lists.ts`). Before the `/:id` routes, which would answer `recent`.
+  mountSessionListRoutes(router, deps);
 
-    const projectDir = cwd || vaultRoot;
-    const runtimes = runtimeFilter
-      ? [runtimeRegistry.get(runtimeFilter)]
-      : runtimeRegistry.listRuntimes();
-    const { sessions, warnings } = await aggregateSessionList({ runtimes, projectDir });
+  // GET /api/sessions/daily-counts, GET /api/sessions/pending-interactions and
+  // POST /api/sessions/:id/stream-health are capabilities the mount serves
+  // (`runtime-doors/chat-window-capabilities.ts`, DOR-4978); they act here.
+  setChatWindowControl(chatWindowControl(deps));
 
-    // An agent lists agent work only, never a person's own chat (spec
-    // `audit-trail` §3.4). Filtered before the page is cut, so the page is full.
-    const page = readableSessions(honoRequestFacts(c), sessions).slice(0, limit);
-    // Overlay persisted settings (ADR-0260) through the ONE shared resolver that
-    // `GET /:id` also uses, so the two endpoints cannot report different modes
-    // for one session (DOR-463).
-    overlayStoredSettings(page, runtimeRegistry);
-    // Overlay the origins no transcript can carry — the room binding and the Pulse
-    // run (session-origin-legibility, team-room-home §D2.3). The ordering rule
-    // lives in `applySessionOriginOverlays`, which the global session-list stream
-    // applies too, so a room turn reads the same way whichever one a client heard
-    // it from (DOR-1141).
-    applySessionOriginOverlays(page, sessionOriginResolvers(deps));
-    // The fleet fields (spec claude-account-fleet D7): each session's account,
-    // live status and work item, and the usage of the accounts on the page. One
-    // pass over the page, from memory plus one limit query.
-    const accountUsage = await applySessionFleetOverlay(page, sessionFleetOverlayDeps());
-    return c.json({
-      sessions: page,
-      ...(warnings.length > 0 && { warnings }),
-      ...(accountUsage && { accountUsage }),
-    } satisfies SessionListResponse);
-  });
-
-  // GET /api/sessions/recent - Most-recent sessions across ALL agents (DOR-329).
-  // MUST be registered before the `/:id` routes below: `/:id` matches `recent` too,
-  // and Hono answers from the first route registered. Resolves agent project paths server-side via the
-  // mesh registry, then fans out via listRecentSessions (bounded concurrency,
-  // subtree cwd membership per DOR-203 + DOR-674, ADR-0310 per-runtime
-  // degradation).
-  router.get('/recent', async (c) => {
-    const parsed = RecentSessionsQuerySchema.safeParse(readQuery(c));
-    if (!parsed.success) {
-      return validationProblem(c, parsed.error);
-    }
-    const { limit, touchedSince } = parsed.data;
-
-    const meshCore = deps.meshCore;
-    const agentPaths = meshCore ? meshCore.listWithPaths().map((a) => a.projectPath) : [];
-    const runtimes = runtimeRegistry.listRuntimes();
-
-    const { sessions, agentActivity, warnings } = await listRecentSessions({
-      runtimes,
-      agentPaths,
-      limit,
-      // Every chat you touched since the caller's day began stays, however many
-      // agent-busy chats outrank it by `updatedAt` (spec `your-activity-first` D6).
-      ...(touchedSince && {
-        keepBeyondLimit: touchedSinceKeeper(
-          touchedSince,
-          sessionOriginResolvers(deps).resolveTouches
-        ),
-      }),
-    });
-    // An agent sees agent work only, never a person's own chat (spec
-    // `audit-trail` §3.4).
-    const readable = readableSessions(honoRequestFacts(c), sessions);
-    // Same persisted-settings overlay as the other two session reads — a recent
-    // session is the same session, so it must not report a different mode.
-    overlayStoredSettings(readable, runtimeRegistry);
-    // The same origin overlays the list endpoint applies, in the same order — a
-    // room turn is an engine run under a thread the reader can already see, and
-    // the binding table is the only place that knows.
-    applySessionOriginOverlays(readable, sessionOriginResolvers(deps));
-    return c.json({ sessions: readable, agentActivity, warnings });
-  });
-
-  // GET /api/sessions/daily-counts - Sessions started per day across ALL agents
-  // (DOR-1039). Same registration rule as `/recent` above: it MUST precede the
-  // `/:id` routes, which would otherwise answer `daily-counts` as an `:id`. Backs the
-  // Activity tab's week line, which sits above a machine-wide feed and so must
-  // count at that same machine-wide SCOPE rather than one project's sessions.
-  router.get('/daily-counts', async (c) => {
-    const parsed = SessionDailyCountsQuerySchema.safeParse(readQuery(c));
-    if (!parsed.success) {
-      return validationProblem(c, parsed.error);
-    }
-    const { days } = parsed.data;
-
-    const meshCore = deps.meshCore;
-    const agentPaths = meshCore ? meshCore.listWithPaths().map((a) => a.projectPath) : [];
-
-    const { dailyCounts, warnings } = await countSessionsPerDay({
-      runtimes: runtimeRegistry.listRuntimes(),
-      agentPaths,
-      days,
-    });
-    return c.json({ days, dailyCounts, warnings });
-  });
-
-  // GET /api/sessions/pending-interactions — every prompt anywhere on this
-  // machine that is waiting on a person (spec `unified-conversation` §3.3).
-  //
-  // MUST be registered before the `/:id` routes below, which would otherwise answer
-  // `pending-interactions` as an `:id` — the same trap `/recent` and
-  // `/daily-counts` document, and the reason this route is not `/:id/…`-shaped.
-  //
-  // The live stream carries transitions (`interaction_pending` /
-  // `interaction_resolved`), which is complete for a window that was open when
-  // each fired and empty for one that was not. This is what a window reads on
-  // mount so an Ask raised a minute ago shows up as fast as one raised now.
-  //
-  // AUTHORITY: the session gate, and then `askEntitlement` per row. Reading that
-  // something needs a person is still not deciding it, and the header pill must
-  // count for a cockpit that has not yet proven itself for a decision — a caller
-  // holding one of the person's API keys sees every Ask here and still cannot
-  // answer one. What changed (DOR-1356) is that a caller which is not a person AT
-  // ALL gets nothing: an agent presenting `X-DorkOS-Agent` could otherwise list
-  // every pending shell command in every project on the machine. Deciding runs
-  // `requirePersonToAnswer` below, which `asks/ask-entitlement.ts` is bound to by
-  // a conformance test.
-  //
-  // An unentitled caller gets `200` with an empty array, never `403`. That is the
-  // rooms domain's own rule — "not a member answers exactly as no such room" — so
-  // the response never tells a machine that Asks exist.
-  router.get('/pending-interactions', async (c) => {
-    const bindings = deps.roomSessionBindings;
-    const principal = readCallerPrincipal(honoRequestFacts(c));
-    const rows = listPendingInteractionsAcrossSessions();
-    // Each row's project (spec `flow-multiproject` §6.2), resolved once per
-    // distinct folder; cached by the registry, so a warm server runs no git.
-    const projects = await projectsOfFolders(rows.map((row) => row.cwd));
-    const interactions = rows.flatMap((row) => {
-      const binding = bindings?.bindingForSession(row.sessionId);
-      // No `approvers`: nothing on a chat platform reaches this route, so a
-      // `bridged` principal is unreachable here. See `AskSubject.approvers`.
-      const subject: AskSubject = {
-        sessionId: row.sessionId,
-        ...(binding ? { roomId: binding.roomId } : {}),
-      };
-      if (askEntitlement(principal, subject) === 'none') return [];
-      return [
-        {
-          sessionId: row.sessionId,
-          cwd: row.cwd,
-          interaction: row.interaction,
-          ...(binding ? { roomId: binding.roomId, roomAuthorId: binding.authorId } : {}),
-          project: projects.get(row.cwd) ?? null,
-        },
-      ];
-    });
-    // `warnings` is present in the schema and empty here. It exists because this
-    // is the natural home for a future runtime that cannot answer the question,
-    // and adding the field later would be a breaking response change.
-    return c.json({ interactions });
-  });
-
-  // GET /api/sessions/:id/runtime-type — Lightweight endpoint for clients that
-  // need only the runtime owner. Uses getSessionRuntimeType, which infers on a
-  // miss ('claude-code' for legacy sessions predating the table) and NEVER
-  // writes: a read path that back-filled would mint a ghost row for any id it
-  // was handed, and first-write-wins would make that guess the binding (DOR-812).
-  router.get('/:id/runtime-type', async (c) => {
-    const sessionId = parseSessionId(c.req.param('id'));
-    if (!sessionId) return invalidSessionId(c);
-    const runtime = await runtimeRegistry.getSessionRuntimeType(sessionId);
-    return c.json({ runtime });
-  });
-
-  // GET /api/sessions/:id/settings — the settings STORED for a session id, or
-  // `null`. The one read on this server that can see a row belonging to a session
-  // that has not started (DOR-2103).
-  //
-  // ## Why `GET /:id` could not answer this
-  //
-  // Every other session read resolves a session out of its RUNTIME's store
-  // (ADR-0310), so a session with a `session_metadata` row and no transcript is a
-  // 404 below and absent from the list. That row is the normal product of a
-  // settings change made before the first message (DOR-812's pre-launch picker),
-  // which means a person's own explicit choice — including one that LOWERS their
-  // power for this conversation — was invisible to the screen after a reload, and
-  // the trust dial fell back to showing the operator's configured default over
-  // it. Answering that with a synthesized `Session` would mean inventing a title
-  // and a `createdAt`, and reporting the registry's runtime INFERENCE in a field
-  // the client caches as a fact — the costume DOR-1693 took off PATCH's answer.
-  // So this answers the row, and the shape says so.
-  //
-  // Same posture as `/runtime-type` directly above, for the same reasons: no
-  // `?cwd=` and no boundary check, because nothing here touches the filesystem —
-  // it is one indexed read of a row keyed by session id. And it NEVER writes: a
-  // read that back-filled would mint a row for any id it was handed, and
-  // `persistSessionRuntime` is first-write-wins, so the guess would become the
-  // binding (DOR-812).
-  router.get('/:id/settings', async (c) => {
-    const sessionId = parseSessionId(c.req.param('id'));
-    if (!sessionId) return invalidSessionId(c);
-    // Under the id as asked, deliberately: a session that has not started has no
-    // runtime to hold an alias, and `getInternalSessionId` needs a resolved
-    // runtime, which for an unbound id would be the inference. A started session
-    // is answered by the overlay on the session reads, not by this one.
-    const settings = await runtimeRegistry.getSessionSettings(sessionId);
-    return c.json({ settings } satisfies StoredSessionSettingsResponse);
-  });
+  // GET /api/sessions/:id/runtime-type and GET /api/sessions/:id/settings are
+  // capabilities the mount serves (`services/session/reads/session-read-capabilities.ts`,
+  // DOR-4978), each with the read guard folded in.
 
   // GET /api/sessions/:id - Get session details
   // Like `/:id/messages`, no `?cwd=` is required for a session the server can
@@ -534,7 +453,7 @@ export function createSessionRoutes(deps: SessionRouteDeps = {}, personBirthDb?:
     return read ? c.json(read) : problem(c, 'not_found', { detail: 'No message has that id.' });
   });
 
-  mountSessionSettingsPatch(router, deps, personBirthDb);
+  mountSessionSettingsPatch(router, deps, personBirth);
 
   // POST /api/sessions/:id/fork - Fork a session
   router.post('/:id/fork', async (c) => {
@@ -595,7 +514,7 @@ export function createSessionRoutes(deps: SessionRouteDeps = {}, personBirthDb?:
     }
   });
 
-  mountSessionSendMessage(router, deps, personBirthDb);
+  mountSessionSendMessage(router, deps, personBirth);
 
   // POST /api/sessions/:id/opened — the chat page is showing this chat (spec
   // `your-activity-first` D3) — and POST /api/sessions/:id/stream-health — a
@@ -629,20 +548,17 @@ export function createSessionRoutes(deps: SessionRouteDeps = {}, personBirthDb?:
   // it, whichever window typed it. See the handler's module doc.
   registerSessionQueueRoutes(router, deps.meshCore);
 
-  // POST /api/sessions/:id/{approve,deny,batch-approve,batch-deny,submit-answers,
-  // submit-elicitation} — answering a prompt (`session-answers.ts`). The answer
-  // guard runs first on all six, after the read guard.
+  // POST /api/sessions/:id/answers — answering a prompt, by kind (`session-answers.ts`).
+  // The answer guard runs first on every kind, after the read guard.
   router.route('/', createSessionAnswerRoutes());
 
   // POST /api/sessions/:id/ui-action — Generative-UI widget interactivity channel
   // (spec gen-ui-tier1 §3). The handler lives in `session-ui-action-handler.ts`
   // so this route file stays under the file-size rule, mirroring `/:id/events`.
-  // Semantics: fresh turn via the dispatcher, 202, turn streams over /events. A
-  // session still PRODUCING a turn answers 409 `session_locked` here — unlike
-  // /messages, which now queues: a widget action is answered by the turn it was
-  // clicked in, so running it against whatever a later turn leaves behind is not
-  // the same action. A click after that turn ENDED is accepted, even while the
-  // runtime finishes closing the stream (DOR-1239). See the handler's module doc.
+  // Semantics: a click saves one wake (spec `turns-survive-restarts` §6.3), 202,
+  // and its turn streams over /events. A session still working waits for it,
+  // briefly, and never as a queued message: a widget action is answered by the
+  // turn it was clicked in, so one run long after is dropped. See the handler's module doc.
   // A click is a chat message too, so it asks for the owner's step-up exactly as `/messages`
   // does (DOR-5071): without it, an unproven click into a Direct chat ran at the stranger's
   // bound with no step-up offered.
@@ -665,10 +581,10 @@ export function createSessionRoutes(deps: SessionRouteDeps = {}, personBirthDb?:
   router.route('/:id/canvas', createSessionCanvasRoutes(deps));
 
   // Out of usage: continue on another account or model, or wait for the reset
-  // (spec claude-account-fleet D9). Handlers in `session-continue.ts`.
-  router.get('/:id/continue-options', continueOptionsHandler);
+  // (spec claude-account-fleet D9). Handlers in `session-continue.ts`; reading where it could
+  // continue is `sessions.get_continue_options` on the capability mount (DOR-4978).
   router.post('/:id/continue', continueSessionHandler(deps));
-  router.post('/:id/continue/cancel', cancelContinueHandler);
+  router.delete('/:id/continue', cancelContinueHandler);
   router.post('/:id/wait', waitForResetHandler);
   // How past limits ended, for the transcript (spec claude-account-ui §7.1).
   router.get('/:id/limit-history', limitHistoryHandler);
@@ -705,35 +621,6 @@ export function createSessionRoutes(deps: SessionRouteDeps = {}, personBirthDb?:
   // 260708-141143). See the handler's module doc.
   router.post('/:id/mcp-app/resource', sessionMcpAppResourceHandler);
 
-  // POST /api/sessions/:id/tasks/:taskId/stop - Stop a running background task
-  router.post('/:id/tasks/:taskId/stop', async (c) => {
-    const sessionId = parseSessionId(c.req.param('id'));
-    if (!sessionId) return invalidSessionId(c);
-
-    // The route matches only a non-empty segment, so `taskId` is always set.
-    const taskId = c.req.param('taskId');
-
-    const runtime = await runtimeRegistry.resolveForSession(sessionId);
-    try {
-      const receipt = await runtime.stopTask(sessionId, taskId);
-      // Only `not-running` is an error status, and only that one: it is the
-      // ending that says there was no such task. `unconfirmed` and `failed` are
-      // 200s carrying the receipt — the request WAS made against a real task and
-      // the surface has to be able to say "stop requested" about it, which a 409
-      // saying "already stopped" would flatly contradict (spec
-      // `runtime-interrupt-receipts` §2).
-      if (receipt.outcome === 'not-running') {
-        if (runtime.hasSession(sessionId)) {
-          return problem(c, 'task_not_running', { detail: 'That task already stopped.' });
-        }
-        return sessionNotFound(c);
-      }
-      return c.json({ receipt, taskId });
-    } catch (_err) {
-      return problem(c, 'internal_error', { detail: 'The task couldn’t be stopped. Try again.' });
-    }
-  });
-
   // POST /api/sessions/:id/process/switch - Switch now: run a message held for the
   // agent's background work, ending that work (spec `warm-process-lifecycle` D2a,
   // DOR-2065). Takes no body. `switched: false` means there was no running agent
@@ -749,53 +636,6 @@ export function createSessionRoutes(deps: SessionRouteDeps = {}, personBirthDb?:
     return c.json({ switched: runtime.switchWhenReady?.(sessionId) === true });
   });
 
-  // POST /api/sessions/:id/interrupt - Interrupt the active query
-  router.post('/:id/interrupt', async (c) => {
-    const sessionId = parseSessionId(c.req.param('id'));
-    if (!sessionId) return invalidSessionId(c);
-
-    const runtime = await runtimeRegistry.resolveForSession(sessionId);
-    // Stop means stop everything queued (spec `persistent-session-runtime` §3.5,
-    // D4). The DorkOS queue is emptied FIRST — synchronously, with no await
-    // between it and the interrupt — so the turn ending here cannot let the pump
-    // release the head of the queue on its way out. The removed messages ride
-    // back on the response: nothing a person typed is destroyed by a Stop, it
-    // returns to their composer. That promise holds on EVERY outcome, `failed`
-    // included.
-    const cancelledQueued = clearQueuedMessages(sessionId);
-    // The request is on the turn's run before the runtime is asked, so a crash
-    // between the two still shows somebody asked (spec `turns-survive-restarts` §4.4).
-    const stoppedRun = recordStopRequest(sessionId, { via: 'stop' });
-    try {
-      // A receipt, not an `ok` (spec `runtime-interrupt-receipts` D3). The boolean
-      // this replaced was wrong on `not-running` in both directions at once —
-      // nothing failed, yet `ok` was `false` — and it told the person nothing
-      // about the one ending where pressing Stop again is the only move they have.
-      const receipt = await runtime.interruptQuery(sessionId);
-      recordStopReceipt(stoppedRun, receipt);
-      return c.json({ receipt, cancelledQueued });
-    } catch (err) {
-      // Adapters are contractually forbidden from throwing for an ordinary refusal
-      // (`AgentRuntime.interruptQuery`, conformance I5), so reaching here means
-      // something genuinely broke. The queue clear that ran just above is NOT
-      // best-effort — those rows are already gone — so failing the request would
-      // drop `cancelledQueued` and the person would press Stop, confirm "put N
-      // back", and lose the words. Answer the `failed` receipt instead, hand the
-      // messages back, and log the failure rather than swallowing it.
-      logger.warn('[POST /interrupt] interrupt threw; queue was still cleared', {
-        sessionId,
-        ...logError(err),
-      });
-      const receipt: InterruptReceipt = {
-        outcome: 'failed',
-        reason: 'delivery-failed',
-        runtime: runtime.type,
-      };
-      recordStopReceipt(stoppedRun, receipt);
-      return c.json({ receipt, cancelledQueued });
-    }
-  });
-
   // GET /api/sessions/:id/events - Always-on durable SSE stream (snapshot → replay → live).
   //
   // The single delivery path for session state (spec chat-stream-reconnection,
@@ -809,7 +649,7 @@ export function createSessionRoutes(deps: SessionRouteDeps = {}, personBirthDb?:
   // through the upgrade router, and that is what the cockpit connects to (ADR
   // 260805-041016). This SSE route stays because it is the public integration
   // contract (`docs/integrations/sse-protocol.mdx`). Both share their sequencing
-  // — see `services/session/session-stream-delivery.ts`.
+  // — see `services/core/streams/screen/session-stream-delivery.ts`.
   router.get('/:id/events', sessionEventsHandler);
 
   return router;

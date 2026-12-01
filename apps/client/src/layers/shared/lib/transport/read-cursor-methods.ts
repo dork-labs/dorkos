@@ -3,41 +3,38 @@
  *
  * Its own module rather than more surface on `room-methods.ts`: the same route
  * carries a room's cursor, a session's and the inbox's, and two of those three
- * are not rooms.
+ * are not rooms. Both calls go through the generated API client (DOR-5473).
  *
  * @module shared/lib/transport/read-cursor-methods
  */
-import type {
-  ReadCursor,
-  ReadCursorResponse,
-  ReadCursorThreadKind,
-} from '@dorkos/shared/read-cursor-schemas';
-import { fetchJSON } from './http-client';
+import type { ReadCursor, ReadCursorThreadKind } from '@dorkos/shared/read-cursor-schemas';
+import { createTransportApiClient } from './api-client';
 
 /** Create the read-state methods bound to a base URL. */
 export function createReadCursorMethods(baseUrl: string) {
+  const api = createTransportApiClient(baseUrl);
   return {
     async getReadCursor(
       threadKind: ReadCursorThreadKind,
       threadId: string
     ): Promise<ReadCursor | null> {
-      const { cursor } = await fetchJSON<ReadCursorResponse>(
-        baseUrl,
-        `/read-cursors/${threadKind}/${encodeURIComponent(threadId)}`
-      );
+      const { cursor } = await api.call('readCursors.get', {
+        path: { kind: threadKind, id: threadId },
+      });
       return cursor;
     },
 
-    setReadCursor(
+    // A capability on the mount (DOR-4978) with no permission area, so it never waits on an
+    // approval: the answer is the cursor as it now stands.
+    async setReadCursor(
       threadKind: ReadCursorThreadKind,
       threadId: string,
       lastReadSeq: number
     ): Promise<ReadCursor> {
-      return fetchJSON<ReadCursor>(
-        baseUrl,
-        `/read-cursors/${threadKind}/${encodeURIComponent(threadId)}`,
-        { method: 'PUT', body: JSON.stringify({ lastReadSeq }) }
-      );
+      return (await api.call('read-cursors.advance', {
+        path: { kind: threadKind, id: threadId },
+        body: { lastReadSeq },
+      })) as ReadCursor;
     },
   };
 }

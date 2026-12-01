@@ -1,0 +1,86 @@
+/**
+ * @vitest-environment node
+ *
+ * The computer records at boot (spec `space-computer-contract` §8, W5): a home
+ * (a person's computer or a hub) makes its own record once, named plainly and
+ * keeping this install's one-way hash; an agent computer keeps none, and its
+ * doors refuse for good rather than say DorkOS is starting.
+ */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createTestDb } from '@dorkos/test-utils/db';
+import { noopLogger } from '@dorkos/shared/logger';
+import { CapabilityToolError } from '../../services/core/capabilities/capability-definition.js';
+import { composeRegistry, type CapabilityDeps } from '../../services/core/capabilities/index.js';
+import { INSTANCE_ID_FILENAME } from '../../lib/instance-id.js';
+import { spaceComputerStore } from '../../services/space-computers/index.js';
+import { spaceComputersDomain } from '../../services/space-computers/space-computer-capabilities.js';
+import { OWN_COMPUTER_NAME, installHostHash, startSpaceComputers } from '../space-computers.js';
+
+/** The flow plugin's pinned provenance vector: an install id and its `dork:host:` hash. */
+const INSTALL_ID = '4f7c2c6e-1b0a-4c2a-9a1e-8d3b7f6e5c21';
+const INSTALL_HASH = '3c594f448c55cbfade7fd79a1915dab8';
+
+let home: string;
+beforeEach(() => {
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-space-computers-boot-'));
+});
+afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
+
+describe('the install hash', () => {
+  it('is the provenance line’s own, so the two names for this computer join', () => {
+    expect(installHostHash(INSTALL_ID)).toBe(INSTALL_HASH);
+    expect(installHostHash(INSTALL_ID.toUpperCase())).toBe(INSTALL_HASH);
+  });
+});
+
+describe('a home', () => {
+  it.each(['computer', 'hub'] as const)(
+    'on a %s, makes its own record once, plainly named, with the install hash',
+    async (role) => {
+      fs.writeFileSync(path.join(home, INSTANCE_ID_FILENAME), `${INSTALL_ID}\n`);
+      const db = createTestDb();
+      await startSpaceComputers({ db, dorkHome: home, role });
+      const first = spaceComputerStore()!.all();
+      expect(first).toEqual([
+        expect.objectContaining({
+          kind: 'own',
+          name: OWN_COMPUTER_NAME,
+          installHostHash: INSTALL_HASH,
+          channelComputerId: null,
+        }),
+      ]);
+      await startSpaceComputers({ db, dorkHome: home, role });
+      expect(spaceComputerStore()!.all()).toEqual(first);
+    }
+  );
+
+  it('keeps no hash, and makes no install id, when this install has none yet', async () => {
+    await startSpaceComputers({ db: createTestDb(), dorkHome: home, role: 'computer' });
+    expect(spaceComputerStore()!.all()[0]?.installHostHash).toBeNull();
+    expect(fs.existsSync(path.join(home, INSTANCE_ID_FILENAME))).toBe(false);
+  });
+});
+
+describe('an agent computer', () => {
+  it('keeps no records, and its doors refuse for good, naming its home', async () => {
+    await startSpaceComputers({ db: createTestDb(), dorkHome: home, role: 'agent-computer' });
+    expect(spaceComputerStore()).toBeUndefined();
+    const registry = composeRegistry([spaceComputersDomain], {
+      logger: noopLogger,
+    } as unknown as CapabilityDeps);
+    for (const [id, input] of [
+      ['space-computers.list', {}],
+      ['space-computers.get', { hostId: '01JZZZZZZZZZZZZZZZZZZZZZZZ' }],
+    ] as const) {
+      const refusal = await registry.invoke(id, input).catch((error: unknown) => error);
+      expect(refusal).toBeInstanceOf(CapabilityToolError);
+      expect((refusal as CapabilityToolError).payload).toEqual({
+        code: 'SPACE_COMPUTERS_UNSUPPORTED',
+        error: 'This computer keeps no computer records; its home does.',
+      });
+    }
+  });
+});

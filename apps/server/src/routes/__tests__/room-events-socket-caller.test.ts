@@ -36,10 +36,14 @@ vi.mock('../../services/core/config-manager.js', () => ({
 import { roomEventsRoute } from '../room-events-socket.js';
 import { createRoomSubsystem, setRoomService } from '../../services/rooms/index.js';
 import { authorizeStreamUpgrade } from '../../services/core/streams/stream-upgrade-auth.js';
+import { upgradeRequestFacts } from '../../http/request-facts.js';
 import {
   initAgentIdentityService,
   resetAgentIdentityService,
 } from '../../services/core/agent-identity/agent-identity-service.js';
+import { resolveAgentIdentityFromHeaders } from '../../middleware/agent-identity.js';
+import '../../startup/__tests__/wire-person-gate.js';
+import '../../__tests__/wire-member-directory.js';
 
 /** A token shaped like the real thing that resolves to nobody: a revoked agent. */
 const UNVERIFIABLE = 'dork_agent_this-token-resolves-to-nothing';
@@ -104,13 +108,14 @@ describe('the room stream upgrade', () => {
       headers: { host: 'localhost:4242', ...headers },
       socket: { remoteAddress: '127.0.0.1' },
     } as unknown as IncomingMessage;
-    const gate = await authorizeStreamUpgrade(upgrade);
+    const gate = await authorizeStreamUpgrade(upgrade, resolveAgentIdentityFromHeaders);
     if (!gate.ok) throw new Error(`the credential gate refused: ${gate.status}`);
     return roomEventsRoute.authorize({
       url: new URL(`http://localhost${path}`),
       headers,
       match: /^\/api\/rooms\/([^/]+)\/events$/.exec(path)!,
       locals: gate.locals,
+      facts: upgradeRequestFacts(upgrade, gate.locals),
     });
   }
 

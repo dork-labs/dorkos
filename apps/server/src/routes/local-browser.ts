@@ -16,13 +16,14 @@ import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody } from '@dorkos/http-kit';
 import type { ProblemCode } from '@dorkos/shared/problem';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { refuseUnlessAccountOwner, requirePersonAtThisComputer } from '../lib/caller-authority.js';
+import { clearsTheAgentBar, personHereRefusal } from '../lib/caller-authority.js';
+import { computerOwner } from '../services/core/computer-owner/computer-owner.js';
 import {
   LocalBrowserError,
   type LocalBrowserService,
 } from '../services/session/local-browser/service.js';
 import { decideSessionGate } from '../services/core/auth/session-gate.js';
-import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
+import { isAtThisComputer, personSessionRequired } from '../services/core/auth/gate-policy.js';
 import { mountLocalBrowserProfileRemoval } from './local-browser-profile-removal.js';
 import {
   mountLocalBrowserProfileRoutes,
@@ -132,7 +133,8 @@ const VIEWER_DENIED = 'Open the browser view again.';
 
 /** Refuse anything but the owner, in person, at this computer. */
 const personOnly: MiddlewareHandler<ApiEnv> = async (c, next) => {
-  if (requirePersonAtThisComputer(honoRequestFacts(c)) !== undefined)
+  const facts = honoRequestFacts(c);
+  if (personHereRefusal(facts) !== undefined || (facts.user && !computerOwner().is(facts.user)))
     return problem(c, 'person_only', { detail: 'Only you can do this, from DorkOS.' });
   return next();
 };
@@ -150,7 +152,11 @@ export function createLocalBrowserRoutes(
       return problem(c, 'operator_only', {
         detail: 'Use DorkOS on this computer to control its browser.',
       });
-    if (refuseUnlessAccountOwner(facts) !== undefined)
+    // The agent bar, then, where a session is asked for, this computer's owner.
+    if (
+      !clearsTheAgentBar(facts) ||
+      (personSessionRequired(facts) && !computerOwner().is(facts.user))
+    )
       return problem(c, 'owner_only', { detail: 'Only this DorkOS owner can choose its browser.' });
     return next();
   });
@@ -178,7 +184,10 @@ export function createLocalBrowserRoutes(
       nonce = c.req.header('x-viewer-nonce');
     if (!id && !nonce) return c.json(await service.personState(selector(c)));
     const facts = honoRequestFacts(c);
-    const person = browserViewerPrincipal(facts, requirePersonAtThisComputer(facts) === undefined);
+    const person = browserViewerPrincipal(
+      facts,
+      personHereRefusal(facts) === undefined && (!facts.user || computerOwner().is(facts.user))
+    );
     if (
       !viewers ||
       !person ||
@@ -197,14 +206,18 @@ export function createLocalBrowserRoutes(
     const fresh = { ...honoRequestFacts(c), user: decision.user };
     const still =
       decision.allowed &&
-      browserViewerPrincipal(fresh, requirePersonAtThisComputer(fresh) === undefined);
+      // The re-read account, never the first read's, is the one the owner test asks about.
+      browserViewerPrincipal(
+        fresh,
+        personHereRefusal(fresh) === undefined && (!fresh.user || computerOwner().is(fresh.user))
+      );
     if (!still || still.ownerId !== person.ownerId || still.sessionId !== person.sessionId)
       throw new BrowserViewerError('viewer_denied');
     viewers.assertLive(person, id, nonce);
     return c.json(state);
   });
   // Opening and resuming end a handoff and lift a Stop task, so they take a person too.
-  router.post('/open', personOnly, async (c) =>
+  router.post('/windows', personOnly, async (c) =>
     c.json(await service.handover.open(LocalBrowserOpenSchema.parse(readJsonBody(c))))
   );
   // These can move or close the page under an open card, so they take a person too.
@@ -231,14 +244,15 @@ export function createLocalBrowserRoutes(
   router.post('/pause', async (c) => c.json(await selected(c).pause()));
   router.post('/resume', personOnly, async (c) => c.json(await selected(c).resume()));
   // Signing in and answering a handoff take a person: no agent, API key or approval token.
-  router.post('/sign-in', personOnly, async (c) => {
+  router.post('/sign-in-window', personOnly, async (c) => {
     const input = LocalBrowserSignInRequestSchema.parse(readJsonBody(c));
     return c.json(
       await ('handoffId' in input ? service.handover.signIn(input) : selected(c).signIn(input))
     );
   });
-  // Done signing in answers at once; the state stream reports the saved result.
-  router.post('/sign-in/done', personOnly, async (c) => {
+  // Done signing in quits the window, which saves it. It answers at once; the
+  // state stream reports the saved result.
+  router.delete('/sign-in-window', personOnly, async (c) => {
     const { handoffId } = LocalBrowserSignInDoneSchema.parse(readJsonBody(c));
     await (handoffId
       ? service.handover.finishSignIn(handoffId)
@@ -249,7 +263,7 @@ export function createLocalBrowserRoutes(
     const { handoffId } = LocalBrowserHandoffAnswerSchema.parse(readJsonBody(c));
     return c.json(await service.handover.handBack(handoffId));
   });
-  router.post('/handoff/stop', personOnly, async (c) => {
+  router.delete('/handoff', personOnly, async (c) => {
     const { handoffId } = LocalBrowserHandoffAnswerSchema.parse(readJsonBody(c));
     return c.json(await service.handover.stop(handoffId));
   });

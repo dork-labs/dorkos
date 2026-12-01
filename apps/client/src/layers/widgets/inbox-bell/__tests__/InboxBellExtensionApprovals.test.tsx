@@ -71,9 +71,9 @@ async function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<
   const url = String(input);
   const json = (data: unknown, status = 200) =>
     new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
-  if (init?.method === 'POST') {
+  if (init?.method === 'POST' || init?.method === 'PUT') {
     posts.push({ url, body: init.body ? JSON.parse(String(init.body)) : undefined });
-    if (url.endsWith('/extensions/flow/approve')) {
+    if (url.endsWith('/extensions/flow/run-approval')) {
       if (approveStatus === 409) {
         // The extension widened while the row was on screen.
         if (staleReplacement) waiting = [staleReplacement];
@@ -124,8 +124,9 @@ async function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<
       return new Response(null, { status: 204 });
     }
   }
-  if (url.endsWith('/extensions/pending-approvals')) return json({ approvals: waiting });
-  if (url.endsWith('/extensions')) return json([]);
+  if (url.endsWith('/extensions/pending-approvals?limit=200'))
+    return json({ approvals: waiting, nextCursor: null });
+  if (url.endsWith('/extensions?limit=200')) return json({ extensions: [], nextCursor: null });
   return json({ error: 'not found' }, 404);
 }
 
@@ -319,7 +320,7 @@ describe('InboxBell — an extension waiting to be turned on', () => {
     };
     waiting = [{ ...FLOW, ...placesOnly }, beacon];
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      if (!String(input).endsWith('/extensions/flow/approve')) return fakeFetch(input, init);
+      if (!String(input).endsWith('/extensions/flow/run-approval')) return fakeFetch(input, init);
       // Confirmed on another screen: the server no longer lists it.
       waiting = [beacon];
       return Promise.resolve(
@@ -337,7 +338,9 @@ describe('InboxBell — an extension waiting to be turned on', () => {
 
     await user.click(screen.getByRole('button', { name: 'Allow Flow' }));
     await waitFor(() =>
-      expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/flow/approve'))).toBe(true)
+      expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/flow/run-approval'))).toBe(
+        true
+      )
     );
     // Let the refusal and the fresh list settle.
     await act(async () => {
@@ -451,7 +454,7 @@ describe('InboxBell — an extension waiting to be turned on', () => {
     // The exact copy the row showed, so the server can refuse any other.
     expect(posts).toEqual([
       {
-        url: '/api/extensions/flow/approve',
+        url: '/api/extensions/flow/run-approval',
         body: {
           path: FLOW.path,
           version: '1.2.0',

@@ -2,10 +2,9 @@
  * Projects: the git main checkouts this machine knows (spec
  * `flow-multiproject` §6.1).
  *
- * - `GET /api/projects` lists every known project whose folder exists. It
- *   answers the person, so it is not scoped the way `ctx.projects.list()` is
- *   for an extension.
- * - `GET /api/projects/resolve?cwd=` names the project a folder belongs to.
+ * - `GET /api/projects` is `projects.list`, a capability the mount serves
+ *   (`services/projects/project-capabilities.ts`, DOR-4978).
+ * - `GET /api/projects/lookup?cwd=` names the project a folder belongs to.
  *   The folder AND the root git answers with must pass the directory boundary
  *   (`403` otherwise), so a worktree or a `.git` file pointing outside cannot
  *   reveal a folder the boundary keeps out. A lookup never marks a project as
@@ -36,35 +35,25 @@ import { projectRegistry } from '../services/projects/project-registry.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { readQuery } from '../http/request-query.js';
-import { assessPerson, type PersonBarCopy } from './extensions-person-bar.js';
+import { assessPerson, PERSON_BAR_CROSS_SITE, type PersonBarCopy } from '../lib/http/person-bar.js';
 import { problem, sendProblem, validationProblem } from '@dorkos/http-kit';
 
-/** What `GET /api/projects/resolve` says when the caller is not a person. */
+/** What `GET /api/projects/lookup` says when the caller is not a person. */
 const PROJECT_LOOKUP_BAR: PersonBarCopy = {
   code: 'person_only',
   subject: 'the projects DorkOS remembers',
-  crossSite: (origin) =>
-    `DorkOS looked nothing up. This request came from ${origin}, which is not DorkOS. ` +
-    `Only a person using DorkOS can look up a project.`,
   agent: 'DorkOS looked nothing up. Only a person can look up a project by folder.',
 };
 
 const router = new Hono<ApiEnv>();
 
-router.get('/', async (c) => {
-  try {
-    return c.json({ projects: await projectRegistry.list() });
-  } catch (err) {
-    logger.error('[projects] GET / failed', { err });
-    return problem(c, 'internal_error', { detail: 'Couldn’t list projects. Try again.' });
-  }
-});
+// `GET /api/projects` is `projects.list`, a capability the mount serves
+// (`services/projects/project-capabilities.ts`, DOR-4978).
 
-router.get('/resolve', async (c) => {
+router.get('/lookup', async (c) => {
   const facts = honoRequestFacts(c);
   if (facts.headers['sec-fetch-site'] === 'cross-site') {
-    const from = facts.headers.origin ?? facts.headers.referer ?? 'another site';
-    return problem(c, PROJECT_LOOKUP_BAR.code, { detail: PROJECT_LOOKUP_BAR.crossSite(from) });
+    return problem(c, PROJECT_LOOKUP_BAR.code, { detail: PERSON_BAR_CROSS_SITE });
   }
   const refusal = assessPerson(facts, PROJECT_LOOKUP_BAR);
   if (refusal) return sendProblem(c, refusal.body);

@@ -2,8 +2,11 @@
  * The app's scheduled-task reads (DOR-4978), as capabilities the mount serves on
  * the paths the app always used (ADR 261123-170830):
  *
- * - `tasks.view_list`: `GET /api/tasks`: every schedule, with its next runs.
- * - `tasks.view_runs`: `GET /api/tasks/runs`: runs, newest first.
+ * - `tasks.view_list`: `GET /api/tasks`: every schedule, with its next runs, a
+ *   page at a time in the list's own order (DOR-4982).
+ * - `tasks.view_runs`: `GET /api/tasks/runs`: runs, newest first, a page at a
+ *   time on `[createdAt, id]`, cut in SQL. Rows differ by reader (an agent
+ *   reads only its own schedules' runs), so its cursor is sealed to the reader.
  * - `tasks.view_run`: `GET /api/tasks/runs/{id}`: one run.
  *
  * ## Who may read what
@@ -28,18 +31,30 @@
  * @module services/tasks/view/task-view-capabilities
  */
 import { z } from 'zod';
+import { PageQuerySchema, nextCursorOutput } from '@dorkos/shared/paging';
 import {
   ListTaskRunsQuerySchema,
+  TaskRunPageSchema,
   TaskRunSchema,
   TaskSchema,
+  TaskTemplateSchema,
   type Task,
   type TaskRun,
+  type TaskTemplate,
 } from '@dorkos/shared/schemas';
+import { type CapabilityHandlerContext } from '../../core/capabilities/index.js';
 import {
   defineCapability,
+  invalidCursor,
   type CapabilityDomain,
-  type CapabilityHandlerContext,
-} from '../../core/capabilities/index.js';
+} from '../../core/capabilities/capability-definition.js';
+import { callerReaderKey } from '../../../lib/paging/caller-reader-key.js';
+import {
+  assertPageCursor,
+  encodePageCursor,
+  openPageCursor,
+  pageInOwnOrder,
+} from '../../../lib/paging/keyset-page.js';
 import { CapabilityToolError } from '../../core/capabilities/mcp-envelope.js';
 
 /** What the task reads ask, over the running Tasks service (`routes/task-view-reader.ts`). */
@@ -59,12 +74,15 @@ export interface TaskViewReader {
     taskIds?: readonly string[];
     status?: string;
     limit: number;
-    offset: number;
+    /** Only runs after this one: its `[createdAt, id]`. */
+    after?: readonly [createdAt: string, id: string];
   }): TaskRun[];
   /** One run, or `null`. */
   getRun(id: string): TaskRun | null;
   /** The Mesh id of the agent whose home is `agentPath`, or `undefined`. */
   agentIdOfHome(agentPath: string): string | undefined;
+  /** The schedule templates in the data directory, for the template gallery. */
+  templates(): Promise<TaskTemplate[]>;
 }
 
 /** Set when Tasks starts; absent, the reads say Tasks is not running. */
@@ -131,41 +149,68 @@ export const taskViewDomain: CapabilityDomain = {
       title: 'List scheduled tasks',
       description:
         'Every scheduled task, with its next run and, while one waits for approval, a preview ' +
-        'of the few after it. Agents usually use `tasks_list`.',
+        'of the few after it, a page at a time in the list’s own order: pass `nextCursor` back ' +
+        'as `cursor` for the next page. A task made or deleted while paging can repeat or be ' +
+        'missed. Agents usually use `tasks_list`.',
       tier: 'observe',
       area: 'tasks',
       areaNote: AREA_NOTE,
-      input: z.object({}),
-      output: z.array(TaskSchema),
+      input: PageQuerySchema,
+      output: z.object({ tasks: z.array(TaskSchema), nextCursor: nextCursorOutput }),
       surfaces: { http: { method: 'get', path: '/api/tasks' } },
-      invoke: async (_deps, _input, context) =>
-        readerOrRefuse().listTasks(context.request?.clearsAgentBar === true),
+      invoke: async (_deps, input, context) => {
+        // Every reader sees every schedule; only a person's rows carry more
+        // fields, so the list name says which, and the cursor stays plain.
+        const person = context.request?.clearsAgentBar === true;
+        const list = `tasks:${person ? 'person' : 'agent'}`;
+        assertPageCursor(list, input.cursor, invalidCursor);
+        const tasks = await readerOrRefuse().listTasks(person);
+        const page = pageInOwnOrder(list, tasks, (task) => task.id, input, invalidCursor);
+        return { tasks: page.items, nextCursor: page.nextCursor };
+      },
     }),
     defineCapability({
       id: 'tasks.view_runs',
       title: 'List scheduled task runs',
       description:
-        'Runs of scheduled tasks, newest first, by schedule or status. An agent reads only its ' +
-        'own schedules’ runs and global ones’. Agents usually use `tasks_get_run_history`.',
+        'Runs of scheduled tasks, newest first, by schedule or status, a page at a time: pass ' +
+        '`nextCursor` back as `cursor`, with the same filters, for the next page. An agent ' +
+        'reads only its own schedules’ runs and global ones’. Agents usually use ' +
+        '`tasks_get_run_history`.',
       tier: 'observe',
       area: 'tasks',
       areaNote: AREA_NOTE,
       input: z.object(ListTaskRunsQuerySchema.shape),
-      output: z.array(TaskRunSchema),
+      output: TaskRunPageSchema,
       surfaces: { http: { method: 'get', path: '/api/tasks/runs' } },
-      invoke: async (_deps, { scheduleId, status, limit, offset }, context) => {
+      invoke: async (_deps, { scheduleId, status, cursor, limit }, context) => {
         const view = readerOrRefuse();
+        // Bound to the filters and sealed to the reader: a page can stop on a
+        // run another reader may not read.
+        const list = `tasks:runs:${scheduleId ?? ''}:${status ?? ''}`;
+        const sealedFor = callerReaderKey(context);
+        const after =
+          cursor === undefined ? undefined : openPageCursor(list, cursor, invalidCursor, sealedFor);
+        const none = { runs: [], nextCursor: null };
         const readable = readableSchedules(view, context);
-        if (readable && scheduleId !== undefined && !readable.has(scheduleId)) return [];
-        if (readable && readable.size === 0) return [];
+        if (readable && scheduleId !== undefined && !readable.has(scheduleId)) return none;
+        if (readable && readable.size === 0) return none;
         const runs = view.listRuns({
           ...(scheduleId !== undefined ? { taskId: scheduleId } : {}),
           ...(readable ? { taskIds: [...readable] } : {}),
           ...(status !== undefined ? { status } : {}),
-          limit,
-          offset,
+          limit: limit + 1,
+          ...(after ? { after } : {}),
         });
-        return runs.map((run) => asRead(run, context));
+        const page = runs.slice(0, limit);
+        const last = page.at(-1);
+        return {
+          runs: page.map((run) => asRead(run, context)),
+          nextCursor:
+            runs.length > limit && last
+              ? encodePageCursor(list, [last.createdAt, last.id], sealedFor)
+              : null,
+        };
       },
     }),
     defineCapability({
@@ -187,6 +232,21 @@ export const taskViewDomain: CapabilityDomain = {
         }
         return asRead(run, context);
       },
+    }),
+    defineCapability({
+      id: 'tasks.list_templates',
+      title: 'List the schedule templates',
+      description:
+        'The schedule templates a new task can start from, each with its prompt and cron, as ' +
+        'the template gallery shows them. A template with an unreadable schedule offers no cron.',
+      tier: 'observe',
+      // No area, as the hand route asked none: a template is a starting point, not a task.
+      area: null,
+      areaNote: 'reading the starting points DorkOS ships for a new schedule',
+      input: z.object({}),
+      output: z.array(TaskTemplateSchema),
+      surfaces: { http: { method: 'get', path: '/api/tasks/templates' } },
+      invoke: async () => readerOrRefuse().templates(),
     }),
   ],
 };

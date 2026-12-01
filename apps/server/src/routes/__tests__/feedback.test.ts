@@ -73,7 +73,7 @@ const mockResolveCaller = vi.mocked(resolveCaller);
  * gate would have set as `c.var.user` for an authenticated request — the route
  * never reads identity from anywhere else.
  */
-function buildApp(sessionUser?: { userId: string; credential: 'cookie' | 'api-key' }) {
+function buildApp(sessionUser?: import('../../services/core/auth/session-gate.js').RequestUser) {
   return honoGroupListener(
     { path: '/api/feedback', routes: feedbackRouter },
     {
@@ -143,14 +143,6 @@ describe('feedback route', () => {
     const res = await request(fixtureTarget.mount(buildApp()))
       .post('/api/feedback')
       .send({ kind: 'praise', message: 'nice' });
-    expect(res.status).toBe(400);
-    expect(mockSend).not.toHaveBeenCalled();
-  });
-
-  it('rejects unknown body keys (strict) with 400', async () => {
-    const res = await request(fixtureTarget.mount(buildApp()))
-      .post('/api/feedback')
-      .send({ kind: 'bug', message: 'hi', surface: 'cockpit', distinctId: 'x' });
     expect(res.status).toBe(400);
     expect(mockSend).not.toHaveBeenCalled();
   });

@@ -34,7 +34,7 @@ export type {
 // The projector's own reading of one tool call, reused rather than re-derived:
 // a room's live lane names the same tool, with the same basename rule and the
 // same truncation, as the session pane two panes away (DOR-1351).
-export { deriveSessionActivity } from './activity/derive-activity.js';
+export { deriveSessionActivity } from '@dorkos/shared/session-activity';
 export { persistenceModeFor } from './projector-persistence.js';
 export { wireSessionEventStore, sweepIdleProjectors } from './replay/projector-idle-sweep.js';
 export type { ProjectorPersistenceMode } from './projector-persistence.js';
@@ -124,8 +124,6 @@ export { resolveAgentLaunchLevel, type AgentLaunchLevel } from './resolution/age
 export { triggerCommandIntent } from './trigger-command-intent.js';
 export {
   adoptQueuedMessages,
-  adoptAcceptedPrivateMessages,
-  suspendPrivateDispatches,
   dispatchMessage,
   dispatchCommandIntent,
   emitQueueUpdate,
@@ -164,20 +162,6 @@ export {
   toQueuedMessage,
 } from './message-queue-store.js';
 export type { EnqueueInput, MoveTarget, QueuedMessageRecord } from './message-queue-store.js';
-export {
-  getPrivateSessionMessageAcceptanceService,
-  PrivateSessionMessageAcceptanceService,
-  PrivateSessionMessageRefusalError,
-  setPrivateSessionMessageAcceptanceService,
-} from './private-messages/acceptance.js';
-export type {
-  ClaimedPrivateSessionMessage,
-  PreparedPrivateSessionMessage,
-  PrivateSessionMessageAcceptance,
-  PrivateSessionMessageDraft,
-  PrivateSessionMessageSourceAdapter,
-  PrivateSessionMessageSourceRef,
-} from './private-messages/acceptance.js';
 export {
   StagedContextStore,
   getStagedContextStore,
@@ -225,7 +209,8 @@ export {
   setAgentSessionSources,
   type AgentSessionSources,
 } from './agent-session-fanout.js';
-export { listRecentSessions } from './catalog/recent-sessions.js';
+export { listRecentSessions, mergeRecentSessions } from './catalog/recent-sessions.js';
+export { recentSessionsPage, sessionListPage } from './catalog/session-list-page.js';
 export { countSessionsPerDay } from './catalog/session-daily-counts.js';
 
 // --- Global session-list discovery → unified SSE fan-out (Task #7, ADR-0265) ---

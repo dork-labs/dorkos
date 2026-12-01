@@ -12,7 +12,10 @@
  *
  * `hash = sha256(prev_hash + canonicalJson(columns))`, lowercase hex, where
  * `columns` is every stored column of the row except `hash`, keyed by its SQL
- * column name, with SQL NULL as JSON `null` ({@link hashInput}). The first row
+ * column name, with SQL NULL as JSON `null` ({@link hashInput}), but for the two
+ * columns added after rows existed, `actor_program_id` and `member` (spec
+ * `member-checks` §7.2): each is keyed only when it is set, so every row from
+ * before a column existed hashes as it did when it was written. The first row
  * links to {@link GENESIS_HASH}. That sentence plus `canonical-json.ts` is all a
  * verifier anywhere needs.
  *
@@ -54,9 +57,6 @@ import {
 import { AUDIT_VERIFY_MAX_ROWS } from '@dorkos/shared/audit-schemas';
 import type {
   AuditGetResult,
-  AuditQuery,
-  AuditQueryResult,
-  AuditTimelineQuery,
   AuditActor,
   AuditChange,
   AuditEvent,
@@ -73,6 +73,7 @@ import { canonicalJson } from './canonical-json.js';
 import { redactAuditText, redactChange } from './audit-redaction.js';
 import { markAuditScopeRecorded } from './audit-context.js';
 import { escapeLike, OWNER_READER, readableBy, type AuditReader } from './visibility.js';
+import type { AuditLogPage, AuditLogQuery, AuditLogTimelineQuery } from './audit-page.js';
 
 /** What the first row links to: 64 zeros. */
 export const GENESIS_HASH = '0'.repeat(64);
@@ -114,7 +115,16 @@ export interface AuditInput {
   visibility?: AuditVisibility;
   /** Account ids, required when `visibility` is `participants`. */
   participants?: string[];
+  /**
+   * `'outside'` for an allowed call by a caller the member directory made no member of
+   * (spec `member-checks` §7.2), set only from the gate's answer; absent for a member.
+   * Any other value is refused: the row is not written.
+   */
+  member?: 'outside';
 }
+
+/** The only value the member mark may hold (closed, spec `member-checks` §7.2). */
+const MEMBER_MARKS: readonly string[] = ['outside'];
 
 /** Something that wants to know an event landed, as it landed. */
 export type AuditObserver = (event: AuditEvent) => void;
@@ -128,8 +138,9 @@ function json(value: unknown): string | null {
 
 /**
  * The object a row's hash is computed over: every stored column except `hash`,
- * keyed by its SQL column name. Spelled out rather than derived, because this
- * list IS the contract a verifier implements.
+ * keyed by its SQL column name, `actor_program_id` and `member` only when set (so a
+ * row written before either column existed keeps its hash). Spelled out rather
+ * than derived, because this list IS the contract a verifier implements.
  *
  * @param row - The row as stored.
  */
@@ -142,6 +153,7 @@ export function hashInput(row: Omit<AuditRow, 'hash'>): Record<string, unknown> 
     actor_id: row.actorId,
     actor_kind: row.actorKind,
     actor_name: row.actorName,
+    ...(row.actorProgramId !== null ? { actor_program_id: row.actorProgramId } : {}),
     on_behalf_of: row.onBehalfOf,
     credential: row.credential,
     source: row.source,
@@ -160,6 +172,9 @@ export function hashInput(row: Omit<AuditRow, 'hash'>): Record<string, unknown> 
     summary: row.summary,
     visibility: row.visibility,
     participants: row.participants,
+    // Keyed only when set, never as null: a row without the mark hashes byte for byte
+    // as every row did before the column existed (member-checks §7.2).
+    ...(row.member !== null ? { member: row.member } : {}),
     prev_hash: row.prevHash,
   };
 }
@@ -181,6 +196,13 @@ function parse<T>(value: string | null): T | undefined {
   return value === null ? undefined : (JSON.parse(value) as T);
 }
 
+/** A row's actor. A `program` row always names its key (the table's CHECK holds it). */
+function actorOf(row: AuditRow): AuditActor {
+  const { actorId: accountId, actorKind: kind, actorName: name, actorProgramId } = row;
+  if (kind !== 'program') return { accountId, kind, name };
+  return { accountId, kind, name, programId: actorProgramId ?? '' };
+}
+
 /** One stored row, as a reader sees it. */
 function toAuditEvent(row: AuditRow): AuditEvent {
   const onBehalfOf = parse<AuditEvent['onBehalfOf']>(row.onBehalfOf);
@@ -193,7 +215,7 @@ function toAuditEvent(row: AuditRow): AuditEvent {
     id: row.id,
     at: row.at,
     spaceId: row.spaceId,
-    actor: { accountId: row.actorId, kind: row.actorKind, name: row.actorName },
+    actor: actorOf(row),
     ...(onBehalfOf ? { onBehalfOf } : {}),
     ...(credential ? { credential } : {}),
     source: JSON.parse(row.source) as AuditSource,
@@ -216,6 +238,7 @@ function toAuditEvent(row: AuditRow): AuditEvent {
     summary: row.summary,
     visibility: row.visibility,
     ...(participants ? { participants } : {}),
+    ...(row.member !== null ? { member: row.member } : {}),
     prevHash: row.prevHash,
     hash: row.hash,
   };
@@ -257,6 +280,9 @@ export class AuditLog {
       if (visibility === 'participants' && !input.participants?.length) {
         throw new Error('a participants-only event must name its participants');
       }
+      if (input.member !== undefined && !MEMBER_MARKS.includes(input.member)) {
+        throw new Error('a member mark may only be outside');
+      }
       const target = input.target ?? null;
       row = this.db.transaction(
         (tx) => {
@@ -274,6 +300,7 @@ export class AuditLog {
             actorId: input.actor.accountId,
             actorKind: input.actor.kind,
             actorName: input.actor.name,
+            actorProgramId: input.actor.kind === 'program' ? input.actor.programId : null,
             onBehalfOf: input.onBehalfOf?.length ? json(input.onBehalfOf) : null,
             credential: json(input.credential),
             source: canonicalJson(input.source),
@@ -297,6 +324,7 @@ export class AuditLog {
             summary: redactAuditText(input.summary),
             visibility,
             participants: visibility === 'participants' ? json(input.participants) : null,
+            member: input.member ?? null,
             prevHash: last?.hash ?? GENESIS_HASH,
           };
           const stored: AuditRow = { ...unhashed, hash: computeAuditHash(unhashed) };
@@ -330,9 +358,9 @@ export class AuditLog {
    *
    * @param query - Filters and the page.
    * @param reader - Who is reading.
-   * @returns One page, and where the next one starts.
+   * @returns One page, and whether more follow it.
    */
-  query(query: AuditQuery, reader: AuditReader): AuditQueryResult {
+  query(query: AuditLogQuery, reader: AuditReader): AuditLogPage {
     const conditions: (SQL | undefined)[] = [readableBy(reader)];
     if (query.actorId) conditions.push(eq(auditEvents.actorId, query.actorId));
     if (query.targetId) conditions.push(eq(auditEvents.targetId, query.targetId));
@@ -426,7 +454,7 @@ export class AuditLog {
    * @param query - The account, filters and the page.
    * @param reader - Who is reading.
    */
-  timeline(query: AuditTimelineQuery, reader: AuditReader): AuditQueryResult {
+  timeline(query: AuditLogTimelineQuery, reader: AuditReader): AuditLogPage {
     const ids = this.aliasesOf(query.accountId, reader);
     const onBehalf = ids.map(
       (id) =>
@@ -467,7 +495,10 @@ export class AuditLog {
 
   /** The filters a query and a timeline share. */
   private commonFilters(
-    query: Pick<AuditQuery, 'action' | 'operation' | 'sessionId' | 'since' | 'until' | 'beforeSeq'>
+    query: Pick<
+      AuditLogQuery,
+      'action' | 'operation' | 'sessionId' | 'since' | 'until' | 'beforeSeq'
+    >
   ): SQL[] {
     const conditions: SQL[] = [];
     if (query.action) {
@@ -483,8 +514,8 @@ export class AuditLog {
     return conditions;
   }
 
-  /** One page newest first, and the cursor to the next. */
-  private page(conditions: (SQL | undefined)[], limit: number): AuditQueryResult {
+  /** One page newest first by `seq`, which never changes, and whether more follow. */
+  private page(conditions: (SQL | undefined)[], limit: number): AuditLogPage {
     const rows = this.db
       .select()
       .from(auditEvents)
@@ -492,9 +523,7 @@ export class AuditLog {
       .orderBy(desc(auditEvents.seq))
       .limit(limit + 1)
       .all();
-    const events = rows.slice(0, limit).map(toAuditEvent);
-    const last = events.at(-1);
-    return { events, ...(rows.length > limit && last ? { nextBeforeSeq: last.seq } : {}) };
+    return { events: rows.slice(0, limit).map(toAuditEvent), more: rows.length > limit };
   }
 
   /**
@@ -575,6 +604,9 @@ export class AuditLog {
         const { hash, ...unhashed } = row;
         if (computeAuditHash(unhashed) !== hash) {
           return broken(row.seq, 'its contents do not match its hash');
+        }
+        if (row.member !== null && !MEMBER_MARKS.includes(row.member)) {
+          return broken(row.seq, 'its member mark is not one the log writes');
         }
         checked += 1;
         lastSeq = row.seq;

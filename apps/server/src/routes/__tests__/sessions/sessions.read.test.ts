@@ -65,8 +65,8 @@ describe('GET /api/sessions', () => {
 
     const res = await request(server).get('/api/sessions');
     expect(res.status).toBe(200);
-    // Envelope (ADR-0310): { sessions, warnings? }.
-    expect(res.body).toEqual({ sessions });
+    // Envelope (ADR-0310), one page (DOR-4982): { sessions, nextCursor, warnings? }.
+    expect(res.body).toEqual({ sessions, nextCursor: null });
   });
 });
 
@@ -171,8 +171,8 @@ describe('async handler rejections reach the error middleware', () => {
     );
 
     const res = await request(server)
-      .post(`/api/sessions/${S1}/approve`)
-      .send({ toolCallId: 'tool-1' });
+      .post(`/api/sessions/${S1}/answers`)
+      .send({ kind: 'approve', toolCallId: 'tool-1' });
 
     expect(res.status).toBe(500);
     expect(res.body.code).toBe('internal_error');

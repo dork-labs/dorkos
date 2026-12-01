@@ -9,13 +9,14 @@
  * @module routes/room-caller
  */
 import {
+  agentCaller,
+  authorOf,
   getRoomService,
   resolveOperatorAuthor,
-  RoomError,
   type AuthorRecord,
 } from '../services/rooms/index.js';
-import { readOwnerAccount } from '../services/core/auth/index.js';
-import { presentsAgentIdentity } from '../middleware/agent-identity.js';
+import { memberDirectory } from '../services/core/member-checks/member-directory.js';
+import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import type { RequestFacts } from '../http/request-facts.js';
 import type { CallerAccess } from './caller-access.js';
 import { notePersonSessionMissing } from '../lib/person-without-session.js';
@@ -43,7 +44,12 @@ type CallerFacts = Pick<RequestFacts, 'headers' | 'agentIdentity' | 'user'>;
  *    `'local'` author when nobody does. **A write needs the owner's session
  *    once an owner exists** (DOR-3330): without it a write is refused, 401
  *    `PERSON_SESSION_REQUIRED`, and the person's one step-up at this computer
- *    is what answers it. Reads stay free.
+ *    is what answers it. Reads stay free, but only for a request the session
+ *    gate classifies as this computer with login off (DOR-5534): the gate
+ *    refuses a request from Wi-Fi or a tunnel with no sign-in, branch 0 refuses
+ *    an agent header that does not verify, and a valid one reads as its agent
+ *    (`__tests__/room-entries-read-this-computer-only.test.ts`; the agent
+ *    rows: V7 in `room-caller-person-session.test.ts`).
  *
  * ## Why an unverifiable token is refused rather than ignored (DOR-1361)
  *
@@ -119,44 +125,52 @@ type CallerFacts = Pick<RequestFacts, 'headers' | 'agentIdentity' | 'user'>;
  *   once an owner exists.
  */
 export function resolveCaller(facts: CallerFacts, access: CallerAccess = 'write'): AuthorRecord {
-  const registry = getRoomService().authorRegistry;
-  const identity = facts.agentIdentity;
-  // `!identity.inactive` preserves this route's existing answer through a change
-  // one module over (DOR-486 review). `resolve()` used to return `undefined` for
-  // a revoked or expired token, so those callers fell into the 401 below by
-  // omission; it now returns a NAMED identity, because the capability gate has to
-  // tell a shut-off agent from a stranger to stop revocation widening a ceiling.
-  // Without this check that change would have quietly turned a hard 401 here into
-  // a full agent author — the exact inversion it exists to close, one seam over.
-  if (identity && !identity.inactive) {
-    return registry.resolveAgent(identity.agentPath, identity.displayName);
-  }
-  if (presentsAgentIdentity(facts)) {
-    throw new RoomError(
-      'AGENT_IDENTITY_UNVERIFIED',
-      'That agent identity could not be verified. Its token may have been revoked, or it may have expired.'
-    );
-  }
+  return ladderAnswer(facts, access).author;
+}
 
-  const owner = readOwnerAccount();
+/**
+ * {@link resolveCaller}'s ladder, with whether its last rung answered: the
+ * person at the keyboard (the operator). The room author on the capability
+ * mount reads it (`routes/room-author-pass.ts`).
+ *
+ * @param facts - As for {@link resolveCaller}.
+ * @param access - As for {@link resolveCaller}.
+ */
+export function ladderAnswer(
+  facts: CallerFacts,
+  access: CallerAccess
+): { author: AuthorRecord; operatorRung: boolean } {
+  // The ladder lives in the member directory (member-checks §6.3); this builds its caller
+  // from the request's facts and maps the answer back to an author and today's words.
+  // `!identity.inactive` keeps a revoked or expired token out of the agent rung (DOR-486):
+  // only the raw header decides the refusal, so a surface that skips resolution fails closed.
+  const identity =
+    facts.agentIdentity && !facts.agentIdentity.inactive ? facts.agentIdentity : undefined;
   const session = facts.user;
-  // A key is a program, never the person's voice (DOR-3330): it may read as
-  // the account it belongs to, but only a browser session writes as them.
-  if (session && session.credential !== 'cookie' && access === 'write') {
-    throw new RoomError('PERSON_SESSION_REQUIRED', 'Post as yourself from the DorkOS app.');
+  const registry = getRoomService().authorRegistry;
+  const verified = identity ? agentCaller(registry, identity) : undefined;
+  const answer = memberDirectory().resolveMember(
+    {
+      door: 'route',
+      ...(verified ? { agent: verified.agent } : {}),
+      agentTokenPresented: presentsAgentIdentity(facts),
+      ...(session
+        ? {
+            account: {
+              userId: session.userId,
+              browserSession: session.credential === 'cookie',
+              ...(session.credentialId !== undefined ? { keyId: session.credentialId } : {}),
+            },
+          }
+        : {}),
+    },
+    access
+  );
+  // The directory only reads; the note for a write with no session is this door's.
+  if ('reason' in answer && answer.reason === 'no-session-write') notePersonSessionMissing(facts);
+  // The operator through the rooms barrel, as before, so this door reads the same seam.
+  if ('actsAs' in answer && 'operator' in answer.actsAs) {
+    return { author: resolveOperatorAuthor(registry), operatorRung: true };
   }
-  if (session) {
-    return session.userId === owner?.id
-      ? registry.bindOwner(owner.id)
-      : registry.human(session.userId);
-  }
-
-  if (access === 'write' && owner) {
-    notePersonSessionMissing(facts);
-    throw new RoomError(
-      'PERSON_SESSION_REQUIRED',
-      'Confirm it’s you with your password to do this.'
-    );
-  }
-  return resolveOperatorAuthor(registry);
+  return { author: authorOf(registry, answer, verified?.author), operatorRung: false };
 }

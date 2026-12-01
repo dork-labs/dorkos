@@ -32,7 +32,8 @@
  * never a person's own chat** — resolved or not, since a revoked token still says
  * a machine is calling (spec `audit-trail` §3.4). Every session at all needs two
  * independent conditions, and either one failing is enough to close the door:
- * the caller is the install owner's author, and no agent header was presented.
+ * the caller may do the named action `search.all_sessions` (the owner, as a
+ * member of the space), and no agent header was presented.
  * Spec §7 records why one is not enough — the external MCP surface collapses
  * every caller onto a single Relay sender, and a caller that simply omits the
  * header resolves to the owner. Absence is never consent.
@@ -51,24 +52,23 @@
  */
 import { Hono } from 'hono';
 import { problem } from '@dorkos/http-kit';
-import type { Db } from '@dorkos/db';
 import type { ApiEnv } from '../http/api-chain.js';
+import { memberGateForRoute, memberMayAtRoute } from '../http/member-gate.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { readQuery } from '../http/request-query.js';
-import { presentsAgentIdentity } from '../middleware/agent-identity.js';
-import { readOwnerAccount } from '../services/core/auth/index.js';
-import { isOwnerRecord } from '../services/rooms/author-registry.js';
-import { getRoomService, type AuthorRecord } from '../services/rooms/index.js';
-import { answerSearch, type SearchScope } from '../services/search/index.js';
+import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
+import { namedRouteAction, type GateMember } from '../services/core/member-checks/member-gate.js';
+import { getRoomService } from '../services/rooms/index.js';
+import type { SearchAnswerer, SearchScope } from '../services/search/index.js';
 import { readableSessionIds } from '../services/audit/session-visibility.js';
 import { readerOfRequest } from './audit-reader.js';
 import { resolveCaller } from './room-caller.js';
-import { isOwnerCaller, sendRoomError } from './room-error-response.js';
+import { sendRoomError } from './room-error-response.js';
 
 /** What the search router reads. It writes nothing and holds no state. */
 export interface SearchRouterDeps {
-  /** The database holding the message index. */
-  db: Db;
+  /** Answers one search over the message index for an already-resolved caller. */
+  answer: SearchAnswerer;
 }
 
 /**
@@ -83,14 +83,20 @@ export function createSearchRoutes(deps: SearchRouterDeps): Hono<ApiEnv> {
   router.get('/', (c) => {
     const facts = honoRequestFacts(c);
     // Held for a refusal's wording, which differs for the owner (DOR-2457).
-    let caller: AuthorRecord | undefined;
+    let member: GateMember | undefined;
     try {
       const rooms = getRoomService();
-      caller = resolveCaller(facts, 'read');
-      // `isOwnerRecord` answers "is this the person who owns the install", and it
-      // is the half that decides today: an agent resolves to an agent author and
-      // fails it, and a caller whose token did not verify never gets this far
-      // (`resolveCaller` throws a 401 first).
+      const caller = resolveCaller(facts, 'read');
+      const gate = memberGateForRoute(
+        c,
+        'GET /api/search',
+        namedRouteAction('search.all_sessions')
+      );
+      if (gate instanceof Response) return gate;
+      member = gate.member;
+      // Every session is the named action `search.all_sessions`, which an agent member
+      // and a caller the ladder made no member of are refused, and a caller whose token
+      // did not verify never gets this far (`resolveCaller` throws a 401 first).
       //
       // **`presentsAgentIdentity` is deliberately redundant, and stays.** It is
       // the WIDER question — "is a machine calling at all" — and it is a second
@@ -101,23 +107,22 @@ export function createSearchRoutes(deps: SearchRouterDeps): Hono<ApiEnv> {
       //
       // A machine gets agent work sessions only, through the same rule every
       // transcript read uses (spec `audit-trail` §3.4): `readableSessionIds`,
-      // which is `canRead` with a session standing in for a row.
+      // which is `canRead` with a session standing in for a row. That is the
+      // agent's scope, not a member decision.
       const agent = presentsAgentIdentity(facts);
       const sessions: SearchScope['sessions'] = agent
         ? {
             readable: (ids) => readableSessionIds(readerOfRequest(facts), ids),
           }
-        : isOwnerRecord(caller, readOwnerAccount()?.id ?? null);
+        : memberMayAtRoute(c, member, 'search.all_sessions');
 
-      const answer = answerSearch(
-        deps.db,
-        { rooms: rooms.searchScope(caller.id), sessions },
-        readQuery(c)
-      );
+      const answer = deps.answer({ rooms: rooms.searchScope(caller.id), sessions }, readQuery(c));
       if (!answer.ok) return problem(c, 'invalid_request', { detail: answer.detail });
       return c.json(answer.response);
     } catch (err) {
-      return sendRoomError(c, err, 'GET /api/search', () => isOwnerCaller(caller));
+      return sendRoomError(c, err, 'GET /api/search', () =>
+        memberMayAtRoute(c, member, 'rooms.see_error_detail')
+      );
     }
   });
 

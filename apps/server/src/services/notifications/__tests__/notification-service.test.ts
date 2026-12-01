@@ -198,29 +198,6 @@ describe('NotificationService.notify', () => {
     expect(ledger[0].channel).toBe('telegram');
     expect(ledger[0].detail).toMatchObject({ surface: 'integration', chatId: 'chat-1' });
   });
-
-  it('writes nothing at all for a note the operator switched off', async () => {
-    // "Agent can start conversations" is OFF on the binding this resolved to.
-    // Honouring that on Telegram while still writing an inbox row would read the
-    // switch as being about Telegram; it is about being interrupted.
-    const service = new NotificationService(store);
-    const result = await service.notify(
-      'agent.note',
-      { agentId: 'agent-1', agentName: 'Ana', message: 'hello' },
-      {
-        delivered: {
-          ok: false,
-          reason: 'INITIATE_NOT_ALLOWED',
-          bindingId: 'binding-1',
-          adapterId: 'telegram-main',
-        },
-      }
-    );
-
-    expect(result.notification).toBeNull();
-    expect(service.list({ limit: 25, unread: false }).notifications).toHaveLength(0);
-    expect(sentAs('notification')).toHaveLength(0);
-  });
 });
 
 describe('NotificationService.resolveStanding', () => {

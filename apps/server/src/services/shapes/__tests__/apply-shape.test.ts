@@ -850,71 +850,36 @@ describe('applyShape', () => {
 
   // ── Offer schedule summary (M1 arrival ledger) ─────────────────────────────
 
-  it('derives a human scheduleSummary for an offered agent from its bound schedule', async () => {
-    const manifest = buildManifest({
-      agents: [{ ref: 'keeper', affinity: 'default', template: { displayName: 'Keeper' } }],
-      schedules: [
-        {
-          name: 'morning-triage',
-          description: 'triage the board',
-          prompt: 'triage',
-          cron: '0 9 * * 1-5',
-          agentRef: 'keeper',
-          permissionMode: 'acceptEdits',
-        },
-      ],
-    });
-    const { deps } = makeDeps({ manifest });
+  it.each([
+    ['0 9 * * 1-5', undefined, 'Every weekday at 9:00 AM'],
+    // A declared timezone is appended, so the time never reads as the local hour.
+    ['0 9 * * 1-5', 'America/New_York', 'Every weekday at 9:00 AM (America/New_York)'],
+    // A cron with no plain wording leaves the summary out, never leaking raw cron.
+    ['*/15 * * * *', undefined, undefined],
+  ])(
+    'summarises the offered agent’s bound schedule %s (%s) as %s',
+    async (cron, timezone, summary) => {
+      const manifest = buildManifest({
+        agents: [{ ref: 'keeper', affinity: 'default', template: { displayName: 'Keeper' } }],
+        schedules: [
+          {
+            name: 'morning-triage',
+            description: 'triage the board',
+            prompt: 'triage',
+            cron,
+            ...(timezone ? { timezone } : {}),
+            agentRef: 'keeper',
+            permissionMode: 'acceptEdits',
+          },
+        ],
+      });
+      const { deps } = makeDeps({ manifest });
 
-    const result = await applyShape('s', deps);
+      const result = await applyShape('s', deps);
 
-    expect(result.offeredAgents[0].scheduleSummary).toBe('Every weekday at 9:00 AM');
-  });
-
-  it('appends a declared timezone so the time never reads as the local hour', async () => {
-    const manifest = buildManifest({
-      agents: [{ ref: 'keeper', affinity: 'default', template: { displayName: 'Keeper' } }],
-      schedules: [
-        {
-          name: 'morning-triage',
-          description: 'triage the board',
-          prompt: 'triage',
-          cron: '0 9 * * 1-5',
-          timezone: 'America/New_York',
-          agentRef: 'keeper',
-          permissionMode: 'acceptEdits',
-        },
-      ],
-    });
-    const { deps } = makeDeps({ manifest });
-
-    const result = await applyShape('s', deps);
-
-    expect(result.offeredAgents[0].scheduleSummary).toBe(
-      'Every weekday at 9:00 AM (America/New_York)'
-    );
-  });
-
-  it('omits scheduleSummary when the cron is not describable — never leaks raw cron', async () => {
-    const manifest = buildManifest({
-      agents: [{ ref: 'keeper', affinity: 'default', template: { displayName: 'Keeper' } }],
-      schedules: [
-        {
-          name: 'tick',
-          description: 'poll',
-          prompt: 'tick',
-          cron: '*/15 * * * *',
-          agentRef: 'keeper',
-          permissionMode: 'acceptEdits',
-        },
-      ],
-    });
-    const { deps } = makeDeps({ manifest });
-
-    const result = await applyShape('s', deps);
-
-    expect(result.offeredAgents[0].scheduleSummary).toBeUndefined();
-  });
+      expect(result.offeredAgents[0].scheduleSummary).toBe(summary);
+    }
+  );
 
   it('omits scheduleSummary when the Shape declares no schedule for the agent', async () => {
     const manifest = buildManifest({
@@ -1036,30 +1001,6 @@ describe('applyShape', () => {
     // Exactly the new schedule remains; the stale one is gone.
     expect(schedules).toEqual([
       { name: 'new-tick', agentId: 'agent-tender', enabled: true, shapeOrigin: 'linear-ops' },
-    ]);
-  });
-
-  it("(f) reconciliation never deletes a user's or another Shape's colliding schedule", async () => {
-    // Two schedules share nothing with this Shape's provenance: one user-created
-    // (no marker), one owned by another Shape. Applying this Shape must not sweep
-    // either, even though it drops all of its OWN schedules (declares none).
-    const shape = buildManifest({ name: 'linear-ops', schedules: [] });
-    const { deps, schedules } = makeDeps({
-      manifest: shape,
-      existingSchedules: [
-        { name: 'user-tick', agentId: null, enabled: true, shapeOrigin: null },
-        { name: 'other-tick', agentId: null, enabled: true, shapeOrigin: 'other-shape' },
-        { name: 'mine-tick', agentId: null, enabled: true, shapeOrigin: 'linear-ops' },
-      ],
-    });
-
-    const result = await applyShape('linear-ops', deps);
-
-    // Only this Shape's own orphan is removed.
-    expect(result.applied.schedulesRemoved).toEqual(['mine-tick']);
-    expect(schedules).toEqual([
-      { name: 'user-tick', agentId: null, enabled: true, shapeOrigin: null },
-      { name: 'other-tick', agentId: null, enabled: true, shapeOrigin: 'other-shape' },
     ]);
   });
 

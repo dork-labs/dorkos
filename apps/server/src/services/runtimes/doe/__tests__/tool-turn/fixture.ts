@@ -21,7 +21,7 @@ import {
 } from '../../../../core/agent-identity/__tests__/agent-home-fixture.js';
 import { CanonicalConnectorRuntimeAuthorityResolver } from '../../../../connectors/principal/runtime-authority-resolver.js';
 import { ConnectorRuntimePrincipalService } from '../../../../connectors/principal/runtime-principal-service.js';
-import type { ConnectorOwnerAuthority } from '../../../../connectors/principal/server-principal.js';
+import type { ConnectorOwnerAuthority } from '../../../../core/connections-lease/index.js';
 import { ConnectorRegistry } from '../../../../connectors/registry.js';
 import { ConnectorExecutionAuthorizationService } from '../../../../connectors/execution/authorization-service.js';
 import { ConnectorAccessQueryService } from '../../../../connectors/execution/access-query-service.js';
@@ -32,7 +32,7 @@ import { createConnectorRuntimeMcpServer } from '../../../../connectors/executio
 import { composeRegistry } from '../../../../core/capabilities/index.js';
 import { memoryDomain } from '../../../../memory/memory-capabilities.js';
 import { startConnectorRuntimeMcpListener } from '../../../connector-mcp/listener.js';
-import { createAgentRuntimeMcpServer } from '../../../connector-mcp/agent-runtime-server.js';
+import { agentToolsTestServer } from '../../../connector-mcp/__tests__/agent-tools-test-server.js';
 import { isConnectorRuntimeCapabilityId } from '../../../../connectors/runtime-capability-scope.js';
 import { DoeRuntime } from '../../doe-runtime.js';
 import { assembleDoeHost } from '../../tools.js';
@@ -140,7 +140,7 @@ export async function toolTurnFixture(options: FixtureOptions = {}): Promise<Too
         if (principal.claims.kind !== 'runtime') throw new Error('Runtime principal required');
         const agent = await identity.describeAgent(principal.claims.agentPath);
         if (!agent) throw new Error('Owned identity missing');
-        return createAgentRuntimeMcpServer(registry, principal, agent);
+        return agentToolsTestServer(registry, principal, agent);
       },
     });
     cleanup.push(() => listener.close());

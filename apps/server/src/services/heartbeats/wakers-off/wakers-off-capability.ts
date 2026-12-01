@@ -9,9 +9,10 @@
  *
  * @module services/heartbeats/wakers-off/wakers-off-capability
  */
-import { z } from 'zod';
+import { PageQuerySchema, nextCursorOutput } from '@dorkos/shared/paging';
 import { WakersOffSchema, type WakersOff } from '@dorkos/shared/waker-schemas';
-import { defineCapability } from '../../core/capabilities/index.js';
+import { defineCapability, invalidCursor } from '../../core/capabilities/capability-definition.js';
+import { pageInOwnOrder } from '../../../lib/paging/keyset-page.js';
 import { CapabilityToolError } from '../../core/capabilities/mcp-envelope.js';
 
 /** Where the list comes from. */
@@ -37,20 +38,31 @@ export const wakersOffCapability = defineCapability({
   id: 'heartbeat.wakers_off',
   title: 'List what cannot wake',
   description:
-    'Every schedule and heartbeat that cannot wake now: why, since when, and who it waits on.',
+    'Every schedule and heartbeat that cannot wake now: why, since when, and who it waits on. ' +
+    'Longest off first, a page at a time: pass `nextCursor` back as `cursor` for the next ' +
+    'page. One that wakes or stops while paging can repeat or be missed.',
   tier: 'observe',
   area: null,
   areaNote: 'schedule states the task list already shows to everyone in the space',
-  input: z.object({}),
-  output: WakersOffSchema,
+  input: PageQuerySchema,
+  output: WakersOffSchema.extend({ nextCursor: nextCursorOutput }),
   surfaces: { http: { method: 'get', path: '/api/heartbeats/wakers-off' } },
-  invoke: async () => {
+  invoke: async (_deps, input) => {
     if (!reader) {
       throw new CapabilityToolError({
         code: 'HEARTBEATS_UNAVAILABLE',
         error: 'Heartbeats are not running on this server yet.',
       });
     }
-    return reader.list();
+    // In the list's own order; every reader sees the same wakers, so the cursor is plain.
+    const { wakers } = await reader.list();
+    const page = pageInOwnOrder(
+      'heartbeats:wakers-off',
+      wakers,
+      (waker) => `${waker.kind}:${waker.id}`,
+      input,
+      invalidCursor
+    );
+    return { wakers: page.items, nextCursor: page.nextCursor };
   },
 });

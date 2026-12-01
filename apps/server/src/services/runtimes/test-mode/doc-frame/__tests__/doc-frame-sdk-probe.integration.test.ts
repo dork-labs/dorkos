@@ -11,12 +11,12 @@ import {
   eq,
 } from '@dorkos/db';
 import { noopLogger } from '@dorkos/shared/logger';
-import type { ServerPrincipalProof } from '../../../../connectors/principal/server-principal.js';
+import type { ServerPrincipalProof } from '../../../../core/connections-lease/index.js';
 import { composeRegistry } from '../../../../core/capabilities/index.js';
 import { setCanvasService, peekCanvasService } from '../../../../canvas/index.js';
 import { uiDomain } from '../../../../session/browser-seat/ui-capabilities.js';
 import { runtimeDocMcpFixture } from '../../../../canvas/doc-channel/__tests__/runtime-doc-mcp-fixture.js';
-import { createAgentRuntimeMcpServer } from '../../../connector-mcp/agent-runtime-server.js';
+import { agentToolsTestServer } from '../../../connector-mcp/__tests__/agent-tools-test-server.js';
 import { startConnectorRuntimeMcpListener } from '../../../connector-mcp/listener.js';
 import { createDocFrameSdkProbe, type DocFrameSdkReady } from '../doc-frame-sdk-probe.js';
 import { registerClaudeCodeFacts } from '../../../../../startup/register-claude-code-facts.js';
@@ -55,7 +55,7 @@ async function fixture() {
     serverFactory: () => new McpServer({ name: 'unused-connectors', version: '1.0.0' }),
     agentServerFactory: (actual) => {
       principal = actual;
-      return createAgentRuntimeMcpServer(registry, actual, f.identity);
+      return agentToolsTestServer(registry, actual, f.identity);
     },
   });
   cleanups.push(() => listener.close());

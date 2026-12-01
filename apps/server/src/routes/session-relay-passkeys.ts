@@ -4,9 +4,12 @@
  * Musts 2 and 3). Mounted inside `routes/session-relay.ts`, so the whole group
  * answers the `/api` 404 on a hub and while the experiment is off.
  *
- * - `GET /`: the pinned approve page and passkeys, labels and dates only,
- *   never key material. The person at this computer only.
- * - `POST /start`: the person at this computer, with the owner's password, on
+ * The list itself (`GET /`) is the mount's `session-relay.passkeys`
+ * (`services/core/session-relay-doors/session-relay-capabilities.ts`, DOR-4978).
+ * `/options` and `/finish` stay here as a WebAuthn ceremony, a challenge and its
+ * answer (`http/hand-routes/allowlist.ts`, `sign-in-handshake`).
+ *
+ * - `POST /options`: the person at this computer, with the owner's password, on
  *   a linked computer. Writes an enrol statement
  *   (`services/core/session-relay/passkeys/passkey-enrolment.ts`) and answers the
  *   approve page to open.
@@ -27,7 +30,7 @@
  *    `returnTo` origin) and a JSON body, so only that page's own script can
  *    send it;
  * 3. the exact live enrol statement. It is the capability: minted only by
- *    `/start`, after the owner's password and the person at this computer;
+ *    `/options`, after the owner's password and the person at this computer;
  *    delivered only in a URL fragment to the browser the owner opened (never
  *    to a server's logs); good for one attempt, pass or fail; dead after two
  *    minutes. Without it nothing is pinned.
@@ -46,7 +49,7 @@
 import { runFrontDoorWrite } from './front-door-step-up.js';
 import { readOwnerAccount } from '../services/core/auth/index.js';
 
-import { Hono, type Context } from 'hono';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import {
   SessionRelayPasskeyFinishBodySchema,
   SessionRelayPasskeyRemoveBodySchema,
@@ -59,7 +62,7 @@ import type { ProblemCode } from '@dorkos/shared/problem';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { classifyRequest } from '../lib/request-classifier.js';
 import { currentServerRole } from '../lib/server-role.js';
-import { presentsAgentIdentity } from '../middleware/agent-identity.js';
+import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { APPROVAL_TOKEN_HEADER } from '../services/core/capabilities/approval-wording.js';
 import { recordAudit } from '../services/audit/audit-trail.js';
 import {
@@ -145,6 +148,8 @@ export interface SessionRelayBars {
   ) => Promise<Response | undefined>;
   /** The stored pin. */
   readPin: () => RelayPin | null;
+  /** The group's own `/api` 404 on a hub or with the experiment off, run first by every route. */
+  on: MiddlewareHandler<ApiEnv>;
 }
 
 /** `/finish` from anywhere but a direct loopback caller. */
@@ -249,12 +254,7 @@ export function createSessionRelayPasskeyRoutes(
   const refuse = (c: Context<ApiEnv>, status: PasskeyRefusalStatus, detail: string) =>
     problem(c, CODE_BY_STATUS[status], { detail });
 
-  router.get(
-    '/',
-    (c) => bars.refusePerson(c) ?? c.json(listOf(deps.readKeys(), deps.keysUnreadable()))
-  );
-
-  router.post('/start', async (c) => {
+  router.post('/options', bars.on, async (c) => {
     const personRefusal = bars.refusePerson(c);
     if (personRefusal) return personRefusal;
     const parsed = SessionRelayPasskeyStartBodySchema.safeParse(readJsonBody(c));
@@ -307,7 +307,7 @@ export function createSessionRelayPasskeyRoutes(
     });
   });
 
-  router.post('/finish', async (c) => {
+  router.post('/finish', bars.on, async (c) => {
     // No session here (see the module doc): the strict loopback bar instead.
     const facts = honoRequestFacts(c);
     if (
@@ -364,7 +364,7 @@ export function createSessionRelayPasskeyRoutes(
   });
 
   // A damaged keys file, which cannot be read to remove one key from it.
-  router.delete('/', async (c) => {
+  router.delete('/', bars.on, async (c) => {
     const personRefusal = bars.refusePerson(c);
     if (personRefusal) return personRefusal;
     const parsed = SessionRelayPasskeyRemoveBodySchema.safeParse(readJsonBody(c) ?? {});
@@ -379,7 +379,7 @@ export function createSessionRelayPasskeyRoutes(
     return c.json(listOf(deps.readKeys(), false));
   });
 
-  router.delete('/:credentialId', async (c) => {
+  router.delete('/:credentialId', bars.on, async (c) => {
     const personRefusal = bars.refusePerson(c);
     if (personRefusal) return personRefusal;
     const parsed = SessionRelayPasskeyRemoveBodySchema.safeParse(readJsonBody(c) ?? {});

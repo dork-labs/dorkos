@@ -141,14 +141,25 @@ describe('Security’s four conditions (DOR-4978)', () => {
     nothingChanged();
   });
 
-  it.each([
-    ['an agent', { 'X-DorkOS-Agent': 'made-up-agent-token' }],
-    ['a program with a key', { Authorization: 'Bearer dork_made_up' }],
-  ])('4. no agent path: %s is refused person_only, and nothing is held', async (_who, headers) => {
-    const res = await owner.call('put', PATH).set(headers).send({ useCredits: true });
-    expect(res.status).toBe(403);
-    expect(res.body.code).toBe('person_only');
-    expect(res.body.heldActionId).toBeUndefined();
+  it.each([['an agent', { 'X-DorkOS-Agent': 'made-up-agent-token' }]])(
+    '4. no agent path: %s is refused person_only, and nothing is held',
+    async (_who, headers) => {
+      const res = await owner.call('put', PATH).set(headers).send({ useCredits: true });
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe('person_only');
+      expect(res.body.heldActionId).toBeUndefined();
+      nothingChanged();
+    }
+  );
+
+  it('4. no agent path: a key beside the owner’s session is refused at the gate, and nothing is held', async () => {
+    // Two callers in one request (DOR-5313): the gate answers before any hold.
+    const res = await owner
+      .call('put', PATH)
+      .set('Authorization', 'Bearer dork_made_up')
+      .send({ useCredits: true });
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: 'Unauthorized', code: 'AUTH_REQUIRED' });
     nothingChanged();
   });
 

@@ -157,6 +157,13 @@ const CATALOG_NAME_CONTROL = {
  */
 const MECHANISM_ENUMS: Record<string, string> = {
   ProblemCodeSchema: 'failure codes describe the protocol, not what anybody bought',
+  PublishAbilitySchema: 'what a DorkOS Publish key may do; abilities the protocol defines',
+  PublishAbilityReadSchema: 'the same abilities, read tolerantly; an unknown one grants nothing',
+  PublishLimitKindSchema: 'which stated Publish limit a refusal met; names no amount',
+  PublishMalformedReasonSchema:
+    'why a Publish request could not be read; the protocol`s own refusals',
+  PublishNotPublishableReasonSchema:
+    'why a file list cannot be published; rules about files, not plans',
   ScopeSchema: 'scopes are abilities the protocol defines',
   AuthenticationKindSchema: 'which authentication flow to run; names no vendor',
   ConnectionStatusSchema: 'the lifecycle of a connection',
@@ -190,10 +197,12 @@ const MECHANISM_ENUMS: Record<string, string> = {
   RemoteCeilingUnitSchema: 'what a usage figure is counted in, not what anybody bought',
   RemoteCeilingStateSchema: 'where an account stands against a limit, not which limit it has',
   HostedCommunityStateSchema: 'the Community server`s own lifecycle, not what anybody bought',
+  HostedSpaceKindSchema: 'a team space or an open community; a structural fact',
   HostedCommunityHoldReasonSchema: 'which way out of a hold to offer; names no allowance',
   CommunityNameUnavailableReasonSchema: 'why a short name cannot be used right now',
   CommunityMoveStateSchema: 'the stages of reading an owner export into a new community',
   CommunityMoveFailureCodeSchema: 'what went wrong with an export, in terms a person can act on',
+  WakePassReasonSchema: 'why a pass may wake its hub; names no allowance',
   HubAssignmentStateSchema: 'whether a hub belongs to a person yet; names no allowance',
   CloudComputerStateSchema: 'where an agent computer is in its life, not what anybody bought',
   CloudComputerStopReasonSchema: 'why an agent computer is stopped, in terms the app can show',
@@ -201,6 +210,7 @@ const MECHANISM_ENUMS: Record<string, string> = {
   DirectoryInstanceRoleSchema: 'which of three program roles an instance plays; a structural fact',
   DirectoryAvailabilitySchema: 'whether something reported recently, derived from a timestamp',
   DirectoryReachLevelSchema: 'how far a person let the web reach a computer, set at that computer',
+  DirectoryReportReachSchema: 'whether a computer offers its own page, set at that computer',
   DirectorySpaceSourceSchema: 'how the account learned of a space, not what it costs',
   DirectorySpaceRoleSchema: 'what a person may do in a space, not what they bought',
   DirectorySpaceStateSchema: 'whether a space is open or archived',

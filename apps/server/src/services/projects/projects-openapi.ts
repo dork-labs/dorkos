@@ -1,12 +1,14 @@
 /**
- * OpenAPI entries for the project routes (spec `flow-multiproject` §6.1),
- * projected from the same schemas the routes parse and answer with.
+ * OpenAPI entry for the project lookup (spec `flow-multiproject` §6.1),
+ * projected from the same schemas the route parses and answers with. The list
+ * is a capability, documented from its own declaration
+ * (`project-capabilities.ts`, DOR-4978).
  *
  * @module services/projects/projects-openapi
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import {
-  ProjectListResponseSchema,
+  ProjectRefSchema,
   ProjectResolveQuerySchema,
   ProjectResolveResponseSchema,
 } from '@dorkos/shared/project-schemas';
@@ -17,36 +19,18 @@ import { MAX_LOOKUP_ROOTS } from './project-registry.js';
 const error = problemResponse;
 
 /**
- * Register `GET /api/projects` and `GET /api/projects/resolve` on the OpenAPI registry.
+ * Register `GET /api/projects/lookup` on the OpenAPI registry.
  *
  * @param registry - The server's OpenAPI registry.
  */
 export function registerProjectsOpenApi(registry: OpenAPIRegistry): void {
+  // Registered on its own: every hand use of it is nullable now that the list (its one
+  // plain use) is a capability, and a component first met nullable is written nullable.
+  registry.register('ProjectRef', ProjectRefSchema);
   registry.registerPath({
     method: 'get',
-    path: '/api/projects',
-    tags: ['Projects'],
-    summary: 'List the projects this machine knows',
-    description:
-      'Every git main checkout the server has seen as a session, agent, workspace or install ' +
-      'folder whose folder exists right now, sorted by name. A root only an extension reported ' +
-      'or a lookup named is not listed until it is seen. A ' +
-      'project whose folder is gone is hidden, not forgotten (a drive may be unplugged). Each ' +
-      "project's `name` is URL-safe, unique, and never changes once given: the folder's name, or " +
-      '`name~parent` when another project already had it. `originRepo` is the `owner/name` of a ' +
-      'GitHub `origin` remote, else null.',
-    responses: {
-      200: {
-        description: 'The known projects',
-        content: { 'application/json': { schema: ProjectListResponseSchema } },
-      },
-      500: error('`internal_error`: the projects could not be read'),
-    },
-  });
-
-  registry.registerPath({
-    method: 'get',
-    path: '/api/projects/resolve',
+    path: '/api/projects/lookup',
+    operationId: 'projects.find_project',
     tags: ['Projects'],
     summary: 'Name the project a folder belongs to',
     description:

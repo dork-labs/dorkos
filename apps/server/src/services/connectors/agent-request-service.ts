@@ -46,12 +46,13 @@ import {
 } from '@dorkos/shared/connector-schemas';
 import type { ConnectorEventGrantPort } from './events/grant-port.js';
 import { ConnectorSubscriptionError } from './events/subscription-store.js';
-import {
-  isServerPrincipal,
-  type ConnectorOwnerAuthority,
-  type ServerPrincipalClaims,
-  type ServerPrincipalProof,
-} from './principal/server-principal.js';
+import { isServerPrincipal } from './principal/server-principal.js';
+import type {
+  ConnectorOwnerAuthority,
+  ServerPrincipalClaims,
+  ServerPrincipalProof,
+} from '../core/connections-lease/index.js';
+import { SERVICE_CATALOG_TOOL_NAME } from '@dorkos/shared/connections-lease';
 import type { ConnectorRuntimePrincipalService } from './principal/runtime-principal-service.js';
 import type {
   ConnectorOperatorQueryService,
@@ -76,8 +77,7 @@ import {
   NOTHING_HELD,
   type GrantedClasses,
 } from './resources/agent-request-classes.js';
-import { dorkosToolNameFor } from '../runtimes/shared/dorkos-tool-names.js';
-import { SERVICE_CATALOG_TOOL_NAME } from './connector-capabilities.js';
+import { dorkosToolNameFor } from '../core/tool-names/tool-names.js';
 import type { ConnectorAuthenticationFlowService } from './resources/authentication-flow-service.js';
 import { agentGrantScope, type AgentGrantDenial } from './execution/agent-grant-scope.js';
 import { CONNECTOR_REQUEST_LIVE_HOLD_MS } from './runtime-capability-scope.js';
@@ -139,10 +139,8 @@ export interface ConnectorAgentRequestAuthorityPort {
 
 /** Resume boundary shared with live holds and the restart reconciler. */
 export interface ConnectorAgentRequestResumePort {
-  /** Atomically accept the protected source and schedule its existing dispatcher path. */
+  /** Atomically accept the protected source, saving its run and start (T11b). */
   accept(ref: AgentRequestRef): void;
-  /** Nudge the bounded existing maintenance/recovery loop. */
-  nudge(sessionId: string): void;
 }
 
 /** Construction dependencies for durable agent requests. */
@@ -1112,7 +1110,6 @@ export class ConnectorAgentRequestService {
             )
           )
           .run();
-        this.options.resume?.nudge(row.request.sessionId);
       }
     }
   }
@@ -1222,7 +1219,6 @@ export class ConnectorAgentRequestService {
         sourceGeneration: row.request.sourceGeneration,
         resumeToken: row.request.resumeToken,
       });
-      this.options.resume.nudge(row.request.sessionId);
       accepted += 1;
     }
     return { expired, accepted, cancelled };

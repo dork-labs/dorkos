@@ -162,228 +162,37 @@ describe('the rooms capability domain', () => {
   });
 
   describe('what it declares', () => {
-    it('advertises its tools, with the servers, tiers and area each is in', () => {
-      const declared = roomsDomain.capabilities.map((capability) => ({
-        id: capability.id,
-        tool: capability.surfaces.mcp?.toolName,
-        tier: capability.tier,
-        servers: capability.surfaces.mcp?.servers,
-        readOnly: capability.surfaces.mcp?.readOnlyCarveOut ?? false,
-        // The permission area, pinned per verb (spec `agent-permissions` D2). A
-        // management verb that silently lost its `area` would go from "what the
-        // person set for Rooms" to reachable by every agent on the install, and
-        // nothing else in this file would notice.
-        area: capability.area,
-      }));
-
-      expect(declared).toEqual([
-        {
-          id: 'rooms.post',
-          tool: 'post_to_room',
-          tier: 'act',
-          area: null,
-          servers: ['in-session', 'external'],
-          readOnly: false,
-        },
-        {
-          id: 'rooms.react',
-          tool: 'react_to_room_entry',
-          tier: 'act',
-          area: null,
-          servers: ['in-session', 'external'],
-          readOnly: false,
-        },
-        {
-          id: 'rooms.merge',
-          tool: 'merge_to_room_main',
-          // `act`, like the other two writes. Not `destructive`: the room's repo
-          // is append-only — nothing on this surface, or under it, can force,
-          // reset or push — so a merge adds a commit and takes none away.
-          tier: 'act',
-          area: 'rooms',
-          servers: ['in-session', 'external'],
-          readOnly: false,
-        },
-        {
-          id: 'rooms.set_up_files',
-          tool: 'set_up_room_files',
-          // `act`: it adds a first commit to a room that has none, and a repeat
-          // changes nothing. In the Rooms area, so the agent's set level decides.
-          tier: 'act',
-          area: 'rooms',
-          servers: ['in-session', 'external'],
-          readOnly: false,
-        },
-        {
-          id: 'rooms.repo_status',
-          tool: 'room_repo_status',
-          tier: 'observe',
-          area: null,
-          // Deliberately NOT in the tokenless carve-out, for the reason
-          // `list_member_rooms` is not: it is the shape of somebody's work.
-          servers: ['in-session', 'external'],
-          readOnly: false,
-        },
-        {
-          id: 'rooms.read_history',
-          tool: 'read_room_history',
-          tier: 'observe',
-          area: null,
-          servers: ['in-session', 'external'],
-          // Deliberately NOT in the tokenless carve-out: these return other
-          // people's messages, and every other way to read a room's log on this
-          // machine asks for something first.
-          readOnly: false,
-        },
-        {
-          id: 'rooms.search_history',
-          tool: 'search_room_history',
-          tier: 'observe',
-          area: null,
-          servers: ['in-session', 'external'],
-          // Deliberately NOT in the tokenless carve-out: these return other
-          // people's messages, and every other way to read a room's log on this
-          // machine asks for something first.
-          readOnly: false,
-        },
-        {
-          id: 'rooms.list_member_rooms',
-          tool: 'list_member_rooms',
-          tier: 'observe',
-          area: null,
-          servers: ['in-session', 'external'],
-          // Out of the carve-out for a reason of its own: the LIST is not
-          // machine state either. A room's name and the fact that somebody is
-          // in it is a statement about the operator's rooms, and this is the
-          // one room verb that needs no id to answer.
-          readOnly: false,
-        },
-        {
-          id: 'rooms.search_member_rooms',
-          tool: 'search_member_rooms',
-          tier: 'observe',
-          area: null,
-          servers: ['in-session', 'external'],
-          // The widest read in the domain — other people's messages across
-          // every room at once — so the carve-out is the last thing it should
-          // have.
-          readOnly: false,
-        },
-        {
-          id: 'rooms.get_room',
-          tool: 'get_room',
-          tier: 'observe',
-          area: null,
-          servers: ['in-session', 'external'],
-          // No message body at all, and still out of the carve-out: what it
-          // returns is WHO — a room's topic and its whole roster. That is the
-          // shape of somebody's install, and a tokenless caller on the
-          // login-off surface resolves to the operator.
-          readOnly: false,
-        },
-        {
-          id: 'rooms.find_room',
-          tool: 'find_room',
-          tier: 'observe',
-          area: null,
-          servers: ['in-session', 'external'],
-          // The same answer as its pair, from NO ROOM ID — so a tokenless
-          // caller could ask which of the operator's rooms hold a named person
-          // and get it in one hop. The carve-out belongs here least of all.
-          readOnly: false,
-        },
-        // The five that ARRANGE rooms. All `act` and never `destructive`: a room
-        // triggers a turn into the dark, where an approval card is unanswerable
-        // — what bounds these is the grant, membership and the three-way rule,
-        // not a tier pretending to be a mechanism.
-        {
-          id: 'rooms.create',
-          tool: 'create_room',
-          tier: 'act',
-          area: 'rooms',
-          servers: ['in-session', 'external'],
-          readOnly: false,
-        },
-        {
-          id: 'rooms.add_members',
-          tool: 'add_room_members',
-          tier: 'act',
-          area: 'rooms',
-          servers: ['in-session', 'external'],
-          readOnly: false,
-        },
-        {
-          id: 'rooms.remove_members',
-          tool: 'remove_room_members',
-          tier: 'act',
-          area: 'rooms',
-          servers: ['in-session', 'external'],
-          readOnly: false,
-        },
-        {
-          id: 'rooms.update',
-          tool: 'update_room',
-          tier: 'act',
-          area: 'rooms',
-          servers: ['in-session', 'external'],
-          readOnly: false,
-        },
-        {
-          id: 'rooms.leave',
-          tool: 'leave_room',
-          tier: 'act',
-          area: 'rooms',
-          servers: ['in-session', 'external'],
-          readOnly: false,
-        },
-        {
-          // Putting a channel away (spec `agent-permissions` D12). `act`: it is
-          // a flag the person can undo, not a delete.
-          id: 'rooms.archive',
-          tool: 'archive_room',
-          tier: 'act',
-          area: 'rooms',
-          servers: ['in-session', 'external'],
-          readOnly: false,
-        },
-        {
-          id: 'rooms.read_canvas',
-          tool: 'read_canvas',
-          // `observe`, like every other read here — and, like every other read
-          // here, deliberately NOT in the tokenless carve-out: what it returns
-          // is what the room's members put in front of each other.
-          tier: 'observe',
-          area: null,
-          servers: ['in-session', 'external'],
-          readOnly: false,
-        },
-        // Re-seat (Security Must 5): the move is in-session too, for an agent's own seat within
-        // Dorian's four limits (DOR-3145). The options list stays the owner's, external only.
-        {
-          id: 'rooms.reseat_options',
-          tool: 'reseat_room_agent_options',
-          tier: 'observe',
-          area: null,
-          servers: ['external'],
-          readOnly: false,
-        },
-        {
-          id: 'rooms.reseat',
-          tool: 'reseat_room_agent',
-          tier: 'act',
-          area: 'rooms',
-          servers: ['in-session', 'external'],
-          readOnly: false,
-        },
-        {
-          id: 'rooms.handoff_status',
-          tool: 'room_handoff_status',
-          tier: 'observe',
-          area: null,
-          servers: ['in-session'],
-          readOnly: false,
-        },
+    it('advertises its tools under these names, none in the tokenless carve-out', () => {
+      // Tier, area and MCP servers per verb are pinned for every capability by
+      // `core/capabilities/__tests__/capability-pin-census.json`. What it does not
+      // hold is pinned here: the tool name each verb answers to, and that no room
+      // verb answers a tokenless caller. Every one returns other people's
+      // messages, a roster, or which rooms the operator is in: the shape of
+      // somebody's install, which every other way to read asks for something first.
+      expect(roomsDomain.capabilities.map((c) => `${c.id} ${c.surfaces.mcp?.toolName}`)).toEqual([
+        'rooms.post post_to_room',
+        'rooms.react react_to_room_entry',
+        'rooms.merge merge_to_room_main',
+        'rooms.set_up_files set_up_room_files',
+        'rooms.repo_status room_repo_status',
+        'rooms.read_history read_room_history',
+        'rooms.search_history search_room_history',
+        'rooms.list_member_rooms list_member_rooms',
+        'rooms.search_member_rooms search_member_rooms',
+        'rooms.get_room get_room',
+        'rooms.find_room find_room',
+        'rooms.create create_room',
+        'rooms.add_members add_room_members',
+        'rooms.remove_members remove_room_members',
+        'rooms.update update_room',
+        'rooms.leave leave_room',
+        'rooms.archive archive_room',
+        'rooms.read_canvas read_canvas',
+        'rooms.reseat_options reseat_room_agent_options',
+        'rooms.reseat reseat_room_agent',
+        'rooms.handoff_status room_handoff_status',
       ]);
+      expect(roomsDomain.capabilities.filter((c) => c.surfaces.mcp?.readOnlyCarveOut)).toEqual([]);
     });
 
     it('composes into the whole DorkOS registry without colliding with another domain', () => {

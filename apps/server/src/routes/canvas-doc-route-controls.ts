@@ -3,8 +3,8 @@
  *
  * - `GET  /:id/routes` — every declared route with its state
  * - `POST /:id/routes/:routeId/review` — the exact details allowing it would bind
- * - `POST /:id/routes/:routeId/approve` — allow a reviewed route
- * - `POST /:id/routes/:routeId/revoke` — turn a route off, every grant it holds
+ * - `PUT  /:id/routes/:routeId/grant` — allow a reviewed route
+ * - `DELETE /:id/routes/:routeId/grant` — turn a route off, every grant it holds
  *
  * Every one needs the operator principal the document routes already resolve
  * (`DocChannelHttp.actor`), so login, the session gate and scope authorization
@@ -246,7 +246,7 @@ export function createCanvasDocRouteControlRoutes(
     }
   });
 
-  router.post('/:id/routes/:routeId/approve', async (c) => {
+  router.put('/:id/routes/:routeId/grant', async (c) => {
     c.header('Cache-Control', 'no-store');
     // Allowing a route gives an agent a standing event route, and from Wi-Fi a
     // person's yes is never a standing one (DOR-2969). Review and turning off
@@ -295,7 +295,7 @@ export function createCanvasDocRouteControlRoutes(
     }
   });
 
-  router.post('/:id/routes/:routeId/revoke', async (c) => {
+  router.delete('/:id/routes/:routeId/grant', async (c) => {
     c.header('Cache-Control', 'no-store');
     const person = personOrRefuse(c);
     if (person instanceof Response) return person;

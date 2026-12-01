@@ -31,11 +31,11 @@ exists**. Opening the PR is the last step, not the first:
 5. Squash to one clean commit carrying one changelog fragment.
 6. **Open the PR with `scripts/open-pr.sh` and let CI judge.** No local check is a
    step before opening (decided 2026-11-24, when the shared heavy slot had 37 jobs
-   queued and agents waited hours for `pnpm verify:preopen`). The PR's CI runs the
+   queued and agents waited hours for `pnpm check preopen`). The PR's CI runs the
    same typecheck, lint and tests, and `scripts/open-pr.sh` turns on auto-merge at
    open, which waits for every required check, so a red PR never merges. Nothing
    arms on a local proof any more: `arm.sh`, which read full proofs, is retired
-   (DOR-5124). `pnpm verify:preopen` and `pnpm verify` are optional, for debugging
+   (DOR-5124). `pnpm check preopen` and `pnpm check verify` are optional, for debugging
    a failure; a PR touching `.github/` needs neither. Opening last means the
    automated review spends its single pass on final content.
 7. **If a check goes red, fix forward.** `gh pr checks <n>` names the failing check;
@@ -136,7 +136,8 @@ exists, fold the stub's `covers:` line into it byte-for-byte and delete the stub
 mechanics: `changelog/README.md#seeded-fragments`.
 
 **The `skip-changelog` label race, and the fix that is not an empty commit.**
-`gh pr create --label skip-changelog` can lose a race: the `opened` run of
+A PR opened with `skip-changelog` on it (`scripts/open-pr.sh` adds the label at
+creation) can lose a race: the `opened` run of
 `fragment-present` reads labels from its event payload, which can be captured before
 the label attaches, so coverage runs and fails a PR whose commits are typed `feat(` or
 `fix(`. Two reflexes make it worse. A re-run replays the same stale payload (on #768,
@@ -404,7 +405,12 @@ Raise light to deep with `--extra-label review:deep`; it never lowers deep.
 
 **Never add or remove a `security-*` label** (`security-reviewed`,
 `security-deep-reviewed`). Only Security's `label-pr.sh` adds them, after its own
-review of the exact head (DOR-4711). If you think a PR needs one, ask Security.
+review of the exact head (DOR-4711). No PR needs one to merge: `pr-gates` takes the
+cloud Security lens's verdict or Security's signed review. Security signs only
+where the lens can't settle a PR: Dependabot and fork PRs, outside PRs changing
+workflows, scripts, manifests or lockfiles, edits to the review's own workflow,
+lens outages, and a lens false alarm Security confirms. Those PRs wait for its
+signed review; no other PR waits for a local review.
 
 Request a re-review after pushing fixes:
 
@@ -434,7 +440,7 @@ a hold, a freeze or release, and a missing Security sign-off each block the merg
 their own. GitHub queues the PR once every required check is green. It prints
 `auto-merge: on`, or `auto-merge: off: <why>` for a draft or a `--hold` PR. Security's
 sign-off is a passing `security-verdict` status from the cloud review or Security's
-`security-reviewed` label; QA's and the designer's labels are notes, not gates (they
+signed review (a `security-reviewed` label alone is not one); QA's and the designer's labels are notes, not gates (they
 sweep each day's merges). `arm.sh`, `arm-door.yml` and merge-tail's arming are
 retired. The detail is in `contributing/ci.md`, "Merging".
 
@@ -541,6 +547,7 @@ this block byte for byte, so it cannot drift quietly):
 <!-- prettier-ignore-start -->
 <!-- ci-steward:required-checks:start -->
 - `typecheck`
+- `policy`
 - `fragment-present`
 - `no-fragment-under-skip-label`
 - `version-outranks-base`
@@ -931,7 +938,7 @@ gh label create re-review    --description "Request another automated review pas
   cut short, so a re-review is owed. Read the comment before you go hunting in your
   diff. The wording comes from `scripts/classify-review-failure.sh`, and the shapes
   it must get right are pinned by `scripts/test-review-classifier.sh` (run by
-  `pnpm verify` and by the `scripts-test` workflow) — DOR-457 was that comment
+  `pnpm check verify` and by the `scripts-test` workflow) — DOR-457 was that comment
   confidently naming the wrong cause nine times, and then doing it again for a
   different shape that had no fixture, so add a fixture if you touch it.
 

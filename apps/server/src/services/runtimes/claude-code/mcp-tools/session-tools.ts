@@ -3,9 +3,10 @@
  * start a new session, optionally on a named account (spec
  * `claude-account-fleet` D5).
  *
- * The single source for the tool's name, description and input schema on BOTH
- * MCP servers: the external `/mcp` server projects these through
- * `registerFromDefinitions` (see `core/external-mcp/session-tools.ts`).
+ * The handler only: the `chat.start_spin_off` capability
+ * (`core/operator/agent-tools/start-spin-off-capability.ts`) lists the tool on
+ * both MCP servers and gates it under this same name (C9b), and the work queue
+ * starts its chats through the same handler.
  *
  * ## What an agent can and cannot get from it
  *
@@ -49,11 +50,14 @@ import { discardUnstartedSession, stampStartMessage } from './session-start-setu
 import { claimForStart } from '../../../session/claims/work-claim-start.js';
 import { getWorkClaims } from '../../../session/claims/work-claim-current.js';
 import { marksForTurn } from '../../../core/turn-power/turn-marks.js';
-import { getSpinOffStartup } from '../../../session/chat-messages/startup/spin-off-startup.js';
+import {
+  getSpinOffStartup,
+  startSpinOffTurn,
+} from '../../../session/chat-messages/startup/spin-off-startup.js';
 import { SessionCapacityError } from '@dorkos/shared/running-chats';
 import crypto from 'node:crypto';
+import { ulid } from 'ulidx';
 import path from 'node:path';
-import { tool } from '@anthropic-ai/claude-agent-sdk';
 import { SEED_CONTEXT_MAX_LENGTH } from '@dorkos/shared/schemas';
 import {
   IMPLICIT_ACCOUNT_ID,
@@ -73,13 +77,7 @@ import { nameStartedChat, startedChatTitle } from '../../../session/launch/start
 import { checkAccountLaunch } from '../../../core/usage/account-ranking.js';
 import { getAccountUsageStore } from '../../../core/usage/current-usage-store.js';
 import { resolveAccountRef, type RuntimeAccount } from '../../../core/usage/runtime-accounts.js';
-import {
-  dispatchSessionMessage,
-  isAgentLaunchCapFull,
-  isSessionLaunchRefusal,
-  resolveRuntimeTypeForNewSession,
-  agentLaunchCapMessage,
-} from '../../../session/launch/launch-session.js';
+import { resolveRuntimeTypeForNewSession } from '../../../session/launch/launch-session.js';
 import { reserveChatStart } from './session-start-reserve.js';
 import {
   getChatMessageService,
@@ -89,24 +87,16 @@ import { spinOffBriefing } from '../../../session/chat-messages/chat-report-back
 import { rememberedChatTitle } from '../../../session/origin/started-by-origin-overlay.js';
 import {
   chatlessCallerStop,
-  NO_CHAT_CEILING_RUNTIME,
   resolveStartPermission,
+  UNKNOWN_RUNTIME,
   type CallingChat,
 } from './session-start-permission.js';
 import { outsiderStartCeiling, startCarriesWords, startLevelFacts } from './session-start-facts.js';
-import {
-  SessionStartInputShape,
-  type SessionStartArgs,
-  type SessionStartResult,
-} from './session-start/input.js';
+import { type SessionStartArgs, type SessionStartResult } from './session-start/input.js';
 import { noteRoomTurnWords } from '../../../core/turn-power/outside-words.js';
 import { launchPlaceRefusal } from '../../../session/launch/launch-caller.js';
-import { registerSessionStartPreGate } from '../../../session/launch/session-start-pre-gate.js';
 import { ceilingHoldsForOutsider } from '@dorkos/shared/permission-semantics';
-import { jsonContent, type McpToolDeps } from './types.js';
-
-/** The client id every `session_start` launch holds its session's write lock under. */
-export const SESSION_START_CLIENT_ID = 'mcp:session_start';
+import { jsonContent, type AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
 
 /** The refusal for a caller that is not a registered agent. */
 export const UNKNOWN_CALLER_MESSAGE =
@@ -130,9 +120,9 @@ export const UNKNOWN_CALLER_MESSAGE =
  * - `neverAsks` is whether that chat is SET to "Never ask", which a stricter
  *   ceiling can hide from its live mode.
  *
- * The external server can produce none of them: it has no chat, so its caller
- * is held to the agent's own Files & commands stop, or to `acceptEdits`
- * (`NO_CHAT_CEILING_MODE`) when it has none.
+ * Only the in-session server's own frozen facts (`sessionTurnFacts`) supply them; the external
+ * server, `/invoke` and `dorkos call` produce none: no chat, so the caller is held to the agent's
+ * own Files & commands stop, or to its runtime's `act` stop when it has none (Security S2).
  */
 export type SessionStartCallerResolver = () =>
   | {
@@ -142,6 +132,8 @@ export type SessionStartCallerResolver = () =>
       runtime?: string;
       neverAsks?: boolean;
       chosenFull?: boolean;
+      /** Whether the gate decided the call on a permission other than Allowed (its own view). */
+      raisedCard?: boolean;
       /** DorkOS starts this chat with nobody there: the work queue (DOR-3703, MUST-G). */
       unattended?: boolean;
       /** Durable queued-work bound, never read from tool arguments. */
@@ -186,11 +178,12 @@ interface CallerAgent {
 
 /** The calling agent, when it is one Mesh has registered, and the chat it calls from. */
 function callerOf(
-  deps: Pick<McpToolDeps, 'meshCore'>,
+  deps: Pick<AgentToolDeps, 'meshCore'>,
   resolveCaller: SessionStartCallerResolver | undefined
 ):
   | (CallerAgent & {
       chat: CallingChat | null;
+      raisedCard?: boolean;
       unattended: boolean;
       permissionCeiling?: import('@dorkos/shared/agent-runtime').TurnPermissionLevel;
     })
@@ -212,21 +205,21 @@ function callerOf(
     label: agent.displayName ?? agent.name,
     name: agent.name,
     ...(agent.displayName ? { displayName: agent.displayName } : {}),
+    ...(resolved.raisedCard !== undefined ? { raisedCard: resolved.raisedCard } : {}),
     unattended: resolved.unattended === true,
     permissionCeiling: resolved.permissionCeiling,
     chat: inChat
       ? {
           sessionId: resolved.sessionId ?? null,
           permissionMode: resolved.permissionMode ?? null,
-          runtime: resolved.runtime ?? NO_CHAT_CEILING_RUNTIME,
+          // A chat whose runtime is unknown declares no modes, so it is held to the floor.
+          runtime: resolved.runtime ?? UNKNOWN_RUNTIME,
           ...(resolved.neverAsks ? { neverAsks: true } : {}),
           ...(resolved.chosenFull ? { chosenFull: true } : {}),
         }
       : null,
   };
 }
-
-registerSessionStartPreGate();
 
 /**
  * Handler factory for `session_start`.
@@ -246,7 +239,7 @@ registerSessionStartPreGate();
  *   account's project rules either way.
  */
 export function createSessionStartHandler(
-  deps: Pick<McpToolDeps, 'meshCore' | 'activityService' | 'taskStore'>,
+  deps: Pick<AgentToolDeps, 'meshCore' | 'activityService' | 'taskStore'>,
   resolveCaller?: SessionStartCallerResolver,
   checkAccount: typeof checkAccountLaunch = checkAccountLaunch
 ) {
@@ -322,10 +315,6 @@ export function createSessionStartHandler(
       }
     }
 
-    // Asked here too, before the settings write below, so a full cap leaves no
-    // row behind. The launch service's own check is the one that holds a slot.
-    if (isAgentLaunchCapFull()) return refuse(agentLaunchCapMessage(), 'LAUNCH_CAP_FULL');
-
     // The level it runs at: the calling chat's own or lower, never higher (spec
     // `inherited-start-permission`). The ceiling is read here, at the moment of
     // the call, from server-bound state; nothing in `args` can raise it.
@@ -366,9 +355,10 @@ export function createSessionStartHandler(
     // Reports go back to a chat that can take chat messages, and to an agent's
     // seat in a room, which a report wakes with a turn of its own (DOR-3488).
     // A scheduled run or a bridged chat takes neither, so its spin-offs are
-    // never promised one (spec `spin-off-chats` §5). Nor is a seat's old chat,
-    // reopened after the seat moved: a spin-off started there now is after the
-    // move, and its reports never reach the seat (DOR-3753).
+    // never promised one (spec `spin-off-chats` §5). A seat's old chat, reopened
+    // after the seat moved, takes them as any chat does: a spin-off started there
+    // now is after the move, so its reports come to that chat, never the seat
+    // (`takesReportsAsChat`, DOR-3753).
     const parentChatId = caller.chat?.sessionId ?? null;
     const parentTakesMessages =
       parentChatId !== null && ((await getChatMessageService()?.canReceive(parentChatId)) ?? false);
@@ -427,7 +417,8 @@ export function createSessionStartHandler(
     // `spin-off-chats` §1): the new chat's agent reads it as a teammate's, and
     // the app shows "From <agent> · <chat>". Only from a calling chat: the
     // external server has no chat to name.
-    const messageId = crypto.randomUUID();
+    // The first message's id is its run's (a ULID): the turn port names the run by it.
+    const messageId = ulid();
     let firstMessage: Awaited<ReturnType<typeof stampStartMessage>>;
     try {
       firstMessage = await stampStartMessage(
@@ -455,63 +446,67 @@ export function createSessionStartHandler(
     const carriesWords = startCarriesWords(caller);
     if (carriesWords) noteRoomTurnWords(sessionId, true);
 
-    let result: Awaited<ReturnType<typeof dispatchSessionMessage>>;
+    // A spin-off is told who started it and how it reports back (spec
+    // `spin-off-chats` §5), ahead of whatever background the starter gave.
+    const briefing = caller.chat?.sessionId
+      ? spinOffBriefing({
+          parentChatId: caller.chat.sessionId,
+          parentTitle: rememberedChatTitle(caller.chat.sessionId),
+          parentAgentName: caller.label,
+          reportBack,
+          parentTakesMessages,
+          parentIsRoomSeat,
+        })
+      : null;
+    // The starter's own background is never cut: the briefing gives way first
+    // when the two would pass the cap together.
+    const own = args.seedContext ?? '';
+    const room = SEED_CONTEXT_MAX_LENGTH - own.length - (own ? 2 : 0);
+    const lead = briefing && room > 0 ? briefing.slice(0, room) : null;
+    const seed = [lead, own].filter((p): p is string => Boolean(p));
+    // Who asked: the calling chat, else (the external server) the agent itself.
+    const askedByRef = parentChatId
+      ? dorkReferenceOrNull('chat', parentChatId)
+      : dorkReferenceOrNull('agent', caller.id);
+
+    // Through the turn port (T6): a full machine makes it wait for a slot, with
+    // its place, rather than refusing it. Its power is already the granted mode;
+    // a starter whose turn read an outsider's words passes that on, so the new
+    // session's turn is recorded as one that read them too (spec
+    // `trusted-by-default-flip` §4.7).
+    let answer: Awaited<ReturnType<typeof startSpinOffTurn>>;
     try {
-      result = await dispatchSessionMessage({
-        origin: { kind: 'agent-launch' },
-        launcher,
-        sessionId,
-        messageId,
-        request: {
-          content: firstMessage.content,
+      answer = await startSpinOffTurn(
+        {
+          sessionId,
+          agentId: caller.id,
           cwd,
+          content: firstMessage.content,
+          origin: { kind: 'agent-launch' },
+          tier: 'owner',
+          launcher,
           runtime: runtimeType,
-          ...(account ? { account: account.id } : {}),
-          agentPath,
-          ...(() => {
-            // A spin-off is told who started it and how it reports back (spec
-            // `spin-off-chats` §5), ahead of whatever background the starter gave.
-            const briefing = caller.chat?.sessionId
-              ? spinOffBriefing({
-                  parentChatId: caller.chat.sessionId,
-                  parentTitle: rememberedChatTitle(caller.chat.sessionId),
-                  parentAgentName: caller.label,
-                  reportBack,
-                  parentTakesMessages,
-                  parentIsRoomSeat,
-                })
-              : null;
-            // The starter's own background is never cut: the briefing gives
-            // way first when the two would pass the cap together.
-            const own = args.seedContext ?? '';
-            const room = SEED_CONTEXT_MAX_LENGTH - own.length - (own ? 2 : 0);
-            const lead = briefing && room > 0 ? briefing.slice(0, room) : null;
-            const seed = [lead, own].filter((p): p is string => Boolean(p));
-            return seed.length > 0 ? { seedContext: seed.join('\n\n') } : {};
-          })(),
+          ...(account ? { accountHint: account.id } : {}),
+          ...(seed.length > 0 ? { seedContext: seed.join('\n\n') } : {}),
+          ...(askedByRef ? { askedByRef } : {}),
+          ...markedCeiling,
+          ...(caller.permissionCeiling ? { permissionCeiling: caller.permissionCeiling } : {}),
         },
-        clientId: SESSION_START_CLIENT_ID,
-        // A starter whose turn read an outsider's words passes that on: the new
-        // session's turn is recorded as one that read them too (spec
-        // `trusted-by-default-flip` §4.7). Its power is already the granted mode.
-        ...markedCeiling,
-        ...(caller.permissionCeiling ? { permissionCeiling: caller.permissionCeiling } : {}),
-        meshCore: deps.meshCore,
-        // A session minted here is in no room.
-        roomSessionPlace: undefined,
-        countsTowardLaunchCap: true,
-        onSettled: (outcome, refusal) => {
-          if (outcome === 'failed') {
-            startup?.noteFailure(
-              startupId,
-              refusal ?? 'The runtime ended before its first turn started.'
-            );
-            getWorkClaims()?.releaseSession(startupId, 'the chat never started');
-          }
-          reservation?.settle();
-          lastTitleTry?.();
-        },
-      });
+        {
+          runId: messageId,
+          onSettled: (outcome, refusal) => {
+            if (outcome === 'failed') {
+              startup?.noteFailure(
+                startupId,
+                refusal ?? 'The runtime ended before its first turn started.'
+              );
+              getWorkClaims()?.releaseSession(startupId, 'the chat never started');
+            }
+            reservation?.settle();
+            lastTitleTry?.();
+          },
+        }
+      );
     } catch (err) {
       startup?.forget(startupId);
       reservation?.cancel();
@@ -520,28 +515,24 @@ export function createSessionStartHandler(
       if (err instanceof SessionCapacityError) return refuse(err.message, err.code);
       throw err;
     }
-    if (isSessionLaunchRefusal(result)) {
+    if (!answer || answer.kind === 'refused') {
       startup?.forget(startupId);
       reservation?.cancel();
       settleStamp(null);
       await discardUnstartedSession(sessionId);
+      if (!answer) return refuse('DorkOS is still starting. Try again in a moment.', 'NOT_STARTED');
       // The launch ladder's account refusal (the unnamed path: the agent's or
       // the default account may not work in this project) reads like the
       // named one above (spec `flow-multiproject` §8.4).
+      const code = answer.refusal?.code ?? answer.reason;
       return refuse(
-        result.message,
-        result.refused === 'ACCOUNT_NOT_ALLOWED' ? 'ACCOUNT_REFUSED' : result.refused
+        answer.refusal?.message ?? 'The session could not be started.',
+        code === 'ACCOUNT_NOT_ALLOWED' ? 'ACCOUNT_REFUSED' : code
       );
     }
-    if (!result.accepted) {
-      startup?.forget(startupId);
-      reservation?.cancel();
-      settleStamp(null);
-      await discardUnstartedSession(sessionId);
-      return refuse('The session could not be started.', 'NOT_STARTED');
-    }
 
-    const canonicalId = result.canonicalId ?? sessionId;
+    const canonicalId =
+      (answer.kind === 'handed' ? answer.receipt?.canonicalId : undefined) ?? sessionId;
     startup?.rekey(sessionId, canonicalId);
     startupId = canonicalId;
     // Under the id the chat settled on too; a later rename is carried by `aliasTurnLevel`.
@@ -583,41 +574,14 @@ export function createSessionStartHandler(
       runtime: runtimeType,
       account: account ? { id: account.id, label: account.label } : null,
       permission,
-      status: 'started',
+      // Its first turn waits for a free slot when the machine is full, with its place.
+      ...(answer.kind === 'waiting'
+        ? {
+            status: 'waiting' as const,
+            waiting: { reason: answer.waitReason ?? null, place: answer.queuePosition },
+          }
+        : { status: 'started' as const }),
     };
     return jsonContent(body);
   };
-}
-
-/**
- * The session tool definitions.
- *
- * @param deps - Shared MCP tool dependencies.
- * @param resolveCaller - Who is calling. Without one, every call is refused:
- *   a session always runs as the agent that asked for it.
- */
-export function getSessionTools(deps: McpToolDeps, resolveCaller?: SessionStartCallerResolver) {
-  return [
-    tool(
-      'session_start',
-      'Start a new session of your own (it runs as you) with a first message, in a folder, and ' +
-        'return its id at once (the session then works on its own). Optionally on a named account (the account usage ' +
-        'tool lists them), which the account policy must allow. Without Flow, only an account a ' +
-        'person let agents pick in Settings, never the main sign-in or DorkOS credits. Leave ' +
-        'account out and the usual account is used. The session runs at your own permission level unless you ask for a lower one; a ' +
-        'higher one is refused, and never above what a person set for you. From your own chat ' +
-        'at Full autonomy, with nothing outside in view, it starts at Full; otherwise Full ' +
-        'autonomy is granted only when named in permissionMode. ' +
-        'At most 8 sessions started this way run at once. Give it a short `title`. When one of ' +
-        'your chats already holds the ticket or PR it is for, that chat comes back instead ' +
-        '(see `claim`). The result ' +
-        'has `link`, a ready markdown link to the chat: when you tell a person about it, use ' +
-        'that link, never the id. Idle chat records are reclaimed at the Claude Code record cap. ' +
-        'If all records are busy, the start is refused with session_capacity_reached; ' +
-        'the tool that lists running chats reports capacity and the same wait message. ' +
-        'Do not restart the server.',
-      SessionStartInputShape,
-      createSessionStartHandler(deps, resolveCaller)
-    ),
-  ];
 }

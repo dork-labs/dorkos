@@ -1,5 +1,6 @@
 /** Verified send orchestration; private seats never fall through to ordinary dispatch. */
 import crypto from 'node:crypto';
+import { ulid } from 'ulidx';
 import { logError, logger } from '../../../../lib/logger.js';
 import type { ChatDelivery, ChatMessageKind } from '@dorkos/shared/chat-messages';
 import type { ChatMessageRow } from '@dorkos/db';
@@ -68,7 +69,7 @@ export async function answeringRoomTurn(
       ? deps.seatMessages?.()?.privateAnswerMark(caller.sessionId, caller.agentPath)
       : undefined;
   const receipt = await send();
-  if (receipt.status !== 'failed') answered?.();
+  if (receipt.status !== 'failed') answered?.(receipt.messageId);
   return receipt;
 }
 
@@ -78,7 +79,7 @@ export async function sendChatMessage(options: SendOptions): Promise<ChatSendRec
   const seatTarget = await resolveChatSeatTarget(deps, caller, input);
   const target: ChatTarget = seatTarget
     ? { sessionId: seatTarget.seat.sessionId }
-    : await resolveChatTarget(deps, caller, input.to, input.replyTo);
+    : await resolveChatTarget(deps, caller, input.to, input.replyTo, kind);
   const sender = options.sender;
   const fromChatTitle = await deps.chatTitle(caller.sessionId).catch(() => null);
   const replyToId = seatTarget
@@ -118,7 +119,8 @@ export async function sendChatMessage(options: SendOptions): Promise<ChatSendRec
     nonce: rendered.nonce,
     delivery,
     status: 'queued',
-    queueMessageId: crypto.randomUUID(),
+    // The run's id too (a ULID): the turn port names the run, its queue row and its reservation by it.
+    queueMessageId: ulid(),
     ceilingJson,
     replyToId,
   };

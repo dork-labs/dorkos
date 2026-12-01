@@ -27,6 +27,7 @@ import type { RoomLimitsResolver } from '../limits/room-limits.js';
 import type { RoomCore } from '../service/room-core.js';
 import { threadPointers } from './room-entry-writer.js';
 import { RoomError } from '../room-errors.js';
+import { ROOM_OUTCOME_PREFIX } from '../turn-answers/turn-answers.js';
 import type { RoomPosting } from './room-posting.js';
 import type { RoomPublisher } from '../service/room-publisher.js';
 import type { RoomStore } from '../room-store.js';
@@ -544,34 +545,62 @@ export class RoomSystemPosts {
    *   happened inside a thread. A refusal reported at the channel's top level
    *   while the exchange it refused is three replies deep in a thread is a
    *   notice the reader cannot connect to anything (`I3` — a refusal is visible).
+   * @param sourceKey - The one key this line is written under (`room-outcome:<chainId>`): a
+   *   second write under it returns the first entry and writes nothing (§6.4).
    * @returns The committed entry.
    */
   postNotice(
     roomId: string,
     body: RoomEntryBody,
     cascade?: { root: string; depth: number },
-    replyTo?: string
+    replyTo?: string,
+    sourceKey?: string
   ): RoomEntry {
     const room = this.visibility.requireRoom(roomId);
     // Archived means archived for the room's own voice too. `post` has always
     // refused here; a notice that slipped past would let an archived room keep
     // gaining entries, which is the one thing archiving promises it will not do.
     if (room.archived) throw new RoomError('ROOM_ARCHIVED', 'This room is archived');
+    const written = sourceKey ? this.store.turnAnswers.entryByKey(roomId, sourceKey) : null;
+    if (written) return written;
     const id = ulid();
-    const entry = this.store.appendEntry({
-      roomId,
-      id,
-      authorId: this.authors.system().id,
-      kind: 'notice',
-      body,
-      mentions: [],
-      mentionSpans: [],
-      sessionId: null,
-      ...threadPointers(this.store, roomId, replyTo),
-      cascadeRoot: cascade?.root ?? id,
-      cascadeDepth: cascade?.depth ?? 0,
-      createdAt: new Date().toISOString(),
-    });
+    // A turn's line marks its chain decided in the same write (`settled`, T10b-2).
+    const chainId = sourceKey?.startsWith(ROOM_OUTCOME_PREFIX)
+      ? sourceKey.slice(ROOM_OUTCOME_PREFIX.length)
+      : undefined;
+    const settled =
+      chainId === undefined
+        ? undefined
+        : (tx: DbTransaction) =>
+            this.store.turnAnswers.stamp(
+              {
+                chainId,
+                roomId,
+                authorId: body.subjectAuthorId ?? '',
+                how: 'settled',
+                refId: chainId,
+              },
+              tx
+            );
+    const entry = this.store.appendEntry(
+      {
+        roomId,
+        id,
+        authorId: this.authors.system().id,
+        ...(sourceKey ? { sourceKey } : {}),
+        kind: 'notice',
+        body,
+        mentions: [],
+        mentionSpans: [],
+        sessionId: null,
+        ...threadPointers(this.store, roomId, replyTo),
+        cascadeRoot: cascade?.root ?? id,
+        cascadeDepth: cascade?.depth ?? 0,
+        createdAt: new Date().toISOString(),
+      },
+      undefined,
+      settled
+    );
     this.publisher.publishEntry(entry);
     return entry;
   }

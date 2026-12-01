@@ -62,9 +62,8 @@ import {
   CLAUDE_CODE_DORKOS_TOOL_PREFIX,
   CODEX_DORKOS_TOOL_PREFIX,
   OPENCODE_DORKOS_TOOL_PREFIX,
-} from '../runtimes/shared/dorkos-tool-names.js';
+} from '../core/tool-names/tool-names.js';
 import { homeOf, resolveAgentHome, turnAgentOf } from '../core/agent-identity/agent-home.js';
-import { MCP_TOOL_TIERS } from '../core/mcp-tool-tiers.js';
 import { auditTrail, recordAudit } from './audit-trail.js';
 import { redactAuditText } from './audit-redaction.js';
 import { outsideTextMarker } from './outside-text-stream.js';
@@ -108,6 +107,29 @@ const DORKOS_PREFIX: Record<string, string> = {
   opencode: OPENCODE_DORKOS_TOOL_PREFIX,
 };
 
+/** The registry, as far as this reads it: each capability's MCP tool name. */
+interface ToolNameSource {
+  readonly capabilities: readonly { readonly surfaces: { readonly mcp?: { toolName: string } } }[];
+}
+
+/** Whether a capability lists this MCP tool name; nothing until boot hands in the registry. */
+let isCapabilityToolName: (name: string) => boolean = () => false;
+
+/**
+ * Hand in the registry boot composed, to tell a DorkOS tool by its bare name (C9b): a name is
+ * DorkOS's when a capability lists it as its MCP tool, read live so a mini app's tools count
+ * while they run. Until boot calls this, Doe's tool calls are recorded like any other tool's,
+ * which records more, never less.
+ *
+ * @param registry - The composed registry.
+ */
+export function bindDorkosToolNames(registry: ToolNameSource): void {
+  // Linear in the catalog per Doe tool call: fine at today's catalog size. If it ever shows up,
+  // a Set of tool names built from the registry (rebuilt when its list changes) is the change.
+  isCapabilityToolName = (name) =>
+    registry.capabilities.some((capability) => capability.surfaces.mcp?.toolName === name);
+}
+
 /**
  * Whether a tool is one of DorkOS's own, as this runtime spells it. Only the
  * runtime's own spelling counts: OpenCode's `dorkos_` would otherwise swallow a
@@ -117,8 +139,9 @@ const DORKOS_PREFIX: Record<string, string> = {
  * @param name - The tool's name as that runtime reported it.
  */
 export function isDorkosTool(runtime: string, name: string): boolean {
-  // Doe hands the model DorkOS's tools under their bare registered names.
-  if (runtime === 'doe') return Object.hasOwn(MCP_TOOL_TIERS, name);
+  // Doe hands the model DorkOS's tools under their bare registered names: one is DorkOS's when a
+  // capability lists that MCP tool name, as the registry boot handed in answers (C9b).
+  if (runtime === 'doe') return isCapabilityToolName(name);
   const prefix = DORKOS_PREFIX[runtime];
   return prefix !== undefined && name.startsWith(prefix);
 }

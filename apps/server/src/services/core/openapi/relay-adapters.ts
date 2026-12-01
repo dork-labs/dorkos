@@ -1,6 +1,8 @@
 /**
  * OpenAPI entries for adding a chat connection and saving its settings,
  * projected from the schemas the routes read (`routes/relay-adapter-setting-routes.ts`).
+ * The connection lists and reads are capabilities, documented from their own
+ * declarations (`services/relay/setup-reads/`, DOR-4978).
  * A refused setting answers `400 invalid_request` with `fields`, the keys of
  * the settings to fix (DOR-4979). "Confirm it's you" adds its `428` to both
  * (`front-door-openapi.ts`).

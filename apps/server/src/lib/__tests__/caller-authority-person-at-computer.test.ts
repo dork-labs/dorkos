@@ -35,7 +35,11 @@ import {
 } from '../caller-authority.js';
 
 const OWNER_COOKIE: RequestUser = { userId: 'user_owner', credential: 'cookie' };
-const OWNER_KEY: RequestUser = { userId: 'user_owner', credential: 'api-key' };
+const OWNER_KEY: RequestUser = {
+  userId: 'user_owner',
+  credential: 'api-key',
+  credentialId: 'key-1',
+};
 const GUEST_COOKIE: RequestUser = { userId: 'user_guest', credential: 'cookie' };
 
 /** A request from this computer: a loopback peer asking for a loopback host. */

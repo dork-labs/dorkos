@@ -1,4 +1,7 @@
 name: Desktop Release
+# The daily release finds its run for a tag by this title (scripts/daily-release.sh,
+# DESKTOP_RUN); a dry or unsigned run is marked, so it never counts as the release.
+run-name: Desktop Release ${{ inputs.tag }}${{ (inputs.dry_run || !inputs.sign) && ' (rehearsal)' || '' }}
 
 # Builds the unified `v*` product release (the tags `/system:release`
 # creates). Once that command has tagged `vX.Y.Z` and created the draft
@@ -24,7 +27,8 @@ name: Desktop Release
 # release as the latest — and correctly report "up to date" — until a release is
 # published. The publish job ATTACHES the assets to that draft (attach-only: it
 # never creates a release or rewrites the human-written notes), then flips the
-# draft to published. Each build job verifies its own installer on its own
+# draft to published and, when it is the highest published vX.Y.Z, marks it
+# Latest (electron-updater follows Latest). Each build job verifies its own installer on its own
 # runner BEFORE uploading it ("Verify the macOS app bundle", "Verify the
 # Windows installer"), so a broken installer is never attached at all.
 #
@@ -36,7 +40,7 @@ name: Desktop Release
 # `contents: read`, so a rehearsal can build and sign but never write to a
 # release, and only `publish` holds `contents: write`. That brings back one
 # ubuntu runner assignment per release, the risk DOR-2728 removed. If it
-# stalls, publish by hand (`gh release edit vX.Y.Z --draft=false` after
+# stalls, publish by hand (`gh release edit vX.Y.Z --draft=false --latest` after
 # attaching the artifacts from the run) rather than re-running the builds.
 #
 # ASYMMETRIC gating — macOS gates, Windows does not. macOS is the shipped,
@@ -78,12 +82,11 @@ name: Desktop Release
 #     no environment, so the run waits for nobody.
 #
 # The signing secrets live only in the `release` environment, which deploys
-# only `main` and needs Dorian's approval; build-macos alone names it. Each job
+# only `main` and has no reviewer (removed 2026-11-30 on Dorian's word);
+# build-macos alone names it. Each job
 # also refuses, as its first step, any run that is not main's copy of this file
 # dispatched on main. That check, and the job-level `if:`s the census reads
-# (tag_gate in ci/config.yaml), are defense in depth. The lock on the
-# certificate is the environment's reviewer (DOR-4036) and the tag and
-# release-branch rulesets.
+# (tag_gate in ci/config.yaml), are defense in depth. The `release` environment runs from main only.
 #
 # It never creates a release, rewrites its notes, or moves a tag.
 
@@ -822,3 +825,25 @@ jobs:
           set -euo pipefail
           gh release edit "${RELEASE_TAG}" --repo "$GITHUB_REPOSITORY" --draft=false
           echo "Published release ${RELEASE_TAG}."
+
+      # Mark it Latest, but only when it is the highest published vX.Y.Z.
+      # electron-updater's GitHub provider (and GitHub's front page) follow
+      # the Latest release, and publishing a draft does not reliably move it:
+      # on a release that was published earlier without desktop assets
+      # (v0.143.0, Nov 29), --draft=false is a no-op and Latest stayed on the
+      # previous release, so desktop users were never offered the update.
+      # A re-run for an older tag never takes Latest back from a newer one.
+      - name: Mark the release Latest if it is the newest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          newest=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' |
+            grep -E '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' | sort -V | tail -n 1)
+          if [ "$newest" = "$RELEASE_TAG" ]; then
+            gh release edit "${RELEASE_TAG}" --repo "$GITHUB_REPOSITORY" --latest
+            echo "Marked ${RELEASE_TAG} Latest."
+          else
+            echo "::notice::${RELEASE_TAG} is not the newest published release (${newest:-none}); Latest is left alone."
+          fi

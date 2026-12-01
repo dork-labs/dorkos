@@ -56,21 +56,26 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
   // An extension sent one of the person's agents a message (`ctx.agent.send`).
   'services/extensions/agent-send/agent-send.ts': ['extension-message'],
   // A person handed the Agent browser back, so the agent that waited on them carries
-  // on: both hand-back routes are person-only (DOR-3112).
+  // on: both hand-back routes are person-only (DOR-3112). A wake (T7).
   'services/session/local-browser/hand-back-wake/index.ts': ['interactive'],
+  // An approval's verdict, a finished sign-in: DorkOS carries the bound chat on (wakes, T7).
+  'services/core/approvals/approval-verdict-delivery.ts': ['resume'],
+  'services/mesh/mcp-signin-resume.ts': ['resume'],
+  // A widget click, by a person or an agent caller (a wake, T7).
+  'routes/session-ui-action-handler.ts': ['agent-launch', 'interactive'],
   // A limited session's work carried over to a new session on another account.
-  'services/session/fleet/carry-over.ts': ['account-handoff'],
+  'services/session/fleet/carry-over-launch.ts': ['account-handoff'],
   // A person chose another model for their limited session and continued it:
   // their own message, in their own session.
-  'services/session/fleet/continue-service.ts': ['interactive'],
+  'services/session/fleet/continue-on-model.ts': ['interactive'],
   // A limited session's account reset and core resumed the same session.
-  'services/session/fleet/resume-service.ts': ['account-resume'],
+  'services/session/fleet/resume-launch.ts': ['account-resume'],
   // An agent's beat found work and starts a turn in its beat chat (spec
   // `heartbeats` §7.2).
   'services/heartbeats/beat-launch.ts': ['heartbeat'],
   // A to-do assigned to an agent starts its turn in a new chat, held by the ceiling the to-do
   // stored, read at launch exactly as a chat message's sender's level is (DOR-3088).
-  'services/todos/todo-turn-wiring.ts': ['chat-message'],
+  'services/todos/todo-turns.ts': ['chat-message'],
   // The owner sent a message from their own DorkOS on the web, through the
   // session relay this computer dialed out to.
   'services/core/session-relay/relay-request-server.ts': ['session-relay'],
@@ -96,7 +101,12 @@ const DECLARATIONS = new Set([
  * direct `persistSessionRuntime(` call is. The case at the bottom pins that the
  * doorway forwards its caller's origin and never names one of its own.
  */
-const PASS_THROUGH = 'services/session/launch/launch-session.ts';
+const PASS_THROUGH = new Set([
+  'services/session/launch/launch-session.ts',
+  // A room turn's launch on the computer side binds the chat with the run's own
+  // origin, which the room runner declared at its `handOver` (T10a).
+  'services/session/turn-port/room-launch.ts',
+]);
 
 /**
  * Helpers that choose between named origins on one fact, and the origins each
@@ -112,9 +122,22 @@ const ORIGIN_HELPERS: Readonly<Record<string, readonly string[]>> = {
  * turn port names its origin at the space face's `start` (spec
  * `turns-survive-restarts` §3.1), spelled `door.start(` so it is told apart
  * from every other `start`; the computer face is a doorway like the launch
- * service, pinned at the bottom.
+ * service, pinned at the bottom. A caller that hands its run over at once
+ * (T6) names it at `handOverTurn({` or, for a spin-off, `startSpinOffTurn({`; a room's
+ * turn at `handTurnOver({`, the door's or the let-go's hand-over (T10b).
  */
-const BINDING_CALL = /(?:persistSessionRuntime|dispatchSessionMessage|door\.start)\(/g;
+const BINDING_CALL =
+  /(?:persistSessionRuntime|dispatchSessionMessage|door\.start)\(|(?:handOverTurn|startSpinOffTurn|port\.handOver|handTurnOver|wakeChat|\bwake)\(\s*\{/g;
+
+/**
+ * A wake (spec `turns-survive-restarts` §6.3) names its run's origin where its
+ * source saves it, with the request written out at the call: `wakeChat({` or
+ * an injected door's `wake({`. A call that only forwards a request is not a site.
+ */
+const WAKE_CALL = /(?:wakeChat|\bwake)\(\s*\{/;
+
+/** Where a route builds the chat box's message, naming its origin (`routes/session-chat-box.ts`). */
+const CHAT_BOX_MESSAGE = 'const message: ChatBoxMessage = {';
 
 /** The turn port's computer face: it forwards the request's origin to the launch service. */
 const COMPUTER_FACE = 'services/session/turn-port/computer-turn-port.ts';
@@ -138,7 +161,11 @@ function sourceFiles(dir: string): string[] {
 function originsPassedIn(source: string, isDeclaration: boolean): string[] {
   const kinds: string[] = [];
   for (const match of source.matchAll(BINDING_CALL)) {
-    const window = source.slice(match.index, match.index + 400);
+    let window = source.slice(match.index, match.index + 400);
+    // The chat box's direct launch (T6c) takes the message the route built, so
+    // its origin is the one named where that message is built.
+    const built = source.indexOf(CHAT_BOX_MESSAGE);
+    if (window.includes('directLaunchOf(') && built > -1) window = source.slice(built, built + 400);
     const helper = Object.keys(ORIGIN_HELPERS).find((name) => window.includes(name));
     if (helper) {
       kinds.push(...ORIGIN_HELPERS[helper]!);
@@ -160,11 +187,16 @@ describe('every session-binding call site declares what it is', () => {
     if (
       !source.includes('persistSessionRuntime(') &&
       !source.includes('dispatchSessionMessage(') &&
-      !source.includes('door.start(')
+      !source.includes('door.start(') &&
+      !source.includes('handOverTurn(') &&
+      !source.includes('port.handOver(') &&
+      !source.includes('handTurnOver(') &&
+      !source.includes('startSpinOffTurn(') &&
+      !WAKE_CALL.test(source)
     )
       continue;
     const rel = relative(SRC, file);
-    if (rel === PASS_THROUGH) continue;
+    if (PASS_THROUGH.has(rel)) continue;
     const kinds = originsPassedIn(source, DECLARATIONS.has(rel));
     if (kinds.length > 0) found[rel] = [...new Set(kinds)].sort();
   }
@@ -181,11 +213,18 @@ describe('every session-binding call site declares what it is', () => {
   });
 
   it("the launch service forwards its caller's origin and names none of its own", () => {
-    const source = readFileSync(join(SRC, PASS_THROUGH), 'utf8');
+    const source = readFileSync(join(SRC, 'services/session/launch/launch-session.ts'), 'utf8');
     const call = source.indexOf('persistSessionRuntime(');
     expect(call).toBeGreaterThan(-1);
     const window = source.slice(call, call + 200);
     expect(window).toMatch(/runtimeType,\s*origin,/);
+    expect(source).not.toMatch(/\bkind: '[a-z-]+'/);
+  });
+
+  it("a room turn's launch forwards the run's origin and names none of its own (T10a)", () => {
+    const source = readFileSync(join(SRC, 'services/session/turn-port/room-launch.ts'), 'utf8');
+    expect(source).toMatch(/persistSessionRuntime\(\s*id,\s*runtimeType,\s*request\.origin,/);
+    expect(source).toMatch(/origin: request\.origin,/);
     expect(source).not.toMatch(/\bkind: '[a-z-]+'/);
   });
 

@@ -17,7 +17,10 @@ import { resolveCapabilityApproval } from '../../notifications/emitters/capabili
  * @param approvalId - ULID of the approval that ended.
  * @param outcome - How it ended.
  */
-export function settleApproval(approvalId: string, outcome: ApprovalOutcome): void {
+export function settleApproval(
+  approvalId: string,
+  outcome: ApprovalOutcome | 'action_renamed'
+): void {
   resolveCapabilityApproval(approvalId);
   broadcastApprovalResolved(approvalId, outcome);
 }

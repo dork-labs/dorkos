@@ -379,7 +379,14 @@ export type RequiredChecks = z.infer<typeof RequiredChecksSchema>;
 const GATE_ID_RE =
   /^(?:wf\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|lefthook\.[a-z-]+\.[A-Za-z0-9_-]+|claude\.[A-Za-z]+\.[A-Za-z0-9_.-]+|ruleset\.[a-z_]+)$/;
 
-/** `ci/gates.yaml`: one `{id, source, purpose}` per gate, nothing generated. */
+/**
+ * `ci/gates.yaml`: one `{id, source, purpose}` per gate, nothing generated.
+ *
+ * A gate whose verdict leans on an account outside the repo also names it in
+ * `outside_account`, and then must name `second_path`, the step or credential
+ * that takes over when that account is out (decision 261124-174220). One
+ * without the other fails the census, so the rule is a check, not a memory.
+ */
 export const GatesSchema = z
   .object({
     gates: z.array(
@@ -388,8 +395,15 @@ export const GatesSchema = z
           id: z.string().regex(GATE_ID_RE, 'not a gate id (wf.*, lefthook.*, claude.*, ruleset.*)'),
           source: RepoPath,
           purpose: z.string().min(10),
+          outside_account: z.string().min(10).optional(),
+          second_path: z.string().min(10).optional(),
         })
         .strict()
+        .refine((g) => g.outside_account === undefined || g.second_path !== undefined, {
+          message:
+            'a gate with an outside_account must name its second_path (decision 261124-174220)',
+          path: ['second_path'],
+        })
     ),
   })
   .strict();

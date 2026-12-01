@@ -9,8 +9,7 @@
  * - {@link HUB_OWNED_ACTIONS}: capability ids and hand-registered MCP tool
  *   names. Every gate that runs an action asks
  *   {@link agentComputerActionRefusal} first: `registry.invoke` (every
- *   registry capability, trusted callers included) and `runGate` in
- *   `mcp-tool-gate.ts` (every hand-registered tool, on both MCP servers).
+ *   capability, every DorkOS tool among them since C9b, trusted callers included).
  *   Every `destructive` action is refused there too: it waits for a person's
  *   approval, and nobody on an agent computer can give one, so it answers at
  *   once instead of hanging.
@@ -51,7 +50,6 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['mesh_deny', 'agents'],
   // A person's registry doors on `/api/mesh/*` (DOR-4978): the invoke route is open on an
   // agent computer, so the same changes the hand routes refused there are named here.
-  ['mesh.discover', 'agents'],
   ['mesh.register_agent', 'agents'],
   ['mesh.remove_agent', 'agents'],
   ['mesh.delete_agent_data', 'agents'],
@@ -63,6 +61,10 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['tasks_delete', 'schedules'],
   ['create_extension', 'extensions'],
   ['reload_extensions', 'extensions'],
+  // The mini app rescan and folder follow (DOR-4978): the invoke door is open on an agent
+  // computer, so an agent there may not reload the hub's mini apps through it.
+  ['extensions.rescan', 'extensions'],
+  ['extensions.follow_folder', 'extensions'],
   ['test_extension', 'extensions'],
   ['marketplace.install', 'packages'],
   ['marketplace.update', 'packages'],
@@ -87,7 +89,31 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['relay_reload_adapters', 'connections'],
   ['binding_create', 'connections'],
   ['binding_delete', 'connections'],
+  // The waiting-chats feed's answers (DOR-4978): Ignore, Block and Leave change what the
+  // hub's connections do with a chat, so an agent may not send them through invoke.
+  ['relay.ignore_unclaimed_chat', 'connections'],
+  ['relay.block_unclaimed_chat', 'connections'],
+  ['relay.leave_unclaimed_chat', 'connections'],
 ]);
+
+/**
+ * The DorkOS account's reads (DOR-4978), refused on an agent computer whatever
+ * door they come through. The account is the hub's: the agent gate refuses
+ * `/api/cloud/*` (`./agent-gate.ts`), and these are the same reads reached
+ * through `POST /api/capabilities/{id}/invoke` or `dorkos call`.
+ */
+export const HUB_ACCOUNT_READS: ReadonlySet<string> = new Set([
+  'cloud.link_summary',
+  'cloud.plan',
+  'cloud.usage',
+  'cloud.nudge',
+  'cloud.offers',
+  'cloud.check_community_name',
+]);
+
+/** The sentence a refused account read carries. */
+const HUB_ACCOUNT_READ_MESSAGE =
+  'This is an agent computer. Its DorkOS account belongs to its hub.';
 
 /** The sentence a refused hub-owned action carries. */
 function hubOwnedMessage(what: string): string {
@@ -105,6 +131,16 @@ export interface SealableAction {
 }
 
 /**
+ * Whether the member gate runs on this server (spec `member-checks` §5.3): on
+ * `computer` and `hub`, never on an agent computer, where the hub-owned refusal
+ * above already answers for the space and no space data lives. Read per call,
+ * beside {@link agentComputerActionRefusal}, by every caller of the gate.
+ */
+export function memberGateRuns(): boolean {
+  return !isAgentComputer();
+}
+
+/**
  * The refusal for an action on an agent computer, or `null` when it may go
  * on. Refused: every hub-owned action, and every `destructive` one, since
  * nobody there can approve it. Never approvable, so an agent does not ask
@@ -118,7 +154,8 @@ export interface SealableAction {
 export function agentComputerActionRefusal(action: SealableAction): TierDeniedPayload | null {
   if (!isAgentComputer()) return null;
   const what = HUB_OWNED_ACTIONS.get(action.id);
-  if (what === undefined && action.tier !== 'destructive') return null;
+  const accountRead = HUB_ACCOUNT_READS.has(action.id);
+  if (what === undefined && !accountRead && action.tier !== 'destructive') return null;
   return {
     status: 'denied',
     capabilityId: action.id,
@@ -126,8 +163,9 @@ export function agentComputerActionRefusal(action: SealableAction): TierDeniedPa
     tier: action.tier,
     reason: 'permission_blocked',
     approvable: false,
-    message:
-      what === undefined
+    message: accountRead
+      ? HUB_ACCOUNT_READ_MESSAGE
+      : what === undefined
         ? 'This is an agent computer. Nobody here can approve this, so it does not run.'
         : hubOwnedMessage(what),
   };

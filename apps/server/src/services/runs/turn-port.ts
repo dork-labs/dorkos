@@ -14,10 +14,10 @@
  * **Where the words are.** The run record holds no words (§4.1). Until the
  * turn starts they are where the caller keeps them: in its own store, named
  * by `sourceRef` and read back through the {@link WordSource} its kind's owner
- * registered, so a restart in between loses nothing; or, for a caller with no
- * store, in this process only, so a restart in between cancels the run as
- * `start_lost` (§4.7) and its asker hears it. Either way the words are
- * forgotten here the moment the run starts or ends without starting.
+ * registered; or a composer's words with no row yet in the run's own start
+ * (`composer-words.ts`, §3.7); a restart in between loses neither. Any other
+ * caller's are in this process only: a restart cancels the run `start_lost`
+ * (§4.7) and its asker hears it. This process's copy goes once the run ends.
  *
  * **Refusals at the door.** A start the space face can judge itself is
  * refused before anything is saved, with the plain sentence the caller shows:
@@ -30,7 +30,11 @@
  * chat's stream (`run-view.ts`); this is the in-process half a space-side
  * caller needs today.
  *
- * `stop` and `answer` arrive with their first callers (T6 onward).
+ * {@link SpaceTurnPort.watchEvents} hears what the run's turn says, event by
+ * event, for a caller that reads it (a scheduled task's summary, T12).
+ *
+ * `stop` came with its first caller, the scheduler (T12); `answer` arrives
+ * with its own.
  *
  * @module services/runs/turn-port
  */
@@ -38,25 +42,31 @@ import {
   RunIdSchema,
   StartTurnInputSchema,
   wordsWaitInComposer,
+  type RoomTurn,
   type StartTurnInput,
   type StartTurnResult,
   type WaitReason,
 } from '@dorkos/shared/turn-port';
 import { SESSION_RELAY_MAX_MESSAGE_LENGTH } from '@dorkos/shared/session-relay';
+import type { InterruptReceipt, StreamEvent } from '@dorkos/shared/schemas';
+import type { SessionEvent } from '@dorkos/shared/session-stream';
 import { logger } from '../../lib/logger.js';
-import { chatKeyOf, type ComputerTurnPort } from '../session/turn-port/index.js';
+import {
+  chatKeyOf,
+  type ComputerTurnPort,
+  type HandOverResult,
+} from '../session/turn-port/index.js';
 import type { StartTurns } from './effects/start-turns.js';
 import type { EffectStore } from './effects/effect-store.js';
+import { letGoOfWakeWords, WAKE_SOURCE } from './effects/wakes.js';
 import { StartPayloadSchema, startPayloadOf, type StartPayload } from './effects/start-payload.js';
-import type { RunStore, TurnRun } from './run-store.js';
+import { composerWordsOf, savedStartOf } from './effects/composer-words.js';
+import { isUndecided, type RunStore, type TurnRun } from './run-store.js';
+import type { RequeueCause } from './run-types.js';
+import { writeStopReceipt, writeStopRequest } from './run-stops.js';
+import { RUN_ENDS, runTurnEvents, stopRun, type RunTurnReading } from './run-turn-stream.js';
 
-/** The statuses after which a run never goes back in line, so its words are no longer needed. */
-export const RUN_ENDS: ReadonlySet<TurnRun['status']> = new Set([
-  'ended',
-  'settled',
-  'cancelled',
-  'superseded',
-]);
+export { RUN_ENDS };
 
 /** Why the space face refused a start before saving anything. */
 export type SpaceRefusalReason =
@@ -100,7 +110,128 @@ export interface WordSource {
     id: string,
     run: Pick<TurnRun, 'sessionId'>
   ): { extensionId: string; name: string } | undefined;
+  /**
+   * Let the words go for good: the run will never read them, though no move
+   * of its says so (recovery decided a turn a restart ended, §7.3, step 4).
+   *
+   * @param id - The source's own id.
+   * @param run - The run, by the chat it is kept under now.
+   */
+  forget?(id: string, run: Pick<TurnRun, 'sessionId'>): void;
+  /**
+   * The run ended with nobody in this process reading it for its caller: a
+   * restart cut its turn, or lost its start (§7.3, steps 4 and 5). The
+   * source ends its caller's own record with the run's ending, which is how
+   * whoever asked is told, once. Called inside the transaction that retires,
+   * decides or cancels the run; once per run.
+   *
+   * @param id - The source's own id.
+   * @param run - The run, `ended` or `cancelled`.
+   * @param told - False past the age bound (§7.3): the ending is recorded and nothing wakes.
+   */
+  ended?(id: string, run: TurnRun, told: boolean): void;
+  /**
+   * Build the turn now, for a source whose run holds no words (a room trigger,
+   * T10b, §3.10): called by `start_turn` after admission's `go`, with the run's
+   * slot held. It answers the whole start, words and room block, or `nothing`
+   * when nothing is left to answer (it has written its own line, and the run is
+   * cancelled with `why`). A throw frees the slot and is retried.
+   *
+   * @param id - The source's own id, from `source_ref`.
+   * @param run - The run.
+   * @param start - Its saved start.
+   */
+  build?(id: string, run: TurnRun, start: StartPayload): Promise<BuiltTurn>;
+  /**
+   * What became of a built turn: the computer face's answer, or `undefined`
+   * when it was not handed over after all (it is back in line, or a halt took
+   * it back). Always called once for each `build` that answered a turn.
+   *
+   * @param id - The source's own id.
+   * @param run - The run.
+   * @param result - The computer face's answer.
+   */
+  handed?(id: string, run: TurnRun, result: HandOverResult | undefined): void;
+  /**
+   * The run recorded `started`, or ended after it: the source may mark what
+   * the turn has read (a room's read cursor). Called after the run's own write,
+   * and again when it ends, so it must be safe to repeat.
+   *
+   * @param id - The source's own id.
+   * @param run - The run, as moved.
+   */
+  started?(id: string, run: TurnRun): void;
+  /**
+   * The run was cancelled before any turn of its own (a refusal at the door,
+   * a throw, a `withdraw`, a lost start): a source that marked the run as sent
+   * when it was saved rolls that mark back here (§3.9, an account's resume).
+   * Called inside the transaction that cancels the run, for every `cancelled`
+   * run that names the source; {@link ended} is unchanged.
+   *
+   * @param id - The source's own id.
+   * @param run - The run, `cancelled`.
+   */
+  endedWithoutTurn?(id: string, run: TurnRun): void;
+  /**
+   * The source is a protected source's (T11b, §4.7): its runs' words are
+   * claimed when the run is let go, and a claim is given back only on the
+   * computer's own word that the runtime was not given them. A flag the source
+   * declares; the record never reads it from `source_ref`.
+   */
+  readonly protected?: true;
+  /**
+   * Whether a `queued` protected run's claim is made (its receipt left
+   * `accepted`): such a run is never built again (§4.7).
+   *
+   * @param id - The source's own id.
+   * @param run - The run, `queued`.
+   */
+  claimed?(id: string, run: TurnRun): boolean;
+  /**
+   * Give a protected run's claim back: the computer answered that the runtime
+   * was not given the words, and the reason is a wait. Called inside the
+   * transaction that records the wait or the move back in line.
+   *
+   * @param id - The source's own id.
+   * @param run - The run.
+   */
+  giveBack?(id: string, run: TurnRun): void;
+  /**
+   * A protected run went back in line from `starting` (8), or was handed back
+   * while still `queued`, with its cause (T11b). Called inside the move's
+   * transaction. Only a cause on {@link REQUEUE_CAUSES} gives the claim back.
+   *
+   * @param id - The source's own id.
+   * @param run - The run, `queued`.
+   * @param cause - Why, when the writer said.
+   */
+  backInLine?(id: string, run: TurnRun, cause: RequeueCause | undefined): void;
+  /**
+   * A protected run ended after `started`: the source settles its record with
+   * the run's ending, inside the transaction that writes the ending (T11b).
+   *
+   * @param id - The source's own id.
+   * @param run - The run, `ended`.
+   */
+  endedAfterStart?(id: string, run: TurnRun): void;
 }
+
+/**
+ * What a source that builds its turn at hand-over answers (T10b). `within` runs
+ * the hand-over in the async context the source built the turn in (a room's
+ * dispatch scope), so the turn it launches carries that context as it did when
+ * the room handed it over itself. `busy` puts the run back in line: what it
+ * waits on is still the source's (a room's last turn is still being wound up).
+ */
+export type BuiltTurn =
+  | { kind: 'turn'; input: StartTurnInput; within?: <T>(fn: () => T) => T }
+  | { kind: 'nothing'; why: string }
+  /**
+   * Not now. A protected source names when to try again and why (`retryAt`,
+   * `wait`, T11b): the run waits that long, and the wait does not count
+   * toward the worker's attempts. A room's `busy` names neither.
+   */
+  | { kind: 'busy'; retryAt?: number; wait?: WaitReason };
 
 /** Which runs a watcher hears. */
 export type RunWatchFilter = { runId: string } | { sessionId: string } | undefined;
@@ -136,12 +267,30 @@ export interface SpaceTurnPortDeps {
   computer?: () => ComputerTurnPort | undefined;
   /** The record side of the hand-overs, for cancelling a run that never left here. */
   starts?: () => StartTurns | undefined;
+  /** Every event of a run's turn from now on (`watchRunEvents` on this computer). */
+  events?: (runId: string, hear: (event: StreamEvent) => void) => () => void;
+  /**
+   * A room turn's chat events from its own `turn_start` on (`watchRunSessionEvents`
+   * on this computer): what a room reads its turn by (T10).
+   */
+  sessionEvents?: RunSessionEventsWatch;
+  /** Whether a room turn's run is parked on a person (`runTurnWaitsOnPerson` on this computer). */
+  waitsOnPerson?: (runId: string) => boolean;
 }
+
+/** How a room reads its turn: the chat's events of that run's turn, then its end. */
+export type RunSessionEventsWatch = (
+  runId: string,
+  hear: (event: SessionEvent) => void,
+  ended: (err?: Error) => void
+) => () => void;
 
 /** The space face. See the module documentation. */
 export class SpaceTurnPort {
   /** Words held for runs with no source, by run id, until they start or end. */
   private readonly words = new Map<string, string>();
+  /** A room turn's context, by run id, kept like its words (`RoomTurnSchema`). */
+  private readonly roomContexts = new Map<string, RoomTurn['context']>();
   private readonly sources = new Map<string, WordSource>();
   private readonly watchers = new Set<{ filter: RunWatchFilter; hear: (run: TurnRun) => void }>();
 
@@ -160,10 +309,50 @@ export class SpaceTurnPort {
    *   that keeps the words in its own row names the run by that row's id, so the
    *   row, the run, the queue row its words become and the caller's receipt share
    *   one id. Not part of the port's payload; the space side mints every run id.
+   * @param opts.handOverAt - Epoch ms before which the worker leaves its hand-over
+   *   alone: a caller handing the run over now (`hand-over-now.ts`) goes first.
    * @returns The run's id, its status (`queued`) and its place among the chat's waiting runs.
+   *   A start under a `startKey` that already made a run saves nothing and answers that run.
    * @throws {TurnStartRefusedError} When the start is refused before anything is saved.
    */
-  start(input: StartTurnInput, opts: { runId?: string } = {}): StartTurnResult {
+  start(
+    input: StartTurnInput,
+    opts: { runId?: string; handOverAt?: number } = {}
+  ): StartTurnResult {
+    // Only the server's own save marks a start protected, and only its claim carries a
+    // page's events (T11b): never a caller.
+    const serverOnly = (['protectedWords', 'docEvents'] as const).find(
+      (field) => input?.[field] !== undefined
+    );
+    if (serverOnly) {
+      throw new TurnStartRefusedError(
+        'invalid_input',
+        `The turn could not be started: ${serverOnly} is set only by DorkOS.`
+      );
+    }
+    return this.save(input, opts);
+  }
+
+  /**
+   * Save a protected source's run and its `start_turn` (T11b, §4.7), inside
+   * the caller's transaction (the acceptance service's, so the source, its
+   * receipt, its run and its start are one write). The run holds no words: its
+   * source builds them at hand-over and claims them there.
+   *
+   * @param input - The start, `protectedWords: true`, with a `sourceRef`.
+   * @returns The run's id and status.
+   */
+  startProtected(input: StartTurnInput): StartTurnResult {
+    if (input.protectedWords !== true || input.sourceRef === undefined) {
+      throw new Error('A protected start names its source and is marked protected');
+    }
+    return this.save(input, {});
+  }
+
+  private save(
+    input: StartTurnInput,
+    opts: { runId?: string; handOverAt?: number }
+  ): StartTurnResult {
     const parsed = StartTurnInputSchema.safeParse(input);
     if (!parsed.success) {
       const tooLong =
@@ -186,6 +375,12 @@ export class SpaceTurnPort {
         'The turn could not be started: bad run id.'
       );
     }
+    if ((start.endIfBusy || start.room) && start.origin.kind !== 'room') {
+      throw new TurnStartRefusedError(
+        'invalid_input',
+        'The turn could not be started: only a room’s turn ends when its chat is busy.'
+      );
+    }
     const home = this.deps.agentHome?.();
     if (start.agentId !== undefined && home && home(start.agentId) === undefined) {
       throw new TurnStartRefusedError(
@@ -196,15 +391,20 @@ export class SpaceTurnPort {
     const app =
       start.origin.kind === 'extension-message' || start.origin.kind === 'extension-start';
     // A send to a chat by id names no agent or folder: its chat's agent answers.
-    const paused = app
-      ? this.deps.pausedAgent?.(start.agentId ?? null, start.cwd, start.sessionId)
-      : undefined;
+    // A protected source's start is saved and waits `paused` (§4.7).
+    const paused =
+      app && !start.protectedWords
+        ? this.deps.pausedAgent?.(start.agentId ?? null, start.cwd, start.sessionId)
+        : undefined;
     if (paused) {
       // Today's words and today's rule: nothing is queued, nothing kept for later.
       throw new TurnStartRefusedError('agent_paused', `${paused.name} is paused.`);
     }
     const { runs, effects } = this.deps;
-    const run = runs.transaction(() => {
+    const [run, again] = runs.transaction((): [TurnRun, boolean] => {
+      // One key, one run (§6.4): a source asking again is answered, never doubled.
+      const made = start.startKey !== undefined ? runs.findByStartKey(start.startKey) : undefined;
+      if (made) return [made, true];
       let created = runs.create({
         ...(opts.runId !== undefined ? { id: opts.runId } : {}),
         chatKey: start.sessionId,
@@ -214,6 +414,8 @@ export class SpaceTurnPort {
         ...(start.agentId !== undefined ? { agentId: start.agentId } : {}),
         ...(start.sourceRef !== undefined ? { sourceRef: start.sourceRef } : {}),
         ...(start.notAfter !== undefined ? { notAfter: start.notAfter } : {}),
+        ...(start.startKey !== undefined ? { startKey: start.startKey } : {}),
+        ...(start.askedByRef !== undefined ? { askedByRef: start.askedByRef } : {}),
       });
       const waits = this.deps.preview?.(created, startPayloadOf(start));
       if (waits !== undefined) created = runs.move(created, 'queued', { waitReason: waits });
@@ -223,15 +425,28 @@ export class SpaceTurnPort {
         runId: created.id,
         // The chat it orders behind: only a run whose words stay at their
         // source waits in line here; a composer's words wait as a queue row.
-        ...(wordsWaitInComposer(start.origin) ? {} : { sessionId: created.sessionId }),
-        payload: startPayloadOf(start),
+        ...(wordsWaitInComposer(start) ? {} : { sessionId: created.sessionId }),
+        payload: savedStartOf(start),
         delivery: 'repeatable',
         notAfter: start.notAfter ?? null,
+        ...(opts.handOverAt !== undefined ? { availableAt: opts.handOverAt } : {}),
       });
-      return created;
+      return [created, false];
     });
-    this.words.set(run.id, start.content);
+    if (!again && !start.protectedWords) this.words.set(run.id, start.content);
+    if (start.room) this.roomContexts.set(run.id, start.room.context);
     return { runId: run.id, status: run.status, queuePosition: this.queuePositionOf(run) };
+  }
+
+  /**
+   * A registered agent's home, by its Mesh id: how a caller that knows an
+   * agent by its folder checks that an id it read there names that folder.
+   *
+   * @param agentId - The agent's Mesh id.
+   * @returns The home, or `undefined` when Mesh is not running or knows no such agent.
+   */
+  agentHomeOf(agentId: string): string | undefined {
+    return this.deps.agentHome?.()?.(agentId);
   }
 
   /**
@@ -280,6 +495,109 @@ export class SpaceTurnPort {
   }
 
   /**
+   * Stop one run (§3.1 `stop`), leaving its chat's queue and other runs alone.
+   * A run that has not begun is taken back and cancelled (`stopped`). A run
+   * whose turn is running has the request written on it before its computer
+   * is asked, and the receipt after, so a crash in between still shows it was
+   * asked (§4.4). A launch under way has no turn to stop yet: the request is
+   * written on it (DOR-5566), so a run put back in line from `starting` is never
+   * built again, but the computer is not asked, and the caller asks again once
+   * the run has `started`.
+   *
+   * @param runId - The run.
+   * @param by - Who asked, as a `dork:` reference, when known.
+   * @returns The receipt, or `undefined` when no turn was asked to stop.
+   */
+  async stop(runId: string, by?: string): Promise<InterruptReceipt | undefined> {
+    const run = this.deps.runs.get(runId);
+    if (!run || RUN_ENDS.has(run.status)) return undefined;
+    if (run.status === 'queued' && this.withdraw(runId, 'stopped')) return undefined;
+    const request = writeStopRequest(this.deps.runs, run.sessionId, {
+      via: 'stop',
+      ...(by !== undefined ? { by } : {}),
+    });
+    const computer = this.deps.computer?.();
+    if (request?.runId !== runId || !computer || run.status === 'starting') return undefined;
+    const receipt = await computer.stop(runId);
+    if (receipt) writeStopReceipt(this.deps.runs, request, receipt);
+    return receipt;
+  }
+
+  /**
+   * A run's turn, read back as the events its runtime sends, until it is over
+   * (`run-turn-stream.ts`): for a caller that used to drive a runtime itself.
+   *
+   * @param runId - A run this caller started.
+   * @param reading - How a run that never started is worded.
+   */
+  turnEvents(runId: string, reading: RunTurnReading): AsyncGenerator<StreamEvent> {
+    return runTurnEvents(this, runId, reading);
+  }
+
+  /**
+   * Stop a run's turn, asking again once a launch under way has started
+   * (`run-turn-stream.ts`). Never rejects.
+   *
+   * @param runId - The run.
+   * @param by - Who asked, as a `dork:` reference, when known.
+   * @returns The receipt of the first ask, or `undefined` when no turn was running yet.
+   */
+  stopTurn(runId: string, by?: string): Promise<InterruptReceipt | undefined> {
+    return stopRun(this, runId, by);
+  }
+
+  /**
+   * Hear every event of a run's turn from now on: what its runtime says, as
+   * the chat's stream shows it. Nothing before the call is replayed.
+   *
+   * @param runId - The run.
+   * @param hear - Called with each event.
+   * @returns A function that stops listening.
+   */
+  watchEvents(runId: string, hear: (event: StreamEvent) => void): () => void {
+    return this.deps.events?.(runId, hear) ?? (() => {});
+  }
+
+  /**
+   * Hear a room turn's chat events, from its own `turn_start` to its
+   * `turn_end`, then its end: what a room reads its turn's answer, waits and
+   * canvas changes from (T10). Nothing before the turn is replayed; a watcher
+   * set before the run is handed over misses nothing.
+   *
+   * @param runId - The run.
+   * @param hear - Called with each event.
+   * @param ended - Called once the events are over, with the error that cut them short.
+   * @returns A function that stops listening.
+   */
+  watchSessionEvents(
+    runId: string,
+    hear: (event: SessionEvent) => void,
+    ended: (err?: Error) => void
+  ): () => void {
+    return this.deps.sessionEvents?.(runId, hear, ended) ?? (() => {});
+  }
+
+  /**
+   * Whether a room turn's run is parked on a person right now (an open ask, an
+   * approval, a capability hold), as its computer answers it: what a room's
+   * late ceiling waits on (DOR-3113).
+   *
+   * @param runId - The run.
+   */
+  waitsOnPerson(runId: string): boolean {
+    return this.deps.waitsOnPerson?.(runId) ?? false;
+  }
+
+  /**
+   * A room turn's context, kept in this process until it starts or ends.
+   *
+   * @param runId - The run.
+   */
+  roomContextOf(runId: string): RoomTurn['context'] | undefined {
+    return this.roomContexts.get(runId);
+  }
+
+  /**
    * Hear every committed status change of the runs `filter` names (all, when
    * absent), as the run reads after the transaction that changed it. A
    * listener that throws is logged and never stops the others.
@@ -325,15 +643,16 @@ export class SpaceTurnPort {
   }
 
   /**
-   * A run's words, where its caller keeps them: this process's copy, else
-   * its source. `undefined` once neither has them (a restart took this
-   * process's copy, or the source let them go).
+   * A run's words: this process's copy, else its source, else what its open
+   * start keeps (§3.7). `undefined` once none has them (a restart took this
+   * process's copy, the source let them go, or there never was another).
    *
    * @param run - The run.
    */
   wordsOf(run: Pick<TurnRun, 'id' | 'sourceRef' | 'sessionId'>): string | undefined {
     const held = this.words.get(run.id);
-    if (held !== undefined || run.sourceRef === null) return held;
+    if (held !== undefined) return held;
+    if (run.sourceRef === null) return composerWordsOf(this.deps.effects, run.id);
     const colon = run.sourceRef.indexOf(':');
     return this.sources
       .get(run.sourceRef.slice(0, colon))
@@ -389,15 +708,197 @@ export class SpaceTurnPort {
   }
 
   /**
+   * Let a run's words go wherever its caller keeps them: this process's copy
+   * and its source's (`WordSource.forget`).
+   *
+   * @param run - The run.
+   */
+  forgetWords(run: Pick<TurnRun, 'id' | 'sourceRef' | 'sessionId'>): void {
+    this.words.delete(run.id);
+    this.roomContexts.delete(run.id);
+    if (run.sourceRef === null) return;
+    const colon = run.sourceRef.indexOf(':');
+    this.sources.get(run.sourceRef.slice(0, colon))?.forget?.(run.sourceRef.slice(colon + 1), run);
+  }
+
+  /**
+   * Whether a run's source builds its turn at hand-over (T10b).
+   *
+   * @param run - The run.
+   */
+  builds(run: Pick<TurnRun, 'sourceRef'>): boolean {
+    return this.sourceOf(run)?.source.build !== undefined;
+  }
+
+  /**
+   * Build a run's turn through its source. See {@link WordSource.build}.
+   *
+   * @param run - The run.
+   * @param start - Its saved start.
+   */
+  async build(run: TurnRun, start: StartPayload): Promise<BuiltTurn> {
+    const found = this.sourceOf(run);
+    if (!found?.source.build) return { kind: 'nothing', why: 'start_lost' };
+    return found.source.build(found.id, run, start);
+  }
+
+  /**
+   * Tell a run's source what became of its built turn. Never throws.
+   *
+   * @param run - The run.
+   * @param result - The computer face's answer, or `undefined`.
+   */
+  handed(run: TurnRun, result: HandOverResult | undefined): void {
+    const found = this.sourceOf(run);
+    try {
+      found?.source.handed?.(found.id, run, result);
+    } catch (err) {
+      logger.warn('[runs] a word source could not hear its hand-over', {
+        runId: run.id,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  /**
+   * Whether a run's source declares itself protected (T11b).
+   *
+   * @param run - The run.
+   */
+  isProtected(run: Pick<TurnRun, 'sourceRef'>): boolean {
+    return this.sourceOf(run)?.source.protected === true;
+  }
+
+  /**
+   * Whether a `queued` protected run's claim is made, asked of its source. A
+   * run that is not protected is never claimed.
+   *
+   * @param run - The run.
+   */
+  claimed(run: TurnRun): boolean {
+    const found = this.sourceOf(run);
+    return found?.source.protected === true && found.source.claimed?.(found.id, run) === true;
+  }
+
+  /**
+   * Give a protected run's claim back, inside the caller's transaction. See
+   * {@link WordSource.giveBack}.
+   *
+   * @param run - The run.
+   */
+  giveBack(run: TurnRun): void {
+    const found = this.sourceOf(run);
+    if (found?.source.protected) found.source.giveBack?.(found.id, run);
+  }
+
+  /**
+   * A run went back in line, or was handed back while `queued`, with its
+   * cause: its protected source hears it, inside the move's transaction.
+   *
+   * @param run - The run, `queued`.
+   * @param cause - Why, when the writer said.
+   */
+  backInLine(run: TurnRun, cause: RequeueCause | undefined): void {
+    const found = this.sourceOf(run);
+    if (found?.source.protected) found.source.backInLine?.(found.id, run, cause);
+  }
+
+  /**
+   * A run ended after `started`: its protected source settles its record,
+   * inside the transaction that writes the ending.
+   *
+   * @param run - The run, `ended`.
+   */
+  endedAfterStart(run: TurnRun): void {
+    const found = this.sourceOf(run);
+    if (found?.source.protected) found.source.endedAfterStart?.(found.id, run);
+  }
+
+  /**
+   * Tell a run's source it started (or ended after starting), after the
+   * record's own write. Never throws.
+   *
+   * @param run - The run, as moved.
+   */
+  started(run: TurnRun): void {
+    const found = this.sourceOf(run);
+    if (!found?.source.started) return;
+    queueMicrotask(() => {
+      try {
+        found.source.started?.(found.id, run);
+      } catch (err) {
+        logger.warn('[runs] a word source could not mark a started turn', {
+          runId: run.id,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    });
+  }
+
+  private sourceOf(
+    run: Pick<TurnRun, 'sourceRef'>
+  ): { source: WordSource; id: string } | undefined {
+    if (run.sourceRef === null) return undefined;
+    const colon = run.sourceRef.indexOf(':');
+    const source = this.sources.get(run.sourceRef.slice(0, colon));
+    return source ? { source, id: run.sourceRef.slice(colon + 1) } : undefined;
+  }
+
+  /**
+   * Hand a run a restart ended to its source, when the source keeps its
+   * caller's record of it (`WordSource.ended`): the caller's own path is then
+   * the one that tells whoever asked, so no person's notice is written for it.
+   *
+   * @param run - The run, `ended` or `cancelled`, of a boot that is gone.
+   * @param told - False past the age bound.
+   * @returns Whether the source took it.
+   */
+  endedUnwatched(run: TurnRun, told: boolean): boolean {
+    if (run.sourceRef === null) return false;
+    const colon = run.sourceRef.indexOf(':');
+    const source = this.sources.get(run.sourceRef.slice(0, colon));
+    if (!source?.ended) return false;
+    source.ended(run.sourceRef.slice(colon + 1), run, told);
+    return true;
+  }
+
+  /**
+   * Whether the run record still owes the caller whose words wait at this
+   * source the run's ending: its run is live or waiting, or ended by a
+   * restart and not decided yet (§7.3). Such a run's ending reaches its
+   * caller through {@link endedUnwatched}, so nothing else ends it.
+   *
+   * @param sourceRef - Where the caller keeps the words (`<kind>:<id>`).
+   */
+  owesEnding(sourceRef: string): boolean {
+    const run = this.deps.runs.findBySource(sourceRef);
+    if (!run) return false;
+    return !RUN_ENDS.has(run.status) || (run.status === 'ended' && isUndecided(run));
+  }
+
+  /**
    * A run moved (inside its transaction): forget its words once it no longer
    * waits to start, and tell the watchers after the transaction commits.
    *
    * @param run - The run, as stored after the move.
    */
   moved(run: TurnRun): void {
+    if (run.status === 'cancelled' && run.sourceRef !== null) {
+      const colon = run.sourceRef.indexOf(':');
+      this.sources
+        .get(run.sourceRef.slice(0, colon))
+        ?.endedWithoutTurn?.(run.sourceRef.slice(colon + 1), run);
+    }
     // Kept until the run can no longer come back to `queued`: a pause can cut
     // its turn even after the runtime's first event (transition 15).
-    if (RUN_ENDS.has(run.status)) this.words.delete(run.id);
+    if (RUN_ENDS.has(run.status)) {
+      this.words.delete(run.id);
+      // A wake's words leave its payload with the run (§6.2).
+      if (run.sourceRef?.startsWith(`${WAKE_SOURCE}:`)) {
+        letGoOfWakeWords(this.deps.effects, run.sourceRef.slice(WAKE_SOURCE.length + 1));
+      }
+      this.roomContexts.delete(run.id);
+    }
     if (this.watchers.size === 0) return;
     // After the synchronous transaction it was called inside: a rolled-back
     // move is then read as it really stands, never as it was asked for.

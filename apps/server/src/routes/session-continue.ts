@@ -1,17 +1,19 @@
 /**
  * The HTTP half of "your account ran out: continue elsewhere, or wait" (spec
- * `claude-account-fleet` D9 "Endpoints"). Four thin handlers over
- * `services/session/fleet/continue-service.ts`, mounted on the sessions router:
+ * `claude-account-fleet` D9 "Endpoints"). Thin handlers over
+ * `services/session/fleet/continue-service.ts`, mounted on the sessions router.
+ * Reading the accounts it could continue on is `sessions.get_continue_options`
+ * on the capability mount (`services/core/runtime-doors/continue-options-capability.ts`,
+ * DOR-4978).
  *
- * - `GET  /api/sessions/:id/continue-options` → `{ plan, ranking, advised }`
  * - `POST /api/sessions/:id/continue` `{ account?, runtime?, model? }` → `202 { sessionId? }`
  * - `POST /api/sessions/:id/wait` `{ autoResume? }` → `{ plan }`
- * - `POST /api/sessions/:id/continue/cancel` → `{ plan }`
+ * - `DELETE /api/sessions/:id/continue` → `{ plan }`
  * - `GET  /api/sessions/:id/limit-history` → `{ entries }` (spec
  *   `claude-account-ui` §7.1): how past limits ended, for the transcript
  *
  * The history is a read of what already happened on screen, so it is not
- * people-only like the four decisions; like every session read, it is judged
+ * people-only like the three decisions; like every session read, it is judged
  * against the directory boundary.
  *
  * **A person is the gate.** Each route refuses a caller presenting an agent
@@ -41,11 +43,11 @@ import {
 import {
   ContinueError,
   cancelAutoContinue,
-  continueOptions,
   continueSession,
   waitForReset,
 } from '../services/session/fleet/continue-service.js';
 import { CarryOverError } from '../services/session/fleet/carry-over.js';
+import { CarriedAccountRefusal } from '../services/session/fleet/carry-over-launch.js';
 import { AccountNotAllowedError } from '../services/core/usage/account-eligibility.js';
 import { getSessionLimitStore } from '../services/session/fleet/session-limit-store.js';
 import { resolveSessionCwdOrDefault } from '../services/session/index.js';
@@ -54,6 +56,7 @@ import type { RoomSessionPlacePort } from '../services/workspace/room-session-pl
 import { resolveCaller } from './room-caller.js';
 import { sendRoomError } from './room-error-response.js';
 import { rejectUnknownModel } from './session-model-gate.js';
+import type { SessionTurns } from './session-chat-box.js';
 import { errorRefusalUnlessOwner } from './cloud-owner-bar.js';
 import {
   accountNotAllowedReply,
@@ -68,6 +71,8 @@ export interface SessionContinueDeps {
   meshCore?: MeshCore;
   /** Where a room conversation runs, for a handoff in one. */
   roomSessionPlace?: RoomSessionPlacePort;
+  /** The turn port a model switch's message and a person's move start through (T6c, T6e). */
+  turns?: SessionTurns;
 }
 
 /**
@@ -99,7 +104,9 @@ const REFUSAL_CODES = {
 
 /** Answer a refusal from the service, or a 500 for anything else. */
 function continueErrorReply(c: Context<ApiEnv>, err: unknown, route: string): Response {
-  if (err instanceof AccountNotAllowedError) return accountNotAllowedReply(c, err);
+  if (err instanceof AccountNotAllowedError || err instanceof CarriedAccountRefusal) {
+    return accountNotAllowedReply(c, err);
+  }
   if (err instanceof ContinueError || err instanceof CarryOverError) {
     return problem(c, REFUSAL_CODES[err.status], { detail: err.message });
   }
@@ -107,22 +114,6 @@ function continueErrorReply(c: Context<ApiEnv>, err: unknown, route: string): Re
     err: err instanceof Error ? err.message : String(err),
   });
   return problem(c, 'internal_error', { detail: 'Something went wrong, and nothing was changed.' });
-}
-
-/**
- * `GET /api/sessions/:id/continue-options` — the accounts a limited session
- * could continue on, in order, with the session's current plan.
- *
- * @param c - The request context.
- */
-export async function continueOptionsHandler(c: Context<ApiEnv>): Promise<Response> {
-  const sessionId = requirePersonAndSession(c);
-  if (sessionId instanceof Response) return sessionId;
-  try {
-    return c.json(await continueOptions(sessionId));
-  } catch (err) {
-    return continueErrorReply(c, err, 'continue-options');
-  }
 }
 
 /** What continuing on DorkOS credits says to a caller that is not the owner. */
@@ -156,6 +147,7 @@ export function continueSessionHandler(
       const result = await continueSession(sessionId, parsed.data, {
         meshCore: deps.meshCore,
         roomSessionPlace: deps.roomSessionPlace,
+        ...(deps.turns ? { turns: deps.turns } : {}),
         clientId: c.req.header('x-client-id') || crypto.randomUUID(),
         checkModel: rejectUnknownModel,
         // From Wi-Fi, the continuing turn runs at the runtime's default at most (DOR-3037).
@@ -186,7 +178,7 @@ export async function waitForResetHandler(c: Context<ApiEnv>): Promise<Response>
 }
 
 /**
- * `POST /api/sessions/:id/continue/cancel` — cancel a pending handoff.
+ * `DELETE /api/sessions/:id/continue` — cancel a pending handoff.
  *
  * @param c - The request context.
  */
@@ -196,7 +188,7 @@ export async function cancelContinueHandler(c: Context<ApiEnv>): Promise<Respons
   try {
     return c.json({ plan: await cancelAutoContinue(sessionId) });
   } catch (err) {
-    return continueErrorReply(c, err, 'continue/cancel');
+    return continueErrorReply(c, err, 'continue (cancel)');
   }
 }
 

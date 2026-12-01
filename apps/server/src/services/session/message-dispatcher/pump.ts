@@ -21,6 +21,8 @@ import {
 } from './state.js';
 import { launchDueCompaction } from './agent-compaction.js';
 import { toRuns } from './run-feed.js';
+import { launchGateHolds, setLaunchGateWake } from '../turn-port/launch-gate.js';
+import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { PendingDispatch } from './types.js';
 
 /**
@@ -43,6 +45,9 @@ export function schedulePump(sessionId: string): void {
     });
   });
 }
+
+// A chat the launch gate held is woken through its pump (spec §7.5).
+setLaunchGateWake(schedulePump);
 
 /**
  * Keep a waiting row from launching while a person sends it into the running
@@ -115,25 +120,59 @@ export function pumpLocked(sessionKey: string): void {
   // first of those fires while the ending turn still holds the write-lock — so
   // this gate is also what keeps the queue from racing a release it would lose.
   if (inFlight.has(sessionKey)) return;
+  // Turns the agent started are still open: the slot is theirs, even when a
+  // person's turn held it as they opened and has only now let it go (DOR-2829).
+  if ((runtimeTurns.get(sessionKey)?.open ?? 0) > 0) {
+    claimForRuntimeTurns(sessionKey);
+    return;
+  }
   // A summary the agent asked for runs first, once the turn that asked for it
   // has ended (DOR-2732; the module doc says why it goes ahead of the queue).
   if (launchDueCompaction(sessionKey)) return;
-  // Budget-held documents occupy no runtime slot and cannot block a person's work.
-  const head = orderedWaiting(sessionKey).find(
-    (entry) => entry.notBefore === undefined || entry.notBefore <= Date.now()
-  );
-  if (!head || head.waitingOnLock) return;
-  // Held for the agent's background work: it, and everything behind it, waits
-  // (order is never changed behind a person's back). Cleared by a boundary or
-  // the runtime's gate release, each of which tries it again.
-  if (head.held !== undefined) return;
+  const next = nextToLaunch(sessionKey);
+  // Nothing here to launch and the chat is free: a protected start waiting `chat_busy` on the
+  // space side is handed over again now, at this state's own wake (T11b, §4.7).
+  if (!next) toRuns('chat free', (feed) => feed.chatMayBeFree?.(sessionKey), undefined);
   // A delivery the runtime already owes is on its way, and it opens a segment of
   // its own (spec `warm-process-lifecycle` D6). Launching now would put the
   // person's words and a background helper's report into one turn. The runtime
   // owes this gate a bound — it is re-asked at the next boundary, and the
   // runtime's own clock releases it — so a queue held here always moves again.
-  if (head.runtime.isSegmentPending?.(sessionKey) === true) return;
-  head.launch({ budgetExhausted: false });
+  if (!next || next.runtime.isSegmentPending?.(sessionKey) === true) return;
+  next.launch({ budgetExhausted: false });
+}
+
+/**
+ * What the pump launches next, if anything may launch: the head row, else the
+ * oldest entry without a row (spec `turns-survive-restarts` §7.5). Rows go in
+ * the queue's order, which a person can change, and entries without a row in
+ * the order they arrived; a row never waits behind an entry without one, nor
+ * one without a row behind a row the pump cannot launch.
+ *
+ * A row the pump cannot launch: one deferred (`notBefore`), held for the
+ * agent's background work (it, and every row behind it, waits: order is never
+ * changed behind a person's back, and a boundary or the runtime's release tries
+ * it again), or refused by the write-lock. And every entry asks the launch
+ * gate (§7.5): while the chat has a run a restart ended that is not decided,
+ * or a continuation still to make or start, only that continuation goes.
+ */
+function nextToLaunch(sessionKey: string): PendingDispatch | undefined {
+  const now = Date.now();
+  const waiting = orderedWaiting(sessionKey).filter(
+    // An entry waiting for its named time occupies no slot and blocks nobody's work.
+    (entry) => entry.notBefore === undefined || entry.notBefore <= now
+  );
+  const rows = new Set(
+    (getMessageQueueStore()?.list(queueKeyOf(sessionKey)) ?? []).map((r) => r.id)
+  );
+  const head = waiting.find((entry) => rows.has(entry.messageId));
+  const rowless = waiting.find((entry) => !rows.has(entry.messageId));
+  for (const entry of [head, rowless]) {
+    if (!entry || entry.waitingOnLock || entry.held !== undefined) continue;
+    if (launchGateHolds(sessionKey, entry.runId)) continue;
+    return entry;
+  }
+  return undefined;
 }
 
 /**
@@ -150,14 +189,36 @@ export function pumpLocked(sessionKey: string): void {
  * holder — and overwriting the claim would tell this module the person's turn
  * had ended.
  *
+ * Every turn the agent starts is COUNTED, whoever holds the slot (DOR-2829).
+ * Several helpers finishing at once open several of them within milliseconds —
+ * the CLI gives each report a segment, and all but the last end empty — and
+ * only the first took the slot, so its end handed the session back while the
+ * agent was still writing its answer. A message launched then took the
+ * write-lock ahead of that answer's projection, and the turn it opened settled
+ * the answer as a failure. While any are open, the slot is theirs whenever it
+ * comes free: here, at a close that is not the last, and in {@link pumpLocked}.
+ *
  * @param sessionId - The session the agent started talking on, in any id it
  *   answers to
  */
 export function noteRuntimeTurnOpen(sessionId: string): void {
   const sessionKey = primaryOf(sessionId);
-  if (inFlight.has(sessionKey)) return;
+  const turns = runtimeTurns.get(sessionKey) ?? { open: 0 };
+  turns.open += 1;
+  runtimeTurns.set(sessionKey, turns);
+  claimForRuntimeTurns(sessionKey);
+}
+
+/**
+ * Take the slot for the agent's open turns, if nothing holds it.
+ *
+ * @param sessionKey - The resolved session id
+ */
+function claimForRuntimeTurns(sessionKey: string): void {
+  const turns = runtimeTurns.get(sessionKey);
+  if (turns === undefined || inFlight.has(sessionKey)) return;
   const token = Symbol('dispatcher-runtime-turn');
-  runtimeTurns.set(sessionKey, token);
+  turns.token = token;
   inFlight.set(sessionKey, {
     clientId: runtimeLockHolder(sessionKey),
     token,
@@ -171,21 +232,44 @@ export function noteRuntimeTurnOpen(sessionId: string): void {
 }
 
 /**
- * That turn has ended: give the session back and let the queue move.
+ * That turn has ended: once it was the last one open, give the session back and
+ * let the queue move.
  *
  * Only clears a slot this module's own runtime-turn claim owns — a dispatched
  * turn that was already running when the agent started talking holds the slot
  * on its own token, and a runtime turn ending must not hand away a person's
- * turn.
+ * turn. While others are still open the claim stays, and is taken if that
+ * person's turn has since let the slot go.
+ *
+ * At the last one, the runtime is asked whether it still has a turn open. An
+ * agent-started one should not be: each is announced here as it opens. The
+ * open turn may also be one a caller started without the queue (a forced
+ * launch, a direct delivery), so the `warn` names no owner, and the count is
+ * reset all the same, so a miscount can never hold the queue for good.
  *
  * @param sessionId - The session whose agent-initiated turn ended
+ * @param runtime - The runtime the turn ran on, asked at the last close
  */
-export function noteRuntimeTurnClosed(sessionId: string): void {
+export function noteRuntimeTurnClosed(
+  sessionId: string,
+  runtime?: Pick<AgentRuntime, 'isTurnOpen'>
+): void {
   const sessionKey = primaryOf(sessionId);
-  const token = runtimeTurns.get(sessionKey);
-  runtimeTurns.delete(sessionKey);
-  if (token !== undefined && inFlight.get(sessionKey)?.token === token) {
-    inFlight.delete(sessionKey);
+  const turns = runtimeTurns.get(sessionKey);
+  if (turns !== undefined && turns.open > 1) {
+    turns.open -= 1;
+    claimForRuntimeTurns(sessionKey);
+  } else {
+    if (turns !== undefined && runtime?.isTurnOpen?.(sessionId) === true) {
+      logger.warn(
+        '[MessageDispatcher] the last agent-started turn ended while a turn is still open on the runtime',
+        { sessionId: sessionKey, resetTo: 0 }
+      );
+    }
+    runtimeTurns.delete(sessionKey);
+    if (turns?.token !== undefined && inFlight.get(sessionKey)?.token === turns.token) {
+      inFlight.delete(sessionKey);
+    }
   }
   // A turn ending is a turn boundary, whoever ran it: it re-arms every message
   // the write-lock refused and gives the queue its chance to move.

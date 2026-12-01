@@ -548,7 +548,7 @@ jobs:
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
           key: pnpm-store-${{ runner.os }}-${{ steps.pnpm-store.outputs.image }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - run: pnpm --filter @dork-labs/cloud-api build && pnpm --filter @dork-labs/connector-providers build && pnpm --filter @dorkos/shared build && pnpm --filter @dork-labs/ui build && pnpm --filter @dorkos/decisions build
+      - run: pnpm --filter @dork-labs/cloud-api build && pnpm --filter @dork-labs/connector-providers build && pnpm --filter @dorkos/shared build && pnpm --filter @dorkos/doe build && pnpm --filter @dork-labs/ui build && pnpm --filter @dorkos/decisions build
       # The space server's code lives in apps/server and its package, web page
       # and image in apps/space (server-merge step 7d). Each half's tests
       # read the other's files, but an affected-only run picks packages by the
@@ -806,6 +806,14 @@ jobs:
     runs-on: ubuntu-latest
     # Two turbo dry runs and a second checkout on a pull request.
     timeout-minutes: 10
+    # Read scopes for main's known-failures list (DOR-5579), on this job only:
+    # main's push runs and their artifacts, the main-red issue, and the queue
+    # entry's pull request. No write scope.
+    permissions:
+      contents: read
+      actions: read
+      issues: read
+      pull-requests: read
     outputs:
       matrix: ${{ steps.count.outputs.matrix }}
       scope: ${{ steps.plan.outputs.scope }}
@@ -815,6 +823,7 @@ jobs:
       vitest_files: ${{ steps.textonly.outputs.text_only == 'true' && steps.textonly.outputs.vitest_files || steps.related.outputs.vitest_files || '[]' }}
       related: ${{ steps.related.outputs.related || 'false' }}
       dirs: ${{ steps.plan.outputs.dirs }}
+      known_vitest: ${{ steps.known.outputs.list }}
     steps:
       # A canary run is against `main` or it is nothing.
       #
@@ -1170,6 +1179,47 @@ jobs:
             echo "a text-only change: one shard, for vitest related"
           fi
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+      # Node 24 for the known-failures step below (type stripping, no install).
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      # MAIN'S KNOWN FAILURES (DOR-5579, guardrail 3; Security's ruling of
+      # Dec 1). On a merge-queue build only: while main's newest push run of
+      # this workflow is red and the main-red alarm's issue is open (four hours
+      # at most), the tests main fails become `--known` to each shard's and
+      # test-binary's quarantine gate, which excuses one only when it fails here
+      # the same way. packages/ci-steward/src/known-failures.ts has every rule.
+      #
+      # MAIN'S COPY of the tool decides, never this checkout: the step fetches
+      # main and runs its packages/ci-steward, Security path list, never-excuse
+      # list and queue-repeat-guard.sh with no install. Only this entry's own
+      # change (HEAD^1..HEAD) is read from the checkout, to refuse a dependency
+      # change. Every other event, and every doubt, writes an empty list.
+      - name: Read main's known failures
+        id: known
+        env:
+          EVENT: ${{ github.event_name == 'pull_request' && startsWith(github.base_ref, 'release/') && 'release_pull_request' || github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          set -uo pipefail
+          none() {
+            echo "no known failures are excused ($1); every failure blocks as normal."
+            echo 'list=' >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          [ "$EVENT" = merge_group ] || none "a $EVENT run"
+          main=$RUNNER_TEMP/known-main
+          mkdir -p "$main"
+          git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main || none 'main could not be fetched'
+          git archive origin/main packages/ci-steward/src .github/scripts .github/workflows/security-gate.yml ci/security scripts/queue-repeat-guard.sh |
+            tar -x -C "$main" || none 'main has no copy of the tool'
+          [ -f "$main/packages/ci-steward/src/known-failures-cli.ts" ] || none 'main has no known-failures tool yet'
+          node "$main/packages/ci-steward/src/known-failures-cli.ts" --root "$main" \
+            --workflow test.yml --runner vitest --repo "$GITHUB_REPOSITORY" \
+            --event "$EVENT" --ref "$HEAD_REF" --out "$RUNNER_TEMP/known-vitest.json" || none 'the tool failed'
+          list=$(jq -c . "$RUNNER_TEMP/known-vitest.json") || none 'the tool wrote no list'
+          echo "list=$list" >> "$GITHUB_OUTPUT"
 
   # The suite, split ten ways in the queue at the vitest file level (see the header), on
   # BOTH events: the full monorepo sweep on `merge_group`, the affected-only
@@ -1592,6 +1642,10 @@ jobs:
       # 261115-203006). Quarantine itself excludes no file.
       - name: Refuse any failure the quarantine lane does not cover
         if: ${{ github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/') }}
+        env:
+          EVENT: ${{ github.event_name == 'pull_request' && startsWith(github.base_ref, 'release/') && 'release_pull_request' || github.event_name }}
+          # Main's known failures, from test-shard-count (merge queue only).
+          KNOWN: ${{ needs.test-shard-count.outputs.known_vitest }}
         run: |
           args=()
           while IFS= read -r report; do args+=(--reports "$report"); done < <(
@@ -1601,6 +1655,10 @@ jobs:
           if [ ${#args[@]} -eq 0 ]; then
             echo '::error::no vitest-shard-report.json in any package — the json reporter passthrough is broken, so nothing can be read and nothing can be excused.' >&2
             exit 1
+          fi
+          if [ "$EVENT" = merge_group ]; then
+            printf '%s' "$KNOWN" > "$RUNNER_TEMP/known.json"
+            args+=(--known "$RUNNER_TEMP/known.json")
           fi
           node packages/ci-steward/src/cli.ts quarantine-gate \
             --runner vitest \
@@ -2217,6 +2275,9 @@ jobs:
         if: ${{ github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/') }}
         env:
           RUN: ${{ steps.plan.outputs.run }}
+          EVENT: ${{ github.event_name == 'pull_request' && startsWith(github.base_ref, 'release/') && 'release_pull_request' || github.event_name }}
+          # Main's known failures, as each shard reads them (merge queue only).
+          KNOWN: ${{ needs.test-shard-count.outputs.known_vitest }}
         run: |
           if [ "$RUN" != true ]; then
             echo 'nothing ran here (see "Decide which binary suites run"), so there is nothing to gate.'
@@ -2230,6 +2291,10 @@ jobs:
           if [ ${#args[@]} -eq 0 ]; then
             echo '::error::no vitest-shard-report.json in any package — the json reporter passthrough is broken, so nothing can be read and nothing can be excused.' >&2
             exit 1
+          fi
+          if [ "$EVENT" = merge_group ]; then
+            printf '%s' "$KNOWN" > "$RUNNER_TEMP/known.json"
+            args+=(--known "$RUNNER_TEMP/known.json")
           fi
           node packages/ci-steward/src/cli.ts quarantine-gate \
             --runner vitest \
@@ -2395,7 +2460,7 @@ jobs:
       - name: Run the real Codex binary and protected-file controls
         timeout-minutes: 20
         run: |
-          pnpm vitest run apps/server/src/services/runtimes/codex/app-server/__tests__/app-server.binary.test.ts apps/server/src/services/runtimes/codex/app-server/__tests__/protocol-snapshot.binary.test.ts apps/server/src/services/runtimes/codex/app-server/__tests__/default-permissions.binary.test.ts apps/server/src/services/runtimes/codex/__tests__/credits-provider.binary.test.ts --reporter=default --reporter=json --outputFile=vitest-shard-report.json
+          pnpm vitest run apps/server/src/services/runtimes/codex/app-server/__tests__/app-server.binary.test.ts apps/server/src/services/runtimes/codex/app-server/__tests__/protocol-snapshot.binary.test.ts apps/server/src/services/runtimes/codex/app-server/__tests__/default-permissions.binary.test.ts apps/server/src/services/runtimes/codex/app-server/__tests__/background-endings.binary.test.ts apps/server/src/services/runtimes/codex/__tests__/credits-provider.binary.test.ts --reporter=default --reporter=json --outputFile=vitest-shard-report.json
       - name: Require both protected probes and reject missing binaries or skipped tests
         run: |
           node --input-type=module <<'NODE'
@@ -2409,6 +2474,7 @@ jobs:
             'app-server/__tests__/app-server.binary.test.ts',
             'app-server/__tests__/protocol-snapshot.binary.test.ts',
             'app-server/__tests__/default-permissions.binary.test.ts',
+            'app-server/__tests__/background-endings.binary.test.ts',
             '__tests__/credits-provider.binary.test.ts',
           ]) {
             assert(report.testResults.some(suite =>

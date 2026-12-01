@@ -6,29 +6,38 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDb, runMigrations } from '@dorkos/db';
 import { env } from '../../env.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import {
+  connectionAccessDomain,
+  type ConnectionAccessDeps,
+} from '../../services/connectors/owner-access/owner-access-capabilities.js';
 import { createConnectorAccessChangeRoutes } from '../connector-access-changes.js';
+import { accessChangeReads } from '../../services/connectors/access/access-change-ledger.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
 const OWNER = { kind: 'local_install', installationId: 'northwind-install' } as const;
 const ORIGIN = `http://localhost:${env.DORKOS_PORT}`;
-const UNDO = '/api/connectors/access-changes/change-a/undo';
+const UNDO = '/api/connectors/access-changes/change-a/reversal';
 
 describe('access change undo confirmation', () => {
   const narrowing = { undo: vi.fn(async () => ({ undoId: 'undo-a' })) };
   const owner = frontDoorStepUpHarness(() => {
     const db = createDb(':memory:');
     runMigrations(db);
+    const bar = {
+      resolveOwner: () => OWNER,
+      loginEnabled: () => true,
+      trustedOrigins: () => [ORIGIN],
+    };
+    // The list is `connectors.list_owner_access_changes` on the mount (DOR-4978).
+    const doors = { ledger: accessChangeReads(db) } as unknown as ConnectionAccessDeps;
     return [
-      {
-        path: '/api/connectors',
-        routes: createConnectorAccessChangeRoutes({
-          narrowing,
-          db,
-          resolveOwner: () => OWNER,
-          loginEnabled: () => true,
-          trustedOrigins: () => [ORIGIN],
-        }),
-      },
+      capabilityGroup(
+        connectionAccessDomain,
+        { connectionAccessDeps: doors },
+        { accountDecision: bar }
+      ),
+      { path: '/api/connectors', routes: createConnectorAccessChangeRoutes({ narrowing, ...bar }) },
     ];
   });
   beforeEach(() => {
@@ -64,6 +73,6 @@ describe('access change undo confirmation', () => {
   it('reads the changes at once', async () => {
     const res = await owner.call('get', '/api/connectors/access-changes', 'own-tunnel');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ changes: [] });
+    expect(res.body).toEqual({ changes: [], nextCursor: null });
   });
 });

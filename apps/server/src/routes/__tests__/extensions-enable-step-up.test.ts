@@ -5,6 +5,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createExtensionsRoutes } from '../extensions.js';
+import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
 const RECORD = {
@@ -36,6 +37,8 @@ describe('extension enable confirmation', () => {
         getCwd: () => null,
       }),
     },
+    // Turning one off is on the capability mount (DOR-4978).
+    { path: '/', routes: extensionDoorRoutes(manager as never) },
   ]);
   beforeEach(() => {
     manager.enable.mockClear();
@@ -45,7 +48,7 @@ describe('extension enable confirmation', () => {
   it.each(['direct', 'own-tunnel', 'managed'] as const)(
     'holds turning one on from %s',
     async (via) => {
-      const held = await owner.call('post', '/api/extensions/northwind-tool/enable', via).send({});
+      const held = await owner.call('put', '/api/extensions/northwind-tool/enabled', via).send({});
       expect(held.status).toBe(428);
       expect(manager.enable).not.toHaveBeenCalled();
       expect((await owner.confirm(held.body.heldActionId, via, true)).body.code).toBe(
@@ -61,7 +64,7 @@ describe('extension enable confirmation', () => {
   );
 
   it('keeps turning one on from Wi-Fi refused', async () => {
-    const res = await owner.call('post', '/api/extensions/northwind-tool/enable', 'wifi').send({});
+    const res = await owner.call('put', '/api/extensions/northwind-tool/enabled', 'wifi').send({});
     expect(res.status).toBe(403);
     expect(res.body.heldActionId).toBeUndefined();
     expect(manager.enable).not.toHaveBeenCalled();
@@ -69,7 +72,7 @@ describe('extension enable confirmation', () => {
 
   it('turns one off at once', async () => {
     const res = await owner
-      .call('post', '/api/extensions/northwind-tool/disable', 'own-tunnel')
+      .call('delete', '/api/extensions/northwind-tool/enabled', 'own-tunnel')
       .send({});
     expect(res.status).toBe(200);
     expect(res.body.heldActionId).toBeUndefined();

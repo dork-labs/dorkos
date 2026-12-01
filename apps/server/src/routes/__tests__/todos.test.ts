@@ -16,15 +16,16 @@ import { join } from 'node:path';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { todos as todoTable, user, eq, type Db } from '@dorkos/db';
+import { apikey, todos as todoTable, user, eq, type Db } from '@dorkos/db';
 import { initAuth } from '../../services/core/auth/index.js';
+import { defaultKeyHasher } from '@better-auth/api-key';
 import { PERSON_APP_HEADER } from '@dorkos/shared/person-session';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { todoViewDomain } from '../../services/todos/todo-http-capabilities.js';
 import { todoWriteDomain } from '../../services/todos/todo-write-capabilities.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import { AGENT_IDENTITY_HEADER } from '../../middleware/agent-identity.js';
+import { AGENT_IDENTITY_HEADER } from '../../lib/http/agent-identity-header.js';
 import { TodoPromiseService } from '../../services/todos/todo-promise-service.js';
 import { TodoPromiseStore } from '../../services/todos/todo-promise-store.js';
 import { TodoService } from '../../services/todos/todo-service.js';
@@ -350,6 +351,17 @@ describe('to-do routes', () => {
   });
 
   it('refuses an agent token and an Authorization header on both writes, person_only (DOR-4978)', async () => {
+    // The key is a live one: the gate verifies a presented key in every posture (DOR-5313).
+    db.insert(apikey)
+      .values({
+        id: 'key-made-up',
+        referenceId: 'user-program',
+        key: await defaultKeyHasher('a-made-up-key'),
+        enabled: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .run();
     prove();
     const made = await request(fixtureServer)
       .post('/api/todos')
@@ -474,5 +486,17 @@ describe('to-do routes', () => {
     const withDone = await request(fixtureServer).get('/api/todos?showDone=true');
     expect(withDone.body.todos).toHaveLength(3);
     expect(a.status).toBe(201);
+    // A page at a time in the same order, the counts on every page; a cursor of
+    // another view is refused.
+    const one = await request(fixtureServer).get('/api/todos?showDone=true&limit=2');
+    const two = await request(fixtureServer)
+      .get('/api/todos?showDone=true')
+      .query({ cursor: one.body.nextCursor });
+    expect([...one.body.todos, ...two.body.todos]).toEqual(withDone.body.todos);
+    expect(two.body).toMatchObject({ doneCount: 1, nextCursor: null });
+    const other = await request(fixtureServer)
+      .get('/api/todos')
+      .query({ cursor: one.body.nextCursor });
+    expect(other.status).toBe(400);
   });
 });

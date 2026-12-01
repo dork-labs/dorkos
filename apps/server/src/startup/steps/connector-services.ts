@@ -29,7 +29,7 @@ import { setExtensionConnectionServices } from '../../services/connectors/extens
 import { ManagedUsageMirrorService } from '../../services/connectors/execution/managed-usage-mirror-service.js';
 import { getCloudLinkManager } from '../../services/core/auth/cloud-link.js';
 import { ManagedConnectorCloudError } from '../../services/core/auth/cloud-link-client.js';
-import type { ConnectorOwnerAuthority } from '../../services/connectors/principal/server-principal.js';
+import type { ConnectorOwnerAuthority } from '../../services/core/connections-lease/index.js';
 import { ConnectorSubscriptionService } from '../../services/connectors/events/subscription-service.js';
 import { ConnectorEventGrantService } from '../../services/connectors/events/grant-service.js';
 import { ConnectorEventSessionSourceAdapter } from '../../services/connectors/events/session-source-adapter.js';
@@ -48,7 +48,6 @@ import { CanonicalConnectorAgentRequestAuthority } from '../../services/connecto
 import { ConnectorAgentRequestSourceAdapter } from '../../services/connectors/agent-request-service.js';
 import { DocBatchAdmission } from '../../services/canvas/doc-channel/delivery/batch-admission.js';
 import { privateDocTurnBudget } from '../../services/canvas/doc-channel/delivery/final-budget.js';
-import { setPrivateSessionMessageAcceptanceService } from '../../services/session/index.js';
 import type { WireCoreStoresResult } from './core-stores.js';
 import type { WireConnectorEventsAndApprovalsResult } from './connector-events-approvals.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
@@ -431,12 +430,10 @@ export async function wireConnectorServices(refs: ServerRefs, built: WireConnect
   });
   const recoveredPrivateAttempts = docBatchAdmission.initializeBoot();
   const privateAcceptance = docBatchAdmission.acceptance;
-  setPrivateSessionMessageAcceptanceService(privateAcceptance);
   if (recoveredPrivateAttempts > 0)
     logger.warn('[session messages] Quarantined interrupted private messages', {
       count: recoveredPrivateAttempts,
     });
-  const docDispatchLifetime = new AbortController();
   return {
     connectorSignIns,
     connectorReconciliation,
@@ -465,7 +462,6 @@ export async function wireConnectorServices(refs: ServerRefs, built: WireConnect
     docBatchAdmission,
     privateAcceptance,
     handoffTerminalSource,
-    docDispatchLifetime,
   };
 }
 

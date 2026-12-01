@@ -5,6 +5,7 @@
  *
  * @vitest-environment node
  */
+import { MOUNTED_CAPABILITY_IDS } from './mounted-capability-ids.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -53,6 +54,7 @@ import {
   mountedCapabilities,
 } from '../capability-http.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
+import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 
 // The routes are served through the `/api` chain, whose host guard and session
 // gate read the login setting: off, as on a fresh install.
@@ -91,75 +93,14 @@ const AS_SCOUT: AgentIdentity = {
   createdAt: new Date().toISOString(),
 };
 
+// The gate verifies a presented key in every posture (DOR-5313): these are live keys.
+useProgramKeys([{ bearer: 'a-key', keyId: 'key-a-key', userId: 'user-program' }]);
+
 describe('the mount', () => {
   it('serves exactly the declared surfaces no hand route still serves', () => {
-    expect(mountedCapabilities().map((capability) => capability.id)).toEqual([
-      'operator.activity_list',
-      'mcp.list',
-      'mcp.add',
-      'mcp.import',
-      'mcp.update',
-      'mcp.remove',
-      'mcp.enable',
-      'mcp.disable',
-      'mcp.test',
-      'mcp.set_client',
-      'mcp.check_global_args',
-      'mcp.remove_global_server',
-      'mcp.check_global_tools',
-      'mcp.undo_global_allow',
-      'todos.view_promises',
-      'todos.add_promise_for_agent',
-      'todos.change_promise',
-      'todos.confirm_promise',
-      'todos.view_list',
-      'todos.view_card',
-      'todos.add_as_person',
-      'todos.change_as_person',
-      'work-queue.view_queue',
-      'work-queue.change_settings',
-      'work-queue.stop_all',
-      'work-queue.set_order',
-      'work-queue.add_item',
-      'work-queue.remove_item',
-      'work-queue.requeue_item',
-      'mesh.list_agents',
-      'mesh.status',
-      'mesh.topology',
-      'mesh.list_denied',
-      'mesh.discover',
-      'mesh.register_agent',
-      'mesh.remove_agent',
-      'mesh.delete_agent_data',
-      'mesh.deny_folder',
-      'mesh.clear_denial',
-      'mesh.set_access_rule',
-      'audit.verify',
-      'audit.query',
-      'audit.get',
-      'audit.account_timeline',
-      'audit.running_chats',
-      'agent.pause',
-      'agent.resume',
-      'agent.list_paused',
-      'link.resolve',
-      'heartbeat.wakers_off',
-      'heartbeat.choose_triage_credits',
-      'runs.chat_runs',
-      'tasks.view_list',
-      'tasks.view_runs',
-      'tasks.view_run',
-      'directory.browse',
-      'directory.default',
-      'diff.baseline',
-      'diff.advance_baseline',
-      'diff.pending',
-      'diff.revert',
-      'workspaces.list',
-      'workspaces.scan',
-      'workspaces.pin',
-      'templates.list',
-    ]);
+    expect(mountedCapabilities().map((capability) => capability.id)).toEqual(
+      MOUNTED_CAPABILITY_IDS
+    );
   });
 
   it('keeps the hand-served list to capabilities that still declare a path', () => {
@@ -405,8 +346,7 @@ describe('a person-only capability (audience: person)', () => {
       .post('/api/demo/a1')
       .set('X-DorkOS-Approval', 'some-token')
       .send({});
-    expect(res.status).toBe(403);
-    expect(res.body.code).toBe('person_only');
+    expect([res.status, res.body.code]).toEqual([403, 'person_only']);
     expect(ran).not.toHaveBeenCalled();
   });
 
@@ -415,23 +355,21 @@ describe('a person-only capability (audience: person)', () => {
       .post('/api/demo/a1')
       .set('Authorization', 'Bearer a-key')
       .send({});
-    expect(res.status).toBe(403);
-    expect(res.body.code).toBe('person_only');
+    expect([res.status, res.body.code]).toEqual([403, 'person_only']);
     expect(ran).not.toHaveBeenCalled();
   });
 
   describe('where a person must prove a session (a credential-gated request)', () => {
     /** Mark the request as one the gate asked for a credential, with this caller. */
-    function gated(user?: { credential: 'cookie' | 'api-key' }): MiddlewareHandler<ApiEnv> {
+    function gated(credential?: 'cookie' | 'api-key'): MiddlewareHandler<ApiEnv> {
       return async (c, next) => {
         markIngress(c.env.incoming, 'wifi');
-        if (user) {
-          c.set('user', {
-            userId: 'owner',
-            credential: user.credential,
-            sessionId: 'sess-1',
-            route: 'wifi',
-          });
+        if (credential === 'cookie') {
+          c.set('user', { userId: 'owner', credential, sessionId: 'sess-1', route: 'wifi' });
+        }
+        // A program: a per-user key, with its record id, as the gate resolves one.
+        if (credential === 'api-key') {
+          c.set('user', { userId: 'owner', credential, credentialId: 'key-1' });
         }
         await next();
       };
@@ -444,7 +382,7 @@ describe('a person-only capability (audience: person)', () => {
     });
 
     it('refuses a per-user API key', async () => {
-      const res = await request(serve(gated({ credential: 'api-key' }), 'observe'))
+      const res = await request(serve(gated('api-key'), 'observe'))
         .post('/api/demo/a1')
         .send({});
       expect(res.status).toBe(403);
@@ -453,7 +391,7 @@ describe('a person-only capability (audience: person)', () => {
     });
 
     it('runs for a person signed in with a browser session', async () => {
-      const res = await request(serve(gated({ credential: 'cookie' }), 'observe'))
+      const res = await request(serve(gated('cookie'), 'observe'))
         .post('/api/demo/a1')
         .send({});
       expect(res.status).toBe(200);
@@ -825,7 +763,7 @@ describe('an agent’s MCP servers, served by the mount', () => {
       `/api/agents/${AGENT_ID}/mcp-servers`
     );
     expect(res.status).toBe(200);
-    expect(res.body).toEqual([expect.objectContaining({ name: 'fs', enabled: true })]);
+    expect(res.body).toMatchObject({ servers: [{ name: 'fs', enabled: true }], nextCursor: null });
   });
 
   it('answers 404 for an agent nobody registered', async () => {

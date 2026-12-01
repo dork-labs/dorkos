@@ -2,7 +2,8 @@
 import type { OpencodeClient } from '@opencode-ai/sdk';
 import type { AgentRegistryPort, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { SessionSettings } from '@dorkos/shared/types';
-import { homeOf, resolveAgentHome } from '../../../core/agent-identity/index.js';
+import { homeOf } from '@dorkos/shared/agent-facts';
+import { runtimeFacts } from '../../agent-facts.js';
 import type { ConnectorRuntimeTools } from '../../connector-tools.js';
 import type { AccountsAccessContext } from '../../shared/accounts-access-context.js';
 import { creditsPromptModel } from '../credits-mode.js';
@@ -16,6 +17,7 @@ import {
   recordOpenCodeTurn,
 } from '../messaging/turn-input.js';
 import type { OpenCodeContextWindows } from '../providers/context-windows.js';
+import type { OpenCodeCommandRequest } from './command-request.js';
 import { sessionDirectoryOf } from '../sessions/session-directory.js';
 
 interface PromptTurn {
@@ -27,7 +29,8 @@ interface PromptTurn {
   opts: MessageOpts | undefined;
 }
 
-interface PromptDispatch {
+export interface PromptDispatch {
+  command?: OpenCodeCommandRequest;
   client: OpencodeClient;
   ocSessionId: string;
   managed: EnsureManagedResult;
@@ -46,7 +49,7 @@ interface PromptDependencies {
 /** Send the fully prepared native prompt with live tool facts at its synchronous handoff. */
 export async function dispatchOpenCodePrompt(
   { sessionId, content, cwd, forAgent, settings, opts }: PromptTurn,
-  { client, ocSessionId, managed, plan, publishToolTurn }: PromptDispatch,
+  { client, ocSessionId, managed, plan, publishToolTurn, command }: PromptDispatch,
   {
     directoryByOcId,
     contextWindows,
@@ -60,7 +63,7 @@ export async function dispatchOpenCodePrompt(
   // verbs describe what this exact turn can actually call.
   // The agent this turn acts as — anchored, so a room worktree reads as its
   // agent and a room turn as nobody but the agent it is for (DOR-2091).
-  const agentPath = homeOf(resolveAgentHome(cwd, forAgent));
+  const agentPath = homeOf(runtimeFacts().home(cwd, forAgent));
   const agentContext = await buildOpenCodeTurnParts(
     cwd,
     dorkosApplied,
@@ -94,9 +97,14 @@ export async function dispatchOpenCodePrompt(
   const asked = await keepDorkosAsks(client, ocSessionId, at, turnOpts);
   const window = await contextWindows.lookup(client, at, model?.providerID, model?.modelID);
   const body = openCodeTurnBody(content, asked, agentContext, window, model, at);
+  await command?.bind(ocSessionId, body);
   // The exact body the sidecar is handed, for the turn's context record.
   recordOpenCodeTurn(sessionId, body, turnOpts, settings);
   publishToolTurn();
+  if (command) {
+    command.send(ocSessionId, accessContext?.commit);
+    return;
+  }
   const prompted = await client.session.promptAsync({ path: { id: ocSessionId }, body });
   if (prompted.error !== undefined)
     throw new Error(`OpenCode session.promptAsync failed: ${JSON.stringify(prompted.error)}`);

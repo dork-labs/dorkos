@@ -17,9 +17,12 @@ export const DOE_CAPABILITIES: RuntimeCapabilities = {
   supportsContextStaging: false,
   // Builder work stays owned by its turn (RT-LIFE-03), so none outlives one.
   wakesForLostBackgroundWork: false,
-  // Messages restore from the store, but a tool call cut before its result is
-  // left without one; T19c repairs that and flips this after a measured run.
-  continuesInterruptedTurn: false,
+  // Measured with Doe on OpenRouter (spec `turns-survive-restarts` §7.6, T19c):
+  // a process killed mid-tool leaves the call stored with no result. The next
+  // turn's start stores an error result saying its outcome is unknown
+  // (`packages/doe/src/interrupted-tool-calls.ts`), and the agent checked what
+  // it had done, redid the cut step and finished.
+  continuesInterruptedTurn: true,
   nativeContext: [],
   logBackedHistory: true,
   mediaOutput: 'none',

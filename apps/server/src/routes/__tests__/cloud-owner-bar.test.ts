@@ -175,8 +175,7 @@ function stagingDir(): string {
 }
 
 /** Who `sessionGate` resolved, as a test sets it; nobody by default (login off). */
-let signedInUser:
-  { userId: string; credential: 'cookie' | 'api-key'; sessionId?: string } | undefined;
+let signedInUser: import('../../services/core/auth/session-gate.js').RequestUser | undefined;
 
 const server = listeningServer(
   honoGroupListener(
@@ -193,7 +192,7 @@ const server = listeningServer(
 /** One account write: how to call it, and the spy it reaches when allowed. */
 interface Write {
   name: string;
-  method: 'post' | 'put';
+  method: 'post' | 'put' | 'delete';
   path: string;
   body?: object;
   effect: Mock;
@@ -205,28 +204,28 @@ const WRITES: Write[] = [
   {
     name: 'start a link',
     method: 'post',
-    path: '/link/start',
+    path: '/link-flows',
     effect: manager.startLink,
     action: 'link this computer to a DorkOS account',
   },
   {
     name: 'cancel a link',
-    method: 'post',
-    path: '/link/cancel',
+    method: 'delete',
+    path: '/link-flows/current',
     effect: manager.cancelLink,
     action: 'stop linking this computer to a DorkOS account',
   },
   {
     name: 'unlink',
-    method: 'post',
-    path: '/unlink',
+    method: 'delete',
+    path: '/account-link',
     effect: manager.unlink,
     action: 'unlink this computer from its DorkOS account',
   },
   {
     name: 'check the link',
     method: 'post',
-    path: '/link/check',
+    path: '/account-link/checks',
     effect: manager.checkLink,
     action: 'check this computer’s DorkOS account link',
   },
@@ -256,7 +255,7 @@ const WRITES: Write[] = [
   {
     name: 'request an export',
     method: 'post',
-    path: '/account/export',
+    path: '/account/exports',
     effect: billing.requestAccountExport,
     action: 'export the DorkOS account’s data',
   },
@@ -314,8 +313,8 @@ const WRITES: Write[] = [
   },
   {
     name: 'resend a move',
-    method: 'post',
-    path: '/communities/moves/move_1/upload',
+    method: 'put',
+    path: '/communities/moves/move_1/file',
     effect: moveUploads.uploads.retry,
     action: 'move a space to the DorkOS account',
   },
@@ -337,7 +336,7 @@ const WRITES: Write[] = [
   {
     name: 'reopen a space',
     method: 'post',
-    path: '/communities/c_1/restore',
+    path: '/communities/c_1/restorations',
     effect: hosted.restoreCommunity,
     action: 'choose which spaces stay open',
   },
@@ -380,7 +379,7 @@ describe('the DorkOS account owner bar', () => {
 
     it('with login on, refuses the owner’s API key without a browser session', async () => {
       posture.authEnabled = true;
-      signedInUser = { userId: OWNER_ID, credential: 'api-key' };
+      signedInUser = { userId: OWNER_ID, credential: 'api-key', credentialId: 'key-1' };
       const res = await send(write).expect(403);
       expect(refusalOf(res.body).code).toBe('person_only');
       expect(write.effect).not.toHaveBeenCalled();
@@ -452,15 +451,11 @@ describe('the DorkOS account owner bar', () => {
 
   describe('reads a member or an agent may still make', () => {
     it.each([
-      '/link/status',
-      '/status',
-      '/plan',
-      '/usage',
-      '/nudge',
+      // The account's plain reads are capabilities now: `cloud-read-capabilities.test.ts`.
+      '/account-link',
       '/orgs',
       '/orgs/org_1/seats',
       '/orgs/org_1/members',
-      '/offers',
       '/credits',
       '/communities',
       '/communities/sign-in',
@@ -475,8 +470,9 @@ describe('the DorkOS account owner bar', () => {
     it('answers a signed-in person who does not own this install', async () => {
       posture.authEnabled = true;
       signedInUser = { userId: 'user_member', credential: 'cookie' };
-      await request(server).get('/api/cloud/plan').expect(200);
+      await request(server).get('/api/cloud/orgs').expect(200);
       await request(server).get('/api/cloud/credits').expect(200);
+      await request(server).get('/api/cloud/account-link').expect(200);
     });
     describe('the code waiting for approval', () => {
       const waiting = {
@@ -490,14 +486,14 @@ describe('the DorkOS account owner bar', () => {
 
       it('is shown to the person at this computer, so every tab shows the one code', async () => {
         manager.getStatus.mockReturnValueOnce(waiting);
-        const res = await request(server).get('/api/cloud/link/status').expect(200);
+        const res = await request(server).get('/api/cloud/account-link').expect(200);
         expect(res.body.pending.userCode).toBe('WXYZ7890');
       });
 
       it('is never shown to an agent, which could approve it with an account of its own', async () => {
         manager.getStatus.mockReturnValueOnce(waiting);
         const res = await request(server)
-          .get('/api/cloud/link/status')
+          .get('/api/cloud/account-link')
           .set('x-dorkos-agent', 'agent-token-abc')
           .expect(200);
         expect(res.body).toEqual({ state: 'pending' });
@@ -507,7 +503,7 @@ describe('the DorkOS account owner bar', () => {
         posture.authEnabled = true;
         signedInUser = { userId: 'user_member', credential: 'cookie' };
         manager.getStatus.mockReturnValueOnce(waiting);
-        const res = await request(server).get('/api/cloud/link/status').expect(200);
+        const res = await request(server).get('/api/cloud/account-link').expect(200);
         expect(res.body.pending).toBeUndefined();
       });
     });

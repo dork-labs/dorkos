@@ -1,7 +1,5 @@
-import {
-  isServerPrincipal,
-  type ServerPrincipalProof,
-} from '../connectors/principal/server-principal.js';
+import { isServerPrincipal } from '../connectors/principal/server-principal.js';
+import type { ServerPrincipalProof } from '../core/connections-lease/index.js';
 /**
  * Rooms subsystem barrel + factory (spec `rooms`, ADR 260726-170125).
  *
@@ -338,8 +336,8 @@ function readMaxAttachmentsPerEntry(): number {
  * answers ONE rather than three, because one is the direction that cannot hurt:
  * it may make an agent wait for its other turn to finish, but never lets more
  * turns loose in one folder than a person asked for (the contention ADR
- * `260726-170125` measured). `claimBusyWith` reads anything below one as one
- * too, so no path ends with an unbounded ceiling.
+ * `260726-170125` measured). The slots (`limits/room-slots.ts`) read anything
+ * below one as one too, so no path ends with an unbounded ceiling.
  */
 function readMaxConcurrentTurnsPerAgent(): number {
   try {
@@ -994,5 +992,6 @@ export {
 } from './room-errors.js';
 export { isOwnerRecord, toAuthorRef, type AuthorRecord } from './author-registry.js';
 export { resolveOperatorAuthor } from './operator-author.js';
+export { agentCaller, authorOf } from './service/room-caller-author.js';
 export type { RoomTurnRunner } from './room-trigger.js';
 export { RoomTurnBudget } from './limits/turn-budget.js';

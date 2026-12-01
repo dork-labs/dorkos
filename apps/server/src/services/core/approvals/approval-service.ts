@@ -62,7 +62,7 @@ import type { PermissionAreaId } from '@dorkos/shared/permissions';
 import { broadcastApprovalPending } from './approval-events.js';
 import { cannotAllowCard } from './approval-completeness.js';
 import {
-  declinedHookCards,
+  declinedHookPage,
   declinedHookRequest,
   isReaskedHook,
   reaskHook,
@@ -83,6 +83,12 @@ import { raiseCapabilityApproval } from '../../notifications/emitters/capability
 import { settleApproval } from './approval-settle.js';
 import { eventFanOut } from '../event-fan-out.js';
 import { retireSupersededApprovals, sweepExpiredApprovals } from './approval-retirement.js';
+import {
+  retireRenamedActionApprovals,
+  retireRenamedApprovalRetry,
+  type RenamedApprovalRetry,
+} from './retirement/renamed-actions.js';
+import { approvalVerdictDelivery, isApprovalExpired } from './retirement/verdict.js';
 import { toDecisionOutcome, type ApprovalDecisionOutcome } from './approval-decision-outcome.js';
 export type { ApprovalDecisionOutcome } from './approval-decision-outcome.js';
 import { logger } from '../../../lib/logger.js';
@@ -183,7 +189,7 @@ export interface ApprovalVerdictDelivery {
   sessionId: string;
   /** Where that session runs, when the request recorded it. */
   cwd?: string;
-  /** The verdict itself, composed entirely from the stored row. */
+  /** Stored labels and person decision, or the end of an explicitly retired action. */
   verdict: ApprovalVerdictData;
 }
 
@@ -409,9 +415,14 @@ export class ApprovalService {
     return newApprovalRow(input, this.ttlMs, this.options.describeCapability);
   }
 
-  /** Individual declined hook rows, with their audited decision kept intact. */
-  declinedHooks() {
-    return declinedHookCards(this.db, (row) => this.toCard(row));
+  /**
+   * One page of the individual declined hook rows, newest decision first, with
+   * their audited decision kept intact.
+   *
+   * @param page - The last row of the page before, if any, and the page size.
+   */
+  declinedHooks(page: Parameters<typeof declinedHookPage>[2]) {
+    return declinedHookPage(this.db, (row) => this.toCard(row), page);
   }
 
   /** Server-only original input for rebuilding a person-requested review. */
@@ -510,7 +521,7 @@ export class ApprovalService {
       .filter(
         (row) =>
           (row.authorityBindingDigest ?? undefined) === binding.authorityBindingDigest &&
-          !this.isExpired(row)
+          !isApprovalExpired(row)
       )
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     const row = rows[0];
@@ -555,7 +566,7 @@ export class ApprovalService {
     // Expiry is checked BEFORE the binding, so a stale token reports what is
     // actually wrong with it. Told `mismatched` first, a caller would keep
     // rebuilding its arguments to chase a token that had already run out of time.
-    if (this.isExpired(row)) {
+    if (isApprovalExpired(row)) {
       if (!this.markConsumed(row.id)) return { outcome: 'consumed', approvalId: row.id };
       this.consumptionPublisher.collect(row.id, 'expired', options);
       return { outcome: 'expired', approvalId: row.id };
@@ -701,7 +712,7 @@ export class ApprovalService {
   private settledOutcome(approvalId: string): ApprovalDecisionOutcome | undefined {
     const row = this.db.select().from(approvals).where(eq(approvals.id, approvalId)).get();
     if (!row) return undefined;
-    if (this.isExpired(row)) return 'expired';
+    if (isApprovalExpired(row)) return 'expired';
     if (row.state === 'granted' || row.state === 'denied') return row.state;
     return undefined;
   }
@@ -768,8 +779,9 @@ export class ApprovalService {
   /**
    * What one approval's verdict says, and which session is owed it.
    *
-   * Composed ENTIRELY from the stored row, so nothing a caller supplied at
-   * delivery time can appear in a security notice. The capability title is the
+   * Labels and person decisions come from the stored row. An explicit action
+   * retirement supplies an ending only after checking the committed row.
+   * Nothing caller-supplied becomes security notice text. The capability title is the
    * one the CARD showed, denormalized from the registry at request time (see
    * {@link CapabilityDescriptorLookup}) — which is what stops an agent choosing
    * the words a person is told they approved.
@@ -780,56 +792,11 @@ export class ApprovalService {
    *
    * @param approvalId - ULID of the approval.
    */
-  verdictDelivery(approvalId: string): ApprovalVerdictDelivery | undefined {
-    const row = this.db.select().from(approvals).where(eq(approvals.id, approvalId)).get();
-    if (!row) return undefined;
-    if (!row.requestingSessionId) return undefined;
-
-    // The column is `notNull` and `request` always writes the registry title or
-    // the capability id, so this can only be blank on a hand-edited row. Falling
-    // back beats rendering `Request: ` at a person's security decision — the id
-    // is always meaningful, an empty line never is.
-    const capabilityTitle = row.capabilityTitle.trim() || row.capabilityId;
-
-    // An approval nobody answered is a third ending, not a decision, and it is
-    // worth telling the agent about for the same reason a denial is: it is
-    // blocked on an answer it will now never get (spec `approval-expiry-notice`).
-    // Read off `state === 'pending'` rather than off `consumedAt`, because the
-    // expiry sweep spends the row without deciding it — a swept row stays
-    // `pending` — and because a row a person DID decide must render its decision
-    // even if the deadline has since passed.
-    if (row.state === 'pending') {
-      if (!this.isExpired(row)) return undefined;
-      return {
-        sessionId: row.requestingSessionId,
-        ...(row.requestingCwd ? { cwd: row.requestingCwd } : {}),
-        verdict: {
-          approvalId: row.id,
-          capabilityTitle,
-          outcome: 'expired',
-          // The deadline itself, not the moment the sweep noticed it: the sweep's
-          // cadence is an implementation detail and must not leak into what the
-          // agent is told happened.
-          endedAt: row.expiresAt,
-        },
-      };
-    }
-
-    if (row.state !== 'granted' && row.state !== 'denied') return undefined;
-    return {
-      sessionId: row.requestingSessionId,
-      ...(row.requestingCwd ? { cwd: row.requestingCwd } : {}),
-      verdict: {
-        approvalId: row.id,
-        capabilityTitle,
-        outcome: row.state,
-        // `decidedAt` is written in the same statement that sets `state`, so a
-        // decided row always has one; the fallback keeps a hand-edited row from
-        // rendering the word `undefined` into a security block.
-        endedAt: row.decidedAt ?? row.createdAt,
-        ...(row.state === 'denied' && row.denyReason ? { denyReason: row.denyReason } : {}),
-      },
-    };
+  verdictDelivery(
+    approvalId: string,
+    retirement?: 'action_renamed'
+  ): ApprovalVerdictDelivery | undefined {
+    return approvalVerdictDelivery(this.db, approvalId, retirement);
   }
 
   /**
@@ -881,7 +848,8 @@ export class ApprovalService {
   }
 
   /**
-   * Every approval still waiting on a person, oldest first. Expired rows are
+   * Every approval still waiting on a person, oldest first (the earlier id on a
+   * tie, ids rising in the order rows are made). Expired rows are
    * excluded — a card nobody can act on any more is noise, not information.
    *
    * @returns The pending approvals, without token material.
@@ -891,9 +859,9 @@ export class ApprovalService {
       .select()
       .from(approvals)
       .where(and(eq(approvals.state, 'pending'), isNull(approvals.consumedAt)))
-      .orderBy(asc(approvals.createdAt))
+      .orderBy(asc(approvals.createdAt), asc(approvals.id))
       .all();
-    return rows.filter((row) => !this.isExpired(row)).map((row) => this.toCard(row));
+    return rows.filter((row) => !isApprovalExpired(row)).map((row) => this.toCard(row));
   }
 
   /**
@@ -1012,7 +980,7 @@ export class ApprovalService {
   answerScope(approvalId: string): ApprovalAnswerScope | undefined {
     const row = this.db.select().from(approvals).where(eq(approvals.id, approvalId)).get();
     if (!row) return undefined;
-    return toAnswerScope(row, this.isExpired(row));
+    return toAnswerScope(row, isApprovalExpired(row));
   }
 
   /** The full server-owned request hash for one remote confirmation, never sent to a client. */
@@ -1057,7 +1025,7 @@ export class ApprovalService {
       )
       .orderBy(asc(approvals.createdAt))
       .all()
-      .find((row) => !this.isExpired(row));
+      .find((row) => !isApprovalExpired(row));
     if (waiting) return { limit: 'pending', approvalId: waiting.id };
 
     const denied = this.db
@@ -1110,6 +1078,32 @@ export class ApprovalService {
    */
   sweepExpired(): number {
     return sweepExpiredApprovals(this.db, (id) => this.settle(id, 'expired'));
+  }
+
+  /** End unspent approvals of exact obsolete IDs before their migrated surface is admitted. */
+  retireRenamedActions(exactOldActionIds: readonly string[]): number {
+    return retireRenamedActionApprovals(this.db, exactOldActionIds, (id) =>
+      settleApproval(id, 'action_renamed')
+    );
+  }
+
+  /**
+   * Refuse an exact ORIGINAL obsolete-action retry without creating or rebinding an approval.
+   * The future cutover caller must classify its known old wire name before invoking this seam.
+   */
+  retireRenamedRetry(
+    token: string,
+    originalBinding: ApprovalBinding,
+    exactOldActionIds: readonly string[]
+  ): RenamedApprovalRetry | undefined {
+    if (exactOldActionIds.length === 0) return undefined;
+    return retireRenamedApprovalRetry(
+      this.db,
+      this.findByToken(token),
+      originalBinding,
+      exactOldActionIds,
+      (id) => settleApproval(id, 'action_renamed')
+    );
   }
 
   /**
@@ -1194,11 +1188,6 @@ export class ApprovalService {
     return row;
   }
 
-  /** Whether a row's decision window has closed. Strict, so the boundary is live. */
-  private isExpired(row: ApprovalRow): boolean {
-    return Date.now() > new Date(row.expiresAt).getTime();
-  }
-
   /**
    * Stamp a row as spent, which is what makes a token single-use.
    *
@@ -1234,7 +1223,7 @@ export class ApprovalService {
     const row = this.db.select().from(approvals).where(eq(approvals.id, approvalId)).get();
     if (!row) return 'unknown';
     if (row.consumedAt || row.state !== 'pending') return 'not_pending';
-    if (this.isExpired(row)) {
+    if (isApprovalExpired(row)) {
       if (this.markConsumed(row.id)) this.settle(row.id, 'expired');
       return 'expired';
     }

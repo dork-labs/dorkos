@@ -2,7 +2,7 @@
  * Heartbeats at server startup and shutdown (spec `heartbeats` §3, §9, §11):
  * one call from the composition root builds the store, the outbox, the runner
  * and the event-wake hub, wires them to the services they read, hands over
- * what `GET /api/agents/:id/heartbeat` reads, and follows `heartbeats.enabled`.
+ * what `GET /api/agents/:agentId/heartbeat` reads, and follows `heartbeats.enabled`.
  *
  * - **Off is really off** (§3.6). With `heartbeats.enabled` false nothing is
  *   armed and nothing is answered: no beat timer, no outbox tick, no event-wake
@@ -29,10 +29,10 @@ import { resolveAgentIdForPath } from '../mesh/agent-path-lookup.js';
 import { resolveSessionCwd } from '../workspace/resolve-session-cwd.js';
 import { onDispatchLifecycle } from '../session/message-dispatcher.js';
 import { auditTrail } from '../audit/audit-trail.js';
-import type { HeartbeatRouterDeps } from '../../routes/heartbeats.js';
 import { liveWakersOffReader } from './wakers-off/live-wakers-off.js';
 import { setWakersOffReader } from './wakers-off/wakers-off-capability.js';
 import type { SessionOriginResolvers } from '../session/origin/session-origin-overlays.js';
+import type { SpaceTurnPort } from '../runs/index.js';
 import { createReportsToChain, OWNER_FALLBACK_ACCOUNT_ID } from './reports-to.js';
 import { HeartbeatStore } from './heartbeat-store.js';
 import { RaiseStore } from './raises/raise-store.js';
@@ -50,6 +50,7 @@ import { systemClock } from './beat-scheduler.js';
 import { heartbeatStatus } from './heartbeat-status.js';
 import { setRaiseRecipientCheck } from './heartbeat-capabilities.js';
 import { measureAgent } from './measures/measures.js';
+import { setHeartbeatPageReader } from './measures/page-capability.js';
 import { setHeartbeatStatusReader } from './measures/status-capability.js';
 import { mountTriage, type TriageMount } from './triage/triage-mount.js';
 import {
@@ -70,19 +71,14 @@ import {
 
 /** What the composition root hands over. */
 export interface HeartbeatsWiringDeps extends DeliveryDeps {
-  /**
-   * Where the status route's reads go (`GET /api/agents/:id/heartbeat`,
-   * mounted by `http/hono-api.ts`).
-   */
-  routes: {
-    heartbeat?: HeartbeatRouterDeps;
-  };
   /** The session list's origin overlays, which gain the chat list's Heartbeat label. */
   origins: SessionOriginResolvers;
   /** Mesh, once it runs. */
   meshCore: () => MeshCore | undefined;
   /** To-dos, for the gatherer, the prompt and due wakes. */
   todoPromises: TodoPromiseService;
+  /** The turn port's space face a beat starts its turn through; `undefined` before startup wired it. */
+  turnPort: () => SpaceTurnPort | undefined;
 }
 
 /** What the composition root keeps. */
@@ -236,7 +232,7 @@ export function startHeartbeats(deps: HeartbeatsWiringDeps): HeartbeatsHandle {
     hoursFor: () => hours(),
     gatherers: gatherersFor(db, deps.todoPromises, openWork.reader),
     todoPromises: deps.todoPromises,
-    launcher: createBeatTurnLauncher(deps.meshCore),
+    launcher: createBeatTurnLauncher(deps.turnPort),
     outbox,
     reports: { raises, managerOf, isAgent, presenceOf, nameOf },
     ownTurnRunning: (agentId) => ownTurnRunning(resolveAgentIdForPath, agentId),
@@ -310,6 +306,7 @@ export function startHeartbeats(deps: HeartbeatsWiringDeps): HeartbeatsHandle {
       triage.stop();
       setRaiseRecipientCheck(undefined);
       setHeartbeatStatusReader(undefined);
+      setHeartbeatPageReader(undefined);
       setWakersOffReader(undefined);
       hub.uninstall();
       outbox.stop();
@@ -413,7 +410,8 @@ function mountStatus(
           ...(days !== undefined ? { days } : {}),
         }),
     });
-  deps.routes.heartbeat = { status };
+  // The person's Heartbeat page (`heartbeat.view_page`); the owner alone sees held words.
+  setHeartbeatPageReader({ status });
   // An agent reads what anyone but the owner sees: no held words, no chat ids.
   setHeartbeatStatusReader({
     status: (agentId, days) => status(agentId, false, days),

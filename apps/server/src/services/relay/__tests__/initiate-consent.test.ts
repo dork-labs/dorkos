@@ -194,6 +194,16 @@ describe('createAgentSubjectResolver — by id, never by path (DOR-790)', () => 
 });
 
 describe('createInitiateConsentGate — the relay.bridge.* branch (DOR-871, spec §6.6)', () => {
+  /** A binding that bridges its chat to a room: the only kind a bridge delivery may use. */
+  const bridged = (overrides: Partial<AdapterBinding> = {}) =>
+    makeBinding({ bridge: 'room', roomId: 'room-1', ...overrides });
+
+  it('denies NO_BINDING when the chat binding is not bridged to a room', () => {
+    const from = buildBridgePrincipal('reply', 'tg1', 'chat-42');
+    const decision = gateFor(makeBinding({ bridge: 'off', roomId: null }))(from, HUMAN);
+    expect(decision).toMatchObject({ allowed: false, code: 'NO_BINDING' });
+  });
+
   it.each([
     ['case 1: reply, canReply on', 'reply', { canReply: true }, true],
     ['case 2: reply, canReply off', 'reply', { canReply: false }, false],
@@ -209,7 +219,7 @@ describe('createInitiateConsentGate — the relay.bridge.* branch (DOR-871, spec
     ],
   ] as const)('%s', (_label, classification, overrides, allowed) => {
     const from = buildBridgePrincipal(classification, 'tg1', 'chat-42');
-    const decision = gateFor(makeBinding(overrides))(from, HUMAN);
+    const decision = gateFor(bridged(overrides))(from, HUMAN);
     expect(decision.allowed).toBe(allowed);
     if (!allowed && !('enabled' in overrides)) expect(decision.code).toBe('INITIATE_NOT_ALLOWED');
   });
@@ -217,8 +227,8 @@ describe('createInitiateConsentGate — the relay.bridge.* branch (DOR-871, spec
   it("resolves consent from the SUBJECT, never the principal's claimed channel (confused deputy)", () => {
     const store: ConsentBindingStore = {
       resolve: (adapterId, chatId) => {
-        if (adapterId === 'tg1' && chatId === 'chat-42') return makeBinding({ canReply: false });
-        if (adapterId === 'tg1' && chatId === 'decoy-chat') return makeBinding({ canReply: true });
+        if (adapterId === 'tg1' && chatId === 'chat-42') return bridged({ canReply: false });
+        if (adapterId === 'tg1' && chatId === 'decoy-chat') return bridged({ canReply: true });
         throw new Error(`unexpected resolve(${adapterId}, ${chatId})`);
       },
     };
@@ -249,9 +259,9 @@ describe('createInitiateConsentGate — the relay.bridge.* branch (DOR-871, spec
   it('parses a dotted chat id positionally and still checks the right switch', () => {
     const chat = 'chat.42.with.dots';
     const subject = `relay.human.telegram.tg1.${chat}`;
-    const replyGate = gateFor(makeBinding({ canReply: false, canInitiate: true }), chat);
+    const replyGate = gateFor(bridged({ canReply: false, canInitiate: true }), chat);
     expect(replyGate(buildBridgePrincipal('reply', 'tg1', chat), subject).allowed).toBe(false);
-    const initiateGate = gateFor(makeBinding({ canReply: true, canInitiate: false }), chat);
+    const initiateGate = gateFor(bridged({ canReply: true, canInitiate: false }), chat);
     expect(initiateGate(buildBridgePrincipal('initiate', 'tg1', chat), subject).allowed).toBe(
       false
     );
@@ -259,7 +269,7 @@ describe('createInitiateConsentGate — the relay.bridge.* branch (DOR-871, spec
 
   it('does not require the sender to be a registered mesh agent', () => {
     const gate = createInitiateConsentGate({
-      bindingStore: storeFor(makeBinding({ canReply: true })),
+      bindingStore: storeFor(bridged({ canReply: true })),
       resolveAgentSubject: () => undefined,
     });
     expect(gate(buildBridgePrincipal('reply', 'tg1', 'chat-42'), HUMAN)).toEqual({ allowed: true });

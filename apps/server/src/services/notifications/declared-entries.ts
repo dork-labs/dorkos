@@ -46,6 +46,10 @@ import {
 } from './community-notifications.js';
 import { WEB_DEVICE_ENTRIES, type WebDevicePayloads } from './web-device-notifications.js';
 import {
+  COMPUTER_NOTICE_ENTRIES,
+  type ComputerNoticePayloads,
+} from './emitters/computer-notices.js';
+import {
   SIGN_IN_CHECK_ENTRIES,
   type SignInCheckPayloads,
 } from '../core/auth/factors/sign-in-check-notifications.js';
@@ -91,13 +95,19 @@ import {
   type McpReservedNamePayloads,
 } from '../mesh/global-mcp/global-mcp-reserved-name-notice.js';
 import {
+  PROGRAM_CARRIED_OVER_ENTRIES,
+  type ProgramCarriedOverPayloads,
+} from './emitters/program-carried-over.js';
+import {
   EXTENSION_STOPPED_ENTRIES,
   type ExtensionStoppedPayloads,
 } from '../extensions/isolation/notices/extension-stopped-notice.js';
 import {
+  RESTART_NOTICE_ENTRIES,
   WORK_NOT_STARTED_ENTRIES,
+  type RestartNoticePayloads,
   type WorkNotStartedPayloads,
-} from '../runs/effects/work-not-started.js';
+} from '../runs/effects/notice-kinds.js';
 
 /** The payloads of every declared kind, joined into `NotificationPayloads`. */
 export interface DeclaredPayloads
@@ -105,6 +115,7 @@ export interface DeclaredPayloads
     RemoteStepUpPayloads,
     ConnectorHoldPayloads,
     WebDevicePayloads,
+    ComputerNoticePayloads,
     SignInCheckPayloads,
     CommunityNotificationPayloads,
     SecretFilePayloads,
@@ -118,8 +129,10 @@ export interface DeclaredPayloads
     McpReservedNamePayloads,
     TodoChangePayloads,
     FolderRulesTooLongPayloads,
+    ProgramCarriedOverPayloads,
     ExtensionStoppedPayloads,
     WorkNotStartedPayloads,
+    RestartNoticePayloads,
     SpendingPayloads {}
 
 /** Every declared entry, spread into the registry's `ENTRIES`. */
@@ -127,6 +140,7 @@ export const DECLARED_ENTRIES = {
   ...REMOTE_STEP_UP_ENTRIES,
   ...CONNECTOR_HOLD_ENTRIES,
   ...WEB_DEVICE_ENTRIES,
+  ...COMPUTER_NOTICE_ENTRIES,
   ...SIGN_IN_CHECK_ENTRIES,
   ...COMMUNITY_NOTIFICATION_ENTRIES,
   ...SECRET_FILE_ENTRIES,
@@ -140,8 +154,10 @@ export const DECLARED_ENTRIES = {
   ...MCP_RESERVED_NAME_ENTRIES,
   ...TODO_CHANGE_ENTRIES,
   ...FOLDER_RULES_TOO_LONG_ENTRIES,
+  ...PROGRAM_CARRIED_OVER_ENTRIES,
   ...EXTENSION_STOPPED_ENTRIES,
   ...WORK_NOT_STARTED_ENTRIES,
+  ...RESTART_NOTICE_ENTRIES,
   ...SPENDING_ENTRIES,
 };
 
@@ -155,6 +171,7 @@ export const DECLARED_WIRED_KINDS = [
   'connector.destructive_pending',
   'connector.destructive_executed',
   'web.new_device',
+  'computer.duplicate',
   'signin.check_added',
   'signin.check_removed',
   'agent.secret_files',
@@ -168,7 +185,9 @@ export const DECLARED_WIRED_KINDS = [
   'mcp-server.reserved_name',
   'todo.changed',
   'agent.folder_rules_too_long',
+  'program.carried_over',
   'extension.stopped',
   'extension.work_not_started',
+  'turn.restarted',
   ...SPENDING_NOTIFICATION_KINDS,
 ] as const;

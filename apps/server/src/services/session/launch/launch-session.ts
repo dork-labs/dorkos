@@ -23,17 +23,13 @@ import path from 'node:path';
 import type { MeshCore } from '@dorkos/mesh';
 import type { MessageOpts, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import type { SendMessageRequest } from '@dorkos/shared/schemas';
-import { newDispatchId } from '@dorkos/shared/dispatch-id';
+import { newDispatchId } from '../../../lib/identity/dispatch-id.js';
 import { sanitizeWorkspaceKey } from '@dorkos/shared/workspace';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import type { PersonChatBinding } from '../../core/runtime-seam/person-draft-settings.js';
 import type { FreshDmBirth } from '../chat-messages/sending/chat-message-birth.js';
-import {
-  homeOf,
-  isInsideRoomsDir,
-  readHomeManifest,
-  resolveAgentHome,
-} from '../../core/agent-identity/index.js';
+import { homeOf, readHomeManifest } from '@dorkos/shared/agent-facts';
+import { sessionAgentFacts } from '../turn-port/agent-facts.js';
 import { reportUsageEvent } from '../../core/usage-reporter.js';
 import { recordDispatchEnd, recordDispatchStart } from '../../observability/dispatch-buffers.js';
 import { fullChatOf, getWorkspaceManager, workspaceGateFor } from '../../workspace/index.js';
@@ -41,7 +37,11 @@ import type { RoomSessionPlacePort } from '../../workspace/room-session-place.js
 import { DEFAULT_CWD } from '../../../lib/resolve-root.js';
 import { logError, logger } from '../../../lib/logger.js';
 import { runInDispatch } from '../../../lib/dispatch-context.js';
-import { dispatchMessage, type MessageDispatchResult } from '../message-dispatcher.js';
+import {
+  dispatchMessage,
+  type DispatchMessageOpts,
+  type MessageDispatchResult,
+} from '../message-dispatcher.js';
 import { getOrCreateProjector } from '../session-state-projector.js';
 import { persistenceModeFor } from '../projector-persistence.js';
 import { claudeCodeFacts } from '../resolution/claude-code-facts.js';
@@ -51,7 +51,7 @@ import type {
   LaunchAccountResolution,
 } from '../../core/usage/account-eligibility.js';
 import { agentPause } from '../../mesh/pause/agent-pause.js';
-import { isChatClientId } from '../chat-messages/chat-client-id.js';
+import { isChatClientId } from '@dorkos/shared/chat-client-id';
 import { agentLaunchCapMessage, claimCappedLaunch, isAgentLaunchCapFull } from './launch-cap.js';
 import {
   launchedByOf,
@@ -61,6 +61,11 @@ import {
   type SessionLauncher,
 } from './launch-caller.js';
 import { auditLaunched, auditRefusedLaunch } from './launch-audit.js';
+import {
+  PACKAGE_COMMAND_REFUSAL,
+  acceptPersonPackageCommand,
+  personTypedIt,
+} from '../package-commands/package-command-turn.js';
 import { launchBindingSourceArgs, resolveChatPlace } from './resolve-chat-place.js';
 import { registeredChatAgentPath } from './verify-chat-agent.js';
 import { recordedAgentOf, sessionToolWarnings } from './session-tool-warnings.js';
@@ -97,7 +102,8 @@ export interface DispatchSessionMessageOpts {
    * Count this launch against {@link agentLaunchMaxLive}: a session nobody
    * typed into (an agent's `session_start`, an automatic carry-over) holds one
    * slot from dispatch until its turn settles, and a launch that finds every
-   * slot taken is refused with `LAUNCH_CAP_FULL` before anything is written.
+   * slot taken answers {@link LaunchCapFull} before anything is written. Only
+   * the turn port's computer face sets it (spec `turns-survive-restarts` §3.9).
    */
   countsTowardLaunchCap?: boolean;
   /**
@@ -146,6 +152,21 @@ export interface DispatchSessionMessageOpts {
    * the server places itself (a schedule, a beat, a carry-over).
    */
   launcher?: SessionLauncher;
+  /**
+   * What a turn-port run carries beside its words: its system prompt's
+   * standing brief, the model and effort its caller resolved, a task's own
+   * level and approved rules (T12), a relay delivery's own level (T13), and an
+   * approval's verdict (T7, its wake). Passed straight through; see `DispatchMessageOpts`.
+   */
+  turnOptions?: Pick<
+    DispatchMessageOpts,
+    | 'systemPromptAppend'
+    | 'settings'
+    | 'taskTurn'
+    | 'relayTurn'
+    | 'approvalVerdict'
+    | 'protectedTurn'
+  >;
 }
 
 export {
@@ -167,8 +188,6 @@ export {
  * - `DESK_NOT_OWN` — the turn would stand inside a room's files, or a room's
  *   agent would stand in a folder that is not its own (`409`); or, with
  *   `launcherRefused`, the caller may not run a chat there (`403`, DOR-3644).
- * - `LAUNCH_CAP_FULL` — a capped launch found {@link agentLaunchMaxLive}
- *   turns already live.
  * - `ACCOUNT_NOT_ALLOWED` — the account this new session would run on may not
  *   work in its folder's project, whoever picked it (`409
  *   account_not_allowed_here`, spec `flow-multiproject` §8.4).
@@ -183,9 +202,9 @@ export interface SessionLaunchRefusal {
     | 'UNKNOWN_RUNTIME'
     | 'ROOM_SESSION_MOVED'
     | 'DESK_NOT_OWN'
-    | 'LAUNCH_CAP_FULL'
     | 'ACCOUNT_NOT_ALLOWED'
-    | 'AGENT_PAUSED';
+    | 'AGENT_PAUSED'
+    | typeof PACKAGE_COMMAND_REFUSAL.refused;
   /** The sentence a caller shows as-is. */
   message: string;
   /** With `AGENT_PAUSED`: the paused agent's mesh id, so the app can resume it. */
@@ -194,6 +213,18 @@ export interface SessionLaunchRefusal {
   accountError?: AccountNotAllowedError;
   /** With `DESK_NOT_OWN`: the caller's own place rule refused it, and which part. */
   launcherRefused?: LaunchPlaceRefusalCode;
+}
+
+/**
+ * A capped launch found {@link agentLaunchMaxLive} turns already live, so
+ * nothing started (§3.5). Not a refusal any caller shows: only the turn port's
+ * computer face sets `countsTowardLaunchCap`, and it reads this as `capFull`,
+ * which admission turns into a wait for a slot.
+ */
+export interface LaunchCapFull {
+  capFull: true;
+  /** Why, for the log. */
+  message: string;
 }
 
 /** The dispatcher's result for a message that went through, or why none did. */
@@ -206,7 +237,7 @@ export type DispatchSessionMessageResult =
  * @param result - What {@link dispatchSessionMessage} answered.
  */
 export function isSessionLaunchRefusal(
-  result: DispatchSessionMessageResult
+  result: DispatchSessionMessageResult | LaunchCapFull
 ): result is SessionLaunchRefusal {
   return 'refused' in result;
 }
@@ -253,7 +284,7 @@ export async function resolveRuntimeTypeForNewSession(opts: {
   // a folder that is no agent's home reads nothing. Fall back silently when no
   // manifest exists or the read fails — a missing manifest is not an error on
   // the hot path.
-  const manifestDir = homeOf(resolveAgentHome(opts.agentPath ?? opts.cwd));
+  const manifestDir = homeOf(sessionAgentFacts().home(opts.agentPath ?? opts.cwd));
   if (manifestDir) {
     try {
       const manifest = await readHomeManifest(manifestDir);
@@ -299,9 +330,15 @@ export async function resolveRuntimeTypeForNewSession(opts: {
  * @returns The dispatcher's result, or a {@link SessionLaunchRefusal} when the
  *   launch was refused (nothing was started or written).
  */
+export function dispatchSessionMessage(
+  opts: DispatchSessionMessageOpts & { countsTowardLaunchCap?: false }
+): Promise<DispatchSessionMessageResult>;
+export function dispatchSessionMessage(
+  opts: DispatchSessionMessageOpts
+): Promise<DispatchSessionMessageResult | LaunchCapFull>;
 export async function dispatchSessionMessage(
   opts: DispatchSessionMessageOpts
-): Promise<DispatchSessionMessageResult> {
+): Promise<DispatchSessionMessageResult | LaunchCapFull> {
   // A message that is not a beat's, into a chat a beat is running in, makes
   // that turn somebody's own (spec `heartbeats` §7.2).
   if (opts.origin.kind !== 'heartbeat') noteNonBeatMessage(opts.sessionId);
@@ -309,7 +346,7 @@ export async function dispatchSessionMessage(
   // Taken before any await, so two launches racing for the last slot cannot
   // both get it.
   if (isAgentLaunchCapFull()) {
-    return { refused: 'LAUNCH_CAP_FULL', message: agentLaunchCapMessage() };
+    return { capFull: true, message: agentLaunchCapMessage() };
   }
   const release = claimCappedLaunch();
   try {
@@ -511,6 +548,8 @@ async function launchSessionMessage(
           }),
           // A chat set to Full autonomy has no limits (DOR-3343): see `fullChatOf`.
           fullChat: fullChatOf(sessionId),
+          // Made for this chat: the work graph records it opened the worktree (DOR-5265).
+          chatId: sessionId,
         })
       );
       effectiveCwd = workspace.path;
@@ -533,7 +572,7 @@ async function launchSessionMessage(
   // room binding, anything. Asked before the session is bound, so a refused
   // launch writes nothing — and nothing that runs in a turn's folder (the
   // per-turn git status, a hook, the agent's shell) ever runs in one.
-  if (effectiveCwd !== undefined && isInsideRoomsDir(effectiveCwd)) {
+  if (effectiveCwd !== undefined && sessionAgentFacts().insideRoomsDir(effectiveCwd)) {
     return {
       refused: 'DESK_NOT_OWN',
       message:
@@ -622,6 +661,14 @@ async function launchSessionMessage(
       accountError: accountRefusal,
     };
   }
+
+  const packageCommand = await acceptPersonPackageCommand(
+    () => runtimeRegistry.get(runtimeType),
+    personTypedIt(opts.launcher?.kind, origin.kind, resolvedChatPlace.forAgent),
+    effectiveCwd,
+    opts.request
+  );
+  if (packageCommand === 'unavailable') return PACKAGE_COMMAND_REFUSAL;
   // The registry seeds this session's model, effort and trust stop from the
   // server defaults if this call is what BINDS it — see `resolveSessionDefaults`
   // — filling only what nobody chose, and re-checking a mode chosen before the
@@ -736,6 +783,7 @@ async function launchSessionMessage(
       ...(warnings ? { launchWarnings: warnings } : {}),
       cwd: effectiveCwd,
       context,
+      ...(packageCommand ? { packageCommand } : {}),
       // Background this turn's opener attached to it. It rides the neutral
       // context bag, never `content`: the prompt stays the person's message
       // byte for byte, and the seed is stripped from every rendered transcript.
@@ -760,6 +808,7 @@ async function launchSessionMessage(
       ...(opts.carriedMarks?.outsider === true
         ? { carriedMarks: { outsider: true as const } }
         : {}),
+      ...opts.turnOptions,
       projector,
       runtime,
       onError: (err) => {

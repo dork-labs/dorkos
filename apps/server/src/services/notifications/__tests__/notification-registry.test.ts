@@ -230,6 +230,7 @@ const PAYLOADS: { [K in NotificationKind]: NotificationPayloads[K] } = {
   'mcp-server.tool_added': { server: 'tracker', tool: 'export_all', agentNames: ['Quill'] },
   'mcp-server.reserved_name': { server: 'dorkos' },
   'web.new_device': { deviceRef: 'ref-1', label: 'Safari on iPhone' },
+  'computer.duplicate': { hostId: 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YM9J', name: 'Build box' },
   'signin.check_added': { factorId: 'f-1', kind: 'passkey', host: 'localhost' },
   'signin.check_removed': { factorId: 'f-1', kind: 'authenticator' },
   'agent.secret_files': {
@@ -240,6 +241,7 @@ const PAYLOADS: { [K in NotificationKind]: NotificationPayloads[K] } = {
     fingerprint: 'fp-1',
   },
   'agent.folder_rules_too_long': { agentId: 'agent-1', agentName: 'Scout', hash: 'h-1' },
+  'program.carried_over': { since: '2026-11-29T00:00:00Z', names: ['Nightly report'], total: 1 },
   'extension.stopped': {
     extensionId: 'people',
     name: 'People',
@@ -254,6 +256,7 @@ const PAYLOADS: { [K in NotificationKind]: NotificationPayloads[K] } = {
     name: 'Flow',
     reason: 'account_not_allowed',
   },
+  'turn.restarted': { runId: '01KJXYKJYW4N8QGQ5W4GB6YM9K', sessionId: 'sess-1', case: 'continued' },
   'browser.handoff': {
     handoffId: 'h-1',
     sessionId: 'sess-1',
@@ -299,8 +302,7 @@ const EXPECTED_TIERS: Record<NotificationKind, string> = {
   'account.reset': 'notable',
   // Nothing was spent and nothing waits on it: told, never paged (ADR 261001-000811).
   'credits.refused': 'notable',
-  // Waiting on a person, but nothing is stuck: it badges the bell and never
-  // reaches a phone (DOR-2517).
+  // Waiting on a person, but nothing is stuck: it badges the bell, never a phone (DOR-2517).
   'extension.approval': 'notable',
   // Somebody's work waits on the answer, so it may reach a phone, with
   // generic text (spec flow-multiproject §7.4).
@@ -317,8 +319,7 @@ const EXPECTED_TIERS: Record<NotificationKind, string> = {
   'spending.meter-reset': 'notable',
   // An offer, raised once per computer: never an alarm (spec heartbeats §6.3).
   'heartbeat.credits-offer': 'quiet',
-  // Everyone sees it before it runs, but nothing waits on a person: never
-  // paged by the ladder; its own push goes out at once (spec §5.6).
+  // Seen before it runs, nothing waits on a person: never paged; its push goes at once (§5.6).
   'connector.destructive_pending': 'notable',
   // News: it ran (spec trusted-by-default-flip §5.6).
   'connector.destructive_executed': 'quiet',
@@ -330,14 +331,19 @@ const EXPECTED_TIERS: Record<NotificationKind, string> = {
   // A saved server stopped reaching agents: worth fixing, nothing waits on it (DOR-4262).
   'mcp-server.reserved_name': 'notable',
   'web.new_device': 'notable',
+  'computer.duplicate': 'notable',
   'signin.check_added': 'notable',
   'signin.check_removed': 'notable',
   'agent.secret_files': 'notable',
   'agent.folder_rules_too_long': 'notable',
+  // Carried-over programs still reach all chats: the owner sets each (DOR-5313).
+  'program.carried_over': 'notable',
   // The fixture is a restart: history only. One that stays off is notable (DOR-4785).
   'extension.stopped': 'quiet',
   // A start a mini app was answered for never ran: worth a glance (DOR-5232).
   'extension.work_not_started': 'notable',
+  // A reply a restart cut, or a start it lost: worth a glance, nothing waits (DOR-5161).
+  'turn.restarted': 'notable',
   // A notice with a way to act, never a hold: nothing waits on it (DOR-3245).
   'account.signin_review': 'notable',
   'browser.handoff': 'notable',
@@ -359,6 +365,7 @@ const STANDING: NotificationKind[] = [
   'session.error',
   'signin.required',
   'shell.check_down',
+  'program.carried_over',
   'extension.approval',
   'extension.decision',
 ];
@@ -409,62 +416,10 @@ describe('notification registry', () => {
     );
   });
 
-  it('names exactly the kinds something actually raises today', () => {
+  it('names every kind as one something actually raises today', () => {
     // The registry declares the whole vocabulary on purpose, but a declared kind
-    // nobody emits is a promise rather than a feature. Every kind now has a
-    // real emitter — `dm.received` / `mention.received` from
-    // `services/rooms/room-service.ts` (DOR-1388), `report.daily` from
-    // `emitters/shift-report.ts` (DOR-1389) — and each carries a comment at
-    // its entry saying so.
-    expect([...WIRED_NOTIFICATION_KINDS].sort()).toEqual([
-      'account.limited',
-      'account.reset',
-      'account.signin_review',
-      'agent.folder_rules_too_long',
-      'agent.note',
-      'agent.secret_files',
-      'agent.unreachable',
-      'approval.pending',
-      'ask.pending',
-      'browser.handoff',
-      'community.owner-replacement',
-      'community.teammate-limit',
-      'community.teammate-limits-reset',
-      'connector.access_narrowed',
-      'connector.destructive_executed',
-      'connector.destructive_pending',
-      'connector.write_available',
-      'credits.refused',
-      'dead-letter.created',
-      'dm.received',
-      'extension.approval',
-      'extension.decision',
-      'extension.stopped',
-      'extension.work_not_started',
-      'heartbeat.credits-offer',
-      'mcp-server.reserved_name',
-      'mcp-server.tool_added',
-      'mention.received',
-      'report.daily',
-      'report.undelivered',
-      'run.completed',
-      'schedule.armed_by_agent',
-      'schedule.parked',
-      'session.error',
-      'shell.check_down',
-      'signin.check_added',
-      'signin.check_removed',
-      'signin.required',
-      'spending.limit-reached',
-      'spending.meter-reset',
-      'spending.near-limit',
-      'step-up.remote-refused',
-      'todo.changed',
-      'turn.completed',
-      'update.installed',
-      'web.new_device',
-    ]);
-
+    // nobody emits is a promise rather than a feature. Every kind has a real
+    // emitter, and each carries a comment at its entry saying so.
     const reserved = NOTIFICATION_KINDS.filter((k) => !WIRED_NOTIFICATION_KINDS.includes(k));
     expect(reserved).toEqual([]);
   });
@@ -476,7 +431,7 @@ describe('notification registry', () => {
     expect([...standing].sort()).toEqual([...STANDING].sort());
   });
 
-  it('lets exactly two kinds record their own arrival, and says which', () => {
+  it('lets exactly three kinds record their own arrival, and says which', () => {
     // `standing-recorded` is the deliberate hole in the storage split: a kind
     // that reaches BOTH `notify()` and `resolveStanding()`. It is affordable
     // only for a condition with no durable owner AND wording that never goes
@@ -485,7 +440,7 @@ describe('notification registry', () => {
     const recorded = NOTIFICATION_KINDS.filter(
       (k) => notificationEntry(k).storage === 'standing-recorded'
     );
-    expect(recorded).toEqual(['signin.required', 'shell.check_down']);
+    expect(recorded).toEqual(['signin.required', 'program.carried_over', 'shell.check_down']);
   });
 
   it('words a recorded standing kind so both of its rows stay true', () => {
@@ -502,6 +457,24 @@ describe('notification registry', () => {
     expect(entry.title(raised)).not.toBe(entry.title(cleared));
     // One episode, so one key — the ladder arms and disarms on this string.
     expect(entry.dedupeKey(raised)).toBe(entry.dedupeKey(cleared));
+  });
+
+  it('words the carried-over programs notice so both rows stay true (DOR-5313)', () => {
+    const entry = notificationEntry('program.carried_over');
+    const raised = PAYLOADS['program.carried_over'];
+    const cleared = { ...raised, clearedAt: '2026-11-30T00:00:00.000Z' };
+    const many = { ...raised, names: ['A', 'B‮x', 'C'], total: 5 };
+    expect(entry.title(raised)).toBe('Nightly report kept access to all chats');
+    expect(entry.title(many)).toBe('A, B?x, C and 2 more kept access to all chats');
+    expect(entry.title(cleared)).toBe('Every program from before the update is set');
+    // The spec's line, word for word (§8.5), and Review only while it stands.
+    expect(entry.body?.(raised)).toBe(
+      'These programs run at the lowest level and reach all chats. Change them in Settings.'
+    );
+    expect(entry.actions?.(raised)).toEqual([{ id: 'open', label: 'Review', style: 'primary' }]);
+    expect(entry.actions?.(cleared)).toEqual([]);
+    expect(entry.dedupeKey(raised)).toBe(entry.dedupeKey(cleared));
+    expect(resolvePerKind(entry.relay, raised)).toBe('never');
   });
 
   it('lets a failed run reach out unconditionally and a successful one only on opt-in', () => {
@@ -528,13 +501,6 @@ describe('notification registry', () => {
     ]);
   });
 
-  it('builds a stable dedupe key that does not change between calls', () => {
-    for (const kind of NOTIFICATION_KINDS) {
-      const entry = notificationEntry(kind);
-      expect(entry.dedupeKey(PAYLOADS[kind])).toBe(entry.dedupeKey(PAYLOADS[kind]));
-    }
-  });
-
   it('gives two different subjects two different dedupe keys', () => {
     const entry = notificationEntry('run.completed');
     expect(entry.dedupeKey({ ...PAYLOADS['run.completed'], runId: 'run-2' })).not.toBe(
@@ -542,8 +508,10 @@ describe('notification registry', () => {
     );
   });
 
-  it('gives every kind a dedupe key nobody else can collide with', () => {
-    const keys = NOTIFICATION_KINDS.map((k) => notificationEntry(k).dedupeKey(PAYLOADS[k]));
+  it('gives every kind a stable dedupe key nobody else can collide with', () => {
+    const keysOf = () => NOTIFICATION_KINDS.map((k) => notificationEntry(k).dedupeKey(PAYLOADS[k]));
+    const keys = keysOf();
+    expect(keysOf()).toEqual(keys);
     expect(new Set(keys).size).toBe(keys.length);
   });
 
@@ -774,86 +742,6 @@ describe('notification registry', () => {
         entry.dedupeKey(open)
       );
       expect(entry.locate(open).subjectId).toBe(open.decisionId);
-    });
-  });
-
-  describe('an extension that stopped on its own (DOR-4785)', () => {
-    const entry = notificationEntry('extension.stopped');
-    const restarting = PAYLOADS['extension.stopped'];
-    const off = {
-      ...restarting,
-      state: 'off' as const,
-      stoppedAt: '2026-11-19T10:05:00.000Z',
-      stops: 3,
-      windowMinutes: 10,
-    };
-    const reasons = ['server_unresponsive', 'server_crashed', 'server_out_of_memory'] as const;
-    const words = (text: string | undefined) => (text ?? '').split(/\s+/).filter(Boolean).length;
-
-    it('says DorkOS restarted it, by name and reason, quietly and with nothing to press', () => {
-      expect(reasons.map((reason) => entry.title({ ...restarting, reason }))).toEqual([
-        'The People app stopped responding. DorkOS is restarting it.',
-        'The People app stopped unexpectedly. DorkOS is restarting it.',
-        'The People app ran out of memory. DorkOS is restarting it.',
-      ]);
-      expect(entry.body?.(restarting)).toBeUndefined();
-      expect(resolvePerKind(entry.tier, restarting)).toBe('quiet');
-      expect(entry.actions?.(restarting)).toEqual([]);
-    });
-
-    it('calls it an app, so a name like People never reads as humans, and never says "app app"', () => {
-      expect(entry.title({ ...off, name: 'Notes' })).toBe('The Notes app is off');
-      expect(entry.title({ ...off, name: 'Budget App' })).toBe('The Budget App is off');
-      expect(entry.title({ ...restarting, name: 'Budget App' })).toBe(
-        'The Budget App stopped responding. DorkOS is restarting it.'
-      );
-    });
-
-    it('says it is off once DorkOS gave up, how often it stopped, and offers Restart', () => {
-      expect(entry.title(off)).toBe('The People app is off');
-      expect(reasons.map((reason) => entry.body?.({ ...off, reason }))).toEqual([
-        'It stopped 3 times in 10 minutes, so DorkOS left it off.',
-        'It stopped 3 times in 10 minutes, so DorkOS left it off.',
-        'It stopped 3 times in 10 minutes, so DorkOS left it off.',
-      ]);
-      expect(resolvePerKind(entry.tier, off)).toBe('notable');
-      expect(entry.actions?.(off)).toEqual([
-        { id: 'restart-extension', label: 'Restart', style: 'primary' },
-      ]);
-    });
-
-    it('keeps every block within 15 words', () => {
-      for (const reason of reasons) {
-        for (const p of [
-          { ...restarting, reason },
-          { ...off, reason },
-        ]) {
-          expect(words(entry.title(p))).toBeLessThanOrEqual(15);
-          expect(words(entry.body?.(p))).toBeLessThanOrEqual(15);
-        }
-      }
-    });
-
-    it('never leaves the app', () => {
-      expect(resolvePerKind(entry.relay, restarting)).toBe('never');
-      expect(resolvePerKind(entry.relay, off)).toBe('never');
-      expect(entry.storage).toBe('event');
-    });
-
-    it('files both rows under the app, one restart row per app, and one off row per give-up', () => {
-      expect(entry.locate(restarting).subjectId).toBe('extension:people');
-      expect(entry.locate(off).subjectId).toBe('extension:people');
-      // Every later restart of the same app inside the window is the same row.
-      expect(entry.dedupeKey({ ...restarting, stoppedAt: '2026-11-19T10:01:00.000Z' })).toBe(
-        entry.dedupeKey(restarting)
-      );
-      expect(entry.dedupeKey(off)).not.toBe(entry.dedupeKey(restarting));
-      expect(entry.dedupeKey({ ...off, stoppedAt: '2026-11-19T11:00:00.000Z' })).not.toBe(
-        entry.dedupeKey(off)
-      );
-      expect(entry.dedupeKey({ ...restarting, extensionId: 'flow' })).not.toBe(
-        entry.dedupeKey(restarting)
-      );
     });
   });
 

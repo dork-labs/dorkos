@@ -46,13 +46,13 @@ DorkOS has one identity core — [Better Auth](https://better-auth.com) — embe
 
 The gate is decided per request, not by one global login flag. `gateAccessFor` in `apps/server/src/services/core/auth/gate-policy.ts` classifies where the caller came from, then `decideSessionGate` applies that answer to gated paths:
 
-| Request                                            | Gate policy                                                                           |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| This computer                                      | Open unless `auth.enabled` asks for a password here too                               |
-| Another device, including Wi-Fi, a tunnel or proxy | Credential required; the ownerless container exception is defined in `gate-policy.ts` |
-| Hub                                                | Credential required                                                                   |
-| Agent computer                                     | A local caller needs an agent credential; other callers are refused                   |
-| Session relay                                      | Refused by this gate; the relay has its own chat-only path                            |
+| Request                                                              | Gate policy                                                                           |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| This computer                                                        | Open unless `auth.enabled` asks for a password here too                               |
+| Another device, including a device on the network, a tunnel or proxy | Credential required; the ownerless container exception is defined in `gate-policy.ts` |
+| Hub                                                                  | Credential required                                                                   |
+| Agent computer                                                       | A local caller needs an agent credential; other callers are refused                   |
+| Session relay                                                        | Refused by this gate; the relay has its own chat-only path                            |
 
 `session-gate.ts` also keeps exempt login/health/static paths reachable. On an open request it can still record a verified browser session with the app's person proof; open does not mean that every program is the person. Person-only writes use `personSessionRequired`, which requires a browser session once an owner exists even on this computer with `auth.enabled: false`. An API key is not that browser session. Changing the local password setting is read per request and needs no restart.
 
@@ -103,6 +103,8 @@ A human author's natural key is `user:<betterAuthUserId>` — opaque, free of pe
 
 `resolveCaller` (`routes/room-caller.ts`) is the only caller, and it runs the rebind on the owner's first request after the account exists. That is what covers **both** ways an owner is created: the web enable-login flow, and `dorkos auth enable`, which runs in its own process and has no server hook to fire. Its no-session branch resolves the owner too, rather than minting a fresh `'local'` author — otherwise turning **Require login** back off would strand every room, membership and cursor behind an author id nothing points at.
 
+That no-session read reaches the owner only for a request the gate classifies as this computer, with "Ask for a password on this computer too" off (DOR-5534). `room-caller.ts` does not read the request's class itself: the gate refuses a request from the network or a tunnel that carries no sign-in, and an agent header that does not verify is refused before any branch. `routes/__tests__/room-entries-read-this-computer-only.test.ts` drives the real gate to pin the allowed read at this computer and its refusals: the network, both kinds of tunnel, and an unverified agent header. A valid agent header reads as its agent, not the owner (the V7 table in `routes/__tests__/room-caller-person-session.test.ts`).
+
 ### Exposure guard: BOTH facts required
 
 An instance may be exposed beyond localhost — an ngrok tunnel, or a non-loopback `app.listen` bind — only when `auth.enabled` **and** an owner account exists. Requiring both is deliberate: `auth.enabled: false` means the gate never runs, so even with users on disk the API is open, and exposure must stay blocked.
@@ -146,7 +148,7 @@ Do not confuse it with a locality check. `Host` says which name the caller asked
 - **Open request on this computer, `/a2a`:** `GET` agent-card discovery can pass without a token; `POST` execution needs one.
 - **Credential-required or sealed agent-computer request:** no tokenless access on either surface. Another device cannot use this computer's local token. A sealed agent computer can accept its local token, but not anonymous reads.
 
-The earlier app-wide session gate covers `/mcp`. Where that gate requires a person credential, a session cookie or per-user API key must pass it before the MCP acceptors run; the static override alone cannot satisfy that earlier gate. A2A is authorized by its own MCP-auth path. On the Wi-Fi route, `verifyRequestAuth` ignores session cookies for these tool surfaces and requires a bearer key. See `apps/server/src/middleware/mcp-auth.ts`; do not infer any of these rules solely from `auth.enabled`.
+The earlier app-wide session gate covers `/mcp`. Where that gate requires a person credential, a session cookie or per-user API key must pass it before the MCP acceptors run; the static override alone cannot satisfy that earlier gate. A2A is authorized by its own MCP-auth path. On the network route, `verifyRequestAuth` ignores session cookies for these tool surfaces and requires a bearer key. See `apps/server/src/middleware/mcp-auth.ts`; do not infer any of these rules solely from `auth.enabled`.
 
 The old global `dork_mcp_*` key is folded into a per-user key by `seedLegacyMcpApiKey(db)`, run on the owner-creation seam and at startup. It inserts the exact key value as an owner-owned Better Auth key (via the plugin's `defaultKeyHasher`) and clears `config.mcp.apiKey` in the same operation — idempotent, so existing MCP clients keep working without a restart. The removed `POST /api/config/mcp/generate-key` and `DELETE /api/config/mcp/api-key` endpoints are replaced by the Better Auth `/api/auth/*` API-key endpoints (client UI in `features/auth`). `GET /api/config` reports the MCP `authSource` as `'env' | 'user-keys' | 'local-token' | 'none'` — `'local-token'` being the normal login-off answer, and `'none'` only the degenerate case where no token could be generated. `authConfigured` is `authSource !== 'none'`, so a default install reports the surface as gated, because it is.
 
@@ -156,7 +158,7 @@ Cookies are `httpOnly`, `secure` in production, `sameSite: 'lax'` (the P2 device
 
 ### Client wiring
 
-The client auth slice (`features/auth`) exposes Better Auth only through hooks (`useSignIn`, `useSignUp`, `useSignOut`, `useCurrentUser`, `useApiKeys`) so no component imports the library directly. `AuthGuard` renders `LoginScreen` when the app-wide auth-required signal is set (a gated request returned `401 AUTH_REQUIRED`); otherwise it is a transparent pass-through (progressive disclosure — no user affordances appear when login is off). It is wired into the client shell (`main.tsx`). `HttpTransport`'s fetch paths send `credentials: 'include'` so the session cookie rides along. See `contributing/architecture.md` for the Transport story.
+The client auth slice (`features/auth`) exposes Better Auth only through hooks (`useSignIn`, `useSignUp`, `useSignOut`, `useCurrentUser`); a person's API keys are programs, on `/api/programs` through the Transport (`usePrograms` and its siblings) so no component imports the library directly. `AuthGuard` renders `LoginScreen` when the app-wide auth-required signal is set (a gated request returned `401 AUTH_REQUIRED`); otherwise it is a transparent pass-through (progressive disclosure — no user affordances appear when login is off). It is wired into the client shell (`main.tsx`). `HttpTransport`'s fetch paths send `credentials: 'include'` so the session cookie rides along. See `contributing/architecture.md` for the Transport story.
 
 ## Config fields & migrations
 
@@ -320,12 +322,12 @@ Hard-isolated from `marketplaceInstallEvents`: no foreign key, join column, or s
 
 ### Revocation semantics (→ 401)
 
-Revoke from `/account/instances` (or `POST /api/instances/revoke`, ownership-enforced). `revokeInstance` (`apps/site/src/lib/instance-service.ts`) **deletes the owning API key** so it immediately stops verifying, and stamps `instance.revokedAt`. The instance detects the `401` on its next heartbeat, and `CloudLinkManager` clears `config.cloud.instanceToken`, sets the `unlinked` state with reason `"This instance was unlinked"`, and stops the heartbeat timer — no retry-loop on a dead key. `dorkos cloud logout` / `POST /api/cloud/unlink` is best-effort local: it clears the local token but cannot self-revoke (cloud revoke is session-guarded; a human revokes from `/account/instances`).
+Revoke from `/account/instances` (or `POST /api/instances/revoke`, ownership-enforced). `revokeInstance` (`apps/site/src/lib/instance-service.ts`) **deletes the owning API key** so it immediately stops verifying, and stamps `instance.revokedAt`. The instance detects the `401` on its next heartbeat, and `CloudLinkManager` clears `config.cloud.instanceToken`, sets the `unlinked` state with reason `"This instance was unlinked"`, and stops the heartbeat timer — no retry-loop on a dead key. `dorkos cloud logout` / `DELETE /api/cloud/account-link` is best-effort local: it clears the local token but cannot self-revoke (cloud revoke is session-guarded; a human revokes from `/account/instances`).
 
 ### Local wiring
 
 - **Config:** the `cloud` section (`packages/shared/src/config-schema.ts`) — `instanceToken` (sensitive), `instanceName`, `linkedAccountLabel`; fresh-install defaults come from the schema.
-- **Local routes:** `apps/server/src/routes/cloud.ts` — `POST /api/cloud/link/start`, `GET /api/cloud/link/status` (`idle | pending | linked | expired | denied | unlinked`), `POST /api/cloud/unlink`, `GET /api/cloud/status`.
+- **Local routes:** `apps/server/src/routes/cloud.ts` — `POST /api/cloud/link-flows`, `GET /api/cloud/account-link` (`idle | pending | linked | expired | denied | unlinked`), `DELETE /api/cloud/account-link`, `GET /api/cloud/status`.
 - **CLI:** `dorkos cloud login | logout | status` (`packages/cli/src/commands/cloud-dispatcher.ts`) — the device flow talks directly to the cloud, so it works headless.
 - **Client:** the Settings → "DorkOS account" panel (`apps/client/src/layers/features/cloud-link/`) drives the four `Transport` cloud methods (`cloud-methods.ts`); it is visible regardless of local login.
 

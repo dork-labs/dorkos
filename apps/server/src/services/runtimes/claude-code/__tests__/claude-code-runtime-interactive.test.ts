@@ -195,7 +195,7 @@ describe('ClaudeCodeRuntime interactive tools', () => {
       // query otherwise. With no cached capability for this model (cold cache),
       // the runtime sends the safe mode rather than gambling the turn. The
       // operator's stored choice is untouched and the send explains itself —
-      // both pinned in message-sender-auto-mode.test.ts, along with the
+      // both pinned in message-sender-turn-status.test.ts, along with the
       // pass-through once the capability IS known.
       manager.ensureSession('sess-1', { permissionMode: 'auto' });
 

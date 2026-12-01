@@ -198,7 +198,7 @@ DorkOS Cloud today offers accounts, remote access and credits. **Built.** Manage
 
 ### Publishing
 
-Anyone with a free account can publish a mini app or a doc as a published page: a saved copy with a link, within limits on size, storage, use and how long a page stays up. A published mini app is a live app: anyone it is shared with can use it on the web, with no DorkOS of their own. A new page is private until it is shared: with named people, with a space's members, with anyone who has the link, or listed in public. An agent can publish; an agent needs a yes to widen who can open a page. Bigger limits are paid. Pages live on their own separate web address, with abuse controls. **Later** (roadmap item 19, ADR `261125-183122`).
+You can publish a mini app or a doc as a published page: a saved copy with a link, within limits on size, storage, use and how long a page stays up. Our own accounts publish first; sign-up for everyone else opens once the abuse controls are in. Pages live on DorkOS Publish, a service of its own, on their own separate web address, and stay up while your computer sleeps. A published mini app is a live app: anyone it is shared with can use it on the web, with no DorkOS of their own. A new page is private until it is shared: with people on its list, by a password, or with anyone who has the link; later with a space's members, or listed in public. An agent can publish; an agent needs a yes to widen who can open a page. Bigger limits are paid. **Later** (roadmap item 19, ADR `261125-183122`).
 
 ---
 
@@ -210,7 +210,9 @@ The marketplace has one package type: the plugin. A plugin lists what it contain
 
 ### Everything is programmable
 
-With the right key, a person or an agent can control all of a DorkOS, on a laptop or remote, through a CLI, an SDK and API, and GraphQL queries over everything with live subscriptions to any event. Each account has its own API keys, kept in its own vault, limited to its access level, never shared, rotated by the account and expiring by policy. MCP stays as the way agents get started: getting their keys and doing core tasks. DorkOS will also keep the links between things: which chat started which chat, which chat opened a pull request, which ticket an agent is working on. You will be able to see a chat's family tree and every pull request an agent made. Every way of reading DorkOS, the API, the CLI, MCP and later GraphQL, will come from one description, so they always agree. **Later.**
+With the right key, a person or an agent can control all of a DorkOS, on a laptop or remote, through a CLI, an SDK and API, and GraphQL queries over everything with live subscriptions to any event. Each account has its own API keys, kept in its own vault, limited to its access level, never shared, rotated by the account and expiring by policy. MCP stays as the way agents get started: getting their keys and doing core tasks. Every way of reading DorkOS, the API, the CLI, MCP and later GraphQL, will come from one description, so they always agree. **Later.**
+
+DorkOS keeps the links between things: which chat started which chat, which chat opened a pull request, which ticket an agent is working on. You can see a chat's family tree and the pull requests a chat or an agent made. **Built.**
 
 ### Decision models as first-line support
 

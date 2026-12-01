@@ -9,15 +9,9 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { sessionLocations } from '@dorkos/db';
 import { initBoundary } from '../../lib/boundary.js';
 import { createSessionLocationsRoutes, MAX_SESSION_LOCATIONS } from '../session-locations.js';
-import type { RequestFacts } from '../../http/request-facts.js';
+import { sessionLocationStore } from '../../services/core/runtime-seam/session-location-store.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 
-vi.mock('../extensions-person-bar.js', () => ({
-  assessPerson: (facts: RequestFacts) =>
-    facts.headers['x-dorkos-agent']
-      ? { status: 403, body: { title: 'Person required', status: 403, code: 'person_only' } }
-      : null,
-}));
 // The routes are served through the `/api` chain, whose host guard and session
 // gate read the login setting: off, as on a fresh install.
 vi.mock('../../services/core/config-manager.js', () => ({
@@ -34,7 +28,10 @@ const listener = swappableServer();
 function app(owner = 'owner-a') {
   return listener.mount(
     honoGroupListener(
-      { path: '/api/session-locations', routes: createSessionLocationsRoutes(db) },
+      {
+        path: '/api/session-locations',
+        routes: createSessionLocationsRoutes(sessionLocationStore(db)),
+      },
       {
         // The signed-in person the session gate would have resolved.
         before: async (c, next) => {

@@ -287,7 +287,7 @@ The verdicts apply during Phase 6.4 compilation. No `covers:` bookkeeping is nee
 
 Present the release plan compactly: current → new version, bump type and reasoning, the changelog/commit signals, the changes to be released, the curation outcome (kept/dropped/folded counts **plus the dropped bullets themselves**, so a wrong drop is visible before it happens), and the mechanical steps ahead (files modified: `VERSION`, `packages/cli/package.json`, root `package.json`, `apps/desktop/package.json`, `CHANGELOG.md`, `docs/changelog.mdx`, blog post; `changelog/unreleased/` fragments deleted; media freshness check + `apps/site/public/product/archive/vX.Y.Z/` written for the embedded shots; plus `changelog/archive/` + `docs/changelog-archive.mdx` if any version ages past the 10-version cap; git commit `chore(release): vX.Y.Z` on a `release/vX.Y.Z` worktree branch → PR → merge queue; **then tag the merged squash SHA, publish npm, and create the draft GitHub Release** — a patch/minor run carries all the way through these without another stop).
 
-Also note: since DOR-4030, pushing the `vX.Y.Z` tag publishes only the Community image and its signed manifest (`publish-community.yml`, which holds no release secret). Everything else that publishes (the desktop apps, the GHCR Docker images and their Docker Hub mirror, the Homebrew tap) runs only when started by hand **on `main`** with `tag: vX.Y.Z`, and each step that holds a release secret waits for its environment's approval (Phase 6.11b). The "Desktop Release" workflow (`.github/workflows/desktop-release.yml`) then builds the macOS (signed + notarized) and Windows apps from that tag's checked commit, attaches their installers + `latest*.yml` to the **draft** release created in Phase 6.11, and publishes that draft. It is a separate workflow, so a desktop build failure can never unwind the product release created here (npm + changelog are already published). Publishing the GitHub Release is gated on macOS only: its `publish` job runs only once `build-macos` and its install-verification pass, so a macOS failure deliberately holds the release as a draft. The Windows alpha is non-gating (`continue-on-error`) and can never block it.
+Also note: since DOR-4030, pushing the `vX.Y.Z` tag publishes only the Community image and its signed manifest (`publish-community.yml`, which holds no release secret). Everything else that publishes (the desktop apps, the GHCR Docker images and their Docker Hub mirror, the Homebrew tap) runs only when started by hand **on `main`** with `tag: vX.Y.Z`, and each step that holds a release secret runs in an environment that deploys only `main` and needs no approval (Phase 6.11b). The "Desktop Release" workflow (`.github/workflows/desktop-release.yml`) then builds the macOS (signed + notarized) and Windows apps from that tag's checked commit, attaches their installers + `latest*.yml` to the **draft** release created in Phase 6.11, and publishes that draft. It is a separate workflow, so a desktop build failure can never unwind the product release created here (npm + changelog are already published). Publishing the GitHub Release is gated on macOS only: its `publish` job runs only once `build-macos` and its install-verification pass, so a macOS failure deliberately holds the release as a draft. The Windows alpha is non-gating (`continue-on-error`) and can never block it.
 
 If `--dry-run`, **STOP** here — `--dry-run` is the way to preview this plan without releasing.
 
@@ -555,7 +555,7 @@ often breaks its own capture locators — budget one locator fix + re-run into a
 release shipping conversation or marketplace UI.
 
 **Pinned commit: freeze the queue.** When the release must ship one exact,
-already-verified commit (the usual case once QA verifies a SHA), nothing else
+already-verified commit (the usual case once a commit's full run is green), nothing else
 may merge between that commit and the release PR, or the squash carries
 unverified code. `publish:cli` refuses a commit that is not on `main` (6.10), so
 tagging a side-branch commit is not a way around it. Instead:
@@ -589,7 +589,7 @@ owns the name `main`. Publish from a throwaway clone whose `main` is the tag
 git clone --shared <main-checkout> <scratch-dir> && cd <scratch-dir>
 git remote set-url origin https://github.com/dork-labs/dorkos.git && git fetch origin
 git checkout main && git reset --hard vX.Y.Z && git branch --set-upstream-to=origin/main main
-pnpm install --frozen-lockfile && TMPDIR=$(realpath "$TMPDIR") DORKOS_QA_GO_LEDGER=<QA's GO-LEDGER.md> pnpm run publish:cli
+pnpm install --frozen-lockfile && TMPDIR=$(realpath "$TMPDIR") pnpm run publish:cli
 ```
 
 This only works while the tag's commit is on `main`. `publish:cli` asks GitHub
@@ -604,15 +604,18 @@ After the queue lands the PR:
 
 ```bash
 git -C <main-checkout> pull --ff-only
-DORKOS_QA_GO_LEDGER=<QA's GO-LEDGER.md> pnpm release:tag X.Y.Z <merged-squash-sha>
+pnpm release:tag X.Y.Z <merged-squash-sha>
 ```
 
-`release:tag` tags only the exact tree QA said GO on (DOR-5050). It reads QA's ledger
-from the path you name (`--qa-go-ledger <path>` or `DORKOS_QA_GO_LEDGER`; there is no
-default), and refuses unless QA's **last** row for X.Y.Z is a GO, names a full SHA and a
-rows file that exists, and that SHA's tree equals the merged commit's tree. It also
-refuses a commit whose `VERSION` is not X.Y.Z and a tag that already exists. A refusal
-names the SHA: send it to QA and wait for a fresh GO line. Never tag by hand.
+`release:tag` tags only a commit the ship gate passes. The gate is
+`scripts/release-gate.sh`, the same one the daily release and Release Publish use, and it
+must answer exactly `SHIP` for the merged commit itself: it is on main's first-parent
+history and not reverted, its own full `browser-test` and `test` runs on main concluded
+success, and every required check passed on it in the merge queue. So wait for the
+merged commit's full run on main to finish green before tagging. It also refuses a commit
+whose `VERSION` is not X.Y.Z and a tag that already exists. A refusal names the commit and
+the reason: fix that cause (a red full run is a real failure to fix or quarantine), then
+run it again. Never tag by hand. (This replaced the QA GO ledger once QA agents retired.)
 
 Then check whether any PR merged **behind** the release commit, leaving its
 fragment stranded (its fix is inside the tag but its fragment sits in
@@ -629,21 +632,20 @@ section via a small follow-up PR (this happened on v0.62.0, fixed in #1118).
 ### 6.10: Publish to npm (after the merge, never before)
 
 ```bash
-export DORKOS_QA_GO_LEDGER=<QA's GO-LEDGER.md>
 pnpm run publish:cli
 pnpm run publish:cloud-api
 pnpm run publish:connector-providers
 ```
 
-All three run the same QA-GO check as `release:tag` against the tag's exact commit
+All three run the same ship gate as `release:tag` against the tag's exact commit
 before anything is built or published, and refuse without a PASS. The two package
 publishes also refuse unless HEAD is the `vX.Y.Z` tag.
 
 **Release-branch path (DOR-4638, not live until the `release/*` ruleset exists).** A
-release cut on `release/vX.Y.Z` is published by the Release Publish workflow on GitHub,
-which cannot read QA's ledger. Start it only with
-`DORKOS_QA_GO_LEDGER=<QA's GO-LEDGER.md> pnpm release:dispatch X.Y.Z <expected-sha> <qa-pin-sha>`:
-it runs the same QA-GO check on the exact expected tip before it dispatches the workflow.
+release cut on `release/vX.Y.Z` is published by the Release Publish workflow on GitHub.
+Start it only with `pnpm release:dispatch X.Y.Z <expected-sha> <base-sha>`: it runs the
+ship gate on the base the branch was cut at before it dispatches the workflow, whose own
+`gate` job runs it again right before npm.
 Never dispatch it with a bare `gh workflow run`.
 
 `publish:cli` now resolves the exact merged version tag and same-source Mac native artifact before npm publication. It first uses the trusted repository’s actual default `main` branch and exact GitHub commit comparison to prove the tagged HEAD has merged; a clean local tag alone is insufficient. It refreshes that proof before dispatch, download, build and publication or packing. It starts the manually dispatched Browser Native Release Artifact workflow at that tag if no original run exists, joins an existing in-progress run, and refuses a failed run without retrying it. It downloads the successful original run's artifact and verifies the manifest's GitHub attestation against the exact repository, release tag, source commit and signer workflow. The CLI's normal `prepublishOnly` build then imports those verified observer bytes and binds them to its own CLI and worker files; pnpm's normal publication and git checks remain in place. GitHub CLI authentication and artifact/attestation read access are prerequisites beside the existing npm sign-in.
@@ -711,17 +713,19 @@ gh release create vX.Y.Z --draft --title "vX.Y.Z" --notes-file /tmp/dorkos-notes
 
 If `gh` is unavailable: `brew install gh && gh auth login`, or create the release manually (as a draft) at `https://github.com/dork-labs/dorkos/releases/new?tag=vX.Y.Z`.
 
-**The GitHub Release is created here, first, as a draft with the notes above.** The desktop assets (macOS `.dmg` + `.zip` + `.blockmap` + `latest-mac.yml`, Windows `.exe` + `latest.yml` + `.blockmap`) attach **later, asynchronously**: the "Desktop Release" workflow you start on main in 6.11b builds (and, on macOS, signs + notarizes) each platform, uploads the files onto this release, and then — in its `publish` job — flips the draft to **published**. The first-ever notarization from a fresh signing identity can take ~30–65 min; later ones are minutes. Until the workflow publishes it, the release stays a draft — invisible to the auto-updater and the public, which is what prevents the "Check for updates" 404 during the build. Publishing is gated on macOS only: the `publish` job runs only once the macOS build and its install-verification pass, and the Windows alpha (`continue-on-error`) can never block it. If the macOS build or verification fails, the release stays a draft by design (electron-updater ignores drafts, so users keep the previous version) — fix the cause and re-run the failed job, or, once you've confirmed the assets are good, publish by hand: `gh release edit vX.Y.Z --draft=false`.
+**The GitHub Release is created here, first, as a draft with the notes above.** The desktop assets (macOS `.dmg` + `.zip` + `.blockmap` + `latest-mac.yml`, Windows `.exe` + `latest.yml` + `.blockmap`) attach **later, asynchronously**: the "Desktop Release" workflow you start on main in 6.11b builds (and, on macOS, signs + notarizes) each platform, uploads the files onto this release, and then — in its `publish` job — flips the draft to **published**. The first-ever notarization from a fresh signing identity can take ~30–65 min; later ones are minutes. Until the workflow publishes it, the release stays a draft — invisible to the auto-updater and the public, which is what prevents the "Check for updates" 404 during the build. Publishing is gated on macOS only: the `publish` job runs only once the macOS build and its install-verification pass, and the Windows alpha (`continue-on-error`) can never block it. If the macOS build or verification fails, the release stays a draft by design (electron-updater ignores drafts, so users keep the previous version) — fix the cause and re-run the failed job, or, once you've confirmed the assets are good, publish by hand: `gh release edit vX.Y.Z --draft=false --latest`.
 
 ### 6.11b: Start the publishing workflows on main
 
-Since DOR-4030 only the Community image publishes on the tag push. Each of these three runs only by hand, on `main`, with `tag: vX.Y.Z`; each checks the tag's commit with main's `scripts/ci/tag-is-on-main.sh` and builds exactly that commit. A step that holds a release secret waits for its environment's approval (`release` or `release-mirrors`). **Start them while the tag is still the tip of its `release/vX.Y.Z` branch** (for a tag on main, any time): once that branch moves on, the check refuses the tag. Start them in this order:
+Since DOR-4030 only the Community image publishes on the tag push. Each of these three runs only by hand, on `main`, with `tag: vX.Y.Z`; each checks the tag's commit with main's `scripts/ci/tag-is-on-main.sh` and builds exactly that commit. A step that holds a release secret runs in its environment (`release` or `release-mirrors`), which deploys only `main` and has had no reviewer since 2026-11-30, so nothing waits for a person. **Start them while the tag is still the tip of its `release/vX.Y.Z` branch** (for a tag on main, any time): once that branch moves on, the check refuses the tag. Start them in this order:
 
-1. `gh workflow run desktop-release.yml --ref main -f tag=vX.Y.Z` (approve `release`). It builds, signs and notarizes the tag's commit, attaches the installers to the **draft** release and **publishes** it. **Until it finishes, the GitHub Release stays a draft — hidden from the auto-updater and the public** (the npm/CLI release is already live regardless). First-ever notarization can take ~30–65 min; minutes thereafter. Once it publishes, `https://dorkos.ai/download/mac` and `/download/windows` resolve to the new installers and "Check for updates" works. A Windows-alpha failure never blocks the release; a macOS build or verify failure holds the GitHub Release as a draft by design — re-run the failed job from the Actions UI, or publish the draft by hand once its assets look good.
-2. `gh workflow run publish-docker.yml --ref main -f tag=vX.Y.Z`. One run builds and pushes both GHCR images (`ghcr.io/dork-labs/dorkos` and the hub image), waiting for npm first, then (approve `release-mirrors`) copies the runtime image it just pushed to Docker Hub by its digest. The Docker Hub step is skipped, and asks for nothing, while the `DOCKERHUB_MIRROR` variable is off.
-3. Once step 1 has published the release with its .dmg: `gh workflow run update-homebrew.yml --ref main -f tag=vX.Y.Z` (approve `release-mirrors`) bumps the Homebrew formula and the desktop cask in one run.
+1. `gh workflow run desktop-release.yml --ref main -f tag=vX.Y.Z`. It builds, signs and notarizes the tag's commit, attaches the installers to the **draft** release, **publishes** it and, when it is the newest published version, marks it **Latest** (the desktop app's updater follows Latest). **Until it finishes, the GitHub Release stays a draft — hidden from the auto-updater and the public** (the npm/CLI release is already live regardless). First-ever notarization can take ~30–65 min; minutes thereafter. Once it publishes, `https://dorkos.ai/download/mac` and `/download/windows` resolve to the new installers and "Check for updates" works. A Windows-alpha failure never blocks the release; a macOS build or verify failure holds the GitHub Release as a draft by design — re-run the failed job from the Actions UI, or publish the draft by hand once its assets look good.
+2. `gh workflow run publish-docker.yml --ref main -f tag=vX.Y.Z`. One run builds and pushes both GHCR images (`ghcr.io/dork-labs/dorkos` and the hub image), waiting for npm first, then copies the runtime image it just pushed to Docker Hub by its digest. The Docker Hub step is skipped while the `DOCKERHUB_MIRROR` variable is off.
+3. Once step 1 has published the release with its .dmg: `gh workflow run update-homebrew.yml --ref main -f tag=vX.Y.Z` bumps the Homebrew formula and the desktop cask in one run.
 
-The Community image is not on this list: the tag push already started `publish-community.yml`, which builds, pushes and attests it, and attaches its signed manifest to the release (it waits up to ten minutes for the release from 6.11 to exist). It holds no release secret, so it asks for no approval, and its attestations name the tag, which is what `dorkos community deploy` trusts. Moving it to a dispatch on main changes that trusted identity, so it is its own later PR. Its GHCR package, like the two Docker images', is not yet locked to its workflow (DOR-4795).
+The Community image is not on this list: the tag push already started `publish-community.yml`, which builds, pushes and attests it, and attaches its signed manifest to the release (it waits up to ten minutes for the release from 6.11 to exist). It holds no release secret, and its attestations name the tag, which is what `dorkos community deploy` trusts. Moving it to a dispatch on main changes that trusted identity, so it is its own later PR. Its GHCR package, like the two Docker images', is not yet locked to its workflow (DOR-4795).
+
+**When a brief defers these steps** (as v0.143.0's did: "extras skipped"), the npm release still goes out, and the GitHub Release is published without them so the notes are public, but **not as Latest**: `gh release edit vX.Y.Z --draft=false --latest=false`. Latest must stay on a release with desktop installers, or every installed app's update check finds nothing to install. Deferred is not done: from 180 minutes after the npm publish, `release-watch.yml` lists each place still on the old version in one issue, "Release watch: vX.Y.Z still owes surfaces", until they catch up or a newer release is watched. To catch up later, run the three steps above with the same tag (the tag must still pass `tag-is-on-main.sh`; a tag on main always does). Step 1 marks the release Latest when it is the newest. Say in the report which steps were deferred and link the issue.
 
 Tell the user which of these are running, and link each run (`https://github.com/dork-labs/dorkos/actions/workflows/<file>`, plus `publish-community.yml`'s tag-push run).
 

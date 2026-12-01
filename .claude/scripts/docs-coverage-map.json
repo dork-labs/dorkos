@@ -142,7 +142,7 @@
     },
     {
       "guide": "api-reference.md",
-      "description": "OpenAPI spec, Scalar docs UI, Zod schema patterns, the API lint gate",
+      "description": "OpenAPI spec, Scalar docs UI, Zod schema patterns, how routes are named, the two approval systems, the API lint gate",
       "patterns": [
         "openapi-registry",
         "apps/server/src/routes/",
@@ -547,6 +547,16 @@
         "external-mcp/tool-security",
         "packages/evals/src/suite/governance",
         "packages/cli/src/commands/(agent|task|activity|version)"
+      ]
+    },
+    {
+      "guide": "program-claims.md",
+      "description": "Claims held by a program (a per-user API key) from a session outside DorkOS: getting a key, the three doors, the `program` caller bar, claim spaces, lapse and history",
+      "patterns": [
+        "services/session/claims/program-claim",
+        "context/program-bar",
+        "schema/session/work-program-claims",
+        "services/session/claims/claim-others"
       ]
     },
     {

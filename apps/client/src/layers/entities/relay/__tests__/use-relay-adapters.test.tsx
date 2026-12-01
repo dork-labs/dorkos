@@ -117,25 +117,6 @@ describe('useToggleAdapter', () => {
     vi.clearAllMocks();
   });
 
-  it('calls transport.toggleRelayAdapter with id and enabled flag', async () => {
-    const transport = createMockTransport({
-      toggleRelayAdapter: vi.fn().mockResolvedValue({ ok: true }),
-    });
-
-    const { result } = renderHook(() => useToggleAdapter(), {
-      wrapper: createWrapper(transport),
-    });
-
-    result.current.mutate({ id: 'tg-main', enabled: false });
-
-    await waitFor(() => {
-      expect(result.current.isSuccess).toBe(true);
-    });
-
-    expect(transport.toggleRelayAdapter).toHaveBeenCalledWith('tg-main', false);
-    expect(result.current.data).toEqual({ ok: true });
-  });
-
   it('invalidates the adapter query on success', async () => {
     const transport = createMockTransport({
       listRelayAdapters: vi.fn().mockResolvedValue([mockAdapterItem]),

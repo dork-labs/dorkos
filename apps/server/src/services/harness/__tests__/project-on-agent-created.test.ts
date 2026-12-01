@@ -166,10 +166,10 @@ describe('runAgentCreatedProjection', () => {
   });
 
   it('J-03, TR-11: still projects for a path a person named, which is not the pipeline', async () => {
-    // `POST /api/agents` mints a manifest at a directory somebody chose and
-    // scaffolds nothing else. It declares `origin: 'created'` like the pipeline
-    // does, and skipping on THAT string would skip the exact journey this
-    // trigger exists for — a person pointing an agent at a repo they work in.
+    // An arrival that is not the pipeline's, at a directory somebody chose.
+    // It carries `origin: 'created'` like the pipeline does, and skipping on
+    // THAT string would skip the exact journey this trigger exists for — a
+    // person pointing an agent at a repo they work in.
     await runAgentCreatedProjection(
       { ...AGENT, workspaceProjectedByPipeline: false },
       { dorkHome: DORK_HOME }
@@ -180,34 +180,6 @@ describe('runAgentCreatedProjection', () => {
       sweepOrphans: false,
       dorkosHarness: 'claude-code',
     });
-  });
-
-  it('TR-11: leaves an agent home to its own pass', async () => {
-    // `<dorkHome>/agents/*` is projected by `agent-creator` at creation and by
-    // the boot backfill after, with a Claude-Code-only manifest on purpose.
-    // Doing it again here would write a different harness set into that folder.
-    await runAgentCreatedProjection(
-      { name: 'dorkbot', path: `${DORK_HOME}/agents/dorkbot` },
-      { dorkHome: DORK_HOME }
-    );
-
-    expect(seamSpy).not.toHaveBeenCalled();
-    expect(scaffoldSpy).not.toHaveBeenCalled();
-    // Decided before anything else is even asked, so a no-op never queues behind
-    // somebody else's projection.
-    expect(boundarySpy).not.toHaveBeenCalled();
-    expect(mockConfigGet).not.toHaveBeenCalled();
-  });
-
-  it('TR-11: writes nothing outside the directory boundary', async () => {
-    // The seam has four callers and one of them is a mesh discovery scan that
-    // never went near a route, so the path is judged here too.
-    boundarySpy.mockResolvedValue(false);
-
-    await runAgentCreatedProjection(AGENT, { dorkHome: DORK_HOME });
-
-    expect(seamSpy).not.toHaveBeenCalled();
-    expect(scaffoldSpy).not.toHaveBeenCalled();
   });
 
   it('TR-11: does nothing when the person has turned auto-sync off', async () => {

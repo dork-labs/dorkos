@@ -52,7 +52,7 @@ import {
   requireOperatorCookieUnderLogin,
 } from '../../../../lib/caller-authority.js';
 import { readCallerPrincipal } from '../../../../lib/caller-principal.js';
-import { AGENT_IDENTITY_HEADER } from '../../../../middleware/agent-identity.js';
+import { AGENT_IDENTITY_HEADER } from '../../../../lib/http/agent-identity-header.js';
 import type { RequestUser } from '../../../core/auth/session-gate.js';
 import { askEntitlement } from '../ask-entitlement.js';
 
@@ -94,14 +94,14 @@ const CALLERS: ProbeCaller[] = [
   {
     name: 'an agent holding one of the person’s API keys, with login on',
     loginEnabled: true,
-    user: { userId: 'user_owner', credential: 'api-key' },
+    user: { userId: 'user_owner', credential: 'api-key', credentialId: 'key-1' },
     agentPresented: true,
     mayAnswer: false,
   },
   {
     name: 'a program holding a per-user API key, with login on (the DOR-474 caller)',
     loginEnabled: true,
-    user: { userId: 'user_program', credential: 'api-key' },
+    user: { userId: 'user_program', credential: 'api-key', credentialId: 'key-1' },
     mayAnswer: false,
   },
   {

@@ -155,6 +155,7 @@ import {
 } from './approval-wording.js';
 import type { SpendAsk } from './spend-permission.js';
 import { describeGatedAttempt } from './approval-card/gated-attempt-sentence.js';
+import { approvalBindingInput, gateViewOf } from './declarations/gate-action.js';
 
 export { describeGatedAttempt };
 
@@ -166,12 +167,11 @@ export type ApprovalRetryChannel = 'mcp-argument' | 'http-header';
  * actually reads.
  *
  * A `CapabilityDefinition` satisfies this structurally, so the registry path is
- * unchanged. The reason it is stated separately is DOR-468: the 47
- * hand-registered MCP tools are not registry capabilities and never will be until
- * their domains migrate, but they need the same gate. Rather than build a second
- * enforcement path beside this one, each of those tools presents itself here as a
- * `GatedAction` — see `services/core/mcp-tool-tiers.ts` for the table that supplies
- * one, and `services/core/mcp-tool-gate.ts` for the choke point that calls this.
+ * unchanged. The reason it is stated separately is DOR-468: an effect that is not a
+ * registry capability still needs the same gate. Rather than build a second
+ * enforcement path beside this one, it presents itself here as a `GatedAction` (the
+ * shape-apply route does; the hand-registered MCP tools did until they became
+ * capabilities, C9b).
  *
  * This is the SMALLEST shape that works, and it is deliberately not a synthetic
  * `CapabilityDefinition`: a hand-registered tool has no Zod `input` object, no
@@ -189,6 +189,11 @@ export interface GatedAction {
   id: string;
   /** Human-facing title, as the operator's approval card shows it. */
   title: string;
+  /**
+   * The capability's own id, when it is gated by an older one
+   * (`declarations/gate-action.ts`): bound into the approval beside {@link id}.
+   */
+  boundCapabilityId?: string;
   /**
    * Where the action came from, when a running extension contributed it
    * (DOR-2685). Its title is then the extension author's text, and the card
@@ -424,6 +429,15 @@ export type TierEnforcementDecision =
   | { outcome: 'denied'; payload: TierDeniedPayload };
 
 /**
+ * What {@link authorizeCapability} decides: the tier gate's decision, or the member
+ * gate's refusal (spec `member-checks` §7.1), which the route answers as the
+ * capability's own refusal (`403 forbidden` with its sentence).
+ */
+export type AuthorizeDecision =
+  | TierEnforcementDecision
+  | { outcome: 'member_refused'; payload: { readonly error: string; readonly code: string } };
+
+/**
  * A destructive call an Allowed permission allowed without asking
  * anyone.
  *
@@ -498,8 +512,8 @@ export interface TierEnforcementRequest {
    * reach the UI tools to put the approval in front of the operator (DOR-1570).
    *
    * Only affects the WORDING of the retry instructions — never whether the gate
-   * asks, or what it binds to. Set by `mcp-tool-gate.ts`'s in-session entry
-   * point and by nothing else: the external `/mcp` server has no session, so
+   * asks, or what it binds to. Set by the in-session server's entry point and by
+   * nothing else: the external `/mcp` server has no session, so
    * `control_ui` is not registered there and naming it would be an instruction
    * that can only fail. Defaults to false, which is the surface-agnostic
    * wording.
@@ -685,10 +699,9 @@ function denied(
 /**
  * Enforce an action's permission tier for one invocation.
  *
- * Three callers, and only three, all pinned by `__tests__/gate-bypass-scan.test.ts`:
- * `registry.invoke` (every registry capability), {@link authorizeCapability} (a
- * caller that owns its own effect), and `services/core/mcp-tool-gate.ts` (the 47
- * hand-registered MCP tools, which are not registry capabilities). Each passes the
+ * Its callers are pinned by `__tests__/gate-bypass-scan.test.ts`: `registry.invoke`
+ * (every capability, every DorkOS tool among them since C9b) and
+ * {@link authorizeCapability} (a caller that owns its own effect). Each passes the
  * input that will actually execute. Proceed only on `allowed`; otherwise return
  * the decision's payload to the caller verbatim.
  *
@@ -820,7 +833,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
       capabilityId: action.id,
       // A described change is part of what is approved: the same input against
       // different state is a different change, and must not spend this token.
-      inputHash: hashApprovalInput(change === undefined ? input : { input, change }),
+      inputHash: hashApprovalInput(approvalBindingInput(action, input, change)),
       ...(connectorAuthority ? { authorityBindingDigest: connectorAuthority.digest } : {}),
     };
   } catch (err) {
@@ -1077,8 +1090,9 @@ export async function authorizeCapability(
   input: unknown,
   context: CapabilityInvocationContext,
   options: { change?: string } = {}
-): Promise<TierEnforcementDecision> {
-  const capability = registry.get(id);
+): Promise<AuthorizeDecision> {
+  // Decided as the gate decides it: a moved tool by its old name (C9a).
+  const capability = gateViewOf(registry.get(id));
   if (!capability) {
     throw new Error(`Capability registry: no capability registered for id "${id}".`);
   }
@@ -1102,6 +1116,10 @@ export async function authorizeCapability(
         `made; these cannot both hold.`
     );
   }
+  // The member gate, as `registry.invoke` runs it: once, for every caller, trusted
+  // callers included, before the tier gate (spec `member-checks` §7.1).
+  const member = registry.memberGateFor(id, input, context);
+  if (member && !member.allowed) return { outcome: 'member_refused', payload: member.refusal };
   // A trusted caller has already proved it may decide the approval this gate
   // would ask for, so asking is redundant — see `trusted-caller.ts`. Checked by
   // `instanceof`, never truthiness: a JSON round-trip of a real marker is a

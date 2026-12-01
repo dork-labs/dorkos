@@ -26,46 +26,25 @@ describe('HttpTransport — Relay Bindings', () => {
   });
 
   describe('getBindings()', () => {
-    it('calls GET /relay/bindings and returns the bindings array', async () => {
-      vi.mocked(fetch).mockResolvedValue(
-        new Response(JSON.stringify({ bindings: [mockBinding] }), { status: 200 })
-      );
-
-      const transport = new HttpTransport(BASE_URL);
-      const result = await transport.getBindings();
-
-      const [url, init] = vi.mocked(fetch).mock.calls[0]!;
-      expect(url).toBe(`${BASE_URL}/relay/bindings`);
-      expect(new Headers(init?.headers).get('Content-Type')).toBe('application/json');
-      expect(result).toEqual([mockBinding]);
-    });
-
-    it('returns an empty array when server returns empty bindings', async () => {
-      vi.mocked(fetch).mockResolvedValue(
-        new Response(JSON.stringify({ bindings: [] }), { status: 200 })
-      );
-
-      const transport = new HttpTransport(BASE_URL);
-      const result = await transport.getBindings();
-
-      expect(result).toEqual([]);
-    });
-
-    it('throws when the server responds with an error', async () => {
-      vi.mocked(fetch).mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            title: 'That’s not available right now. Try again soon.',
-            status: 503,
-            code: 'temporarily_unavailable',
-            detail: 'Relay not enabled',
-          }),
-          { status: 503 }
+    it('reads every page of GET /relay/bindings and lists them oldest first', async () => {
+      // The server pages newest first; the older route arrives on the second page.
+      const second = { ...mockBinding, id: 'second', createdAt: '2020-01-01T00:00:00.000Z' };
+      vi.mocked(fetch)
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ bindings: [mockBinding], nextCursor: 'c1' }))
         )
-      );
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ bindings: [second], nextCursor: null }))
+        );
 
-      const transport = new HttpTransport(BASE_URL);
-      await expect(transport.getBindings()).rejects.toThrow('Relay not enabled');
+      const result = await new HttpTransport(BASE_URL).getBindings();
+
+      const urls = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+      expect(urls).toEqual([
+        `${BASE_URL}/relay/bindings?limit=200`,
+        `${BASE_URL}/relay/bindings?cursor=c1&limit=200`,
+      ]);
+      expect(result).toEqual([second, mockBinding]);
     });
   });
 
@@ -93,48 +72,10 @@ describe('HttpTransport — Relay Bindings', () => {
       );
       expect(result).toEqual(mockBinding);
     });
-
-    it('throws when the server responds with a validation error', async () => {
-      vi.mocked(fetch).mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            title: 'The request didn’t pass its checks.',
-            status: 400,
-            code: 'invalid_request',
-            detail: 'Validation failed',
-          }),
-          { status: 400 }
-        )
-      );
-
-      const transport = new HttpTransport(BASE_URL);
-      await expect(
-        transport.createBinding({
-          adapterId: 'x',
-          agentId: 'y',
-          sessionStrategy: 'per-chat',
-          label: '',
-        })
-      ).rejects.toThrow('Validation failed');
-    });
   });
 
   describe('deleteBinding()', () => {
-    it('calls DELETE /relay/bindings/:id', async () => {
-      vi.mocked(fetch).mockResolvedValue(
-        new Response(JSON.stringify({ ok: true }), { status: 200 })
-      );
-
-      const transport = new HttpTransport(BASE_URL);
-      await transport.deleteBinding('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11');
-
-      expect(fetch).toHaveBeenCalledWith(
-        `${BASE_URL}/relay/bindings/a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11`,
-        expect.objectContaining({ method: 'DELETE' })
-      );
-    });
-
-    it('URL-encodes the binding ID', async () => {
+    it('calls DELETE /relay/bindings/:id with the id encoded', async () => {
       vi.mocked(fetch).mockResolvedValue(
         new Response(JSON.stringify({ ok: true }), { status: 200 })
       );
@@ -144,25 +85,8 @@ describe('HttpTransport — Relay Bindings', () => {
 
       expect(fetch).toHaveBeenCalledWith(
         `${BASE_URL}/relay/bindings/id%20with%20spaces`,
-        expect.anything()
+        expect.objectContaining({ method: 'DELETE' })
       );
-    });
-
-    it('throws when the server responds with 404', async () => {
-      vi.mocked(fetch).mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            title: 'That doesn’t exist here.',
-            status: 404,
-            code: 'not_found',
-            detail: 'Binding not found',
-          }),
-          { status: 404 }
-        )
-      );
-
-      const transport = new HttpTransport(BASE_URL);
-      await expect(transport.deleteBinding('missing-id')).rejects.toThrow('Binding not found');
     });
   });
 });

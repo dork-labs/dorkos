@@ -29,10 +29,8 @@ import {
   ConnectorAgentRequestSourceAdapter,
   type ConnectorAgentRequestAuthorityPort,
 } from '../../agent-request-service.js';
-import {
-  createServerPrincipal,
-  type ServerPrincipalProof,
-} from '../../principal/server-principal.js';
+import { createServerPrincipal } from '../../principal/server-principal.js';
+import type { ServerPrincipalProof } from '../../../core/connections-lease/index.js';
 import { type ConnectorServiceDirectory } from '../../resources/operator-query-service.js';
 import { MessageQueueStore } from '../../../session/message-queue-store.js';
 import { PrivateSessionMessageAcceptanceService } from '../../../session/private-messages/acceptance.js';
@@ -246,7 +244,6 @@ export function useAgentRequestHarness() {
     authorityLive: undefined as unknown as boolean,
     authority: undefined as unknown as ConnectorAgentRequestAuthorityPort,
     clock: undefined as unknown as Date,
-    nudges: undefined as unknown as string[],
     service,
     serviceWithFollowUps,
     grantLive,
@@ -260,7 +257,6 @@ export function useAgentRequestHarness() {
     h.authorityLive = true;
     h.clock = NOW;
     id = 0;
-    h.nudges = [];
     h.authority = {
       revalidateOrigin: vi.fn(async () => h.authorityLive),
       revalidateOriginSync: vi.fn(() => h.authorityLive),
@@ -291,7 +287,6 @@ export function useAgentRequestHarness() {
       createSecret: () => 'resume-secret',
       resume: {
         accept: vi.fn(),
-        nudge: (sessionId) => h.nudges.push(sessionId),
       },
       ...overrides,
     });
@@ -315,7 +310,6 @@ export function useAgentRequestHarness() {
         accept: (ref) => {
           acceptance.accept(ref);
         },
-        nudge: (sessionId) => h.nudges.push(sessionId),
       },
     });
     return { acceptance, requests };

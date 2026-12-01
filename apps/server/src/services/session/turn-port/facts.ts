@@ -28,6 +28,7 @@
  *
  * @module services/session/turn-port/facts
  */
+import type { ComputerRecord } from '@dorkos/shared/computer-records';
 import type { RunFact, TurnOrigin, WaitReason, RunEnding } from '@dorkos/shared/turn-port';
 
 /**
@@ -62,8 +63,10 @@ export type LaunchVerdict =
  *   after a failed start). A `queued` or `starting` run is cancelled.
  * - `outcome_unknown`: a private message's attempt may have reached the
  *   runtime and nobody can tell (§4.7, the private-message row). A `starting`
- *   run is cancelled; one an earlier boot left `started` ends `process_died`.
- *   Its words are never replayed either way.
+ *   run is cancelled; one an earlier boot left `started` or `running` ends
+ *   `process_died` (a `running` one is reached by its row's id, though
+ *   `delivered` deleted the row), and one already retired is marked. Its
+ *   words are never replayed or carried on, whichever it was.
  */
 export type QueueRowExit = 'removed' | 'session_gone' | 'cancelled' | 'outcome_unknown';
 
@@ -87,9 +90,18 @@ export interface DispatcherRunFeed {
    * @param input.chatKey - The chat, by the id its queue rows are kept under.
    * @param input.origin - What started it; `null` when nobody recorded it.
    * @param input.queueMessageId - Its queue row, when it has one.
+   * @param input.sourceRef - Where its words really are (`source_ref`, §4.1), when the row
+   *   holds only a placeholder: a protected source's message.
+   * @param input.startKey - The key its source made it under (§6.4), when it has one.
    * @returns The new run's id.
    */
-  accept(input: { chatKey: string; origin: TurnOrigin | null; queueMessageId?: string }): string;
+  accept(input: {
+    chatKey: string;
+    origin: TurnOrigin | null;
+    queueMessageId?: string;
+    sourceRef?: string;
+    startKey?: string;
+  }): string;
   /**
    * A run the turn port handed over took its words into the queue: the row
    * is recorded on the run (§4.7, write 1). Called inside the transaction
@@ -111,6 +123,22 @@ export interface DispatcherRunFeed {
    */
   handBack(runId: string): void;
   /**
+   * The chat's busy state may have ended: called where the dispatcher wakes
+   * its pump for that chat, so a protected run waiting `chat_busy` on the space
+   * side is tried again at that state's own wake, not only at the worker's
+   * backoff (T11b, §4.7 "Never parked").
+   *
+   * @param chatKey - The chat, by the id its queue rows are kept under.
+   */
+  chatMayBeFree?(chatKey: string): void;
+  /**
+   * Whether a run is `starting` now: the record's half of a protected launch's
+   * last check at the line (T11b, §4.7).
+   *
+   * @param runId - The run.
+   */
+  runStarting?(runId: string): boolean;
+  /**
    * The chat's live run (`starting`, `started` or `running`), by id: what the
    * computer face reads before it takes a run whose words stay at their
    * source (§3.1, `chat_busy`).
@@ -118,6 +146,14 @@ export interface DispatcherRunFeed {
    * @param chatKey - The chat, by the id its queue rows are kept under.
    */
   liveRunOf(chatKey: string): string | undefined;
+  /**
+   * Whether someone asked the run to stop (its saved stop request, a pause's
+   * aside): read last before its runtime is called, so a turn stopped while it
+   * was starting does no work at all (DOR-5562).
+   *
+   * @param runId - The run.
+   */
+  stopAsked(runId: string): boolean;
   /**
    * The run of a queue row this process is adopting: the one its acceptance
    * wrote, its `paused` wait cleared (transition 3) since a re-arm is what a
@@ -159,12 +195,46 @@ export interface DispatcherRunFeed {
    */
   cancel(runId: string, why: string): void;
   /**
+   * A protected run a gone boot's death ended after `started` (T11b): it is
+   * marked `outcome_unknown`, so recovery never carries it on (§7.3).
+   *
+   * @param runId - The run, just ended.
+   * @returns Whether it was such a run and is now marked.
+   */
+  outcomeUnknownAfterDeadBoot(runId: string): boolean;
+  /**
+   * A protected run whose receipt nobody can know the outcome of (T11b): a
+   * `queued` or `starting` run is cancelled `outcome_unknown`; one a gone boot
+   * left `started` or `running` ends in doubt. This boot's own live turn runs on.
+   *
+   * @param runId - The run.
+   */
+  outcomeUnknown(runId: string): void;
+  /**
+   * A protected run's page moved to another chat (T11b): a `queued` run moves
+   * with it. A run already handed over stays where its turn is.
+   *
+   * @param runId - The run.
+   * @param toChatKey - The chat it waits in now.
+   */
+  moveQueued(runId: string, toChatKey: string): void;
+  /**
    * A waiting row's words joined another run's turn (transition 6). Called
    * inside the transaction that removes the row.
    *
    * @param queueMessageId - The folded row.
    */
   supersedeRow(queueMessageId: string): void;
+  /**
+   * A run the turn port handed over landed without a turn of its own: a
+   * native steer joined the running turn, or a stage was appended or folded
+   * into the next one (spec §3.8). A `queued` run is `superseded` in this
+   * same step (transition 6), and its `start_turn` ends `done`, so none is
+   * left waiting to run its words a second time.
+   *
+   * @param runId - The run the port saved.
+   */
+  landedWithoutTurn(runId: string): void;
   /**
    * Queue rows are leaving the table: each still-waiting run is ended as
    * {@link QueueRowExit} says. Called inside the transaction that deletes them.
@@ -231,9 +301,49 @@ export interface TurnFactsSink {
   report(fact: RunFact): void;
   /** The Mac dispatcher's own moments. */
   readonly dispatcher: DispatcherRunFeed;
+  /**
+   * One record a computer reports beside its run facts (spec
+   * `computer-side-starts-alone` §5.5): every field a claim the record checks.
+   * Optional so a test's sink need not take records; a boot whose turn code
+   * produces records refuses to go on without one ({@link requireRecordSink}).
+   *
+   * @param record - What the computer reports.
+   */
+  record?(record: ComputerRecord): void;
 }
 
 let sink: TurnFactsSink | undefined;
+
+/** The turn code that reports records, by name, declared as each module loads. */
+const recordProducers = new Set<string>();
+
+/**
+ * Declare a record producer, and get the one way it reports (security R4).
+ * With no sink a record is dropped, as every fact is; the boot is what makes
+ * that impossible in production, by calling {@link requireRecordSink} once the
+ * run record is composed and before any turn can start.
+ *
+ * @param name - The producer, as a boot failure names it.
+ * @returns Reports one record to the sink.
+ */
+export function recordProducer(name: string): (record: ComputerRecord) => void {
+  recordProducers.add(name);
+  return (record) => sink?.record?.(record);
+}
+
+/**
+ * Refuse to boot when turn code produces records and no sink takes them
+ * (security R4): the composition-time check, called by each boot right after
+ * it composes the run record.
+ *
+ * @throws Naming every producer, when one is declared and no sink takes records.
+ */
+export function requireRecordSink(): void {
+  if (recordProducers.size === 0 || sink?.record) return;
+  throw new Error(
+    `No facts sink takes records, but these record producers are loaded: ${[...recordProducers].sort().join(', ')}.`
+  );
+}
 
 /**
  * The runs whose in-memory owner this process holds right now: a launch under

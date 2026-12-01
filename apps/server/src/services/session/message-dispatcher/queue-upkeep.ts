@@ -24,7 +24,7 @@ import { forgetContextWarning } from '../agent-compaction/context-warning.js';
 import { forgetTurnCutoff } from '../turn-cutoff/turn-cutoff.js';
 import { forgetTimersStopped } from '../turn-cutoff/timers-stopped.js';
 import { logger } from '../../../lib/logger.js';
-import { isChatClientId } from '../chat-messages/chat-client-id.js';
+import { isChatClientId } from '@dorkos/shared/chat-client-id';
 import {
   emitLifecycle,
   inFlight,
@@ -32,7 +32,6 @@ import {
   orphanedSessions,
   pending,
   pendingCompactions,
-  privateLaunches,
   sweptWhileLaunching,
 } from './state.js';
 import { dropCompaction } from './agent-compaction.js';
@@ -149,6 +148,10 @@ export function sweepOrphanedMessageQueues(opts?: {
  * composer. A mini app's rows are adopted only by a resume that asks for them
  * (`orFromApps`, DOR-5232).
  *
+ * A chat the launch gate holds (spec `turns-survive-restarts` §7.5) is still
+ * resumed: its rows are parked, and the adoption that parks them asks the gate
+ * before it pumps, so nothing launches until the gate clears and wakes it.
+ *
  * One at a time, so a boot with many such chats does not resolve every runtime
  * at once, and one chat that cannot be resumed never stops the rest. The log
  * line names each chat it resumed by the first 8 characters of its id, so a
@@ -200,17 +203,6 @@ export async function rearmChatQueues(opts: {
  */
 export function listQueuedMessages(sessionId: string): QueuedMessage[] {
   return (getMessageQueueStore()?.listShown(queueKeyOf(sessionId)) ?? []).map(toQueuedMessage);
-}
-
-/** Drop only a stopped host lane's timers; its accepted receipts and queue rows remain durable. */
-export async function suspendPrivateDispatches(signal: AbortSignal): Promise<void> {
-  if (!signal.aborted) throw new Error('Private dispatch lifetime is still active.');
-  for (const [id, entry] of pending) {
-    if (entry.privateDispatchSignal !== signal) continue;
-    clearTimeout(entry.timer);
-    pending.delete(id);
-  }
-  await Promise.allSettled([...(privateLaunches.get(signal) ?? [])]);
 }
 
 /**

@@ -39,7 +39,7 @@ const CREDENTIAL_GATED_ALLOWED: Record<string, string> = {
   'lib/person-without-session.ts': 'tells the open gate apart, to answer with the step-up',
   'routes/debug.ts': 'a read: which owner-only flags a view shows',
   'routes/relay-delivery-receipts.ts': 'a read: whose receipts a view shows',
-  'services/core/browser-registry/owner-scope.ts':
+  'services/core/browser-registry/owner/owner-scope-resolver.ts':
     'a locality check beside refuseUnlessAccountOwner, which asks the person question',
 };
 
@@ -63,7 +63,9 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
   'routes/extensions-trusted-sources.ts': ['refusedNotAPerson'],
   // The person's view of the load gate's waiting line, reads included (DOR-4209).
   'routes/system-load-gate.ts': ['refusedNotAPerson'],
-  'routes/extensions-person-bar.ts': ['requireOperatorCookieUnderLogin', 'trustedCaller'],
+  'routes/extensions-person-bar.ts': ['assessPerson'],
+  // The person bar itself, run by the hand routes and the mount (DOR-4978).
+  'lib/http/person-bar.ts': ['requireOperatorCookieUnderLogin', 'trustedCaller'],
   'services/extensions/inbox/extension-inbox-context.ts': ['assessPerson'],
   'routes/marketplace/package-actions.ts': ['trustedCaller'],
   'routes/marketplace/held-back.ts': ['trustedCaller'],
@@ -83,16 +85,29 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
   // `PATCH /api/mesh/agents/:id` moved out of routes/mesh.ts with its bar (DOR-4355).
   'routes/mesh-agent-patch-http.ts': ['clearsTheAgentBar'],
   // A server for every agent runs in every session (DOR-3213, Security's M1).
-  // Its two lists and its writes stay hand routes; the arguments check, removal, tool
-  // check and Undo are person-only capabilities (DOR-4978): the mount's person bar, then
-  // the front-door bar as a request fact the dispatcher works out.
-  'routes/mcp-servers.ts': ['refuseFrontDoorChange', 'clearsTheAgentBar'],
+  // Widening stays a hand route; the arguments check, removal, tool check and Undo are
+  // person-only capabilities (DOR-4978): the mount's person bar, then the front-door bar
+  // as a request fact the dispatcher works out. The two lists are person-only too, and
+  // still ask the agent bar's answer.
+  'routes/mcp-servers.ts': ['refuseFrontDoorChange'],
   'services/mesh/global-mcp/global-mcp-person-capabilities.ts': [
     "audience: 'person'",
     'frontDoorOwner',
   ],
-  'routes/capability-dispatch.ts': ['frontDoorRefusal(facts)'],
+  'services/mesh/global-mcp/global-mcp-read-capabilities.ts': [
+    "audience: 'person'",
+    'clearsAgentBar',
+  ],
+  'routes/capability-dispatch.ts': ['frontDoorRefusal(facts)', 'assessPerson(facts'],
+  // A person's Heartbeat page and persona move are person-only capabilities (DOR-4978); the
+  // page shows held words only to the owner, a request fact the dispatcher works out.
+  'services/heartbeats/measures/page-capability.ts': ["audience: 'person'", 'accountOwner'],
+  'services/mesh/doors/agent-persona-capability.ts': ["audience: 'person'"],
   'startup/steps/core-routes.ts': ['loginEnabled: personSessionRequired'],
+  // `GET /api/events` is a person's stream on SSE and the socket alike (DOR-4986).
+  'routes/global-events-connect.ts': ['assessPerson(facts'],
+  'routes/events.ts': ['admitEventsReader(facts)'],
+  'routes/events-socket.ts': ['admitEventsReader(facts)'],
 };
 
 describe('the person bar census', () => {
@@ -123,12 +138,14 @@ describe('the person bar census', () => {
       'readCallerAuthority',
       'requireOperatorCookieUnderLogin',
       'refuseUnlessAccountOwner',
+      'personHereRefusal',
       'requirePersonAtThisComputer',
     ]) {
       const start = source.indexOf(`export function ${fn}(`);
       expect(start, fn).toBeGreaterThan(-1);
       const body = source.slice(start, source.indexOf('\n}\n', start));
-      expect(body, fn).toMatch(/personSessionRequired|sessionAskedOf/);
+      // `requirePersonAtThisComputer` asks through `personHereRefusal`, held to the same rule here.
+      expect(body, fn).toMatch(/personSessionRequired|sessionAskedOf|personHereRefusal\(facts\)/);
       expect(body, fn).not.toContain('credentialGated(');
     }
   });

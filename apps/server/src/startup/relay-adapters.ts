@@ -19,6 +19,12 @@ import type { ActivityService } from '../services/activity/activity-service.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { ADAPTER_CONFIG_FILE } from '../services/relay/adapter-secrets.js';
 import { AdapterManager, type AdapterManagerDeps } from '../services/relay/adapter-manager.js';
+import {
+  setRelayAgentLookup,
+  setRelayTurnPort,
+} from '../services/relay/relay-turns/port-runtime.js';
+import { resolveAgentIdForPath } from '../services/mesh/agent-path-lookup.js';
+import { turnPort } from '../services/runs/index.js';
 import { makeChatNoticeTargetResolver } from '../services/relay/binding-subsystem.js';
 import {
   createInitiateConsentGate,
@@ -31,7 +37,6 @@ import { createRelayRefusedAskEmitter } from '../services/tasks/run-activity.js'
 import type { TaskStore } from '../services/tasks/task-store.js';
 import type { RegisteredRuntimes } from './runtimes.js';
 import { currentServerRole } from '../lib/server-role.js';
-import { registerAdapterEnableEscalator } from '../services/runtimes/claude-code/mcp-tools/adapter-tools.js';
 import { isPersonalComputer } from '../services/core/server-role/role-checks.js';
 
 /** The rooms the bridge writes through, as `createRoomSubsystem` built them. */
@@ -128,6 +133,11 @@ export async function startRelayAdapters(
   // nothing in test mode needs it configured; it exists so a seeded manifest
   // naming a real runtime enum resolves.
   if (relayEnabled && relayCore && adapterRegistry && traceStore && relayAgentRuntime) {
+    // Every turn the built-in adapter starts goes through the turn port (spec
+    // `turns-survive-restarts` T13), on the run record core-stores installed.
+    setRelayTurnPort(turnPort);
+    // A turn's agent is the registry's answer for its folder, never its manifest.
+    setRelayAgentLookup(resolveAgentIdForPath);
     try {
       const adapterConfigPath = path.join(dorkHome, ADAPTER_CONFIG_FILE);
       adapterManager = new AdapterManager(adapterRegistry, adapterConfigPath, {
@@ -282,8 +292,8 @@ export async function startRelayAdapters(
         relayCore.setChatNoticeTargetResolver(makeChatNoticeTargetResolver(bindingStore));
       }
 
-      // An agent's call to turn a connection back on waits for a person (DOR-4355 M3 S7).
-      registerAdapterEnableEscalator(adapterManager);
+      // An agent's call to turn a connection back on waits for a person (DOR-4355 M3 S7):
+      // `relay_enable_adapter`'s own `escalate` field decides it now (C9b).
       logger.info('[Relay] AdapterManager initialized');
     } catch (err) {
       const errInfo = logError(err);

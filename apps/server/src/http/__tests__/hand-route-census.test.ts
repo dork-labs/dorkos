@@ -28,6 +28,7 @@ import { describe, expect, it } from 'vitest';
 
 import { HAND_ROUTE_ALLOWLIST } from '../hand-routes/allowlist.js';
 import { honoPath, mountedCapabilities, routeKey } from '../../routes/capability-http.js';
+import { WORK_GRAPH_READ_ROWS } from '../../services/core/capabilities/__tests__/work-graph-read-rows.js';
 import type { RouteCensus } from '../route-census/census.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -39,7 +40,7 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
  * change that shrinks the pending list. A route added to the pending list fails
  * here, and a PR that raises this number needs the API lead's OK first.
  */
-const PENDING_CEILING = 608;
+const PENDING_CEILING = 436;
 
 /**
  * The census's `ALL` entries that are neither allowlisted nor capabilities, each
@@ -73,7 +74,6 @@ const KNOWN_ALL: Readonly<Record<string, string>> = {
   'ALL /api/person-session/*': 'middleware (`use`) in front of the group',
   'ALL /api/runtimes/claude-code/signins/*': 'middleware (`use`) in front of the group',
   'ALL /api/session-locations/*': 'middleware (`use`) in front of the group',
-  'ALL /api/session-relay/*': 'middleware (`use`) in front of the group',
   'ALL /api/sessions/:id/*': 'middleware (`use`) in front of the group',
   'ALL /api/sign-in-landings/*': 'middleware (`use`) in front of the group',
   'ALL /api/step-up/*': 'middleware (`use`) in front of the group',
@@ -166,5 +166,36 @@ describe('hand route census', () => {
     expect(entries).toEqual([...new Set(entries)]);
     expect(entries.filter(isCapability), 'now a capability').toEqual([]);
     for (const entry of HAND_ROUTE_ALLOWLIST) expect(entry.reason.trim()).not.toBe('');
+  });
+
+  // Security's ruling R15 (DOR-4978): two exact paths of the owner's ceremonies, never a prefix;
+  // both stay hand routes, so their handlers and throttles are unchanged.
+  it('allowlists the R15 ceremony steps by their exact paths', () => {
+    const r15 = ['/api/owner-factors/', '/api/session-relay/'];
+    const steps = HAND_ROUTE_ALLOWLIST.filter(
+      (entry) =>
+        entry.category === 'sign-in-handshake' &&
+        r15.some((prefix) => entry.path.startsWith(prefix))
+    ).map((entry) => `${entry.method} ${entry.path}`);
+    expect(steps.sort()).toEqual([
+      'POST /api/owner-factors/passkeys/options',
+      'POST /api/session-relay/passkeys/finish',
+      'POST /api/session-relay/passkeys/options',
+      'POST /api/session-relay/resume',
+    ]);
+    expect(steps.filter((step) => /[*:]/.test(step))).toEqual([]);
+    for (const step of steps) expect(census).toContain(step);
+  });
+
+  // DOR-4973: the work graph's reads are served by the mount from their one
+  // declaration, never by a hand route kept beside it.
+  it.each(WORK_GRAPH_READ_ROWS)('serves $id from the mount, not by hand', (row) => {
+    const entry = `GET ${honoPath(row.path)}`;
+    expect(census).toContain(entry);
+    // `mountedCapabilities` leaves out the hand-served ones, and the tests above
+    // keep a mounted shape off the pending list and the allowlist.
+    expect(
+      mountedCapabilities().find((capability) => capability.id === row.id)?.surfaces.http
+    ).toMatchObject({ method: 'get', path: row.path });
   });
 });

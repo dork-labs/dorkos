@@ -26,6 +26,7 @@
  *
  * @module server/services/rooms/room-trigger/reseat
  */
+import { answerAgain } from './waiting-runs.js';
 import type { ReseatOptions, Room, RoomEntry } from '@dorkos/shared/room-schemas';
 import { logger } from '../../../lib/logger.js';
 import { agentKey, type TriggerTarget } from '../room-claims.js';
@@ -40,6 +41,8 @@ import {
   type SeatMove,
 } from '../reseat/seat-mover.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
+import type { SilenceContext } from '../notices/notice-log.js';
+import { outcomeKeyOf } from './outcome.js';
 
 /** What a turn launches with after a move: the account to start on and the summary. */
 export type SeatLaunch = Pick<PendingLaunch, 'accountHint' | 'seedContext'>;
@@ -101,13 +104,15 @@ function hideAccountsIn(self: RoomTriggerDispatcher, roomId: string): boolean {
  * @param entry - The message the move answers, or `null` for a move by hand.
  * @param agent - The agent whose seat moved.
  * @param move - The move.
+ * @param keyed - The chain's key, when the move is a turn's line.
  */
 export function announceMove(
   self: RoomTriggerDispatcher,
   room: Room,
   entry: RoomEntry | null,
   agent: { authorId: string; displayName: string },
-  move: SeatMove
+  move: SeatMove,
+  keyed?: Pick<SilenceContext, 'sourceKey' | 'failed'>
 ): void {
   self.notices.reportReseat(
     room,
@@ -117,7 +122,8 @@ export function announceMove(
       agent.authorId,
       move.reason,
       hideAccountsIn(self, room.id)
-    )
+    ),
+    keyed
   );
 }
 
@@ -285,15 +291,16 @@ export async function reseatAfterLimit(
     return false;
   }
   if (result.kind === 'cannot-move' || result.kind === 'already-moved') return false;
-  self.receipts.forgetRetry(room.id, target.authorId, entry.id);
   if (result.kind === 'none') {
+    // The turn's line, under its chain's key, as any other (T10b-2).
     self.notices.reportSilence(room, entry, target, 'failed', target.dispatchId, {
       outOfUsageUntil: result.earliestResetAt ?? limit.resetsAt,
       noOtherAccount: true,
+      ...outcomeKeyOf(self, target),
     });
     return true;
   }
-  announceMove(self, room, entry, target, result.move);
+  announceMove(self, room, entry, target, result.move, outcomeKeyOf(self, target));
   // Somebody pressed Stop while the seat moved: the move stands and is said,
   // and nothing answers.
   if (self.wasHalted(target.dispatchId)) return true;
@@ -303,7 +310,7 @@ export async function reseatAfterLimit(
     pending.add(continuationKey(room.id, target.authorId, entry.id));
   }
   rewindForRerun(self, room, entry, target);
-  self.retryNow(room.id, entry.id, target);
+  answerAgain(self, room.id, entry.id, target);
   return true;
 }
 
@@ -330,7 +337,11 @@ export async function reseatByHand(
   accountId: string | undefined,
   byAgent = false
 ): Promise<{ sessionId: string }> {
-  if (self.claimed.has(agentKey(room.id, agent.authorId))) {
+  // Its claim, or a slot its run took at admission and has not claimed with yet.
+  if (
+    self.claimed.has(agentKey(room.id, agent.authorId)) ||
+    self.slots.holdTaken(room.id, agent.authorId, '')
+  ) {
     throw new RoomError(
       'AGENT_WORKING',
       `${agent.displayName} is answering here right now. Move it when it's done.`

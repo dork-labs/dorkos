@@ -51,6 +51,8 @@ export interface SessionState {
 
   // --- Input & status ---
   input: string;
+  /** Exact installed row picked for this chat draft; arguments may continue changing. */
+  packageCommand?: { token: string; reference: string; cwd: string };
   /** The queue row restored into this window's draft; survives composer remounts. */
   pausedComposerMessageId?: string | null;
   status: ChatStatus;
@@ -306,7 +308,16 @@ export const useSessionChatStore = create<SessionChatStoreState & SessionChatSto
             if (!state.sessions[sessionId]) {
               state.sessions[sessionId] = { ...DEFAULT_SESSION_STATE, orphanHooks: new Map() };
             }
-            Object.assign(state.sessions[sessionId], patch);
+            const session = state.sessions[sessionId];
+            if (
+              patch.input !== undefined &&
+              !('packageCommand' in patch) &&
+              session.packageCommand &&
+              patch.input.trimStart().split(/\s/u, 1)[0] !== session.packageCommand.token
+            ) {
+              delete session.packageCommand;
+            }
+            Object.assign(session, patch);
           },
           false,
           'session-chat/updateSession'

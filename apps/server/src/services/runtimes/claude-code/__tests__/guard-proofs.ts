@@ -68,6 +68,7 @@ async function shellAnswer(
     tool_name: 'Bash',
     tool_input: { command },
     tool_use_id: 'toolu_guard_proof',
+    cwd: roots.cwd,
   } as unknown as HookInput;
   const answer = await hook(input, undefined, { signal: new AbortController().signal });
   return (answer as { hookSpecificOutput?: { permissionDecision?: string } }).hookSpecificOutput

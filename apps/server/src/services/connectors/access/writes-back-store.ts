@@ -33,7 +33,7 @@ import type {
 } from '@dorkos/shared/connector-exclusion-schemas';
 import { logger } from '../../../lib/logger.js';
 import { writesBackSupported } from '../../core/prompts/writes-back-toolkits.js';
-import type { ConnectorOwnerAuthority } from '../principal/server-principal.js';
+import type { ConnectorOwnerAuthority } from '../../core/connections-lease/index.js';
 
 /** A connection that does not exist here, or belongs to someone else. */
 export class WritesBackConnectionNotFoundError extends Error {
@@ -183,6 +183,33 @@ export function setWritesBack(
       },
     };
   });
+}
+
+/** The person's writes-back switch, bound to one database: what the writes-back routes call. */
+export interface WritesBackStore {
+  /** {@link readWritesBack}. */
+  readWritesBack(owner: ConnectorOwnerAuthority, connectionId: string): ConnectorWritesBack;
+  /** {@link setWritesBack}: the switch's one writer, which only the operator-only route calls. */
+  setWritesBack(
+    owner: ConnectorOwnerAuthority,
+    connectionId: string,
+    on: boolean,
+    now: Date
+  ): ReturnType<typeof setWritesBack>;
+}
+
+/**
+ * Bind the writes-back switch to the connector database, so the routes never hold it.
+ *
+ * @param db - The connector database.
+ * @returns The store the writes-back routes call.
+ */
+export function writesBackStore(db: Db): WritesBackStore {
+  return {
+    readWritesBack: (owner, connectionId) => readWritesBack(db, owner, connectionId),
+    setWritesBack: (owner, connectionId, on, now) =>
+      setWritesBack(db, owner, connectionId, on, now),
+  };
 }
 
 /**

@@ -1,4 +1,4 @@
-import { renderDocEvents } from '../../../canvas/doc-channel/prompt.js';
+import { runtimeFacts } from '../../agent-facts.js';
 import { formatAccountsAccess } from '../../shared/accounts-access-context.js';
 import { formatContextWarning } from '../../shared/prose/context-warning-block.js';
 /**
@@ -26,7 +26,7 @@ import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { AdditionalContextEntry } from '@dorkos/shared/additional-context';
 import { CONTEXT_TAG } from '@dorkos/shared/additional-context';
 import { GEN_UI_CONTEXT } from '../../shared/gen-ui-context.js';
-import { OPENCODE_DORKOS_TOOL_PREFIX } from '../../shared/dorkos-tool-names.js';
+import { OPENCODE_DORKOS_TOOL_PREFIX } from '../../../core/tool-names/tool-names.js';
 import { formatRoomContext } from '../../shared/room-context-block.js';
 import {
   renderProseContextBlock,
@@ -82,7 +82,7 @@ export function parseModelSelection(
 function renderContextEntry(entry: AdditionalContextEntry): string {
   switch (entry.kind) {
     case 'doc_events':
-      return renderDocEvents(entry.data);
+      return runtimeFacts().renderDocEvents(entry.data);
     case 'git_status':
     case 'env':
     case 'relay_context':

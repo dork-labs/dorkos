@@ -28,10 +28,8 @@
  * Both transcripts start with the session relay's own label line, so the hub's
  * key (which signs relay transcripts and nothing else) can sign the answer,
  * and their kind lines (`link-request`, `link-response`) differ from every
- * handshake kind, so no link signature stands in for a handshake one.
- *
- * Pure: schemas and bytes only. Hashing and signing live with the two ends
- * (`apps/server`).
+ * handshake kind, so no link signature stands in for a handshake one. Version
+ * 2, which names the computer's role, is `wire/link.ts`. Pure: schemas, bytes.
  *
  * @module shared/session-relay-link
  */
@@ -318,6 +316,14 @@ export const SessionRelayStatusSchema = z.object({
   paused: z.boolean(),
   /** Whether the relay connection is open right now. */
   connected: z.boolean(),
+  /**
+   * Why the last dial failed (agent-computer pins only): `unreachable`, `unrecognised` (secret
+   * unknown), `unproved` (not the pinned home), `outdated` (needs a newer relay version) or
+   * `duplicate` (another copy of this computer is connected). Absent once one proved itself.
+   */
+  homeProblem: z
+    .enum(['unreachable', 'unrecognised', 'unproved', 'outdated', 'duplicate'])
+    .optional(),
   /** When it was linked (ISO 8601); `null` when not linked. */
   pinnedAt: z.string().nullable(),
   /** The name to offer when linking: this computer's own host name. */
@@ -330,7 +336,7 @@ export type SessionRelayStatus = z.infer<typeof SessionRelayStatusSchema>;
 /** The owner's password for removing an approval passkey; never stored or logged. */
 const StepUpPasswordSchema = z.string().max(1024);
 
-/** `POST /api/session-relay/link`. */
+/** `POST /api/session-relay/hub-link`. */
 export const SessionRelayLinkBodySchema = z.object({
   /** The `<code>@<host>` string the owner copied from their hub. */
   linkCode: z.string().min(1).max(512),
@@ -368,6 +374,8 @@ export const SessionRelayLinkRefusalSchema = z.enum([
   'already-linked',
   /** This computer is linked to a DorkOS account that could not be read just now. */
   'account-unreadable',
+  /** The hub runs a DorkOS too old to link an agent computer (`wire/link.ts`). */
+  'hub-too-old',
 ]);
 
 /** See {@link SessionRelayLinkRefusalSchema}. */
@@ -436,7 +444,7 @@ export const SessionRelayPasskeyLabelSchema = z
   .regex(/^[^\u0000-\u001f\u007f]*$/);
 
 /**
- * `POST /api/session-relay/passkeys/start`: begin adding an approvals passkey,
+ * `POST /api/session-relay/passkeys/options`: begin adding an approvals passkey,
  * at this computer, with the owner's password. `origin` (and `rpId`, its host)
  * default to DorkOS's approve page, or to the ones already pinned; a
  * self-hosted hub names its own.
@@ -452,7 +460,7 @@ export const SessionRelayPasskeyStartBodySchema = z.object({
 /** See {@link SessionRelayPasskeyStartBodySchema}. */
 export type SessionRelayPasskeyStartBody = z.input<typeof SessionRelayPasskeyStartBodySchema>;
 
-/** What `POST /api/session-relay/passkeys/start` answers. */
+/** What `POST /api/session-relay/passkeys/options` answers. */
 export const SessionRelayPasskeyStartSchema = z.object({
   /** The enrol statement, base64url of its canonical bytes. */
   statement: z.string(),

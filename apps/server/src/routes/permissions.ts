@@ -1,7 +1,8 @@
 /**
- * The permission routes (spec `agent-permissions` D10): read the default layer
- * and one agent's settings, change the preset, the defaults and one agent, read
- * the history, and undo one change from it (D14).
+ * The permission routes (spec `agent-permissions` D10): change the preset,
+ * the defaults and one agent, and undo one change from the history (D14). The
+ * default layer, one agent's settings and level, and the history itself are
+ * read on the capability mount (`services/core/permissions/agent-permission-views.ts`).
  *
  * ## Every mutating route proves a person
  *
@@ -29,10 +30,8 @@
  */
 import { Hono, type Context } from 'hono';
 import {
-  type AgentLevelResponse,
   PatchAgentPermissionsBodySchema,
   PatchPermissionDefaultsBodySchema,
-  PermissionHistoryQuerySchema,
   SetPermissionPresetBodySchema,
   UndoPermissionChangeBodySchema,
 } from '@dorkos/shared/permissions';
@@ -47,7 +46,6 @@ import {
 } from '@dorkos/http-kit';
 import type { Problem, ProblemCode } from '@dorkos/shared/problem';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { readQuery } from '../http/request-query.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
 import {
   resolveDecisionAuthority,
@@ -65,11 +63,9 @@ import {
 } from '../services/core/auth/sessions/wifi-raise-guard.js';
 import { resolveAnswererName } from '../services/identity/operator-profile.js';
 import type { RequestUser } from '../services/core/auth/session-gate.js';
-import type { ActivityService } from '../services/activity/activity-service.js';
 import {
   PermissionError,
   type PermissionErrorCode,
-  listPermissionHistory,
   personWriter,
   type PermissionService,
   type PermissionWriter,
@@ -211,15 +207,8 @@ function sendPermissionError(c: Context<ApiEnv>, err: unknown): Response {
 export interface PermissionsRouterDeps {
   /** The one owner of every permission write. */
   permissions: PermissionService;
-  /** The Activity reader the history comes from. */
-  activity: Pick<ActivityService, 'list'>;
   /** In tests, a login-state lookup; the live config otherwise. */
   isLoginEnabled?: LoginEnabledLookup;
-  /**
-   * The level an agent runs at (`agent-level.ts`), or `null` for no such
-   * agent. Absent, `GET /agents/:id/level` is not served.
-   */
-  readAgentLevel?: (agentId: string) => Promise<AgentLevelResponse | null>;
 }
 
 /**
@@ -227,11 +216,12 @@ export interface PermissionsRouterDeps {
  * registered, so the group answers nothing else under `/api`.
  *
  * @param deps - See {@link PermissionsRouterDeps}.
- * @returns The routes serving `/permissions*`, `/agents/:id/permissions` and `/agents/:id/level`.
+ * @returns The routes serving `/permissions*` and `PATCH /agents/:agentId/permissions`; one agent's
+ *   reads and the history are capabilities (`services/core/permissions/agent-permission-views.ts`).
  */
 export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
-  const { permissions, activity, isLoginEnabled } = deps;
+  const { permissions, isLoginEnabled } = deps;
   const person = (c: Context<ApiEnv>) => requirePerson(c, isLoginEnabled);
   /** A raise waits for the owner to confirm; anything else runs now. */
   const raiseOrRun = (
@@ -249,21 +239,7 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
         })
       : run();
 
-  router.get('/permissions', async (c) => {
-    return c.json(await permissions.getOverview());
-  });
-
-  router.get('/permissions/history', async (c) => {
-    const query = PermissionHistoryQuerySchema.safeParse(readQuery(c));
-    if (!query.success) return validationProblem(c, query.error);
-    return c.json(
-      await listPermissionHistory(activity, {
-        limit: query.data.limit,
-        ...(query.data.agentId ? { agentId: query.data.agentId } : {}),
-        ...(query.data.before ? { before: query.data.before } : {}),
-      })
-    );
-  });
+  // GET /api/permissions is `permissions.get` on the capability mount (DOR-4978).
 
   router.put('/permissions/preset', async (c) => {
     const caller = person(c);
@@ -322,7 +298,7 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
 
   // Undo one recorded change: a new change, audited like any other. A key
   // that changed since is a conflict the person decides on (409, then `force`).
-  router.post('/permissions/history/:eventId/undo', async (c) => {
+  router.post('/permissions/history/:eventId/reversal', async (c) => {
     const caller = person(c);
     if ('refusal' in caller) return caller.refusal;
     // An empty POST reads as `{}`, as Express 5's undefined `req.body` did: a plain Undo.
@@ -347,32 +323,12 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
     );
   });
 
-  router.get('/agents/:id/permissions', async (c) => {
-    try {
-      return c.json(await permissions.getAgent(c.req.param('id')));
-    } catch (err) {
-      return sendPermissionError(c, err);
-    }
-  });
-
-  // Read-only, and the same audience as the agent's permissions above: there
-  // is no write path for a level, only for the settings it is resolved from.
-  const readAgentLevel = deps.readAgentLevel;
-  if (readAgentLevel) {
-    router.get('/agents/:id/level', async (c) => {
-      const id = c.req.param('id');
-      const level = await readAgentLevel(id);
-      if (!level) return problem(c, 'agent_not_found', { detail: 'No agent with that id.' });
-      return c.json(level);
-    });
-  }
-
-  router.patch('/agents/:id/permissions', async (c) => {
+  router.patch('/agents/:agentId/permissions', async (c) => {
     const caller = person(c);
     if ('refusal' in caller) return caller.refusal;
     const body = PatchAgentPermissionsBodySchema.safeParse(readJsonBody(c));
     if (!body.success) return validationProblem(c, body.error);
-    const id = c.req.param('id');
+    const id = c.req.param('agentId');
     let raises: boolean;
     try {
       raises = agentPatchRaises(body.data, await permissions.getAgent(id));

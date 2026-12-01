@@ -14,7 +14,14 @@ import type {
   ApprovalFullDetailResponse,
   PendingApprovalsResponse,
 } from '@dorkos/shared/approval-schemas';
-import { fetchJSON } from './http-client';
+import { createTransportApiClient } from './api-client';
+import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
+
+const PENDING = '/approvals/pending';
+const DECLINED = '/approvals/declined-hooks';
+
+/** The query of one page of a full-list read. */
+const pageOf = (cursor?: string) => ({ limit: LIST_PAGE_LIMIT, ...(cursor && { cursor }) });
 
 /**
  * Create the approval methods bound to a base URL.
@@ -22,46 +29,51 @@ import { fetchJSON } from './http-client';
  * @param baseUrl - Server base URL (already includes `/api`).
  */
 export function createApprovalMethods(baseUrl: string) {
+  const api = createTransportApiClient(baseUrl);
   return {
-    listDeclinedHookApprovals(): Promise<DeclinedHookApprovalsResponse> {
-      return fetchJSON(baseUrl, '/approvals/declined-hooks');
+    // Both lists come in pages (DOR-4982); every screen shows them whole.
+    async listDeclinedHookApprovals(): Promise<DeclinedHookApprovalsResponse> {
+      const read = (cursor?: string) =>
+        api.call('approvals.listDeclinedHooks', { query: pageOf(cursor) });
+      return { approvals: (await readAllPages(read, (page) => page.approvals, DECLINED)).rows };
     },
-    askAgainHookApproval(approvalId: string): Promise<{ ok: true; approvalId: string }> {
-      return fetchJSON(baseUrl, `/approvals/${encodeURIComponent(approvalId)}/ask-again`, {
-        method: 'POST',
-      });
+    async askAgainHookApproval(approvalId: string): Promise<{ ok: true; approvalId: string }> {
+      return (await api.call('approvals.createAskAgain', { path: { id: approvalId } })) as {
+        ok: true;
+        approvalId: string;
+      };
     },
-    listPendingApprovals(): Promise<PendingApprovalsResponse> {
-      return fetchJSON(baseUrl, '/approvals/pending');
+    async listPendingApprovals(): Promise<PendingApprovalsResponse> {
+      const read = (cursor?: string) =>
+        api.call('approvals.listPending', { query: pageOf(cursor) });
+      return { approvals: (await readAllPages(read, (page) => page.approvals, PENDING)).rows };
     },
 
-    getApprovalFullDetail(approvalId: string): Promise<ApprovalFullDetailResponse> {
-      return fetchJSON(baseUrl, `/approvals/${encodeURIComponent(approvalId)}/full-detail`);
+    async getApprovalFullDetail(approvalId: string): Promise<ApprovalFullDetailResponse> {
+      return api.call('approvals.getFullDetail', { path: { id: approvalId } });
     },
 
-    grantApproval(
+    async grantApproval(
       approvalId: string,
       options?: { answer?: ApprovalAnswer }
     ): Promise<ApprovalDecisionResponse> {
-      return fetchJSON(baseUrl, `/approvals/${encodeURIComponent(approvalId)}/grant`, {
-        method: 'POST',
-        // Sent only for Always allow. An empty body is the plain one-time yes, and
-        // Express 5 reads it as `undefined`, which the route already handles.
-        ...(options?.answer === 'always' ? { body: JSON.stringify({ answer: 'always' }) } : {}),
+      return api.call('approvals.answer_approval', {
+        path: { id: approvalId },
+        body: { answer: options?.answer ?? 'once' },
       });
     },
 
-    denyApproval(approvalId: string, reason?: string): Promise<ApprovalDecisionResponse> {
-      return fetchJSON(baseUrl, `/approvals/${encodeURIComponent(approvalId)}/deny`, {
-        method: 'POST',
-        body: JSON.stringify(reason ? { reason } : {}),
+    async denyApproval(approvalId: string, reason?: string): Promise<ApprovalDecisionResponse> {
+      return api.call('approvals.answer_approval', {
+        path: { id: approvalId },
+        body: reason ? { answer: 'deny', reason } : { answer: 'deny' },
       });
     },
 
-    dismissAlwaysSuggestion(approvalId: string): Promise<{ ok: true; approvalId: string }> {
-      return fetchJSON(baseUrl, `/approvals/${encodeURIComponent(approvalId)}/dismiss-suggestion`, {
-        method: 'POST',
-      });
+    async dismissAlwaysSuggestion(approvalId: string): Promise<{ ok: true; approvalId: string }> {
+      return (await api.call('approvals.createDismissSuggestion', {
+        path: { id: approvalId },
+      })) as { ok: true; approvalId: string };
     },
   };
 }

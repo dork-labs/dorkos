@@ -1,20 +1,19 @@
 import os from 'node:os';
+import { createTaskToolReach } from '../../../startup/agent-tool-reach/task-tool-reach.js';
 import path from 'node:path';
 import { mkdtempSync } from 'node:fs';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import type { McpToolDeps } from '../../runtimes/claude-code/mcp-tools/index.js';
+import type { AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
+import { createDorkOsToolServer } from '../../runtimes/claude-code/mcp-tools/index.js';
+import { getCoreTools } from '../operator/agent-tools/core-tools.js';
+import { createCoreToolReach } from '../../../startup/agent-tool-reach/core-tool-reach.js';
 import {
-  handlePing,
-  handleGetServerInfo,
-  createGetSessionCountHandler,
-  createGetAgentHandler,
-  createDorkOsToolServer,
-  createListSchedulesHandler,
   createCreateScheduleHandler,
-  createUpdateScheduleHandler,
-  createDeleteScheduleHandler,
   createGetRunHistoryHandler,
-} from '../../runtimes/claude-code/mcp-tools/index.js';
+  createListSchedulesHandler,
+  createUpdateScheduleHandler,
+} from '../../tasks/agent-tools/task-tools.js';
+import { createDeleteScheduleHandler } from '../../tasks/agent-tools/task-delete-tool.js';
 import {
   clearTestHomes,
   registerEveryFolderAsHome,
@@ -85,14 +84,15 @@ interface MockServer {
 /** A real, empty data directory: the task handlers write SKILL.md files under it. */
 const TASKS_HOME = mkdtempSync(path.join(os.tmpdir(), 'dorkos-mcp-tool-server-'));
 
-/** Create a mock McpToolDeps with a stubbed transcript reader */
-function makeMockDeps(overrides: { listSessions?: ReturnType<typeof vi.fn> } = {}): McpToolDeps {
+/** Create a mock AgentToolDeps with a stubbed transcript reader */
+function makeMockDeps(overrides: { listSessions?: ReturnType<typeof vi.fn> } = {}): AgentToolDeps {
   return {
     transcriptReader: {
       listSessions: overrides.listSessions ?? vi.fn().mockResolvedValue([]),
-    } as unknown as McpToolDeps['transcriptReader'],
+    } as unknown as AgentToolDeps['transcriptReader'],
     defaultCwd: '/test/cwd',
     dorkHome: TASKS_HOME,
+    coreReach: createCoreToolReach(),
   };
 }
 
@@ -123,18 +123,30 @@ function makeMockTasksStore(overrides: Partial<Record<string, ReturnType<typeof 
     // tasks_list reads each task's last run (DOR-3641): none has run.
     runHistory: vi.fn().mockReturnValue(() => ({ lastRunAt: null })),
     ...overrides,
-  } as unknown as McpToolDeps['taskStore'];
+  } as unknown as AgentToolDeps['taskStore'];
 }
 
 /** Create mock deps with Tasks enabled */
 function makeTasksDeps(
   storeOverrides: Partial<Record<string, ReturnType<typeof vi.fn>>> = {}
-): McpToolDeps {
+): AgentToolDeps {
   return {
     ...makeMockDeps(),
     taskStore: makeMockTasksStore(storeOverrides),
+    tasksReach: createTaskToolReach(),
   };
 }
+
+/** One core tool's handler, from the definitions the capabilities run (C9b). */
+const coreTool = (deps: AgentToolDeps, name: string) =>
+  getCoreTools(deps).find((t) => t.name === name)!.handler as unknown as (
+    args: Record<string, unknown>
+  ) => ReturnType<ReturnType<typeof getCoreTools>[number]['handler']>;
+const handlePing = () => coreTool(makeMockDeps(), 'ping')({});
+const handleGetServerInfo = (args: Record<string, unknown>) =>
+  coreTool(makeMockDeps(), 'get_server_info')(args);
+const createGetSessionCountHandler = (deps: AgentToolDeps) => coreTool(deps, 'get_session_count');
+const createGetAgentHandler = (deps: AgentToolDeps) => coreTool(deps, 'get_agent');
 
 describe('MCP Tool Handlers', () => {
   describe('handlePing', () => {
@@ -203,7 +215,7 @@ describe('MCP Tool Handlers', () => {
     it('includes agent_id in response when resolved via agent_id', async () => {
       const listSessions = vi.fn().mockResolvedValue([{ id: 's1' }]);
       const meshCore = { getProjectPath: vi.fn().mockReturnValue('/resolved/path') };
-      const deps = { ...makeMockDeps({ listSessions }), meshCore } as McpToolDeps;
+      const deps = { ...makeMockDeps({ listSessions }), meshCore } as AgentToolDeps;
       const handler = createGetSessionCountHandler(deps);
       const result = await handler({ agent_id: 'agent-123' });
       const parsed = JSON.parse(result.content[0].text);
@@ -316,7 +328,7 @@ describe('MCP Tool Handlers', () => {
             updateTask: vi.fn().mockReturnValue({ ...existing, enabled: enabledAfter }),
           }),
           activityService: { emit },
-        } as unknown as McpToolDeps;
+        } as unknown as AgentToolDeps;
         return { deps, emit };
       }
 
@@ -391,7 +403,7 @@ describe('MCP Tool Handlers', () => {
       const { readManifest } = await import('@dorkos/shared/manifest');
       vi.mocked(readManifest).mockResolvedValue(null);
       const meshCore = { getProjectPath: vi.fn().mockReturnValue('/resolved/agent/path') };
-      const deps = { ...makeMockDeps(), meshCore } as McpToolDeps;
+      const deps = { ...makeMockDeps(), meshCore } as AgentToolDeps;
       const handler = createGetAgentHandler(deps);
       await handler({ agent_id: 'agent-ulid' });
       expect(readManifest).toHaveBeenCalledWith('/resolved/agent/path');
@@ -409,12 +421,18 @@ describe('MCP Tool Handlers', () => {
   });
 
   describe('createDorkOsToolServer', () => {
-    it('registers 56 tools including the five document-channel verbs', () => {
+    it('registers 67 tools including the five document-channel verbs', () => {
       // Regression guard against accidental tool omissions or additions. The
       // count changes on purpose when a tool is added or retired; the history
       // of each step is in this file's git log.
       const server = createDorkOsToolServer(makeMockDeps()) as unknown as MockServer;
-      expect(server.tools).toHaveLength(56);
+      // +8 (C9b-5): the agent directory tools are listed with no registry handed in, since
+      // Mesh has no switch; each answers that the directory is off.
+      // +5 (C9b-7): the mini app builder tools are listed with no extension manager handed in,
+      // since the extension system has no switch; each answers that it is not available.
+      // -2 (C9b-8): `relay_list_endpoints` and `relay_notify_user` are listed only while Relay
+      // runs, and these deps run none.
+      expect(server.tools).toHaveLength(67);
       for (const name of [
         'configure_doc_channel',
         'approve_doc_route',
@@ -436,7 +454,6 @@ describe('MCP Tool Handlers', () => {
           'get_agent',
           'tasks_list',
           'tasks_create',
-          'relay_notify_user',
           'control_ui',
           'browser_screenshot',
         ])

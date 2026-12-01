@@ -265,6 +265,10 @@ export const AGENT_FOLDER_SECRET_PATHS = group(
  *   rewrite it could raise its own level.
  * - `session-relay/` holds the pins that say which hub and which keys this
  *   computer trusts (and, with B4, `approval-keys.json`).
+ * - `hub-relay/` holds the computers this server links: each one's role, its key,
+ *   its secret's hash and the id of its record (`hub-relay/computer-store.ts`). An
+ *   agent that could rewrite it could make a computer an agent computer, or let
+ *   another key in. Person-only: only the server may write it, from the owner's link code.
  * - `extension-snapshots/` holds the approved files an extension runs from,
  *   and `cache/extensions/` the bundles built from them (DOR-3068). An agent
  *   that could rewrite either could run code nobody approved.
@@ -301,6 +305,7 @@ export const PERSON_ONLY_DATA_PATHS: readonly ProtectedPath[] = [
   ...group('data', 'write', [
     ['permissions', 'folder'],
     ['session-relay', 'folder'],
+    ['hub-relay', 'folder'],
     ['extension-snapshots', 'folder'],
     ['cache/extensions', 'folder'],
     ['extension-data/path-trust-seen.json*', 'file'],
@@ -337,6 +342,11 @@ export const PERSON_ONLY_DATA_PATHS: readonly ProtectedPath[] = [
  * The person runs it as themselves, outside DorkOS, so an agent that could
  * rewrite it could run anything as the person the next time they type `dorkos`.
  * Refused at every level, Full too.
+ *
+ * `.gnupg` never changes (DOR-4388). {@link HOME_SECRET_PATHS} already refuses
+ * reading the whole folder, but a read refusal keeps only the read tools off it
+ * (Claude Code's `Read`, `Grep` and `Glob`), never a write tool. Refused at
+ * every level, Full too.
  */
 export const HOME_PERSON_ONLY_PATHS: readonly ProtectedPath[] = [
   ...belowFull(
@@ -357,6 +367,7 @@ export const HOME_PERSON_ONLY_PATHS: readonly ProtectedPath[] = [
     ['.dork/browser/agent-browser-guard.json*', 'file'],
     ['.dork/browser-profiles/.binding-key', 'file'],
     ['.local/bin/dorkos', 'file'],
+    ['.gnupg', 'folder'],
   ]),
   ...belowFull(
     group('home', 'write', [

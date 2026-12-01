@@ -14,6 +14,7 @@ import { extendZodWithOpenApiOnce } from './zod-openapi.js';
 import { CAPABILITY_TIERS } from './capabilities.js';
 import { PERMISSION_AREA_IDS } from './permissions/permission-ids.js';
 import { ProjectRefSchema } from './project-schemas.js';
+import { nextCursorOutput } from './paging.js';
 
 extendZodWithOpenApiOnce();
 
@@ -720,15 +721,20 @@ export const PendingApprovalSchema = z
 /** An approval waiting on a person. */
 export type PendingApproval = z.infer<typeof PendingApprovalSchema>;
 
-/** Response body of `GET /api/approvals/pending`. */
+/** Every approval waiting on a person: the rows of `GET /api/approvals/pending`, read whole. */
 export const PendingApprovalsResponseSchema = z
   .object({
     approvals: z.array(PendingApprovalSchema),
   })
   .openapi('PendingApprovalsResponse');
 
-/** Response body of `GET /api/approvals/pending`. */
+/** Every approval waiting on a person, as the app holds the whole list. */
 export type PendingApprovalsResponse = z.infer<typeof PendingApprovalsResponseSchema>;
+
+/** One page of `GET /api/approvals/pending`, oldest first (DOR-4982). */
+export const PendingApprovalsPageSchema = PendingApprovalsResponseSchema.extend({
+  nextCursor: nextCursorOutput,
+}).openapi('PendingApprovalsPage');
 
 /**
  * How a pending approval ended. `expired` is reported when a token is presented
@@ -770,34 +776,26 @@ export const APPROVAL_ANSWERS = ['once', 'always'] as const;
 /** One of {@link APPROVAL_ANSWERS}. */
 export type ApprovalAnswer = (typeof APPROVAL_ANSWERS)[number];
 
-/** Request body of `POST /api/approvals/:id/grant`. */
-export const GrantApprovalBodySchema = z
-  .object({
-    /**
-     * `once` (the default) allows this one call. `always` also sets this action
-     * to Allowed for the agent that asked. Refused with 409 `always_not_offered`
-     * when DorkOS does not know which agent asked, the action has no area, or its
-     * area is never Allowed; the card's `alwaysOffered` says so in advance.
-     */
-    answer: z.enum(APPROVAL_ANSWERS).default('once'),
-  })
-  .openapi('GrantApprovalBody');
+/**
+ * Request body of `POST /api/approvals/:id/decision`: a yes or a no.
+ *
+ * - `once` allows this one call. `always` also sets this action to Allowed for
+ *   the agent that asked; refused with 409 `always_not_offered` when DorkOS does
+ *   not know which agent asked, the action has no area, or its area is never
+ *   Allowed. The card's `alwaysOffered` says so in advance.
+ * - `deny` refuses it, with an optional `reason` the requester sees.
+ */
+export const ApprovalDecisionBodySchema = z
+  .discriminatedUnion('answer', [
+    z.object({ answer: z.enum(APPROVAL_ANSWERS) }).strict(),
+    z.object({ answer: z.literal('deny'), reason: z.string().max(1024).optional() }).strict(),
+  ])
+  .openapi('ApprovalDecisionBody');
 
-/** Request body of `POST /api/approvals/:id/grant`. */
-export type GrantApprovalBody = z.infer<typeof GrantApprovalBodySchema>;
+/** Request body of `POST /api/approvals/:id/decision`. */
+export type ApprovalDecisionBody = z.infer<typeof ApprovalDecisionBodySchema>;
 
-/** Request body of `POST /api/approvals/:id/deny`. */
-export const DenyApprovalBodySchema = z
-  .object({
-    /** Optional note the requester sees instead of a bare refusal. */
-    reason: z.string().max(1024).optional(),
-  })
-  .openapi('DenyApprovalBody');
-
-/** Request body of `POST /api/approvals/:id/deny`. */
-export type DenyApprovalBody = z.infer<typeof DenyApprovalBodySchema>;
-
-/** Response body of the grant and deny endpoints. */
+/** Response body of `POST /api/approvals/:id/decision`. */
 export const ApprovalDecisionResponseSchema = z
   .object({
     ok: z.literal(true),
@@ -810,7 +808,7 @@ export const ApprovalDecisionResponseSchema = z
   })
   .openapi('ApprovalDecisionResponse');
 
-/** Response body of the grant and deny endpoints. */
+/** Response body of `POST /api/approvals/:id/decision`. */
 export type ApprovalDecisionResponse = z.infer<typeof ApprovalDecisionResponseSchema>;
 
 /** One declined hook row, retained for individual person-requested reviews. */
@@ -826,6 +824,10 @@ export const DeclinedHookApprovalsResponseSchema = z.object({
   approvals: z.array(DeclinedHookApprovalSchema),
 });
 export type DeclinedHookApprovalsResponse = z.infer<typeof DeclinedHookApprovalsResponseSchema>;
+/** One page of `GET /api/approvals/declined-hooks`, newest decision first (DOR-4982). */
+export const DeclinedHookApprovalsPageSchema = DeclinedHookApprovalsResponseSchema.extend({
+  nextCursor: nextCursorOutput,
+});
 
 /** The same requester label on cards, chats and confirmation sheets. */
 export function approvalRequesterLabel(requestedBy: string): string {

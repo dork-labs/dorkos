@@ -11,9 +11,8 @@ import { describe, expect, it } from 'vitest';
 import type { HookInput } from '@anthropic-ai/claude-agent-sdk';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import type { PermissionModeId } from '@dorkos/shared/schemas';
-import { MCP_TOOL_TIERS } from '../../../../core/mcp-tool-tiers.js';
 import { composeCapabilityRegistryForDocs } from '../../../../core/self-description/dorkos-registry.js';
-import { inSessionToolName } from '../../mcp-tools/tool-exposure.js';
+import { inSessionToolName } from '../../../../core/tool-names/tool-names.js';
 import { DORKOS_AGENT_TOOLS } from '../auto-allow.js';
 import { createNeverAskHook } from '../never-ask-hook.js';
 import {
@@ -58,11 +57,8 @@ const DESTRUCTIVE = ['tasks_delete', 'mesh_unregister'];
 
 const registry = composeCapabilityRegistryForDocs();
 
-/** Every tool's tier, by bare name, from both places a tier is declared. */
+/** Every tool's tier, by bare name, from the registry, where every tier is declared. */
 const tiers = new Map<string, string>([
-  ...Object.entries(MCP_TOOL_TIERS as Record<string, { tier: string }>).map(
-    ([name, t]) => [name, t.tier] as const
-  ),
   ...registry.capabilities
     .filter((cap) => cap.surfaces.mcp !== undefined)
     .map((cap) => [cap.surfaces.mcp!.toolName, cap.tier] as const),

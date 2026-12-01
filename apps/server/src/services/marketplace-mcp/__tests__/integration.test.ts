@@ -33,7 +33,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync } from 'node:fs';
-import { mkdtemp, rm, writeFile, mkdir, access } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -89,11 +89,7 @@ function buildTokenProvider() {
   };
 }
 
-import {
-  ensurePersonalMarketplace,
-  personalMarketplaceRoot,
-  PERSONAL_MARKETPLACE_NAME,
-} from '../personal-marketplace.js';
+import { ensurePersonalMarketplace } from '../personal-marketplace.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Test harness
@@ -487,27 +483,14 @@ describe('marketplace-mcp integration', () => {
     await rm(communityRoot, { recursive: true, force: true });
   });
 
-  // ── Scenario 1 ───────────────────────────────────────────────────────────
-  it('search → returns matching results from the community fixture', async () => {
-    const result = await callTool(server, 'marketplace_search', { query: 'errors', limit: 20 });
-
-    expect(result.isError).toBeUndefined();
-    const payload = parsePayload<{
-      results: { name: string; marketplace: string; type: string }[];
-      total: number;
-    }>(result);
-
-    expect(payload.total).toBeGreaterThanOrEqual(1);
-    const names = payload.results.map((r) => r.name);
-    expect(names).toContain('sentry-monitor');
-    // The matched entry must be tagged with its source marketplace.
-    const sentry = payload.results.find((r) => r.name === 'sentry-monitor');
-    expect(sentry?.marketplace).toBe('community');
-    expect(sentry?.type).toBe('plugin');
-  });
-
   // ── Scenario 4 ───────────────────────────────────────────────────────────
   it('install → token round-trip: pending → approve → installed', async () => {
+    // The preview names a host the package will reach: the agent must be told before approval.
+    installer.preview.mockResolvedValueOnce({
+      preview: { ...emptyPreview(), externalHosts: ['sentry.io'] },
+      manifest: buildManifest('sentry-monitor'),
+      packagePath: STAGED_DIR,
+    });
     // First call: no token. Should issue a fresh confirmation token and NOT
     // touch the install path.
     const first = await callTool(server, 'marketplace_install', {
@@ -524,7 +507,8 @@ describe('marketplace-mcp integration', () => {
     }>(first);
     expect(firstPayload.status).toBe('requires_confirmation');
     expect(firstPayload.confirmationToken).toMatch(/^[0-9a-f]{32}$/);
-    expect(firstPayload.preview).toBeDefined();
+    expect(firstPayload.preview.externalHosts).toEqual(['sentry.io']);
+    expect(firstPayload.message).toContain('confirmationToken');
     expect(installer.install).not.toHaveBeenCalled();
 
     // Out-of-band approval — simulates the DorkOS UI clicking Approve.
@@ -579,7 +563,7 @@ describe('marketplace-mcp integration', () => {
     // Trusted by default is for our own agents (ADR 261006-225605). This
     // server resolves no agent identity, so a destructive call keeps its card;
     // an identified agent running it with no card is pinned in
-    // `mcp-tool-gate.test.ts`.
+    // `dorkos-tool-gate.test.ts`.
     permissions = { preset: 'trusted', defaults: { areas: {}, actions: {} } };
     const result = await callTool(server, 'marketplace_uninstall', { name: 'sentry-monitor' });
     expect(parsePayload<{ status: string }>(result).status).toBe('approval_required');
@@ -655,57 +639,5 @@ describe('marketplace-mcp integration', () => {
     expect(payload.status).toBe('approval_required');
     expect(payload.reason).toBe('awaiting_decision');
     expect(uninstallFlow.uninstall).not.toHaveBeenCalled();
-  });
-
-  // ── Scenario 7 ───────────────────────────────────────────────────────────
-  it('create_package → end-to-end scaffold under personal marketplace', async () => {
-    const first = await callTool(server, 'marketplace_create_package', {
-      name: 'my-skill-pack',
-      type: 'skill-pack',
-      description: 'A test skill pack scaffolded by the integration test',
-    });
-    const firstPayload = parsePayload<{ status: string; confirmationToken: string }>(first);
-    expect(firstPayload.status).toBe('requires_confirmation');
-
-    // Confirmation gate fired BEFORE any disk write — the package directory
-    // must not exist yet.
-    const expectedPackagePath = path.join(
-      personalMarketplaceRoot(dorkHome),
-      'packages',
-      'my-skill-pack'
-    );
-    await expect(access(expectedPackagePath)).rejects.toThrow();
-
-    grantPending();
-
-    const second = await callTool(server, 'marketplace_create_package', {
-      name: 'my-skill-pack',
-      type: 'skill-pack',
-      description: 'A test skill pack scaffolded by the integration test',
-      confirmationToken: firstPayload.confirmationToken,
-    });
-    const secondPayload = parsePayload<{
-      status: string;
-      packagePath: string;
-      filesCreated: string[];
-    }>(second);
-    expect(secondPayload.status).toBe('created');
-    expect(secondPayload.packagePath).toBe(expectedPackagePath);
-    expect(secondPayload.filesCreated.length).toBeGreaterThan(0);
-
-    // Files exist on disk.
-    await expect(
-      access(path.join(expectedPackagePath, '.dork', 'manifest.json'))
-    ).resolves.toBeUndefined();
-    await expect(access(path.join(expectedPackagePath, 'README.md'))).resolves.toBeUndefined();
-
-    // Personal marketplace.json was updated to include the new package so
-    // search and list tools pick it up immediately.
-    const list = await callTool(server, 'marketplace_list_marketplaces', {});
-    const listPayload = parsePayload<{
-      sources: { name: string; packageCount: number }[];
-    }>(list);
-    const personal = listPayload.sources.find((s) => s.name === PERSONAL_MARKETPLACE_NAME);
-    expect(personal?.packageCount).toBe(1);
   });
 });

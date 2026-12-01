@@ -75,11 +75,15 @@ function signed() {
     'webhook-signature': `v1,${createHmac('sha256', secret).update(`${id}.${timestamp}.${rawEvent}`).digest('base64')}`,
   };
 }
+// A production app mounts the message route only with the turn port (T6c); none is sent here.
+const NO_TURNS = { turns: { handOver: () => undefined, port: () => undefined } };
+
 function boot(admission = new MainRequestAdmission()) {
   // Routed as the running server routes, through the front door. A test adds
   // its own routes to `app` before its first request.
   const app = composeFrontDoor(admission, {
     connectorEventIngress: { verifier: () => verifier, accept },
+    sessions: NO_TURNS,
   });
   target.mount(frontDoorListener(app));
   return { admission, app };
@@ -257,7 +261,7 @@ describe('main HTTP admission through the real app', () => {
     expect(mounts).toContain('/api/relay');
     expect(mounts).toContain('/api/canvas/docs');
     expect(mounts).toContain('/api/session-locations');
-    // 70 -> 72: `/api/todo-promises` and `/api/agents/:id/todo-promises` (spec
+    // 70 -> 72: `/api/todo-promises` and `/api/agents/:agentId/todo-promises` (spec
     // `heartbeats` §12); both are capabilities the mount serves now (DOR-4978).
     // 72 -> 71: the `/assets` trap is no longer an Express mount; it lives in
     // `http/client-files.ts`, and is asked for by hand below.
@@ -290,9 +294,8 @@ describe('main HTTP admission through the real app', () => {
     expect(mounts).toContain('/api/ext');
     // 69 -> 71: the last Express mounts move to Hono (DOR-2818): the Heartbeat
     // page and the credits answer join the Hono app as two mounts of their own,
-    // and the terminal's `/api/terminal` stays one. The credits answer is a
-    // capability the mount serves now (DOR-4978).
-    expect(mounts).toContain('/api/agents/admission-fixture/heartbeat');
+    // and the terminal's `/api/terminal` stays one. The credits answer and the
+    // Heartbeat page are capabilities the mount serves now (DOR-4978).
     expect(mounts).toContain('/api/terminal');
     // 71 -> 72: `/api/lan-access`, the Wi-Fi access switch (DOR-2930).
     expect(mounts).toContain('/api/lan-access');
@@ -339,8 +342,16 @@ describe('main HTTP admission through the real app', () => {
     // 88 -> 86: what cannot wake and a person's "add a promise" moved there
     // too (DOR-4978). 86 -> 84: a person's to-do writes and promise changes
     // moved there too, so `/api/todos` and `/api/todo-promises` are asked for by hand.
-    // 84 -> 83: the credits answer moved there too (DOR-4978).
-    expect(mounts).toHaveLength(83);
+    // 84 -> 83: the credits answer moved there too (DOR-4978). 83 -> 82: the
+    // Heartbeat page moved there too, so it is asked for by hand. 82 -> 80: keep-awake
+    // and git status moved there too (DOR-4978). 80 -> 79: making a folder moved there
+    // too, so `/api/directory` is asked for by hand. 79 -> 77: the crash reports and the
+    // Inbox's read state moved there too, so `/api/errors` and `/api/notifications` are
+    // asked for by hand. 77 -> 74: the runtime menus moved there too (DOR-4978), so
+    // `/api/models`, `/api/commands`, `/api/subagents` and `/api/capabilities` are asked
+    // for by hand. 74 -> 73: the push reads moved there too (DOR-4978), so `/api/push`
+    // is asked for by hand.
+    expect(mounts).toHaveLength(73);
     const byHand = [
       '/',
       '/x/fixture',
@@ -349,19 +360,29 @@ describe('main HTTP admission through the real app', () => {
       '/api/docs',
       '/api/connectors/providers',
       '/.well-known/agent-card.json',
-      '/.well-known/agent.json',
       '/a2a',
       '/api/relay/webhooks/admission-fixture',
       '/api/activity',
       '/api/audit',
       '/api/sessions/running',
       '/api/agents/admission-fixture/work-queue',
-      '/api/work-queues/stop',
+      '/api/work-queues/stopped',
       '/api/heartbeats/wakers-off',
       '/api/agents/admission-fixture/todo-promises',
       '/api/todos',
       '/api/todo-promises',
       '/api/heartbeats/triage-credits',
+      '/api/agents/admission-fixture/heartbeat',
+      '/api/keep-awake',
+      '/api/git/status',
+      '/api/directory',
+      '/api/errors',
+      '/api/notifications',
+      '/api/models',
+      '/api/commands',
+      '/api/subagents',
+      '/api/capabilities',
+      '/api/push/subscriptions',
     ];
     for (const mount of [...mounts, ...byHand, '/unknown']) {
       expectTerminal(

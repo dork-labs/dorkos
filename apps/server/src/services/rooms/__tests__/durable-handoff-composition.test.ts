@@ -19,7 +19,6 @@ interface CompositionContext {
   source: HandoffTerminalSource;
   acceptance: PrivateSessionMessageAcceptanceService;
   notices: HandoffTerminalNotices;
-  nudged: string[];
 }
 async function load() {
   return {
@@ -43,7 +42,7 @@ const handles: import('@dorkos/db').Db[] = [];
 const services: import('../room-service.js').RoomService[] = [];
 let recorder: AgentRuntime;
 let script: (request: RoomTurnRequest, ctx: CompositionContext) => Promise<void>;
-async function open(initialize = true): Promise<CompositionContext> {
+async function open(initialize = true, runNow?: () => number): Promise<CompositionContext> {
   const db = m.db.createDb(file);
   handles.push(db);
   m.db.runMigrations(db); // Actual registered migration mandatory; no fake tableDDL.
@@ -83,6 +82,7 @@ async function open(initialize = true): Promise<CompositionContext> {
       },
     }),
     runner,
+    runNow,
     operatorName: () => 'Owner',
   });
   services.push(harness.service);
@@ -97,14 +97,10 @@ async function open(initialize = true): Promise<CompositionContext> {
     [source],
     'notice-boot'
   );
-  const nudged: string[] = [];
   const notices = new m.notices.HandoffTerminalNotices(
     harness.store.handoffOutbox,
     source,
-    acceptance,
-    (id) => {
-      nudged.push(id);
-    }
+    acceptance
   );
   const ctx: CompositionContext = {
     db,
@@ -114,7 +110,6 @@ async function open(initialize = true): Promise<CompositionContext> {
     source,
     acceptance,
     notices,
-    nudged,
   };
   if (initialize) harness.service.handoffs.initializeDurable(() => notices.flush());
   return ctx;
@@ -262,7 +257,11 @@ describe('durable public handoff full composition', () => {
         expect(f.harness.store.handoffOutbox.readOwned(id, authorId)?.state).toBe('queued');
         if (shutdown === 'stop') f.harness.service.dispose();
         script = publish;
-        const restored = await open();
+        // The old process is gone: its run worker stops, and the next boot reads
+        // a clock past its running turn's lease, so its worker's first pass
+        // retires that turn and frees the seat's slot the restart rebuilt (T10b).
+        f.harness.record.worker.stop();
+        const restored = await open(true, () => Date.now() + 61_000); // past the 60 s run lease
         await restored.harness.service.handoffs.idle();
         expect(restored.harness.service.handoffs.status(id, authorId)).toMatchObject({
           status: 'posted',
@@ -565,15 +564,9 @@ describe('durable public handoff full composition', () => {
     async (state) => {
       const id = await admitThenStop();
       const row = f.harness.store.handoffOutbox.readOwned(id, authorId)!;
-      f.harness.store.handoffOutbox.claimQueued(
-        id,
-        row.envelopeJson,
-        'prior-boot',
-        Date.now(),
-        () => {}
-      );
+      f.harness.store.handoffOutbox.claimQueued(id, row.envelopeJson, Date.now(), () => {});
       if (state === 'running')
-        f.harness.store.handoffOutbox.markRunning(id, 'prior-boot', 'prior-dispatch', Date.now());
+        f.harness.store.handoffOutbox.markRunning(id, 'prior-dispatch', Date.now());
       await reopen();
       expect(f.runner.turns).toHaveLength(0);
       expect(f.harness.store.handoffOutbox.readOwned(id, authorId)).toMatchObject({
@@ -628,34 +621,40 @@ describe('durable public handoff full composition', () => {
     expect(f.db.select().from(m.db.sessionMessageAcceptanceReceipts).all()).toHaveLength(1);
   });
   it('actual public writer rolls entry back on source owner CAS loss without stealing successor ownership', async () => {
+    // Which boot owns a hand-off is the outbox worker's lease on its effect (DOR-5217).
+    const seat = await import('../handoff/outbox/outbox-leases.js');
+    const { EffectStore } = await import('../../runs/effects/effect-store.js');
+    const leases = await import('../../runs/effects/room-outbox-leases.js');
+    seat.setOutboxLeases(leases.createRoomOutboxLeases(new EffectStore(f.db), 'boot-a'));
+    const effect = () => m.db.eq(m.db.turnEffects.key, `handoff:${id}`);
     let id = '';
     script = async (request, ctx) => {
       const owner = ctx.harness.service.handoffs.runningFor(roomId, authorId);
       if (!owner) throw new Error('Missing running source');
       id = owner.id;
-      ctx.db
-        .update(m.db.roomHandoffOutbox)
-        .set({ bootOwner: 'independent-successor' })
-        .where(m.db.eq(m.db.roomHandoffOutbox.id, id))
-        .run();
+      const successor = { leaseOwner: 'independent-successor' };
+      ctx.db.update(m.db.turnEffects).set(successor).where(effect()).run();
       await publish(request, ctx);
     };
-    await f.registry.invoke(
-      'rooms.post',
-      { roomId, text: 'Draft' },
-      { identity: identity(), sessionId: 'caller', mcpServer: 'in-session' }
-    );
-    await f.harness.service.handoffs.idle();
+    await f.registry
+      .invoke(
+        'rooms.post',
+        { roomId, text: 'Draft' },
+        { identity: identity(), sessionId: 'caller', mcpServer: 'in-session' }
+      )
+      .finally(() => f.harness.service.handoffs.idle())
+      .finally(() => seat.setOutboxLeases(undefined));
     expect(id).not.toBe('');
     expect(
       f.harness.store.listEntries(roomId, { limit: 20 }).filter((e) => e.authorId === authorId)
     ).toHaveLength(0);
     expect(f.harness.store.handoffOutbox.readOwned(id, authorId)).toMatchObject({
       state: 'running',
-      bootOwner: 'independent-successor',
       postedEntryId: null,
       noticeState: 'none',
     });
+    const held = f.db.select().from(m.db.turnEffects).where(effect()).get();
+    expect(held).toMatchObject({ leaseOwner: 'independent-successor', delivery: 'once' });
   });
   it('real true-seat replacement invalidates original queued conversation without native alias fiction', async () => {
     const id = await admitThenStop();
@@ -780,16 +779,12 @@ describe('durable public handoff full composition', () => {
         [source],
         'retention-boot'
       );
-      const nudged: string[] = [];
       const notices = new m.notices.HandoffTerminalNotices(
         harness.store.handoffOutbox,
         source,
-        acceptance,
-        (id) => {
-          nudged.push(id);
-        }
+        acceptance
       );
-      const ctx = { db, harness, registry, runner, source, acceptance, notices, nudged };
+      const ctx = { db, harness, registry, runner, source, acceptance, notices };
       harness.service.handoffs.initializeDurable(() => notices.flush());
       return ctx;
     };

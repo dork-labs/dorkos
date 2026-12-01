@@ -26,10 +26,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   sessionMessageQueue,
-  sessionMessageAcceptanceReceipts,
-  canvasDocBatches,
   and,
-  notInArray,
   eq,
   inArray,
   max,
@@ -37,7 +34,11 @@ import {
   type DbTransaction,
 } from '@dorkos/db';
 import type { ClientContext } from '@dorkos/shared/additional-context';
-import { ClientContextSchema } from '@dorkos/shared/additional-context';
+import {
+  decodeQueueContext,
+  encodeQueueContext,
+} from './package-commands/queue-package-command.js';
+import type { QueuedPackageCommand } from './package-commands/queue-package-command.js';
 import type { MessageDisposition, QueuedMessage, QueuedWaitingOn } from '@dorkos/shared/schemas';
 import type { SessionMessageQueueRow } from '@dorkos/db';
 import { logger } from '../../lib/logger.js';
@@ -100,6 +101,8 @@ export interface QueuedMessageRecord extends QueuedMessage {
   position: number;
   /** The `ClientContext` captured at enqueue time; `null` when none was sent. */
   context: ClientContext | null;
+  /** Stored command identity is private to the dispatch owner. */
+  packageCommand?: QueuedPackageCommand;
   /**
    * Whether the turn this row starts runs at the runtime's default level at
    * most: its words came from somewhere DorkOS cannot vouch for, such as a
@@ -233,7 +236,7 @@ export function toQueuedMessage(record: QueuedMessageRecord): QueuedMessage {
   return {
     ...base,
     ...(record.restored ? { restored: true } : {}),
-    ...(isPersonWindowClientId(enqueuedBy) && !record.heldToDefault
+    ...(isPersonWindowClientId(enqueuedBy) && !record.heldToDefault && !record.packageCommand
       ? { canRestoreToComposer: true }
       : {}),
     ...(waitingOn ? { waitingOn } : {}),
@@ -301,6 +304,8 @@ export interface EnqueueInput {
   disposition?: MessageDisposition;
   /** Client context captured at enqueue time, if the sender had any. */
   context?: ClientContext | null;
+  /** Verified installed-command choice. */
+  packageCommand?: QueuedPackageCommand;
   /**
    * The message id, when the caller has already minted one and promised it to
    * somebody. Absent mints a fresh uuid here.
@@ -311,11 +316,12 @@ export interface EnqueueInput {
   /** See {@link QueuedMessageRecord.carriedLimits}. Absent or `undefined` means none. */
   carriedLimits?: QueuedCarriedLimits | undefined;
   /**
-   * What starts the row's turn. When given, the row's run is written in the
-   * same transaction as the row (a protected source's acceptance); absent, the
-   * caller writes it (the dispatcher) or nobody does.
+   * What starts the row's turn: named, the row's run is written in the same
+   * transaction (a protected source's acceptance); absent, its caller writes it.
    */
   origin?: TurnOrigin;
+  /** Where the words really are, as the run's `source_ref`; only beside `origin`. */
+  sourceRef?: string;
 }
 
 /**
@@ -324,23 +330,17 @@ export interface EnqueueInput {
  */
 export type MoveTarget = { before: string } | { after: string };
 
-/** Read a stored `context_json` cell, degrading a poisoned row to no context. */
-function parseContext(row: SessionMessageQueueRow): ClientContext | null {
-  if (row.contextJson === null) return null;
-  try {
-    const parsed = ClientContextSchema.safeParse(JSON.parse(row.contextJson));
-    if (parsed.success) return parsed.data;
-  } catch {
-    // fall through to the warn below
-  }
-  // We authored the JSON, so this is unreachable in practice — but a poisoned
-  // row must cost one message its context, never the whole queue read. The
-  // person's words are in `content` and are not at risk either way.
+/** Keep an unreadable legacy context from breaking the rest of the queue. */
+function readContext(
+  row: SessionMessageQueueRow
+): Pick<QueuedMessageRecord, 'context' | 'packageCommand'> {
+  const context = decodeQueueContext(row.contextJson);
+  if (context) return context;
   logger.warn('[MessageQueueStore] unreadable context on a queued message', {
     sessionId: row.sessionId,
     messageId: row.id,
   });
-  return null;
+  return { context: null };
 }
 
 /** Present a stored row as the record every caller reads. */
@@ -352,7 +352,7 @@ function toRecord(row: SessionMessageQueueRow): QueuedMessageRecord {
     enqueuedAt: row.enqueuedAt,
     enqueuedBy: row.clientId,
     position: row.position,
-    context: parseContext(row),
+    ...readContext(row),
     heldToDefault: row.heldToDefault,
     carriedLimits: parseQueuedLimits(row.carriedLimitsJson, row.id),
     inTurn: row.state === 'in_turn',
@@ -387,22 +387,21 @@ export class MessageQueueStore {
       disposition: input.disposition ?? 'queue',
       clientId: input.clientId,
       enqueuedAt: Date.now(),
-      contextJson: input.context ? JSON.stringify(input.context) : null,
+      contextJson: encodeQueueContext(input.context, input.packageCommand),
       heldToDefault: input.heldToDefault === true,
       carriedLimitsJson: serializeQueuedLimits(input.carriedLimits),
       state: 'waiting',
     };
-    const origin = input.origin;
+    const { origin, sourceRef } = input;
     if (origin === undefined) {
       executor.insert(sessionMessageQueue).values(row).run();
       return toRecord(row);
     }
-    // A caller that names an origin gets the row's run in the same
-    // transaction (spec `turns-survive-restarts` §4.7, transition 1).
+    // Named, its run is written in the same transaction (§4.7, transition 1).
     const write = (own: Db | DbTransaction): void => {
       own.insert(sessionMessageQueue).values(row).run();
       reportToRuns('accept', (feed) => {
-        feed.accept({ chatKey: row.sessionId, origin, queueMessageId: row.id });
+        feed.accept({ chatKey: row.sessionId, origin, sourceRef, queueMessageId: row.id });
       });
     };
     if (tx) write(tx);
@@ -497,6 +496,40 @@ export class MessageQueueStore {
   }
 
   /**
+   * Every row a turn kept ({@link markInTurn}), across every chat: what
+   * recovery looks over for a row a gone boot's turn left behind (spec
+   * `turns-survive-restarts` §7.3, step 4). Few at any time: a row is kept only
+   * between a turn's start and the runtime's first event.
+   */
+  keptRowIds(): string[] {
+    return this.db
+      .select({ id: sessionMessageQueue.id })
+      .from(sessionMessageQueue)
+      .where(eq(sessionMessageQueue.state, 'in_turn'))
+      .all()
+      .map((row) => row.id);
+  }
+
+  /**
+   * DorkOS restarted before the runtime read this row's words: the row the
+   * turn kept ({@link markInTurn}) becomes a restored draft
+   * ({@link QueuedMessageRecord.restored}), out of line for good (spec
+   * `turns-survive-restarts` §7.3, step 4).
+   *
+   * @param messageId - The row
+   * @returns Whether a row kept for its turn was restored
+   */
+  markRestored(messageId: string): boolean {
+    return (
+      this.db
+        .update(sessionMessageQueue)
+        .set({ state: 'restored' })
+        .where(and(eq(sessionMessageQueue.id, messageId), eq(sessionMessageQueue.state, 'in_turn')))
+        .run().changes > 0
+    );
+  }
+
+  /**
    * Put a row {@link remove} handed back on the queue again, exactly as it was:
    * same id, words, sender, context, hold and place in line. For a message whose
    * turn started and was then stopped before the agent read it (DOR-4353).
@@ -528,7 +561,7 @@ export class MessageQueueStore {
         disposition: record.disposition,
         clientId: record.enqueuedBy,
         enqueuedAt: record.enqueuedAt,
-        contextJson: record.context ? JSON.stringify(record.context) : null,
+        contextJson: encodeQueueContext(record.context, record.packageCommand),
         heldToDefault: record.heldToDefault,
         carriedLimitsJson: serializeQueuedLimits(record.carriedLimits),
         state: 'waiting',
@@ -680,21 +713,7 @@ export class MessageQueueStore {
       const moving = tx
         .select()
         .from(sessionMessageQueue)
-        .where(
-          and(
-            eq(sessionMessageQueue.sessionId, fromId),
-            notInArray(
-              sessionMessageQueue.id,
-              tx
-                .select({ id: sessionMessageAcceptanceReceipts.queueMessageId })
-                .from(sessionMessageAcceptanceReceipts)
-                .innerJoin(
-                  canvasDocBatches,
-                  eq(canvasDocBatches.admissionReceiptId, sessionMessageAcceptanceReceipts.id)
-                )
-            )
-          )
-        )
+        .where(eq(sessionMessageQueue.sessionId, fromId))
         .orderBy(sessionMessageQueue.position)
         .all();
       if (moving.length === 0) return;

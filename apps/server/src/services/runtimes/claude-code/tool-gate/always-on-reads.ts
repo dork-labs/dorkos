@@ -1,6 +1,6 @@
 /**
- * DorkOS's always-on reads: the hand-registered tools that only read what DorkOS itself is, so
- * nothing switches them off (tier `observe`, no permission area, `core/mcp-tool-tiers.ts`).
+ * DorkOS's always-on reads: the tools that only read what DorkOS itself is, so nothing switches
+ * them off (tier `observe`, no permission area, as each capability declares).
  *
  * They join `DORKOS_AGENT_TOOLS` (`auto-allow.ts`) so they run unasked in every mode (DOR-3373). Before, a
  * scheduled run at `acceptEdits` or `default` had them refused for want of a person, and one at
@@ -13,7 +13,7 @@
  *
  * @module services/runtimes/claude-code/tool-gate/always-on-reads
  */
-import { inSessionToolName } from '../mcp-tools/tool-exposure.js';
+import { inSessionToolName } from '../../../core/tool-names/tool-names.js';
 
 /** The always-on reads, by bare tool name. */
 export const ALWAYS_ON_READS = [

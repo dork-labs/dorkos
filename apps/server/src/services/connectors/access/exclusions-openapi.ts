@@ -1,29 +1,19 @@
 /**
  * OpenAPI entries for leaving one agent out of a connection's every-agent
- * share (DOR-3961), and for the per-app writes-back switch (DOR-4794), projected from the
- * schemas the routes answer with.
+ * share (DOR-3961), Undo of an agent's access change, and turning the per-app writes-back
+ * switch on or off (DOR-4794), projected from the schemas the routes answer with. Reading the
+ * access changes and the switch are capabilities the mount describes (DOR-4978).
  *
  * @module services/connectors/access/exclusions-openapi
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import {
-  ConnectorAccessChangeListQuerySchema,
-  ConnectorAccessChangeListSchema,
-  ConnectorAccessChangeSchema,
   ConnectorAccessChangeUndoSchema,
-  ConnectorGrantExclusionChangeSchema,
-  ConnectorGrantExclusionListSchema,
-  ConnectorGrantExclusionParamsSchema,
   ConnectorWritesBackChangeRequestSchema,
   ConnectorWritesBackChangeSchema,
-  ConnectorWritesBackSchema,
 } from '@dorkos/shared/connector-exclusion-schemas';
-import { INTERNAL_ERROR_RESPONSE, problemResponse } from '../../core/openapi/problem-openapi.js';
-
-const notFound = problemResponse(
-  '`not_found`: no such app account here, it belongs to someone else, or no such agent'
-);
+import { problemResponse } from '../../core/openapi/problem-openapi.js';
 
 /**
  * Register the exclusion routes.
@@ -32,73 +22,9 @@ const notFound = problemResponse(
  */
 export function registerConnectorExclusionsOpenApi(registry: OpenAPIRegistry): void {
   registry.registerPath({
-    method: 'get',
-    path: '/api/connectors/connections/{connectionId}/exclusions',
-    tags: ['Connectors'],
-    summary: "Agents left out of a connection's every-agent share",
-    description: 'Owner only. Lists the agents the every-agent share does not reach.',
-    request: { params: z.object({ connectionId: z.string().min(1) }) },
-    responses: {
-      200: {
-        description: 'The agents left out, oldest first',
-        content: { 'application/json': { schema: ConnectorGrantExclusionListSchema } },
-      },
-      404: notFound,
-    },
-  });
-  registry.registerPath({
-    method: 'put',
-    path: '/api/connectors/connections/{connectionId}/exclusions/{agentId}',
-    tags: ['Connectors'],
-    summary: "Leave one agent out of a connection's every-agent share",
-    description:
-      'Owner only. The agent keeps only the access given to it by name. The share, now and ' +
-      'as it changes later, no longer reaches it. Takes effect on its next call.',
-    request: { params: ConnectorGrantExclusionParamsSchema },
-    responses: {
-      200: {
-        description: 'The agent is left out',
-        content: { 'application/json': { schema: ConnectorGrantExclusionChangeSchema } },
-      },
-      404: notFound,
-    },
-  });
-  registry.registerPath({
-    method: 'get',
-    path: '/api/connectors/access-changes',
-    tags: ['Connectors'],
-    summary: 'Access changes agents made on your apps',
-    description:
-      "Owner only. Newest first, with each agent's own one-line reason. Show the reason as plain " +
-      "text, attributed to the agent: it is the agent's words, not DorkOS's.",
-    request: { query: ConnectorAccessChangeListQuerySchema },
-    responses: {
-      500: INTERNAL_ERROR_RESPONSE,
-      200: {
-        description: 'The changes',
-        content: { 'application/json': { schema: ConnectorAccessChangeListSchema } },
-      },
-    },
-  });
-  registry.registerPath({
-    method: 'get',
-    path: '/api/connectors/access-changes/{changeId}',
-    tags: ['Connectors'],
-    summary: "One access change, with the agent's reason",
-    description:
-      'Owner only. What a Needs-you item shows. Show the reason as plain text, attributed to the agent.',
-    request: { params: z.object({ changeId: z.string().min(1) }) },
-    responses: {
-      200: {
-        description: 'The change',
-        content: { 'application/json': { schema: ConnectorAccessChangeSchema } },
-      },
-      404: problemResponse('`not_found`: no such change on your apps'),
-    },
-  });
-  registry.registerPath({
     method: 'post',
-    path: '/api/connectors/access-changes/{changeId}/undo',
+    path: '/api/connectors/access-changes/{changeId}/reversal',
+    operationId: 'connectors.reverse_access_change',
     tags: ['Connectors'],
     summary: "Undo an agent's change to an agent's access",
     description:
@@ -112,39 +38,6 @@ export function registerConnectorExclusionsOpenApi(registry: OpenAPIRegistry): v
       },
       404: problemResponse('`not_found`: nothing to undo under that id'),
       412: problemResponse('`precondition_failed`: access changed since'),
-    },
-  });
-  registry.registerPath({
-    method: 'delete',
-    path: '/api/connectors/connections/{connectionId}/exclusions/{agentId}',
-    tags: ['Connectors'],
-    summary: "Let one agent back into a connection's every-agent share",
-    description:
-      'Owner only. The agent gets whatever the share gives every agent now. Only a person can do this.',
-    request: { params: ConnectorGrantExclusionParamsSchema },
-    responses: {
-      200: {
-        description: 'The agent is no longer left out',
-        content: { 'application/json': { schema: ConnectorGrantExclusionChangeSchema } },
-      },
-      404: notFound,
-    },
-  });
-  registry.registerPath({
-    method: 'get',
-    path: '/api/connectors/connections/{connectionId}/writes-back',
-    tags: ['Connectors'],
-    summary: 'Whether agents may write back to an app they only read',
-    description:
-      'Owner only. On: an agent whose turn read only this app may make a change back in it ' +
-      'without asking. Deletions, sends and changes in any other app still ask.',
-    request: { params: z.object({ connectionId: z.string().min(1) }) },
-    responses: {
-      200: {
-        description: 'The switch, and when the person confirmed it',
-        content: { 'application/json': { schema: ConnectorWritesBackSchema } },
-      },
-      404: notFound,
     },
   });
   registry.registerPath({

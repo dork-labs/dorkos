@@ -1,14 +1,12 @@
-import { renderDocEvents } from '../../../canvas/doc-channel/prompt.js';
 import { formatAccountsAccess } from '../../shared/accounts-access-context.js';
 import { formatContextWarning } from '../../shared/prose/context-warning-block.js';
 import type { AdditionalContextEntry } from '@dorkos/shared/additional-context';
 import { CONTEXT_TAG } from '@dorkos/shared/additional-context';
-import { isRelayEnabled } from '../../../relay/relay-state.js';
-import { isTasksEnabled } from '../../../tasks/task-state.js';
+import { runtimeFacts } from '../../agent-facts.js';
 import type { SystemPromptAppendOptions, ToolDocGates } from './tool-doc-gates.js';
 import { GEN_UI_CONTEXT } from '../../shared/gen-ui-context.js';
 import { buildAgentContextAppend } from '../../shared/agent-context.js';
-import type { AgentHome } from '../../../core/agent-identity/index.js';
+import type { AgentHome, RelayConnectionsSource } from '@dorkos/shared/agent-facts';
 import { buildRoomToolsBlock } from '../../shared/room-tools-context.js';
 import * as uiContract from '../../../session/browser-seat/ui-tool-contract.js';
 import { formatRoomContext } from '../../shared/room-context-block.js';
@@ -17,19 +15,16 @@ import {
   wrapContextTag as wrapTag,
 } from '../../shared/prose/prose-context.js';
 import type { AgentRegistryPort } from '@dorkos/shared/agent-runtime';
-import { IN_SESSION_TOOL_PREFIX } from '../mcp-tools/tool-exposure.js';
+import { IN_SESSION_TOOL_PREFIX } from '../../../core/tool-names/tool-names.js';
 import { WORKBENCH } from '../../../../config/constants.js';
-import type { BindingRouter } from '../../../relay/binding-router.js';
-import type { BindingStore } from '../../../relay/binding-store.js';
-import type { AdapterManager } from '../../../relay/adapter-manager.js';
 import { TASKS_TOOLS_CONTEXT } from '../mcp-tools/tasks/tasks-tools-context.js';
 
 /** Dependencies for building the <relay_connections> context block. */
 export interface RelayContextDeps {
   agentId: string;
-  bindingRouter: BindingRouter;
-  bindingStore: BindingStore;
-  adapterManager: AdapterManager;
+  bindingRouter: RelayConnectionsSource['sessions'];
+  bindingStore: RelayConnectionsSource['bindings'];
+  adapterManager: RelayConnectionsSource['adapters'];
 }
 
 /**
@@ -234,9 +229,9 @@ Error codes: NO_CHAT (only an agent in a chat can do this), SELF (that is your o
  */
 function meshToolsContext(agentSession: boolean): string {
   const listEntry = agentSession
-    ? `5. ${T}mesh_list(runtime?, capability?) — filter agents by runtime or capability; every entry
-   carries the agent's id, which ${T}chat_send takes as its "to"`
-    : `5. ${T}mesh_list(runtime?, capability?) — filter agents by runtime or capability`;
+    ? `5. ${T}mesh_list(runtime?, capability?, cursor?) — filter agents; pages: pass nextCursor as cursor until null.
+   Every entry carries the agent's id, which ${T}chat_send takes as its "to"`
+    : `5. ${T}mesh_list(runtime?, capability?, cursor?) — filter agents; pages: pass nextCursor as cursor until null`;
   const messageLine = agentSession
     ? `\n- Message another agent: ${T}chat_send(to=<their agent id from ${T}mesh_list>, message="…")`
     : '';
@@ -304,8 +299,9 @@ skill packs, adapters), and scaffold new ones into the user's personal marketpla
 Read-only lookups:
   ${T}marketplace_search(query?, type?, category?, tags?, marketplace?, limit?) -- search every enabled source (limit defaults to 20)
   ${T}marketplace_get(name, marketplace?) -- full manifest + README for one package
-  ${T}marketplace_list_marketplaces() -- configured sources (name, source, enabled, package count)
-  ${T}marketplace_list_installed(type?, checkUpdates?, verify?) -- what is installed, one entry per scope (global | agent-local | override); checkUpdates adds update.status/latestVersion (slower: fetches each marketplace); verify adds integrity (clean | modified | unknown) with the changed files (slower: reads every shipped file)
+  ${T}marketplace_list_marketplaces(cursor?, limit?) -- configured sources (name, source, enabled, package count); pages
+  ${T}marketplace_list_installed(type?, checkUpdates?, verify?, cursor?, limit?) -- what is installed, one entry per scope (global | agent-local | override); checkUpdates adds update.status/latestVersion (slower: fetches each marketplace); verify adds integrity (clean | modified | unknown) with the changed files (slower: reads every shipped file)
+  Both list tools page: pass nextCursor back as cursor until it is null, or you see only the first page.
   ${T}marketplace_recommend(context, type?, limit?) -- keyword/tag-matched suggestions for a free-text need (limit defaults to 5)
 
 Mutations -- ${T}marketplace_install, ${T}marketplace_update (with apply), ${T}marketplace_uninstall,
@@ -455,7 +451,9 @@ function buildMarketplaceToolsBlock(toolConfig?: ToolDocGates): string {
 function buildChatToolsBlock(toolConfig?: ToolDocGates, agentSession = false): string {
   if (!agentSession) return '';
   if (toolConfig && !toolConfig.messages) return '';
-  return chatToolsContext(toolConfig ? toolConfig.relay : isRelayEnabled());
+  return chatToolsContext(
+    toolConfig ? toolConfig.relay : runtimeFacts().promptFacts().relayEnabled
+  );
 }
 
 /**
@@ -480,7 +478,7 @@ function buildMeshToolsBlock(toolConfig?: ToolDocGates, agentSession = false): s
  * Otherwise falls back to the Relay feature flag.
  */
 function buildAdapterToolsBlock(toolConfig?: ToolDocGates): string {
-  if (!(toolConfig ? toolConfig.adapter : isRelayEnabled())) return '';
+  if (!(toolConfig ? toolConfig.adapter : runtimeFacts().promptFacts().relayEnabled)) return '';
   return ADAPTER_TOOLS_CONTEXT;
 }
 
@@ -491,7 +489,7 @@ function buildAdapterToolsBlock(toolConfig?: ToolDocGates): string {
  * Otherwise falls back to the Tasks feature flag.
  */
 function buildTasksToolsBlock(toolConfig?: ToolDocGates): string {
-  if (!(toolConfig ? toolConfig.tasks : isTasksEnabled())) return '';
+  if (!(toolConfig ? toolConfig.tasks : runtimeFacts().promptFacts().tasksEnabled)) return '';
   return TASKS_TOOLS_CONTEXT;
 }
 
@@ -500,7 +498,7 @@ function buildTasksToolsBlock(toolConfig?: ToolDocGates): string {
  *
  * Follows the ADR-0069 dual-gate pattern:
  * 1. relayContext must be provided (no deps = no block)
- * 2. Relay feature must be enabled (via isRelayEnabled() or toolConfig)
+ * 2. Relay feature must be enabled (the `relayEnabled` prompt fact, or toolConfig)
  * 3. Adapter tools must be enabled (via toolConfig.adapter)
  * 4. Agent must have at least one binding
  */
@@ -510,7 +508,7 @@ function buildRelayConnectionsBlock(
 ): string {
   if (!relayContext) return '';
   if (toolConfig && !toolConfig.adapter) return '';
-  if (!toolConfig && !isRelayEnabled()) return '';
+  if (!toolConfig && !runtimeFacts().promptFacts().relayEnabled) return '';
 
   const { agentId, bindingStore, bindingRouter, adapterManager } = relayContext;
 
@@ -589,7 +587,7 @@ async function buildPeerAgentsBlock(
     const howToMessage = agentSession
       ? `\n\nTo message a peer: take its id from ${T}mesh_list(), then ${T}chat_send(to=<their agent id>, message="…").`
       : '';
-    return `<peer_agents>\nRegistered agents on this machine (use ${T}mesh_list() for live data):\n${lines}${howToMessage}\n</peer_agents>`;
+    return `<peer_agents>\nRegistered agents on this machine (use ${T}mesh_list() for live data, every page to a null nextCursor):\n${lines}${howToMessage}\n</peer_agents>`;
   } catch {
     return '';
   }
@@ -735,7 +733,7 @@ export function renderContextEntry(entry: AdditionalContextEntry): string {
   const tag = CONTEXT_TAG[entry.kind];
   switch (entry.kind) {
     case 'doc_events':
-      return renderDocEvents(entry.data);
+      return runtimeFacts().renderDocEvents(entry.data);
     case 'git_status':
     case 'queue_note':
     case 'env':

@@ -4,7 +4,7 @@
  *
  * Turning it ON is a person's decision about who can reach this computer, so it
  * clears the same bars as opening the person's own tunnel
- * (`POST /api/tunnel/start`), in the same order: the operator cookie under
+ * (`PUT /api/tunnel`), in the same order: the operator cookie under
  * login, a person rather than an agent, the front-door bar (the owner at this
  * computer, `refuseFrontDoorChange`, DOR-2969), then a real login.
  * `PATCH /api/config` runs the same front-door bar on `server.lanAccess`, so
@@ -95,8 +95,7 @@ export function createLanAccessRoutes(
 ): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
 
-  /** GET /api/lan-access — whether network access is on, and the addresses to use. */
-  router.get('/', (c) => c.json(deps.lanAccess.status()));
+  // GET /api/lan-access is `lan-access.status` on the capability mount (DOR-4978).
 
   /** POST /api/lan-access — `{ enabled }`. Answers with the status once applied. */
   router.post('/', async (c) => {

@@ -28,10 +28,8 @@ import {
 import { detectOllama } from '../providers/ollama.js';
 import { TurnEventQueue } from '../events/global-event-hub.js';
 import { OPENCODE_STREAM_LOST_MESSAGE } from '../events/event-mapper.js';
-import {
-  ConnectorRuntimeAuthorityError,
-  type ConnectorRuntimePrincipalPort,
-} from '../../../connectors/runtime-principal-port.js';
+import type { ConnectorRuntimePrincipalPort } from '../../../core/connections-lease/index.js';
+import { ConnectorRuntimeAuthorityError } from '@dorkos/shared/connections-lease';
 import { createRuntimeTurnRenewalConformanceFixture } from '../../connectors/__tests__/turn-renewal-conformance-fixture.js';
 import {
   DIRECTORY,
@@ -65,6 +63,7 @@ import {
   assistantMessage,
   messageUpdated,
 } from './opencode-sse-fixtures.js';
+import { pushToolCall } from './tool-call-events.js';
 import {
   clearTestHomes,
   registerEveryFolderAsHome,
@@ -582,12 +581,7 @@ describe('OpenCodeRuntime', () => {
       const consumed = consume(runtime.sendMessage(sessionId, 'run it', { cwd: DIRECTORY }));
       const connection = await openTurn(harness);
       connection.push(globalEvent(DIRECTORY, statusEvent(OC_SESSION_A, { type: 'busy' })));
-      connection.push(
-        globalEvent(
-          DIRECTORY,
-          partUpdated(toolPart(OC_SESSION_A, 'call_001', permissionType, toolStatePending()))
-        )
-      );
+      pushToolCall(connection, DIRECTORY, OC_SESSION_A, 'call_001', permissionType);
       connection.push(
         globalEvent(
           DIRECTORY,
@@ -770,7 +764,8 @@ describe('OpenCodeRuntime', () => {
       const turnB = consume(runtime.sendMessage(sessionId, 'b', { cwd: DIRECTORY }));
       await vi.waitFor(() => expect(client.session.promptAsync).toHaveBeenCalledTimes(2));
 
-      // A permission arrives; both pipelines observe it (B's registration wins).
+      // A permission arrives; both pipelines observe it (B's registration wins). Its call writes
+      // nothing, so where it runs doesn't matter here (the call's input isn't on this wire).
       connection.push(
         globalEvent(
           DIRECTORY,
@@ -779,6 +774,7 @@ describe('OpenCodeRuntime', () => {
               id: 'per_0001',
               permission: 'bash',
               callID: 'call_001',
+              metadata: { command: 'ls' },
             })
           )
         )
@@ -932,6 +928,8 @@ describe('OpenCodeRuntime', () => {
       await vi.waitFor(() =>
         expect(consumed.events.some((e) => e.type === 'background_task_started')).toBe(true)
       );
+      // The child's own message and tool call come before its ask, as on the live wire.
+      pushToolCall(connection, DIRECTORY, OC_CHILD_SESSION, 'call_child', 'bash', 'msg_child');
       connection.push(
         globalEvent(
           DIRECTORY,

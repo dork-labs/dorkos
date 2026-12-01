@@ -493,8 +493,15 @@ export interface OperatingSkill {
  * - 73: errors are problem documents (DOR-4979). `using-the-marketplace` named the
  *   refusal of `dorkos marketplace add|remove` by its old code; it is now
  *   `operator_only`. An agent seeded at 72 would look for a code that never comes.
+ * - 74: `using-the-marketplace` says both list tools page (DOR-4982). An agent
+ *   seeded at 73 would read the first page of installs as all of them.
+ * - 75: `mesh_list` pages (DOR-5480). `managing-agents`, `answering-dorkos-questions`
+ *   and `operating-dorkos` say to follow `nextCursor`; an agent seeded at 74 would
+ *   read the first fifty agents as the whole roster.
+ * - 76: every built-in tool is in the capability catalog (DOR-5483). `operating-dorkos`
+ *   said some sat outside it; an agent seeded at 75 would not look them up by id.
  */
-export const OPERATING_SKILLS_VERSION = 73;
+export const OPERATING_SKILLS_VERSION = 76;
 
 /**
  * The canonical pack, umbrella skill first. Every entry is validated against the

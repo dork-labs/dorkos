@@ -2,9 +2,9 @@
  * `/api/mcp-servers` is person-only (DOR-3213): an agent can neither read nor
  * change the servers every agent gets, and no answer carries a secret value.
  *
- * The arguments check, removing a server, the tool check and an Undo are served
- * by the capability mount (DOR-4978); the two lists, adding, replacing and
- * widening stay hand routes. Both are mounted here, as the app mounts them.
+ * The two lists, the arguments check, adding, replacing and removing a server,
+ * the tool check and an Undo are served by the capability mount (DOR-4978);
+ * widening stays a hand route. Both are mounted here, as the app mounts them.
  */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -32,7 +32,7 @@ vi.mock('../../services/core/auth/install-owner.js', () => ({
 /** Whether this install has an owner account, and who the gate proved. */
 const state = vi.hoisted(() => ({
   owner: null as unknown,
-  user: undefined as { userId: string; credential: 'cookie' | 'api-key' } | undefined,
+  user: undefined as import('../../services/core/auth/session-gate.js').RequestUser | undefined,
 }));
 
 // A plain factory, not `importOriginal`: the gate policy imports this module
@@ -95,10 +95,7 @@ function groups(sheet: Partial<GlobalMcpPersonDeps> = {}) {
   };
   return [
     capabilityGroup(globalMcpPersonDomain, { globalMcpPersonDeps: deps }),
-    {
-      path: '/api/mcp-servers',
-      routes: createMcpServerRoutes(store, undefined, undefined, deps.agents),
-    },
+    { path: '/api/mcp-servers', routes: createMcpServerRoutes(store) },
   ];
 }
 
@@ -149,8 +146,9 @@ describe('/api/mcp-servers', () => {
       .post('/api/mcp-servers')
       .set('x-dorkos-agent', 'agent-token')
       .send({ ...SERVER, name: 'other' });
+    // A person-only capability now (DOR-4978): an agent is refused as one.
     expect(write.status).toBe(403);
-    expect(write.body.code).toBe('operator_only');
+    expect(write.body.code).toBe('person_only');
 
     const remove = await request(app())
       .delete('/api/mcp-servers/github')
@@ -269,7 +267,7 @@ describe('/api/mcp-servers', () => {
     });
 
     it("refuses the owner's API key, which a program can read off disk", async () => {
-      state.user = { userId: 'owner', credential: 'api-key' };
+      state.user = { userId: 'owner', credential: 'api-key', credentialId: 'key-1' };
       const res = await request(app()).patch('/api/mcp-servers/github').send({ enabled: false });
       expect(res.status).toBe(403);
     });

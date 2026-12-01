@@ -61,7 +61,7 @@ async function fakeCloud(page: Page): Promise<{ starts: number }> {
   await page.route(/\/api\/cloud\/status(\?|$)/, (route: Route) =>
     route.fulfill({ json: { linked: false, accountLabel: null, lastHeartbeatAt: null } })
   );
-  await page.route(/\/api\/cloud\/link\/start(\?|$)/, (route: Route) => {
+  await page.route(/\/api\/cloud\/link-flows(\?|$)/, (route: Route) => {
     seen.starts += 1;
     state = 'pending';
     return route.fulfill({
@@ -72,10 +72,10 @@ async function fakeCloud(page: Page): Promise<{ starts: number }> {
       },
     });
   });
-  await page.route(/\/api\/cloud\/link\/status(\?|$)/, (route: Route) =>
+  await page.route(/\/api\/cloud\/account-link(\?|$)/, (route: Route) =>
     route.fulfill({ json: { state } })
   );
-  await page.route(/\/api\/cloud\/link\/cancel(\?|$)/, (route: Route) => {
+  await page.route(/\/api\/cloud\/link-flows\/current(\?|$)/, (route: Route) => {
     state = 'idle';
     return route.fulfill({ json: { state } });
   });
@@ -147,18 +147,18 @@ async function fakeLinkServer(context: BrowserContext) {
   await context.route(/\/api\/cloud\/plan(\?|$)/, (route: Route) =>
     route.fulfill({ json: { available: false } })
   );
-  await context.route(/\/api\/cloud\/link\/start(\?|$)/, (route: Route) => {
+  await context.route(/\/api\/cloud\/link-flows(\?|$)/, (route: Route) => {
     waitingOn = codes.shift() ?? 'CODE9999';
     state = 'pending';
     return route.fulfill({ json: codeFor(waitingOn) });
   });
   // Tab B stops the code it was shown and starts its own. The server is told
   // to stop, answers idle, and starts waiting on the next code at once.
-  await context.route(/\/api\/cloud\/link\/cancel(\?|$)/, (route: Route) => {
+  await context.route(/\/api\/cloud\/link-flows\/current(\?|$)/, (route: Route) => {
     waitingOn = null;
     return route.fulfill({ json: { state: 'idle' } });
   });
-  await context.route(/\/api\/cloud\/link\/status(\?|$)/, (route: Route) =>
+  await context.route(/\/api\/cloud\/account-link(\?|$)/, (route: Route) =>
     route.fulfill({
       json:
         state === 'pending' && waitingOn
@@ -194,7 +194,7 @@ async function showTab(tab: Page): Promise<void> {
 function statusReply(tab: Page, match: (body: Record<string, unknown> | null) => boolean) {
   return tab.waitForResponse(
     async (response) =>
-      /\/api\/cloud\/link\/status(\?|$)/.test(response.url()) &&
+      /\/api\/cloud\/account-link(\?|$)/.test(response.url()) &&
       match(await response.json().catch(() => null)),
     { timeout: 30_000 }
   );

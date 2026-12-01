@@ -2,10 +2,11 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { and, connectorRuntimeBindings, eq, isNull, type Db } from '@dorkos/db';
 import type {
-  ConnectorTurnOwnership,
-  ConnectorTurnRenewalPermit,
+  ConnectorOwnerAuthority,
   ConnectorRuntimeBindingBootPort,
   ConnectorRuntimePrincipalPort,
+  ConnectorTurnOwnership,
+  ConnectorTurnRenewalPermit,
   OpenConnectorTurnInput,
   OpenConnectorTurnResult,
   RenewConnectorTurnInput,
@@ -15,19 +16,15 @@ import type {
   RevokeConnectorTurnReason,
   RuntimeToolCaller,
   RuntimeToolTurnFacts,
-} from '../runtime-principal-port.js';
+  ServerPrincipalClaims,
+  ServerPrincipalProof,
+} from '../../core/connections-lease/index.js';
 import {
   ConnectorRuntimeAuthorityError,
   RuntimeToolContextUnavailableError,
-} from '../runtime-principal-port.js';
+} from '@dorkos/shared/connections-lease';
 import { homeOf, resolveAgentHome } from '../../core/agent-identity/index.js';
-import {
-  createServerPrincipal,
-  isServerPrincipal,
-  type ConnectorOwnerAuthority,
-  type ServerPrincipalProof,
-  type ServerPrincipalClaims,
-} from './server-principal.js';
+import { createServerPrincipal, isServerPrincipal } from './server-principal.js';
 import type { ConnectorThreadKeyResolver } from './thread-keys.js';
 
 type RuntimeBindingRow = typeof connectorRuntimeBindings.$inferSelect;
@@ -194,7 +191,13 @@ export class ConnectorRuntimePrincipalService
       .run();
     const renewalPermit = Object.freeze({}) as ConnectorTurnRenewalPermit;
     this.renewalOwners.set(bindingId, { permit: renewalPermit, ownership });
-    return { bindingId, bearer, expiresAt: expiresAt.toISOString(), renewalPermit };
+    return {
+      bindingId,
+      bearer,
+      expiresAt: expiresAt.toISOString(),
+      renewalPermit,
+      agentId: resolved.agentId,
+    };
   }
 
   /** Renew only while the exact process-owned turn and durable claims remain current. */

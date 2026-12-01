@@ -78,6 +78,7 @@ import { DetachedTurnLifecycle, guardTurnErrors } from '../trigger-turn.js';
 import { tapEachEvent, warnOnRuntimeError } from '../turn-stream/tap-each-event.js';
 import { noteDispatchedTurn, noteRuntimeTurnSettled } from './late-turns.js';
 import { reportRun } from '../message-dispatcher/run-feed.js';
+import { watchPersonWaits } from '../message-dispatcher/person-wait.js';
 import { holdRun, releaseRun } from '../turn-port/facts.js';
 import { queueKeyOf } from '../resolution/session-key-registry.js';
 
@@ -194,6 +195,8 @@ async function projectRuntimeTurn(
   // `turns-survive-restarts` §4.3, transition 2).
   const runId = ulid();
   let opened = false;
+  // Tells the run while this turn waits on a person (DOR-5602); stopped before the run ends.
+  let stopWaits: (() => void) | undefined;
 
   let released = false;
   const releaseOnce = (): void => {
@@ -207,7 +210,7 @@ async function projectRuntimeTurn(
     // The queue is told last, and always: a runtime turn that ends without
     // handing the session back would hold every queued message for the life of
     // the process.
-    noteRuntimeTurnClosed(sessionId);
+    noteRuntimeTurnClosed(sessionId, runtime);
   };
 
   try {
@@ -287,6 +290,7 @@ async function projectRuntimeTurn(
           runtime: runtime.type,
           runtimeTurnRef: seq,
         });
+        stopWaits = watchPersonWaits(runId, projector.sessionId);
       },
     });
   } catch (err) {
@@ -298,6 +302,7 @@ async function projectRuntimeTurn(
   } finally {
     // Its run ends before it lets go of the lock, so a launch the release
     // wakes never meets it live.
+    stopWaits?.();
     if (opened) reportRun({ kind: 'ended', runId, ending: said.error ? 'failed' : 'completed' });
     releaseRun(runId);
     releaseOnce();

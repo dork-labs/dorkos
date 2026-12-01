@@ -1,7 +1,7 @@
 /**
- * Marketplace management routes -- sources, cache status, installed
- * package listing, plus package discovery/preview/install/uninstall/update
- * and the all-packages update check under `/api/marketplace/*`.
+ * Marketplace management routes -- sources, plus package preview, install,
+ * uninstall and update, the all-packages update door, a held-back package's
+ * decision and dev links, under `/api/marketplace/*`.
  *
  * The routes are built by a factory that injects their dependencies
  * (source manager, cache, fetcher, installer, uninstall flow, update flow,
@@ -15,7 +15,6 @@
 import { Hono } from 'hono';
 import type { ApiEnv } from '../http/api-chain.js';
 import type { MarketplaceCache } from '../services/marketplace/cache/marketplace-cache.js';
-import type { PackageCacheRetention } from '../services/marketplace/cache/package-cache-retention.js';
 import type { MarketplaceSourceManager } from '../services/marketplace/sources/marketplace-source-manager.js';
 import type { PackageFetcher } from '../services/marketplace/package-fetcher.js';
 import type { InstallerLike } from '../services/marketplace/installer/marketplace-installer.js';
@@ -29,10 +28,8 @@ import type { AgentScopeRef } from '../services/marketplace/installed-scanner.js
 import type { CapabilityRegistry } from '../services/core/capabilities/index.js';
 import type { DevLinkService } from '../services/marketplace/dev-links/index.js';
 import { createRouteContext } from './marketplace/context.js';
-import { mountCacheRoutes } from './marketplace/cache.js';
 import { mountDevLinkRoutes } from './marketplace/dev-links.js';
 import { mountHeldBackRoutes } from './marketplace/held-back.js';
-import { mountInstalledRoutes } from './marketplace/installed.js';
 import { mountPackageActionRoutes } from './marketplace/package-actions.js';
 import { mountPackageRoutes } from './marketplace/packages.js';
 import { mountSourceRoutes } from './marketplace/sources.js';
@@ -44,8 +41,6 @@ export interface MarketplaceRouteDeps {
   sourceManager: MarketplaceSourceManager;
   /** Cache abstraction for marketplace.json documents and cloned packages. */
   cache: MarketplaceCache;
-  /** The package cache's retention owner; `POST /cache/prune` runs its sweep. */
-  cacheRetention: PackageCacheRetention;
   /** Fetcher that resolves marketplace.json documents and package clones. */
   fetcher: PackageFetcher;
   /** Installer orchestrator for preview and install dispatch. */
@@ -91,9 +86,9 @@ export interface MarketplaceRouteDeps {
    */
   consent: GlobalConsentRecorder;
   /**
-   * How a held-back global package's card is raised when a person asks for it
-   * (the Installed view's Review button), and what runs after a yes: the
-   * approval primitive and the plugin refresh (DOR-2306).
+   * What runs after a person's yes on a held-back global package: the approval
+   * primitive and the plugin refresh (DOR-2306). Its review door, which raises
+   * the card again, is on the capability mount and gets the same pair.
    */
   heldBackCards: Pick<AskAboutWithheldGlobalPluginsOptions, 'approvals' | 'onGranted'>;
   /**
@@ -119,29 +114,27 @@ export type MarketplaceRoutes = Hono<ApiEnv>;
 /**
  * Create the marketplace management routes.
  *
- * Registers the following endpoints under the caller-chosen mount point
- * (typically `/api/marketplace`):
+ * Registers the marketplace's writes, and one package's detail, under the
+ * caller-chosen mount point (typically `/api/marketplace`). The reads
+ * (`GET /sources`, `/cache`, `/packages`, `/installed`, `/installed/:name`,
+ * `/updates`, `/held-back`, `/dev-links`) are capabilities the mount serves
+ * (`services/marketplace/doors/marketplace-read-capabilities.ts`, DOR-4978), and
+ * so are clearing and pruning the cache, raising a held-back package's card
+ * again and checking a package's files (`marketplace-door-capabilities.ts`).
  *
- * - `GET /sources` — list configured marketplace sources
  * - `POST /sources` — add a new source and fetch its listing once (operator-only; agents are refused)
- * - `DELETE /sources/:name` — remove a source (operator-only; agents are refused)
- * - `POST /sources/:name/refresh` — force refetch of a source's marketplace.json
- * - `GET /installed` — list installed packages across scopes (or one project via `?projectPath`)
- * - `GET /installed/:name` — every installation of a package, one entry per scope
- * - `GET /cache` — cache status
- * - `DELETE /cache` — clear cache
- * - `GET /packages` — aggregate packages from every enabled marketplace
+ * - `DELETE /sources?name=` — remove a source (operator-only; agents are refused)
+ * - `POST /sources/refreshes` — force refetch of a source's marketplace.json (`{ name }`)
  * - `GET /packages/:name` — fetch and validate a single package
  * - `POST /packages/:name/preview` — build a permission preview without installing
  * - `POST /packages/:name/install` — install a package
  * - `POST /packages/:name/uninstall` — uninstall a package
- * - `POST /packages/:name/update` — advisory update check of one package
- * - `GET /updates` — advisory update check of every installation in view, with what each new version runs
+ * - `POST /packages/:name/update-checks` — advisory update check of one package
  * - `POST /updates` — reinstall exactly the installations a person was shown, held to what they saw
- * - `GET /dev-links` — every dev link and whether it is in force
- * - `POST /dev-links/preview` — what linking a folder would do
+ * - `POST /held-back/:name/decision` — a person's decision on a held-back package
+ * - `POST /dev-links/previews` — what linking a folder would do
  * - `POST /dev-links` — run a package from a folder (gated by `marketplace.link`)
- * - `POST /dev-links/:name/unlink` — switch back (the person only)
+ * - `DELETE /dev-links/:name` — switch back (the person only)
  *
  * @param deps - Injected dependencies (source manager, cache, fetcher,
  *   installer, uninstall flow, update flow, dorkHome).
@@ -152,8 +145,6 @@ export function createMarketplaceRoutes(deps: MarketplaceRouteDeps): Marketplace
   // Registered in this order. No two groups share a path, so the order changes
   // no answer.
   mountSourceRoutes(app, deps, ctx);
-  mountInstalledRoutes(app, deps, ctx);
-  mountCacheRoutes(app, deps, ctx);
   mountPackageRoutes(app, deps, ctx);
   mountPackageActionRoutes(app, deps, ctx);
   mountUpdateRoutes(app, deps, ctx);

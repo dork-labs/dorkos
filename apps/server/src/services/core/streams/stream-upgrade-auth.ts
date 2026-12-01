@@ -10,17 +10,20 @@
  * It reproduces that chain's two outcomes exactly, and nothing else:
  *
  * 1. **The gate.** The same per-request answer the HTTP gate reads
- *    (`gateAccessFor`): when the request needs a credential, a caller must
- *    present a valid session cookie or a per-user API key, verified through the
- *    same {@link verifyRequestAuth} the HTTP gate and the MCP middleware use; a
+ *    (`gateAccessFor`, through the person gate): when the request needs a
+ *    credential, a caller must present a valid session cookie or a per-user API
+ *    key, verified through the same `verifyRequestAuth` the HTTP gate and the
+ *    MCP middleware use; a
  *    person at this computer that does not ask passes, as at the gate; a
- *    relayed caller is refused. None of the session
+ *    relayed caller is refused. A presented key is checked in every posture,
+ *    as at the HTTP gate (`checkPresentedKey`). None of the session
  *    gate's exemptions apply here: they cover sign-in, the health probe and the
  *    signed-token workbench routes, none of which is a durable stream.
- * 2. **The attribution.** `X-DorkOS-Agent` is resolved the same additive way the
- *    middleware resolves it — never a rejection, only an identity when the token
- *    is good — because a room stream is membership-scoped and an agent reading
- *    one must resolve to itself rather than to the operator.
+ * 2. **The attribution.** `X-DorkOS-Agent` is resolved by the middleware's own
+ *    resolver, passed in ({@link ResolveAgentIdentity}) — never a rejection, only
+ *    an identity when the token is good — because a room stream is
+ *    membership-scoped and an agent reading one must resolve to itself rather
+ *    than to the operator.
  *
  * The result carries the same two identity fields a request's facts do
  * (`http/request-facts.ts`), so a socket handler passes
@@ -39,21 +42,28 @@
  * @module services/core/streams/stream-upgrade-auth
  */
 import type { IncomingHttpHeaders, IncomingMessage } from 'node:http';
-import { gateAccessFor } from '../auth/gate-policy.js';
 import { ingressOf } from '../remote/ingress-mark.js';
-import { verifyRequestAuth, type RequestUser } from '../auth/session-gate.js';
+import { personGate, type PersonGateUser } from '../person-gate/person-gate.js';
 import type { AgentIdentity } from '../agent-identity/agent-identity-service.js';
 import type { RequestFacts } from '../../../http/request-facts.js';
-import { resolveAgentIdentityFromHeaders } from '../../../middleware/agent-identity.js';
 import type { UpgradeDecision } from './upgrade-router.js';
+
+/**
+ * Resolve `X-DorkOS-Agent` from an upgrade's headers: the chain's own resolver
+ * (`middleware/agent-identity.ts`), passed in by the composition root so this
+ * service imports no middleware (DOR-4922). Never rejects and never throws.
+ */
+export type ResolveAgentIdentity = (
+  headers: IncomingHttpHeaders
+) => Promise<AgentIdentity | undefined>;
 
 /**
  * The identity fields the chain resolves for a request (the session gate's
  * `user`, the agent-identity step's `agentIdentity`), resolved for an upgrade.
  */
 export interface StreamUpgradeLocals {
-  /** Present only when the gate asked for a credential and one verified. */
-  user?: RequestUser;
+  /** Present when a presented key verified, or the gate asked for a credential and one verified. */
+  user?: PersonGateUser;
   /** Present only when a valid `X-DorkOS-Agent` token was offered. */
   agentIdentity?: AgentIdentity;
 }
@@ -99,28 +109,36 @@ export function upgradeFacts(
  * Run the durable-stream credential gate over an upgrade.
  *
  * @param req - The upgrade request: headers, socket and its ingress mark.
+ * @param resolveAgentIdentity - Resolves `X-DorkOS-Agent`; see {@link ResolveAgentIdentity}.
  * @returns The resolved identity, or a `401` refusal for the router to write.
  */
 export async function authorizeStreamUpgrade(
-  req: Pick<IncomingMessage, 'headers' | 'socket'>
+  req: Pick<IncomingMessage, 'headers' | 'socket' | 'rawHeaders'>,
+  resolveAgentIdentity: ResolveAgentIdentity
 ): Promise<AuthorizedStreamUpgrade | Extract<UpgradeDecision, { ok: false }>> {
   const locals: StreamUpgradeLocals = {};
   const { headers } = req;
 
   const facts = upgradeFacts(req);
-  const access = gateAccessFor(facts);
+  const access = personGate().accessFor(facts);
   // An agent computer's streams carry nothing an agent needs yet, and its gate
   // admits no person (DOR-2940), so `agent` is refused here like `refused`.
   if (access === 'refused' || access === 'agent') {
     return { ok: false, status: 401, message: 'Unauthorized' };
   }
-  if (access === 'credential') {
-    const user = await verifyRequestAuth(facts);
+  // A presented key is a program in every posture, and must verify, exactly
+  // as at the HTTP gate (the person gate's `checkPresentedKey`, DOR-5313).
+  const presented = await personGate().checkPresentedKey({ ...facts, rawHeaders: req.rawHeaders });
+  if (presented.kind === 'refused') return { ok: false, status: 401, message: 'Unauthorized' };
+  if (presented.kind === 'program') {
+    locals.user = presented.user;
+  } else if (access === 'credential') {
+    const user = await personGate().verifyPerson(facts);
     if (!user) return { ok: false, status: 401, message: 'Unauthorized' };
     locals.user = user;
   }
 
-  const agentIdentity = await resolveAgentIdentityFromHeaders(headers);
+  const agentIdentity = await resolveAgentIdentity(headers);
   if (agentIdentity) locals.agentIdentity = agentIdentity;
 
   return { ok: true, locals };

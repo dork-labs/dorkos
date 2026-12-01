@@ -27,6 +27,7 @@ const SAMPLE_IDS: Record<EntityKind, string> = {
   turn: 'turn_7',
   todo: '01KJ5Z8Y3M2N4P6Q8R0S2T4V6Z',
   run: '01KJ5Z8Y3M2N4P6Q8R0S2T4V70',
+  program: 'kQ3vX9mPzR7tYb2NwL5cHd8FjS4gA6eU',
   pr: 'dork-labs/dorkos#4242',
   ticket: 'DOR-4968',
   branch: 'feat/dor-4968-work-links',
@@ -89,7 +90,7 @@ describe('WorkLinkStore', () => {
     for (const kind of ENTITY_KINDS) {
       const result = store.record({
         from: subject,
-        relation: 'works_on',
+        relation: 'belongs_to',
         to: ref(kind),
         source: 'server',
       });
@@ -99,8 +100,8 @@ describe('WorkLinkStore', () => {
       ENTITY_KINDS.map((kind) => ({ kind, id: SAMPLE_IDS[kind] }))
     );
     for (const kind of ENTITY_KINDS) {
-      expect(store.to(ref(kind), 'works_on')).toEqual([
-        expect.objectContaining({ from: { kind: 'chat', id: 'chat-a' }, relation: 'works_on' }),
+      expect(store.to(ref(kind), 'belongs_to')).toEqual([
+        expect.objectContaining({ from: { kind: 'chat', id: 'chat-a' }, relation: 'belongs_to' }),
       ]);
     }
   });
@@ -112,18 +113,40 @@ describe('WorkLinkStore', () => {
       to: ref('pr'),
       source: 'open-pr',
       recordingChatId: 'chat-a',
+      turnMarks: { outsider: true },
     });
     expect(result.ok && result.link).toMatchObject({
       recordedAt: '2026-11-24T12:00:00.000Z',
       recordingChatId: 'chat-a',
       source: 'open-pr',
+      turnMarks: { outsider: true },
     });
+    const unmarked = store.record({
+      from: chat('chat-a'),
+      relation: 'works_on',
+      to: ref('ticket'),
+      source: 'open-pr',
+      turnMarks: {},
+    });
+    expect(unmarked.ok && unmarked.link.turnMarks).toEqual({});
+    const bookkeeping = store.record({
+      from: chat('chat-b'),
+      relation: 'forked_from',
+      to: chat('chat-a'),
+      source: 'server',
+    });
+    expect(bookkeeping.ok && bookkeeping.link.turnMarks).toBeNull();
   });
 
   it('filters by relation', () => {
     store.record({ from: chat('chat-a'), relation: 'opened', to: ref('pr'), source: 'server' });
-    store.record({ from: chat('chat-a'), relation: 'claims', to: ref('ticket'), source: 'server' });
-    expect(store.from(chat('chat-a'), 'claims').map((link) => link.to)).toEqual([
+    store.record({
+      from: chat('chat-a'),
+      relation: 'works_on',
+      to: ref('ticket'),
+      source: 'server',
+    });
+    expect(store.from(chat('chat-a'), 'works_on').map((link) => link.to)).toEqual([
       { kind: 'ticket', id: 'DOR-4968' },
     ]);
   });
@@ -144,6 +167,53 @@ describe('WorkLinkStore', () => {
     });
     expect(again).toEqual({ ok: true, created: false, link: first.ok && first.link });
     expect(db.select().from(workLinks).all()).toHaveLength(1);
+  });
+
+  describe('a span relation (DOR-4972)', () => {
+    const claim = (at: string, source: 'claim-tool' | 'lapse-sweep' = 'claim-tool') =>
+      store.record({
+        from: chat('chat-a'),
+        relation: source === 'claim-tool' ? 'claims' : 'released',
+        to: ref('ticket'),
+        source,
+        recordingChatId: source === 'claim-tool' ? 'chat-a' : null,
+        recordedAt: at,
+      });
+
+    it('records at the transition’s own time, not the store’s clock', () => {
+      const result = claim('2026-11-20T08:00:00.000Z');
+      expect(result.ok && result.link.recordedAt).toBe('2026-11-20T08:00:00.000Z');
+    });
+
+    it('records a repeat of one transition once, and a later one as its own row', () => {
+      const first = claim('2026-11-20T08:00:00.000Z');
+      expect(claim('2026-11-20T08:00:00.000Z')).toEqual({
+        ok: true,
+        created: false,
+        link: first.ok && first.link,
+      });
+      expect(claim('2026-11-20T09:00:00.000Z')).toMatchObject({ ok: true, created: true });
+      expect(store.from(chat('chat-a'), 'claims')).toHaveLength(2);
+    });
+
+    it('lands in the caller’s transaction, and is undone with it', () => {
+      expect(() =>
+        db.transaction((tx) => {
+          store.record(
+            {
+              from: chat('chat-a'),
+              relation: 'claims',
+              to: ref('ticket'),
+              source: 'claim-tool',
+              recordedAt: '2026-11-20T08:00:00.000Z',
+            },
+            tx
+          );
+          throw new Error('the claim failed');
+        })
+      ).toThrow('the claim failed');
+      expect(db.select().from(workLinks).all()).toEqual([]);
+    });
   });
 
   it('has no way to change or remove an edge', () => {
@@ -169,9 +239,47 @@ describe('WorkLinkStore', () => {
     [{ relation: 'mentions' }, 'bad-relation'],
     [{ relation: 'rekeyed_from', to: { kind: 'pr', id: '#4' } }, 'bad-kinds'],
     [{ relation: 'started', to: { kind: 'pr', id: '#4' } }, 'bad-kinds'],
+    [{ relation: 'opened', to: { kind: 'ticket', id: 'DOR-4' } }, 'bad-kinds'],
+    [{ relation: 'works_on', to: { kind: 'chat', id: 'chat-b' } }, 'bad-kinds'],
+    [{ relation: 'produced', to: { kind: 'pr', id: '#4' } }, 'bad-kinds'],
+    [
+      {
+        relation: 'produced',
+        from: { kind: 'ticket', id: 'DOR-4' },
+        to: { kind: 'todo', id: 'T1' },
+      },
+      'bad-kinds',
+    ],
+    [
+      { relation: 'works_on', from: { kind: 'pr', id: '#4' }, to: { kind: 'ticket', id: 'DOR-4' } },
+      'bad-kinds',
+    ],
     [{ to: { kind: 'chat', id: 'chat-a' } }, 'self-link'],
     [{ source: 'Open PR' }, 'bad-source'],
     [{ recordingChatId: 'not an id' }, 'bad-recording-chat'],
+    [{ recordedAt: '2026-11-24T12:00:00.000Z' }, 'bad-time'],
+    [{ relation: 'claims', to: { kind: 'ticket', id: 'DOR-4' }, source: 'claim-tool' }, 'bad-time'],
+    [
+      {
+        relation: 'claims',
+        to: { kind: 'ticket', id: 'DOR-4' },
+        source: 'claim-tool',
+        recordedAt: '2026-11-24 12:00',
+      },
+      'bad-time',
+    ],
+    [
+      {
+        relation: 'released',
+        to: { kind: 'ticket', id: 'DOR-4' },
+        recordedAt: '2026-11-24T12:00:00.000Z',
+      },
+      'bad-source',
+    ],
+    [
+      { relation: 'claims', source: 'claim-tool', recordedAt: '2026-11-24T12:00:00.000Z' },
+      'bad-kinds',
+    ],
   ] as const)('refuses %o as %s', (overrides, reason) => {
     const input = {
       from: chat('chat-a'),

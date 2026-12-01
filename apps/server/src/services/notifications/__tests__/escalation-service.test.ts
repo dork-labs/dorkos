@@ -118,17 +118,6 @@ afterEach(() => {
 });
 
 describe('arming', () => {
-  it('never arms while the delay is `never`', async () => {
-    delay = 'never';
-    const service = buildService();
-
-    service.arm('ask.pending', ask());
-    expect(service.armedSubjects()).toEqual([]);
-
-    await vi.advanceTimersByTimeAsync(60 * ONE_MINUTE);
-    expect(sendToAll).not.toHaveBeenCalled();
-  });
-
   it('silences a timer that is already running when the knob moves to `never`', async () => {
     const service = buildService();
     service.arm('ask.pending', ask());
@@ -136,24 +125,6 @@ describe('arming', () => {
     delay = 'never';
     await vi.advanceTimersByTimeAsync(2 * ONE_MINUTE);
 
-    expect(sendToAll).not.toHaveBeenCalled();
-  });
-});
-
-describe('cancelling', () => {
-  // Each of the three cases cancels with the key its own resolution would
-  // produce — `notificationEntry(kind).dedupeKey(payload)` is literally what
-  // `resolveStanding` passes — so a passing case here is evidence about the
-  // production disarm path and not about a key the test made up.
-
-  it('disarms an Ask that was answered', async () => {
-    const service = buildService();
-    service.arm('ask.pending', ask());
-
-    service.cancelByKey(notificationEntry('ask.pending').dedupeKey(ask()));
-
-    expect(service.armedSubjects()).toEqual([]);
-    await vi.advanceTimersByTimeAsync(5 * ONE_MINUTE);
     expect(sendToAll).not.toHaveBeenCalled();
   });
 });

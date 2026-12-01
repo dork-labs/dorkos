@@ -115,7 +115,9 @@ test.describe('Agent permissions @permissions', () => {
     };
     expect(await roomExists(request, title)).toBe(false);
 
-    const granted = await request.post(`/api/approvals/${approvalId}/grant`);
+    const granted = await request.post(`/api/approvals/${approvalId}/decision`, {
+      data: { answer: 'once' },
+    });
     expect(granted.ok()).toBe(true);
 
     const retried = await createRoomAsDorkbot(request, token, title, approvalToken);

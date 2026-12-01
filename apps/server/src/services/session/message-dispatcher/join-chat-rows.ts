@@ -8,7 +8,7 @@
  *
  * @module services/session/message-dispatcher/join-chat-rows
  */
-import { CHAT_MESSAGE_MAX, isChatClientId } from '../chat-messages/chat-client-id.js';
+import { CHAT_MESSAGE_MAX, isChatClientId } from '@dorkos/shared/chat-client-id';
 import { getMessageQueueStore, setQueuedWaitingOn } from '../message-queue-store.js';
 import { emitQueueUpdate } from '../queue-stream-events.js';
 import { queueKeyOf } from '../resolution/session-key-registry.js';
@@ -42,7 +42,13 @@ export function joinWaitingChatRows(sessionId: string, headRowId: string): void 
   const rows = store.list(queueKeyOf(sessionId));
   const headIndex = rows.findIndex((row) => row.id === headRowId);
   const head = rows[headIndex];
-  if (headIndex !== 0 || !head || !isChatClientId(head.enqueuedBy) || !queuedChatJoinIsWired()) {
+  if (
+    headIndex !== 0 ||
+    !head ||
+    head.packageCommand ||
+    !isChatClientId(head.enqueuedBy) ||
+    !queuedChatJoinIsWired()
+  ) {
     return;
   }
 
@@ -51,6 +57,7 @@ export function joinWaitingChatRows(sessionId: string, headRowId: string): void 
   for (const next of rows.slice(headIndex + 1)) {
     if (
       !isChatClientId(next.enqueuedBy) ||
+      next.packageCommand ||
       next.disposition !== 'queue' ||
       launching.has(next.id) ||
       steering.has(next.id) ||

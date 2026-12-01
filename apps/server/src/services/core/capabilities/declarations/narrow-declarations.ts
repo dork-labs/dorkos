@@ -5,7 +5,11 @@
  *
  * @module services/core/capabilities/declarations/narrow-declarations
  */
+import { assertRaisedHintsOnly } from './annotation-hints.js';
 import type { CapabilityDefinition, CapabilityWifiMode } from '../capability-definition.js';
+import type { ConfirmFirstBar } from './confirm-first.js';
+import { assertGateActionId } from './gate-action.js';
+import { assertRequires } from './requires.js';
 
 /**
  * The only capabilities that may declare `cancelWindow`, the 60-second hold
@@ -21,31 +25,86 @@ export const CANCEL_WINDOW_CAPABILITY_IDS: ReadonlySet<string> = new Set([
  * sign-in otherwise acts at the computer (DOR-2969).
  *
  * - `lowers-power`: actions that only lower an agent's power, which a person
- *   on the network must be able to take.
+ *   on the network must be able to take: pausing an agent, and stopping a chat
+ *   or one of its background tasks (DOR-4978).
  * - `person-held`: a person's own to-do writes, which the app makes from any
  *   device on purpose (DOR-5070); the mount holds them to the Wi-Fi hold. And
  *   the owner's answer to the credits offer, which a phone could always give:
  *   Not now runs; Use credits is confirm-first, and the front-door bar refuses
  *   it from Wi-Fi before anything is held.
+ * - `handler-rules`: a hand route that answered Wi-Fi on purpose, once it
+ *   moves (DOR-4978). Each id joins here with its batch, and its route must be
+ *   a `handler-rules` row of `http/hand-routes/wifi-reach.baseline.json`,
+ *   which holds the one-line reason and the rules its handler keeps
+ *   (`http/__tests__/wifi-reach-census.test.ts`).
  */
 export const WIFI_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityWifiMode> = new Map([
   ['agent.pause', 'lowers-power'],
+  ['sessions.interrupt', 'lowers-power'],
+  ['sessions.stop_task', 'lowers-power'],
   ['todos.add_as_person', 'person-held'],
   ['todos.change_as_person', 'person-held'],
   ['todos.change_promise', 'person-held'],
   ['todos.confirm_promise', 'person-held'],
   ['heartbeat.choose_triage_credits', 'person-held'],
+  // Wi-Fi batch 1 (DOR-4978): each a `handler-rules` row whose handler keeps no rule.
+  ['notifications.mark_all_read', 'handler-rules'],
+  ['notifications.mark_read', 'handler-rules'],
+  ['push.save_subscription', 'handler-rules'],
+  ['push.remove_subscription', 'handler-rules'],
+  ['errors.report', 'handler-rules'],
+  ['workbench.check_port', 'handler-rules'],
+  // The account bucket (DOR-4978): behind the account-decision bar, each keeping no rule.
+  ['connectors.revoke_mini_app_access', 'handler-rules'],
+  ['connectors.set_chat_connection', 'handler-rules'],
+  // The chats train (t3, DOR-4978): a window's missed-turn report, whose handler keeps no rule.
+  ['sessions.report_stream_health', 'handler-rules'],
+  // The claim feed's quiet answers (DOR-4978): `handler-rules` rows whose handler keeps no rule.
+  ['relay.ignore_unclaimed_chat', 'handler-rules'],
+  ['relay.block_unclaimed_chat', 'handler-rules'],
+  ['relay.leave_unclaimed_chat', 'handler-rules'],
+  // The A1 train, bucket t7 (DOR-4978): signed `handler-rules` rows whose handlers keep no rule.
+  ['extensions.follow_folder', 'handler-rules'],
+  ['workspaces.read_ports', 'handler-rules'],
+  // The person's profile writes and read cursors (DOR-4978): `handler-rules` rows whose
+  // handlers keep no rule, each acting on the caller's room author.
+  ['profile.update', 'handler-rules'],
+  ['profile.remove_photo', 'handler-rules'],
+  ['profile.link_identity', 'handler-rules'],
+  ['profile.unlink_identity', 'handler-rules'],
+  ['read-cursors.advance', 'handler-rules'],
+  // Wi-Fi batch 2 (DOR-4978): each a `handler-rules` row whose handler keeps no rule.
+  ['marketplace.clear_cache', 'handler-rules'],
+  ['marketplace.prune_cache', 'handler-rules'],
+  ['marketplace.review_held_back', 'handler-rules'],
+  ['marketplace.check_files', 'handler-rules'],
+  ['config.set_default_agent', 'handler-rules'],
 ]);
 
 /**
  * The only capabilities that may declare a confirm-first hold (`confirmFirst`,
- * ADR 261125-114705, decision 4), each a person's account write the person
- * confirms on the "Confirm it's you" sheet.
+ * ADR 261125-114705, decision 4), each with the one bar it must declare: a
+ * person's write the person confirms on the "Confirm it's you" sheet.
  *
- * - `heartbeat.choose_triage_credits`: using DorkOS credits for heartbeat checks.
+ * - `heartbeat.choose_triage_credits` (`account-owner`): using DorkOS credits
+ *   for heartbeat checks.
+ * - `mcp.add_global_server`, `mcp.replace_global_server` (`front-door`): what
+ *   an MCP server every agent gets runs (DOR-4978).
+ * - `connectors.let_agent_back_in`, `connectors.answer_agent_request` (a yes
+ *   only), `connectors.start_agent_request_sign_in` (`front-door`, behind the
+ *   account-decision caller bar): giving an agent access to a connected app
+ *   (DOR-4355, DOR-4978).
  */
-export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlySet<string> = new Set([
-  'heartbeat.choose_triage_credits',
+export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> = new Map([
+  ['heartbeat.choose_triage_credits', 'account-owner'],
+  ['mcp.add_global_server', 'front-door'],
+  ['mcp.replace_global_server', 'front-door'],
+  ['connectors.let_agent_back_in', 'front-door'],
+  ['connectors.answer_agent_request', 'front-door'],
+  ['connectors.start_agent_request_sign_in', 'front-door'],
+  // Making a program, and giving one more (DOR-5313, Security t1j round 2).
+  ['program.create', 'front-door'],
+  ['program.update', 'front-door'],
 ]);
 
 /**
@@ -53,22 +112,30 @@ export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlySet<string> = new Set([
  *
  * @param capability - The capability being composed.
  * @throws When it declares `cancelWindow`, a `wifi` mode or `confirmFirst`
- *   without being listed for it, or `person-held` or `confirmFirst` on a
- *   capability any agent may call.
+ *   without being listed for it, a caller bar it may not ({@link assertCallerBar}), a confirm-first bar other than its listed one, `person-held` or `confirmFirst` on a
+ *   capability any agent may call, or `handler-rules` with an MCP surface or the account-owner hold.
  */
 export function assertNarrowDeclarations(
   capability: Pick<
     CapabilityDefinition,
-    'id' | 'cancelWindow' | 'wifi' | 'confirmFirst' | 'surfaces'
+    'id' | 'cancelWindow' | 'wifi' | 'confirmFirst' | 'surfaces' | 'gateActionId' | 'requires'
   >
 ): void {
   const { id } = capability;
+  assertCallerBar(capability);
+  assertGateActionId(capability);
+  assertRequires(capability);
+  assertRaisedHintsOnly(capability);
   if (capability.cancelWindow && !CANCEL_WINDOW_CAPABILITY_IDS.has(id)) {
     throw new Error(`Capability registry: "${id}" may not declare a cancel window.`);
   }
   if (capability.confirmFirst) {
-    if (!CONFIRM_FIRST_CAPABILITY_IDS.has(id)) {
+    const bar = CONFIRM_FIRST_CAPABILITY_IDS.get(id);
+    if (bar === undefined) {
       throw new Error(`Capability registry: "${id}" may not declare a confirm-first hold.`);
+    }
+    if (capability.confirmFirst.bar !== bar) {
+      throw new Error(`Capability registry: "${id}" must declare the ${bar} confirm-first bar.`);
     }
     if (capability.surfaces.http?.audience !== 'person') {
       throw new Error(
@@ -82,5 +149,123 @@ export function assertNarrowDeclarations(
   }
   if (capability.wifi === 'person-held' && capability.surfaces.http?.audience !== 'person') {
     throw new Error(`Capability registry: "${id}" is person-held, so only a person may call it.`);
+  }
+  // handler-rules keeps its Wi-Fi rules over HTTP only, so it has no MCP surface (DOR-4978).
+  if (capability.wifi === 'handler-rules' && capability.surfaces.mcp !== undefined) {
+    throw new Error(
+      `Capability registry: "${id}" keeps its Wi-Fi rules over HTTP only, so it has no MCP surface.`
+    );
+  }
+  // handler-rules takes no account-owner hold (DOR-4978).
+  if (capability.wifi === 'handler-rules' && capability.confirmFirst?.bar === 'account-owner') {
+    throw new Error(
+      `Capability registry: "${id}" has the account-owner hold, so it takes no handler-rules mode.`
+    );
+  }
+}
+
+/**
+ * Refuse a caller bar (`http.callerBar`, DOR-4978) anywhere an agent could
+ * reach it or the bar would mean less. The `chat-turn` bar is the one an agent
+ * passes, so it has its own rules ({@link assertChatTurnBar}), and so does the
+ * `program` bar, the one only a program passes ({@link assertProgramBar}). Every other bar
+ * needs `audience: 'person'` (so every list an agent reads shows it closed to
+ * agents), and takes no MCP surface and no network mode but `handler-rules`
+ * (on the routes `http/hand-routes/wifi-reach.baseline.json` marks barred,
+ * Security t2d). It takes a confirm-first hold only behind the `front-door`
+ * bar (Security t1j, 2026-11-27): the mount runs the caller bar afresh on the
+ * confirming request, refuses a confirm from another kind of caller, and keeps
+ * no pass with the hold (`routes/capability-confirm-first.ts`). Never with the
+ * `account-owner` hold, which runs its own owner bar in its own words. Each
+ * bar names its own fixed words: `account-decision` its `owner_only`
+ * sentence, `person` its copy; neither takes the other's.
+ *
+ * @param capability - The capability being composed.
+ * @throws Naming what the declaration may not have.
+ */
+function assertCallerBar(
+  capability: Pick<CapabilityDefinition, 'id' | 'wifi' | 'confirmFirst' | 'surfaces'>
+): void {
+  const { id, surfaces } = capability;
+  const http = surfaces.http;
+  const bar = http?.callerBar;
+  const fail = (why: string): never => {
+    throw new Error(`Capability registry: "${id}" ${why}.`);
+  };
+  if (http?.ownerOnly !== undefined && bar !== 'account-decision') {
+    fail('names an owner sentence but not the account-decision bar');
+  }
+  if (http?.personCopy !== undefined && bar !== 'person') {
+    fail('names person bar copy but not the person bar');
+  }
+  if (bar === undefined) return;
+  if (bar === 'chat-turn') return assertChatTurnBar(capability, fail);
+  if (bar === 'program') return assertProgramBar(capability, fail);
+  if (http!.audience !== 'person') fail('has a caller bar, so only a person may call it');
+  if (bar === 'account-decision' && http!.ownerOnly === undefined) {
+    fail('has the account-decision bar, so it names its own sentence');
+  }
+  if (bar === 'person' && http!.personCopy === undefined) {
+    fail('has the person bar, so it names its own copy');
+  }
+  if (surfaces.mcp !== undefined) fail('has a caller bar, so it has no MCP surface');
+  // A hand route behind its bar that answered Wi-Fi keeps doing so (Security
+  // t2d, DOR-4978); the census pins which routes those are.
+  if (capability.wifi !== undefined && capability.wifi !== 'handler-rules') {
+    fail('has a caller bar, so its only network mode is handler-rules');
+  }
+  if (capability.confirmFirst !== undefined && capability.confirmFirst.bar !== 'front-door') {
+    fail('has a caller bar, so its confirm-first hold takes the front-door bar');
+  }
+}
+
+/**
+ * The `chat-turn` bar (DOR-3040, Security t1j) admits only a chat's own live
+ * turn, so it takes nothing that would let anyone else in or make it mean
+ * less: no person-only audience or hint, no MCP surface (the in-session tools
+ * already know their chat), no network mode, and no confirm-first hold, which
+ * carries a person's bar of its own. Another bar's own words are refused by
+ * {@link assertCallerBar} before this runs.
+ *
+ * @param capability - The capability being composed, declaring the bar.
+ * @param fail - Throws naming what the declaration may not have.
+ */
+function assertChatTurnBar(
+  capability: Pick<CapabilityDefinition, 'wifi' | 'confirmFirst' | 'surfaces'>,
+  fail: (why: string) => never
+): void {
+  const { surfaces } = capability;
+  if (surfaces.http!.audience !== undefined) fail('has the chat-turn bar, so it has no audience');
+  if (surfaces.http!.agentsUse !== undefined) fail('has the chat-turn bar, so it names no hint');
+  if (surfaces.mcp !== undefined) fail('has the chat-turn bar, so it has no MCP surface');
+  if (capability.wifi !== undefined) fail('has the chat-turn bar, so it has no network mode');
+  if (capability.confirmFirst !== undefined) {
+    fail('has the chat-turn bar, so it has no confirm-first hold');
+  }
+}
+
+/**
+ * The `program` bar (DOR-5463, Security t1j) admits only a program by its own
+ * verified key, read from `context.caller`, so it takes nothing that would let
+ * anyone else in or put a second bar beside it: no person-only audience or
+ * hint (a person's bar), no MCP surface (the outside MCP server names no
+ * program yet), no network mode (the mount's `not_from_wifi` holds), and no
+ * confirm-first hold, which carries a person's bar of its own. Another bar's
+ * own words are refused by {@link assertCallerBar} before this runs.
+ *
+ * @param capability - The capability being composed, declaring the bar.
+ * @param fail - Throws naming what the declaration may not have.
+ */
+function assertProgramBar(
+  capability: Pick<CapabilityDefinition, 'wifi' | 'confirmFirst' | 'surfaces'>,
+  fail: (why: string) => never
+): void {
+  const { surfaces } = capability;
+  if (surfaces.http!.audience !== undefined) fail('has the program bar, so it has no audience');
+  if (surfaces.http!.agentsUse !== undefined) fail('has the program bar, so it names no hint');
+  if (surfaces.mcp !== undefined) fail('has the program bar, so it has no MCP surface');
+  if (capability.wifi !== undefined) fail('has the program bar, so it has no network mode');
+  if (capability.confirmFirst !== undefined) {
+    fail('has the program bar, so it has no confirm-first hold');
   }
 }

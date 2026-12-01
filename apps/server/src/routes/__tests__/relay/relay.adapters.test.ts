@@ -28,6 +28,23 @@ describe('Adapter routes', () => {
     target.mount(relayApp(relayCore, adapterManager));
   });
 
+  it('pages the connections and the catalog each in its own order, each with its own cursor', async () => {
+    // Config-file order, which is neither A to Z nor Z to A by id.
+    const [tg, wh] = adapterManager.listAdapters();
+    const config = [tg, { ...wh, config: { ...wh.config, id: 'aa-hook' } }, wh];
+    vi.mocked(adapterManager.listAdapters).mockReturnValue(config);
+    const first = await request(server).get('/api/relay/adapters?limit=2');
+    const rest = await request(server).get(`/api/relay/adapters?cursor=${first.body.nextCursor}`);
+    expect([...first.body.adapters, ...rest.body.adapters]).toEqual(config);
+    expect(rest.body.nextCursor).toBeNull();
+    const catalog = await request(server).get('/api/relay/adapters/catalog?limit=200');
+    expect(catalog.body.entries).toEqual(adapterManager.getCatalog());
+    const refused = await request(server).get(
+      `/api/relay/adapters/catalog?cursor=${first.body.nextCursor}`
+    );
+    expect(refused.status).toBe(400);
+  });
+
   it('returns a single adapter status', async () => {
     const res = await request(server).get('/api/relay/adapters/tg-main');
 
@@ -48,14 +65,14 @@ describe('Adapter routes', () => {
         config: { id: 'tg-main', type: 'telegram', enabled: false, config: {} },
         status: { state: 'disabled' },
       } as unknown as ReturnType<AdapterManager['getAdapter']>);
-      const res = await request(server).post('/api/relay/adapters/tg-main/enable');
+      const res = await request(server).put('/api/relay/adapters/tg-main/enabled');
 
       expect(res.status).toBe(200);
       expect(vi.mocked(adapterManager.enable)).toHaveBeenCalledWith('tg-main');
     });
 
     it('disables an adapter', async () => {
-      const res = await request(server).post('/api/relay/adapters/tg-main/disable');
+      const res = await request(server).delete('/api/relay/adapters/tg-main/enabled');
 
       expect(res.status).toBe(200);
       expect(vi.mocked(adapterManager.disable)).toHaveBeenCalledWith('tg-main');
@@ -71,7 +88,7 @@ describe('Adapter routes', () => {
     it.each([
       ['getCatalog', 'get', '/api/relay/adapters/catalog', 500],
       ['reload', 'post', '/api/relay/adapters/reload', 500],
-      ['testConnection', 'post', '/api/relay/adapters/test', 500],
+      ['testConnection', 'post', '/api/relay/adapters/config-tests', 500],
     ] as const)(
       'answers %s throwing with %i and a fixed sentence, never its message',
       async (method, verb, path, status) => {
@@ -125,7 +142,7 @@ describe('Adapter routes', () => {
       await turn.next();
       try {
         const res = await request(server)
-          .post('/api/relay/adapters/tg-off/enable')
+          .put('/api/relay/adapters/tg-off/enabled')
           .set('X-DorkOS-Agent', 'agent-1');
         expect(res.status).toBe(403);
         expect(vi.mocked(adapterManager.enable)).not.toHaveBeenCalled();
@@ -401,14 +418,14 @@ describe('Adapter routes', () => {
     );
   });
 
-  describe('POST /api/relay/adapters/test', () => {
+  describe('POST /api/relay/adapters/config-tests', () => {
     it.each([{ ok: true }, { ok: false, error: 'Connection refused' }])(
       'answers 200 with the outcome %j',
       async (outcome) => {
         vi.mocked(adapterManager.testConnection).mockResolvedValue(outcome);
 
         const res = await request(server)
-          .post('/api/relay/adapters/test')
+          .post('/api/relay/adapters/config-tests')
           .send({ type: 'telegram', config: { token: 'test-token', mode: 'polling' } });
 
         expect(res.status).toBe(200);

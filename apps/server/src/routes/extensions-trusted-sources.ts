@@ -10,7 +10,8 @@
  * Settings → Extensions call them — and no `ExtensionAPI` member or MCP tool
  * reaches them. The residual is the one invariant 9 names: with login off a
  * local caller that sends no agent header passes, and an approved extension's
- * own browser code shares the app page, so it could `fetch` these too.
+ * own browser code shares the app page, so it could `fetch` these too. The list
+ * is `extensions.list_trusted_sources` on the capability mount (DOR-4978).
  *
  * @module routes/extensions-trusted-sources
  */
@@ -25,7 +26,8 @@ import { configManager } from '../services/core/config-manager.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { refusedNotAPerson, type PersonBarCopy } from './extensions-person-bar.js';
+import { refusedNotAPerson } from './extensions-person-bar.js';
+import type { PersonBarCopy } from '../lib/http/person-bar.js';
 import { refuseFrontDoorChange } from '../lib/caller-authority.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
 
@@ -33,7 +35,6 @@ import { runFrontDoorWrite } from './front-door-step-up.js';
 const TRUST_BAR: PersonBarCopy = {
   code: 'person_only',
   subject: 'which code sources DorkOS trusts',
-  crossSite: (origin) => `Nothing changed. ${origin} isn’t DorkOS. Trust sources in the app.`,
   agent: 'Nothing changed. Only a person trusts a source, in the app.',
 };
 
@@ -60,12 +61,8 @@ export function registerTrustedSourceRoutes(
   extensionManager: ExtensionManager,
   activity?: Pick<ActivityService, 'emit'>
 ): void {
-  // GET /api/extensions/trusted-sources -- The sources a person trusts. A read
-  // of `owner/repo` names only, so it carries no bar.
-  router.get('/trusted-sources', (c) => {
-    const sources = configManager.get('extensions').trustedSources ?? [];
-    return c.json({ sources });
-  });
+  // GET /api/extensions/trusted-sources is `extensions.list_trusted_sources` on the
+  // capability mount (`services/extensions/http-capabilities/extension-list-capabilities.ts`).
 
   // POST /api/extensions/trusted-sources -- "Yes" on "Next time, trust
   // everything from <source>?". Only a source some installed copy provably

@@ -47,7 +47,6 @@ function fixture(manifest = false) {
   databases.push(f.db);
   f.input();
   time += 1001;
-  const nudge = vi.fn(() => undefined);
   const pump = new DocBatchDeliveryPump({
     db: f.db,
     store: f.store,
@@ -57,12 +56,10 @@ function fixture(manifest = false) {
     capacity: () => ({ available: true }),
     budget: () => ({ available: true }),
     markWaitingWarning: () => false,
-    nudge,
   });
   return {
     f,
     pump,
-    nudge,
     now,
     manifestPath,
     advance: (ms: number) => {
@@ -162,7 +159,6 @@ it.each(['pending', 'in_doubt', 'failed', '503', 'unavailable', 'unknown'] as co
     expect(before.inputEventIds.map((id) => f.store.getEvent(f.documentId, id))).toEqual(inputs);
     expect(f.db.select().from(sessionMessageAcceptanceReceipts).all()).toEqual([]);
     expect(f.db.select().from(sessionMessageQueue).all()).toEqual([]);
-    expect(h.nudge).not.toHaveBeenCalled();
     const calls = validate.mock.calls.length;
     h.advance(59999);
     expect(h.pump.run().admitted).toBe(0);
@@ -175,9 +171,6 @@ it.each(['pending', 'in_doubt', 'failed', '503', 'unavailable', 'unknown'] as co
       .run();
     h.advance(1);
     expect(h.pump.run().admitted).toBe(1);
-    expect(h.nudge).toHaveBeenCalledExactlyOnceWith('session-1', [
-      f.db.select().from(sessionMessageAcceptanceReceipts).get()!.id,
-    ]);
     expect(f.db.select().from(sessionMessageAcceptanceReceipts).get()).toMatchObject({
       sourceId: before.batchId,
       sourceGeneration: before.generation,
@@ -187,7 +180,6 @@ it.each(['pending', 'in_doubt', 'failed', '503', 'unavailable', 'unknown'] as co
     expect(f.store.getBatch(before.batchId)?.inputEventIds).toEqual(before.inputEventIds);
     expect(f.db.select().from(sessionMessageQueue).all()).toHaveLength(1);
     expect(h.pump.run().admitted).toBe(0);
-    expect(h.nudge).toHaveBeenCalledTimes(1);
   }
 );
 
@@ -223,7 +215,6 @@ it.each(['delete', 'close', 'revoke', 'invalid-manifest', 'owner-lost'] as const
     expect(before.inputEventIds.map((id) => f.store.getEvent(f.documentId, id))).toEqual(inputs);
     expect(f.db.select().from(sessionMessageAcceptanceReceipts).all()).toEqual([]);
     expect(f.db.select().from(sessionMessageQueue).all()).toEqual([]);
-    expect(h.nudge).not.toHaveBeenCalled();
     if (loss === 'invalid-manifest') expect(f.store.getGrant(f.grantId)?.revokedAt).not.toBeNull();
   }
 );

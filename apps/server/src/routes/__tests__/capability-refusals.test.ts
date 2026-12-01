@@ -8,6 +8,11 @@ import { describe, it, expect } from 'vitest';
 import { isProblem } from '@dorkos/shared/problem';
 
 import { gateRefusalProblem, toolRefusalProblem } from '../capability-refusals.js';
+import {
+  CAPABILITY_SERVICES,
+  serviceNotRunningPayload,
+  serviceOffSentence,
+} from '../../services/core/capabilities/declarations/requires.js';
 
 describe('toolRefusalProblem', () => {
   it.each([
@@ -18,6 +23,7 @@ describe('toolRefusalProblem', () => {
     ['CANNOT_RESUME_SELF', 'forbidden', 403],
     ['OPERATOR_ONLY', 'operator_only', 403],
     ['outside_turn', 'outside_turn', 403],
+    ['NOT_A_CHAT_TURN', 'forbidden', 403],
     ['SPEND_LIMIT', 'spend_limit_reached', 409],
     ['AGENT_NOT_FOUND', 'agent_not_found', 404],
     ['NOT_FOUND', 'not_found', 404],
@@ -87,7 +93,7 @@ describe('toolRefusalProblem', () => {
     ['MESH_DISABLED', 'temporarily_unavailable', 503],
     ['ENABLE_NEEDS_YES', 'needs_approval', 403],
     ['SYSTEM_AGENT', 'forbidden', 403],
-    ['LAUNCH_CAP_FULL', 'conflict', 409],
+    ['SLOTS_FULL', 'conflict', 409],
   ] as const)('answers %s as %s (%i)', (toolCode, code, status) => {
     const body = toolRefusalProblem({ error: 'whatever the handler said', code: toolCode });
     expect(isProblem(body)).toBe(true);
@@ -113,6 +119,25 @@ describe('toolRefusalProblem', () => {
       code: 'RESERVED_NAME',
     });
     expect(body.detail).toBe('That is one of DorkOS’s own names. Pick another.');
+  });
+
+  // Each service on the closed list answers with its own sentence, kept beside it; a service
+  // cannot be listed without one (`declarations/requires.ts` types the list from its words).
+  it.each(CAPABILITY_SERVICES)(
+    'answers %s being off with 503 and its own words: off, and where to turn it on (C9b)',
+    (service) => {
+      const words = serviceOffSentence(service);
+      expect(words.split(/\s+/).length).toBeLessThanOrEqual(15);
+      const body = toolRefusalProblem(serviceNotRunningPayload(service));
+      expect(isProblem(body)).toBe(true);
+      expect(body).toMatchObject({ code: 'temporarily_unavailable', status: 503, detail: words });
+    }
+  );
+
+  it('says the chat-connection manager is off in plain words', () => {
+    expect(serviceOffSentence('chat-connections')).toBe(
+      'Chat connections are off. Turn on Agent messaging in Settings, under Tools.'
+    );
   });
 
   it('answers a payload with no code, or no object at all, as invalid_request', () => {

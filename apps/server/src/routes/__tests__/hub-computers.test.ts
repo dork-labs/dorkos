@@ -32,7 +32,7 @@ vi.mock('../../services/audit/audit-trail.js', async (importOriginal) => ({
 }));
 
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import type { RelayStreamFrame } from '../../services/core/hub-relay/index.js';
+import type { LinkedComputer, RelayStreamFrame } from '../../services/core/hub-relay/index.js';
 import {
   createHubComputerRoutes,
   type HubComputerRoutesDeps,
@@ -45,7 +45,7 @@ import {
   RELAY_HUB_BUSY,
   RELAY_REQUEST_TOO_LARGE,
   RELAY_TIMED_OUT,
-} from '../../services/core/hub-relay/computer-connection.js';
+} from '../../services/core/hub-relay/relay-call-errors.js';
 
 const COMPUTER = 'computer-1';
 const AGENT = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
@@ -88,8 +88,8 @@ function fakeComputer() {
 
 let fake = fakeComputer();
 const release = vi.fn();
-/** Who the chain put on the request; `null` for no one. */
-const caller: { credential: 'cookie' | 'api-key' | null } = { credential: 'cookie' };
+/** Who the chain put on the request; `undefined` for no one. */
+const caller: { user?: import('../../services/core/auth/session-gate.js').RequestUser } = {};
 const SSE_ACCEPT = { Accept: 'text/event-stream' };
 const deps = {
   isHub: vi.fn(() => true),
@@ -104,16 +104,10 @@ const links = {
   servingOrigin: () => 'https://me.dorkos.app',
   mint: vi.fn(),
   forget: vi.fn(),
+  // The routes read only the stored name and link time from a record.
   record: (computerId: string) =>
     computerId === COMPUTER
-      ? {
-          v: 1 as const,
-          computerId,
-          secretHash: 'h'.repeat(43),
-          computerKey: 'k'.repeat(43),
-          computerName: 'Studio Mac',
-          linkedAt: '2026-10-16T12:00:00.000Z',
-        }
+      ? ({ computerName: 'Studio Mac', linkedAt: '2026-10-16T12:00:00.000Z' } as LinkedComputer)
       : null,
 };
 
@@ -122,8 +116,7 @@ const server = listeningServer(
     { path: '/api/hub/computers', routes: createHubComputerRoutes(deps, links) },
     {
       before: async (c, next) => {
-        if (caller.credential)
-          c.set('user', { userId: 'user_owner', credential: caller.credential });
+        if (caller.user) c.set('user', caller.user);
         await next();
       },
     }
@@ -132,7 +125,7 @@ const server = listeningServer(
 
 beforeEach(() => {
   vi.clearAllMocks();
-  caller.credential = 'cookie';
+  caller.user = { userId: 'user_owner', credential: 'cookie' };
   fake = fakeComputer();
   deps.isHub.mockReturnValue(true);
   deps.linkedComputerIds.mockReturnValue([COMPUTER]);
@@ -213,21 +206,21 @@ describe('only the person`s own browser sign-in', () => {
   });
 
   it.each(PATHS)('refuses %s %s to an API key, reads included', async (method, path) => {
-    caller.credential = 'api-key';
+    caller.user = { userId: 'user_owner', credential: 'api-key', credentialId: 'key-1' };
     const res = await request(server)[method](path);
     expect(res.status).toBe(403);
     expect(fake.computer.request).not.toHaveBeenCalled();
   });
 
   it('refuses the stream to an API key before opening anything', async () => {
-    caller.credential = 'api-key';
-    const res = await request(server).get(`${BASE}/sessions/${SESSION}/stream`).set(SSE_ACCEPT);
+    caller.user = { userId: 'user_owner', credential: 'api-key', credentialId: 'key-1' };
+    const res = await request(server).get(`${BASE}/sessions/${SESSION}/events`).set(SSE_ACCEPT);
     expect(res.status).toBe(403);
     expect(deps.viewers.open).not.toHaveBeenCalled();
   });
 
   it('refuses a request no one is signed in on', async () => {
-    caller.credential = null;
+    caller.user = undefined;
     const res = await request(server).get('/api/hub/computers');
     expect(res.status).toBe(401);
   });
@@ -491,7 +484,7 @@ describe('which browser asked', () => {
     );
     expect(JSON.stringify(fake.computer.request.mock.calls)).not.toContain(SESSION_TOKEN);
 
-    const sse = openSse(`${BASE}/sessions/${SESSION}/stream`, {
+    const sse = openSse(`${BASE}/sessions/${SESSION}/events`, {
       Cookie: `better-auth.session_token=${SESSION_TOKEN}; dorkos-device=browser-id-0001`,
       'User-Agent': IPHONE_SAFARI,
     });
@@ -501,7 +494,7 @@ describe('which browser asked', () => {
   });
 
   it('gives a browser its device cookie on the chat stream too, which writes its own head', async () => {
-    const sse = openSse(`${BASE}/sessions/${SESSION}/stream`);
+    const sse = openSse(`${BASE}/sessions/${SESSION}/events`);
     await until(() => fake.streams.length === 1);
     await until(() => sse.headers() !== undefined);
     const cookie = String(sse.headers()?.['set-cookie']);
@@ -527,7 +520,7 @@ describe('which browser asked', () => {
 
 describe('the chat stream', () => {
   it('relays frames as SSE, resuming from Last-Event-ID, and counts a viewer', async () => {
-    const sse = openSse(`${BASE}/sessions/${SESSION}/stream`, { 'Last-Event-ID': CURSOR });
+    const sse = openSse(`${BASE}/sessions/${SESSION}/events`, { 'Last-Event-ID': CURSOR });
     await until(() => fake.streams.length === 1);
     expect(fake.streams[0]).toMatchObject({ sessionId: SESSION, resume: CURSOR });
     expect(deps.viewers.open).toHaveBeenCalledWith(COMPUTER);
@@ -550,19 +543,19 @@ describe('the chat stream', () => {
   });
 
   it('takes ?resume= when there is no Last-Event-ID, and refuses a bad cursor', async () => {
-    const sse = openSse(`${BASE}/sessions/${SESSION}/stream?resume=${CURSOR}`);
+    const sse = openSse(`${BASE}/sessions/${SESSION}/events?resume=${CURSOR}`);
     await until(() => fake.streams.length === 1);
     expect(fake.streams[0]!.resume).toBe(CURSOR);
     sse.destroy();
     const bad = await request(server)
-      .get(`${BASE}/sessions/${SESSION}/stream`)
+      .get(`${BASE}/sessions/${SESSION}/events`)
       .set(SSE_ACCEPT)
       .set('Last-Event-ID', '../../etc?x=1');
     expect(bad.status).toBe(400);
   });
 
   it('ends with an error event when the computer ends the stream with a reason', async () => {
-    const sse = openSse(`${BASE}/sessions/${SESSION}/stream`);
+    const sse = openSse(`${BASE}/sessions/${SESSION}/events`);
     await until(() => fake.streams.length === 1);
     fake.streams[0]!.onEnd({ status: 404, code: 'not_found', message: 'No such chat.' });
     await sse.ended;
@@ -574,7 +567,7 @@ describe('the chat stream', () => {
   });
 
   it('drops a frame whose event name would split the stream', async () => {
-    const sse = openSse(`${BASE}/sessions/${SESSION}/stream`);
+    const sse = openSse(`${BASE}/sessions/${SESSION}/events`);
     await until(() => fake.streams.length === 1);
     fake.streams[0]!.onFrame({ event: 'x\ndata: injected', data: 1 });
     fake.streams[0]!.onEnd();
@@ -584,14 +577,14 @@ describe('the chat stream', () => {
 
   it('wakes a computer that is not connected instead of opening a stream', async () => {
     deps.connection.mockReturnValue(null);
-    const res = await request(server).get(`${BASE}/sessions/${SESSION}/stream`).set(SSE_ACCEPT);
+    const res = await request(server).get(`${BASE}/sessions/${SESSION}/events`).set(SSE_ACCEPT);
     expect(res.status).toBe(503);
     expect(deps.wake).toHaveBeenCalledWith(COMPUTER);
     expect(deps.viewers.open).not.toHaveBeenCalled();
   });
 
   it('refuses a request that does not accept an event stream', async () => {
-    const res = await request(server).get(`${BASE}/sessions/${SESSION}/stream`);
+    const res = await request(server).get(`${BASE}/sessions/${SESSION}/events`);
     expect(res.status).toBe(406);
     expect(fake.computer.openStream).not.toHaveBeenCalled();
     expect(deps.viewers.open).not.toHaveBeenCalled();
@@ -601,7 +594,7 @@ describe('the chat stream', () => {
     fake.computer.openStream.mockImplementationOnce(() => {
       throw new Error('could not start');
     });
-    const sse = openSse(`${BASE}/sessions/${SESSION}/stream`);
+    const sse = openSse(`${BASE}/sessions/${SESSION}/events`);
     await sse.ended;
     expect(deps.viewers.open).toHaveBeenCalledTimes(1);
     expect(release).toHaveBeenCalledTimes(1);
@@ -609,7 +602,7 @@ describe('the chat stream', () => {
 
   it('answers 501 before opening when the computer cannot stream', async () => {
     fake.computer.features = ['chats.list'];
-    const res = await request(server).get(`${BASE}/sessions/${SESSION}/stream`).set(SSE_ACCEPT);
+    const res = await request(server).get(`${BASE}/sessions/${SESSION}/events`).set(SSE_ACCEPT);
     expect(res.status).toBe(501);
     expect(fake.computer.openStream).not.toHaveBeenCalled();
   });

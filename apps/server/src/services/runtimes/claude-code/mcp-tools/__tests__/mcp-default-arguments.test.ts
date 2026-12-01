@@ -4,6 +4,7 @@
  * Full objects retain defaults, refinements and strict top-level validation.
  * @vitest-environment node
  */
+import { createTaskToolReach } from '../../../../../startup/agent-tool-reach/task-tool-reach.js';
 import { describe, it, expect, vi } from 'vitest';
 import { z } from 'zod';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -20,9 +21,9 @@ vi.mock('../../../../../lib/logger.js', () => ({
 }));
 vi.mock('@dorkos/shared/manifest', () => ({ readManifest: vi.fn().mockResolvedValue(null) }));
 
-import { createDorkOsToolServer, handRegisteredInSessionTools } from '../index.js';
+import { createDorkOsToolServer } from '../index.js';
 import { capabilityInputObject } from '../../../../core/capabilities/input-projection.js';
-import type { McpToolDeps } from '../types.js';
+import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import {
   capabilitiesForMcpServer,
@@ -42,15 +43,16 @@ import { registerExtensionListabilityTests } from './extension-listability-contr
 import { DEFAULT_CAPABILITY_LIMIT } from '../../../../core/self-description/catalog-projection.js';
 
 /** Deps with every optional service handle present, so the whole surface builds. */
-function createFullDeps(): McpToolDeps {
+function createFullDeps(): AgentToolDeps {
   const stub = {} as never;
   return {
     transcriptReader: {
       listSessions: vi.fn().mockResolvedValue([]),
-    } as unknown as McpToolDeps['transcriptReader'],
+    } as unknown as AgentToolDeps['transcriptReader'],
     defaultCwd: '/tmp/dor-2053-defaults',
     dorkHome: '/tmp/dorkos-test-home',
     taskStore: stub,
+    tasksReach: createTaskToolReach(),
     relayCore: stub,
     adapterManager: stub,
     traceStore: stub,
@@ -107,13 +109,6 @@ function payloadOf(result: CallToolResult): Record<string, unknown> {
  */
 function rungOf(field: unknown): string | undefined {
   return (field as { _zod: { optin?: string } })._zod.optin;
-}
-
-/** Every `${toolName}.${field}` on a shape that still sits on the middle rung. */
-function defaultedFields(toolName: string, shape: z.ZodRawShape): string[] {
-  return Object.entries(shape)
-    .filter(([, field]) => rungOf(field) === 'defaulted')
-    .map(([key]) => `${toolName}.${key}`);
 }
 
 /** Each capability paired with the fields its OWN schema defaults. */
@@ -279,14 +274,6 @@ describe('a defaulted argument may be omitted (DOR-2053)', () => {
     expect(limit.default).toBe(DEFAULT_CAPABILITY_LIMIT);
     expect(limit.description).toContain('Maximum entries to return');
     await close();
-  });
-
-  it('keeps the hand-tool once-only parse guard independent', () => {
-    const hand = handRegisteredInSessionTools(createFullDeps());
-    expect(hand.length).toBeGreaterThan(0);
-    // Hand tools receive the SDK's parsed result directly. This deliberately
-    // narrow authoring guard survives the capability raw-map retirement.
-    expect(hand.flatMap((entry) => defaultedFields(entry.name, entry.inputSchema))).toEqual([]);
   });
 
   it('hands the connector capabilities over as whole objects, not as field maps', () => {

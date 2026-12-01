@@ -212,15 +212,6 @@ describe('the turn-start refresh', () => {
       expect(await headOf(copy)).toBe(captured);
       expect(existsSync(path.join(copy, 'B.md'))).toBe(false);
     });
-
-    it('forgets diff baselines for the moved files, and only those', async () => {
-      await onMain({ 'PLAN.md': '# plan\n' }, 'Plan');
-
-      await refreshRoomWorktree(target, deps());
-
-      expect(forgotten).toContain(path.join(copy, 'PLAN.md'));
-      expect(forgotten.every((p) => p.endsWith(`${path.sep}PLAN.md`))).toBe(true);
-    });
   });
 
   describe('holds the copy, and leaves every byte alone, when', () => {

@@ -11,11 +11,12 @@
  *
  * @module services/canvas/doc-channel/route-controls/work-review
  */
-import { and, asc, eq, inArray, or, canvasDocBatches, type Db } from '@dorkos/db';
+import { and, asc, eq, gt, inArray, isNull, or, canvasDocBatches, type Db } from '@dorkos/db';
 import { CanvasChannelDeclarationSchema } from '@dorkos/shared/canvas-channel-schemas';
 import {
-  CanvasDocWorkClearRequestSchema,
+  CanvasDocWorkSetAsideRequestSchema,
   CanvasDocWorkReplayRequestSchema,
+  CANVAS_DOC_WORK_PAGE_MAX,
   type CanvasDocWork,
   type CanvasDocWorkChange,
   type CanvasDocWorkReplay,
@@ -28,7 +29,6 @@ import {
   DOC_WORK_CODES,
   DocWorkReviewError,
   clearDocBatch,
-  docWorkReviewState,
   docWorkRouteUnchanged,
   docWorkStillRunning,
   replayDocBatch,
@@ -41,8 +41,8 @@ import {
   type DocRoutePersonDecision,
 } from './person-decision.js';
 
-/** The most items one list returns; older work beyond it shows once these are reviewed. */
-const LIST_LIMIT = 50;
+/** Where a page of work stops: when the last item changed, then its batch id. */
+export type DocWorkKey = readonly [updatedAt: string, batchId: string];
 
 /** What the review is composed from: the channel's own services, never copies. */
 export interface DocWorkReviewDeps {
@@ -67,37 +67,56 @@ export class DocWorkReview {
   }
 
   /**
-   * Work waiting on a person, oldest first, each with whether it can run again now.
+   * One page of the work waiting on a person, oldest first on when each last
+   * changed, the lower batch id first on a tie, cut in SQL (DOR-4982); each
+   * with whether it can run again now. `updatedAt` can move: work replayed or
+   * set aside leaves the list, and an item updated while a reader pages can
+   * repeat, so a reader of every page drops repeats by batch id.
    *
    * @param documentId - The document, by id.
    * @param actor - The verified operator.
+   * @param page - The last item of the page before, if any, and the page size (default: a
+   *   first page of 50).
    */
-  async list(documentId: string, actor: DocGrantActor): Promise<CanvasDocWork> {
+  async list(
+    documentId: string,
+    actor: DocGrantActor,
+    page: { after?: DocWorkKey; limit: number } = { limit: CANVAS_DOC_WORK_PAGE_MAX }
+  ): Promise<CanvasDocWork & { next: DocWorkKey | null }> {
     requireOperatorActor(actor);
     const channel = await this.deps.readChannel(documentId, actor);
-    const rows = this.deps.db
+    const [since, batchId] = page.after ?? [];
+    const found = this.deps.db
       .select()
       .from(canvasDocBatches)
       .where(
         and(
           eq(canvasDocBatches.documentId, channel.documentId),
+          // Exactly what `docWorkReviewState` reads as expired or in doubt.
           or(
             eq(canvasDocBatches.status, 'in_doubt'),
             and(
               eq(canvasDocBatches.status, 'expired'),
-              eq(canvasDocBatches.errorCode, DOC_WORK_CODES.expiredAwaitingReview)
+              eq(canvasDocBatches.errorCode, DOC_WORK_CODES.expiredAwaitingReview),
+              isNull(canvasDocBatches.admissionReceiptId)
             )
-          )
+          ),
+          since === undefined
+            ? undefined
+            : or(
+                gt(canvasDocBatches.updatedAt, since),
+                and(eq(canvasDocBatches.updatedAt, since), gt(canvasDocBatches.batchId, batchId!))
+              )
         )
       )
       .orderBy(asc(canvasDocBatches.updatedAt), asc(canvasDocBatches.batchId))
-      .limit(LIST_LIMIT)
-      .all()
-      .filter((row) => {
-        const state = docWorkReviewState(row);
-        return state === 'expired' || state === 'in_doubt';
-      });
-    if (!rows.length) return { documentId: channel.documentId, items: [] };
+      .limit(page.limit + 1)
+      .all();
+    const rows = found.slice(0, page.limit);
+    const last = rows.at(-1);
+    const next =
+      found.length > page.limit && last ? ([last.updatedAt, last.batchId] as const) : null;
+    if (!rows.length) return { documentId: channel.documentId, items: [], next };
     const declaration = CanvasChannelDeclarationSchema.safeParse(channel.declaration);
     const routes = new Map(
       (declaration.success ? declaration.data.routes : []).map((route) => [route.id, route])
@@ -142,6 +161,7 @@ export class DocWorkReview {
         since: row.updatedAt,
         replay: replay(row),
       })),
+      next,
     };
   }
 
@@ -192,7 +212,7 @@ export class DocWorkReview {
    *
    * @param documentId - The document, by id.
    * @param batchId - The expired or in-doubt work.
-   * @param body - Empty; the work is the whole subject.
+   * @param body - `{ status: 'set-aside' }`, the one status a person may set.
    * @param actor - The verified operator.
    * @param decision - The person bars' proof, from `decideAsPerson`.
    */
@@ -205,7 +225,7 @@ export class DocWorkReview {
   ): Promise<CanvasDocWorkChange> {
     requireOperatorActor(actor);
     requirePersonDecision(decision);
-    CanvasDocWorkClearRequestSchema.parse(body);
+    CanvasDocWorkSetAsideRequestSchema.parse(body);
     await this.requireOwner(documentId, actor);
     const reviewed = clearDocBatch(this.deps.channels, this.deps.authorization, {
       documentId,

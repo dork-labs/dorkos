@@ -260,6 +260,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           HEAD_REF: ${{ github.event.merge_group.head_ref }}
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
         # The checkout above is main's, and main has no attest script until the
         # PR that adds it lands (that PR's own queue entry exited 127 on
         # 2026-11-24). A missing script runs the real check: never toward skipping.
@@ -270,7 +271,10 @@ jobs:
             echo "::notice::scripts/attest-pr-check.sh is not on main yet, so the real check runs."
             exit 0
           fi
-          bash scripts/attest-pr-check.sh fixtures "$HEAD_REF" >> "$GITHUB_OUTPUT"
+          # Reused only when main changed nothing in fixtures' scope since the
+          # PR head was tested (DOR-5535: #4653's head passed against a main
+          # without #4707, and the reused pass let the clash reach main).
+          bash scripts/attest-pr-check.sh fixtures "$HEAD_REF" "$BASE_SHA" fixtures >> "$GITHUB_OUTPUT"
 
       # `harness=false` only when main's scope list says this entry cannot
       # reach `harness`, or `harness` already succeeded on the entry PR's
@@ -311,7 +315,7 @@ jobs:
             answer false 'Nothing in this entry can reach harness, so it does not run in the queue.'
           [ -f scripts/attest-pr-check.sh ] ||
             answer true 'scripts/attest-pr-check.sh is not on main; harness runs'
-          [ "$(bash scripts/attest-pr-check.sh harness "$HEAD_REF")" = attested=true ] &&
+          [ "$(bash scripts/attest-pr-check.sh harness "$HEAD_REF" "$BASE_SHA" harness)" = attested=true ] &&
             answer false "harness already succeeded on this PR's head; the queue skips it (DOR-5130)."
           answer true 'This entry can reach harness and no pass on the PR head proves it; harness runs.'
 
@@ -500,7 +504,7 @@ jobs:
   # One part of it did (ledger 261112-185148): the suites that read the whole
   # repo went red on main three times in one week, each time after a PR this
   # job's scope never saw. Those suites, listed in
-  # scripts/vitest.repo.config.ts, now ALSO run in the required `typecheck`
+  # scripts/repo-wide-suites.ts, now ALSO run in the required `typecheck`
   # job on every PR and queue build. The unit-test step below still runs the
   # whole project, them included.
   harness:
@@ -619,4 +623,4 @@ jobs:
       # term appears anywhere in stdout or stderr. Both directions of that
       # property were mutation-checked when it landed.
       - name: Unit tests
-        run: pnpm exec vitest run --config scripts/vitest.config.ts
+        run: pnpm exec vitest run --config scripts/vitest.config.ts --project scripts

@@ -21,7 +21,11 @@
  * @module server/services/rooms/notices/notice-copy
  */
 import { runtimeDisplayName } from '@dorkos/shared/agent-runtime';
-import type { RoomEntryBody, RoomWaitingKind } from '@dorkos/shared/room-schemas';
+import {
+  sessionPointerPhrase,
+  type RoomEntryBody,
+  type RoomWaitingKind,
+} from '@dorkos/shared/room-schemas';
 import { MENTION_PATTERN } from '../mentions.js';
 import type { BudgetRefusalScope } from '../limits/turn-budget.js';
 
@@ -93,7 +97,7 @@ export function buildBudgetNotice(scope: BudgetRefusalScope = 'room'): RoomEntry
  * LIVE lane may say more, because it resolves the room per reader against the
  * rooms that reader can already see.
  */
-export type BusyContext = 'held-too-long' | 'retrying' | 'gave-up' | 'unknown';
+export type BusyContext = 'held-too-long' | 'unknown';
 
 /**
  * Every busy context there is, so the damping key can enumerate them.
@@ -105,8 +109,6 @@ export type BusyContext = 'held-too-long' | 'retrying' | 'gave-up' | 'unknown';
  */
 export const BUSY_CONTEXTS = Object.keys({
   'held-too-long': true,
-  retrying: true,
-  'gave-up': true,
   unknown: true,
 } satisfies Record<BusyContext, true>) as BusyContext[];
 
@@ -146,12 +148,6 @@ export function buildBusyNotice(
 const BUSY_LINES: Record<BusyContext, (agentName: string) => string> = {
   'held-too-long': (agentName) =>
     `${agentName} has been working in another chat for a long time, so it hasn't got to your message yet. It will read it the next time it picks up work here.`,
-  // The room retries a busy launch on its own (DOR-2823), so this line is true
-  // when it is written: nobody has to send anything again.
-  retrying: (agentName) =>
-    `${agentName} is busy in its own chat. It will answer here when it's free.`,
-  'gave-up': (agentName) =>
-    `${agentName} stayed busy for about two hours, so it didn't answer here. Send your message again when it's free.`,
   unknown: (agentName) =>
     `${agentName} was busy in its own chat, so it didn't answer here. It will read your message the next time it picks up work in this room.`,
 };
@@ -330,17 +326,51 @@ export function buildSlotWaitNotice(agentName: string, subjectAuthorId: string):
  * @param stopped - How many in-flight turns were actually interrupted. Zero is a
  *   real and useful answer: it says the room was already idle, which is what a
  *   second press means.
+ * @param handedOff - Work this room handed to an agent's own chat that is still
+ *   going there (DOR-5563). Then the line no longer opens "Everything here was
+ *   stopped", which reads as if that work stopped too: it says the turns in the
+ *   room were stopped, and that the handed-off work goes on. One chat is named
+ *   and linked; several are counted.
  */
-export function buildHaltedNotice(stopped: number): RoomEntryBody {
+export function buildHaltedNotice(stopped: number, handedOff: HandedOffWork[] = []): RoomEntryBody {
+  const here =
+    stopped === 0
+      ? 'Everything here was stopped. Nothing was running at the time.'
+      : stopped === 1
+        ? 'Everything here was stopped. One agent was working and has been interrupted; send a message to start again.'
+        : `Everything here was stopped. ${stopped} agents were working and have been interrupted; send a message to start again.`;
+  if (handedOff.length === 0) return { text: here, notice: 'halted' };
+  // Work this room handed to an agent's own chat left the room, and Stop here
+  // does not reach it (DOR-5563). The line must not say it stopped: it says the
+  // work goes on, and where to stop it.
+  const turns = here.replace(
+    'Everything here was stopped.',
+    'The turns in this room were stopped.'
+  );
+  const [only] = handedOff as [HandedOffWork];
+  if (handedOff.length > 1 || only.name === null) {
+    const where = handedOff.length === 1 ? 'one chat' : `${handedOff.length} chats`;
+    return { text: `${turns} Handed-off work is still going in ${where}.`, notice: 'halted' };
+  }
   return {
-    text:
-      stopped === 0
-        ? 'Everything here was stopped. Nothing was running at the time.'
-        : stopped === 1
-          ? 'Everything here was stopped. One agent was working and has been interrupted; send a message to start again.'
-          : `Everything here was stopped. ${stopped} agents were working and have been interrupted; send a message to start again.`,
+    text: `${turns} ${only.name} is still working in its own chat. ${sessionPointerPhrase(only.name)} to stop it.`,
     notice: 'halted',
+    subjectAuthorId: only.authorId,
+    handedOff: { sessionId: only.sessionId },
   };
+}
+
+/**
+ * Work a room handed off to an agent's own chat that is still going there: a
+ * hand-off's ending, which a room's Stop does not reach (DOR-5563).
+ */
+export interface HandedOffWork {
+  /** The agent's author id in the room. */
+  authorId: string;
+  /** Its display name, as the line names it; `null` when the room no longer knows it. */
+  name: string | null;
+  /** The agent's own chat, where the work runs and is stopped. */
+  sessionId: string;
 }
 
 /** What a per-agent stop found when it arrived. */
@@ -406,14 +436,25 @@ const AGENT_HALT_LINES: Record<AgentHaltOutcome, (agentName: string) => string> 
  * @param outOfUsageUntil - Set when the agent's account ran out of usage.
  * @param refusal - Why the runtime refused the turn before it started, if it did.
  * @param noOtherAccount - Set when no other account had usage to move the agent to.
+ * @param cut - The turn was cut before it finished, as its saved record says (T10b-2).
  */
 export function buildTurnFailedNotice(
   agentName: string,
   subjectAuthorId: string,
   outOfUsageUntil?: string | null,
   refusal?: string,
-  noOtherAccount?: boolean
+  noOtherAccount?: boolean,
+  cut?: TurnCut
 ): RoomEntryBody {
+  // Nothing went wrong in the agent's chat, so this line points at none.
+  if (cut !== undefined) {
+    return {
+      text: turnCutText(agentName, cut),
+      notice: 'turn_failed',
+      subjectAuthorId,
+      turnCut: cut,
+    };
+  }
   // A usage limit is not a problem to go and look at: it says when it ends
   // (DOR-2823). `undefined` is an ordinary failure; `null` is a limit with no
   // known reset. When the room tried to move the agent to another account and
@@ -521,6 +562,24 @@ function clockTime(iso: string): string {
   const time = at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const sameDay = at.toDateString() === new Date().toDateString();
   return sameDay ? time : `${at.toLocaleDateString([], { weekday: 'short' })} ${time}`;
+}
+
+/** Why a turn was cut before it finished: DorkOS restarted, or the record does not say. */
+export type TurnCut = 'restart' | 'stopped';
+
+/**
+ * The line for a turn that was cut before it finished (T10b-2), in the room and in a bridged
+ * chat alike. Said only from the turn's saved record: `restart` when DorkOS restarted under it,
+ * and a plain true sentence otherwise. Never the "ran into a problem" words: the agent did
+ * nothing wrong, and its chat holds nothing to see.
+ *
+ * @param agentName - Display name of the agent whose turn was cut.
+ * @param cut - What the record says cut it.
+ */
+export function turnCutText(agentName: string, cut: TurnCut): string {
+  return cut === 'restart'
+    ? `DorkOS restarted while ${agentName} was working here, so ${agentName} couldn’t finish answering.`
+    : `${agentName} stopped before finishing an answer here.`;
 }
 
 /**

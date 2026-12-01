@@ -126,6 +126,8 @@ DORKOS_TRUSTED_HOSTS=dorkos.example.com,dorkos.internal
 
 Separate names with commas and leave the port off. DorkOS matches the name only, so the port your proxy or `ssh -L` forward uses never matters.
 
+That also means a listed name is trusted on every port. Any page served at that name, on any port, counts as DorkOS's own. List only names where nothing else you don't trust is served.
+
 <Callout type="info">
   Turning on login retires the whole question. A sign-in cookie belongs to one real address, so a
   rebound page never receives one and gets turned away at the door. DorkOS skips the address check
@@ -154,7 +156,7 @@ External agents (Claude Code, Cursor, Windsurf), scripts, and the MCP endpoint a
 <Step>
 ### Create a key
 
-**Settings → Login & security → API keys → Create.** Give it a name and an optional expiry.
+**Settings → Login & security → Programs → Make program.** Give it a name, then confirm it's you with your password. A new program starts at **Read only** and reads only its own chats; open it to raise it. There's no expiry choice when you make a program; revoke one when you no longer need it.
 
 </Step>
 
@@ -181,7 +183,7 @@ curl -H "Authorization: Bearer dork_..." http://localhost:4242/mcp
 
 <Callout type="warn">
   **`MCP_API_KEY` does not open a side door past login.** Once login is on, the login gate answers
-  `/mcp` first, and it only accepts a sign-in or a per-user API key — a client sending nothing but
+  `/mcp` first, and it only accepts a sign-in or a per-user API key. A client sending nothing but
   `MCP_API_KEY` gets a `401`. Use it for a **headless** setup (a server nobody signs into, like CI
   or a background job) where login stays off: there it is a fixed key you can hand to every client,
   it wins over the local token, and it can only be changed in the environment, never revoked from

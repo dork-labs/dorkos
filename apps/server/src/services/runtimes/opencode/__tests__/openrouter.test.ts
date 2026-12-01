@@ -39,7 +39,10 @@ function fakeConfig(): ConfigReadWrite & { state: Partial<UserConfig> } {
     providers: {},
     runtimes: {
       doe: { enabled: true, inference: null, defaultModel: null, defaultTrustStop: null },
-      environment: { inherit: { claudeCode: [], codex: [], opencode: [], doe: [] } },
+      environment: {
+        inherit: { claudeCode: [], codex: [], opencode: [], doe: [] },
+        pathPrepend: [],
+      },
       default: 'claude-code',
       defaultTrustStop: null,
       maxAgentChats: 8,

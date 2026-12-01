@@ -3,7 +3,8 @@
  *
  * The app's side of the permission routes: read the default layer, one agent,
  * and the history, and write the preset, the defaults and one agent. Every write
- * is refused by the server for anything that is not a person.
+ * is refused by the server for anything that is not a person. Every call goes
+ * through the generated API client (DOR-5473).
  *
  * @module shared/lib/transport/permission-methods
  */
@@ -19,7 +20,7 @@ import type {
   UndoPermissionChangeResponse,
 } from '@dorkos/shared/permissions';
 import type { PermissionWriteResult } from '@dorkos/shared/transport';
-import { fetchJSON } from './http-client';
+import { createTransportApiClient } from './api-client';
 
 /**
  * Create the permission methods bound to a base URL.
@@ -27,66 +28,75 @@ import { fetchJSON } from './http-client';
  * @param baseUrl - Server base URL (already includes `/api`).
  */
 export function createPermissionMethods(baseUrl: string) {
+  const api = createTransportApiClient(baseUrl);
   return {
-    getPermissions(): Promise<PermissionsResponse> {
-      return fetchJSON(baseUrl, '/permissions');
+    async getPermissions(): Promise<PermissionsResponse> {
+      return (await api.call('permissions.get', {})) as PermissionsResponse;
     },
 
-    getAgentPermissions(agentId: string): Promise<AgentPermissionsResponse> {
-      return fetchJSON(baseUrl, `/agents/${encodeURIComponent(agentId)}/permissions`);
+    // The document also lists each read capability's 202 approval answer, which
+    // a person's own read never gets; the casts keep today's types.
+    async getAgentPermissions(agentId: string): Promise<AgentPermissionsResponse> {
+      return (await api.call('permissions.view_agent', {
+        path: { agentId },
+      })) as AgentPermissionsResponse;
     },
 
-    getAgentLevel(agentId: string): Promise<AgentLevelResponse> {
-      return fetchJSON(baseUrl, `/agents/${encodeURIComponent(agentId)}/level`);
+    async getAgentLevel(agentId: string): Promise<AgentLevelResponse> {
+      return (await api.call('permissions.view_agent_level', {
+        path: { agentId },
+      })) as AgentLevelResponse;
     },
 
-    setPermissionPreset(
+    async setPermissionPreset(
       body: SetPermissionPresetBody
     ): Promise<PermissionWriteResult<PermissionsResponse>> {
-      return fetchJSON(baseUrl, '/permissions/preset', {
-        method: 'PUT',
-        body: JSON.stringify(body),
-      });
+      return (await api.call('permissions.updatePreset', {
+        body,
+      })) as PermissionWriteResult<PermissionsResponse>;
     },
 
-    patchPermissionDefaults(
+    async patchPermissionDefaults(
       body: PatchPermissionDefaultsBody
     ): Promise<PermissionWriteResult<PermissionsResponse>> {
-      return fetchJSON(baseUrl, '/permissions/defaults', {
-        method: 'PATCH',
-        body: JSON.stringify(body),
-      });
+      return (await api.call('permissions.updateDefaults', {
+        body,
+      })) as PermissionWriteResult<PermissionsResponse>;
     },
 
-    patchAgentPermissions(
+    async patchAgentPermissions(
       agentId: string,
       body: PatchAgentPermissionsBody
     ): Promise<PermissionWriteResult<AgentPermissionsResponse>> {
-      return fetchJSON(baseUrl, `/agents/${encodeURIComponent(agentId)}/permissions`, {
-        method: 'PATCH',
-        body: JSON.stringify(body),
-      });
+      // The document types each change as a loose record; the server sends
+      // `PermissionChange`s, so the cast keeps today's type.
+      return (await api.call('agents.updatePermissions', {
+        path: { agentId },
+        body,
+      })) as PermissionWriteResult<AgentPermissionsResponse>;
     },
 
-    getPermissionHistory(
-      query: { agentId?: string; before?: string; limit?: number } = {}
+    // An empty agent, cursor or limit sends nothing, as the hand-written call did.
+    async getPermissionHistory(
+      query: { agentId?: string; cursor?: string; limit?: number } = {}
     ): Promise<PermissionHistoryResponse> {
-      const params = new URLSearchParams();
-      if (query.agentId) params.set('agentId', query.agentId);
-      if (query.before) params.set('before', query.before);
-      if (query.limit) params.set('limit', String(query.limit));
-      const search = params.toString();
-      return fetchJSON(baseUrl, `/permissions/history${search ? `?${search}` : ''}`);
+      return (await api.call('permissions.view_history', {
+        query: {
+          agentId: query.agentId || undefined,
+          cursor: query.cursor || undefined,
+          limit: query.limit || undefined,
+        },
+      })) as PermissionHistoryResponse;
     },
 
-    undoPermissionChange(
+    async undoPermissionChange(
       eventId: string,
       body: UndoPermissionChangeBody = {}
     ): Promise<UndoPermissionChangeResponse> {
-      return fetchJSON(baseUrl, `/permissions/history/${encodeURIComponent(eventId)}/undo`, {
-        method: 'POST',
-        body: JSON.stringify(body),
-      });
+      return (await api.call('permissions.reverse_history_event', {
+        path: { eventId },
+        body,
+      })) as UndoPermissionChangeResponse;
     },
   };
 }

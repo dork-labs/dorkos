@@ -12,11 +12,8 @@
 import { randomUUID } from 'node:crypto';
 import {
   and,
-  asc,
   eq,
-  gt,
   inArray,
-  ne,
   sessionMessageAcceptanceReceipts,
   type Db,
   type DbTransaction,
@@ -27,14 +24,9 @@ import {
   executeDocumentWork,
 } from '../../canvas/doc-channel/store-transaction.js';
 import { requireSynchronous, assertDispatchBinding } from './synchronous-source.js';
-import { rebindAcceptedReceipt } from './receipt-rebind.js';
+import { giveBackClaim, rebindAcceptedReceipt } from './receipt-rebind.js';
 import { documentReceiptReady } from './document-receipt-guard.js';
 import type { MessageQueueStore } from '../message-queue-store.js';
-
-export {
-  setPrivateSessionMessageAcceptanceService,
-  getPrivateSessionMessageAcceptanceService,
-} from './coordinator-registry.js';
 
 export type * from './source-types.js';
 import type {
@@ -47,7 +39,9 @@ import type {
 } from './source-types.js';
 export { PrivateSessionMessageRefusalError } from './refusal.js';
 import { PrivateSessionMessageRefusalError } from './refusal.js';
-import { privateQueueRowOf, privateSourceIdOf } from './source-types.js';
+import { privateSourceIdOf } from './source-types.js';
+import { privateQueueRowOf, quarantinePrivateRow } from './private-runs.js';
+import { protectedRunOf, type saveProtectedRun } from './protected-starts.js';
 
 /** Durable private-source acceptance and exactly-once dispatch coordinator. */
 export class PrivateSessionMessageAcceptanceService {
@@ -55,6 +49,23 @@ export class PrivateSessionMessageAcceptanceService {
     PrivateSessionMessageSourceRef['kind'],
     PrivateSessionMessageSourceAdapter
   >();
+
+  /**
+   * Saves a protected receipt's wordless run and its `start_turn` through the
+   * turn port, inside the acceptance's transaction (T11b, `protected-starts.ts`).
+   * Unset (a bare test host), a receipt keeps its queue placeholder row. Startup sets it.
+   */
+  protectedSave?: (receipt: Parameters<typeof saveProtectedRun>[1]) => string;
+
+  /**
+   * Ends the run a receipt names, in the write that ends the receipt (T11b): a
+   * protected run has no queue row to end it. `outcome_unknown` leaves it in
+   * doubt; any other reason cancels it. Startup sets it beside the save.
+   */
+  protectedEndRun?: (runId: string, why: string) => void;
+
+  /** Moves a receipt's waiting run to the chat its page moved to (T11b). Startup sets it. */
+  protectedMoveRun?: (runId: string, toChatKey: string) => void;
 
   /** Bind fixed sources to the existing local queue and process recovery epoch. */
   constructor(
@@ -106,17 +117,21 @@ export class PrivateSessionMessageAcceptanceService {
         );
       }
       const receiptId = randomUUID();
-      const queueMessageId = randomUUID();
-      const queueRecord = this.queue.enqueue(
-        {
-          id: queueMessageId,
-          sessionId: draft.sessionId,
-          content: draft.queuePlaceholder,
-          ...privateQueueRowOf(draft.sourceKind),
-          disposition: 'queue',
-        },
-        tx
-      );
+      const runId = protectedRunOf(this.protectedSave, draft, receiptId);
+      const queueMessageId = runId ?? randomUUID();
+      const queueRecord =
+        runId === undefined
+          ? this.queue.enqueue(
+              {
+                id: queueMessageId,
+                sessionId: draft.sessionId,
+                content: draft.queuePlaceholder,
+                ...privateQueueRowOf({ ...draft, receiptId }),
+                disposition: 'queue',
+              },
+              tx
+            )
+          : undefined;
       const receipt = {
         id: receiptId,
         sourceKind: draft.sourceKind,
@@ -133,7 +148,6 @@ export class PrivateSessionMessageAcceptanceService {
         dispatchAttemptId: null,
         dispatchBootEpoch: null,
         dispatchClaimedAt: null,
-        turnStartSeq: null,
         turnStartedAt: null,
         settledAt: null,
         settleOutcome: null,
@@ -141,7 +155,7 @@ export class PrivateSessionMessageAcceptanceService {
       } satisfies SessionMessageAcceptanceReceipt;
       tx.insert(sessionMessageAcceptanceReceipts).values(receipt).run();
       requireSynchronous(adapter.onAccepted?.(tx, receipt, now));
-      return { receipt, queueRecord, created: true };
+      return { receipt, ...(queueRecord ? { queueRecord } : {}), created: true };
     });
   }
 
@@ -356,7 +370,7 @@ export class PrivateSessionMessageAcceptanceService {
         this.adapterFor(receipt.sourceKind).onTurnStarted?.(tx, receipt, seq, now)
       );
       tx.update(sessionMessageAcceptanceReceipts)
-        .set({ state: 'turn_started', turnStartSeq: seq, turnStartedAt: now })
+        .set({ state: 'turn_started', turnStartedAt: now })
         .where(
           and(
             eq(sessionMessageAcceptanceReceipts.id, receiptId),
@@ -364,6 +378,20 @@ export class PrivateSessionMessageAcceptanceService {
           )
         )
         .run();
+    });
+  }
+
+  /** Give back a claim the runtime never used (T11b): `accepted` again, its source's claim undone. */
+  giveBackClaim(receiptId: string): void {
+    documentTransaction(this.db, (tx) => {
+      const receipt = tx
+        .select()
+        .from(sessionMessageAcceptanceReceipts)
+        .where(eq(sessionMessageAcceptanceReceipts.id, receiptId))
+        .get();
+      if (!receipt || !giveBackClaim(tx, receiptId)) return;
+      const now = this.now().toISOString();
+      requireSynchronous(this.adapterFor(receipt.sourceKind).onClaimGivenBack?.(tx, receipt, now));
     });
   }
 
@@ -405,7 +433,7 @@ export class PrivateSessionMessageAcceptanceService {
         .where(eq(sessionMessageAcceptanceReceipts.id, receiptId))
         .get();
       if (!receipt || receipt.state !== 'dispatching') return;
-      this.queue.remove(receipt.queueMessageId, tx, 'outcome_unknown');
+      quarantinePrivateRow(this.queue, receipt.queueMessageId, tx);
       requireSynchronous(
         this.adapterFor(receipt.sourceKind).onOutcomeUnknown?.(
           tx,
@@ -415,11 +443,7 @@ export class PrivateSessionMessageAcceptanceService {
         )
       );
       tx.update(sessionMessageAcceptanceReceipts)
-        .set({
-          state: 'outcome_unknown',
-          cancellationCode,
-          settledAt: this.now().toISOString(),
-        })
+        .set({ state: 'outcome_unknown', cancellationCode, settledAt: this.now().toISOString() })
         .where(
           and(
             eq(sessionMessageAcceptanceReceipts.id, receiptId),
@@ -427,6 +451,7 @@ export class PrivateSessionMessageAcceptanceService {
           )
         )
         .run();
+      this.protectedEndRun?.(receipt.queueMessageId, 'outcome_unknown');
     });
   }
 
@@ -452,6 +477,8 @@ export class PrivateSessionMessageAcceptanceService {
         .set({ state: 'cancelled', cancellationCode, settledAt: this.now().toISOString() })
         .where(eq(sessionMessageAcceptanceReceipts.id, receiptId))
         .run();
+      // After the receipt's own write, so the run's ending finds the receipt already ended.
+      this.protectedEndRun?.(receipt.queueMessageId, cancellationCode);
     });
   }
 
@@ -471,10 +498,9 @@ export class PrivateSessionMessageAcceptanceService {
     return documentTransaction(this.db, (tx) => {
       let changed = 0;
       for (const row of rows) {
-        this.queue.remove(row.queueMessageId, tx, 'outcome_unknown');
+        quarantinePrivateRow(this.queue, row.queueMessageId, tx);
         requireSynchronous(
-          // A degraded boot may omit a fixed source. Quarantine its durable
-          // dispatch evidence without fabricating source authority or blocking boot.
+          // A degraded boot may omit a fixed source: quarantine, never fabricating its authority.
           this.adapters
             .get(row.sourceKind)
             ?.onOutcomeUnknown?.(
@@ -498,103 +524,19 @@ export class PrivateSessionMessageAcceptanceService {
             )
           )
           .run().changes;
+        this.protectedEndRun?.(row.queueMessageId, 'outcome_unknown');
       }
       return changed;
     });
   }
 
-  /** Find any private receipt by queue id so generic adoption never touches it. */
+  /** Find a receipt by the run (or, from an earlier version, the queue row) it names. */
   findByQueueMessageId(messageId: string): SessionMessageAcceptanceReceipt | undefined {
     return this.db
       .select()
       .from(sessionMessageAcceptanceReceipts)
       .where(eq(sessionMessageAcceptanceReceipts.queueMessageId, messageId))
       .get();
-  }
-
-  /** Read only a fixed source adapter's server-derived sender for queue adoption. */
-  sender(receipt: SessionMessageAcceptanceReceipt): string | undefined {
-    return this.adapterFor(receipt.sourceKind).sender?.(receipt);
-  }
-
-  /** List accepted receipts for one session in acceptance order. */
-  listAccepted(sessionId: string): SessionMessageAcceptanceReceipt[] {
-    return this.db
-      .select()
-      .from(sessionMessageAcceptanceReceipts)
-      .where(
-        and(
-          eq(sessionMessageAcceptanceReceipts.sessionId, sessionId),
-          eq(sessionMessageAcceptanceReceipts.state, 'accepted')
-        )
-      )
-      .orderBy(sessionMessageAcceptanceReceipts.acceptedAt)
-      .all();
-  }
-
-  /** Bound queue adoption to one page, or to the scheduler's exact committed receipt selection. */
-  listAcceptedForDispatch(
-    sessionId: string,
-    selection?: {
-      sourceKind: PrivateSessionMessageSourceRef['kind'];
-      receiptIds: readonly string[];
-    },
-    excludeDocuments = false
-  ): SessionMessageAcceptanceReceipt[] {
-    if (
-      selection &&
-      (selection.receiptIds.length > 100 ||
-        new Set(selection.receiptIds).size !== selection.receiptIds.length)
-    )
-      throw new RangeError('Invalid private message receipt selection.');
-    if (selection?.receiptIds.length === 0) return [];
-    return this.db
-      .select()
-      .from(sessionMessageAcceptanceReceipts)
-      .where(
-        and(
-          eq(sessionMessageAcceptanceReceipts.sessionId, sessionId),
-          eq(sessionMessageAcceptanceReceipts.state, 'accepted'),
-          selection
-            ? eq(sessionMessageAcceptanceReceipts.sourceKind, selection.sourceKind)
-            : undefined,
-          selection
-            ? inArray(sessionMessageAcceptanceReceipts.id, [...selection.receiptIds])
-            : undefined,
-          excludeDocuments
-            ? ne(sessionMessageAcceptanceReceipts.sourceKind, 'document_event_batch')
-            : undefined
-        )
-      )
-      .orderBy(
-        asc(sessionMessageAcceptanceReceipts.acceptedAt),
-        asc(sessionMessageAcceptanceReceipts.id)
-      )
-      .limit(100)
-      .all();
-  }
-
-  /** List one stable keyset page of sessions with accepted messages awaiting dispatch. */
-  listAcceptedSessionIds(limit = 100, afterSessionId?: string, excludeDocuments = false): string[] {
-    const boundedLimit = Math.max(1, Math.min(100, Math.trunc(limit)));
-    return this.db
-      .selectDistinct({ sessionId: sessionMessageAcceptanceReceipts.sessionId })
-      .from(sessionMessageAcceptanceReceipts)
-      .where(
-        and(
-          eq(sessionMessageAcceptanceReceipts.state, 'accepted'),
-          excludeDocuments
-            ? ne(sessionMessageAcceptanceReceipts.sourceKind, 'document_event_batch')
-            : undefined,
-          afterSessionId
-            ? gt(sessionMessageAcceptanceReceipts.sessionId, afterSessionId)
-            : undefined
-        )
-      )
-      .orderBy(asc(sessionMessageAcceptanceReceipts.sessionId))
-      .limit(boundedLimit)
-      .all()
-      .map((row) => row.sessionId);
   }
 
   private requireReceipt(receiptId: string): SessionMessageAcceptanceReceipt {

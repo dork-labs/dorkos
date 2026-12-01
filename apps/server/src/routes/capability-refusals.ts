@@ -21,13 +21,43 @@ import { WORK_QUEUE_MAX_QUEUED } from '@dorkos/shared/work-queue-schemas';
 import { PERSON_ONLY_AGENT_HINTS } from '@dorkos/shared/capabilities';
 import { TODO_TOOL_REFUSALS } from '../services/todos/todo-refusals.js';
 import { MESH_TOOL_REFUSALS } from '../services/mesh/doors/mesh-refusals.js';
+import { PROGRAM_TOOL_REFUSALS } from '../services/core/auth/programs/program-refusals.js';
+import { PROGRAM_CLAIM_TOOL_REFUSALS } from '../services/session/claims/program-claim-refusals.js';
 import { GLOBAL_MCP_TOOL_REFUSALS } from '../services/mesh/global-mcp/global-mcp-refusals.js';
+import { SESSION_RELAY_TOOL_REFUSALS } from '../services/core/session-relay-doors/session-relay-refusals.js';
+import { MARKETPLACE_TOOL_REFUSALS } from '../services/marketplace/doors/marketplace-refusals.js';
+import {
+  RUNTIME_READ_SENTENCES,
+  RUNTIME_TOOL_REFUSALS,
+} from '../services/core/runtime-doors/runtime-read-refusals.js';
+import { FILE_TOOL_REFUSALS } from '../services/core/directory/file-refusals.js';
+import { SESSION_READ_TOOL_REFUSALS } from '../services/session/reads/session-read-refusals.js';
+import { CONNECTION_OWNER_TOOL_REFUSALS } from '../services/connectors/resources/owner-refusals.js';
+import { EXTENSION_DOOR_TOOL_REFUSALS } from '../services/extensions/http-capabilities/extension-door-words.js';
+import { CLOUD_READ_TOOL_REFUSALS } from '../services/core/cloud/cloud-read-refusals.js';
+import { CONNECTION_ACCESS_TOOL_REFUSALS } from '../services/connectors/owner-access/owner-access-capabilities.js';
+import { NOTIFICATION_DOOR_TOOL_REFUSALS } from '../services/notifications/doors/notification-door-refusals.js';
+import { PORT_CHECK_TOOL_REFUSALS } from '../services/core/runtime-doors/port-check-capability.js';
+import { PERSON_DOOR_TOOL_REFUSALS } from '../services/identity/doors/person-door-refusals.js';
+import { DEFAULT_AGENT_TOOL_REFUSALS } from '../services/core/config/default-agent/default-agent-capability.js';
+import { RELAY_SETUP_TOOL_REFUSALS } from '../services/relay/setup-reads/relay-setup-words.js';
+import { HARNESS_TOOL_REFUSALS } from '../services/core/runtime-doors/harness-status-capability.js';
+import { CLAIM_FEED_TOOL_REFUSALS } from '../services/relay/claim-feed/claim-feed-words.js';
+import { PROJECT_TOOL_REFUSALS } from '../services/projects/project-capabilities.js';
+import { TEAM_TOOL_REFUSALS } from '../services/identity/team-capabilities.js';
+import { CONTINUE_OPTIONS_TOOL_REFUSALS } from '../services/core/runtime-doors/continue-options-capability.js';
+import {
+  CAPABILITY_SERVICES,
+  serviceOffSentence,
+} from '../services/core/capabilities/declarations/requires.js';
+import { INVALID_CURSOR_DETAIL } from '@dorkos/shared/paging';
 
 import type {
+  AuthorizeDecision,
   TierDeniedPayload,
   TierDeniedReason,
-  TierEnforcementDecision,
 } from '../services/core/capabilities/tier-enforcement.js';
+import { NOT_ALLOWED_IN_SPACE } from '../services/core/member-checks/member-gate.js';
 
 /** One refusal as a caller reads it: a code from the shared list and a fixed sentence. */
 interface Refusal {
@@ -41,6 +71,13 @@ interface Refusal {
   readonly alsoSays?: readonly string[];
   /** The status, when a door kept one other than the code's default (a registry 422). */
   readonly status?: ProblemStatus;
+  /**
+   * The refusal's own fields sent beside the sentence as extension members, when
+   * a client needs them to recover (a stale save's file as it is now). Only the
+   * names listed here, and only string values, are sent. One entry uses it,
+   * `FILE_CHANGED_SINCE_OPENED` (`files.save`); {@link codesThatCarry} pins that.
+   */
+  readonly carries?: readonly string[];
 }
 
 /** The sentence each refusal family answers with, when no tool code says more. */
@@ -122,6 +159,8 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
     detail: 'An agent can’t lift its own pause. A person has to.',
   },
   NOT_YOURS: { code: 'forbidden', detail: 'That belongs to someone else.' },
+  // The member gate (member-checks §7.3): the one sentence, from the gate itself.
+  NOT_ALLOWED_IN_SPACE: { code: 'forbidden', detail: NOT_ALLOWED_IN_SPACE.error },
   OUTSIDER_HELD: {
     code: 'forbidden',
     detail: 'This turn read outside content, so it can’t change that. Ask a person.',
@@ -131,6 +170,8 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   OUTSIDE_FOLDER: {
     code: 'outside_boundary',
     detail: 'That path is outside the folders DorkOS may use.',
+    // The account-eligibility read's own sentence (`runtimes.account_eligibility`).
+    alsoSays: [RUNTIME_READ_SENTENCES.outsideFolder],
   },
   // Not the shared `no_agent`, which is about a mini app's forward.
   NO_AGENT: { code: 'invalid_request', detail: 'This chat needs an active agent.' },
@@ -146,6 +187,8 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
     code: 'outside_turn',
     detail: 'Wait until the agent’s turn ends, then try again.',
   },
+  // `work-graph.record-pr` (DOR-5264): only a chat's own live turn records.
+  NOT_A_CHAT_TURN: { code: 'forbidden', detail: 'Only a chat’s own turn can record this.' },
   DEV_LINK_PATH_NOT_ALLOWED: {
     code: 'outside_boundary',
     detail: 'That folder is outside the folders DorkOS may use.',
@@ -233,9 +276,21 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   },
   DIFF_WRITE_NOT_ALLOWED: { code: 'forbidden', detail: 'DorkOS isn’t allowed to write this file.' },
   WORKSPACE_NOT_FOUND: { code: 'not_found', detail: 'No workspace with that id.' },
+  // A workspace's dev ports (DOR-4978): the hand route's sentence.
+  WORKSPACE_NOT_MANAGED: {
+    code: 'not_found',
+    detail: 'That path isn’t inside a managed workspace.',
+  },
   // A person's work queue doors kept the hand routes' sentences when they moved
   // onto the mount (`services/work-queue/work-queue-person-capabilities.ts`).
   WORK_QUEUE_AGENT_NOT_FOUND: { code: 'not_found', detail: 'No agent on the team has that id.' },
+  // The work graph's reads (DOR-4970).
+  WORK_GRAPH_AGENT_NOT_FOUND: { code: 'not_found', detail: 'No agent on the team has that id.' },
+  INVALID_REFERENCE: {
+    code: 'invalid_request',
+    detail: 'Send an id or a dork: reference of the right kind.',
+  },
+  INVALID_CURSOR: { code: 'invalid_request', detail: INVALID_CURSOR_DETAIL },
   WORK_ITEM_NOT_FOUND: { code: 'not_found', detail: 'No item in a work queue has that id.' },
   WORK_ITEM_STARTED: { code: 'conflict', detail: 'That item has already started.' },
   WORK_ITEM_NOT_ENDED: { code: 'conflict', detail: 'That item has not ended.' },
@@ -250,6 +305,13 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
     code: 'temporarily_unavailable',
     detail: 'Scheduled tasks are not running on this server.',
   },
+  // A capability whose service is not running here (`declarations/requires.ts`, C9b): each
+  // service's own sentence, kept beside it on the closed list, is the detail.
+  SERVICE_NOT_RUNNING: {
+    code: 'temporarily_unavailable',
+    detail: 'Something this needs is off on this server.',
+    alsoSays: CAPABILITY_SERVICES.map(serviceOffSentence),
+  },
   // The to-do reads and a person's to-do writes kept the hand routes' codes and
   // sentences when they moved onto the mount (`services/todos/todo-http-capabilities.ts`,
   // `services/todos/todo-write-capabilities.ts`).
@@ -257,6 +319,8 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   // The MCP servers a person adds for every agent keep their hand routes' codes and
   // sentences (`services/mesh/global-mcp/global-mcp-person-capabilities.ts`).
   ...GLOBAL_MCP_TOOL_REFUSALS,
+  // Chat from the web's doors (`services/core/session-relay-doors/session-relay-refusals.ts`).
+  ...SESSION_RELAY_TOOL_REFUSALS,
   TODO_AGENT_NOT_FOUND: { code: 'not_found', detail: 'No agent on the team has that id.' },
   TODO_PROMISE_OWNER_ONLY: {
     code: 'owner_only',
@@ -269,6 +333,52 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   // The agent registry's doors kept the hand routes' codes, statuses and sentences
   // (`services/mesh/doors/mesh-refusals.ts`).
   ...MESH_TOOL_REFUSALS,
+  // The owner's programs (DOR-5313).
+  ...PROGRAM_TOOL_REFUSALS,
+  ...PROGRAM_CLAIM_TOOL_REFUSALS,
+  // One agent's reads on `/api/agents/*` kept the hand routes' codes and sentences (DOR-4978).
+  PERMISSIONS_UNKNOWN_AGENT: { code: 'agent_not_found', detail: 'No agent with that id.' },
+  HEARTBEAT_AGENT_NOT_FOUND: { code: 'not_found', detail: 'No agent with that id.' },
+  HEARTBEATS_UNAVAILABLE: {
+    code: 'temporarily_unavailable',
+    detail: 'Heartbeats are not running on this server yet.',
+  },
+  AGENT_FOLDER_NOT_FOUND: { code: 'not_found', detail: 'No agent is registered in that folder.' },
+  // The marketplace reads kept the hand routes' codes and sentences (`marketplace-refusals.ts`).
+  ...MARKETPLACE_TOOL_REFUSALS,
+  // The runtime setup reads kept the hand routes' codes and sentences
+  // (`services/core/runtime-doors/runtime-read-refusals.ts`).
+  ...RUNTIME_TOOL_REFUSALS,
+  // The file browser kept the hand routes' codes and sentences
+  // (`services/core/directory/file-refusals.ts`).
+  ...FILE_TOOL_REFUSALS,
+  // The chat reads kept the hand routes' codes and sentences (`session/reads/session-read-refusals.ts`).
+  ...SESSION_READ_TOOL_REFUSALS,
+  // Where a chat that ran out could continue, and a saved chat folder (DOR-4978).
+  ...CONTINUE_OPTIONS_TOOL_REFUSALS,
+  // The connection and extension doors kept the hand routes' codes and sentences (DOR-4978).
+  ...CONNECTION_OWNER_TOOL_REFUSALS,
+  ...EXTENSION_DOOR_TOOL_REFUSALS,
+  // The DorkOS account reads kept the hand routes' codes and sentences (DOR-4978).
+  ...CLOUD_READ_TOOL_REFUSALS,
+  // The owner's access doors over connected apps kept theirs too (DOR-4978).
+  ...CONNECTION_ACCESS_TOOL_REFUSALS,
+  // The Inbox's read state and the push devices kept the hand routes' code and sentences.
+  ...NOTIFICATION_DOOR_TOOL_REFUSALS,
+  // The port check kept its own too (DOR-4978).
+  ...PORT_CHECK_TOOL_REFUSALS,
+  ...PERSON_DOOR_TOOL_REFUSALS,
+  // The chat-connection setup reads kept the hand routes' codes and sentences (DOR-4978).
+  ...RELAY_SETUP_TOOL_REFUSALS,
+  // A project's agent-file status kept its hand route's codes and sentences (DOR-4978).
+  ...HARNESS_TOOL_REFUSALS,
+  // The claim feed kept its hand routes' codes and sentences (DOR-4978).
+  ...CLAIM_FEED_TOOL_REFUSALS,
+  // The project list and the team roster kept the hand routes' codes and sentences (DOR-4978).
+  ...PROJECT_TOOL_REFUSALS,
+  ...TEAM_TOOL_REFUSALS,
+  // The default agent kept its hand route's code and sentence (DOR-4978).
+  ...DEFAULT_AGENT_TOOL_REFUSALS,
 };
 
 /** How a tool code ends or starts, and the family that spelling means. */
@@ -331,6 +441,40 @@ function sharedCode(code: string): Refusal | undefined {
   return { code: lower as ProblemCode, detail: definition.title };
 }
 
+/** The string fields a refusal's entry names, read off its payload; `undefined` for none. */
+function carried(
+  payload: unknown,
+  names: readonly string[] | undefined
+): Record<string, string> | undefined {
+  if (!names || typeof payload !== 'object' || payload === null) return undefined;
+  const fields = payload as Record<string, unknown>;
+  const kept = names.filter((name) => typeof fields[name] === 'string');
+  return kept.length
+    ? Object.fromEntries(kept.map((name) => [name, fields[name] as string]))
+    : undefined;
+}
+
+/** The tool codes whose refusal carries fields to the caller; pinned by a test. */
+export function codesThatCarry(): string[] {
+  return Object.keys(TOOL_REFUSALS).filter((code) => TOOL_REFUSALS[code]?.carries);
+}
+
+/**
+ * A refusal's payload as the log may keep it: without the fields its entry
+ * carries to the caller (a stale save's file text), which never go in a log.
+ *
+ * @param payload - The `CapabilityToolError`'s payload, of unknown shape.
+ * @returns The payload, minus any carried field.
+ */
+export function loggableRefusal(payload: unknown): unknown {
+  if (typeof payload !== 'object' || payload === null) return payload;
+  const raw = (payload as { code?: unknown }).code;
+  const code = typeof raw === 'string' ? raw.toUpperCase().replace(/-/g, '_') : undefined;
+  const carries = code === undefined ? undefined : TOOL_REFUSALS[code]?.carries;
+  if (!carries) return payload;
+  return Object.fromEntries(Object.entries(payload).filter(([name]) => !carries.includes(name)));
+}
+
 /**
  * The problem a capability's own refusal answers with over HTTP.
  *
@@ -348,9 +492,11 @@ export function toolRefusalProblem(payload: unknown): Problem {
       ? family('invalid_request')
       : (TOOL_REFUSALS[code] ?? sharedCode(code) ?? familyOf(code));
   const listed = typeof error === 'string' && refusal.alsoSays?.includes(error);
+  const extensions = carried(payload, refusal.carries);
   return problemBody(refusal.code, {
     detail: listed ? error : refusal.detail,
     ...(refusal.status === undefined ? {} : { status: refusal.status }),
+    ...(extensions ? { extensions } : {}),
   });
 }
 
@@ -415,8 +561,9 @@ export function gateRefusalProblem(payload: TierDeniedPayload): Problem {
 
 /**
  * Answer a request the tier gate did not allow: `202` with the approval payload
- * when a person has been asked (not an error, so not a problem), else the
- * `403` problem from {@link gateRefusalProblem}.
+ * when a person has been asked (not an error, so not a problem), the member
+ * gate's `403 forbidden` with its sentence, else the `403` problem from
+ * {@link gateRefusalProblem}.
  *
  * @param c - The request being answered.
  * @param decision - The gate's decision, any outcome but `allowed`.
@@ -424,8 +571,12 @@ export function gateRefusalProblem(payload: TierDeniedPayload): Problem {
  */
 export function gateResponse(
   c: Context,
-  decision: Exclude<TierEnforcementDecision, { outcome: 'allowed' }>
+  decision: Exclude<AuthorizeDecision, { outcome: 'allowed' }>
 ): Response {
   if (decision.outcome === 'approval_required') return c.json(decision.payload, 202);
+  // The member gate's refusal answers as the capability's own (member-checks §7.3).
+  if (decision.outcome === 'member_refused') {
+    return sendProblem(c, toolRefusalProblem(decision.payload));
+  }
   return sendProblem(c, gateRefusalProblem(decision.payload));
 }

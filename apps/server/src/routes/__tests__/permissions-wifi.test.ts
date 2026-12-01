@@ -38,7 +38,6 @@ function build(options: Parameters<typeof createPermissionWorld>[0] = { preset: 
       path: '/api',
       routes: createPermissionsRoutes({
         permissions: world.service,
-        activity: world.activity,
         isLoginEnabled: () => false,
       }),
     },
@@ -162,7 +161,7 @@ describe('Undo from Wi-Fi', () => {
   it('is refused, whichever way it would go', async () => {
     const { app } = build();
     const res = await request(app)
-      .post('/api/permissions/history/evt-1/undo')
+      .post('/api/permissions/history/evt-1/reversal')
       .set('x-test-via', 'wifi')
       .send({});
     expect(res.status).toBe(403);

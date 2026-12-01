@@ -215,3 +215,22 @@ describe('each runtime marks its shell and file tools by their input', () => {
     expect(toolReadsOutsideText('doe', 'write', input, PLACE)).toBe(false);
   });
 });
+
+// The shell reader's default and loop fixes (DOR-5467 item 6) only ever add marks.
+describe('defaults and nested loops name what the shell reads', () => {
+  it.each([
+    `cat "\${NOPE:-$TMPDIR}page.html"`,
+    `E=; cat \${E:-${TEMP}}/page.html`,
+    `for a in 1; do for d in ${TEMP}; do cat $d/page.html; done; done`,
+  ])('%s marks', (command) => {
+    vi.stubEnv('TMPDIR', `${TEMP}/`);
+    expect(commandReadsOutsideText(command, PLACE)).toBe(true);
+  });
+
+  it.each(['cat notes.md', 'for f in a b; do cat $f; done', 'E=; cat ${E:-notes}.md'])(
+    '%s still does not',
+    (command) => {
+      expect(commandReadsOutsideText(command, PLACE)).toBe(false);
+    }
+  );
+});

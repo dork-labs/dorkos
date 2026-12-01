@@ -91,6 +91,8 @@ export const NOTIFICATION_ICONS: Record<NotificationKind, LucideIcon> = {
   'approval.pending': ShieldQuestion,
   'session.error': CircleAlert,
   'turn.completed': CheckCircle2,
+  // A reply a restart cut, or a start it lost (spec `turns-survive-restarts` §7.4).
+  'turn.restarted': RotateCcw,
   'run.completed': CheckCircle2,
   'dm.received': MessageSquare,
   'mention.received': MessageSquare,
@@ -135,6 +137,8 @@ export const NOTIFICATION_ICONS: Record<NotificationKind, LucideIcon> = {
   'mcp-server.reserved_name': ShieldAlert,
   // A browser this computer had never seen used chat from the web (DOR-2946).
   'web.new_device': MonitorSmartphone,
+  // A second copy of a computer dialled its home and was turned away (W7).
+  'computer.duplicate': ShieldAlert,
   // A passkey or authenticator app was added to the owner's account (DOR-3647).
   'signin.check_added': KeyRound,
   // One was removed (DOR-3647).
@@ -143,6 +147,8 @@ export const NOTIFICATION_ICONS: Record<NotificationKind, LucideIcon> = {
   'agent.secret_files': ShieldAlert,
   // An agent's folder allow list too long for its approval card (DOR-4455).
   'agent.folder_rules_too_long': ShieldAlert,
+  // Programs from before programs existed still reach all chats (DOR-5313).
+  'program.carried_over': KeyRound,
   'shell.check_down': ShieldAlert,
   'report.undelivered': MailX,
   // An agent moved or dropped a promise it made to the person (DOR-3034).
@@ -337,7 +343,9 @@ export function notificationLink(notification: NotificationDTO): NotificationLin
   if (
     kind === 'step-up.remote-refused' ||
     kind === 'signin.check_added' ||
-    kind === 'signin.check_removed'
+    kind === 'signin.check_removed' ||
+    // Programs live in Settings → Login & security (DOR-5313).
+    kind === 'program.carried_over'
   )
     return { ...appRoutes.home(), search: { settings: 'security' } };
   if (kind === 'agent.unreachable') {

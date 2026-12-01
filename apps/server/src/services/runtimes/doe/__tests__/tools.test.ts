@@ -51,11 +51,11 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import { composeRegistry, defineCapability } from '../../../core/capabilities/index.js';
 import { createServerPrincipal } from '../../../connectors/principal/server-principal.js';
-import { createAgentRuntimeMcpServer } from '../../connector-mcp/agent-runtime-server.js';
+import { agentToolsTestServer } from '../../connector-mcp/__tests__/agent-tools-test-server.js';
 import { startConnectorRuntimeMcpListener } from '../../connector-mcp/listener.js';
 import { assembleDoeMcp } from '../mcp.js';
 import type { CapabilityInvocationContext } from '../../../core/capabilities/index.js';
-import type { ConnectorRuntimePrincipalPort } from '../../../connectors/runtime-principal-port.js';
+import type { ConnectorRuntimePrincipalPort } from '../../../core/connections-lease/index.js';
 
 it('RT-MCP-01: executes registry projections through the real authenticated listener and preserves caller authority', async () => {
   const principal = createServerPrincipal({
@@ -125,7 +125,7 @@ it('RT-MCP-01: executes registry projections through the real authenticated list
       return server;
     },
     agentServerFactory: (proof) =>
-      createAgentRuntimeMcpServer(registry, proof, {
+      agentToolsTestServer(registry, proof, {
         agentPath: '/agent',
         displayName: 'Agent',
         createdAt: '2026-10-08T00:00:00.000Z',

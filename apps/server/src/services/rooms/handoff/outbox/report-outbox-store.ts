@@ -1,5 +1,5 @@
-/** Completed-work reports share the hand-off outbox's database and boot lifetime. */
-import { createHash, randomUUID } from 'node:crypto';
+/** Completed-work reports share the hand-off outbox's database and the worker's lease. */
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import {
   and,
@@ -7,9 +7,6 @@ import {
   lte,
   eq,
   inArray,
-  ne,
-  isNull,
-  or,
   agents,
   roomReportOutbox,
   sessionMetadata,
@@ -24,6 +21,7 @@ import {
 import { reportSeatScope } from './report-seat-scope.js';
 import { OUTBOX_RETENTION_MS } from './outbox-retention.js';
 import { mergeMarks } from '../../../core/turn-power/turn-marks.js';
+import { heldHere, outboxLeases, settleLease } from './outbox-leases.js';
 
 const marks = z
   .object({
@@ -92,10 +90,18 @@ export type SavedReport = z.infer<typeof payload>;
 export type ReportOutboxRow = typeof roomReportOutbox.$inferSelect;
 type State = ReportOutboxRow['state'];
 const WAITING: State[] = ['collecting', 'deferred', 'ready'];
+const KIND = 'report_to_parent';
+/** The longest a saved report may wait to be delivered (spec `turns-survive-restarts` §6.2). */
+export const REPORT_NOT_AFTER_MS = 24 * 60 * 60_000;
+const SCOPE_GONE = 'The original report scope or deadline is no longer valid.';
+const MAY_HAVE_STARTED = 'Delivery may have started before the server stopped.';
+const NOT_CARRIED_OUT = 'The report could not be delivered after the server restarted.';
 
-/** No leases: a possibly started delivery becomes an explicit terminal outcome at boot. */
+/**
+ * Which boot may carry a report out is the worker's lease on its effect (`outbox-leases.ts`): a
+ * possibly started delivery whose boot died becomes an explicit terminal outcome, never a replay.
+ */
 export class ReportOutboxStore {
-  readonly owner = randomUUID();
   private recovered = false;
   private readonly starts: SessionStartedByStore;
   constructor(private readonly db: Db) {
@@ -191,7 +197,9 @@ export class ReportOutboxStore {
             since: Math.min(saved.since, old.since),
           };
           this.set(row.id, { state: 'superseded', settledAt: input.since });
+          settleLease(KIND, row.id);
         }
+        if (source !== null) outboxLeases()?.hold(KIND, id, input.since + REPORT_NOT_AFTER_MS);
         return this.db
           .insert(roomReportOutbox)
           .values({
@@ -208,7 +216,6 @@ export class ReportOutboxStore {
                 }
               : {}),
             enqueuedAt: input.since,
-            bootOwner: this.owner,
           })
           .returning()
           .get();
@@ -264,23 +271,44 @@ export class ReportOutboxStore {
     }
   }
 
+  /**
+   * Save a report checked for a seat as no seat's once that seat is gone: the agent left the room
+   * or the room was removed while the report waited (DOR-3753). It then goes to the chat that
+   * started its spin-off as a chat message, as a live report, or one saved after the leave, does.
+   * Only a seat that is gone: any other change of scope still fails {@link valid}.
+   *
+   * @param row - A waiting report.
+   * @returns The report as saved now, or null when nothing changed.
+   */
+  releaseGoneSeat(row: ReportOutboxRow): SavedReport | null {
+    try {
+      const saved = this.decode(row);
+      if (saved.seat === null || saved.seat === 'unavailable') return null;
+      const parent = reportTargetFromStore(this.starts, row.sourceSessionId)?.parentSessionId;
+      if (parent !== row.parentSessionId || this.seatScope(row.sourceSessionId, parent) !== null)
+        return null;
+      const released = { ...saved, seat: null };
+      return this.update(row.id, row.state === 'deferred' ? 'deferred' : 'ready', released)
+        ? released
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
   update(id: string, state: 'deferred' | 'ready', saved: SavedReport, deadline?: number): boolean {
-    return (
-      this.db
-        .update(roomReportOutbox)
-        .set({
-          state,
-          payloadJson: JSON.stringify(payload.parse(saved)),
-          ...(deadline !== undefined ? { waitDeadlineAt: deadline } : {}),
-        })
-        .where(
-          and(
-            eq(roomReportOutbox.id, id),
-            eq(roomReportOutbox.bootOwner, this.owner),
-            inArray(roomReportOutbox.state, WAITING)
-          )
-        )
-        .run().changes === 1
+    return this.db.transaction(
+      () =>
+        heldHere(KIND, id) &&
+        this.db
+          .update(roomReportOutbox)
+          .set({
+            state,
+            payloadJson: JSON.stringify(payload.parse(saved)),
+            ...(deadline !== undefined ? { waitDeadlineAt: deadline } : {}),
+          })
+          .where(and(eq(roomReportOutbox.id, id), inArray(roomReportOutbox.state, WAITING)))
+          .run().changes === 1
     );
   }
 
@@ -289,27 +317,19 @@ export class ReportOutboxStore {
     return this.db.transaction(
       () => {
         const row = this.get(id);
-        if (!row || row.bootOwner !== this.owner || row.state !== 'ready') return false;
+        if (!row || !heldHere(KIND, id) || row.state !== 'ready') return false;
         if (!this.valid(row) || (row.waitDeadlineAt !== null && now >= row.waitDeadlineAt)) {
-          this.finish(
-            id,
-            'declined',
-            now,
-            'The original report scope or deadline is no longer valid.'
-          );
+          this.finish(id, 'declined', now, SCOPE_GONE);
           return false;
         }
+        // Claimed: from here its effect runs at most once (§6.2).
+        const leases = outboxLeases();
+        if (leases && !leases.claim(KIND, id)) return false;
         return (
           this.db
             .update(roomReportOutbox)
             .set({ state })
-            .where(
-              and(
-                eq(roomReportOutbox.id, id),
-                eq(roomReportOutbox.state, 'ready'),
-                eq(roomReportOutbox.bootOwner, this.owner)
-              )
-            )
+            .where(and(eq(roomReportOutbox.id, id), eq(roomReportOutbox.state, 'ready')))
             .run().changes === 1
         );
       },
@@ -317,10 +337,23 @@ export class ReportOutboxStore {
     );
   }
 
+  /**
+   * Hand a waiting report to the outbox worker, due at `at`: its next look, or its next try. The
+   * worker hands it back then (`report_to_parent`). False on a host without the run record.
+   */
+  later(id: string, at: number): boolean {
+    return outboxLeases()?.later(KIND, id, at) ?? false;
+  }
+
+  /** Shutdown: hand this boot's waiting reports to the next boot at once (`OutboxLeases.letGo`). */
+  letGo(): void {
+    outboxLeases()?.letGo(KIND);
+  }
+
   /** A busy runtime's retry under the worker that claimed it: still this boot's, running, valid. */
   holdsRunning(id: string): boolean {
     const row = this.get(id);
-    return row?.bootOwner === this.owner && row.state === 'running' && this.valid(row);
+    return row?.state === 'running' && heldHere(KIND, id) && this.valid(row);
   }
 
   finish(
@@ -329,69 +362,94 @@ export class ReportOutboxStore {
     now: number,
     reason?: string
   ): void {
-    this.db
-      .update(roomReportOutbox)
-      .set({
-        state,
-        settledAt: now,
-        terminalReason: reason ?? null,
-        noticeState: state === 'delivered' ? 'none' : 'ready',
-      })
-      .where(
-        and(
-          eq(roomReportOutbox.id, id),
-          eq(roomReportOutbox.bootOwner, this.owner),
-          inArray(roomReportOutbox.state, [...WAITING, 'dispatching', 'running'])
+    this.db.transaction(() => {
+      if (!heldHere(KIND, id)) return;
+      const changed = this.db
+        .update(roomReportOutbox)
+        .set({
+          state,
+          settledAt: now,
+          terminalReason: reason ?? null,
+          noticeState: state === 'delivered' ? 'none' : 'ready',
+        })
+        .where(
+          and(
+            eq(roomReportOutbox.id, id),
+            inArray(roomReportOutbox.state, [...WAITING, 'dispatching', 'running'])
+          )
         )
-      )
-      .run();
+        .run().changes;
+      if (changed > 0) settleLease(KIND, id);
+    });
   }
 
-  /** Repeated recovery in this boot cannot steal an active worker or send twice. */
+  /**
+   * A row whose boot is gone, by the one rule (spec `turns-survive-restarts` §7.3 step 6), each
+   * with its notice: a claimed delivery is `interrupted` (it may have started); a waiting one past
+   * its deadline is `declined`. An open row whose effect already ended (`orphaned`: nothing will
+   * carry it out) ends by its own state: `interrupted` when it was claimed, `declined` when it never
+   * started, so its notice never says a delivery that never began may have. Whoever holds it; the
+   * worker and recovery call this as the row's effect ends, inside that write.
+   *
+   * @param id - The row.
+   * @param how - Which end.
+   * @param now - Epoch ms.
+   */
+  endGone(id: string, how: 'interrupted' | 'expired' | 'orphaned', now: number): void {
+    const end = (from: State[], state: 'interrupted' | 'declined', terminalReason: string) =>
+      this.db
+        .update(roomReportOutbox)
+        .set({ state, terminalReason, settledAt: now, noticeState: 'ready' })
+        .where(and(eq(roomReportOutbox.id, id), inArray(roomReportOutbox.state, from)))
+        .run().changes;
+    let changed = 0;
+    if (how !== 'expired')
+      changed += end(['dispatching', 'running'], 'interrupted', MAY_HAVE_STARTED);
+    if (how === 'expired') changed += end(WAITING, 'declined', SCOPE_GONE);
+    if (how === 'orphaned') changed += end(WAITING, 'declined', NOT_CARRIED_OUT);
+    if (changed > 0) settleLease(KIND, id);
+  }
+
+  /**
+   * Settle the rows no boot will carry out by the one rule, and hold the waiting ones that survive,
+   * for this boot to deliver: rows with no effect (written before the lease, or by a unit test's
+   * host), and open rows whose effect already ended, which end by {@link endGone}. Once per store.
+   */
   recover(now: number): ReportOutboxRow[] {
     if (this.recovered) return [];
+    const leases = outboxLeases();
     const recovered = this.db.transaction(
       () => {
-        this.db
-          .update(roomReportOutbox)
-          .set({
-            state: 'interrupted',
-            terminalReason: 'Delivery may have started before the server stopped.',
-            settledAt: now,
-            noticeState: 'ready',
-            bootOwner: this.owner,
-          })
-          .where(
-            and(
-              inArray(roomReportOutbox.state, ['dispatching', 'running']),
-              or(isNull(roomReportOutbox.bootOwner), ne(roomReportOutbox.bootOwner, this.owner))
-            )
-          )
-          .run();
         const rows = this.db
           .select()
           .from(roomReportOutbox)
-          .where(
-            and(
-              inArray(roomReportOutbox.state, WAITING),
-              or(isNull(roomReportOutbox.bootOwner), ne(roomReportOutbox.bootOwner, this.owner))
-            )
-          )
+          .where(inArray(roomReportOutbox.state, [...WAITING, 'dispatching', 'running']))
           .orderBy(asc(roomReportOutbox.enqueuedAt), asc(roomReportOutbox.id))
-          .all();
+          .all()
+          .filter((row) => leases?.effectOf(KIND, row.id) !== 'open');
         const ready: ReportOutboxRow[] = [];
         for (const row of rows) {
-          if (!this.valid(row)) {
+          // Its effect ended, so nothing will carry it out: it ends now, with its notice.
+          if (leases?.effectOf(KIND, row.id) === 'ended') {
+            this.endGone(row.id, 'orphaned', now);
+            continue;
+          }
+          if (!WAITING.includes(row.state)) {
+            this.endGone(row.id, 'interrupted', now);
+            continue;
+          }
+          leases?.hold(KIND, row.id, row.enqueuedAt + REPORT_NOT_AFTER_MS);
+          // A seat gone while the server was down: the chat that started it takes it (DOR-3753).
+          const current = this.releaseGoneSeat(row) ? (this.get(row.id) ?? row) : row;
+          if (!this.valid(current)) {
             this.set(row.id, {
               state: 'quarantined',
               settledAt: now,
               noticeState: 'ready',
               terminalReason: 'Stored report scope could not be verified.',
             });
-          } else {
-            this.set(row.id, { bootOwner: this.owner });
-            ready.push({ ...row, bootOwner: this.owner });
-          }
+            settleLease(KIND, row.id);
+          } else ready.push(current);
         }
         return ready;
       },

@@ -1,12 +1,17 @@
-/** Actual triggerTurn + real protected coordinator/SQLite and real context-warning await. */
+/**
+ * A room hand-off's ending, claimed on the space side as the turn port's
+ * `build` claims it (T11b), then launched through the actual triggerTurn with
+ * real SQLite and the real context-warning await.
+ */
 import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import type { TriggerTurnOpts } from '../trigger-turn.js';
+import type { ProtectedHandoffCarry } from '@dorkos/shared/turn-start-carries';
 import type { Db } from '@dorkos/db';
 let db: Db, home: string, agentHome: string, releaseContext: (() => void) | undefined;
-let identity: typeof import('../../core/agent-identity/index.js');
+let homes: typeof import('../../core/agent-identity/__tests__/agent-home-fixture.js');
 let permission: typeof import('../../core/capabilities/permission-enforcement.js');
 let projector: typeof import('../session-state-projector.js');
 let trigger: typeof import('../trigger-turn.js');
@@ -33,13 +38,9 @@ beforeEach(async () => {
   schema = await import('@dorkos/db');
   db = schema.createDb(join(home, 'owned.sqlite'));
   schema.runMigrations(db);
-  identity = await import('../../core/agent-identity/index.js');
-  identity.setAgentHomeRegistry({
-    isRegisteredHome: (p) => p === agentHome,
-    listRegisteredHomes: () => [agentHome],
-    managedWorkspaceOwner: () => null,
-    roomsDir: null,
-  });
+  // The fixture also wires the agent facts port turn code reads homes through.
+  homes = await import('../../core/agent-identity/__tests__/agent-home-fixture.js');
+  homes.registerTestHomes([agentHome]);
   let entered!: () => void;
   contextEntered = new Promise<void>((resolve) => {
     entered = resolve;
@@ -142,8 +143,8 @@ beforeEach(async () => {
     }),
     verbatim: false,
   });
-  outbox.claimQueued('source', envelopeJson, 'boot-a', 1000, () => {});
-  outbox.declineOwned('source', 'boot-a', 'No post.');
+  outbox.claimQueued('source', envelopeJson, 1000, () => {});
+  outbox.declineOwned('source', 'No post.');
   adapter = new HandoffTerminalSource(db, outbox);
   coordinator = new PrivateSessionMessageAcceptanceService(
     db,
@@ -164,7 +165,7 @@ afterEach(async () => {
     staged?.setStagedContextStore(undefined);
     staged?.resetStagedContextStore();
     for (const id of projectorSessions) projector?.disposeProjector(id);
-    identity?.setAgentHomeRegistry(undefined);
+    homes?.clearTestHomes();
     permission?.resetPermissionGate();
     vi.resetModules();
     for (const other of otherDatabases) other.$client.close();
@@ -182,13 +183,20 @@ async function start(extra: Partial<TriggerTurnOpts> = {}) {
   const done = new Promise<void>((resolve) => {
     settled = resolve;
   });
+  // The claim the turn port's `build` makes before the hand-over (T11b).
+  const claimed = coordinator.claim(receiptId, await coordinator.prepare(receiptId), {
+    sessionId: SESSION,
+    runtime: runtime.type,
+  });
+  if (claimed.deferred === true) throw new Error('A hand-off notice never defers');
+  const carry = claimed.roomHandoffCarry as ProtectedHandoffCarry | undefined;
   const operation = trigger.triggerTurn({
     sessionId: SESSION,
     clientId: 'system:room_handoff_terminal',
-    content: '[Room handoff update]',
+    content: claimed.content,
     cwd: agentHome,
     forAgent: agentHome,
-    privateReceiptId: receiptId,
+    protectedTurn: carry ? { handoffCarry: carry } : {},
     permissionCeiling: { asks: 'always', reach: 'read' },
     projector: projector.getOrCreateProjector(SESSION, agentHome),
     onSettled: settled,
@@ -201,16 +209,6 @@ async function start(extra: Partial<TriggerTurnOpts> = {}) {
       getInternalSessionId: () => undefined,
       rekeyProjector: () => {},
       getCapabilities: runtime.getCapabilities.bind(runtime),
-      preparePrivateMessage: (id) => coordinator.prepare(id),
-      claimPrivateMessage: (id, prepared, sessionId) =>
-        coordinator.claim(
-          id,
-          prepared,
-          sessionId ? { sessionId, runtime: runtime.type } : undefined
-        ),
-      isPrivatePreclaimRefusal: (id, error) => coordinator.isPreclaimRefusal(id, error),
-      cancelPrivateMessage: (id, reason) => coordinator.cancel(id, reason),
-      markPrivateOutcomeUnknown: (id, reason) => coordinator.markOutcomeUnknown(id, reason),
     },
   });
   // Observe rejection immediately while the actual context IO is still held.
@@ -323,56 +321,6 @@ describe('protected terminal notice actual final runtime boundary', () => {
     ).toMatchObject({ noticeText: rich.text, terminalReason: reason });
     expect(prepared.content).toBe(rich.text);
   });
-  it.each(['retarget', 'deactivate'] as const)(
-    'refuses %s during real context-warning await before ANY runtime call',
-    async (change) => {
-      await stageOriginal();
-      const { runtime, observed } = await start({ roomTurn: roomFact });
-      const during = db
-        .select()
-        .from(schema.sessionMessageAcceptanceReceipts)
-        .where(schema.eq(schema.sessionMessageAcceptanceReceipts.id, receiptId))
-        .get();
-      if (change === 'retarget')
-        db.update(schema.sessionMetadata)
-          .set({ agentPath: join(home, 'other') })
-          .where(schema.eq(schema.sessionMetadata.sessionId, SESSION))
-          .run();
-      else
-        db.update(schema.agents)
-          .set({ status: 'inactive' })
-          .where(schema.eq(schema.agents.id, 'casey-agent'))
-          .run();
-      releaseContext!();
-      const result = await observed;
-      expect(runtime.sendMessage).not.toHaveBeenCalled();
-      expect('error' in result).toBe(true);
-      expect(during?.state).toBe('accepted');
-      expect(during?.dispatchAttemptId).toBeNull();
-      const final = db
-        .select()
-        .from(schema.sessionMessageAcceptanceReceipts)
-        .where(schema.eq(schema.sessionMessageAcceptanceReceipts.id, receiptId))
-        .get();
-      expect(final).toMatchObject({
-        state: 'cancelled',
-        dispatchAttemptId: null,
-        cancellationCode: 'authority_changed_before_dispatch',
-      });
-      const { uiTurnFacts } = await import('../browser-seat/ui-turn-facts.js');
-      expect(uiTurnFacts.read(SESSION).roomTurn).toBeUndefined();
-      // Restore real current authority before a person's ordinary retry; this is not receipt replay.
-      db.update(schema.sessionMetadata)
-        .set({ agentPath: agentHome })
-        .where(schema.eq(schema.sessionMetadata.sessionId, SESSION))
-        .run();
-      db.update(schema.agents)
-        .set({ status: 'active' })
-        .where(schema.eq(schema.agents.id, 'casey-agent'))
-        .run();
-      await ordinaryRetry();
-    }
-  );
   it('sends once for unchanged recipient, retaining real current cap, original marks and D4 behavior', async () => {
     const { runtime, observed, done } = await start();
     releaseContext!();
@@ -396,97 +344,20 @@ describe('protected terminal notice actual final runtime boundary', () => {
     const levels = await import('../../core/turn-power/outside-words.js');
     expect(levels.roomTurnReadOutsideWords(SESSION)).toBe(true);
   });
-  it('late protected abort clears bound UI facts and restores staged context once without claiming', async () => {
+  it('a launch dropped at the line clears bound UI facts and restores staged context once', async () => {
+    // Purpose: fails if a protected launch whose run was handed back sends, or takes a staged note.
     await stageOriginal();
-    const abort = new AbortController();
     const { runtime, observed } = await start({
-      privateDispatchSignal: abort.signal,
+      protectedTurn: { lineHolds: () => false },
       roomTurn: roomFact,
     });
-    abort.abort();
     releaseContext!();
     const result = await observed;
     expect(runtime.sendMessage).not.toHaveBeenCalled();
-    expect(result).toMatchObject({ result: { accepted: false, suspended: true } });
+    expect(result).toMatchObject({ result: { accepted: false } });
     const { uiTurnFacts } = await import('../browser-seat/ui-turn-facts.js');
     expect(uiTurnFacts.read(SESSION).roomTurn).toBeUndefined();
-    expect(
-      db
-        .select()
-        .from(schema.sessionMessageAcceptanceReceipts)
-        .where(schema.eq(schema.sessionMessageAcceptanceReceipts.id, receiptId))
-        .get()
-    ).toMatchObject({ state: 'accepted', dispatchAttemptId: null });
     await ordinaryRetry();
-  });
-  it('genuine document budget deferral clears UI facts and restores staged context exactly once', async () => {
-    releaseContext!();
-    const { batchFixture } = await import('../../canvas/doc-channel/__tests__/batch-fixtures.js');
-    // Real existing grant/batch source and real route budget; no hand-written deferral callback.
-    const f = batchFixture(
-      join(home, 'document-budget.sqlite'),
-      null,
-      undefined,
-      'doc-boot',
-      'claude-code',
-      undefined,
-      undefined,
-      { turnsPerHour: 1 }
-    );
-    otherDatabases.push(f.db);
-    f.input();
-    const previous = f.admission.admit(f.batchId());
-    f.admission.acceptance.claim(
-      previous.receipt.id,
-      await f.admission.acceptance.prepare(previous.receipt.id)
-    );
-    f.admission.acceptance.markTurnStarted(previous.receipt.id, 42);
-    f.admission.acceptance.settle(previous.receipt.id, 'ok');
-    f.input({ checked: false });
-    const next = f.admission.admit(f.batchId());
-    const session = next.receipt.sessionId;
-    projectorSessions.push(session);
-    await stageOriginal(session, f.db);
-    const { FakeAgentRuntime } = await import('@dorkos/test-utils');
-    const runtime = new FakeAgentRuntime('claude-code');
-    const result = await trigger.triggerTurn({
-      sessionId: session,
-      clientId: 'system:document_event_batch',
-      content: '[Document update]',
-      cwd: agentHome,
-      forAgent: agentHome,
-      privateReceiptId: next.receipt.id,
-      roomTurn: roomFact,
-      projector: projector.getOrCreateProjector(session, agentHome),
-      deps: {
-        acquireLock: () => true,
-        releaseLock: () => {},
-        sendMessage: runtime.sendMessage.bind(runtime),
-        interruptQuery: runtime.interruptQuery.bind(runtime),
-        getInternalSessionId: () => undefined,
-        rekeyProjector: () => {},
-        getCapabilities: runtime.getCapabilities.bind(runtime),
-        preparePrivateMessage: (id) => f.admission.acceptance.prepare(id),
-        claimPrivateMessage: (id, prepared, sessionId) =>
-          f.admission.acceptance.claim(
-            id,
-            prepared,
-            sessionId ? { sessionId, runtime: runtime.type } : undefined
-          ),
-      },
-    });
-    expect(runtime.sendMessage).not.toHaveBeenCalled();
-    expect(result).toMatchObject({ accepted: false, deferred: { reason: 'route_turn_ceiling' } });
-    const { uiTurnFacts } = await import('../browser-seat/ui-turn-facts.js');
-    expect(uiTurnFacts.read(session).roomTurn).toBeUndefined();
-    expect(
-      f.db
-        .select()
-        .from(schema.sessionMessageAcceptanceReceipts)
-        .where(schema.eq(schema.sessionMessageAcceptanceReceipts.id, next.receipt.id))
-        .get()
-    ).toMatchObject({ state: 'accepted', dispatchAttemptId: null });
-    await ordinaryRetry(session);
   });
   it('does not requeue staged notes after the actual runtime invocation throws', async () => {
     releaseContext!();

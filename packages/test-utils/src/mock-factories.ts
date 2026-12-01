@@ -23,7 +23,7 @@ import type {
 import type { Transport } from '@dorkos/shared/transport';
 import { transportSliceMocks } from './mock-transport-slices.js';
 import { createMockApprovalTransport } from './mock-approvals.js';
-export { createMockSchedule, createMockRun } from './mock-tasks.js';
+export { createMockSchedule, createMockRun, runPage } from './mock-tasks.js';
 import { mockOnboardingMethods, mockProfileMethods } from './mock-person-methods.js';
 import type { AccountUsage } from '@dorkos/shared/account-usage';
 import {
@@ -418,11 +418,11 @@ export function withSpacesExperiment<T extends Transport>(transport: T, enabled 
 /** Create a mock Transport with all methods stubbed via `vi.fn()`. */
 export function createMockTransport(overrides: Partial<Transport> = {}): Transport {
   return {
-    // Aggregated-list envelope (ADR-0310): { sessions, warnings? }, not a bare array.
-    listSessions: vi.fn().mockResolvedValue({ sessions: [] }),
+    // One page of the aggregated list (ADR-0310): { sessions, nextCursor, warnings? }.
+    listSessions: vi.fn().mockResolvedValue({ sessions: [], nextCursor: null }),
     listRecentSessions: vi
       .fn()
-      .mockResolvedValue({ sessions: [], agentActivity: {}, warnings: [] }),
+      .mockResolvedValue({ sessions: [], nextCursor: null, agentActivity: {}, warnings: [] }),
     getSessionDailyCounts: vi
       .fn()
       .mockResolvedValue({ days: 7, dailyCounts: [0, 0, 0, 0, 0, 0, 0], warnings: [] }),
@@ -988,7 +988,7 @@ export function createMockTransport(overrides: Partial<Transport> = {}): Transpo
     updateTask: vi.fn(),
     deleteTask: vi.fn().mockResolvedValue({ success: true }),
     triggerTask: vi.fn().mockResolvedValue({ runId: 'run-1' }),
-    listTaskRuns: vi.fn().mockResolvedValue([]),
+    listTaskRuns: vi.fn().mockResolvedValue({ runs: [], nextCursor: null }),
     getTaskRun: vi.fn(),
     cancelTaskRun: vi.fn().mockResolvedValue({ success: true, state: 'stopping' }),
     getTaskTemplates: vi.fn().mockResolvedValue([]),
@@ -1034,7 +1034,6 @@ export function createMockTransport(overrides: Partial<Transport> = {}): Transpo
     getObservedChats: vi.fn().mockResolvedValue([]),
     // Mesh
     listMeshAgentPaths: vi.fn().mockResolvedValue({ agents: [] }),
-    discoverMeshAgents: vi.fn().mockResolvedValue({ candidates: [] }),
     listMeshAgents: vi.fn().mockResolvedValue({ agents: [] }),
     getMeshAgent: vi.fn(),
     registerMeshAgent: vi.fn(),
@@ -1233,7 +1232,7 @@ export function createMockTransport(overrides: Partial<Transport> = {}): Transpo
     setPermissionPreset: vi.fn().mockResolvedValue({ changes: [], permissions: undefined }),
     patchPermissionDefaults: vi.fn().mockResolvedValue({ changes: [], permissions: undefined }),
     patchAgentPermissions: vi.fn().mockResolvedValue({ changes: [], permissions: undefined }),
-    getPermissionHistory: vi.fn().mockResolvedValue({ items: [], nextCursor: null }),
+    getPermissionHistory: vi.fn().mockResolvedValue({ entries: [], nextCursor: null }),
     undoPermissionChange: vi.fn().mockResolvedValue({ changes: [], skipped: [] }),
     // Team roster (spec `identity-consistency` §W2.2). Honest-empty by default:
     // `warnings` is OMITTED on a clean read, never `[]`, so a test that does
@@ -1384,12 +1383,6 @@ export function createMockTransport(overrides: Partial<Transport> = {}): Transpo
     getEveryAgentConnectorGrants: vi.fn().mockResolvedValue({ connections: [] }),
     getSessionConnectorConnections: vi.fn(),
     setSessionConnectorAccess: vi.fn(),
-    getAccessibleConnectorConnections: vi.fn().mockResolvedValue({ connections: [] }),
-    getAccessibleConnectorOperations: vi
-      .fn()
-      .mockImplementation((_agentId: string, connectionId: string) =>
-        Promise.resolve({ connectionId, operations: [] })
-      ),
     executeConnector: vi.fn(),
     getAgentConnectorUsage: vi.fn().mockResolvedValue({ items: [] }),
     getOperatorConnectorUsage: vi.fn().mockResolvedValue({ items: [] }),

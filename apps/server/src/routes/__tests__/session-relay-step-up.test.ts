@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createSessionRelayRoutes, type SessionRelayRouteDeps } from '../session-relay.js';
+import { sessionRelayGroups, type SessionRelayRouteDeps } from './session-relay-groups.js';
 import { PasskeyEnrolment } from '../../services/core/session-relay/passkeys/passkey-enrolment.js';
-import type { RelayPin } from '../../services/core/session-relay/pin-store.js';
+import {
+  RELAY_HUB_COMPUTER_LINK,
+  type RelayPin,
+} from '../../services/core/session-relay/pin-store.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
 describe('chat from the web confirmation', () => {
   const linked: RelayPin = {
-    v: 2,
+    ...RELAY_HUB_COMPUTER_LINK,
     computerId: 'northwind-computer',
     computerName: 'Northwind desk',
     hubOrigin: 'https://northwind.example.test',
@@ -28,10 +31,12 @@ describe('chat from the web confirmation', () => {
     return pin;
   });
   const checkPassword = vi.fn(async () => 'wrong' as const);
+  const keepUp = vi.fn();
+  let on = true;
   const enrolment = new PasskeyEnrolment();
   const deps: SessionRelayRouteDeps = {
     isHub: () => false,
-    enabled: () => true,
+    enabled: () => on,
     ownerExists: () => true,
     readPin: () => pin,
     updatePin,
@@ -39,7 +44,7 @@ describe('chat from the web confirmation', () => {
       pin = null;
     },
     closeRelay: () => undefined,
-    connected: () => false,
+    dial: { connected: () => false, keepUp, homeProblem: () => null },
     link,
     suggestedName: () => 'Northwind desk',
     checkPassword,
@@ -58,16 +63,15 @@ describe('chat from the web confirmation', () => {
       },
     },
   };
-  const owner = frontDoorStepUpHarness(() => [
-    { path: '/api/session-relay', routes: createSessionRelayRoutes(deps) },
-  ]);
+  const owner = frontDoorStepUpHarness(() => [...sessionRelayGroups(deps)]);
   beforeEach(() => {
+    on = true;
     pin = { ...linked };
     vi.clearAllMocks();
   });
 
   describe.each([
-    ['post', '/link', { linkCode: 'ABCD-EFGH-JKMN-PQRS@northwind.example.test' }, link],
+    ['post', '/hub-link', { linkCode: 'ABCD-EFGH-JKMN-PQRS@northwind.example.test' }, link],
     ['patch', '/level', { level: 'full' }, updatePin],
     ['post', '/resume', {}, updatePin],
   ] as const)('%s %s', (method, path, body, effect) => {
@@ -97,9 +101,18 @@ describe('chat from the web confirmation', () => {
     });
   });
 
+  // Step W4: resuming is a way in for an agent-computer pin's dial, once the write runs.
+  it('asks the dialer to keep the pin up only once a held resume is confirmed', async () => {
+    const held = await owner.call('post', '/api/session-relay/resume', 'direct').send({});
+    expect(keepUp).not.toHaveBeenCalled();
+    await owner.confirm(held.body.heldActionId, 'direct');
+    expect(keepUp).toHaveBeenCalledOnce();
+    expect(keepUp).toHaveBeenCalledWith();
+  });
+
   it('holds starting approvals passkey enrolment at this computer', async () => {
     const held = await owner
-      .call('post', '/api/session-relay/passkeys/start')
+      .call('post', '/api/session-relay/passkeys/options')
       .send({ label: 'Northwind passkey' });
     expect(held.status).toBe(428);
     expect(checkPassword).not.toHaveBeenCalled();
@@ -136,5 +149,43 @@ describe('chat from the web confirmation', () => {
       result: { code: 'conflict', detail: 'The link changed. Try again.' },
     });
     expect(updatePin).not.toHaveBeenCalled();
+  });
+
+  // The capability mount's doors (DOR-4978), behind the real chain and a real sign-in.
+  const AGENT = { 'X-DorkOS-Agent': 'not-a-real-token' };
+
+  it('gives an agent the status without addresses or names, and never caches it', async () => {
+    const person = await owner.call('get', '/api/session-relay/status');
+    expect(person.body).toMatchObject({
+      hubOrigin: linked.hubOrigin,
+      suggestedName: 'Northwind desk',
+    });
+    const asAgent = await owner.call('get', '/api/session-relay/status').set(AGENT);
+    expect(asAgent.status).toBe(200);
+    expect(asAgent.headers['cache-control']).toBe('no-store');
+    expect(asAgent.body).toMatchObject({ linked: true, hubOrigin: null, computerName: null });
+    expect(asAgent.body).toMatchObject({ pinnedAt: null, suggestedName: '' });
+  });
+
+  it.each(['/presence', '/devices', '/passkeys'])(
+    'refuses an agent %s, person-only',
+    async (door) => {
+      const res = await owner.call('get', `/api/session-relay${door}`).set(AGENT);
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe('person_only');
+      expect(res.headers['cache-control']).toBe('no-store');
+    }
+  );
+
+  // The registry has no check a door runs before its own refusals, so these come first.
+  it('is the /api 404 while off, after the mount’s own refusals', async () => {
+    on = false;
+    const off = await owner.call('get', '/api/session-relay/devices');
+    expect(off.status).toBe(404);
+    expect(off.body.detail).toBe('This server has no API route at that path.');
+    const asAgent = await owner.call('get', '/api/session-relay/devices').set(AGENT);
+    expect(asAgent.body.code).toBe('person_only');
+    const fromWifi = await owner.call('post', '/api/session-relay/pause', 'wifi');
+    expect(fromWifi.body.code).toBe('not_from_wifi');
   });
 });

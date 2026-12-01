@@ -60,8 +60,8 @@ If access is missing, get the service's exact name from \`connector_list_toolkit
 \`request_connection\` asks the owner; \`get_connection_request\` checks your request.
 A shell CLI sign-in grants DorkOS nothing. Never inspect shell config or credentials.
 
-Some tools (agent, task, relay, mesh, binding, extension and UI) are outside the
-capability catalog. Use the injected tools; do not assume CLI parity or invent commands.
+Every built-in DorkOS tool is in the capability catalog, so \`list_capabilities\` shows it and
+\`dorkos call <id>\` runs it by id. Use the injected tools where you have them; do not invent commands.
 
 ## Permission tiers and settings
 
@@ -140,7 +140,7 @@ when no server is reachable, the request fails, or a call is waiting on an appro
 ## Where live facts come from
 
 Skills teach procedure. They do NOT hold live state. Never guess the current
-agents, tasks, versions, or settings. Read them: \`mesh_list\` or
+agents, tasks, versions, or settings. Read them: \`mesh_list\` (every page) or
 \`dorkos agent list --json\`; \`dorkos task list|runs --json\`; \`config_get\` for
 settings; \`activity_list\` or \`dorkos activity --json\`; \`check_update\` or
 \`dorkos version --check\`, whose latest-version field reads as unknown in dev

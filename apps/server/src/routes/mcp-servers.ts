@@ -1,17 +1,16 @@
 /**
- * `/api/mcp-servers`: adding, replacing and widening the MCP servers a person
- * adds once for every agent, in Connections → MCP servers (DOR-3213).
+ * `/api/mcp-servers`: listing and widening the MCP servers a person adds once
+ * for every agent, in Connections → MCP servers (DOR-3213).
  *
- * The arguments check, removing a server, its tool check and an Undo of a
- * standing yes are person-only capabilities the mount serves
- * (`services/mesh/global-mcp/global-mcp-person-capabilities.ts`, DOR-4978).
- * The two lists here stay hand routes until they page by cursor; adding,
- * replacing and widening until the capability confirm-first hold can build its
- * sheet from the server's own state.
+ * The two lists, the arguments check, adding, replacing and removing a server,
+ * its tool check and an Undo of a standing yes are capabilities the mount
+ * serves (`services/mesh/global-mcp/`, DOR-4978); adding and replacing are
+ * confirm-first behind the front-door bar. Widening stays here because its
+ * store decides inside its write queue whether a change widens, so its hold is
+ * raised mid-write.
  *
- * **Person-only, every route.** These are not capabilities, so no agent tool,
- * capability call or approval token reaches them. Reading takes a person
- * ({@link clearsTheAgentBar}); changing takes the owner at this computer
+ * **Person-only.** Widening is not a capability, so no agent tool, capability
+ * call or approval token reaches it. Changing takes the owner at this computer
  * ({@link refuseFrontDoorChange}), the bar for every setting that decides what
  * code DorkOS runs and which credentials it holds, because a global server
  * runs in every agent's session.
@@ -20,12 +19,12 @@
  * back out: every answer is a {@link GlobalMcpServerView}, which carries a
  * secret's name and nothing else.
  *
- * **"Confirm it's you" (DOR-3234).** Once this install has an owner, anything
- * that sets what a server runs (POST, PUT) or lets more agents run it (a PATCH
- * that turns it on or takes an agent off its exclusions) is held until the owner
- * confirms with their password. Nothing is written before that, and what the
- * sheet says comes from `routes/mcp-server-step-up.ts`. Turning a server off
- * and keeping an agent from it only take power away, so they ask for nothing.
+ * **"Confirm it's you" (DOR-3234).** Once this install has an owner, a PATCH
+ * that lets more agents run a server (turns it on or takes an agent off its
+ * exclusions) is held until the owner confirms with their password. Nothing is
+ * written before that, and what the sheet says comes from
+ * `services/mesh/global-mcp/global-mcp-sheet.ts`. Turning a server off and
+ * keeping an agent from it only take power away, so they ask for nothing.
  * A held write keeps its secrets in memory only, in its commit, for at most
  * `STEP_UP_TTL_MS`.
  *
@@ -34,9 +33,7 @@
 import { Hono, type Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import {
-  GlobalMcpServerInputSchema,
   GlobalMcpServerPatchSchema,
-  type GlobalMcpServerInput,
   type GlobalMcpServerPatch,
 } from '@dorkos/shared/global-mcp-schemas';
 import type { ApiEnv } from '../http/api-chain.js';
@@ -50,12 +47,8 @@ import {
 } from '@dorkos/http-kit';
 import type { Problem, ProblemCode } from '@dorkos/shared/problem';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { clearsTheAgentBar, refuseFrontDoorChange } from '../lib/caller-authority.js';
+import { refuseFrontDoorChange } from '../lib/caller-authority.js';
 import { logger } from '../lib/logger.js';
-import {
-  readServerStandingAllows,
-  type StandingAllowAgent,
-} from '../services/mesh/global-mcp/global-mcp-standing-allows.js';
 import { readOwnerAccount } from '../services/core/auth/index.js';
 import {
   GlobalMcpStoreError,
@@ -71,7 +64,11 @@ import {
   whoGetsIt,
   type AgentNames,
   type ServerChange,
-} from './mcp-server-step-up.js';
+} from '../services/mesh/global-mcp/global-mcp-sheet.js';
+import {
+  GLOBAL_MCP_STORE,
+  NO_SUCH_SERVER,
+} from '../services/mesh/global-mcp/global-mcp-refusals.js';
 import { noOwnerRefusal } from './relay-adapter-http.js';
 import { holdForStepUp } from './step-up-guard.js';
 
@@ -95,25 +92,25 @@ const PROBLEM_BY_STORE_CODE = {
 
 /**
  * The fixed sentence each store refusal answers with. The store's own message
- * can name a file it read, so it goes to the server log, never to the caller.
+ * can name a command, a folder or a setting, so only its code is logged.
  */
 const DETAIL_BY_STORE_CODE: Record<GlobalMcpStoreError['code'], string> = {
-  not_found: 'There is no MCP server by that name.',
-  name_taken: 'A server with that name already exists. Pick another.',
-  reserved_name: "That name is one of DorkOS's own. Pick another.",
-  oauth_unsupported: "This server needs a sign-in DorkOS can't do yet.",
-  unsafe_command: "That command can't run here. Use the full path to the program.",
-  unsafe_env: "One of those environment variables isn't allowed.",
-  unreadable: "The saved servers couldn't be read. Nothing changed.",
-  changed: 'This server changed since you looked. Reload it and try again.',
-  secret_left: "The server is removed, but its saved key couldn't be deleted.",
-  masked_value: "Type the secret again. A masked value can't be saved.",
+  not_found: NO_SUCH_SERVER,
+  name_taken: GLOBAL_MCP_STORE.nameTaken,
+  reserved_name: GLOBAL_MCP_STORE.reservedName,
+  oauth_unsupported: GLOBAL_MCP_STORE.oauthUnsupported,
+  unsafe_command: GLOBAL_MCP_STORE.unsafeCommand,
+  unsafe_env: GLOBAL_MCP_STORE.unsafeEnv,
+  unreadable: GLOBAL_MCP_STORE.unreadable,
+  changed: GLOBAL_MCP_STORE.changed,
+  secret_left: GLOBAL_MCP_STORE.secretLeft,
+  masked_value: GLOBAL_MCP_STORE.maskedValue,
 };
 
 /** A store refusal as a problem document. */
 function storeProblem(err: GlobalMcpStoreError): Problem {
   const [code, status] = PROBLEM_BY_STORE_CODE[err.code];
-  logger.info('[mcp-servers] store refused', { code: err.code, error: err.message });
+  logger.info('[mcp-servers] store refused', { code: err.code });
   return problemBody(code, { detail: DETAIL_BY_STORE_CODE[err.code], status });
 }
 
@@ -133,12 +130,6 @@ interface HeldWrite {
   reason: string;
   notes: readonly string[];
   warnings: readonly string[];
-}
-
-/** The bar for reading the lists: a person, never an agent. */
-function refuseRead(c: Context<ApiEnv>): Response | undefined {
-  if (clearsTheAgentBar(honoRequestFacts(c))) return undefined;
-  return problem(c, 'person_only', { detail: 'Only a person can see these servers, in the app.' });
 }
 
 /** The bar for changing it: the owner, at this computer. */
@@ -174,13 +165,11 @@ async function writeResult(run: () => Promise<WriteResult>): Promise<WriteResult
  * @param store - The person's global MCP servers.
  * @param agentNames - What an agent is called, for the sheet; nothing by default.
  * @param ownerExists - Whether this install has an owner yet; the owner account by default.
- * @param agents - Every registered agent with its folder, for who holds a standing yes; none by default.
  */
 export function createMcpServerRoutes(
   store: GlobalMcpStore,
   agentNames: (agentId: string) => AgentNames | undefined = () => undefined,
-  ownerExists: () => boolean = () => readOwnerAccount() !== null,
-  agents: () => readonly StandingAllowAgent[] = () => []
+  ownerExists: () => boolean = () => readOwnerAccount() !== null
 ): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
 
@@ -212,32 +201,6 @@ export function createMcpServerRoutes(
       },
     });
   };
-
-  /**
-   * Hold a POST or PUT, refusing first whatever a password could not change. A
-   * PUT's `expect` is bound too, so a resend after the server moved holds afresh.
-   */
-  const holdInput = (
-    c: Context<ApiEnv>,
-    change: Extract<ServerChange, 'add' | 'change'>,
-    input: GlobalMcpServerInput,
-    run: () => Promise<WriteResult>,
-    expect?: string
-  ): Promise<Response> =>
-    runOrHold(
-      c,
-      {
-        target: input.name,
-        input:
-          expect === undefined
-            ? boundServerInput(change, input)
-            : { ...(boundServerInput(change, input) as object), expect },
-        reason: serverReason(change, input),
-        notes: serverNotes(input, change === 'change'),
-        warnings: serverWarnings(input),
-      },
-      run
-    );
 
   /** Hold a PATCH that lets more agents run a server, as it stands right now. */
   const holdWidening = (
@@ -272,70 +235,7 @@ export function createMcpServerRoutes(
     );
   };
 
-  /** GET /api/mcp-servers — every server, secrets by name only. */
-  router.get('/', (c) => refuseRead(c) ?? c.json({ servers: store.list() }));
-
-  /** GET /api/mcp-servers/:name/allows — who may use it without asking. */
-  router.get('/:name/allows', async (c) => {
-    const refusal = refuseRead(c);
-    if (refusal) return refusal;
-    const name = c.req.param('name');
-    if (!store.has(name)) {
-      return problem(c, 'not_found', { detail: 'There is no MCP server by that name.' });
-    }
-    return c.json({ allows: await readServerStandingAllows(store, name, agents()) });
-  });
-
-  /** POST /api/mcp-servers — add a server for every agent. */
-  router.post('/', async (c) => {
-    const refusal = refuseWrite(c);
-    if (refusal) return refusal;
-    const parsed = GlobalMcpServerInputSchema.safeParse(readJsonBody(c));
-    if (!parsed.success)
-      return validationProblem(c, parsed.error, { detail: 'That server is not complete.' });
-    const input = parsed.data;
-    try {
-      store.refuseAdd(input);
-    } catch (err) {
-      return storeRefusal(c, err);
-    }
-    return holdInput(c, 'add', input, async () => {
-      const server = await store.add(input);
-      logger.info('[mcp-servers] added a server for every agent', { name: server.name });
-      return { status: 201, body: server };
-    });
-  });
-
-  /** PUT /api/mcp-servers/:name — replace a server; its secrets are typed again. */
-  router.put('/:name', async (c) => {
-    const refusal = refuseWrite(c);
-    if (refusal) return refusal;
-    const parsed = GlobalMcpServerInputSchema.safeParse(readJsonBody(c));
-    if (!parsed.success)
-      return validationProblem(c, parsed.error, { detail: 'That server is not complete.' });
-    const input = parsed.data;
-    const name = c.req.param('name');
-    let expect: string;
-    try {
-      store.refuseReplace(name, input);
-      // The server as the sheet is shown: a change made while it is up, such
-      // as keeping an agent from it, refuses the confirm rather than being undone.
-      expect = store.fingerprint(name);
-    } catch (err) {
-      return storeRefusal(c, err);
-    }
-    return holdInput(
-      c,
-      'change',
-      input,
-      async () => {
-        const server = await store.replace(name, input, { expect });
-        logger.info('[mcp-servers] replaced a server for every agent', { name: server.name });
-        return { status: 200, body: server };
-      },
-      expect
-    );
-  });
+  // The two lists are capabilities the mount serves (`global-mcp-read-capabilities.ts`).
 
   /** PATCH /api/mcp-servers/:name — `{ enabled?, excludedAgents? }`. */
   router.patch('/:name', async (c) => {

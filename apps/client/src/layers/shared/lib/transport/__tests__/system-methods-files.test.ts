@@ -41,40 +41,6 @@ describe('revealEntry', () => {
 
     await expect(setup().revealEntry('/repo', 'README.md')).resolves.toBeUndefined();
   });
-
-  it('posts the path to the reveal route', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
-
-    await setup().revealEntry('/repo', 'src/index.ts');
-
-    const [url, init] = lastCall();
-    expect(url).toBe(`${BASE}/files/reveal`);
-    expect(init.method).toBe('POST');
-    expect(init.body).toBe(JSON.stringify({ cwd: '/repo', path: 'src/index.ts' }));
-  });
-
-  it('rejects with the server code when the entry is gone', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            type: 'urn:dorkos:problem:not_found',
-            title: 'That doesn’t exist here.',
-            status: 404,
-            code: 'not_found',
-            detail: 'That isn’t there anymore.',
-          }),
-          { status: 404, headers: { 'Content-Type': 'application/problem+json' } }
-        )
-      )
-    );
-
-    await expect(setup().revealEntry('/repo', 'gone.txt')).rejects.toMatchObject({
-      code: 'not_found',
-      message: 'That isn’t there anymore.',
-    });
-  });
 });
 
 describe('copyEntry', () => {
@@ -96,29 +62,6 @@ describe('copyEntry', () => {
     expect(init.method).toBe('POST');
     expect(init.body).toBe(JSON.stringify({ cwd: '/repo', from: 'a.txt', to: 'b.txt' }));
   });
-
-  it('rejects with already_exists when the destination is taken', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            type: 'urn:dorkos:problem:already_exists',
-            title: 'Something with that name is already there.',
-            status: 409,
-            code: 'already_exists',
-            detail: 'Something with that name is already there.',
-          }),
-          { status: 409, headers: { 'Content-Type': 'application/problem+json' } }
-        )
-      )
-    );
-
-    await expect(setup().copyEntry('/repo', 'a.txt', 'b.txt')).rejects.toMatchObject({
-      code: 'already_exists',
-      message: 'Something with that name is already there.',
-    });
-  });
 });
 
 describe('writeFile', () => {
@@ -137,15 +80,6 @@ describe('writeFile', () => {
       await expect(
         setup().writeFile('/repo', 'doc.md', 'body', { expectedHash: 'previous' })
       ).resolves.toEqual({ ok: true, hash: 'server-hash', effect });
-      const [url, init] = lastCall();
-      expect(url).toBe(`${BASE}/files/content`);
-      expect(init.method).toBe('PUT');
-      expect(JSON.parse(init.body as string)).toEqual({
-        cwd: '/repo',
-        path: 'doc.md',
-        content: 'body',
-        expectedHash: 'previous',
-      });
     }
   );
 

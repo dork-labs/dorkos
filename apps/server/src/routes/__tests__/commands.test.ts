@@ -132,13 +132,13 @@ vi.mock('../../services/core/config-manager.js', () => ({
 
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withRuntimeMenus } from '../../http/__tests__/composed-listener.js';
 import { validateBoundary, BoundaryError } from '../../lib/boundary.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 
 const admission = new MainRequestAdmission();
 // Routed as the running server routes: the moved groups answer from Hono.
-const testServer = listeningServer(composedListener(admission));
+const testServer = listeningServer(composedListener(admission, withRuntimeMenus()));
 
 describe('Commands Routes', () => {
   beforeEach(() => {
@@ -173,6 +173,28 @@ describe('Commands Routes', () => {
       expect(res.body.commands).toHaveLength(1);
       expect(res.body.commands[0].fullCommand).toBe('/daily:plan');
       expect(mockGetCommands).toHaveBeenCalledWith(false, undefined, undefined);
+    });
+
+    it('pages in the registry’s own order, and refuses a cursor from another folder', async () => {
+      const entry = (name: string) => ({ fullCommand: `/${name}`, description: name });
+      mockGetCommands.mockResolvedValue({
+        commands: ['zeta', 'alpha', 'mid'].map(entry),
+        lastScanned: '2024-01-01T00:00:00.000Z',
+      });
+      const first = await request(testServer).get('/api/commands?limit=2');
+      expect(first.body.lastScanned).toBe('2024-01-01T00:00:00.000Z');
+      const next = await request(testServer)
+        .get('/api/commands')
+        .query({ limit: 2, cursor: first.body.nextCursor });
+      const names = [...first.body.commands, ...next.body.commands].map(
+        (c: { fullCommand: string }) => c.fullCommand
+      );
+      expect(names).toEqual(['/zeta', '/alpha', '/mid']);
+      expect(next.body.nextCursor).toBeNull();
+      const elsewhere = await request(testServer)
+        .get('/api/commands')
+        .query({ cwd: '/mock/home/other', cursor: first.body.nextCursor });
+      expect(elsewhere.status).toBe(400);
     });
 
     it('passes refresh=true to registry', async () => {

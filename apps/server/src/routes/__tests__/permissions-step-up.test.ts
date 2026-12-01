@@ -58,7 +58,6 @@ describe('permission raise confirmation', () => {
                 : Reflect.get(target, key),
           });
         }),
-        activity: live(() => world.activity),
         isLoginEnabled: () => true,
       }),
     },
@@ -172,7 +171,7 @@ describe('permission raise confirmation', () => {
       .send({ areas: { rooms: 'blocked' }, surface: 'settings' });
     const eventId = world.events[0]!.id;
     const held = await owner
-      .call('post', `/api/permissions/history/${eventId}/undo`, 'own-tunnel')
+      .call('post', `/api/permissions/history/${eventId}/reversal`, 'own-tunnel')
       .send({});
     expect(held.status).toBe(428);
     expect(world.events).toHaveLength(1);

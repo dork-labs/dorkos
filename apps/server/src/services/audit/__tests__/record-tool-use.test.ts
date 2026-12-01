@@ -8,7 +8,12 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { auditEvents, type Db } from '@dorkos/db';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { auditTrail, resetAuditTrail } from '../audit-trail.js';
-import { addressOf, recordRuntimeToolCall, toolTarget } from '../record-tool-use.js';
+import {
+  addressOf,
+  bindDorkosToolNames,
+  recordRuntimeToolCall,
+  toolTarget,
+} from '../record-tool-use.js';
 import { setAgentHomeRegistry } from '../../core/agent-identity/agent-home.js';
 import { runTurn, SCOUT, setUpAuditTrail, toolRows } from './tool-use-harness.js';
 
@@ -92,13 +97,15 @@ describe('recordToolUse', () => {
   });
 
   it.each([
-    ['claude-code', 'mcp__dorkos__tasks_list', 'dorkos_tasks_list'],
-    ['codex', 'mcp__dorkos__tasks_list', 'dorkos_tasks_list'],
-    ['opencode', 'dorkos_tasks_list', 'mcp__dorkos__tasks_list'],
-    ['doe', 'tasks_list', 'dorkos_tasks_list'],
+    // Spelled by prefix; Doe's by the bare name a capability lists (the registry boot binds).
+    ['claude-code', 'mcp__dorkos__session_start', 'dorkos_session_start'],
+    ['codex', 'mcp__dorkos__session_start', 'dorkos_session_start'],
+    ['opencode', 'dorkos_session_start', 'mcp__dorkos__session_start'],
+    ['doe', 'session_start', 'dorkos_session_start'],
   ])(
     "skips DorkOS's own tools as %s spells them, and only that spelling",
     async (runtime, own, other) => {
+      bindDorkosToolNames({ capabilities: [{ surfaces: { mcp: { toolName: 'session_start' } } }] });
       await runTurn(
         [
           start('a', own, '{}'),

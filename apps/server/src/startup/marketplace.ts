@@ -22,6 +22,9 @@ import { ExtensionManager } from '../services/extensions/extension-manager.js';
 import { broadcastExtensionReloaded } from '../routes/extensions.js';
 import { createAgentWorkspace } from '../services/core/agent-creator.js';
 import { gitTreeSource } from '../services/marketplace/lib/git/git-tree.js';
+import { installedPackageCommands } from '../services/marketplace/lib/installed-package-commands.js';
+import { ensureSnapshot } from '../services/extensions/pin/extension-snapshots.js';
+import { setPackageCommandSource } from '../services/runtimes/shared/package-commands/package-command-source.js';
 import { MarketplaceSourceManager } from '../services/marketplace/sources/marketplace-source-manager.js';
 import { MarketplaceCache } from '../services/marketplace/cache/marketplace-cache.js';
 import { PackageCacheRetention } from '../services/marketplace/cache/package-cache-retention.js';
@@ -66,6 +69,7 @@ import { createMeshAgentRegistry } from '../services/marketplace/flows/mesh-agen
 import { UpdateFlow } from '../services/marketplace/flows/update.js';
 import { MarketplaceInstaller } from '../services/marketplace/installer/marketplace-installer.js';
 import { runAutoProjection } from '../services/harness/auto-project.js';
+import { createComputerAsks } from '../services/core/approvals/computer-asks/index.js';
 import { globalConsentRecorder } from '../services/marketplace/consent/global-plugin-consent.js';
 import { askAboutWithheldGlobalPlugins } from '../services/marketplace/consent/ask-withheld-global-plugins.js';
 import { ensurePersonalMarketplace } from '../services/marketplace-mcp/personal-marketplace.js';
@@ -153,6 +157,19 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
   let agentPackageInstaller: StartedMarketplace['agentPackageInstaller'];
   let marketplaceMcpDeps: MarketplaceMcpDeps | undefined;
   if (extensionManager && adapterManager) {
+    // The verified package commands every runtime reads (DOR-4440): text from
+    // the snapshot store, checked against each install's digest. Unwired, a
+    // runtime offers none.
+    setPackageCommandSource({
+      commandsIn: (projectRoot) =>
+        installedPackageCommands(
+          {
+            dorkHome,
+            snapshot: (installRoot, digest) => ensureSnapshot(dorkHome, installRoot, digest),
+          },
+          projectRoot
+        ),
+    });
     const marketplaceSourceManager = new MarketplaceSourceManager(dorkHome);
     const marketplaceCache = new MarketplaceCache(dorkHome);
     // Reclaim what no cache entry is read from: trees cached before their
@@ -353,9 +370,11 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
         // assets to the project's other harnesses. Fire-and-forget; the
         // service is internally best-effort and never throws, but we still
         // catch here to honor the no-floating-promise convention.
-        runAutoProjection(ctx, { dorkHome, approvals: approvalService }).catch((err) => {
-          logger.warn('[Marketplace] Harness auto-projection failed', { err });
-        });
+        runAutoProjection(ctx, { dorkHome, asks: createComputerAsks(approvalService) }).catch(
+          (err) => {
+            logger.warn('[Marketplace] Harness auto-projection failed', { err });
+          }
+        );
       } catch (err) {
         logger.warn('[Marketplace] Post-change notification failed', { err });
       }
@@ -376,7 +395,7 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
             packageName: ids.join(', '),
             action: remaining ? 'install' : 'uninstall',
           },
-          { dorkHome, approvals: approvalService }
+          { dorkHome, asks: createComputerAsks(approvalService) }
         );
         claudeRuntime?.refreshProjectCommands(root);
       },
@@ -401,7 +420,10 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
       // project dev link's edits reach sessions through the projection alone.
       refreshPlugins: () => refreshRuntimePlugins(undefined),
       reproject: (ctx) =>
-        runAutoProjection({ ...ctx, action: 'install' }, { dorkHome, approvals: approvalService }),
+        runAutoProjection(
+          { ...ctx, action: 'install' },
+          { dorkHome, asks: createComputerAsks(approvalService) }
+        ),
       refreshProjectCommands: (projectPath) => claudeRuntime?.refreshProjectCommands(projectPath),
       // A person's surface: it names folders and build errors, so it goes
       // where `config_changed` goes and no agent reads it.
@@ -436,7 +458,7 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
 
     // Build the confirmation provider that gates marketplace mutations. There is
     // exactly one, and no way to switch it off: it records an approval the
-    // operator decides from the approval card (`POST /api/approvals/:id/grant|deny`).
+    // operator decides from the approval card (`POST /api/approvals/:id/decision`).
     // Automation answers that approval through the same routes a person uses
     // rather than skipping it (DOR-501). Shared by the MCP tools and the HTTP
     // update route, so an agent's update raises the same card on both (DOR-2306).
@@ -449,6 +471,12 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
     // The marketplace routes (`/api/marketplace`), served from the Hono `/api`
     // app with what this sets on `honoDeps`; never mounted when the marketplace
     // did not start.
+    // A held-back package's card, raised again when a person asks, and what runs after a yes:
+    // the same for the hand routes and the capability mount's review door (DOR-4978).
+    const heldBackCards = {
+      approvals: approvalService,
+      onGranted: () => claudeRuntime?.refreshActivatedPlugins(),
+    };
     deps.honoDeps.marketplace = {
       // Read lazily: the registry is composed further down this same boot, so
       // a direct reference here would capture `undefined` forever. Until it
@@ -456,7 +484,6 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
       capabilityRegistry: currentCapabilityRegistry,
       sourceManager: marketplaceSourceManager,
       cache: marketplaceCache,
-      cacheRetention: marketplaceCacheRetention,
       fetcher: marketplaceFetcher,
       installer: marketplaceInstaller,
       uninstallFlow: marketplaceUninstallFlow,
@@ -466,10 +493,7 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
       onPluginsChanged,
       confirmationProvider,
       consent: globalConsentRecorder,
-      heldBackCards: {
-        approvals: approvalService,
-        onGranted: () => claudeRuntime?.refreshActivatedPlugins(),
-      },
+      heldBackCards,
       devLinks: devLinkService,
     };
     mountedRouters.push('marketplace');
@@ -523,6 +547,8 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
       onPluginsChanged,
       listAgentScopes,
       devLinks: devLinkService,
+      cacheRetention: marketplaceCacheRetention,
+      heldBackCards,
       logger,
     };
     logger.info('[Marketplace] MCP tools wired into external /mcp server');

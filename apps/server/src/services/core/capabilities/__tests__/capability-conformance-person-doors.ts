@@ -1,0 +1,136 @@
+/**
+ * The deps of a person's doors on the capability mount (DOR-4978) for the
+ * conformance suite: each refuses or answers on its own before reaching a
+ * real store, as the suite asks of a wired capability.
+ */
+import type { CapabilityDeps } from '../capability-definition.js';
+
+/**
+ * A person's MCP servers for every agent, chat from the web switched off,
+ * agent folders where no agent lives, the owner's connection doors and the
+ * person's extension doors and lists, an empty Inbox and no push devices, the
+ * crash-report intake, the port check, closing a terminal, a project's
+ * agent-file status, an empty claim feed, the profile and read-state doors,
+ * which refuse any call with no room author before these run, and no chat
+ * that ran out of usage.
+ */
+export const conformancePersonDoorDeps: Pick<
+  CapabilityDeps,
+  | 'globalMcpPersonDeps'
+  | 'sessionRelayDeps'
+  | 'agentHomeDeps'
+  | 'connectionOwnerDeps'
+  | 'extensionPersonDeps'
+  | 'programDeps'
+  | 'notificationReadDeps'
+  | 'pushDoorDeps'
+  | 'clientErrorDeps'
+  | 'portCheckDeps'
+  | 'connectionAccessDeps'
+  | 'providerKeyDeps'
+  | 'terminalCloseDeps'
+  | 'harnessStatusDeps'
+  | 'claimFeedDeps'
+  | 'profileDoorDeps'
+  | 'readStateDoorDeps'
+  | 'continueOptionsDeps'
+> = {
+  // `/api/programs`: behind the person bar, so a call with no mount pass is refused
+  // before any of these run (DOR-5313).
+  programDeps: {
+    db: {} as NonNullable<CapabilityDeps['programDeps']>['db'],
+    savedKey: { refresh: async () => undefined, id: async () => undefined, idNow: () => undefined },
+    ownerId: () => undefined,
+    createKey: async () => ({ id: 'conformance-key', key: 'conformance-key' }),
+    removeKey: () => undefined,
+    audit: () => undefined,
+  },
+  // `/api/extensions`: the doors are behind the person bar, so a call with no mount pass is
+  // refused before any of these run; the lists read no mini apps (DOR-4978).
+  extensionPersonDeps: {
+    manager: {
+      listPublic: () => [],
+      listShadowedPublic: () => [],
+      listRecords: () => [],
+      // The rescans (DOR-4978): nothing to scan, and no folder's mini apps change.
+      requestRefresh: () => undefined,
+      updateCwd: async () => ({ added: [], removed: [] }),
+    } as unknown as NonNullable<CapabilityDeps['extensionPersonDeps']>['manager'],
+    broadcastReloaded: () => undefined,
+  },
+  // `/api/connectors`: behind the account-decision bar, so a call with no mount proof is
+  // refused before any of these run (DOR-4978).
+  connectionOwnerDeps: {} as NonNullable<CapabilityDeps['connectionOwnerDeps']>,
+  // The owner's access doors: behind the same bar, refused before any of these run.
+  connectionAccessDeps: {} as NonNullable<CapabilityDeps['connectionAccessDeps']>,
+  // `/api/connectors/providers`: nothing set up.
+  providerKeyDeps: {
+    bootstrapper: {
+      listStatuses: async () => [],
+      appConnections: async () => ({
+        ways: [],
+        newApps: { status: 'setup_needed', reason: 'nothing_set_up' },
+      }),
+    },
+  },
+  // `GET /api/notifications`: an empty Inbox (DOR-4978).
+  // Its writes refuse a caller the mount handed no answer about, before these run.
+  notificationReadDeps: {
+    service: {
+      list: () => ({ notifications: [], nextBeforeId: null, unreadCount: 0 }),
+      markRead: () => ({ ok: true, marked: 0, unreadCount: 0 }),
+      markAllRead: () => ({ ok: true, marked: 0, unreadCount: 0 }),
+    },
+  },
+  // `/api/push`: person-only reads and writes refused before the store, like the Inbox's writes.
+  pushDoorDeps: {
+    subscriptions: { upsert: () => ({}) as never, remove: () => 0, list: () => [] },
+    channel: { publicKey: () => null },
+  },
+  // `GET /api/sessions/{id}/continue-options`: person-only; no chat ran out.
+  continueOptionsDeps: { read: async () => 'no-limit' },
+  // `/api/errors` drops every report, and `/api/workbench/port-checks` finds nothing listening.
+  clientErrorDeps: { capture: async () => undefined },
+  portCheckDeps: { probe: async () => false, personalComputer: () => true },
+  // `DELETE /api/terminal/{id}`: no terminal is open, so it closes nothing.
+  terminalCloseDeps: { destroy: () => undefined },
+  // `/api/harness/status`: no project folder is there.
+  harnessStatusDeps: { read: async () => ({ ok: false, refusal: 'missing' }) },
+  // `/api/relay/unclaimed-chats`: an empty feed, and no connection here can leave a chat.
+  claimFeedDeps: {
+    store: {
+      list: () => [],
+      getById: () => undefined,
+      ignore: () => undefined,
+      block: () => undefined,
+    },
+  },
+  // `/api/profile` and `PUT /api/read-cursors`: no room author off the REST path, so each
+  // call is refused before any of these run (DOR-4978).
+  profileDoorDeps: {} as NonNullable<CapabilityDeps['profileDoorDeps']>,
+  readStateDoorDeps: {} as NonNullable<CapabilityDeps['readStateDoorDeps']>,
+  // `GET /api/agents/current` and the persona move: no agent lives in any folder.
+  agentHomeDeps: { agentAt: async () => null },
+  // `/api/mcp-servers`: person-only, so the anonymous probe is refused before any of these run.
+  globalMcpPersonDeps: {
+    store: {} as NonNullable<CapabilityDeps['globalMcpPersonDeps']>['store'],
+    ledger: {} as NonNullable<CapabilityDeps['globalMcpPersonDeps']>['ledger'],
+    agents: () => [],
+  },
+  // `/api/session-relay`: the experiment is off, so each door answers its own `/api` 404.
+  sessionRelayDeps: {
+    isHub: () => false,
+    enabled: () => false,
+    readPin: () => null,
+    updatePin: async () => null,
+    clearPin: () => undefined,
+    closeRelay: () => undefined,
+    dial: { connected: () => false, homeProblem: () => null },
+    suggestedName: () => 'conformance',
+    presence: () => ({ active: false, devices: [] }),
+    devices: () => [],
+    passkeys: { readKeys: () => null, keysUnreadable: () => false },
+    withPinLock: async (change) => change(),
+    recordAudit: () => undefined,
+  },
+};

@@ -11,8 +11,9 @@ import type {
   ResolveConnectorTurnResult,
   RevokeConnectorTurnReason,
   RuntimeToolCaller,
-} from '../../connectors/runtime-principal-port.js';
-import type { ServerPrincipalProof } from '../../connectors/principal/server-principal.js';
+  ServerPrincipalProof,
+} from '../../core/connections-lease/index.js';
+import type { RunFact } from '@dorkos/shared/turn-port';
 
 /** Dependencies for {@link AgentIdentitySnapshotPrincipalPort}. */
 export interface AgentIdentitySnapshotPrincipalPortOptions {
@@ -24,6 +25,12 @@ export interface AgentIdentitySnapshotPrincipalPortOptions {
   readonly identityWasRevoked: (agentPath: string) => Promise<boolean>;
   /** Injectable clock for expiry tests. */
   readonly now?: () => Date;
+  /**
+   * Where a `bound` fact goes when a turn opens its binding: the run record,
+   * which links the binding to the chat's one live run or to none (spec
+   * `computer-side-starts-alone` C10-2). Boot wires the turn facts sink.
+   */
+  readonly reportBound?: (fact: Extract<RunFact, { kind: 'bound' }>) => void;
 }
 
 interface SnapshotRecord {
@@ -59,9 +66,21 @@ export class AgentIdentitySnapshotPrincipalPort implements ConnectorRuntimePrinc
     ownership: ConnectorTurnOwnership
   ): Promise<OpenConnectorTurnResult> {
     this.pruneExpired();
+    // When the binding began to open: the run it links to must have started before this.
+    const openedAt = this.now().getTime();
     const identity = await this.options.snapshotIdentity(input.agentPath);
     input.signal.throwIfAborted();
     const opened = await this.options.principals.openTurn(input, ownership);
+    if (opened.agentId !== undefined) {
+      // The binding's id, never its bearer.
+      this.options.reportBound?.({
+        kind: 'bound',
+        sessionId: input.canonicalSessionId,
+        agentId: opened.agentId,
+        turnBindingId: opened.bindingId,
+        openedAt,
+      });
+    }
     if (identity && !identity.inactive && identity.agentPath === input.agentPath) {
       this.snapshots.set(opened.bindingId, {
         identity: Object.freeze({ ...identity }),

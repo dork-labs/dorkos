@@ -7,6 +7,118 @@ import sessionRuntimes from './eslint-rules/session-runtimes-boundary.js';
 import problemOnly from './eslint-rules/problem-only.js';
 import turnPort from './eslint-rules/turn-port-boundary.js';
 import computerWall from './eslint-rules/computer-wall.js';
+import ownerChecks from './eslint-rules/owner-checks.js';
+import importBoundary from './eslint-rules/import-boundary.js';
+import { routesImportBlocks } from './eslint-rules/routes-imports.js';
+
+// Services never import middleware (DOR-4922): a middleware step calls a service,
+// never the reverse. A service that needs a step's function declares the function
+// type it needs, and its composition root passes the step's function in; a pure
+// helper both need lives in `lib/`. The pattern sees the specifier, not the
+// resolved path, so it refuses a climb of two or more `../` into a folder named
+// `middleware`: from `services/<domain>/` that is the top-level `src/middleware/`.
+// It rides `@typescript-eslint/no-restricted-imports`, a rule no other block sets,
+// so the many blocks that restate `no-restricted-imports` need not carry it.
+const MIDDLEWARE_BAN = {
+  regex: '^(?:\\.\\./){2,}middleware(?:/|$)',
+  message:
+    "A service never imports middleware (DOR-4922). Declare the function type it needs and have its composition root pass the step's function in, or move a pure helper to lib/.",
+};
+
+// Only the startup step that composes the person gate may fill its slot (C6, DOR-5272;
+// Security t2d): `startup/person-gate.ts` is on Security's deep list, its call sites are
+// not, so a call site must not be able to hand in another gate. Tests may set it.
+// Rides `@typescript-eslint/no-restricted-imports` with the middleware ban, so the
+// services block below carries both.
+const PERSON_GATE_SLOT_BAN = {
+  regex: 'person-gate/person-gate(?:\\.js)?$',
+  importNames: ['setPersonGate'],
+  message:
+    'Only startup/person-gate.ts fills the person gate (C6). Call wirePersonGate(), which always builds its own gate.',
+};
+
+// Only the startup step that installs the run record may fill the room outbox lease slot
+// (DOR-5217; Security t2d): an empty slot lets every boot write every outbox row, and another
+// filler could hand in leases that answer "held" for rows this boot does not hold. Tests may
+// set it. Rides `@typescript-eslint/no-restricted-imports` with the bans above and below, so
+// every block that sets that rule carries it.
+const OUTBOX_LEASES_SLOT_BAN = {
+  regex: '(?:^|/)outbox-leases(?:\\.js)?$',
+  importNames: ['setOutboxLeases'],
+  message:
+    "Only startup/steps/core-stores.ts fills the room outbox lease slot (DOR-5217). It registers the run record's leases.",
+};
+
+// Only the startup step that composes the capability registry may bind it into the
+// tokenless `/mcp` set and the classifier's moved-tool tiers (C9b-1, DOR-5483; Security
+// t2d): any other module rebinding them could widen what answers on `/mcp` without a
+// token. Tests may bind. Rides `@typescript-eslint/no-restricted-imports` with the
+// middleware ban, so the services block below carries both.
+const REGISTRY_BIND_BANS = [
+  {
+    regex: 'external-mcp/tool-security(?:\\.js)?$',
+    importNames: ['bindReadOnlyMcpToolRegistry'],
+    message:
+      'Only startup/steps/capabilities.ts binds the tokenless /mcp set to the composed registry (C9b-1).',
+  },
+  {
+    regex: 'messaging/classifier-context(?:\\.js)?$',
+    importNames: ['bindMovedToolTiers'],
+    message:
+      "Only startup/steps/capabilities.ts binds the classifier's moved-tool tiers to the composed registry (C9b-1).",
+  },
+];
+
+// Only the startup file that makes the member directory may fill the port's slot
+// (member-checks G4, DOR-5334; Security t2d, the same ruling as the person gate's
+// slot): `startup/member-directory.ts` is on Security's list and the port's other
+// importers are not, so no call site may hand in another directory. The port's own
+// file and the member-checks barrel are both named; the barrel does not re-export
+// it. Tests may set it. Rides `@typescript-eslint/no-restricted-imports` with the
+// middleware ban, so the services block below carries both.
+const MEMBER_DIRECTORY_SLOT_BAN = {
+  regex: '(?:^|/)(?:member-directory|member-checks(?:/index)?)(?:\\.js)?$',
+  importNames: ['setMemberDirectory'],
+  message:
+    'Only startup/member-directory.ts fills the member directory (member-checks G4). Call wireMemberDirectory(), which always builds its own directory.',
+};
+
+// Only the startup step that builds the owner's account id reader may hand it to the
+// capability caller (DOR-5313; Security t2d, the same ruling as the other slot setters):
+// any other module setting it could make a person caller name another account. Tests
+// may set it. Rides `@typescript-eslint/no-restricted-imports`, so every block below
+// that sets that rule restates it.
+const CALLER_OWNER_READER_SLOT_BAN = {
+  regex: '(?:^|/)capability-caller(?:\\.js)?$',
+  importNames: ['setCallerOwnerReader'],
+  message:
+    "Only startup/steps/core-stores.ts hands the capability caller the owner's account id reader (DOR-5313).",
+};
+
+// Only the startup step that composes the computer-owner check may fill its slot (member
+// checks G10, DOR-5150; Security t2d, the same ruling as the other slot setters): any other
+// module setting it could name anybody this computer's owner. Tests may set it. Rides
+// `@typescript-eslint/no-restricted-imports`, so every block below that sets that rule
+// restates it.
+const COMPUTER_OWNER_SLOT_BAN = {
+  regex: '(?:^|/)computer-owner/computer-owner(?:\\.js)?$',
+  importNames: ['setComputerOwner'],
+  message:
+    'Only startup/steps/computer-owner.ts fills the computer-owner check (member checks G10). Call wireComputerOwner(), which always builds its own.',
+};
+
+// The room viewer makers (member checks G8a, DOR-5150; t1m Q4 condition 2, Security t2d S2):
+// a `RoomViewer` says whether its holder sees every room and operates, so only named files
+// may make one. Today none does; G8a's later steps add each caller here by name, in a block
+// that restates the other bans, and on Security's path list (`__tests__/room-viewer-makers.test.ts`
+// pins both). Tests may call them. Rides `@typescript-eslint/no-restricted-imports`, so every
+// block below that sets that rule restates it.
+const ROOM_VIEWER_MAKER_BAN = {
+  regex: '(?:^|/)member-checks(?:/index|/member-gate)?(?:\\.js)?$',
+  importNames: ['roomViewerFor', 'ownerRoomViewer', 'authorRoomViewer'],
+  message:
+    "Only the files named beside ROOM_VIEWER_MAKER_BAN make a room viewer (member checks G8a). Add the file there, and to Security's path list.",
+};
 
 // SDK confinement (Hard Rule #2): each agent SDK is importable only inside its
 // own runtime adapter directory. Flat-config rule entries REPLACE (not merge),
@@ -93,6 +205,57 @@ const GRAY_MATTER_BAN = {
     'gray-matter runs `---js` frontmatter as code. Use parseFrontmatter/stringifyFrontmatter from @dorkos/skills/frontmatter.',
 };
 
+// Services never import a route (DOR-4922): a route calls a service, never the
+// reverse. A service that needs a route's function declares the function type it
+// needs, and its composition root passes the route's function in. The pattern sees the specifier, not the resolved
+// path, so it refuses a climb of two or more `../` into a folder named `routes`:
+// from `services/<domain>/` that is the top-level `src/routes/`. The space
+// server's own `services/spaces/routes/` is reached by one `../`, and that tree
+// is not checked at all (see `SERVICES_NO_ROUTES_EXEMPT`). Middleware is not
+// covered yet. Tests are exempt: they mount routes to drive a service.
+const ROUTES_BAN = {
+  regex: '^(?:\\.\\./){2,}routes(?:/|$)',
+  message:
+    "A service never imports a route (DOR-4922). Declare the function type it needs and have its composition root pass the route's function in.",
+};
+/**
+ * Service files the routes ban does not reach.
+ *
+ * - `services/spaces/**`: frozen until the Community Space opens (AGENTS.md,
+ *   "Where the system is going", rule 4), and it imports its own `routes/`
+ *   folder, which is part of the space server.
+ * - `heartbeats/heartbeats-wiring.ts`: its one route import, a type from
+ *   `routes/heartbeats.ts`, goes with that file when the Heartbeat page moves
+ *   onto the capability mount (DOR-4978). Remove this entry then.
+ */
+const SERVICES_NO_ROUTES_EXEMPT = [
+  'src/services/spaces/**',
+  'src/services/heartbeats/heartbeats-wiring.ts',
+];
+
+// conf picks which migrations run by `projectVersion`, so it is `SERVER_VERSION` from
+// `lib/version.ts`, never a string literal (`contributing/configuration.md`, Anti-patterns). The
+// selector reaches any `projectVersion` property, not only one written inside `new Conf(...)`,
+// because the config manager builds the options in a `confOptions` object first. Tests are exempt:
+// a migration test states the version it upgrades to.
+const PROJECT_VERSION_LITERAL = {
+  selector:
+    "Property:matches([key.name='projectVersion'], [key.value='projectVersion'])[value.type=/^(Literal|TemplateLiteral)$/]",
+  message:
+    "conf's projectVersion is SERVER_VERSION from lib/version.ts, never a literal: it picks which migrations run. See contributing/configuration.md.",
+};
+// The chain parses the body before the route runs (`@dorkos/http-kit` request-body), so a route
+// reads it with `readJsonBody(c)`; `c.req.json()` finds the stream spent (`.claude/rules/api.md`).
+// Routes only: the sign-in handlers in `http/` mount ahead of the parser and read the raw body.
+const RAW_BODY_READ = {
+  selector:
+    "CallExpression[callee.property.name='json'][callee.object.type='MemberExpression'][callee.object.property.name='req']",
+  message:
+    'Read the body with readJsonBody(c) from @dorkos/http-kit: the chain has already parsed it. See .claude/rules/api.md.',
+};
+/** Server test files, which the source-only syntax bans skip. */
+const SERVER_TESTS = ['src/**/__tests__/**', 'src/**/*.{test,spec}.{ts,tsx}'];
+
 // Every dependency confined to exactly one directory. DERIVED from, rather
 // than restated alongside, both the global ban list and every per-directory
 // one below: each directory owns exactly one entry and bans the rest via
@@ -110,6 +273,15 @@ const ALL_CONFINED = [
   OTEL_BAN,
   GRAY_MATTER_BAN,
   EXPRESS_BAN,
+];
+/** The directories that own one confined dependency: see `confineDirectory` below. */
+const OWNER_DIRS = [
+  'src/services/runtimes/claude-code/**',
+  'src/services/runtimes/codex/**',
+  'src/services/runtimes/opencode/**',
+  'src/services/runtimes/doe/**',
+  'src/services/terminal/**',
+  'src/services/observability/**',
 ];
 /** What stays banned in tests: everything but Express (see `EXPRESS_BAN`). */
 const TEST_CONFINED = ALL_CONFINED.filter((ban) => ban !== EXPRESS_BAN);
@@ -168,6 +340,9 @@ const HOMEDIR_MEMBER_BAN = {
  * the SDK confinement (Hard Rule #2) holds there, without the homedir `paths`
  * they are carved out from.
  *
+ * Every confined directory is under `services/`, so the source half carries the
+ * routes ban (`ROUTES_BAN`) too; the test half does not, like every test.
+ *
  * Both test spellings, so the carve-out `.claude/rules/dork-home.md` states
  * without qualification is true in these directories too — a `*.test.ts` beside
  * its source must not mean a different rule from one under `__tests__/`.
@@ -181,7 +356,12 @@ function confineDirectory(dir, patterns) {
     {
       files: [`${dir}/**/*.ts`],
       ignores: [`${dir}/**/__tests__/**`, `${dir}/**/*.test.ts`],
-      rules: { 'no-restricted-imports': ['error', { patterns, paths: HOMEDIR_BANS }] },
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          { patterns: [...patterns, ROUTES_BAN], paths: HOMEDIR_BANS },
+        ],
+      },
     },
     {
       files: [`${dir}/**/__tests__/**/*.ts`, `${dir}/**/*.test.ts`],
@@ -268,12 +448,7 @@ export default defineConfig([
   {
     files: ['src/**/*.ts'],
     ignores: [
-      'src/services/runtimes/claude-code/**',
-      'src/services/runtimes/codex/**',
-      'src/services/runtimes/opencode/**',
-      'src/services/runtimes/doe/**',
-      'src/services/terminal/**',
-      'src/services/observability/**',
+      ...OWNER_DIRS,
       'src/lib/dork-home.ts',
       ...EXPRESS_HOSTS,
       'src/**/__tests__/**',
@@ -290,16 +465,44 @@ export default defineConfig([
     },
   },
 
+  // The same bans for services, plus the routes ban (`ROUTES_BAN`). The blocks
+  // after this one that reach a service file (the Express hosts, the
+  // agents-user-home carve-out and every `confineDirectory` source half) restate
+  // it, because rule options replace rather than merge.
+  {
+    files: ['src/services/**/*.ts'],
+    ignores: [
+      ...OWNER_DIRS,
+      ...EXPRESS_HOSTS,
+      ...SERVICES_NO_ROUTES_EXEMPT,
+      'src/**/__tests__/**',
+      'src/**/*.test.ts',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [...ALL_CONFINED, ROUTES_BAN], paths: HOMEDIR_BANS },
+      ],
+    },
+  },
+
   // The extension host's Express files: every other confinement still holds.
   {
     files: EXPRESS_HOSTS,
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: ALL_CONFINED.filter((ban) => ban !== EXPRESS_BAN), paths: HOMEDIR_BANS },
+        {
+          patterns: [...ALL_CONFINED.filter((ban) => ban !== EXPRESS_BAN), ROUTES_BAN],
+          paths: HOMEDIR_BANS,
+        },
       ],
     },
   },
+
+  // Routes never import the database, fs or a concrete runtime (DOR-4923); the two shrink-only
+  // lists and the reasons are in `eslint-rules/routes-imports.js`.
+  ...routesImportBlocks(ALL_CONFINED, HOMEDIR_BANS),
 
   // os.homedir() call ban — one block for the whole server, because unlike the
   // import bans it has no per-directory exceptions, only per-file ones. The
@@ -357,7 +560,7 @@ export default defineConfig([
   // drops only the homedir `paths`.
   {
     files: ['src/services/harness/agents-user-home.ts'],
-    rules: { 'no-restricted-imports': ['error', { patterns: ALL_CONFINED }] },
+    rules: { 'no-restricted-imports': ['error', { patterns: [...ALL_CONFINED, ROUTES_BAN] }] },
   },
 
   // Every directory that owns one dependency: everything else in
@@ -436,6 +639,165 @@ export default defineConfig([
     rules: { 'session-runtimes/no-runtimes': 'error' },
   },
 
+  // The middleware ban (`MIDDLEWARE_BAN`) for every service. Not `services/spaces/**`: it is
+  // frozen until the Community Space opens (AGENTS.md, "Where the system is going", rule 4).
+  // Tests are exempt: they mount a chain step to drive a service. The slot and bind bans ride
+  // along, since this block sets the rule.
+  {
+    files: ['src/services/**/*.{ts,tsx}'],
+    ignores: ['src/services/spaces/**', 'src/**/__tests__/**', 'src/**/*.test.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            MIDDLEWARE_BAN,
+            PERSON_GATE_SLOT_BAN,
+            OUTBOX_LEASES_SLOT_BAN,
+            ...REGISTRY_BIND_BANS,
+            MEMBER_DIRECTORY_SLOT_BAN,
+            CALLER_OWNER_READER_SLOT_BAN,
+            COMPUTER_OWNER_SLOT_BAN,
+            ROOM_VIEWER_MAKER_BAN,
+          ],
+        },
+      ],
+    },
+  },
+  // The person gate's slot ban (`PERSON_GATE_SLOT_BAN`), the outbox lease slot ban
+  // (`OUTBOX_LEASES_SLOT_BAN`), the registry bind bans (`REGISTRY_BIND_BANS`), the member
+  // directory's slot ban (`MEMBER_DIRECTORY_SLOT_BAN`), the capability caller's owner reader
+  // slot ban (`CALLER_OWNER_READER_SLOT_BAN`) and the computer-owner slot ban
+  // (`COMPUTER_OWNER_SLOT_BAN`) everywhere else in the server,
+  // `services/spaces/**` included (a lint rule over it, no change to its code). The five startup
+  // files that may import one of them get their own block below, keeping the other bans
+  // (`__tests__/member-directory-slot-lint.test.ts`, `__tests__/outbox-leases-slot.test.ts`,
+  // `__tests__/caller-owner-reader-lint.test.ts` and `__tests__/computer-owner-slot-lint.test.ts`
+  // pin the reach of theirs).
+  {
+    files: [
+      'src/*.{ts,tsx}',
+      'src/config/**/*.{ts,tsx}',
+      'src/core-extensions/**/*.{ts,tsx}',
+      'src/http/**/*.{ts,tsx}',
+      'src/lib/**/*.{ts,tsx}',
+      'src/middleware/**/*.{ts,tsx}',
+      'src/routes/**/*.{ts,tsx}',
+      'src/scripts/**/*.{ts,tsx}',
+      'src/startup/**/*.{ts,tsx}',
+      'src/services/spaces/**/*.{ts,tsx}',
+    ],
+    ignores: ['src/**/__tests__/**', 'src/**/*.test.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            PERSON_GATE_SLOT_BAN,
+            OUTBOX_LEASES_SLOT_BAN,
+            ...REGISTRY_BIND_BANS,
+            MEMBER_DIRECTORY_SLOT_BAN,
+            CALLER_OWNER_READER_SLOT_BAN,
+            COMPUTER_OWNER_SLOT_BAN,
+            ROOM_VIEWER_MAKER_BAN,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/startup/person-gate.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            OUTBOX_LEASES_SLOT_BAN,
+            ...REGISTRY_BIND_BANS,
+            MEMBER_DIRECTORY_SLOT_BAN,
+            CALLER_OWNER_READER_SLOT_BAN,
+            COMPUTER_OWNER_SLOT_BAN,
+            ROOM_VIEWER_MAKER_BAN,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/startup/steps/capabilities.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            PERSON_GATE_SLOT_BAN,
+            OUTBOX_LEASES_SLOT_BAN,
+            MEMBER_DIRECTORY_SLOT_BAN,
+            CALLER_OWNER_READER_SLOT_BAN,
+            COMPUTER_OWNER_SLOT_BAN,
+            ROOM_VIEWER_MAKER_BAN,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/startup/member-directory.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            PERSON_GATE_SLOT_BAN,
+            OUTBOX_LEASES_SLOT_BAN,
+            ...REGISTRY_BIND_BANS,
+            CALLER_OWNER_READER_SLOT_BAN,
+            COMPUTER_OWNER_SLOT_BAN,
+            ROOM_VIEWER_MAKER_BAN,
+          ],
+        },
+      ],
+    },
+  },
+  // The step that sets the capability caller's owner reader and the outbox leases keeps the
+  // other bans (Security t2d: exempt from both, it keeps the other three).
+  {
+    files: ['src/startup/steps/core-stores.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            PERSON_GATE_SLOT_BAN,
+            ...REGISTRY_BIND_BANS,
+            MEMBER_DIRECTORY_SLOT_BAN,
+            COMPUTER_OWNER_SLOT_BAN,
+            ROOM_VIEWER_MAKER_BAN,
+          ],
+        },
+      ],
+    },
+  },
+  // The step that fills the computer-owner check keeps every other ban (Security t2d).
+  {
+    files: ['src/startup/steps/computer-owner.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            PERSON_GATE_SLOT_BAN,
+            OUTBOX_LEASES_SLOT_BAN,
+            ...REGISTRY_BIND_BANS,
+            MEMBER_DIRECTORY_SLOT_BAN,
+            CALLER_OWNER_READER_SLOT_BAN,
+            ROOM_VIEWER_MAKER_BAN,
+          ],
+        },
+      ],
+    },
+  },
+
   // Every error answer is a problem document (ADR 261123-170831): no hand-built `{ error }`
   // body in the HTTP layer. Tests are not checked: they assert what old shapes looked like.
   {
@@ -464,6 +826,43 @@ export default defineConfig([
     ignores: ['src/**/__tests__/**', 'src/**/__fixtures__/**', 'src/**/*.{test,spec}.{ts,tsx}'],
     plugins: { 'computer-wall': computerWall },
     rules: { 'computer-wall/wall': 'error' },
+  },
+
+  // The owner-checks ratchet (spec `member-checks` §11, DOR-5331): no file holds more owner tests
+  // of a name than its classed entry in `owner-checks.baseline.json`. Syntax only; the checker
+  // (`pnpm check:owner-checks`) resolves bindings and holds the baseline. Tests and fixtures, and
+  // the two places exempt by name, are not checked.
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/__tests__/**', 'src/**/__fixtures__/**', 'src/**/*.{test,spec}.{ts,tsx}'],
+    plugins: { 'owner-checks': ownerChecks },
+    rules: { 'owner-checks/count': 'error' },
+  },
+
+  // The services import boundary (DOR-4924): one domain under services/ (each folder under core/ is
+  // its own) imports another only along a pair in `import-boundary.baseline.json`. Type-only
+  // imports are allowed; tests and fixtures are not checked.
+  {
+    files: ['src/services/**/*.{ts,tsx}'],
+    ignores: ['src/**/__tests__/**', 'src/**/__fixtures__/**', 'src/**/*.{test,spec}.{ts,tsx}'],
+    plugins: { 'import-boundary': importBoundary },
+    rules: { 'import-boundary/boundary': 'error' },
+  },
+
+  // Hard syntax bans (DOR-4938), on `dorkos/restricted-syntax`: the core `no-restricted-syntax`
+  // under a second name, so these fail lint while the shared `process.env` selector stays a
+  // warning (see `dorkosPlugin` in `@dorkos/eslint-config/base`). Options replace rather than
+  // merge, so the routes block restates `PROJECT_VERSION_LITERAL`. Tests get the shared test
+  // preset's selectors instead, from `testConfig` below.
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: SERVER_TESTS,
+    rules: { 'dorkos/restricted-syntax': ['error', PROJECT_VERSION_LITERAL] },
+  },
+  {
+    files: ['src/routes/**/*.{ts,tsx}'],
+    ignores: SERVER_TESTS,
+    rules: { 'dorkos/restricted-syntax': ['error', PROJECT_VERSION_LITERAL, RAW_BODY_READ] },
   },
 
   ...testConfig,

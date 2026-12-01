@@ -165,7 +165,7 @@ import {
   noteContextWarningBoundary,
 } from './agent-compaction/context-warning.js';
 import { SESSIONS } from '../../config/constants.js';
-import { isChatClientId } from './chat-messages/chat-client-id.js';
+import { isChatClientId } from '@dorkos/shared/chat-client-id';
 import { logger } from '../../lib/logger.js';
 import { carryBridgedSender } from '../core/turn-power/continuation-hold.js';
 import { turnDeps } from './message-dispatcher/turn-deps.js';
@@ -188,7 +188,11 @@ import {
   isStillProducing,
   refusesOpenTurn,
 } from './message-dispatcher/turn-probes.js';
-import { forgetLaunchMemory, launchDispatch } from './message-dispatcher/launch.js';
+import {
+  forgetLaunchMemory,
+  handBackProtected,
+  launchDispatch,
+} from './message-dispatcher/launch.js';
 import {
   carriedHoldMayJoin,
   ceilingHoldsToDefault,
@@ -223,11 +227,7 @@ export {
   withDispatchMutex,
 } from './message-dispatcher/state.js';
 export { isTurnInFlight } from './message-dispatcher/turn-probes.js';
-export {
-  adoptAcceptedPrivateMessages,
-  adoptQueuedMessages,
-  type AdoptQueuedMessagesOpts,
-} from './message-dispatcher/adopt.js';
+export { adoptQueuedMessages, type AdoptQueuedMessagesOpts } from './message-dispatcher/adopt.js';
 export {
   hasPendingAgentCompaction,
   scheduleAgentCompaction,
@@ -243,7 +243,6 @@ export {
   listQueuedMessages,
   noteSessionOrphaned,
   rearmChatQueues,
-  suspendPrivateDispatches,
   sweepOrphanedMessageQueues,
 } from './message-dispatcher/queue-upkeep.js';
 export type {
@@ -503,9 +502,11 @@ export async function dispatchMessage(opts: DispatchMessageOpts): Promise<Messag
   const heldToDefault = ceilingHoldsToDefault(opts.permissionCeiling);
   if (
     requested !== 'queue' &&
-    ((heldToDefault && !heldMessageMayJoin(runtime, sessionKey, requested)) ||
+    (opts.packageCommand !== undefined ||
+      (heldToDefault && !heldMessageMayJoin(runtime, sessionKey, requested)) ||
       (opts.carriedMarks?.outsider === true && !carriedHoldMayJoin(sessionKey, requested)))
   ) {
+    // An installed command needs its own turn and cannot join or stage as words.
     // Words held to the runtime's default never join a looser turn (DOR-3037), and words that
     // carry a Wi-Fi hold as a mark never join an unmarked one (DOR-3561).
     degradedBecause = requested === 'steer' ? 'not-steerable' : 'not-stageable';
@@ -579,13 +580,14 @@ export async function dispatchMessage(opts: DispatchMessageOpts): Promise<Messag
       clientId,
       disposition: requested,
       context: opts.context ?? null,
+      ...(opts.packageCommand ? { packageCommand: opts.packageCommand } : {}),
       ...(heldToDefault ? { heldToDefault: true } : {}),
       // What the turn carries only in memory goes on the row, so a pause or a restart keeps
       // it (DOR-4350).
       carriedLimits: queuedLimitsOf(opts),
     });
     // A run the turn port saved gets its row; any other caller's run is written now.
-    if (runId === undefined) runId = acceptRun({ sessionId, turn: opts }, row.id);
+    if (runId === undefined) runId = acceptRun({ sessionId, turn: opts }, row.id, opts.startKey);
     else if (!recordRunRow(runId, row.id)) {
       // Taken back while it was being handed over (its app stopped): no row
       // stays, and its launch finds the run gone.
@@ -594,7 +596,7 @@ export async function dispatchMessage(opts: DispatchMessageOpts): Promise<Messag
     }
     return row;
   });
-  runId ??= acceptRun({ sessionId, turn: opts }, undefined);
+  runId ??= acceptRun({ sessionId, turn: opts }, undefined, opts.startKey);
   // **The person first** (spec `spin-off-chats` §3): a message a person (or
   // anything but another chat) queues goes ahead of every row another chat
   // sent, so a busy agent answers its person before its peers. Done as a real
@@ -661,14 +663,21 @@ export async function dispatchMessage(opts: DispatchMessageOpts): Promise<Messag
   // A session with a turn open takes the message and holds it — whoever sent it.
   // Racing a second stream into one session is what left a live session showing
   // an idle composer (DOR-1088), and refusing the second window instead is what
-  // task 2.4 retires.
-  if (inFlight.has(sessionKey)) {
+  // task 2.4 retires. Turns the agent started count, even before the pump hands
+  // them the slot (DOR-2829).
+  // A protected start is never parked (T11b, §4.7): where it would wait for a busy chat, its
+  // run is handed back at once and waits `chat_busy` on the space side.
+  const parkOrHandBack = (): MessageDispatchResult => {
+    plan.answered = true;
+    if (opts.protectedTurn) handBackProtected(plan);
+    else parkDispatch(plan, unwatchedSettle(plan));
+    return waiting();
+  };
+  if (inFlight.has(sessionKey) || (runtimeTurns.get(sessionKey)?.open ?? 0) > 0) {
     // Told it was accepted, so it can no longer be quietly dropped — including
     // for the refusing caller that reaches here, which is a `'refuse-foreign'`
     // waiting out its own turn. See {@link DispatchPlan.answered}.
-    plan.answered = true;
-    parkDispatch(plan, unwatchedSettle(plan));
-    return waiting();
+    return parkOrHandBack();
   }
 
   // A report the runtime already owes is on its way, and it arrives as a segment
@@ -692,9 +701,7 @@ export async function dispatchMessage(opts: DispatchMessageOpts): Promise<Messag
     whenBusy === 'queue' &&
     (runtime.isSegmentPending?.(sessionKey) === true || hasHeldMessage(sessionKey))
   ) {
-    plan.answered = true;
-    parkDispatch(plan, unwatchedSettle(plan));
-    return waiting();
+    return parkOrHandBack();
   }
 
   let result: TriggerTurnResult;

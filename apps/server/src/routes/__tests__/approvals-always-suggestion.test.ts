@@ -17,7 +17,7 @@ import { ALWAYS_SUGGESTION_WINDOW_MS, PERMISSION_ANSWERED_EVENT } from '@dorkos/
 import { ApprovalService, hashApprovalInput } from '../../services/core/approvals/index.js';
 import { ActivityService } from '../../services/activity/activity-service.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
-import { AGENT_IDENTITY_HEADER } from '../../middleware/agent-identity.js';
+import { AGENT_IDENTITY_HEADER } from '../../lib/http/agent-identity-header.js';
 import { createAlwaysSuggestion } from '../../services/core/permissions/always-suggestion.js';
 import { createPermissionWorld } from '../../services/core/permissions/__tests__/permission-fixtures.js';
 import {
@@ -82,10 +82,8 @@ describe('the Always allow suggestion', () => {
     const id = ask({ capabilityId });
     const res =
       kind === 'deny'
-        ? await request(app).post(`/api/approvals/${id}/deny`)
-        : await request(app)
-            .post(`/api/approvals/${id}/grant`)
-            .send(kind === 'always' ? { answer: 'always' } : {});
+        ? await request(app).post(`/api/approvals/${id}/decision`).send({ answer: 'deny' })
+        : await request(app).post(`/api/approvals/${id}/decision`).send({ answer: kind });
     expect(res.status).toBe(200);
   }
 
@@ -94,7 +92,10 @@ describe('the Always allow suggestion', () => {
     await answer('once');
     const third = ask();
     expect(approvals.getPending(third)?.suggestAlways).toBeUndefined();
-    await request(app).post(`/api/approvals/${third}/grant`).expect(200);
+    await request(app)
+      .post(`/api/approvals/${third}/decision`)
+      .send({ answer: 'once' })
+      .expect(200);
 
     const fourth = ask();
 
@@ -115,7 +116,10 @@ describe('the Always allow suggestion', () => {
 
     expect(res.status).toBe(200);
     expect(approvals.getPending(fourth)?.suggestAlways).toBeUndefined();
-    await request(app).post(`/api/approvals/${fourth}/grant`).expect(200);
+    await request(app)
+      .post(`/api/approvals/${fourth}/decision`)
+      .send({ answer: 'once' })
+      .expect(200);
     expect(approvals.getPending(ask())?.suggestAlways).toBeUndefined();
     // Recorded in the permission history's category, for that agent and action.
     const events = await activity.list({ limit: 50, categories: 'permissions' });
@@ -131,7 +135,7 @@ describe('the Always allow suggestion', () => {
     for (let i = 0; i < 3; i++) await answer('once');
     const fourth = ask();
     await request(app).post(`/api/approvals/${fourth}/dismiss-suggestion`).expect(200);
-    const [dismissal] = (await listPermissionHistory(activity, { limit: 10 })).items;
+    const [dismissal] = (await listPermissionHistory(activity, { limit: 10 })).entries;
     expect(dismissal).toMatchObject({ undoable: true, undone: false });
     expect(dismissal!.summary).toMatch(/^Stopped suggesting Always allow/);
 
@@ -164,7 +168,7 @@ describe('the Always allow suggestion', () => {
     });
     expect(approvals.getPending(fourth)?.suggestAlways).toBe(true);
     const history = await listPermissionHistory(activity, { limit: 10 });
-    expect(history.items.find((i) => i.id === dismissal!.id)).toMatchObject({ undone: true });
+    expect(history.entries.find((i) => i.id === dismissal!.id)).toMatchObject({ undone: true });
     // Undoing it again finds nothing to do.
     await expect(service.undo(dismissal!.id, {}, writer)).resolves.toEqual({
       changes: [],

@@ -1,7 +1,7 @@
 /**
  * An agent's extension tools reach the extension system (DOR-2858's eval found
- * them cut off). `getExtensionTools` hands a chat only `get_extension_api` when
- * its deps carry no `extensionManager`, and the external `/mcp` server reads
+ * them cut off). Every extension tool answers that the extension system is not
+ * available when its deps carry no `extensionManager`, and both MCP servers read
  * the same deps, so a deps object built without it leaves no agent able to
  * create, test or reload an extension. Boot builds that object in `index.ts`,
  * after the extension system has started, which is what this pins.
@@ -23,5 +23,6 @@ describe('extension tools startup wiring', () => {
     expect(deps).toContain(
       '...(refs.extensionManager && { extensionManager: refs.extensionManager })'
     );
+    expect(deps).toContain('announceExtensionsReloaded: broadcastExtensionReloaded,');
   });
 });

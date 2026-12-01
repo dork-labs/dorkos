@@ -26,6 +26,7 @@ vi.mock('../../services/core/auth/index.js', async (importOriginal) => ({
   readOwnerAccount: () => ({ id: 'user_owner', name: 'Owner' }),
 }));
 
+import '../../__tests__/wire-computer-owner.js';
 import { createLocalBrowserRoutes } from '../local-browser.js';
 import type { LocalBrowserService } from '../../services/session/local-browser/service.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
@@ -134,7 +135,7 @@ const endpoints = [
   ['get', '/capabilities', undefined, 'capabilities'],
   ['get', '/state', undefined, 'state'],
   ['get', '/handoff/state', undefined, 'state'],
-  ['post', '/open', { mode: 'new-window' }, 'open'],
+  ['post', '/windows', { mode: 'new-window' }, 'open'],
   ['post', '/tabs/tab-1/select', undefined, 'selectTab'],
   ['post', '/navigate', { url: 'https://example.test/' }, 'navigate'],
   ['post', '/take-over', undefined, 'takeOver'],
@@ -142,10 +143,10 @@ const endpoints = [
   ['post', '/pause', undefined, 'pause'],
   ['post', '/resume', undefined, 'resume'],
   ['post', '/disconnect', undefined, 'disconnect'],
-  ['post', '/sign-in', { url: 'https://example.test/' }, 'signIn'],
-  ['post', '/sign-in/done', { handoffId: 'h1' }, 'finishSignIn'],
+  ['post', '/sign-in-window', { url: 'https://example.test/' }, 'signIn'],
+  ['delete', '/sign-in-window', { handoffId: 'h1' }, 'finishSignIn'],
   ['post', '/handoff/hand-back', { handoffId: 'h1' }, 'handBack'],
-  ['post', '/handoff/stop', { handoffId: 'h1' }, 'stop'],
+  ['delete', '/handoff', { handoffId: 'h1' }, 'stop'],
 ] as const;
 
 beforeEach(() => {
@@ -220,7 +221,7 @@ describe.each(endpoints)('%s %s authority', (method, path, body, effect) => {
       const response = await call;
       if (caller === 'owner') {
         // Done signing in answers at once; the card follows the save on the state stream.
-        expect(response.status).toBe(path === '/sign-in/done' ? 202 : 200);
+        expect(response.status).toBe(effect === 'finishSignIn' ? 202 : 200);
         expect(spies[effect]).toHaveBeenCalledOnce();
       } else {
         expect(response.status).toBe(403);
@@ -235,23 +236,23 @@ describe.each(endpoints)('%s %s authority', (method, path, body, effect) => {
 });
 
 describe.each([
-  ['/profiles/default/forget-sign-ins', undefined],
-  ['/profiles/11111111-1111-4111-8111-111111111111/forget-sign-ins', undefined],
-  ['/open', { mode: 'new-window' }],
-  ['/tabs/tab-1/select', undefined],
-  ['/navigate', { url: 'https://example.test/' }],
-  ['/take-over', undefined],
-  ['/history', { direction: 'forward' }],
-  ['/resume', undefined],
-  ['/disconnect', undefined],
-  ['/sign-in', { url: 'https://example.test/' }],
-  ['/sign-in/done', { handoffId: 'h1' }],
-  ['/handoff/hand-back', { handoffId: 'h1' }],
-  ['/handoff/stop', { handoffId: 'h1' }],
-] as const)('POST %s takes a person', (path, body) => {
+  ['post', '/profiles/default/forget-sign-ins', undefined],
+  ['post', '/profiles/11111111-1111-4111-8111-111111111111/forget-sign-ins', undefined],
+  ['post', '/windows', { mode: 'new-window' }],
+  ['post', '/tabs/tab-1/select', undefined],
+  ['post', '/navigate', { url: 'https://example.test/' }],
+  ['post', '/take-over', undefined],
+  ['post', '/history', { direction: 'forward' }],
+  ['post', '/resume', undefined],
+  ['post', '/disconnect', undefined],
+  ['post', '/sign-in-window', { url: 'https://example.test/' }],
+  ['delete', '/sign-in-window', { handoffId: 'h1' }],
+  ['post', '/handoff/hand-back', { handoffId: 'h1' }],
+  ['delete', '/handoff', { handoffId: 'h1' }],
+] as const)('%s %s takes a person', (method, path, body) => {
   it('refuses an approval token, even from the owner', async () => {
     const call = request(server)
-      .post('/api/local-browser' + path)
+      [method]('/api/local-browser' + path)
       .set('Host', 'localhost')
       .set('X-DorkOS-Approval', 'anything');
     if (body) call.send(body);
@@ -337,7 +338,7 @@ it.each(['forget', 'delete'] as const)(
 // (DOR-4265). An agent may never take it, for itself or for any other chat.
 it('refuses an agent that tries to take the browser for a chat', async () => {
   const response = await request(server)
-    .post('/api/local-browser/open')
+    .post('/api/local-browser/windows')
     .set('Host', 'localhost')
     .set('X-DorkOS-Agent', '')
     .send({ mode: 'new-window', sessionId: 'chat-agent-wants' });
@@ -463,10 +464,10 @@ it('keeps unsharing person-only for agent, approval-token and API-key callers', 
 });
 // DOR-4731: Done signing in quits only the sign-in window DorkOS opened. It names the
 // handoff it answers and nothing else: never a window, a process or a page.
-describe('POST /sign-in/done', () => {
+describe('DELETE /sign-in-window', () => {
   it('passes the handoff it answers, and nothing else', async () => {
     const response = await request(server)
-      .post('/api/local-browser/sign-in/done')
+      .delete('/api/local-browser/sign-in-window')
       .set('Host', 'localhost')
       .send({ handoffId: 'h1' });
     expect(response.status).toBe(202);
@@ -475,7 +476,7 @@ describe('POST /sign-in/done', () => {
 
   it('takes no handoff for a window a stopped task left open', async () => {
     const response = await request(server)
-      .post('/api/local-browser/sign-in/done')
+      .delete('/api/local-browser/sign-in-window')
       .set('Host', 'localhost')
       .send({});
     expect(response.status).toBe(202);
@@ -491,7 +492,7 @@ describe('POST /sign-in/done', () => {
     selectedControls.set(null, person);
     for (const suffix of ['?sessionId=chat-a', '']) {
       const response = await request(server)
-        .post(`/api/local-browser/sign-in/done${suffix}`)
+        .delete(`/api/local-browser/sign-in-window${suffix}`)
         .set('Host', 'localhost')
         .send({});
       expect(response.status).toBe(202);
@@ -500,7 +501,7 @@ describe('POST /sign-in/done', () => {
     expect(person.finishSignIn).toHaveBeenCalledExactlyOnceWith(undefined);
     expect(b.finishSignIn).not.toHaveBeenCalled();
     const response = await request(server)
-      .post('/api/local-browser/sign-in/done?sessionId=chat-b')
+      .delete('/api/local-browser/sign-in-window?sessionId=chat-b')
       .set('Host', 'localhost')
       .send({ handoffId: 'h1' });
     expect(response.status).toBe(202);
@@ -510,7 +511,7 @@ describe('POST /sign-in/done', () => {
 
   it('refuses an agent, even naming no handoff', async () => {
     const response = await request(server)
-      .post('/api/local-browser/sign-in/done')
+      .delete('/api/local-browser/sign-in-window')
       .set('Host', 'localhost')
       .set('X-DorkOS-Agent', '')
       .send({});
@@ -522,7 +523,7 @@ describe('POST /sign-in/done', () => {
     'refuses anything else in the body: %j',
     async (body) => {
       const response = await request(server)
-        .post('/api/local-browser/sign-in/done')
+        .delete('/api/local-browser/sign-in-window')
         .set('Host', 'localhost')
         .send(body);
       expect(response.status).toBe(400);

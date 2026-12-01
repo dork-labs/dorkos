@@ -15,6 +15,9 @@ import { pausedDuringTurnOf } from '../turn-guards/paused-turn.js';
 import { type LateRoomReply, type RoomTurnReply } from '../room-turn-port.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
 import { takeContinuation } from './reseat.js';
+import { chainOf, decideOutcome, frameDecided, outcomeKeyOf, writeOutcome } from './outcome.js';
+import type { SilenceContext } from '../notices/notice-log.js';
+import { noteHeard } from './waiting-runs.js';
 
 /**
  * Put one turn's outcome into the room: what it chose to say, or why there is
@@ -94,65 +97,32 @@ export function deliver(
     });
     return 'halted';
   }
-  if (reply.unanswered === 'busy' && self.retryWhenFree(room, entry, target)) {
-    return reply.unanswered;
-  }
+  // A busy chat is the run back in line (T10b): it waits its turn, and the room
+  // says nothing unless the wait runs out (`waiting-runs.ts`).
+  if (reply.unanswered === 'busy') return reply.unanswered;
+  // The frame speaks for its run from here: an ending heard after it (the room
+  // taking back a turn that never started) writes no second line.
+  if (target.port) noteHeard(self, target.port.runId);
   // A pause that landed mid-turn ends the turn unanswered, as a stop does. The
   // room says it was paused, once per pause, never that it broke (DOR-3178).
   const pausedMidTurn = reply.unanswered === 'failed' ? pausedDuringTurnOf(target.agentPath) : null;
-  if (pausedMidTurn) {
-    self.notices.reportSilence(room, entry, target, 'paused', target.dispatchId, pausedMidTurn);
-    self.receipts.forgetRetry(room.id, target.authorId, entry.id);
-    return 'paused';
-  }
-  if (reply.unanswered) {
-    const gaveUp =
-      reply.unanswered === 'busy' && self.receipts.isRetrying(room.id, target.authorId, entry.id);
-    const limit =
-      reply.unanswered === 'failed'
-        ? usageLimitNow(
-            self.deps.usageLimitFor,
-            self.deps.store.getRoomSession(room.id, target.authorId) ?? target.sessionId
-          )
-        : null;
-    self.notices.reportSilence(
-      room,
-      entry,
-      target,
-      reply.unanswered,
-      target.dispatchId,
-      gaveUp
-        ? { busyWith: 'gave-up' }
-        : limit
-          ? { outOfUsageUntil: limit.resetsAt }
-          : reply.failure !== undefined
-            ? { failure: reply.failure }
-            : {}
-    );
-  }
-  self.receipts.forgetRetry(room.id, target.authorId, entry.id);
-  if (reply.unanswered) return reply.unanswered;
-
-  // The turn ran and nothing refused it, so whatever was blocking this agent
-  // here is over. Recovery IS the re-arm: the next time it cannot answer, the
-  // room says so again — for every reason, because an answer landing is
-  // evidence against all of them at once.
-  //
-  // **A turn that DECLINED reaches this line too, and that is correct.** A
-  // quiet turn proves the agent is reachable, which is exactly what the busy /
-  // gone / unavailable keys damp on. It is why `agent_declined` re-arms on
-  // {@link RoomNoticeLog.answered} instead: a key this line cleared would be
-  // cleared by the very turn that set it.
-  self.notices.recovered(room.id, target.authorId);
-
-  if (self.takeSpokeViaTool(room.id, target.authorId)) {
-    // Taken as well, and discarded. Both marks live on the claim, and under
-    // park-and-resume a claim outlives its first answer (spec D1: marks are
-    // TAKEN, not read), so a reaction left standing here would count as the
-    // answer to that claim's next delivery. No test drives that second
-    // delivery today; this line is what keeps it honest when one does.
-    self.takeReactedViaTool(room.id, target.authorId);
-    if (opts.late !== undefined) {
+  const unanswered = pausedMidTurn ? 'paused' : reply.unanswered;
+  const keyed = outcomeKeyOf(self, target);
+  let answered = false;
+  if (!unanswered) {
+    // The turn ran and nothing refused it, so whatever was blocking this agent
+    // here is over. Recovery IS the re-arm: the next time it cannot answer, the
+    // room says so again — for every reason, because an answer landing is
+    // evidence against all of them at once. A turn that DECLINED reaches this
+    // line too, and that is correct: a quiet turn proves the agent is
+    // reachable, which is exactly what the busy / gone / unavailable keys damp
+    // on. It is why `agent_declined` re-arms on {@link RoomNoticeLog.answered}.
+    self.notices.recovered(room.id, target.authorId);
+    // Both marks are taken, so a claim that outlives this answer (RP8's
+    // park-and-resume) does not count them for its next delivery.
+    const spoke = self.takeSpokeViaTool(room.id, target.authorId);
+    const reacted = self.takeReactedViaTool(room.id, target.authorId);
+    if (spoke && opts.late !== undefined) {
       logger.info('[rooms] a late turn had already posted its answer', {
         roomId: room.id,
         authorId: target.authorId,
@@ -160,20 +130,35 @@ export function deliver(
         waitedMs: opts.late.waitedMs,
       });
     }
-    return 'answered';
+    // What the turn answered with is read from what it saved, by its run chain
+    // (T10b-2): the outbox reads the same after a restart. A re-run on a moved
+    // seat finishing what the old seat already posted may rightly add nothing:
+    // the answer is already in the room (re-seat).
+    const chainId = chainOf(self, target);
+    const saved =
+      chainId === undefined ? spoke || reacted : self.deps.store.turnAnswers.answered(chainId);
+    answered = saved || takeContinuation(self, room.id, target.authorId, entry.id);
   }
-  if (self.takeReactedViaTool(room.id, target.authorId)) return 'answered';
-  // A re-run on a moved seat finishing what the old seat already posted may
-  // rightly add nothing: the answer is already in the room (re-seat).
-  if (takeContinuation(self, room.id, target.authorId, entry.id)) return 'answered';
+  const limit =
+    unanswered === 'failed'
+      ? usageLimitNow(
+          self.deps.usageLimitFor,
+          self.deps.store.getRoomSession(room.id, target.authorId) ?? target.sessionId
+        )
+      : null;
+  const context: SilenceContext = pausedMidTurn
+    ? { ...keyed, ...pausedMidTurn }
+    : limit
+      ? { ...keyed, outOfUsageUntil: limit.resetsAt }
+      : reply.failure !== undefined
+        ? { ...keyed, failure: reply.failure }
+        : keyed;
+  const outcome = decideOutcome({ halted: false, answered, ...(unanswered ? { unanswered } : {}) });
   const displayName = self.deps.authors.getById(target.authorId)?.displayName ?? 'An agent';
-  self.notices.reportDeclined(
-    room,
-    entry,
-    { authorId: target.authorId, displayName },
-    target.dispatchId
-  );
-  return 'quiet';
+  const agent = outcome.line === 'declined' ? { authorId: target.authorId, displayName } : target;
+  writeOutcome(self, { room, entry, agent }, outcome, target.dispatchId, context);
+  if (unanswered) return unanswered;
+  return answered ? 'answered' : 'quiet';
 }
 
 /**
@@ -239,7 +224,9 @@ export function deliverLate(
         opts.entry,
         opts.target,
         'failed',
-        opts.target.dispatchId
+        opts.target.dispatchId,
+        // Under the chain's key: the turn may still end and its outbox reach the same line.
+        outcomeKeyOf(self, opts.target)
       );
     })
     .finally(() => {
@@ -247,6 +234,8 @@ export function deliverLate(
       // here: this claim has been held across the whole late wait, so a halt
       // and a fresh message have had minutes rather than milliseconds to hand
       // the key to somebody else.
+      frameDecided(self, opts.target);
+      if (opts.target.port) self.frames.delete(opts.target.port.runId);
       self.releaseOwnClaim(key, opts.target.dispatchId, outcome);
       // The last delivery this turn had, so the halt mark ends here.
       self.forgetHalt(opts.target.dispatchId);

@@ -72,10 +72,10 @@ describe('startHeartbeats', () => {
   it('arms nothing with heartbeats off, follows the switch on, and clears everything off again', async () => {
     const observe = vi.fn(() => () => undefined);
     const handle = startHeartbeats({
-      routes: {},
       origins: {},
       db: createTestDb(),
       meshCore: () => undefined,
+      turnPort: () => undefined,
       rooms: { postFromTool: vi.fn() } as never,
       roomAuthors: { resolveAgent: vi.fn() } as never,
       notifyDm: undefined,
@@ -111,10 +111,10 @@ describe('startHeartbeats', () => {
     role.value = 'agent-computer';
     config.enabled = true;
     const handle = startHeartbeats({
-      routes: {},
       origins: {},
       db: createTestDb(),
       meshCore: () => undefined,
+      turnPort: () => undefined,
       rooms: { postFromTool: vi.fn() } as never,
       roomAuthors: { resolveAgent: vi.fn() } as never,
       notifyDm: undefined,
@@ -129,10 +129,10 @@ describe('startHeartbeats', () => {
 
   it("treats a turn started by another message in a beat chat as that message's, not the beat's", () => {
     startHeartbeats({
-      routes: {},
       origins: {},
       db: createTestDb(),
       meshCore: () => undefined,
+      turnPort: () => undefined,
       rooms: { postFromTool: vi.fn() } as never,
       roomAuthors: { resolveAgent: vi.fn() } as never,
       notifyDm: undefined,
@@ -154,7 +154,6 @@ describe('startHeartbeats', () => {
     config.enabled = true;
     const manifest = { id: 'agent-juno', name: 'juno', runtime: 'claude-code' };
     const handle = startHeartbeats({
-      routes: {},
       origins: {},
       db: createTestDb(),
       meshCore: () =>
@@ -164,6 +163,7 @@ describe('startHeartbeats', () => {
           getProjectPath: () => '/agents/juno',
           getByPath: () => manifest,
         }) as never,
+      turnPort: () => undefined,
       rooms: { postFromTool: vi.fn() } as never,
       roomAuthors: { resolveAgent: vi.fn() } as never,
       notifyDm: undefined,

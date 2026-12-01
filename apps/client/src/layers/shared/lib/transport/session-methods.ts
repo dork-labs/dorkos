@@ -4,7 +4,7 @@
  * @module shared/lib/transport/session-methods
  */
 import type { ChatActivityResponse } from '@dorkos/shared/chat-messages';
-import type { HistoryReadQuery } from '@dorkos/shared/schemas';
+import type { HistoryReadQuery, SessionAnswerRequest } from '@dorkos/shared/schemas';
 import type {
   Session,
   SessionListResponse,
@@ -27,7 +27,7 @@ import type {
   DevtoolsIngest,
   RecentSessionsResponse,
   SessionDailyCountsResponse,
-  MessageDisposition,
+  BrowserMessageOptions,
   QueueMoveTarget,
   QueuedMessage,
   InterruptReceipt,
@@ -41,10 +41,10 @@ import {
   SessionQueueResponseSchema,
 } from '@dorkos/shared/schemas';
 import type { PendingInteractionsResponse } from '@dorkos/shared/interaction-events';
-import type { ClientContext } from '@dorkos/shared/additional-context';
 import type { RuntimeCommandIntentId } from '@dorkos/shared/command-intents';
 import { COMMAND_INTENT_REQUEST_TIMEOUT_MS } from '@dorkos/shared/command-intents';
-import { fetchJSON, fetchNoContent, buildQueryString } from './http-client';
+import { fetchJSON, buildQueryString } from './http-client';
+import { createTransportApiClient } from './api-client';
 import {
   parsePendingInteractionsResponse,
   parseRecentSessionsResponse,
@@ -102,80 +102,92 @@ export function createSessionMethods(
   etagCache: Map<string, string>,
   messageCache: Map<string, HistoryRead>
 ) {
+  const api = createTransportApiClient(baseUrl);
+  // A stop answers fast or not at all: the person presses it again.
+  const stopping = createTransportApiClient(baseUrl, 5_000);
+  // Every answer to a prompt, by kind, through one door: it waits on a person.
+  const answers = createTransportApiClient(baseUrl, INTERACTION_TIMEOUT_MS);
+  const answer = <T>(sessionId: string, body: SessionAnswerRequest): Promise<T> =>
+    answers.call('sessions.createAnswers', { path: { sessionId }, body }) as Promise<T>;
   return {
     ...createSessionLocationMethods(baseUrl),
     // ── Session CRUD ────────────────────────────────────────────────────────
 
-    listSessions(cwd?: string): Promise<SessionListResponse> {
-      const qs = buildQueryString({ cwd });
-      // Aggregated-list envelope (ADR-0310): { sessions, warnings? }.
-      return fetchJSON<SessionListResponse>(baseUrl, `/sessions${qs}`);
+    async listSessions(cwd?: string): Promise<SessionListResponse> {
+      // The first page, 200 chats, latest activity first: what the rail always showed.
+      return (await api.call('sessions.list', {
+        query: { cwd, limit: 200 },
+      })) as SessionListResponse;
     },
 
     async listRecentSessions(
       limit?: number,
       touchedSince?: string
     ): Promise<RecentSessionsResponse> {
-      const qs = buildQueryString({ limit, touchedSince });
-      const data = await fetchJSON<unknown>(baseUrl, `/sessions/recent${qs}`);
-      return parseRecentSessionsResponse(data);
+      return parseRecentSessionsResponse(
+        await api.call('sessions.listRecent', { query: { limit, touchedSince } })
+      );
     },
 
     async getSessionDailyCounts(days?: number): Promise<SessionDailyCountsResponse> {
-      const qs = buildQueryString({ days });
-      const data = await fetchJSON<unknown>(baseUrl, `/sessions/daily-counts${qs}`);
-      return SessionDailyCountsResponseSchema.parse(data);
+      return SessionDailyCountsResponseSchema.parse(
+        // A capability on the mount (DOR-4978): the query arrives as text.
+        await api.call('sessions.list_daily_counts', {
+          query: days === undefined ? {} : { days: String(days) },
+        })
+      );
     },
 
-    getSession(id: string, cwd?: string): Promise<Session> {
-      const qs = buildQueryString({ cwd });
-      return fetchJSON<Session>(baseUrl, `/sessions/${id}${qs}`);
+    async getSession(id: string, cwd?: string): Promise<Session> {
+      return (await api.call('sessions.get', {
+        path: { sessionId: id },
+        query: { cwd },
+      })) as Session;
     },
 
-    getChatActivity(sessionId: string): Promise<ChatActivityResponse> {
-      return fetchJSON<ChatActivityResponse>(baseUrl, `/sessions/${sessionId}/chat-messages`);
+    async getChatActivity(sessionId: string): Promise<ChatActivityResponse> {
+      return (await api.call('sessions.getChatMessages', {
+        path: { sessionId },
+      })) as ChatActivityResponse;
     },
 
-    markSessionOpened(sessionId: string): Promise<void> {
+    async markSessionOpened(sessionId: string): Promise<void> {
       // The client id is what tells the server a window of the app is asking
       // rather than a script (spec `your-activity-first` D4).
-      return fetchNoContent(baseUrl, `/sessions/${sessionId}/opened`, {
-        method: 'POST',
+      await api.call('sessions.createOpened', {
+        path: { sessionId },
         headers: { 'X-Client-Id': getClientId() },
       });
     },
 
     async getSessionRuntimeType(sessionId: string): Promise<string> {
-      const res = await fetchJSON<{ runtime: string }>(
-        baseUrl,
-        `/sessions/${sessionId}/runtime-type`
-      );
+      const res = (await api.call('sessions.get_runtime_type', {
+        path: { sessionId },
+      })) as { runtime: string };
       return res.runtime;
     },
 
     async getStoredSessionSettings(sessionId: string): Promise<SessionSettings | null> {
       // No `?cwd=`: the row is keyed by session id alone, and a session that
       // has not started has no directory the server could place it in anyway.
-      const res = await fetchJSON<StoredSessionSettingsResponse>(
-        baseUrl,
-        `/sessions/${sessionId}/settings`
-      );
+      const res = (await api.call('sessions.get_settings', {
+        path: { sessionId },
+      })) as StoredSessionSettingsResponse;
       return res.settings;
     },
 
-    updateSession(
+    async updateSession(
       id: string,
       opts: UpdateSessionRequest,
       cwd?: string
     ): Promise<SessionUpdateResponse> {
-      const qs = buildQueryString({ cwd });
       // A `202` is a success here, not a failure: the setting is saved and the
-      // body says which reply it starts on (DOR-1435). `fetchJSON` throws on
-      // `!res.ok`, so both 200 and 202 land in the same place.
-      return fetchJSON<SessionUpdateResponse>(baseUrl, `/sessions/${id}${qs}`, {
-        method: 'PATCH',
-        body: JSON.stringify(opts),
-      });
+      // body says which reply it starts on (DOR-1435). Both are 2xx answers.
+      return (await api.call('sessions.update', {
+        path: { sessionId: id },
+        query: { cwd },
+        body: opts,
+      })) as SessionUpdateResponse;
     },
 
     forkSession(
@@ -259,22 +271,14 @@ export function createSessionMethods(
       sessionId: string,
       content: string,
       cwd?: string,
-      options?: {
-        create?: boolean;
-        clientMessageId?: string;
-        context?: ClientContext;
-        runtime?: string;
-        agentPath?: string;
-        account?: string;
-        seedContext?: string;
-        disposition?: MessageDisposition;
-      }
+      options?: BrowserMessageOptions
     ): Promise<{ sessionId: string }> {
       const body: Record<string, unknown> = { content };
       if (cwd) body.cwd = cwd;
       if (options?.create) body.create = true;
       if (options?.clientMessageId) body.clientMessageId = options.clientMessageId;
       if (options?.context) body.context = options.context;
+      if (options?.packageCommand) body.packageCommand = options.packageCommand;
       if (options?.runtime) body.runtime = options.runtime;
       if (options?.agentPath) body.agentPath = options.agentPath;
       if (options?.account) body.account = options.account;
@@ -330,15 +334,11 @@ export function createSessionMethods(
       messageId: string,
       edit: { content?: string; move?: QueueMoveTarget }
     ): Promise<UpdateQueuedMessageResponse> {
-      const data = await fetchJSON<unknown>(
-        baseUrl,
-        `/sessions/${sessionId}/queue/${encodeURIComponent(messageId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json', 'X-Client-Id': getClientId() },
-          body: JSON.stringify(edit),
-        }
-      );
+      const data = await api.call('sessions.updateQueue', {
+        path: { sessionId, messageId },
+        body: edit,
+        headers: { 'X-Client-Id': getClientId() },
+      });
       return UpdateQueuedMessageResponseSchema.parse(data);
     },
 
@@ -346,11 +346,10 @@ export function createSessionMethods(
       sessionId: string,
       messageId: string
     ): Promise<{ queue: QueuedMessage[] }> {
-      const data = await fetchJSON<unknown>(
-        baseUrl,
-        `/sessions/${sessionId}/queue/${encodeURIComponent(messageId)}`,
-        { method: 'DELETE', headers: { 'X-Client-Id': getClientId() } }
-      );
+      const data = await api.call('sessions.deleteQueue', {
+        path: { sessionId, messageId },
+        headers: { 'X-Client-Id': getClientId() },
+      });
       return SessionQueueResponseSchema.parse(data) satisfies SessionQueueResponse;
     },
 
@@ -428,7 +427,8 @@ export function createSessionMethods(
           'X-Client-Id': getClientId(),
         },
         credentials: 'include',
-        body: JSON.stringify(action),
+        // One id per click (each click sends once), so the server starts one turn for it.
+        body: JSON.stringify({ ...action, eventId: action.eventId ?? crypto.randomUUID() }),
       });
 
       if (!response.ok) {
@@ -548,14 +548,14 @@ export function createSessionMethods(
      * its own short-lived MCP client (config never leaves the server) and
      * returns the HTML plus sandbox metadata. See spec `mcp-apps-host` §2.1.
      */
-    fetchMcpAppResource(
+    async fetchMcpAppResource(
       sessionId: string,
       request: McpAppResourceRequest
     ): Promise<McpAppResourceResponse> {
-      return fetchJSON<McpAppResourceResponse>(baseUrl, `/sessions/${sessionId}/mcp-app/resource`, {
-        method: 'POST',
-        body: JSON.stringify(request),
-      });
+      return (await api.call('sessions.createMcpAppResource', {
+        path: { sessionId },
+        body: request,
+      })) as McpAppResourceResponse;
     },
 
     // ── Tool Approval ──────────────────────────────────────────────────────
@@ -571,7 +571,7 @@ export function createSessionMethods(
       // prompt reached the header pill, home and the sidebar as whatever shape
       // it had; now it is dropped with a warning and every other one still shows.
       return parsePendingInteractionsResponse(
-        await fetchJSON<unknown>(baseUrl, '/sessions/pending-interactions')
+        await api.call('sessions.list_pending_interactions', {})
       );
     },
 
@@ -580,48 +580,32 @@ export function createSessionMethods(
       toolCallId: string,
       alwaysAllow?: boolean | AlwaysAllowBreadth
     ): Promise<{ ok: boolean }> {
-      return fetchJSON<{ ok: boolean }>(baseUrl, `/sessions/${sessionId}/approve`, {
-        method: 'POST',
-        body: JSON.stringify({
-          toolCallId,
-          alwaysAllow: alwaysAllow ? true : undefined,
-          // A pick from a card that offered a whole MCP server (DOR-4101).
-          ...(typeof alwaysAllow === 'string' ? { alwaysAllowBreadth: alwaysAllow } : {}),
-        }),
-        timeout: INTERACTION_TIMEOUT_MS,
+      return answer(sessionId, {
+        kind: 'approve',
+        toolCallId,
+        alwaysAllow: alwaysAllow ? true : undefined,
+        // A pick from a card that offered a whole MCP server (DOR-4101).
+        ...(typeof alwaysAllow === 'string' ? { alwaysAllowBreadth: alwaysAllow } : {}),
       });
     },
 
     denyTool(sessionId: string, toolCallId: string, reason?: string): Promise<{ ok: boolean }> {
-      return fetchJSON<{ ok: boolean }>(baseUrl, `/sessions/${sessionId}/deny`, {
-        method: 'POST',
-        // A blank field is not a reason, so it is left off the wire entirely
-        // rather than sent as an empty string the server has to interpret.
-        body: JSON.stringify({ toolCallId, reason: reason?.trim() || undefined }),
-        timeout: INTERACTION_TIMEOUT_MS,
-      });
+      // A blank field is not a reason: left off the wire, never sent empty.
+      return answer(sessionId, { kind: 'deny', toolCallId, reason: reason?.trim() || undefined });
     },
 
     batchApprove(
       sessionId: string,
       toolCallIds: string[]
     ): Promise<{ results: { toolCallId: string; ok: boolean }[] }> {
-      return fetchJSON(baseUrl, `/sessions/${sessionId}/batch-approve`, {
-        method: 'POST',
-        body: JSON.stringify({ toolCallIds }),
-        timeout: INTERACTION_TIMEOUT_MS,
-      });
+      return answer(sessionId, { kind: 'approve-batch', toolCallIds });
     },
 
     batchDeny(
       sessionId: string,
       toolCallIds: string[]
     ): Promise<{ results: { toolCallId: string; ok: boolean }[] }> {
-      return fetchJSON(baseUrl, `/sessions/${sessionId}/batch-deny`, {
-        method: 'POST',
-        body: JSON.stringify({ toolCallIds }),
-        timeout: INTERACTION_TIMEOUT_MS,
-      });
+      return answer(sessionId, { kind: 'deny-batch', toolCallIds });
     },
 
     submitAnswers(
@@ -629,11 +613,7 @@ export function createSessionMethods(
       toolCallId: string,
       answers: Record<string, string>
     ): Promise<{ ok: boolean }> {
-      return fetchJSON<{ ok: boolean }>(baseUrl, `/sessions/${sessionId}/submit-answers`, {
-        method: 'POST',
-        body: JSON.stringify({ toolCallId, answers }),
-        timeout: INTERACTION_TIMEOUT_MS,
-      });
+      return answer(sessionId, { kind: 'answer', toolCallId, answers });
     },
 
     submitElicitation(
@@ -642,23 +622,15 @@ export function createSessionMethods(
       action: 'accept' | 'decline' | 'cancel',
       content?: Record<string, unknown>
     ): Promise<{ ok: boolean }> {
-      return fetchJSON<{ ok: boolean }>(baseUrl, `/sessions/${sessionId}/submit-elicitation`, {
-        method: 'POST',
-        body: JSON.stringify({ interactionId, action, content }),
-        timeout: INTERACTION_TIMEOUT_MS,
-      });
+      return answer(sessionId, { kind: 'elicitation', interactionId, action, content });
     },
 
     /** Stop a running background task. */
-    stopTask(
-      sessionId: string,
-      taskId: string
-    ): Promise<{ receipt: InterruptReceipt; taskId: string }> {
-      return fetchJSON<{ receipt: InterruptReceipt; taskId: string }>(
-        baseUrl,
-        `/sessions/${sessionId}/tasks/${taskId}/stop`,
-        { method: 'POST' }
-      );
+    stopTask(sessionId: string, taskId: string) {
+      return api.call('sessions.stop_task', { path: { sessionId, taskId } }) as Promise<{
+        receipt: InterruptReceipt;
+        taskId: string;
+      }>;
     },
 
     /**
@@ -667,25 +639,21 @@ export function createSessionMethods(
      * composer can return the words to the person, and `receipt` names which of
      * the five endings the stop reached.
      */
-    interruptSession(
-      sessionId: string
-    ): Promise<{ receipt: InterruptReceipt; cancelledQueued: QueuedMessage[] }> {
-      return fetchJSON<{ receipt: InterruptReceipt; cancelledQueued: QueuedMessage[] }>(
-        baseUrl,
-        `/sessions/${sessionId}/interrupt`,
-        {
-          method: 'POST',
-          timeout: 5_000,
-        }
-      );
+    interruptSession(sessionId: string) {
+      return stopping.call('sessions.interrupt', { path: { sessionId } }) as Promise<{
+        receipt: InterruptReceipt;
+        cancelledQueued: QueuedMessage[];
+      }>;
     },
 
     // No catch: an empty list here reads as "this session has no tasks" and
     // wipes the one on screen. A failed read throws, so the query keeps the
     // last good list (DOR-3154).
     async getTasks(sessionId: string, cwd?: string): Promise<{ tasks: TaskItem[] }> {
-      const qs = buildQueryString({ cwd });
-      return fetchJSON<{ tasks: TaskItem[] }>(baseUrl, `/sessions/${sessionId}/tasks${qs}`);
+      return (await api.call('sessions.getTasks', {
+        path: { sessionId },
+        query: { cwd },
+      })) as { tasks: TaskItem[] };
     },
   };
 }

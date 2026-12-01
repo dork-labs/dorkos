@@ -1,23 +1,30 @@
 /**
- * The folder picker's reads as capabilities (ADR 261123-170830): browse the
- * folders inside the boundary (`GET /api/directory`) and the default working
- * directory (`GET /api/directory/default`), served by the capability mount and
- * reachable by agents through `dorkos call`.
+ * The folder picker as capabilities (ADR 261123-170830): browse the folders
+ * inside the boundary (`GET /api/directory`), the default working directory
+ * (`GET /api/directory/default`) and making a folder (`POST /api/directory`),
+ * served by the capability mount.
  *
- * Both are reads of what the boundary already lets every caller reach, so they
- * sit on the `observe` tier with no permission area. Making a folder
- * (`POST /api/directory`) is still a hand route in `routes/directory.ts`.
+ * The two reads are of what the boundary already lets every caller reach, so
+ * they sit on the `observe` tier with no permission area, and agents reach them
+ * through `dorkos call`. Making a folder changes this computer, so it is a
+ * person's only (DOR-4978): behind the person bar on every door, with no MCP
+ * surface. A Wi-Fi sign-in is refused it before the mount, by the Wi-Fi level's
+ * refused-route list, as on the hand route.
  *
  * @module services/core/directory/directory-capabilities
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
+import type { PersonBarCopy } from '@dorkos/shared/capabilities';
 import { BrowseDirectoryQuerySchema, BrowseDirectoryResponseSchema } from '@dorkos/shared/schemas';
+import { PageQuerySchema, nextCursorOutput } from '@dorkos/shared/paging';
+import { AGENT_NAME_REGEX } from '@dorkos/shared/validation';
 
 import {
   getBoundary,
   resolveAgentsRoot,
+  validateBoundary,
   validateBoundaryOrDorkHome,
 } from '../../../lib/boundary.js';
 import { logger } from '../../../lib/logger.js';
@@ -25,9 +32,15 @@ import { DEFAULT_CWD } from '../../../lib/resolve-root.js';
 import {
   CapabilityToolError,
   defineCapability,
+  invalidCursor,
   type CapabilityDomain,
-} from '../capabilities/index.js';
+} from '../capabilities/capability-definition.js';
+import { pageInOwnOrder } from '../../../lib/paging/keyset-page.js';
 import { boundaryToolError } from './path-refusal.js';
+import { DIRECTORY_SENTENCES } from './file-refusals.js';
+
+/** The folder, `showHidden`, and the page's `cursor` and `limit`. */
+const BrowseDirectoryPageQuerySchema = BrowseDirectoryQuerySchema.extend(PageQuerySchema.shape);
 
 /** A refusal for a folder the system answered with an errno, or `null` for another failure. */
 function folderToolError(err: unknown): CapabilityToolError | null {
@@ -58,7 +71,7 @@ function unreadable(): CapabilityToolError {
  *
  * @param input - The folder (the boundary's root when absent) and `showHidden`.
  */
-async function browseDirectory(input: z.infer<typeof BrowseDirectoryQuerySchema>) {
+async function browseDirectory(input: z.infer<typeof BrowseDirectoryPageQuerySchema>) {
   const boundary = getBoundary();
   const targetPath = input.path || boundary;
 
@@ -109,7 +122,22 @@ async function browseDirectory(input: z.infer<typeof BrowseDirectoryQuerySchema>
       parent === agentsRoot ||
       parent.startsWith(agentsRoot + path.sep));
 
-  return { path: resolved, entries, parent: hasParent ? parent : null };
+  // A page at a time, A to Z as the folder always came (DOR-4982). The list is
+  // bound to the folder and `showHidden`, so a cursor from another folder is
+  // refused; every reader sees the same folders, so it is plain.
+  const page = pageInOwnOrder(
+    `directory:${input.showHidden}:${resolved}`,
+    entries,
+    (entry) => entry.name,
+    input,
+    invalidCursor
+  );
+  return {
+    path: resolved,
+    entries: page.items,
+    parent: hasParent ? parent : null,
+    nextCursor: page.nextCursor,
+  };
 }
 
 /** `directory.browse`: the folders in one folder inside the boundary. */
@@ -119,12 +147,14 @@ export const directoryBrowseCapability = defineCapability({
   description:
     'List the folders inside one folder DorkOS may use, sorted by name, with the folder above ' +
     'when it is still inside. Pass `path` (an absolute folder; the boundary root when left ' +
-    'out) and `showHidden` to include folders whose name starts with a dot. Files are not listed.',
+    'out) and `showHidden` to include folders whose name starts with a dot. Files are not ' +
+    'listed. A page at a time: pass `nextCursor` back as `cursor`, with the same `path` and ' +
+    '`showHidden`, for the next page; a folder made or removed while paging can repeat or be missed.',
   tier: 'observe',
   area: null,
   areaNote: 'reading folder names inside the boundary',
-  input: BrowseDirectoryQuerySchema,
-  output: BrowseDirectoryResponseSchema,
+  input: BrowseDirectoryPageQuerySchema,
+  output: BrowseDirectoryResponseSchema.extend({ nextCursor: nextCursorOutput }),
   surfaces: { http: { method: 'get', path: '/api/directory' } },
   invoke: async (_deps, input) => browseDirectory(input),
 });
@@ -148,8 +178,99 @@ export const directoryDefaultCapability = defineCapability({
   invoke: async () => ({ path: DEFAULT_CWD }),
 });
 
-/** The folder picker's reads; on every server, since every server has a boundary. */
+/** What the person bar says when it refuses to make a folder. */
+const CREATE_BAR = {
+  code: 'person_only',
+  subject: 'folders',
+  agent: 'Nothing was made. Only a person makes a folder here, in DorkOS.',
+} as const satisfies PersonBarCopy;
+
+/** A folder-making refusal, from the fixed table (`FILE_TOOL_REFUSALS`). */
+function createRefusal(code: string, error: string): CapabilityToolError {
+  return new CapabilityToolError({ code, error });
+}
+
+/** The folder to make a new one in, and the new folder's name. */
+const CreateDirectoryInputSchema = z.object({
+  parentPath: z.string().min(1).describe('The folder to make it in, inside the boundary.'),
+  folderName: z
+    .string()
+    .min(1)
+    .describe('The new folder’s name: lowercase letters, numbers and hyphens.'),
+});
+
+/** Make one folder inside the boundary, as the hand route did: never over an existing one. */
+async function createDirectory({
+  parentPath,
+  folderName,
+}: z.infer<typeof CreateDirectoryInputSchema>) {
+  if (!AGENT_NAME_REGEX.test(folderName)) {
+    throw createRefusal('DIRECTORY_NAME_INVALID', DIRECTORY_SENTENCES.nameInvalid);
+  }
+
+  let resolvedParent: string;
+  try {
+    resolvedParent = await validateBoundary(parentPath);
+  } catch (err: unknown) {
+    const boundary = boundaryToolError(err);
+    if (boundary) throw boundary;
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT') {
+      throw createRefusal('DIRECTORY_PARENT_MISSING', DIRECTORY_SENTENCES.parentMissing);
+    }
+    if (code === 'EACCES') {
+      throw createRefusal('FOLDER_NOT_READABLE', 'DorkOS isn’t allowed to read that folder.');
+    }
+    logger.error('[directory] create validateBoundary failed', { err, parentPath });
+    throw createRefusal('DIRECTORY_NOT_MADE', DIRECTORY_SENTENCES.notMade);
+  }
+
+  const newDirPath = path.join(resolvedParent, folderName);
+  let exists = true;
+  try {
+    await fs.access(newDirPath);
+  } catch {
+    // Expected: the folder is not there yet.
+    exists = false;
+  }
+  if (exists) throw createRefusal('DIRECTORY_EXISTS', DIRECTORY_SENTENCES.exists);
+
+  try {
+    await fs.mkdir(newDirPath, { recursive: true });
+  } catch (err) {
+    logger.error('[directory] create mkdir failed', { err, newDirPath });
+    throw createRefusal('DIRECTORY_NOT_MADE', DIRECTORY_SENTENCES.notMade);
+  }
+  return { path: newDirPath };
+}
+
+/** `directory.create`: make a folder inside the boundary. A person's only. */
+export const directoryCreateCapability = defineCapability({
+  id: 'directory.create',
+  title: 'Make a folder',
+  description:
+    'Make one folder, named in lowercase letters, numbers and hyphens, inside a folder DorkOS ' +
+    'may use. Refused when something with that name is already there. Only a person.',
+  tier: 'act',
+  area: null,
+  areaNote: 'a person’s own folders on this computer; agents are refused',
+  input: CreateDirectoryInputSchema,
+  output: z.object({ path: z.string().describe('The folder made.') }),
+  surfaces: {
+    http: {
+      method: 'post',
+      path: '/api/directory',
+      success: 201,
+      audience: 'person',
+      callerBar: 'person',
+      personCopy: CREATE_BAR,
+    },
+  },
+  invoke: async (_deps, input) => createDirectory(input),
+});
+
+/** The folder picker; on every server, since every server has a boundary. */
 export const directoryDomain: CapabilityDomain = {
   name: 'directory',
-  capabilities: [directoryBrowseCapability, directoryDefaultCapability],
+  capabilities: [directoryBrowseCapability, directoryDefaultCapability, directoryCreateCapability],
 };

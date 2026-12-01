@@ -1,7 +1,7 @@
 import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
 /**
- * The four out-of-usage routes, and the limit history beside them (spec
- * `claude-account-ui` §7.1), through the REAL app mount (spec
+ * The four out-of-usage routes (reading the options is the mount's), and the
+ * limit history beside them (spec `claude-account-ui` §7.1), through the REAL app mount (spec
  * `claude-account-fleet` D9 "Endpoints"): they are mounted at all, a person is
  * the gate, a refusal keeps its status and code, and each body has the shape
  * the UI reads. The decisions behind them are the continue service's, tested
@@ -54,6 +54,11 @@ vi.mock('../../services/session/fleet/continue-service.js', async (importOrigina
 }));
 
 import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { serveProgramKeys } from '../../http/__tests__/program-keys.js';
+import { noopLogger } from '@dorkos/shared/logger';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { continueOptionsDomain } from '../../services/core/runtime-doors/continue-options-capability.js';
+import { continueOptionsDeps } from '../../startup/steps/capability-wiring/route-door-deps.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { createRoomSubsystem, setRoomService } from '../../services/rooms/index.js';
 import {
@@ -80,7 +85,15 @@ import {
 } from '../../services/audit/session-visibility.js';
 
 const admission = new MainRequestAdmission();
-const testServer = listeningServer(composedListener(admission));
+// Where a chat could continue is `sessions.get_continue_options` on the mount (DOR-4978).
+const testServer = listeningServer(
+  composedListener(admission, {
+    capabilities: composeRegistry([continueOptionsDomain], {
+      logger: noopLogger,
+      continueOptionsDeps,
+    }),
+  })
+);
 
 const SESSION = '0e7270c6-5555-4666-8777-888888888888';
 const base = `/api/sessions/${SESSION}`;
@@ -259,7 +272,7 @@ describe('the out-of-usage routes', () => {
     expect(waitForReset).toHaveBeenCalledWith(SESSION, { autoResume: true });
 
     vi.mocked(cancelAutoContinue).mockResolvedValue({ mode: 'ask' });
-    const cancelled = await request(testServer).post(`${base}/continue/cancel`);
+    const cancelled = await request(testServer).delete(`${base}/continue`);
     expect(cancelled.status).toBe(200);
     expect(cancelled.body).toEqual({ plan: { mode: 'ask' } });
   });
@@ -292,7 +305,7 @@ describe('the out-of-usage routes', () => {
         .set('X-DorkOS-Agent', token)
         .send({ account: 'spare' }),
       request(testServer).post(`${base}/wait`).set('X-DorkOS-Agent', token).send({}),
-      request(testServer).post(`${base}/continue/cancel`).set('X-DorkOS-Agent', token),
+      request(testServer).delete(`${base}/continue`).set('X-DorkOS-Agent', token),
     ]);
     for (const res of answers) {
       expect(res.status).toBe(403);
@@ -403,5 +416,27 @@ describe('GET /api/sessions/:id/limit-history', () => {
   it('answers 400 for an invalid id', async () => {
     const res = await request(testServer).get('/api/sessions/not a uuid/limit-history');
     expect(res.status).toBe(400);
+  });
+});
+
+// Last in the file: a live key needs the real auth store, which it leaves set up.
+describe('GET /api/sessions/:id/continue-options and a program key (Security R2)', () => {
+  it('refuses a live key before the handler, as the hand route did', async () => {
+    const key = { bearer: 'continue-options-key', keyId: 'key-continue', userId: 'user-program' };
+    const close = await serveProgramKeys([key]);
+    try {
+      vi.mocked(continueOptions).mockReset();
+      const res = await request(testServer)
+        .get(`${base}/continue-options`)
+        .set('Authorization', `Bearer ${key.bearer}`);
+      expect(res.status).toBe(403);
+      expect(res.body).toMatchObject({
+        code: 'person_only',
+        detail: 'Only a person can do that, not an agent.',
+      });
+      expect(continueOptions).not.toHaveBeenCalled();
+    } finally {
+      close();
+    }
   });
 });

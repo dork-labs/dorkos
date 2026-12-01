@@ -10,9 +10,14 @@ import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 
 import { APPROVAL_TOKEN_HEADER } from '../../services/core/capabilities/index.js';
-import { AGENT_IDENTITY_HEADER } from '../../middleware/agent-identity.js';
+import { AGENT_IDENTITY_HEADER } from '../../lib/http/agent-identity-header.js';
 import { createPermissionsRoutes } from '../permissions.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import {
+  permissionViewsDomain,
+  setAgentPermissionViews,
+} from '../../services/core/permissions/agent-permission-views.js';
 import {
   TWO_AGENTS,
   createPermissionWorld,
@@ -39,7 +44,7 @@ describe('permission routes', () => {
     options: {
       loginEnabled?: boolean;
       agentIdentity?: boolean;
-      user?: { userId: string; credential: 'cookie' | 'api-key' };
+      user?: { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string };
     } = {}
   ): { app: Server; world: ReturnType<typeof createPermissionWorld> } {
     const world = createPermissionWorld({ preset: 'full', agents: TWO_AGENTS });
@@ -48,7 +53,6 @@ describe('permission routes', () => {
         path: '/api',
         routes: createPermissionsRoutes({
           permissions: world.service,
-          activity: world.activity,
           isLoginEnabled: () => options.loginEnabled === true,
         }),
       },
@@ -122,7 +126,7 @@ describe('permission routes', () => {
     it.each(WRITES)('with login on, refuses a per-user API key: $method $path', async (write) => {
       const { app } = build({
         loginEnabled: true,
-        user: { userId: 'user_program', credential: 'api-key' },
+        user: { userId: 'user_program', credential: 'api-key', credentialId: 'key-1' },
       });
       const res = await send(app, write);
       expect(res.status).toBe(403);
@@ -217,7 +221,7 @@ describe('permission routes', () => {
     it('undoes a change for a person, as a new change', async () => {
       const { app, world } = build();
       const eventId = await oneChange(app, world);
-      const res = await request(app).post(`/api/permissions/history/${eventId}/undo`);
+      const res = await request(app).post(`/api/permissions/history/${eventId}/reversal`);
       expect(res.status).toBe(200);
       expect(res.body.skipped).toEqual([]);
       expect(world.config.defaults.areas).toEqual({});
@@ -228,10 +232,10 @@ describe('permission routes', () => {
       const { app, world } = build();
       const eventId = await oneChange(app, world);
       const agent = await request(app)
-        .post(`/api/permissions/history/${eventId}/undo`)
+        .post(`/api/permissions/history/${eventId}/reversal`)
         .set(AGENT_IDENTITY_HEADER, 'dork_unverifiable');
       const token = await request(app)
-        .post(`/api/permissions/history/${eventId}/undo`)
+        .post(`/api/permissions/history/${eventId}/reversal`)
         .set(APPROVAL_TOKEN_HEADER, 'tok');
       expect(agent.status).toBe(403);
       expect(token.status).toBe(403);
@@ -242,13 +246,15 @@ describe('permission routes', () => {
     it('with login on, refuses a per-user API key', async () => {
       const { app, world } = build({
         loginEnabled: true,
-        user: { userId: 'user_program', credential: 'api-key' },
+        user: { userId: 'user_program', credential: 'api-key', credentialId: 'key-1' },
       });
       await world.service.setDefaults(
         { areas: { rooms: 'ask' }, surface: 'settings' },
         { attribution: 'signed-in', actorType: 'user', actorLabel: 'You' }
       );
-      const res = await request(app).post(`/api/permissions/history/${world.events[0]!.id}/undo`);
+      const res = await request(app).post(
+        `/api/permissions/history/${world.events[0]!.id}/reversal`
+      );
       expect(res.status).toBe(403);
       expect(res.body.code).toBe('person_only');
     });
@@ -259,14 +265,14 @@ describe('permission routes', () => {
       await request(app)
         .patch('/api/permissions/defaults')
         .send({ areas: { rooms: 'blocked' }, surface: 'settings' });
-      const refused = await request(app).post(`/api/permissions/history/${eventId}/undo`);
+      const refused = await request(app).post(`/api/permissions/history/${eventId}/reversal`);
       expect(refused.status).toBe(412);
       expect(refused.body).toMatchObject({
         code: 'precondition_failed',
         conflicts: [{ current: 'blocked', reason: 'changed-since' }],
       });
       const forced = await request(app)
-        .post(`/api/permissions/history/${eventId}/undo`)
+        .post(`/api/permissions/history/${eventId}/reversal`)
         .send({ force: true });
       expect(forced.status).toBe(200);
       expect(world.config.defaults.areas).toEqual({});
@@ -274,16 +280,24 @@ describe('permission routes', () => {
 
     it('404s an unknown event', async () => {
       const { app } = build();
-      const res = await request(app).post('/api/permissions/history/nope/undo');
+      const res = await request(app).post('/api/permissions/history/nope/reversal');
       expect(res.status).toBe(404);
       expect(res.body.code).toBe('not_found');
     });
   });
 
+  // `GET /api/permissions` is `permissions.get` on the capability mount (DOR-4978).
   describe('reads', () => {
     it('lists the default layer and the agents that differ', async () => {
-      const { app } = build();
+      const { world } = build();
+      setAgentPermissionViews({
+        permissions: world.service,
+        readLevel: async () => null,
+        activity: { list: async () => ({ events: [], more: false }) } as never,
+      });
+      const app = target.mount(honoGroupListener(capabilityGroup(permissionViewsDomain)));
       const res = await request(app).get('/api/permissions');
+      setAgentPermissionViews(undefined);
       expect(res.status).toBe(200);
       expect(res.body.preset).toBe('full');
       expect(res.body.exceptions).toEqual([
@@ -294,26 +308,6 @@ describe('permission routes', () => {
           state: 'blocked',
         },
       ]);
-    });
-
-    it("reads one agent's permissions, and 404s an unknown one", async () => {
-      const { app } = build();
-      const ok = await request(app).get('/api/agents/agent-auditor/permissions');
-      const missing = await request(app).get('/api/agents/nobody/permissions');
-      expect(ok.status).toBe(200);
-      expect(ok.body.agentName).toBe('security-auditor');
-      expect(missing.status).toBe(404);
-    });
-
-    it('reads the history, per agent', async () => {
-      const { app } = build();
-      await request(app)
-        .patch('/api/agents/agent-test/permissions')
-        .send({ areas: { rooms: 'ask' }, surface: 'agent-page' });
-      const res = await request(app).get('/api/permissions/history?agentId=agent-test');
-      expect(res.status).toBe(200);
-      expect(res.body.items).toHaveLength(1);
-      expect(res.body.items[0].summary).toBe('Test Bot: Rooms Ask');
     });
   });
 });

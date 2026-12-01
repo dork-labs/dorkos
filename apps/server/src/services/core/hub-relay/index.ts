@@ -25,8 +25,14 @@ import { HubViewerTracker } from './viewer-tracker.js';
 export {
   HUB_RELAY_MAX_COMPUTERS,
   LinkedComputerKeyMismatchError,
+  LinkedComputerRefusedError,
+  LinkedComputerRoleMismatchError,
+  LinkedComputersUnreadableError,
   readLinkedComputers,
+  readLinkedComputersChecked,
   relaySecretHash,
+  setLinkedComputerHostId,
+  type CheckedLinkedComputers,
   type LinkComputerInput,
   type LinkedComputer,
 } from './computer-store.js';
@@ -36,6 +42,8 @@ export {
   RELAY_HUB_BUSY,
   RELAY_REQUEST_TOO_LARGE,
   RELAY_TIMED_OUT,
+} from './relay-call-errors.js';
+export {
   type HubComputerConnection,
   type HubRelaySigner,
   type RelayCallRequest,
@@ -45,10 +53,16 @@ export {
 export { browserDevice, browserDeviceSetCookie, mintBrowserDeviceId } from './browser-device.js';
 export { closeAllComputerConnections, computerConnection } from './hub-relay-registry.js';
 export {
+  homeComputers,
+  type ComputerHello,
+  type ComputerRecordPort,
+} from './computer-status/home-computers.js';
+export {
   hubLinkSigner,
   hubRelayComputerRoute,
   liveServingOrigin,
   setHubRelaySigner,
+  setRemoteComputersExperiment,
   type HubLinkSigner,
 } from './relay-endpoint.js';
 export {
@@ -59,6 +73,7 @@ export {
   hubLinkCodes,
   type LinkCodeRedemption,
   type MintedLinkCode,
+  type RedeemedLinkCode,
 } from './link-codes.js';
 export {
   ComputerWaker,
@@ -81,9 +96,10 @@ onConnectionPromoted((connection) => hubViewers.connected(connection));
  * Link a computer (step B3), or link it again with a new secret under the same
  * key. A live connection it had was proved with the old secret, so it is
  * closed and the computer redials with the new one. An id already linked
- * under another key is refused before anything is written or closed.
+ * under another key, or as another role, is refused before anything is
+ * written or closed.
  *
- * @param input - The computer's id, secret hash, public key and name.
+ * @param input - The computer's id, secret hash, public key and name, and its role from the code.
  * @param dorkHome - The data folder; defaults to the live one.
  * @returns The stored record.
  */

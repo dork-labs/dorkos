@@ -9,6 +9,8 @@
  * @vitest-environment node
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { resolveAgentIdentityFromHeaders } from '../../../../middleware/agent-identity.js';
+import '../../../../startup/__tests__/wire-person-gate.js';
 
 type Role = 'computer' | 'hub' | 'agent-computer';
 const role = vi.hoisted(() => ({ value: 'agent-computer' as Role }));
@@ -216,13 +218,13 @@ describe('the session gate on an agent computer', () => {
       ['POST', '/api/community-connections'],
       ['POST', '/api/hub/link'],
       ['POST', '/api/desktop/sign-in'],
-      ['POST', '/api/discovery/scan'],
+      ['POST', '/api/discovery/scans'],
       ['POST', '/api/directory'],
       ['POST', '/api/communities/c1/dms'],
       ['POST', '/api/workspaces'],
-      ['POST', '/api/local-browser/open'],
+      ['POST', '/api/local-browser/windows'],
       ['POST', '/api/templates'],
-      ['POST', '/api/sessions/s1/approve'],
+      ['POST', '/api/sessions/s1/answers'],
     ] as const) {
       expect(await decideSessionGate(method, path, asAgent), path).toMatchObject({
         allowed: false,
@@ -318,17 +320,19 @@ describe('/mcp on an agent computer', () => {
       body: INITIALIZE,
       ...local({ authorization: 'Bearer local-token' }),
     });
-    expect(decision).toEqual({ allowed: true, mcpLocalToken: true });
+    expect(decision).toEqual({ allowed: true, peer: 'local-token' });
   });
 });
 
 describe('streams and exposure on an agent computer', () => {
   it('refuses a stream upgrade from this machine', async () => {
     const req = { headers: LOCAL.headers, socket: { remoteAddress: '127.0.0.1' } };
-    const decision = await authorizeStreamUpgrade(req as never);
+    const decision = await authorizeStreamUpgrade(req as never, resolveAgentIdentityFromHeaders);
     expect(decision.ok).toBe(false);
     role.value = 'computer';
-    expect((await authorizeStreamUpgrade(req as never)).ok).toBe(true);
+    expect((await authorizeStreamUpgrade(req as never, resolveAgentIdentityFromHeaders)).ok).toBe(
+      true
+    );
   });
 
   it('never allows a tunnel, Wi-Fi access or managed remote access', () => {

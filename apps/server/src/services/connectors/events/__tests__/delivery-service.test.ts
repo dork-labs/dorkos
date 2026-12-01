@@ -174,7 +174,6 @@ async function fixture(destination: 'room' | 'channel' = 'room') {
     managed,
     sessions,
     acceptance,
-    nudgeSession: vi.fn(),
     rooms,
     channels,
     authorize: () => true,

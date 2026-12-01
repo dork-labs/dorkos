@@ -50,6 +50,7 @@ import { codexShellEnv } from '../../transport/shell-env.js';
 import { codexInitializeParams } from '../handshake.js';
 import { completeHostFixture, FIXTURE_BACKUP_NAME } from './fixtures/complete-protected-home.js';
 import { shellControlReturned } from './fixtures/protected-probe.js';
+import { findOnPath, ownVersion, watchChildren } from './fixtures/process-tree.js';
 import {
   commandOutput,
   execCall,
@@ -70,88 +71,6 @@ const scripted: Array<(res: http.ServerResponse, body: string) => void> = [];
 /** Requests the sandboxed command made to the loopback server. */
 let networkHits = 0;
 const roots: string[] = [];
-
-/** Every process under `pid`, by PID only (no command lines are read). */
-function descendants(pid: number): number[] {
-  const found: number[] = [];
-  const queue = [pid];
-  while (queue.length > 0) {
-    let children: number[] = [];
-    try {
-      children = execFileSync('pgrep', ['-P', String(queue.pop())], { encoding: 'utf8' })
-        .split('\n')
-        .filter(Boolean)
-        .map(Number);
-    } catch {
-      // pgrep exits 1 when there are none.
-    }
-    found.push(...children);
-    queue.push(...children);
-  }
-  return found;
-}
-
-/**
- * Count the processes the app-server starts from now on, and kill them all by
- * PID once `limitMs` passes or more than 40 are running at once.
- */
-function watchChildren(rootPid: number, limitMs: number) {
-  const before = new Set(descendants(rootPid));
-  const started = Date.now();
-  let peak = 0;
-  let killed = false;
-  const timer = setInterval(() => {
-    const extra = descendants(rootPid).filter((pid) => !before.has(pid));
-    peak = Math.max(peak, extra.length);
-    if (Date.now() - started <= limitMs && extra.length <= 40) return;
-    killed = true;
-    for (const pid of extra)
-      try {
-        process.kill(pid, 'SIGKILL');
-      } catch {
-        // Already gone.
-      }
-  }, 100);
-  return {
-    stop() {
-      clearInterval(timer);
-      return { peak, killed };
-    },
-  };
-}
-
-/**
- * The first executable `name` on PATH outside this checkout, or `undefined`.
- * CI's pnpm sits in its setup action's own `node_modules/.bin`, so only the
- * checkout's package bins are skipped.
- */
-function findOnPath(name: string): string | undefined {
-  const checkout = execFileSync('git', ['rev-parse', '--show-toplevel'], {
-    encoding: 'utf8',
-  }).trim();
-  for (const dir of (process.env.PATH ?? '').split(':')) {
-    if (!dir || dir === checkout || dir.startsWith(`${checkout}/`)) continue;
-    const file = path.join(dir, name);
-    try {
-      fs.accessSync(file, fs.constants.X_OK);
-    } catch {
-      continue;
-    }
-    // A Corepack shim fetches pnpm on first use: never run one here.
-    return fs.realpathSync(file).includes('corepack') ? undefined : file;
-  }
-  return undefined;
-}
-
-/** The version a pnpm install says it is, from its own package.json, without running it. */
-function ownVersion(pnpm: string): string | undefined {
-  try {
-    const manifest = path.join(path.dirname(path.dirname(fs.realpathSync(pnpm))), 'package.json');
-    return (JSON.parse(fs.readFileSync(manifest, 'utf8')) as { version?: string }).version;
-  } catch {
-    return undefined;
-  }
-}
 
 const nativeSuite = describe.skipIf(BINARY === null);
 nativeSuite('the protected profile without the request’s selection', { timeout: 90_000 }, () => {
@@ -731,7 +650,8 @@ nativeSuite('the protected profile without the request’s selection', { timeout
           const probed = probeWatch.stop();
           console.info('DOR-4358 pnpm probe', { probe, own, ...probed });
           expect(probed.killed, 'the probe was killed').toBe(false);
-          expect(probed.peak, 'the probe started too many processes').toBeLessThanOrEqual(6);
+          // The command's own processes, not Codex's helpers beside it (11 once on CI).
+          expect(probed.counted, 'the probe started too many processes').toBeLessThanOrEqual(6);
           const version = /\b(\d+\.\d+\.\d+)\b/.exec(probe)?.[1];
           expect(version, 'the probe printed no version').toBeDefined();
           if (own) expect(version).toBe(own);

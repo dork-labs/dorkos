@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, beforeAll } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,15 +12,23 @@ import {
   describeHookProjection,
   summariseHookProjection,
 } from '../hook-card.js';
-import { _internal, hookProjectionBinding } from '../hook-approval.js';
-import { raisePassiveHookRows, resumePassiveHookRows } from '../ask-withheld-hooks.js';
+import { _internal } from '../../core/approvals/computer-asks/hook-card-ask.js';
 import {
-  hookApprovalEntry,
-  isHookProjectionRefused,
+  hookProjectionBinding,
+  createComputerAsks,
+} from '../../core/approvals/computer-asks/index.js';
+import { raisePassiveHookRows, resumePassiveHookRows } from '../ask-withheld-hooks.js';
+import { hookApprovalEntry, isHookProjectionRefused } from '../hook-consent.js';
+import {
   recordHookRefusal,
   recordHookApproval,
-} from '../hook-consent.js';
+} from '../../core/approvals/computer-asks/hook-decisions.js';
 import type { HookProjectionRequest } from '../hook-consent.js';
+import { _internal as askInternal } from '../ask-withheld-hooks.js';
+import { wireTestConsent } from '../../core/approvals/computer-asks/__tests__/wire-test-asks.js';
+
+// The space side's consent writes reach a config store, as at startup.
+beforeAll(() => wireTestConsent());
 
 const config = {
   harness: { autoSync: true, approvedHooks: [] as string[], refusedHooks: [] as string[] },
@@ -69,7 +77,7 @@ beforeEach(() => {
 afterEach(async () => {
   for (const row of service.listPending()) service.deny(row.approvalId);
   await new Promise((resolve) => setTimeout(resolve, 20));
-  _internal.forgetDecisions();
+  askInternal.forgetDecisions();
   _internal.sleep = sleep;
   _internal.pollIntervalMs = interval;
   db.$client.close();
@@ -95,8 +103,11 @@ describe('individual hook re-asks', () => {
       db.select().from(approvals).where(eq(approvals.id, source.approvalId)).get()
     ).toMatchObject({ state: 'denied', declineKind: 'refused' });
     expect(db.select().from(approvals).all()).toHaveLength(2);
-    expect(service.declinedHooks()[0]).toMatchObject({ canAskAgain: false, askedAgain: true });
-    expect(JSON.stringify(service.declinedHooks())).not.toMatch(
+    expect(service.declinedHooks({ limit: 50 }).approvals[0]).toMatchObject({
+      canAskAgain: false,
+      askedAgain: true,
+    });
+    expect(JSON.stringify(service.declinedHooks({ limit: 50 }).approvals)).not.toMatch(
       /packageRequest|tokenHash|inputHash/
     );
   });
@@ -106,9 +117,11 @@ describe('individual hook re-asks', () => {
     const second = declined();
     expect(typeof service.reaskHook(first.approvalId, input())).toBe('object');
     expect(service.reaskHook(second.approvalId, input())).toBe('already_reasked');
-    expect(service.declinedHooks().every((row) => !row.canAskAgain && row.reviewPending)).toBe(
-      true
-    );
+    expect(
+      service
+        .declinedHooks({ limit: 50 })
+        .approvals.every((row) => !row.canAskAgain && row.reviewPending)
+    ).toBe(true);
   });
 
   it('cannot re-ask a different capability, a pending row, or another project', () => {
@@ -138,7 +151,7 @@ describe('individual hook re-asks', () => {
     try {
       raisePassiveHookRows([{ reason: 'unasked', request: full, notInstalledByDorkos: true }], {
         projectPath: full.projectPath,
-        approvals: service,
+        asks: createComputerAsks(service),
         dorkHome: home,
         reproject,
       });
@@ -172,7 +185,7 @@ describe('individual hook re-asks', () => {
     try {
       raisePassiveHookRows([{ reason: 'unasked', request: huge, notInstalledByDorkos: true }], {
         projectPath: full.projectPath,
-        approvals: service,
+        asks: createComputerAsks(service),
         dorkHome: home,
         reproject: vi.fn(),
       });
@@ -202,14 +215,14 @@ describe('individual hook re-asks', () => {
     expect(restarted.isReaskedHook(hookProjectionBinding(changed, true))).toBe(true);
     expect(restarted.grant(next.approvalId)).toBeUndefined();
     const reproject = vi.fn(async () => []);
-    expect(resumePassiveHookRows({ dorkHome: home, approvals: restarted, reproject })).toEqual([
-      'lunar-hooks',
-    ]);
+    expect(
+      resumePassiveHookRows({ dorkHome: home, asks: createComputerAsks(restarted), reproject })
+    ).toEqual(['lunar-hooks']);
     await vi.waitFor(() => expect(reproject).toHaveBeenCalledTimes(1));
     expect(config.harness.refusedHooks).toEqual([]);
     expect(config.harness.approvedHooks).toEqual([hookApprovalEntry(changed)]);
     expect(restarted.grant(source.approvalId)).toBe('not_pending');
-    expect(restarted.declinedHooks()).toEqual([]);
+    expect(restarted.declinedHooks({ limit: 50 }).approvals).toEqual([]);
     expect(restarted.consume(next.token, hookProjectionBinding(changed, true)).outcome).toBe(
       'unknown'
     );
@@ -222,7 +235,7 @@ describe('individual hook re-asks', () => {
     const huge = { ...full, hooks: [{ event: 'Stop', command: 'x'.repeat(4001) }] };
     raisePassiveHookRows([{ reason: 'unasked', request: huge, notInstalledByDorkos: true }], {
       projectPath: full.projectPath,
-      approvals: service,
+      asks: createComputerAsks(service),
       dorkHome: home,
       reproject: vi.fn(),
     });
@@ -232,7 +245,7 @@ describe('individual hook re-asks', () => {
     await vi.waitFor(() => expect(service.declineKind(row.approvalId)).toBe('incomplete'));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(config.harness.refusedHooks).toEqual([]);
-    expect(service.declinedHooks()[0]).toMatchObject({
+    expect(service.declinedHooks({ limit: 50 }).approvals[0]).toMatchObject({
       declineKind: 'incomplete',
       canAskAgain: true,
     });

@@ -11,7 +11,16 @@ import { agents, authors, type Db } from '@dorkos/db';
 import { MemberRoomsResponseSchema, TeamRosterResponseSchema } from '@dorkos/shared/team-schemas';
 import { AuthorRegistry } from '../../services/rooms/author-registry.js';
 import { RoomStore } from '../../services/rooms/room-store.js';
-import { createTeamRoutes, type TeamMeshReader, type TeamRouterDeps } from '../team.js';
+import {
+  createTeamRoutes,
+  teamRosterReader,
+  type TeamMeshReader,
+  type TeamRouterDeps,
+} from '../team.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import type { MountedGroup } from '../../http/__tests__/hono-group-listener.js';
+import { setTeamRosterReader, teamDomain } from '../../services/identity/team-capabilities.js';
+
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { TeamAgentSource } from '../../services/identity/aggregate-team.js';
 
@@ -51,6 +60,15 @@ const DORKBOT: TeamAgentSource = {
   healthStatus: 'stale',
 };
 
+/**
+ * The roster on the mount (`team.list`, DOR-4978) over these deps, beside the
+ * hand routes, as the app serves them.
+ */
+function teamGroups(deps: TeamRouterDeps): MountedGroup[] {
+  setTeamRosterReader(teamRosterReader(deps));
+  return [capabilityGroup(teamDomain), { path: '/api/team', routes: createTeamRoutes(deps) }];
+}
+
 describe('GET /api/team', () => {
   let db: Db;
   let registry: AuthorRegistry;
@@ -62,9 +80,8 @@ describe('GET /api/team', () => {
       listWithHealth: () => [ANA, DORKBOT],
       listWithPaths: () => [{ id: ANA.id, projectPath: ANA_PATH }],
     };
-    return honoGroupListener({
-      path: '/api/team',
-      routes: createTeamRoutes({
+    return honoGroupListener(
+      teamGroups({
         authors: registry,
         rooms,
         meshCore: mesh,
@@ -77,8 +94,8 @@ describe('GET /api/team', () => {
         configDisplayNameSource: () => null,
         defaultAgentName: () => 'ana',
         ...overrides,
-      }),
-    });
+      })
+    );
   }
 
   beforeEach(() => {
@@ -86,6 +103,16 @@ describe('GET /api/team', () => {
     registry = new AuthorRegistry(db);
     rooms = new RoomStore(db);
     ownerAuthorId = registry.bindOwner(OWNER_USER_ID).id;
+  });
+
+  it('pages the roster in its own order, and refuses a cursor it did not give', async () => {
+    const server = fixtureTarget.mount(app());
+    const first = await request(server).get('/api/team?limit=2');
+    const rest = await request(server).get('/api/team').query({ cursor: first.body.nextCursor });
+    const ids = [...first.body.members, ...rest.body.members].map((m: { id: string }) => m.id);
+    expect(ids).toEqual([ownerAuthorId, 'agent-ana', 'agent-dorkbot']);
+    expect(rest.body.nextCursor).toBeNull();
+    expect((await request(server).get('/api/team?cursor=bm9wZQ')).status).toBe(400);
   });
 
   it('serves one roster of people and agents', async () => {

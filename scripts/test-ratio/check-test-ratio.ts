@@ -2,6 +2,16 @@
  * Hold each package's test code to a budget: it may not add lines of test
  * faster than it adds lines of source, and the budget only tightens.
  *
+ * --help
+ * Purpose: hold each package's tests to a budget: no more lines of test than its
+ *          ceiling, and the ceiling only tightens.
+ * Runs in: `pnpm ratchet` (pre-push; the required `typecheck` job).
+ * To fix:  delete weaker tests in that package (.claude/rules/testing.md, "Is
+ *          this test worth keeping?"), then
+ *          `pnpm check:test-ratio -- --update --package <pkg>`. Never raise a budget.
+ * Usage:   pnpm check:test-ratio [-- --base <ref> | --update [--package <pkg>] | --report]
+ * --help end
+ *
  * WHY THIS EXISTS. Agents write tests faster than anyone reads them. On
  * 2026-11-23 the repo held more lines of test than of source, and every one of
  * those lines is read, run, edited and waited on. Nothing pushed the other way:
@@ -36,8 +46,9 @@
  * today (the ratio rounded up to two decimals, never below `MIN_CEILING`), so a
  * package can take a few small PRs of tests before it has to prune.
  *
+ * REPORTED, never failed (DOR-5579): `over`, past both parts. A whole package's budget failed whichever
+ *   PR came next (#4734, #4735, #4789); the weekly prune lowers it, and CI prints a `::warning::`.
  * WHAT FAILS (exit 1):
- *   - over:    a package is past both parts of its ceiling;
  *   - new:     a measured package not in the baseline has more test than
  *              source (`NEW_PACKAGE_CEILING`);
  *   - raised:  with `--base <ref>`, a part of a ceiling is higher than the
@@ -46,8 +57,8 @@
  *              package is still measured. Ceilings are lowered by `--update`,
  *              never raised or removed by hand.
  *
- * `--base` runs at pre-push; the required `typecheck` check runs only "the
- * repo" test, so a baseline edit pushed past the hook is caught by review.
+ * `--base` runs at pre-push and in the required `typecheck` check. With it, a package past both parts
+ * fails only if it added test lines since the base (`test-delta.ts`, DOR-5581).
  *
  * Exit 2 means it could not run (an unreadable baseline, a bad `--base`): a
  * gate that cannot measure must not pass.
@@ -67,6 +78,11 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { exitOnHelp } from '../lib/gate-help.mjs';
+import { countLines, isTestFile, packageOf, SKIPPED_FILE } from './counting.ts';
+import { testLinesAdded } from './test-delta.ts';
+
+export { countLines, isTestFile, packageOf } from './counting.ts';
 
 /** Where the baseline lives, relative to the root. */
 export const BASELINE_PATH = 'scripts/test-ratio/baseline.json';
@@ -77,11 +93,7 @@ export const MIN_SOURCE_LINES = 1000;
 /** The ratio a newly measured package starts under: no more test than source. */
 export const NEW_PACKAGE_CEILING = 1;
 
-/**
- * No ratio ceiling goes below this. Half a line of test per line of source is
- * not bloat, and a package with few tests must still be able to add the one it
- * needs.
- */
+/** No ratio ceiling goes below this: half a test line per source line is not bloat, and a package with few tests must still add the one it needs. */
 export const MIN_CEILING = 0.5;
 
 /** Lines of test a ceiling leaves room for above today's count. */
@@ -92,12 +104,6 @@ export const HEADROOM_LINES = 300;
  * space server's test tiers (its code lives in `apps/server`).
  */
 export const TEST_TIER_PACKAGES = new Set(['apps/e2e', 'apps/space']);
-
-/** Test files, wherever they sit. */
-const TEST_FILE = /(^|\/)__tests__\/|\.(test|spec)\.tsx?$/;
-
-/** Declaration and generated files: neither source anyone writes nor tests. */
-const SKIPPED_FILE = /\.d\.ts$|\.gen\.tsx?$|(^|\/)generated\//;
 
 /** One package's line counts. */
 export interface Lines {
@@ -142,39 +148,6 @@ export class TestRatioError extends Error {}
 
 const COMMENT =
   'The test budget (scripts/test-ratio/check-test-ratio.ts). Each package passes while under either its ratio (lines of test per line of source) or its count of test lines. Both only fall. Run `pnpm check:test-ratio -- --update --package <pkg>` after deleting tests; never raise or remove an entry by hand.';
-
-/**
- * The package a repo-relative path belongs to.
- *
- * @param file - A repo-relative path.
- */
-export function packageOf(file: string): string {
-  const parts = file.split('/');
-  if ((parts[0] === 'apps' || parts[0] === 'packages') && parts.length > 2) {
-    return `${parts[0]}/${parts[1]}`;
-  }
-  return parts.length > 1 ? (parts[0] ?? '.') : '.';
-}
-
-/**
- * Whether a repo-relative path is a test file.
- *
- * @param file - A repo-relative path.
- */
-export function isTestFile(file: string): boolean {
-  return TEST_FILE.test(file);
-}
-
-/**
- * Non-blank lines in a file's text.
- *
- * @param text - The file's contents.
- */
-export function countLines(text: string): number {
-  let n = 0;
-  for (const line of text.split('\n')) if (line.trim()) n += 1;
-  return n;
-}
 
 /**
  * A ratio rounded up to two decimals, the precision ceilings are kept at.
@@ -266,17 +239,19 @@ export function isOver(lines: Lines, c: Ceiling): boolean {
  *
  * @param counts - What {@link measure} found.
  * @param baseline - The committed baseline's packages.
+ * @param added - With `--base`, test lines each package added; a package past both parts that added none passes.
  */
 export function compare(
   counts: Record<string, Lines>,
-  baseline: Record<string, Ceiling>
+  baseline: Record<string, Ceiling>,
+  added?: Record<string, number>
 ): Finding[] {
   const findings: Finding[] = [];
   for (const [pkg, lines] of Object.entries(measured(counts))) {
     const ceiling = baseline[pkg];
     if (ceiling === undefined) {
       if (ratioOf(lines) > NEW_PACKAGE_CEILING) findings.push({ kind: 'new', pkg, lines });
-    } else if (isOver(lines, ceiling)) {
+    } else if (isOver(lines, ceiling) && (added === undefined || (added[pkg] ?? 0) > 0)) {
       findings.push({ kind: 'over', pkg, lines, ceiling });
     }
   }
@@ -459,8 +434,7 @@ function main(argv: string[]): number {
   const counts = measure(root);
 
   if (flag('--init')) {
-    // Today's state is the starting point, so even a package past one line of
-    // test per line of source starts at its own numbers here.
+    // Today's state is the starting point, even for a package past one test line per source line.
     const entries = Object.entries(measured(counts));
     writeBaseline(root, Object.fromEntries(entries.map(([pkg, l]) => [pkg, ceilingFor(l)])));
     console.log(`test-ratio: wrote ${entries.length} package budget(s)`);
@@ -491,23 +465,32 @@ function main(argv: string[]): number {
     return left.length ? 1 : 0;
   }
 
-  const findings = compare(counts, baseline);
   const base = value('--base');
+  const added = base ? testLinesAdded(root, base) : undefined;
+  const findings = compare(counts, baseline, added);
   if (base) {
     const before = baselineAt(root, base);
     if (before) findings.push(...raisedAgainst(baseline, before, counts));
   }
 
-  if (findings.length === 0) {
-    console.log('test-ratio: clean. Every package is within its test budget.');
+  const over = findings.filter((f) => f.kind === 'over');
+  const failing = findings.filter((f) => f.kind !== 'over');
+  for (const f of over) {
+    const line = `test-ratio (report, not a failure): ${describe(f)}`;
+    console.log(process.env.GITHUB_ACTIONS === 'true' ? `::warning::${line}` : line);
+  }
+  if (failing.length === 0) {
+    if (over.length === 0)
+      console.log('test-ratio: clean. Every package is within its test budget.');
     return 0;
   }
-  console.error(`test-ratio: ${findings.length} problem(s):`);
-  for (const f of findings) console.error(`  ${describe(f)}`);
+  console.error(`test-ratio: ${failing.length} problem(s):`);
+  for (const f of failing) console.error(`  ${describe(f)}`);
   return 1;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  exitOnHelp(import.meta.url);
   try {
     process.exit(main(process.argv.slice(2)));
   } catch (err: unknown) {

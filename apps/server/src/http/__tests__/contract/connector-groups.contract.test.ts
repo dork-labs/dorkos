@@ -64,6 +64,11 @@ const AGENT = { 'X-DorkOS-Agent': 'not-a-real-token' };
 const REQUESTER = { 'X-DorkOS-Approval': 'not-a-real-approval' };
 /** A bearer this machine never issued. */
 const BOGUS_KEY = { authorization: 'Bearer not-a-real-key' };
+/**
+ * The session gate's answer to a presented key that is not one live per-user
+ * key, login off too (DOR-5313): it never reaches a route.
+ */
+const GATE_REFUSED = { error: 'Unauthorized', code: 'AUTH_REQUIRED' };
 const FOREIGN_HOST = { host: 'evil.example' };
 const VALIDATION_FAILED = z
   .object({ code: z.literal('invalid_request'), issues: z.unknown() })
@@ -275,12 +280,12 @@ contractSuite('the connector groups, login off, nothing set up', [
   {
     name: 'GET /connections lists none',
     path: '/api/connectors/connections',
-    expect: { status: 200, body: { connections: [] } },
+    expect: { status: 200, body: { connections: [], nextCursor: null } },
   },
   {
     name: 'GET /connections/ with a trailing slash is the same route',
     path: '/api/connectors/connections/',
-    expect: { status: 200, body: { connections: [] } },
+    expect: { status: 200, body: { connections: [], nextCursor: null } },
   },
   {
     name: 'HEAD /connections answers with no body',
@@ -301,10 +306,10 @@ contractSuite('the connector groups, login off, nothing set up', [
     expect: { status: 403, body: OWNER_REQUIRED },
   },
   {
-    name: 'GET /connections from a program (any bearer) is refused',
+    name: 'GET /connections with a bearer this machine never issued is refused at the gate',
     path: '/api/connectors/connections',
     headers: BOGUS_KEY,
-    expect: { status: 403, body: OWNER_REQUIRED },
+    expect: { status: 401, body: GATE_REFUSED },
   },
   {
     name: 'GET /connections from a page on another origin is refused by CORS',
@@ -381,7 +386,7 @@ contractSuite('the connector groups, login off, nothing set up', [
   {
     name: 'GET /every-agent-grants lists none',
     path: '/api/connectors/every-agent-grants',
-    expect: { status: 200, body: { connections: [] } },
+    expect: { status: 200, body: { connections: [], nextCursor: null } },
   },
   {
     name: 'GET /agents/:id/connections for no agent is a 404',
@@ -411,7 +416,7 @@ contractSuite('the connector groups, login off, nothing set up', [
   {
     name: 'GET /reviews lists none',
     path: '/api/connectors/reviews',
-    expect: { status: 200, body: { reviews: [] } },
+    expect: { status: 200, body: { reviews: [], nextCursor: null } },
   },
   {
     name: 'GET /reviews with an unknown state is a validation failure',
@@ -445,12 +450,12 @@ contractSuite('the connector groups, login off, nothing set up', [
     expect: { status: 400, schema: VALIDATION_FAILED },
   },
   {
-    name: 'POST /reviews with a bearer this machine never issued is refused',
+    name: 'POST /reviews with a bearer this machine never issued is refused at the gate',
     method: 'POST',
     path: '/api/connectors/reviews',
     headers: BOGUS_KEY,
     body: {},
-    expect: { status: 401, body: PROGRAM_KEY_REQUIRED },
+    expect: { status: 401, body: GATE_REFUSED },
   },
   {
     name: 'POST /reviews from an agent is refused',
@@ -468,7 +473,7 @@ contractSuite('the connector groups, login off, nothing set up', [
   {
     name: 'GET /agent-requests lists none',
     path: '/api/connectors/agent-requests',
-    expect: { status: 200, body: { requests: [] } },
+    expect: { status: 200, body: { requests: [], nextCursor: null } },
   },
   {
     name: 'GET /agent-requests with an unknown key is a validation failure',
@@ -498,16 +503,16 @@ contractSuite('the connector groups, login off, nothing set up', [
     expect: { status: 400, schema: VALIDATION_FAILED },
   },
   {
-    name: 'POST /reconciliation/apply with no body is a validation failure',
+    name: 'POST /reconciliation/revisions with no body is a validation failure',
     method: 'POST',
-    path: '/api/connectors/reconciliation/apply',
+    path: '/api/connectors/reconciliation/revisions',
     body: {},
     expect: { status: 400, schema: VALIDATION_FAILED },
   },
   {
-    name: 'POST /reconciliation/apply from an agent is refused: grants are the owner’s',
+    name: 'POST /reconciliation/revisions from an agent is refused: grants are the owner’s',
     method: 'POST',
-    path: '/api/connectors/reconciliation/apply',
+    path: '/api/connectors/reconciliation/revisions',
     headers: AGENT,
     body: {},
     expect: { status: 403, body: OWNER_REQUIRED },
@@ -592,10 +597,10 @@ contractSuite('the connector groups, login off, nothing set up', [
     expect: { status: 403, body: AGENT_SESSION_DENIED },
   },
   {
-    name: 'GET /accessible with a bearer this machine never issued is refused',
+    name: 'GET /accessible with a bearer this machine never issued is refused at the gate',
     path: '/api/connectors/accessible',
     headers: BOGUS_KEY,
-    expect: { status: 401, body: EXECUTION_KEY_REQUIRED },
+    expect: { status: 401, body: GATE_REFUSED },
   },
   {
     name: 'GET /accessible/subscriptions without an API key is refused',
@@ -615,12 +620,12 @@ contractSuite('the connector groups, login off, nothing set up', [
     expect: { status: 401, body: EXECUTION_KEY_REQUIRED },
   },
   {
-    name: 'POST /executions from an agent session is refused, API key or not',
+    name: 'POST /executions from an agent session with a bearer nobody issued is refused at the gate',
     method: 'POST',
     path: '/api/connectors/executions',
     headers: { ...AGENT, ...BOGUS_KEY },
     body: {},
-    expect: { status: 403, body: AGENT_SESSION_DENIED },
+    expect: { status: 401, body: GATE_REFUSED },
   },
   {
     name: 'POST /cli/executions without an API key is refused',
@@ -643,12 +648,6 @@ contractSuite('the connector groups, login off, nothing set up', [
     name: 'GET /usage/operator with a limit out of range is refused',
     path: '/api/connectors/usage/operator?limit=0',
     expect: { status: 400, schema: EXECUTION_INVALID },
-  },
-  {
-    name: 'GET /usage/operator from a program is refused: it is the owner’s view',
-    path: '/api/connectors/usage/operator',
-    headers: BOGUS_KEY,
-    expect: { status: 403, body: OWNER_REQUIRED },
   },
   {
     name: 'GET /api/connectors itself is the /api 404',
@@ -1021,6 +1020,7 @@ describe('contract: the connector groups, driven by hand (login off)', () => {
             connections: z
               .array(z.object({ connectionId: z.string(), lifecycle: z.string() }).loose())
               .length(1),
+            nextCursor: z.null(),
           })
           .strict(),
       },
@@ -1264,14 +1264,14 @@ describe('contract: the connector groups, driven by hand (login off)', () => {
     const grants = [{ agentId: agent.agentId, operationRevisionIds: [revisions.read] }];
     await check(server, {
       method: 'POST',
-      path: '/api/connectors/reconciliation/apply',
+      path: '/api/connectors/reconciliation/revisions',
       headers: apiKey,
       body: { previewId: preview.json.previewId, grants },
       expect: { status: 403, body: OWNER_REQUIRED },
     });
     const apply = async () =>
       confirmed(
-        await call(server, 'POST', '/api/connectors/reconciliation/apply', {
+        await call(server, 'POST', '/api/connectors/reconciliation/revisions', {
           previewId: preview.json.previewId,
           grants,
         })
@@ -1299,10 +1299,9 @@ describe('contract: the connector groups, driven by hand (login off)', () => {
           .object({
             agentId: z.literal(agent.agentId),
             connections: z
-              .array(
-                z.object({ operationRevisionIds: z.tuple([z.literal(revisions.read)]) }).loose()
-              )
+              .array(z.object({ operationRevisionIds: z.tuple([z.literal(revisions.read)]) }))
               .length(1),
+            nextCursor: z.null(),
           })
           .strict(),
       },
@@ -1315,13 +1314,12 @@ describe('contract: the connector groups, driven by hand (login off)', () => {
       headers: apiKey,
       expect: {
         status: 200,
-        schema: z
-          .object({
-            connections: z
-              .array(z.object({ connectionId: z.literal(connectionId) }).loose())
-              .length(1),
-          })
-          .strict(),
+        schema: z.strictObject({
+          connections: z
+            .array(z.object({ connectionId: z.literal(connectionId) }).loose())
+            .length(1),
+          nextCursor: z.null(),
+        }),
       },
     });
     await check(server, {
@@ -1339,14 +1337,13 @@ describe('contract: the connector groups, driven by hand (login off)', () => {
       headers: apiKey,
       expect: {
         status: 200,
-        schema: z
-          .object({
-            connectionId: z.literal(connectionId),
-            operations: z
-              .array(z.object({ operationRevisionId: z.literal(revisions.read) }).loose())
-              .length(1),
-          })
-          .strict(),
+        schema: z.strictObject({
+          connectionId: z.literal(connectionId),
+          operations: z
+            .array(z.object({ operationRevisionId: z.literal(revisions.read) }).loose())
+            .length(1),
+          nextCursor: z.null(),
+        }),
       },
     });
     await check(server, {
@@ -1472,7 +1469,7 @@ describe('contract: the connector groups, driven by hand (login off)', () => {
     await setup(
       server,
       'POST',
-      '/api/connectors/reconciliation/apply',
+      '/api/connectors/reconciliation/revisions',
       {
         previewId: preview.json.previewId,
         grants: [
@@ -1662,7 +1659,7 @@ describe('contract: the connector groups with login on', () => {
     await check(server, {
       path: '/api/connectors/connections',
       headers: cookie,
-      expect: { status: 200, body: { connections: [] } },
+      expect: { status: 200, body: { connections: [], nextCursor: null } },
     });
     await check(server, {
       path: '/api/connectors/connections',
@@ -1672,7 +1669,7 @@ describe('contract: the connector groups with login on', () => {
     await check(server, {
       path: '/api/connectors/reviews',
       headers: cookie,
-      expect: { status: 200, body: { reviews: [] } },
+      expect: { status: 200, body: { reviews: [], nextCursor: null } },
     });
     await check(server, {
       path: '/api/connectors/usage/operator',

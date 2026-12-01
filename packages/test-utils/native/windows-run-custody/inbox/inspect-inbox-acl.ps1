@@ -16,6 +16,9 @@ $file = [System.IO.File]::GetAccessControl($Record, $sections)
 if ($dir.GetOwner($sidType).Value -ne $user -or !$dir.AreAccessRulesProtected) {
     throw 'Unexpected directory owner or inheritance'
 }
+if ($file.GetOwner($sidType).Value -ne $user -or $file.AreAccessRulesProtected) {
+    throw 'Unexpected record owner or inheritance'
+}
 foreach ($acl in @($dir, $file)) {
     $rules = @($acl.GetAccessRules($true, $true, $sidType))
     if ($rules.Count -ne 1 -or $rules[0].IdentityReference.Value -ne $user -or $rules[0].AccessControlType -ne 'Allow') {

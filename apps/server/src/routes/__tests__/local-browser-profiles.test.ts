@@ -13,6 +13,7 @@ import {
 } from '../local-browser-profiles.js';
 import type { ApiEnv } from '../../http/api-chain.js';
 import type { RequestFacts } from '../../http/request-facts.js';
+import { setComputerOwner } from '../../services/core/computer-owner/computer-owner.js';
 
 /** The request that confirmed the step-up: the same browser session that held it. */
 const CONFIRMING = { user: { sessionId: 'sess-a' } } as unknown as RequestFacts;
@@ -21,11 +22,14 @@ const CONFIRMING = { user: { sessionId: 'sess-a' } } as unknown as RequestFacts;
 const bar = vi.hoisted(() => ({ atThisComputer: true, owner: true, person: true, marked: false }));
 vi.mock('../../services/core/auth/gate-policy.js', () => ({
   isAtThisComputer: () => bar.atThisComputer,
+  personSessionRequired: () => true,
 }));
 vi.mock('../../lib/caller-authority.js', () => ({
-  requirePersonAtThisComputer: () => (bar.person ? undefined : 'agent'),
-  refuseUnlessAccountOwner: () => (bar.owner ? undefined : 'not-the-owner'),
+  personHereRefusal: () => (bar.person ? undefined : 'not-a-person'),
+  clearsTheAgentBar: () => true,
 }));
+// The confirming account is this computer's owner unless a test says otherwise.
+setComputerOwner({ is: () => bar.owner, accountId: () => 'made-up-owner' });
 vi.mock('../../http/request-facts.js', () => ({
   honoRequestFacts: () => ({ user: { sessionId: 'sess-a' } }),
 }));
@@ -67,6 +71,28 @@ describe('browser profile routes', () => {
     bar.person = true;
     bar.marked = false;
     t = setup();
+  });
+
+  it('lists the profiles a page at a time, oldest first as the store keeps them', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    for (const minute of [1, 2, 3]) {
+      vi.setSystemTime(new Date(Date.UTC(2026, 0, 1, 0, minute)));
+      t.profiles.ensure(minute === 1 ? 'default' : `agent-${minute}`, `Browser ${minute}`);
+    }
+    vi.useRealTimers();
+    const ids: string[] = [];
+    let cursor = '';
+    do {
+      const page = (await (await t.app.request(`/profiles?limit=1${cursor}`)).json()) as {
+        profiles: { id: string }[];
+        nextCursor: string | null;
+      };
+      ids.push(...page.profiles.map((profile) => profile.id));
+      cursor = page.nextCursor ? `&cursor=${page.nextCursor}` : '';
+    } while (cursor);
+    expect(ids).toEqual(['default', 'agent-2', 'agent-3']);
+    expect(ids).toEqual(t.profiles.list().map((profile) => profile.id));
+    expect((await t.app.request('/profiles?cursor=nope')).status).toBe(400);
   });
 
   it('re-checks the owner on the confirming request, and binds nothing for anyone else', async () => {

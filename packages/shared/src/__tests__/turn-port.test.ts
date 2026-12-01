@@ -10,26 +10,27 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import * as port from '../turn-port.js';
 import {
-  RUN_TRANSITIONS,
   RunFactSchema,
-  RunStatusSchema,
   StartTurnInputSchema,
-  TERMINAL_RUN_STATUSES,
   TURN_ORIGIN_KINDS,
   TurnStartRequestSchema,
-  canTransition,
   runReference,
   wireOriginOf,
-  type RunStatus,
   type TurnOrigin,
   type WireOrigin,
 } from '../turn-port.js';
 import { SESSION_RELAY_MAX_MESSAGE_LENGTH } from '../session-relay.js';
-
-const SESSION = '3f1c2b7a-8d4e-4f6a-9b0c-1d2e3f4a5b6c';
-const AGENT = '01KJXYKJYW4N8QGQ5W4GB6YM9J';
-const RUN = '01KJXYKJYW4N8QGQ5W4GB6YM9K';
-const EARLIER_RUN = '01KJXYKJYW4N8QGQ5W4GB6YM9M';
+import type { JsonValue } from '../bounded-json.js';
+import { CanvasChannelJsonValueSchema } from '../canvas-channel-schemas.js';
+import {
+  AGENT,
+  EARLIER_RUN,
+  FULL_INPUT,
+  FULL_REQUEST,
+  ROOM_TURN,
+  RUN,
+  SESSION,
+} from './turn-port-samples.fixture.js';
 
 /** Every origin, with the word it travels as on the agent-computer wire. */
 const ORIGINS: ReadonlyArray<readonly [TurnOrigin, WireOrigin]> = [
@@ -54,43 +55,6 @@ const ORIGINS: ReadonlyArray<readonly [TurnOrigin, WireOrigin]> = [
   [{ kind: 'test-harness' }, 'chat'],
 ];
 
-/** A start with every optional field filled. */
-const FULL_INPUT = {
-  sessionId: SESSION,
-  agentId: AGENT,
-  cwd: '/tmp/project',
-  content: 'Summarise the open pull requests.',
-  origin: { kind: 'room', externalAuthor: false },
-  originRef: 'dork:room:room-1',
-  tier: 'owner',
-  permissionCeiling: [
-    {
-      asks: 'when-risky',
-      reach: 'workspace',
-      auto: true,
-      outsider: true,
-      teammate: [{ roomId: 'room-1', authorId: 'author-1' }],
-    },
-    'runtime-default',
-  ],
-  systemPromptAppend: 'Follow the room conventions.',
-  additionalDirectories: [{ path: '/tmp/shared', access: 'read' }],
-  prepare: { kind: 'room-files', roomId: 'room-1', authorId: 'author-1' },
-  settings: { model: 'test-model', effort: 'high' },
-  seedContext: 'This chat was opened by the Demo app so it can send this agent messages.',
-} as const;
-
-/** The same start as the computer face receives it, a continuation. */
-const FULL_REQUEST = {
-  ...FULL_INPUT,
-  runId: RUN,
-  attempt: 2,
-  continuesRunId: EARLIER_RUN,
-  wireOrigin: 'room',
-  accountRef: 'account-1',
-  playbookId: 'playbook-1',
-} as const;
-
 /** The least a start can carry. */
 const MINIMAL_INPUT = {
   sessionId: SESSION,
@@ -114,16 +78,45 @@ const SAMPLES: Record<string, readonly unknown[]> = {
   TurnOriginSchema: ORIGINS.map(([origin]) => origin),
   RunIdSchema: [RUN],
   TurnPreparationSchema: [FULL_INPUT.prepare],
+  RoomTurnSchema: [ROOM_TURN],
   StartTurnInputSchema: [
     MINIMAL_INPUT,
     {
       ...FULL_INPUT,
       notAfter: 1_764_000_000_000,
       accountHint: 'account-1',
+      endIfBusy: true,
       sourceRef: 'extension-send:3f1c2b7a-8d4e-4f6a-9b0c-1d2e3f4a5b6c',
+      startKey: 'wake:signin:flow-1',
     },
   ],
   RunStatusSchema: enumValues(port.RunStatusSchema),
+  WakeSourceKindSchema: enumValues(port.WakeSourceKindSchema),
+  WakeRequestSchema: [
+    {
+      sourceKind: 'approval',
+      eventId: '01KXQ3P7ADJY9DSXMZW1XGWCV4',
+      start: {
+        ...MINIMAL_INPUT,
+        origin: { kind: 'resume' },
+        continuationHold: true,
+        permissionCeiling: 'runtime-default',
+        approvalVerdict: {
+          approvalId: '01KXQ3P7ADJY9DSXMZW1XGWCV4',
+          capabilityTitle: 'Unregister an agent',
+          outcome: 'denied',
+          endedAt: '2026-11-28T09:00:00.000Z',
+          denyReason: 'not now',
+        },
+      },
+      onlyIfChatExists: { cwd: '/agents/scout' },
+    },
+    {
+      sourceKind: 'ui-action',
+      eventId: 'click-7f3a',
+      start: { ...MINIMAL_INPUT, notAfter: 1_764_000_300_000 },
+    },
+  ],
   StartTurnResultSchema: [{ runId: RUN, status: 'queued', queuePosition: 1 }],
   TurnStartRequestSchema: [
     { ...MINIMAL_INPUT, runId: RUN, attempt: 1, wireOrigin: 'chat' },
@@ -144,7 +137,13 @@ const SAMPLES: Record<string, readonly unknown[]> = {
       openedBy: 'caller',
       runtime: 'claude-code',
       runtimeTurnRef: 42,
-      turnBindingId: 'binding-1',
+    },
+    {
+      kind: 'bound',
+      sessionId: SESSION,
+      agentId: AGENT,
+      turnBindingId: '7f0c2a52-6b1e-4d3a-9a51-2f4d1c0b9e11',
+      openedAt: 1_764_547_200_000,
     },
     {
       kind: 'started',
@@ -265,17 +264,21 @@ describe('every exported schema is plain data', () => {
  * in it, or a class instance (whose methods are functions), makes it false.
  */
 type PlainLeaf = string | number | boolean | null | undefined;
-type IsPlain<T> = T extends PlainLeaf
+// A JSON value (a page event's payload, T11b) is plain by its own type; checked
+// first, so its recursion is never walked.
+type IsPlain<T> = [T] extends [JsonValue]
   ? true
-  : T extends (...args: never[]) => unknown
-    ? false
-    : T extends readonly (infer E)[]
-      ? IsPlain<E>
-      : T extends object
-        ? false extends { [K in keyof T]-?: IsPlain<T[K]> }[keyof T]
-          ? false
-          : true
-        : false;
+  : T extends PlainLeaf
+    ? true
+    : T extends (...args: never[]) => unknown
+      ? false
+      : T extends readonly (infer E)[]
+        ? IsPlain<E>
+        : T extends object
+          ? false extends { [K in keyof T]-?: IsPlain<T[K]> }[keyof T]
+            ? false
+            : true
+          : false;
 type AllPlain<T> = [IsPlain<T>] extends [true] ? true : false;
 type Holds<T extends true> = T;
 type Refuses<T extends false> = T;
@@ -300,53 +303,6 @@ export type PlainDataProof = [
   Refuses<AllPlain<{ at: Date }>>,
   Refuses<AllPlain<{ nested: { list: readonly (() => void)[] } }>>,
 ];
-
-describe('the transition table', () => {
-  /** The fifteen legal pairs: the spec's table (§4.3) and the architect's rows 14 and 15. */
-  const SPEC: ReadonlyArray<readonly [RunStatus | null, RunStatus]> = [
-    [null, 'queued'],
-    [null, 'running'],
-    ['queued', 'queued'],
-    ['queued', 'starting'],
-    ['queued', 'cancelled'],
-    ['queued', 'superseded'],
-    ['starting', 'started'],
-    ['starting', 'queued'],
-    ['starting', 'cancelled'],
-    ['started', 'running'],
-    ['started', 'ended'],
-    ['running', 'ended'],
-    ['ended', 'settled'],
-    ['started', 'queued'],
-    ['running', 'queued'],
-  ];
-  const STATUSES = RunStatusSchema.options;
-
-  it('holds exactly the fifteen rows, numbered 1 to 15', () => {
-    expect(SPEC).toHaveLength(15);
-    expect(RUN_TRANSITIONS.map(({ from, to }) => [from, to])).toEqual(SPEC);
-    expect(RUN_TRANSITIONS.map(({ row }) => row)).toEqual(SPEC.map((_, index) => index + 1));
-    expect(canTransition('starting', 'superseded')).toBe(false);
-  });
-
-  it('answers every pair, legal or not', () => {
-    const legal = new Set(SPEC.map(([from, to]) => `${from}->${to}`));
-    const pairs = [null, ...STATUSES].flatMap((from) => STATUSES.map((to) => [from, to] as const));
-    expect(pairs).toHaveLength(9 * 8);
-    for (const [from, to] of pairs) {
-      expect(canTransition(from, to), `${from} -> ${to}`).toBe(legal.has(`${from}->${to}`));
-    }
-  });
-
-  it('gives every non-terminal status a way out, and none to a terminal one', () => {
-    expect(STATUSES).toHaveLength(8);
-    for (const status of STATUSES) {
-      const exits = STATUSES.filter((to) => to !== status && canTransition(status, to));
-      if (TERMINAL_RUN_STATUSES.includes(status)) expect(exits, status).toEqual([]);
-      else expect(exits.length, status).toBeGreaterThan(0);
-    }
-  });
-});
 
 describe('origins', () => {
   it('names all seventeen kinds, and the samples cover each', () => {
@@ -409,11 +365,11 @@ describe('a start request', () => {
     ).toBe(false);
   });
 
-  it('names where the words wait by <kind>:<id>, and takes no asker yet (T6)', () => {
-    // Purpose: fails if a caller could put a free-form source on the record, or an asker early.
+  it('names where the words wait by <kind>:<id>, and who asked by a dork: reference (T6)', () => {
+    // Purpose: fails if a caller could put a free-form source on the record, or no asker at all.
     const parse = (extra: Record<string, unknown>) =>
       StartTurnInputSchema.safeParse({ ...MINIMAL_INPUT, ...extra }).success;
-    expect(parse({ askedByRef: 'dork:chat:3f1c2b7a' })).toBe(false);
+    expect(parse({ askedByRef: 'dork:chat:3f1c2b7a' })).toBe(true);
     expect(parse({ sourceRef: 'extension-send:row-1' })).toBe(true);
     expect(parse({ sourceRef: 'row-1' })).toBe(false);
     expect(parse({ sourceRef: 'Extension:row 1' })).toBe(false);
@@ -432,16 +388,18 @@ describe('refusals', () => {
       'desk_not_own',
       'account_not_allowed',
       'runtime_mismatch',
+      'package_command_unavailable',
     ]);
   });
 });
 
 describe('facts', () => {
-  it('are the seven the spec names', () => {
+  it('are the eight the specs name (`bound` from computer-side-starts-alone C10-2)', () => {
     const kinds = RunFactSchema.options.map((option) => option.shape.kind.value);
     expect(kinds).toEqual([
       'accepted',
       'started',
+      'bound',
       'delivered',
       'waiting_on_person',
       'resumed_from_person',
@@ -574,6 +532,8 @@ function walkSchema(root: z.ZodType, rootPath: string): { visited: string[]; ref
   const refused: string[] = [];
   const walk = (schema: z.ZodType, path: string): void => {
     visited.push(path);
+    // The shared bounded JSON value (a page event's payload) holds JSON values only.
+    if (schema === CanvasChannelJsonValueSchema) return;
     const def = schema._zod.def as unknown as Record<string, unknown> & { type: string };
     switch (def.type) {
       case 'string':

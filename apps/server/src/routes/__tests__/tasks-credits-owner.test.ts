@@ -59,7 +59,8 @@ describe('schedules on DorkOS credits are the owner’s alone', () => {
   let store: TaskStore;
   let scheduler: TaskSchedulerService;
   let onCredits: Task;
-  let signedInUser: { userId: string; credential: 'cookie' | 'api-key' } | undefined;
+  let signedInUser:
+    { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string } | undefined;
 
   beforeEach(() => {
     state.authEnabled = false;

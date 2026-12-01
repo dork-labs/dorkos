@@ -31,10 +31,22 @@ import {
 } from '../../services/session/index.js';
 import { installTurnContextStore } from '../../services/session/turn-context/index.js';
 import { installWorkLinkStore } from '../../services/work-graph/index.js';
-import { installRunRecord } from '../../services/runs/index.js';
+import {
+  getRunRecord,
+  handOverTurn,
+  installRunRecord,
+  turnPort,
+} from '../../services/runs/index.js';
+import { setRoomTurnDoor } from '../../services/rooms/turn-door/door.js';
+import { reportLostChatMessage } from '../../services/session/chat-messages/chat-message-current.js';
 import { knownChatCwd } from '../../services/core/runtime-seam/live-runtime-cwd.js';
 import { resolveAgentIdForPath } from '../../services/mesh/agent-path-lookup.js';
 import { ulid } from 'ulidx';
+import {
+  outboxLeases,
+  setOutboxLeases,
+} from '../../services/rooms/handoff/outbox/outbox-leases.js';
+import { createRoomOutboxLeases } from '../../services/runs/effects/room-outbox-leases.js';
 import { projectRegistry } from '../../services/projects/project-registry.js';
 import { KnownProjectsStore } from '../../services/projects/known-projects-store.js';
 import { accountRuleRoots } from '../../services/core/usage/account-eligibility.js';
@@ -51,7 +63,10 @@ import {
 } from '../../services/extensions/person-record/person-record.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { chatFolderById } from '../../services/core/agent-identity/session-agent.js';
-import { setContinuationHoldDb } from '../../services/core/turn-power/continuation-hold.js';
+import {
+  ceilingForContinuation,
+  setContinuationHoldDb,
+} from '../../services/core/turn-power/continuation-hold.js';
 import { setOutsideWordsDb } from '../../services/core/turn-power/outside-words.js';
 import {
   createChatRiseFacts,
@@ -67,6 +82,7 @@ import {
   resolveMcpLocalToken,
   readOwnerAccount,
 } from '../../services/core/auth/index.js';
+import { getMcpLocalToken } from '../../services/core/auth/mcp-local-token.js';
 import { setRemoteCommunityDb } from '../../services/communities/remote/state.js';
 import { exposeDesktopSignInMint } from '../../services/core/auth/desktop-sign-in.js';
 import { readGatePosture } from '../../services/core/auth/gate-policy.js';
@@ -78,6 +94,12 @@ import {
 } from '../../services/core/auth/sessions/signed-in-devices.js';
 import { env } from '../../env.js';
 import { initAgentIdentityService } from '../../services/core/agent-identity/index.js';
+import {
+  wireClaimLinks,
+  wireProcessTokenPort,
+  wireTodoLinks,
+  wireWorktreeLinks,
+} from './work-graph.js';
 import { ActivityService } from '../../services/activity/activity-service.js';
 import { wireAuditTrail } from '../../services/audit/index.js';
 import { wireAgentPause } from '../../services/mesh/pause/index.js';
@@ -86,6 +108,11 @@ import { isAgentLaunchCapFull } from '../../services/session/launch/launch-cap.j
 import type { ClaimDataDirectoryResult } from './data-directory.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
 import type { ServerRefs } from '../server-refs.js';
+import { wireScheduledChatMoves } from '../space-views.js';
+import { setCallerOwnerReader } from '../../routes/capability-caller.js';
+import { startSpaceComputers } from '../space-computers.js';
+import { currentServerRole } from '../../lib/server-role.js';
+import { requireRecordSink } from '../../services/session/turn-port/index.js';
 
 /** What {@link wireCoreStores} reads from the startup steps before it. */
 export interface WireCoreStoresInput {
@@ -122,6 +149,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       dir: path.join(dorkHome, 'cache', 'connectors', 'catalog'),
     }),
   });
+  // The computer records: the home's own, and a record for each agent computer (W5).
+  await startSpaceComputers({ db, dorkHome, role: currentServerRole() });
   const connectorAuthorityCleanup = new ConnectorAuthorityCleanupService({ db });
   const connectorBootEpoch = randomUUID();
   const sessionConnectorAttachmentStore = new SessionConnectorAttachmentStore(db);
@@ -164,7 +193,7 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   // starts (spec `turns-survive-restarts` §6.1). Before anything can launch a turn.
   // Its outbox names a chat by the folder it runs in, when the emitter's own
   // naming did not travel with the notice.
-  installRunRecord(db, {
+  const runs = installRunRecord(db, {
     epoch: ulid(),
     // The turn port's door (spec §3.1, §3.5): Mesh and the pause service are
     // read at call time, since both start later in boot.
@@ -182,13 +211,45 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       },
     },
     onResumed: (listener) => agentPause()?.onResumed(listener) ?? (() => {}),
+    // What recovery reads after a restart (spec §7.2, §7.3): each runtime's own
+    // declaration, never an assumption about one, and the bound a turn that
+    // picks a chat up on its own carries (DOR-3037).
+    recovery: {
+      capabilitiesOf: (type) =>
+        runtimeRegistry.has(type) ? runtimeRegistry.get(type).getCapabilities() : undefined,
+      ceilingOf: (sessionId) => ceilingForContinuation(sessionId).permissionCeiling,
+      cwdOf: (sessionId) => knownChatCwd(db, sessionId),
+      reportLost: reportLostChatMessage,
+    },
     handlers: {
       placeOf: (sessionId) => {
         const cwd = knownChatCwd(db, sessionId);
         const agentId = resolveAgentIdForPath(cwd);
         return { ...(cwd ? { cwd } : {}), ...(agentId ? { agentId } : {}) };
       },
+      // A wake starts its turn only in a chat stored somewhere (T7): live in this
+      // process, or in its runtime's storage, which a cold start resumes from.
+      chatExists: async (sessionId, cwd) => {
+        const runtime = await runtimeRegistry.resolveForSession(sessionId);
+        return runtime.hasSession(sessionId) || (await runtime.getSession(cwd, sessionId)) != null;
+      },
     },
+  });
+  // Turn code that reports records needs a sink that takes them, before any turn starts (R4).
+  requireRecordSink();
+  // Which boot carries out a room hand-off or a report is the outbox worker's lease on the
+  // row's effect (spec §6.5, DOR-5217): registered before any room or report is written.
+  setOutboxLeases(createRoomOutboxLeases(getRunRecord()!.effects, runs.epoch));
+  // The door a room's turns start through (T10): the space face, as rooms reach it.
+  setRoomTurnDoor({
+    handOver: (input, handOpts) =>
+      handOverTurn(input, handOpts) ??
+      Promise.reject(new Error('DorkOS is still starting. The room will try again.')),
+    watchSessionEvents: (runId, hear, ended) =>
+      turnPort()?.watchSessionEvents(runId, hear, ended) ?? (() => undefined),
+    stopTurn: (runId) => turnPort()?.stopTurn(runId) ?? Promise.resolve(undefined),
+    withdraw: (runId, why) => turnPort()?.withdraw(runId, why) ?? false,
+    waitsOnPerson: (runId) => turnPort()?.waitsOnPerson(runId) ?? false,
   });
 
   // The durable hold for staged words, on the same beat again: the server tells
@@ -200,11 +261,20 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   // to the person (spec "Agent context viewer", phase 1). Before any runtime
   // registers, so the first turn is recorded; text past 30 days is swept here
   // and on the hourly tick.
-  installTurnContextStore(db);
+  // The local `/mcp` token is the space side's; the record is handed it to sweep.
+  installTurnContextStore(db, () => {
+    const token = getMcpLocalToken();
+    return token !== null ? [token] : [];
+  });
 
   // The work graph's edges (DOR-4968), on the same beat: a first turn's re-key
   // is recorded as it happens, so the first turn must find the store in place.
+  // A worktree made for a chat (DOR-5265), a to-do an agent makes in a chat
+  // (DOR-5266) and a claim and its end (DOR-4972) are recorded the same way.
   installWorkLinkStore(db);
+  wireWorktreeLinks();
+  wireTodoLinks();
+  wireClaimLinks();
 
   // The project registry's saved names (spec `flow-multiproject` §6.1). Loaded
   // here, before extensions start, because a name handed out earlier could
@@ -253,6 +323,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   // and write the `session_metadata` table. Must happen before any route or
   // service uses these methods. See ADR 0255.
   runtimeRegistry.setDb(db);
+  // A scheduled chat's task run and beat rows move with its rekey (DOR-3703, §5.12).
+  wireScheduledChatMoves();
   // Whether each chat's latest turn was held, for the turns that pick it up on their own (DOR-3037).
   setContinuationHoldDb(db);
   // Whether each chat's latest turn read outside words, so a restart cannot clear it (DOR-4148).
@@ -317,8 +389,12 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   }
   // The desktop window signs in by itself (F3): its shell mints a code here
   // over the process channel (`services/core/auth/desktop-sign-in.ts`).
+  // The owner's account id, read once here and handed on: the desktop sign-in,
+  // and the capability caller's person (`routes/capability-caller.ts`, DOR-5313).
+  const ownerAccountId = () => readOwnerAccount()?.id ?? null;
+  setCallerOwnerReader(ownerAccountId);
   exposeDesktopSignInMint({
-    ownerId: () => readOwnerAccount()?.id ?? null,
+    ownerId: ownerAccountId,
     asksOnThisComputer: () => readGatePosture().askOnThisComputer,
   });
   setRemoteCommunityDb(db);
@@ -347,6 +423,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   // first request, whose agent-identity step in the chain reaches this
   // singleton lazily (it has no database handle in scope, same as `getAuth`).
   initAgentIdentityService(db);
+  // The runtimes report the processes that hold its tokens through a port (DOR-5264).
+  wireProcessTokenPort();
 
   // Initialize Activity Service and prune stale events
   const activityService = new ActivityService(db);
@@ -385,3 +463,20 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
 
 /** What {@link wireCoreStores} hands the steps after it. */
 export type WireCoreStoresResult = Awaited<ReturnType<typeof wireCoreStores>>;
+
+/**
+ * Refuse to go on booting without the room outbox leases. An empty slot lets every boot write
+ * every hand-off and report row (`heldHere` answers yes), which is meant for unit tests only;
+ * a server that forgot to register them would let two boots carry out one row. A boot error
+ * says why at once instead (DOR-5217).
+ *
+ * @param step - The startup step about to build rooms or report-back, for the error.
+ * @throws {Error} When no leases are registered.
+ */
+export function requireOutboxLeases(step: string): void {
+  if (!outboxLeases()) {
+    throw new Error(
+      `Startup: the room outbox leases are not registered before ${step}. wireCoreStores() registers them.`
+    );
+  }
+}

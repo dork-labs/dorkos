@@ -335,19 +335,6 @@ export const PendingExtensionApprovalSchema = z
 /** One extension waiting for a person to allow it to run. */
 export type PendingExtensionApproval = z.infer<typeof PendingExtensionApprovalSchema>;
 
-/** Response of `GET /api/extensions/pending-approvals`. */
-export const PendingExtensionApprovalsResponseSchema = z
-  .object({
-    /** Every extension that is waiting, oldest first. */
-    approvals: z.array(PendingExtensionApprovalSchema),
-  })
-  .openapi('PendingExtensionApprovalsResponse');
-
-/** Response of `GET /api/extensions/pending-approvals`. */
-export type PendingExtensionApprovalsResponse = z.infer<
-  typeof PendingExtensionApprovalsResponseSchema
->;
-
 /**
  * Body of `POST /api/extensions/:id/dismiss-approval` ("Not now").
  *
@@ -386,7 +373,7 @@ export interface ExtensionCopyIdentity {
 }
 
 /**
- * Optional body of `POST /api/extensions/:id/approve`: the copy the person was
+ * Optional body of `PUT /api/extensions/:id/run-approval`: the copy the person was
  * shown. When present, the approval is refused with `412 precondition_failed` unless
  * the copy on disk is still exactly that one, so a click on an old row can
  * never approve a copy that took its place (another plugin, or a project folder
@@ -438,7 +425,7 @@ export const ApproveExtensionRequestSchema = z
   })
   .openapi('ApproveExtensionRequest');
 
-/** Optional body of `POST /api/extensions/:id/approve`. */
+/** Optional body of `PUT /api/extensions/:id/run-approval`. */
 export type ApproveExtensionRequest = z.infer<typeof ApproveExtensionRequestSchema>;
 
 /**

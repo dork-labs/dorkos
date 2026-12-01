@@ -6,8 +6,9 @@
  * All three routes that touch `session_touches` go through here, so they ask
  * one question — {@link isPersonAtTheApp} — and save under the same id. They
  * live here rather than in `routes/sessions.ts` to keep that file under the
- * size rule, mirroring `session-queue-handler.ts`. `POST /:id/stream-health`
- * mounts beside `/opened` for the same reason.
+ * size rule, mirroring `session-queue-handler.ts`. The window's other signal,
+ * `POST /:id/stream-health`, is `sessions.report_stream_health` on the
+ * capability mount (DOR-4978).
  *
  * @module routes/session-touch-handler
  */
@@ -21,7 +22,6 @@ import { invalidSessionId } from './session-route-replies.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { getSessionTouchStore, laterIso } from '../services/session/origin/session-touch-store.js';
 import type { ResolveTouches } from '../services/session/origin/touched-by-you-overlay.js';
-import { sessionStreamHealthHandler } from './session-stream-health-handler.js';
 
 /**
  * `POST /api/sessions/:id/opened` — the chat page is showing this chat (D3).
@@ -77,31 +77,33 @@ export function recordWroteIfPerson(facts: RequestFacts, chatId: string): void {
  *
  * @param touchedSince - ISO-8601 time from the query.
  * @param resolveTouches - The batched lookup; absent means nothing is kept.
+ * @param until - Keep only touches at or before this time: what page one kept.
  */
 export function touchedSinceKeeper(
   touchedSince: string,
-  resolveTouches: ResolveTouches | undefined
+  resolveTouches: ResolveTouches | undefined,
+  until?: string
 ): (merged: readonly { id: string }[]) => ReadonlySet<string> {
   const since = Date.parse(touchedSince);
+  const last = until === undefined ? Infinity : Date.parse(until);
   return (merged) => {
     const kept = new Set<string>();
     if (!resolveTouches || merged.length === 0) return kept;
     for (const [id, touch] of resolveTouches(merged.map((s) => s.id))) {
       const touchedAt = laterIso(touch.openedAt, touch.wroteAt);
-      if (touchedAt && Date.parse(touchedAt) >= since) kept.add(id);
+      const at = touchedAt ? Date.parse(touchedAt) : NaN;
+      if (at >= since && at <= last) kept.add(id);
     }
     return kept;
   };
 }
 
 /**
- * Mount the two signals an app window sends about a chat it shows:
- * `POST /:id/opened` (above) and `POST /:id/stream-health` (handled in
- * `session-stream-health-handler.ts`).
+ * Mount the signal an app window sends when it shows a chat: `POST /:id/opened`
+ * (above).
  *
  * @param router - The `/api/sessions` route group.
  */
 export function mountWindowSignalRoutes(router: Hono<ApiEnv>): void {
   router.post('/:id/opened', sessionOpenedHandler);
-  router.post('/:id/stream-health', sessionStreamHealthHandler);
 }

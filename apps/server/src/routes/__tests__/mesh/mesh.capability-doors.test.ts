@@ -2,7 +2,8 @@
  * The agent registry's doors on the capability mount (DOR-4978): every change
  * to the registry, and the denied-folder list, refuse an agent and a program
  * before anything is read or changed; the reads an agent may make leave out
- * another agent's private fields, and keep its own.
+ * another agent's private fields, and keep its own, on the mount and on the
+ * reads still served by hand (DOR-5300).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
@@ -16,6 +17,7 @@ import type { AgentIdentity } from '../../../services/core/agent-identity/agent-
 import { meshDomain } from '../../../services/mesh/doors/mesh-capabilities.js';
 import { meshRefusal } from '../../../services/mesh/doors/mesh-refusals.js';
 import { toolRefusalProblem } from '../../capability-refusals.js';
+import { createMeshRoutes } from '../../mesh.js';
 import {
   createMockMeshCore,
   fixtureServer,
@@ -23,6 +25,8 @@ import {
   useLoginOffConfig,
   type MockMeshCore,
 } from './mesh.fixtures.js';
+import { meshDoorPorts } from './mesh-read-views.js';
+import { useProgramKeys } from '../../../http/__tests__/program-keys.js';
 
 useLoginOffConfig();
 
@@ -31,7 +35,9 @@ const SCOUT = {
   id: 'agent-scout',
   name: 'scout',
   runtime: 'claude-code' as const,
+  registeredAt: '2026-11-01T00:00:00.000Z',
   persona: 'Scout’s own instructions.',
+  conventions: { soul: true },
   permissions: { areas: { agents: 'allowed' } },
   mcpServers: [{ name: 'notes' }],
   workspace: { mode: 'home' },
@@ -46,11 +52,14 @@ const AS_SCOUT: AgentIdentity = {
   displayName: 'Scout',
   createdAt: '2026-11-25T00:00:00.000Z',
 };
-const PRIVATE = ['persona', 'permissions', 'mcpServers', 'workspace', 'projectPath'];
+const PRIVATE = ['persona', 'conventions', 'permissions', 'mcpServers', 'workspace', 'projectPath'];
 
 let meshCore: MockMeshCore & Record<string, ReturnType<typeof vi.fn>>;
 
-/** Serve the doors, standing in for the chain having resolved `identity` when given. */
+/**
+ * Serve the doors, then the hand routes, as the app mounts them, standing in
+ * for the chain having resolved `identity` when given.
+ */
 function serve(identity?: AgentIdentity): void {
   const before: MiddlewareHandler<ApiEnv> = async (c, next) => {
     if (identity) c.set('agentIdentity', identity);
@@ -58,7 +67,15 @@ function serve(identity?: AgentIdentity): void {
   };
   fixtureTarget.mount(
     honoGroupListener(
-      capabilityGroup(meshDomain, { meshDeps: { meshCore: meshCore as unknown as MeshCore } }),
+      [
+        capabilityGroup(meshDomain, {
+          meshDeps: { meshCore: meshCore as unknown as MeshCore, ...meshDoorPorts },
+        }),
+        {
+          path: '/api/mesh',
+          routes: createMeshRoutes({ meshCore: meshCore as unknown as MeshCore }),
+        },
+      ],
       { before }
     )
   );
@@ -81,6 +98,7 @@ beforeEach(() => {
       ],
       accessRules: [],
     })),
+    getAgentAccess: vi.fn(() => [SCOUT, RANGER]),
     allowCrossNamespace: vi.fn(),
     denyCrossNamespace: vi.fn(),
   } as typeof meshCore;
@@ -89,26 +107,26 @@ beforeEach(() => {
   meshCore.listWithHealth.mockReturnValue([SCOUT, RANGER]);
   meshCore.listWithPaths.mockReturnValue([
     { id: SCOUT.id, name: SCOUT.name, projectPath: HOMES['agent-scout'] },
+    { id: RANGER.id, name: RANGER.name, projectPath: HOMES['agent-ranger'] },
   ]);
 });
 
 /** Every person-only door, as a request. */
 const PERSON_DOORS = [
   () => request(fixtureServer).get('/api/mesh/denied'),
-  () =>
-    request(fixtureServer)
-      .post('/api/mesh/discover')
-      .send({ roots: ['/projects'] }),
   () => request(fixtureServer).post('/api/mesh/agents').send({ path: '/projects/new' }),
   () => request(fixtureServer).delete('/api/mesh/agents/agent-ranger'),
   () => request(fixtureServer).delete('/api/mesh/agents/agent-ranger/data'),
-  () => request(fixtureServer).post('/api/mesh/deny').send({ path: '/projects/new' }),
+  () => request(fixtureServer).post('/api/mesh/denied').send({ path: '/projects/new' }),
   () => request(fixtureServer).delete('/api/mesh/denied?path=/projects/new'),
   () =>
     request(fixtureServer)
       .put('/api/mesh/topology/access')
       .send({ sourceNamespace: '*', targetNamespace: '*', action: 'allow' }),
 ];
+
+// The gate verifies a presented key in every posture (DOR-5313): these are live keys.
+useProgramKeys([{ bearer: 'some-key', keyId: 'key-some-key', userId: 'user-program' }]);
 
 describe('a person’s registry doors', () => {
   it('refuse an agent on every door, before anything is read or changed', async () => {
@@ -124,7 +142,7 @@ describe('a person’s registry doors', () => {
   it('name the tool an agent uses instead, where there is one', async () => {
     serve(AS_SCOUT);
     const deny = await request(fixtureServer)
-      .post('/api/mesh/deny')
+      .post('/api/mesh/denied')
       .set('X-DorkOS-Agent', 'scout-token')
       .send({ path: '/projects/new' });
     expect(deny.body.detail).toBe('Agents hide a folder from discovery with mesh_deny.');
@@ -153,6 +171,25 @@ describe('a person’s registry doors', () => {
       .send({ sourceNamespace: '*', targetNamespace: '*', action: 'deny' });
     expect(rule.status).toBe(200);
     expect(meshCore.denyCrossNamespace).toHaveBeenCalledWith('*', '*');
+  });
+
+  it('page the denied folders in the order the list keeps, newest first', async () => {
+    const rows = ['/c', '/b', '/a'].map((path, i) => ({
+      path,
+      deniedBy: 'owner',
+      deniedAt: `2026-11-2${7 - i}T00:00:00.000Z`,
+    }));
+    meshCore.listDenied.mockReturnValue(rows);
+    serve();
+    const first = await request(fixtureServer).get('/api/mesh/denied?limit=2');
+    const next = encodeURIComponent(first.body.nextCursor);
+    const second = await request(fixtureServer).get(`/api/mesh/denied?limit=2&cursor=${next}`);
+    const paths = [...first.body.denied, ...second.body.denied].map(
+      (r: { path: string }) => r.path
+    );
+    expect(paths).toEqual(['/c', '/b', '/a']);
+    expect(second.body.nextCursor).toBeNull();
+    expect((await request(fixtureServer).get('/api/mesh/denied?cursor=nope')).status).toBe(400);
   });
 
   it('refuse a bad icon in a fixed sentence that does not echo what was sent', () => {
@@ -228,5 +265,90 @@ describe('the registry reads an agent may make', () => {
     serve();
     const { scout } = await roster({ 'X-DorkOS-Agent': 'not-a-real-token' });
     for (const field of PRIVATE) expect(scout).not.toHaveProperty(field);
+  });
+});
+
+describe('the registry reads still served by hand (DOR-5300)', () => {
+  /** Each hand read, as `headers` reads it, and what a whole Scout and Ranger look like in it. */
+  const HAND_READS = Object.entries({
+    one: {
+      read: async (headers: Record<string, string>) => {
+        const get = (id: string) =>
+          request(fixtureServer).get(`/api/mesh/agents/${id}`).set(headers);
+        return [(await get(SCOUT.id)).body, (await get(RANGER.id)).body];
+      },
+      whole: [SCOUT, RANGER],
+    },
+    access: {
+      read: async (headers: Record<string, string>) =>
+        (await request(fixtureServer).get('/api/mesh/agents/x/access').set(headers)).body.agents,
+      whole: [SCOUT, RANGER],
+    },
+    paths: {
+      read: async (headers: Record<string, string>) =>
+        (await request(fixtureServer).get('/api/mesh/agents/paths').set(headers)).body.agents,
+      whole: [
+        { id: SCOUT.id, projectPath: HOMES['agent-scout'] },
+        { id: RANGER.id, projectPath: HOMES['agent-ranger'] },
+      ],
+    },
+  });
+
+  it.each(HAND_READS)(
+    '%s: leaves out another agent’s private fields, and keeps the agent’s own',
+    async (_name, { read, whole }) => {
+      serve(AS_SCOUT);
+      const [scout, ranger] = await read({ 'X-DorkOS-Agent': 'scout-token' });
+      expect(ranger.id).toBe(RANGER.id);
+      for (const field of PRIVATE) expect(ranger).not.toHaveProperty(field);
+      expect(scout).toMatchObject(whole[0]!);
+    }
+  );
+
+  it.each(HAND_READS)('%s: gives the person every field', async (_name, { read, whole }) => {
+    serve();
+    const [scout, ranger] = await read({});
+    expect(scout).toMatchObject(whole[0]!);
+    expect(ranger).toMatchObject(whole[1]!);
+  });
+
+  it.each(HAND_READS)(
+    '%s: treats an agent token that resolves to nobody as another agent',
+    async (_name, { read }) => {
+      serve();
+      const [scout] = await read({ 'X-DorkOS-Agent': 'not-a-real-token' });
+      for (const field of PRIVATE) expect(scout).not.toHaveProperty(field);
+    }
+  );
+});
+
+describe('the roster, a page at a time (DOR-4982)', () => {
+  // Purpose: the registry lists newest registered first; every page read in
+  // turn keeps that order, and the cursor is sealed to its reader, since an
+  // agent reads other agents without their private fields.
+  it('keeps the newest-registered order across pages, and refuses another reader’s cursor', async () => {
+    const at = (day: number) => `2026-11-0${day}T00:00:00.000Z`;
+    const agents = [
+      { ...RANGER, id: 'agent-b', registeredAt: at(3) },
+      { ...SCOUT, id: 'agent-c', registeredAt: at(2) },
+      { ...RANGER, id: 'agent-a', registeredAt: at(1) },
+    ];
+    meshCore.listWithHealth.mockReturnValue(agents);
+    serve();
+    const ids: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const after: string = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
+      const page = await request(fixtureServer).get(`/api/mesh/agents?limit=1${after}`);
+      ids.push(...page.body.agents.map((agent: { id: string }) => agent.id));
+      cursor = page.body.nextCursor;
+    } while (cursor);
+    expect(ids).toEqual(['agent-b', 'agent-c', 'agent-a']);
+
+    const first = await request(fixtureServer).get('/api/mesh/agents?limit=1');
+    const asAgent = await request(fixtureServer)
+      .get(`/api/mesh/agents?limit=1&cursor=${encodeURIComponent(first.body.nextCursor)}`)
+      .set('X-DorkOS-Agent', 'not-a-real-token');
+    expect(asAgent.status).toBe(400);
   });
 });

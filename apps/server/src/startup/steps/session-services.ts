@@ -9,6 +9,10 @@
  */
 import { createComputerTurnPort } from '../../services/session/turn-port/computer-turn-port.js';
 import { setComputerTurnPort } from '../../services/session/turn-port/index.js';
+import { setTurnPreparer } from '../../services/session/turn-port/preparers.js';
+import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { resolveTurnRuntimeType } from '../../services/runtimes/shared/resolve-agent-runtime-type.js';
+import { runRoomFilesStep } from '../../services/rooms/turn-door/room-files.js';
 import { initSeenVersions } from '../../services/session/new-since/seen-versions.js';
 import { IS_DEV_BUILD, SERVER_VERSION } from '../../lib/version.js';
 import {
@@ -27,10 +31,18 @@ import {
 } from '../../services/extensions/agent-send/agent-send.js';
 import { AgentSendStore } from '../../services/extensions/agent-send/agent-send-store.js';
 import { wireChatMessaging } from '../../services/session/chat-messages/chat-message-wiring.js';
+import { setSpinOffTurnPort } from '../../services/session/chat-messages/startup/spin-off-startup.js';
+import { handOverTurn, turnPort } from '../../services/runs/index.js';
 import { ChatMessageStore } from '../../services/session/chat-messages/chat-message-store.js';
+import { wireChatRowsPort } from '../space-views.js';
 import { wireTodos } from '../../services/todos/todo-wiring.js';
+import { wakeChat } from '../../services/runs/index.js';
 import { wireWorkQueue } from '../../services/work-queue/work-queue-wiring.js';
 import { wireWorkClaims } from '../../services/session/claims/work-claim-wiring.js';
+import { wireProgramClaims } from '../../services/session/claims/program-claim-wiring.js';
+import { liveProgramIds } from '../../services/core/auth/programs/program-store.js';
+import { onProgramKeyVerified } from '../../services/core/auth/session-gate.js';
+import { recordAudit } from '../../services/audit/audit-trail.js';
 import {
   setOnEveryAgentEnded,
   createEveryAgentEndedRecorder,
@@ -88,7 +100,7 @@ import {
   setDeclaredReaders,
 } from '../../services/core/turn-power/declared-readers.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
-import type { WireCoreStoresResult } from './core-stores.js';
+import { requireOutboxLeases, type WireCoreStoresResult } from './core-stores.js';
 import type { ClaimDataDirectoryResult } from './data-directory.js';
 import type { ServerRefs } from '../server-refs.js';
 
@@ -107,6 +119,8 @@ export interface WireSessionServicesInput {
  */
 export async function wireSessionServices(refs: ServerRefs, built: WireSessionServicesInput) {
   const { db, activityService, dorkHome } = built;
+  // Report-back carries out outbox rows: only under the run record's leases (DOR-5217).
+  requireOutboxLeases('report-back');
   // Who started a chat that no person typed into, and the seam that starts
   // one for an extension (`api.startWork`, `ctx.sessions.start`, spec
   // `flow-multiproject` §7.7). Before extensions start, so a `register()` that
@@ -132,7 +146,16 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
     createComputerTurnPort({
       meshCore: () => refs.meshCore,
       roomSessionPlace: () => refs.roomSessionPlacePort,
+      // A room's turn launches on its own path (T10): the registry and the runtime ladder.
+      roomLaunch: { runtimes: runtimeRegistry, runtimeTypeOf: resolveTurnRuntimeType },
+      // The runtime a chat is bound to, never a default: a protected start's binding (T11b).
+      boundRuntimeOf: (sessionId) =>
+        runtimeRegistry.getSessionBindings([sessionId]).get(sessionId)?.runtime,
     })
+  );
+  // A room turn's worktree refresh, run when the turn launches, by name (`room-files`).
+  setTurnPreparer('room-files', (preparation, sessionId) =>
+    runRoomFilesStep(preparation, sessionId)
   );
   // The seam behind `ctx.agent.send` (DOR-2683): an extension sending one of
   // the person's agents a message. Built before extensions start, beside the
@@ -151,18 +174,25 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   // and `chat_stop`, the sender stamp, and the ceiling a chat-sent queue row
   // launches under. Wired before any runtime turn can run, so a row adopted
   // after a restart already finds its ceiling.
+  const chatMessageStore = new ChatMessageStore(db);
   const chatMessaging = wireChatMessaging({
     db,
-    store: new ChatMessageStore(db),
+    store: chatMessageStore,
     meshCore: () => refs.meshCore,
     roomSessionPlace: () => refs.roomSessionPlacePort,
+    // A chat message starts its turn through the turn port (T6b).
+    turns: { handOver: handOverTurn, port: turnPort },
   });
+  // The computer side's view of those rows: a rekey carries them, a history reads stops.
+  wireChatRowsPort(chatMessageStore);
+  // A spin-off's first turn starts through the turn port (T6).
+  setSpinOffTurnPort({ handOver: handOverTurn, port: turnPort });
   // What agents promised (spec `heartbeats` §12). The due timers are rebuilt
   // from the table here, so a restart loses no wake and no missed mark.
   const todoPromises = (refs.todoWiring = wireTodos({
     db,
     meshCore: () => refs.meshCore,
-    roomSessionPlace: () => refs.roomSessionPlacePort,
+    wake: (request) => wakeChat(request),
   }));
   // An agent's next queued item starts on its own when a slot frees (DOR-3462).
   const workQueue = (refs.workQueueWiring = wireWorkQueue({
@@ -172,7 +202,26 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
     meshCore: () => refs.meshCore,
   }));
   // One agent's chats claiming work so two never take the same job (DOR-4019).
-  const workClaims = (refs.workClaimWiring = wireWorkClaims({ db, meshCore: () => refs.meshCore }));
+  const workClaims = (refs.workClaimWiring = wireWorkClaims({
+    db,
+    meshCore: () => refs.meshCore,
+    liveKeys: (keyIds) => liveProgramIds(db, keyIds),
+  }));
+  // A session outside DorkOS claiming work by its own API key (DOR-5463): any call its key
+  // makes keeps its claims alive, and a key that stops working ends them.
+  const programClaims = wireProgramClaims({
+    db,
+    liveKeys: (keyIds) => liveProgramIds(db, keyIds),
+    audit: recordAudit,
+  });
+  const stopRenewing = onProgramKeyVerified((keyId) => programClaims.service.renew(keyId));
+  refs.programClaimWiring = {
+    ...programClaims,
+    stop: () => {
+      stopRenewing();
+      programClaims.stop();
+    },
+  };
   // Sharing with every agent that ends as a side effect (a disconnect, a move
   // to a DorkOS account) is recorded too, so every change to it leaves a
   // trace. Set here, before any provider registers, so boot-time changes count.
@@ -313,13 +362,20 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       activity: activityService,
       // Read when an automatic handoff fires, long after boot: the app and its
       // Mesh and room ports exist by then (the app is created further down).
-      launchDeps: () => ({ meshCore: refs.meshCore, roomSessionPlace: refs.roomSessionPlacePort }),
+      launchDeps: () => ({
+        meshCore: refs.meshCore,
+        roomSessionPlace: refs.roomSessionPlacePort,
+        // The automatic move starts its new chat through the turn port (T6e).
+        turns: { handOver: handOverTurn, port: turnPort },
+      }),
     });
     // Waits for an account's reset, confirms it with a reading and resumes the
     // session by itself. After the planner, which settles pre-restart `auto`
     // plans before this re-arms the stored waits.
     const uninstallResume = installResumeService({
       launchDeps: () => ({ meshCore: refs.meshCore, roomSessionPlace: refs.roomSessionPlacePort }),
+      // A resume is saved as a run through the turn port, and waits for a slot (T6e).
+      port: turnPort,
       // Task 2.2's idle probe, for an account the store cannot confirm on its
       // own. An account it cannot probe is still confirmed from store readings.
       probe: probeForReset,
@@ -367,6 +423,7 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
     todoPromises,
     workQueue,
     workClaims,
+    programClaims,
     arrivalRecord,
     personSetPermissions,
     permissionObserver,

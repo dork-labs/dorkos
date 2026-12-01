@@ -53,7 +53,7 @@ import {
   frontDoorSubjectOf,
 } from '../services/core/operator/front-door-settings.js';
 import { APPROVAL_TOKEN_HEADER, trustedCaller } from '../services/core/capabilities/index.js';
-import { presentsAgentIdentity } from '../middleware/agent-identity.js';
+import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import {
   clearsTheAgentBar,
   readCallerAuthority,
@@ -115,7 +115,7 @@ router.get('/', async (c) => {
   const tunnel = tunnelManager.status;
   const storedTunnel = configManager.get('tunnel');
   // What a start would actually use, asked of the one resolver both the boot
-  // autostart and POST /api/tunnel/start read (DOR-1738). Asking it — rather
+  // autostart and PUT /api/tunnel read (DOR-1738). Asking it — rather
   // than re-deriving "env or config" here — is what stops this block from
   // describing a tunnel nobody would get.
   const wouldStartWith = resolveTunnelSettings({
@@ -593,33 +593,24 @@ function requestConfigWriteAuthority(caller: RequestFacts): ConfigWriteAuthority
 
 router.patch('/', (c) => patchConfig(c, requestConfigWriteAuthority));
 
-/** PUT /api/config/agents/defaultAgent — set the default agent by name. */
-router.put('/agents/defaultAgent', (c) => {
-  try {
-    const { value } = readJsonBody(c, { emptyAs: {} }) as { value?: unknown };
-    if (typeof value !== 'string' || !value.trim()) {
-      return problem(c, 'invalid_request', {
-        detail: 'Send the agent’s name as a non-empty `value`.',
-      });
-    }
-
-    // Falls back to the schema's own defaults rather than a second copy of them,
-    // and writes the STORED spelling of `defaultDirectory` straight back — this
-    // route changes the default agent, not where agents live.
-    const agents = configManager.get('agents') ?? USER_CONFIG_DEFAULTS.agents;
-    configManager.set('agents', { ...agents, defaultAgent: value.trim() });
-    // A purpose-built writer: it can only ever move `agents.defaultAgent`, so it
-    // takes the audit line rather than the policy the general settings door
-    // runs. The line used to be `debug` and named the VALUE — a production
-    // install logs at info, so it was never written at all (DOR-1237).
-    logConfigWrite('the default-agent route', 'agents', agents, configManager.get('agents'));
-
-    return c.json({ success: true, defaultAgent: value.trim() });
-  } catch (err) {
-    logger.error('[Config] PUT agents/defaultAgent failed', logError(err));
-    return problem(c, 'internal_error');
-  }
-});
+/**
+ * Set the agent a new chat starts with: the writer behind `config.set_default_agent`, which the
+ * capability mount serves on `PUT /api/config/agents/defaultAgent`
+ * (`services/core/config/default-agent/default-agent-capability.ts`, DOR-4978).
+ *
+ * A purpose-built writer: it can only ever move `agents.defaultAgent`, so it takes the audit
+ * line rather than the policy the general settings door runs. It falls back to the schema's own
+ * defaults rather than a second copy of them, and writes the STORED spelling of
+ * `defaultDirectory` straight back: it changes the default agent, not where agents live. The
+ * line is at info, so a production install writes it (DOR-1237).
+ *
+ * @param name - The agent's name, already trimmed and non-empty.
+ */
+export function writeDefaultAgent(name: string): void {
+  const agents = configManager.get('agents') ?? USER_CONFIG_DEFAULTS.agents;
+  configManager.set('agents', { ...agents, defaultAgent: name });
+  logConfigWrite('the default-agent route', 'agents', agents, configManager.get('agents'));
+}
 
 /** Why the local MCP token can't be shown or replaced while `MCP_API_KEY` is set. */
 const MCP_TOKEN_OVERRIDDEN = 'MCP_API_KEY is set, so clients use it instead of the local token.';

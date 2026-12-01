@@ -1,6 +1,6 @@
 /**
  * OpenAPI entries for the out-of-usage routes (spec `claude-account-fleet` D9):
- * `continue-options`, `continue`, `wait` and `continue/cancel`, plus the
+ * `continue` (POST and DELETE) and `wait`, plus the
  * `limit-history` read (spec `claude-account-ui` §7.1), projected from the same
  * schemas the routes parse and answer with.
  *
@@ -10,7 +10,6 @@ import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import { LimitHistoryResponseSchema } from '@dorkos/shared/account-usage';
 import {
-  ContinueOptionsResponseSchema,
   ContinueSessionRequestSchema,
   ContinueSessionResponseSchema,
   LimitPlanResponseSchema,
@@ -18,41 +17,23 @@ import {
 } from '@dorkos/shared/schemas';
 import { problemResponse } from '../../core/openapi/problem-openapi.js';
 
-const params = z.object({ id: z.string().uuid() });
+const params = z.object({ sessionId: z.string().uuid() });
 const error = problemResponse;
-const noLimit = error('The session has not run out of usage, so there is nothing to change.');
 const peopleOnly = error('Only a person can move or hold a session; an agent identity is refused.');
 const flowUnreachable = error(
   'The session is held by the account advisor (a Flow run), and it could not be reached, so nothing changed.'
 );
 
 /**
- * Register the four out-of-usage routes and the limit history on the OpenAPI registry.
+ * Register the three out-of-usage routes and the limit history on the OpenAPI registry.
+ * `continue-options` is the mount's (`sessions.get_continue_options`).
  *
  * @param registry - The server's OpenAPI registry.
  */
 export function registerSessionContinueOpenApi(registry: OpenAPIRegistry): void {
   registry.registerPath({
-    method: 'get',
-    path: '/api/sessions/{id}/continue-options',
-    tags: ['Sessions'],
-    summary: 'List the accounts a session that ran out of usage could continue on',
-    description:
-      "The session's current plan, and the accounts to offer in order, each with its usage and a plain-words reason. The account that ran out is left out. `advised` says whether the account advisor's ranking was used. A person may pick any listed account, including one marked not eligible.",
-    request: { params },
-    responses: {
-      200: {
-        description: 'The plan and the ranked accounts.',
-        content: { 'application/json': { schema: ContinueOptionsResponseSchema } },
-      },
-      400: error('The session id is not valid.'),
-      403: peopleOnly,
-      409: noLimit,
-    },
-  });
-  registry.registerPath({
     method: 'post',
-    path: '/api/sessions/{id}/continue',
+    path: '/api/sessions/{sessionId}/continue',
     tags: ['Sessions'],
     summary: 'Continue a session that ran out of usage, on another account or model',
     description:
@@ -80,7 +61,7 @@ export function registerSessionContinueOpenApi(registry: OpenAPIRegistry): void 
   });
   registry.registerPath({
     method: 'post',
-    path: '/api/sessions/{id}/wait',
+    path: '/api/sessions/{sessionId}/wait',
     tags: ['Sessions'],
     summary: 'Wait for the account to reset',
     description:
@@ -101,8 +82,9 @@ export function registerSessionContinueOpenApi(registry: OpenAPIRegistry): void 
     },
   });
   registry.registerPath({
-    method: 'post',
-    path: '/api/sessions/{id}/continue/cancel',
+    method: 'delete',
+    path: '/api/sessions/{sessionId}/continue',
+    operationId: 'sessions.cancel_continue',
     tags: ['Sessions'],
     summary: 'Cancel a pending handoff to another account',
     description:
@@ -120,7 +102,7 @@ export function registerSessionContinueOpenApi(registry: OpenAPIRegistry): void 
   });
   registry.registerPath({
     method: 'get',
-    path: '/api/sessions/{id}/limit-history',
+    path: '/api/sessions/{sessionId}/limit-history',
     tags: ['Sessions'],
     summary: 'List how the session got past its recent usage limits',
     description:

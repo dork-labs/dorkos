@@ -20,6 +20,7 @@
  *
  * @vitest-environment node
  */
+import { createTaskToolReach } from '../../../../../startup/agent-tool-reach/task-tool-reach.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,15 +43,15 @@ vi.mock('../../../../../lib/logger.js', () => ({
 }));
 vi.mock('@dorkos/shared/manifest', () => ({ readManifest: vi.fn().mockResolvedValue(null) }));
 
-import { createDorkOsToolServer, handRegisteredInSessionTools } from '../index.js';
+import { createDorkOsToolServer } from '../index.js';
 import {
   ALWAYS_LOADED_TOOLS,
   AGENT_TO_AGENT_TOOLS,
   alwaysLoadedToolsFor,
-  inSessionToolName,
 } from '../tool-exposure.js';
+import { inSessionToolName } from '../../../../core/tool-names/tool-names.js';
 import { DORKOS_AGENT_TOOLS, READ_ONLY_TOOLS } from '../../tool-gate/auto-allow.js';
-import { READ_ONLY_MCP_TOOL_NAMES } from '../../../../core/external-mcp/tool-security.js';
+import { readOnlyMcpToolNamesOf } from '../../../../core/external-mcp/tool-security.js';
 import { composeCapabilityRegistryForDocs } from '../../../../core/self-description/dorkos-registry.js';
 import {
   initPermissionGate,
@@ -64,7 +65,7 @@ import { ApprovalService } from '../../../../core/approvals/index.js';
 import { eventFanOut } from '../../../../core/event-fan-out.js';
 import { permissionActions } from '../../../../core/permissions/index.js';
 import { resolveToolVisibility } from '../../../shared/permission-tool-filter.js';
-import { createAgentRuntimeMcpServer } from '../../../connector-mcp/agent-runtime-server.js';
+import { agentToolsTestServer } from '../../../connector-mcp/__tests__/agent-tools-test-server.js';
 import {
   startConnectorRuntimeMcpListener,
   type ConnectorRuntimeMcpListener,
@@ -74,12 +75,15 @@ import {
   CONNECTOR_RUNTIME_KIND_HEADER,
 } from '../../../connector-tools.js';
 import { createServerPrincipal } from '../../../../connectors/principal/server-principal.js';
-import type { McpToolDeps } from '../types.js';
+import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
 import type { CapabilityRegistry } from '../../../../core/capabilities/index.js';
 import {
   clearTestHomes,
   registerEveryFolderAsHome,
 } from '../../../../core/agent-identity/__tests__/agent-home-fixture.js';
+
+/** Shows every action: these rows are about Blocked, and a Mac's member sees all (member-checks §7.4). */
+const SEES_ALL = { kind: 'member', sees: () => true } as const;
 
 const FIXTURE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -114,15 +118,16 @@ const principal = createServerPrincipal({
 });
 
 /** Deps with every optional service handle present, so the whole surface builds. */
-function createFullDeps(): McpToolDeps {
+function createFullDeps(): AgentToolDeps {
   const stub = {} as never;
   return {
     transcriptReader: {
       listSessions: vi.fn().mockResolvedValue([]),
-    } as unknown as McpToolDeps['transcriptReader'],
+    } as unknown as AgentToolDeps['transcriptReader'],
     defaultCwd: '/tmp/dor-2685-every-list',
     dorkHome: '/tmp/dorkos-test-home',
     taskStore: stub,
+    tasksReach: createTaskToolReach(),
     relayCore: stub,
     adapterManager: stub,
     traceStore: stub,
@@ -226,9 +231,6 @@ describe('the extension namespace (DOR-2685)', () => {
       ...(c.surfaces.mcp ? [c.surfaces.mcp.toolName] : []),
     ]);
     expect(capabilityNames.filter((name) => name.startsWith('ext_'))).toEqual([]);
-    const handNames = handRegisteredInSessionTools(createFullDeps()).map((tool) => tool.name);
-    expect(handNames.length).toBeGreaterThan(20);
-    expect(handNames.filter((name) => name.startsWith('ext_') || name.includes('__'))).toEqual([]);
   });
 
   it('is empty in the docs registry, which is why the count guards never move', () => {
@@ -255,7 +257,8 @@ describe('extension tools never enter a privileged set (DOR-2685)', () => {
       ['alwaysLoadedToolsFor(agent)', alwaysLoadedToolsFor(true)],
       ['DORKOS_AGENT_TOOLS', DORKOS_AGENT_TOOLS],
       ['READ_ONLY_TOOLS', READ_ONLY_TOOLS],
-      ['READ_ONLY_MCP_TOOL_NAMES', READ_ONLY_MCP_TOOL_NAMES],
+      // Read from the registry with the fixture's tools in it, as `/mcp` reads it (C9b).
+      ['readOnlyMcpToolNamesOf(registry)', readOnlyMcpToolNamesOf(registry)],
     ];
     for (const name of FIXTURE_TOOLS) {
       for (const [setName, set] of privileged) {
@@ -324,11 +327,11 @@ describe('extension tools reach and leave the Codex and OpenCode list (DOR-2685)
       serverFactory: () => new McpServer({ name: 'connections', version: '1.0.0' }),
       // As the composition root does: visibility read fresh for this request.
       agentServerFactory: (verified) =>
-        createAgentRuntimeMcpServer(
+        agentToolsTestServer(
           registry,
           verified,
           identity,
-          resolveToolVisibility(agent).hiddenToolNames
+          resolveToolVisibility(agent, {}, SEES_ALL).hiddenToolNames
         ),
     });
     listeners.push(listener);
@@ -374,12 +377,12 @@ describe('an agent whose Extension tools are Blocked (DOR-2685)', () => {
     // tool-list builders.
     const contributed = registry.contribute(fixtureContribution(ran));
     if (!contributed.ok) throw new Error(contributed.reason);
-    const hidden = resolveToolVisibility(agent).hiddenToolNames;
+    const hidden = resolveToolVisibility(agent, {}, SEES_ALL).hiddenToolNames;
     for (const name of FIXTURE_TOOLS) expect(hidden.has(name)).toBe(true);
 
     expect(extNames(await inSessionList(registry, hidden))).toEqual([]);
 
-    const server = createAgentRuntimeMcpServer(registry, principal, identity, hidden);
+    const server = await agentToolsTestServer(registry, principal, identity, hidden);
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: 'dor-2685-blocked', version: '0.0.0' });
     await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);

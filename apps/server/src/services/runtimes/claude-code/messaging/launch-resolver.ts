@@ -37,7 +37,7 @@
  *
  * @module services/runtimes/claude-code/messaging/launch-resolver
  */
-import { runtimeEnvironment } from '../../shared/runtime-environment-config.js';
+import { childEnvironment } from '../../shared/runtime-environment-config.js';
 import { turnReferenceEnv } from '../../shared/references/turn-reference-env.js';
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
@@ -46,14 +46,8 @@ import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { logger } from '../../../../lib/logger.js';
 import { parseSessionId } from '../../../../lib/route-utils.js';
 import { resolveClaudeCredentialEnv } from '../../../core/credential-env.js';
-import {
-  homeOf,
-  createInSessionContextResolver,
-  readHomeManifest,
-  resolveAgentTokenEnv,
-  resolveAgentHome,
-  turnAgentOf,
-} from '../../../core/agent-identity/index.js';
+import { homeOf, readHomeManifest, turnAgentOf } from '@dorkos/shared/agent-facts';
+import { inSessionCallerFacts, inSessionIdentity, runtimeFacts } from '../../agent-facts.js';
 import { resolveCreditsLaunchEnv } from '../../../core/cloud/credits-inference.js';
 import { decideCreditsLaunchModel } from '../../../core/cloud/credits-models.js';
 // The error event a refused credits launch ends its turn with, or `null` when
@@ -81,7 +75,8 @@ import { applyBrowserToolDeny, mcpToolHookMatchers } from '../tool-gate/mcp-tool
 import { applySecretReadDeny } from '../secret-files/secret-read-deny.js';
 import { heldRuntimeNotice } from '../folder-settings/held-runtime-notice.js';
 import { applyLaunchHeldFolderDeny } from '../folder-settings/dev-link-deny.js';
-import { IN_SESSION_TOOL_PREFIX, loadsAgentToAgentTools } from '../mcp-tools/tool-exposure.js';
+import { loadsAgentToAgentTools } from '../mcp-tools/tool-exposure.js';
+import { IN_SESSION_TOOL_PREFIX } from '../../../core/tool-names/tool-names.js';
 import { env } from '../../../../env.js';
 import {
   CLASSIFIER_CONTEXT_MATCHER,
@@ -177,7 +172,7 @@ export async function resolveLaunch(args: {
   // names the turn's agent it must be that agent or nobody. See
   // `core/agent-identity/agent-home.ts` for the whole rule.
   const forAgent = turnAgentOf(messageOpts);
-  const turnAgentPath = homeOf(resolveAgentHome(effectiveCwd, forAgent));
+  const turnAgentPath = homeOf(runtimeFacts().home(effectiveCwd, forAgent));
   // Stamp agent last_seen_at when a message is dispatched
   const meshAgent = turnAgentPath ? opts.meshCore?.getByPath(turnAgentPath) : undefined;
   const meshAgentId = meshAgent?.id;
@@ -231,7 +226,7 @@ export async function resolveLaunch(args: {
   // (DOR-1337 / F8). Decided by the SAME rule the tool server applies —
   // `loadsAgentToAgentTools` — over the SAME input: `session.cwd`, which is the
   // cwd `mcpServerFactory` hands `createDorkOsToolServer` a few lines below,
-  // and which `resolveSenderIdentity` resolves this session's relay identity
+  // and which `senderIdentityOf` resolves this session's relay identity
   // from. Deliberately NOT `effectiveCwd`: a per-message `cwd` override moves
   // the turn's directory but not the session's identity, so keying the prose
   // there would claim the tools are loaded for a session whose tool server had
@@ -249,7 +244,7 @@ export async function resolveLaunch(args: {
   // the token above is minted for the agent: login on refuses every room verb
   // again, and login off hands them to the operator with the cross-check never
   // run. The directory the turn actually launches in is the honest fallback.
-  const toolIdentity = resolveAgentHome(session.cwd ?? effectiveCwd, forAgent);
+  const toolIdentity = runtimeFacts().home(session.cwd ?? effectiveCwd, forAgent);
   const toolAgentPath = homeOf(toolIdentity);
   // What a Blocked permission hides from this agent (spec `agent-permissions`
   // D15), resolved against the SAME cwd the tool server keys the session's
@@ -258,7 +253,14 @@ export async function resolveLaunch(args: {
   // prompt never names an area the tools disagree with.
   // The anchored agent or nobody: a refused session must not be shown some
   // OTHER agent's Blocked areas off the directory it happens to stand in.
-  const toolVisibility = await resolveToolVisibilityFor(toolAgentPath);
+  // And what the session's level refuses (member-checks §7.4), for the facts the
+  // in-session tool server's calls carry: the anchored agent and the chat.
+  const resolveIdentity = inSessionIdentity(toolIdentity);
+  const toolVisibility = await resolveToolVisibilityFor(
+    toolAgentPath,
+    {},
+    inSessionCallerFacts(await resolveIdentity(), session, sessionId)
+  );
   // The four switchable tool-doc blocks follow the same resolution: a Blocked
   // area's docs go with its tools.
   const toolConfig = toolDocGates(toolVisibility.blockedAreas);
@@ -302,7 +304,7 @@ export async function resolveLaunch(args: {
   // Minting under the slug therefore renamed a live agent to `docs-writer`
   // mid-conversation, in every message and in the member list (DOR-1264).
   const agentDisplayName = meshAgent?.displayName ?? meshAgent?.name;
-  const agentTokenEnv = await resolveAgentTokenEnv(
+  const agentTokenEnv = await runtimeFacts().launchTokenEnv(
     meshAgent ? turnAgentPath : undefined,
     agentDisplayName
   );
@@ -396,7 +398,7 @@ export async function resolveLaunch(args: {
     pluginDelivery: 'initialize',
     env: forCredits(
       onCredits ? creditsEnv : undefined,
-      runtimeEnvironment('claude-code', 'turn', {
+      childEnvironment('claude-code', 'turn', {
         DORKOS_SESSION_ID: sessionId,
         // The agent the token below is minted for, and this install's space,
         // for signatures (provenance v2); left out when unknown.
@@ -747,7 +749,6 @@ export async function resolveLaunch(args: {
   // The gate answers "does this session have an agent identity?" off the SAME
   // anchor the tool server acts as, so a call it waves through is never one the
   // tool then runs as somebody else (DOR-2091).
-  const resolveIdentity = createInSessionContextResolver(toolIdentity);
   const turnGrantPaths = (turnGrants ?? []).map((grant) => grant.path);
   const heldReadFolders = { cwd: effectiveCwd, roots: [effectiveCwd, ...turnGrantPaths] };
   // The status reads' outsider bound (DOR-3971, DOR-4601), shared by canUseTool and the hook.
@@ -787,12 +788,12 @@ export async function resolveLaunch(args: {
   // modifies the tool (`continue: true`). First-touch-wins in the store makes
   // the canUseTool+hook double-fire a no-op.
   //
-  // Whether BACKGROUNDED (async) subagents also arrive at `canUseTool` is
-  // UNRESOLVED and is not asserted either way (DOR-795, DOR-782); the full
-  // reasoning is preserved in `message-sender.ts`'s history. Either way the
-  // backstop holds: `interactive-handlers.ts` auto-denies on abort and on
-  // timeout, so a prompt that arrives outside a foreground turn degrades
-  // gracefully rather than hanging one.
+  // BACKGROUNDED (async) subagents do arrive at `canUseTool` on CLI 0.3.304,
+  // after the parent's reply too (DOR-2698; `ToolApprovalContext.agentID` in
+  // `interactive-handlers.ts`). On a warm process, a card raised with no turn
+  // open gets a window of its own (`sessions/dispatch/asks-between-turns.ts`).
+  // The backstop still holds: `interactive-handlers.ts` denies on abort and on
+  // timeout, so a prompt nobody answers never hangs a turn.
   const auditTurn = {
     sessionId,
     turn: { cwd: effectiveCwd, forAgent, roomTurn: messageOpts?.roomTurn },

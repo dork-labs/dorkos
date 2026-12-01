@@ -21,6 +21,10 @@ import {
   outcomeRunner,
   roomSpec,
 } from '../room-test-harness.js';
+import {
+  turnsOver,
+  type LaunchDouble,
+} from '../../../session/chat-messages/__tests__/chat-turns.fixture.js';
 
 export const agents = agentLookupFor({
   '/agents/ana': { name: 'ana', displayName: 'Ana', responseMode: 'mention-only' },
@@ -44,7 +48,7 @@ export let roomId: string;
 export let bo: string;
 export let turns: RoomTurnRequest[];
 export let unboundAliases: Set<string>;
-export let dispatch: ReturnType<typeof vi.fn<NonNullable<ChatMessageServiceDeps['dispatch']>>>;
+export let dispatch: ReturnType<typeof vi.fn<LaunchDouble>>;
 export let seatInbox: RoomSeatMessagesPort | undefined;
 export let deps: ChatMessageServiceDeps;
 export const deferredFinishes = new Set<() => void>();
@@ -85,7 +89,7 @@ export function useSeatMessageRoom(): void {
     runtimeRegistry.setDb(harness.db);
     receipts = new ChatMessageStore(harness.db);
     seatInbox = inboxOf(harness.service) as typeof seatInbox;
-    dispatch = vi.fn<NonNullable<ChatMessageServiceDeps['dispatch']>>(async () => {
+    dispatch = vi.fn<LaunchDouble>(async () => {
       throw new Error('a seat must never use ordinary dispatch');
     });
     deps = {
@@ -101,7 +105,7 @@ export function useSeatMessageRoom(): void {
       chatTitle: async () => 'Private title sentinel',
       sessionCwd: async () => '/agents/bo',
       isBusy: async () => false,
-      dispatch,
+      turns: turnsOver(dispatch),
       steerInto: vi.fn(async () => false),
       interruptTurn: vi.fn(async () => false),
       canonicalId: async (id) => id,
@@ -125,4 +129,43 @@ export function useSeatMessageRoom(): void {
 /** Replace the seat inbox the service reads, for a suite that needs other bounds. */
 export function setSeatInbox(next: RoomSeatMessagesPort | undefined): void {
   seatInbox = next;
+}
+
+/**
+ * A seat's claims as a running turn holds them: its claim in the room's map
+ * and, from T10b, its slot, which is what says the seat is busy. Lets a test
+ * hold a seat busy, or free it, the way a turn would.
+ *
+ * @param triggers - The room's trigger dispatcher.
+ */
+export function seatClaims(triggers: unknown): {
+  set(key: string, claim: unknown): void;
+  delete(key: string): void;
+  clear(): void;
+} {
+  const dispatcher = triggers as {
+    claimed: Map<string, unknown>;
+    slots: {
+      take(id: string, holder: { roomId: string; authorId: string; agentPath: string }): void;
+      release(id: string): void;
+    };
+  };
+  return {
+    set(key, claim) {
+      dispatcher.claimed.set(key, claim);
+      const held = claim as { roomId: string; authorId: string; agentPath: string };
+      dispatcher.slots.take(`test-claim:${key}`, {
+        roomId: held.roomId,
+        authorId: held.authorId,
+        agentPath: held.agentPath,
+      });
+    },
+    delete(key) {
+      dispatcher.claimed.delete(key);
+      dispatcher.slots.release(`test-claim:${key}`);
+    },
+    clear() {
+      for (const key of [...dispatcher.claimed.keys()]) this.delete(key);
+    },
+  };
 }

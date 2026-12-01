@@ -5,6 +5,8 @@ import { isolatedRequiredLaunchOwner } from './required-launch-fixture.js';
  * (DOR-3039, DOR-3042).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+// Computer-side code reads agent facts through the port, wired as boot does.
+import '../../../../core/agent-identity/__tests__/wire-test-facts.js';
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,16 +15,9 @@ import type { MessageSenderOpts } from '../message-sender.js';
 import type { AgentSession } from '../../agent-types.js';
 import { resolveLaunch } from '../launch-resolver.js';
 import { folderAllowsWaitingStatus } from '../../folder-settings/apply-folder-allows.js';
-import {
-  lastApprovedRules,
-  recordFolderAllowApproval,
-} from '../../folder-settings/folder-allow-consent.js';
+import { lastApprovedRules } from '../../folder-settings/folder-allow-consent.js';
 import { FOLDER_RULE_ASK_REASON } from '../../tool-gate/held-turn-hook.js';
-import {
-  _internal,
-  setFolderAllowApprovalGateway,
-  type FolderAllowApprovalGateway,
-} from '../../folder-settings/folder-allow-approval.js';
+import { _internal } from '../../folder-settings/folder-allow-approval.js';
 import { pinRepoBaseline } from '../../repo-settings/repo-baseline.js';
 import {
   isolateGitEnv,
@@ -30,6 +25,11 @@ import {
   writeFile,
   type RepoFixture,
 } from '../../repo-settings/__tests__/git-fixture.js';
+import {
+  type FolderAllowApprovalGateway,
+  recordFolderAllowApproval,
+} from '../../../../core/approvals/computer-asks/index.js';
+import { wireTestAsks } from '../../../../core/approvals/computer-asks/__tests__/wire-test-asks.js';
 
 const requiredLaunches = isolatedRequiredLaunchOwner();
 
@@ -68,11 +68,6 @@ vi.mock('../../../../core/operator/config-write.js', () => ({ logConfigWrite: vi
 vi.mock('../../../../core/credential-env.js', () => ({
   resolveClaudeCredentialEnv: vi.fn().mockResolvedValue({}),
 }));
-vi.mock('../../../../core/agent-identity/index.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../../core/agent-identity/index.js')>()),
-  resolveAgentTokenEnv: vi.fn().mockResolvedValue({}),
-}));
-
 const RULE = 'Bash(scripts/claim-check:*)';
 const AGENT = { id: '01AGENT', name: 'dorkos-marketing', displayName: 'DorkOS Marketing' };
 let root: string;
@@ -159,12 +154,12 @@ beforeEach(() => {
     },
     consume: () => ({ outcome: 'expired' }) as never,
   };
-  setFolderAllowApprovalGateway(gateway);
+  wireTestAsks(gateway);
   _internal.forgetOpenCards();
 });
 
 afterEach(() => {
-  setFolderAllowApprovalGateway(null);
+  wireTestAsks(null);
   setAgentHomeRegistry(undefined);
   rmSync(root, { recursive: true, force: true });
 });

@@ -1,4 +1,6 @@
 import { recoverChatReports } from '../../services/session/chat-messages/chat-message-current.js';
+import { handoffLeaseOwner } from '../../services/rooms/handoff/outbox/handoff-lease-owner.js';
+import { setRoomOutboxOwner } from '../../services/runs/effects/handlers/room-outboxes.js';
 import { HandoffTerminalNotices } from '../../services/rooms/handoff/handoff-terminal-notices.js';
 /**
  * Document delivery to private sessions, connector agent requests, and the
@@ -9,13 +11,7 @@ import { HandoffTerminalNotices } from '../../services/rooms/handoff/handoff-ter
  * @module startup/steps/doc-delivery
  */
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
-import { sessionAgentById } from '../../services/core/agent-identity/session-agent.js';
-import {
-  getOrCreateProjector,
-  adoptAcceptedPrivateMessages,
-  suspendPrivateDispatches,
-  onProjectorRekey,
-} from '../../services/session/index.js';
+import { onProjectorRekey } from '../../services/session/index.js';
 import { logger, logError } from '../../lib/logger.js';
 import { DocBatchDeliveryPump } from '../../services/canvas/doc-channel/delivery/pump.js';
 import { createPrivateDocPumpGates } from '../../services/canvas/doc-channel/delivery/private-gates.js';
@@ -29,7 +25,7 @@ import { ConnectorEventNativeDestination } from '../../services/connectors/event
 import { createAgentSubjectResolver } from '../../services/relay/initiate-consent.js';
 import { ConnectorEventDeliveryService } from '../../services/connectors/events/delivery-service.js';
 import { ConnectorAgentRequestService } from '../../services/connectors/agent-request-service.js';
-import { connectorAgentRequestsChangedAnnouncer } from '../../services/core/streams/live-change-broadcasts.js';
+import { connectorAgentRequestsChangedAnnouncer } from '../../services/core/streams/screen/live-change-broadcasts.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
 import { ConnectorAccessQueryService } from '../../services/connectors/execution/access-query-service.js';
 import { createConnectorExecution } from '../../services/connectors/execution/create-execution.js';
@@ -39,10 +35,13 @@ import type { WireConnectorEventsAndApprovalsResult } from './connector-events-a
 import type { WireRoomsResult } from './rooms.js';
 import type { WireCoreStoresResult } from './core-stores.js';
 import type { ServerRefs } from '../server-refs.js';
+import { turnPort } from '../../services/runs/index.js';
+import { getMessageQueueStore } from '../../services/session/message-queue-store.js';
+import { wireProtectedStarts } from '../protected-starts.js';
+import { handBackProtectedLaunches } from '../../services/session/turn-port/protected-line.js';
 
 /** What {@link wireDocDelivery} reads from the startup steps before it. */
 export interface WireDocDeliveryInput {
-  docDispatchLifetime: WireConnectorServicesResult['docDispatchLifetime'];
   privateAcceptance: WireConnectorServicesResult['privateAcceptance'];
   handoffTerminalSource: WireConnectorServicesResult['handoffTerminalSource'];
   db: OpenConfigAndDatabaseResult['db'];
@@ -81,7 +80,6 @@ export interface WireDocDeliveryInput {
  */
 export function wireDocDelivery(refs: ServerRefs, built: WireDocDeliveryInput) {
   const {
-    docDispatchLifetime,
     privateAcceptance,
     handoffTerminalSource,
     db,
@@ -111,63 +109,6 @@ export function wireDocDelivery(refs: ServerRefs, built: WireDocDeliveryInput) {
     activityService,
     sessionConnectorAttachmentStore,
   } = built;
-  const nudgePrivateSession = (sessionId: string, documentReceiptIds?: readonly string[]): void => {
-    if (documentReceiptIds && !docDeliveryRunner?.active) return;
-    void Promise.all([
-      runtimeRegistry.resolveForSession(sessionId),
-      // A chat bound without an agent is its folder's agent's (DOR-5035), by
-      // the one resolver (DOR-5038).
-      sessionAgentById(sessionId),
-    ])
-      .then(([runtime, agentPath]) => {
-        if (documentReceiptIds && !docDeliveryRunner?.active) return;
-        if (!agentPath) return;
-        const projector = getOrCreateProjector(sessionId, agentPath);
-        adoptAcceptedPrivateMessages({
-          sessionId,
-          cwd: agentPath,
-          projector,
-          runtime,
-          ...(documentReceiptIds
-            ? {
-                privateDispatchSignal: docDispatchLifetime.signal,
-                privateReceiptSelection: {
-                  sourceKind: 'document_event_batch' as const,
-                  receiptIds: documentReceiptIds,
-                },
-              }
-            : { excludeDocumentMessages: true }),
-        });
-      })
-      .catch((error: unknown) => {
-        logger.warn('[session messages] Could not resume a private message', logError(error));
-      });
-  };
-  const handoffNotices = new HandoffTerminalNotices(
-    roomStore.handoffOutbox,
-    handoffTerminalSource,
-    privateAcceptance,
-    (sessionId) => nudgePrivateSession(sessionId)
-  );
-  roomService.handoffs.initializeDurable(() => handoffNotices.flush());
-  const recoverAcceptedPrivateSessions = (): void => {
-    void recoverChatReports().catch((error: unknown) => {
-      logger.warn('[reports] startup recovery remains durable', logError(error));
-    });
-    try {
-      roomService.handoffs.flushTerminals();
-    } catch (error) {
-      logger.warn('[handoffs] terminal source recovery will retry', logError(error));
-    }
-    const sessionIds = privateAcceptance.listAcceptedSessionIds(
-      100,
-      refs.acceptedPrivateSessionCursor,
-      true
-    );
-    refs.acceptedPrivateSessionCursor = sessionIds.length === 100 ? sessionIds.at(-1) : undefined;
-    for (const sessionId of sessionIds) nudgePrivateSession(sessionId);
-  };
-  recoverAcceptedPrivateSessions();
   const docPump = new DocBatchDeliveryPump({
     db,
     store: docChannelHttp.channels,
@@ -181,16 +122,52 @@ export function wireDocDelivery(refs: ServerRefs, built: WireDocDeliveryInput) {
     }),
     markWaitingWarning: (batchId, generation, now, tx) =>
       docChannelHttp.channels.markWaitingWarning(batchId, generation, now, tx),
-    nudge: (sessionId, receiptIds) => {
-      nudgePrivateSession(sessionId, receiptIds);
-      return undefined;
-    },
   });
   const docDeliveryRunner = new DocDeliveryRunner({
     pump: docPump,
     now: () => new Date(),
     onError: (error) => logger.warn('[document delivery] Recovery will retry', logError(error)),
+    onStart: () => protectedStarts?.pageHostStarted(),
   });
+  // Every protected source starts through the turn port (T11b): its receipt saves its run and
+  // start, and the worker hands the run over. A page's run waits until its delivery runs.
+  const port = turnPort();
+  const protectedStarts = port
+    ? wireProtectedStarts({
+        db,
+        acceptance: privateAcceptance,
+        port,
+        queue: getMessageQueueStore(),
+        pageHostRunning: () => docDeliveryRunner.active,
+      })
+    : undefined;
+  const handoffNotices = new HandoffTerminalNotices(
+    roomStore.handoffOutbox,
+    handoffTerminalSource,
+    privateAcceptance
+  );
+  roomService.handoffs.initializeDurable(() => handoffNotices.flush());
+  // A hand-off a dead boot left is handed back here by the outbox worker (DOR-5217).
+  setRoomOutboxOwner(
+    'deliver_room_handoff',
+    handoffLeaseOwner(roomService.handoffs, roomStore.handoffOutbox)
+  );
+  const recoverPrivateWork = (): void => {
+    try {
+      roomService.handoffs.flushTerminals();
+    } catch (error) {
+      logger.warn('[handoffs] terminal source recovery will retry', logError(error));
+    }
+  };
+  const recoverAcceptedPrivateSessions = (): void => {
+    void recoverChatReports().catch((error: unknown) => {
+      logger.warn('[reports] startup recovery remains durable', logError(error));
+    });
+    recoverPrivateWork();
+  };
+  // Saved spin-off reports wait for the rooms link (`mountCoreRoutes`), so they first resume in
+  // `startAfterListen`: before it, a report into a room's old chat is refused (DOR-3753).
+  recoverPrivateWork();
   // A person's replay queues new work, and clearing in-doubt work frees its
   // route: either way the runner looks again now rather than at its next wake.
   const docWorkReview = new DocWorkReview({
@@ -209,12 +186,12 @@ export function wireDocDelivery(refs: ServerRefs, built: WireDocDeliveryInput) {
     if (change.type === 'resolved') docDeliveryRunner?.wake();
   });
   refs.stopDocDelivery = async () => {
+    // A protected launch short of the line goes back to the space side before the exit (T11b).
+    handBackProtectedLaunches();
     stopDocInputHints();
     stopDocTurnHints();
     stopDocInteractionHints();
-    const draining = Promise.all([docDeliveryRunner!.stop(), docChannelHttp.fileWrites.stop()]);
-    docDispatchLifetime.abort();
-    await Promise.all([draining, suspendPrivateDispatches(docDispatchLifetime.signal)]);
+    await Promise.all([docDeliveryRunner!.stop(), docChannelHttp.fileWrites.stop()]);
   };
   if (connectorRuntimePrincipals && refs.meshCore && requestAuthority) {
     const connectorEventChannels = new ConnectorEventNativeDestination({
@@ -234,7 +211,6 @@ export function wireDocDelivery(refs: ServerRefs, built: WireDocDeliveryInput) {
       managed: managedEventConsent,
       sessions: connectorEventSessionSource,
       acceptance: privateAcceptance,
-      nudgeSession: nudgePrivateSession,
       rooms: roomService,
       channels: connectorEventChannels,
       authorize: (owner, scope) =>
@@ -255,7 +231,6 @@ export function wireDocDelivery(refs: ServerRefs, built: WireDocDeliveryInput) {
         accept: (ref) => {
           privateAcceptance.accept(ref);
         },
-        nudge: nudgePrivateSession,
       },
       // A request a room's own turn raised is answered in that room; the
       // binding follows a session's rekey, so it is read when a card is read.

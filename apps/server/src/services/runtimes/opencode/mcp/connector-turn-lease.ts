@@ -21,11 +21,12 @@ interface Waiter {
   readonly resolve: (lease: ConnectorTurnLease) => void;
   readonly reject: (error: Error) => void;
   readonly onAbort: () => void;
+  readonly shared: boolean;
   granted: boolean;
 }
 
 interface DirectoryQueue {
-  active: Waiter | undefined;
+  readonly active: Set<Waiter>;
   readonly waiting: Waiter[];
 }
 
@@ -53,15 +54,16 @@ export class ConnectorTurnLeaseManager {
    * @param signal - Turn cancellation signal.
    * @returns The acquired lease.
    */
-  acquire(canonicalCwd: string, signal: AbortSignal): Promise<ConnectorTurnLease> {
+  acquire(canonicalCwd: string, signal: AbortSignal, shared = false): Promise<ConnectorTurnLease> {
     if (signal.aborted) return Promise.reject(abortError());
 
     return new Promise<ConnectorTurnLease>((resolve, reject) => {
-      const queue = this.queues.get(canonicalCwd) ?? { active: undefined, waiting: [] };
+      const queue = this.queues.get(canonicalCwd) ?? { active: new Set<Waiter>(), waiting: [] };
       this.queues.set(canonicalCwd, queue);
 
       const waiter: Waiter = {
         signal,
+        shared,
         resolve,
         reject,
         granted: false,
@@ -71,22 +73,19 @@ export class ConnectorTurnLeaseManager {
           if (index >= 0) queue.waiting.splice(index, 1);
           signal.removeEventListener('abort', waiter.onAbort);
           reject(abortError());
-          this.deleteIfEmpty(canonicalCwd, queue);
+          this.drain(canonicalCwd, queue);
         },
       };
 
       signal.addEventListener('abort', waiter.onAbort, { once: true });
-      if (queue.active) {
-        queue.waiting.push(waiter);
-      } else {
-        this.grant(canonicalCwd, queue, waiter);
-      }
+      queue.waiting.push(waiter);
+      this.drain(canonicalCwd, queue);
     });
   }
 
   private grant(canonicalCwd: string, queue: DirectoryQueue, waiter: Waiter): void {
     waiter.granted = true;
-    queue.active = waiter;
+    queue.active.add(waiter);
     waiter.signal.removeEventListener('abort', waiter.onAbort);
 
     let released = false;
@@ -94,22 +93,22 @@ export class ConnectorTurnLeaseManager {
       release: () => {
         if (released) return;
         released = true;
-        if (queue.active !== waiter) return;
-        queue.active = undefined;
-
-        let next = queue.waiting.shift();
-        while (next?.signal.aborted) {
-          next.signal.removeEventListener('abort', next.onAbort);
-          next.reject(abortError());
-          next = queue.waiting.shift();
-        }
-        if (next) this.grant(canonicalCwd, queue, next);
-        else this.deleteIfEmpty(canonicalCwd, queue);
+        queue.active.delete(waiter);
+        this.drain(canonicalCwd, queue);
       },
     });
   }
 
-  private deleteIfEmpty(canonicalCwd: string, queue: DirectoryQueue): void {
-    if (!queue.active && queue.waiting.length === 0) this.queues.delete(canonicalCwd);
+  private drain(canonicalCwd: string, queue: DirectoryQueue): void {
+    // Ordinary turns may overlap when no connector is installed. A writer waits
+    // for all readers, and later readers cannot pass that waiting writer.
+    while (queue.waiting.length) {
+      const next = queue.waiting[0]!;
+      if (queue.active.size && (!next.shared || [...queue.active].some((owner) => !owner.shared)))
+        return;
+      queue.waiting.shift();
+      this.grant(canonicalCwd, queue, next);
+    }
+    if (!queue.active.size) this.queues.delete(canonicalCwd);
   }
 }

@@ -859,9 +859,9 @@ describe('core’s automatic handoff', () => {
       seedContext: 'From HANDOFF.md',
       content: 'Pick up DOR-1',
     });
-    // Nobody is watching: no approval card holds it, and it counts against the cap.
+    // Nobody is watching: no approval card holds it. Its slot is the turn port's to count (T6e).
     expect(call.unattended).toBe(true);
-    expect(call.countsTowardLaunchCap).toBe(true);
+    expect(call.countsTowardLaunchCap).toBeUndefined();
     expect(plan('src-1')).toEqual({ mode: 'continued', sessionId: 'new-1', accountId: 'spare' });
 
     await vi.advanceTimersByTimeAsync(3_600_000);

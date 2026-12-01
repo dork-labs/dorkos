@@ -1,11 +1,12 @@
 /**
  * A person's work queue doors (DOR-3462) as capabilities the mount serves on
- * `/api/agents/{id}/work-queue/*` and `/api/work-queues/stop` (ADR 261123-170830).
+ * `/api/agents/{agentId}/work-queue/*` and `/api/work-queues/stopped` (ADR 261123-170830).
  *
  * Every one is person-only (`http.audience: 'person'`): an agent reads and
  * changes queues with its own tools (`work-queue-capabilities.ts`), which carry
- * its turn's power and ask a person where they must. With login on, the person
- * must also own the install, the same owner bar the hand routes used.
+ * its turn's power and ask a person where they must. A signed-in person must
+ * also be the Owner member: each door asks `memberMay` about the named action
+ * `work_queue.owner_action` (spec `member-checks` §8.5).
  *
  * A domain of its own, beside the agents' `work-queue.*` tools in
  * `work-queue-capabilities.ts`, with its own deps; the ids share the
@@ -25,13 +26,14 @@ import {
   WorkQueueSchema,
 } from '@dorkos/shared/work-queue-schemas';
 
+import { type CapabilityHandlerContext } from '../core/capabilities/index.js';
 import {
   defineCapability,
   type CapabilityDeps,
   type CapabilityDomain,
-  type CapabilityHandlerContext,
-} from '../core/capabilities/index.js';
+} from '../core/capabilities/capability-definition.js';
 import { CapabilityToolError } from '../core/capabilities/mcp-envelope.js';
+import { memberMay } from '../core/member-checks/member-gate.js';
 import {
   WorkQueueError,
   type WorkQueueErrorCode,
@@ -53,12 +55,6 @@ declare module '../core/capabilities/capability-definition.js' {
        * @param agentId - The Mesh id.
        */
       agentExists(agentId: string): boolean;
-      /**
-       * Whether this signed-in account owns the install.
-       *
-       * @param userId - The signed-in account.
-       */
-      isOwner(userId: string): boolean;
     };
   }
 }
@@ -70,20 +66,20 @@ function queueOf(deps: CapabilityDeps) {
 }
 
 /**
- * Refuse a signed-in person who is not this install's owner. The person bar
- * itself is the mount's (`audience: 'person'`), and with login on it has
- * already asked for a browser session, so a user is present exactly when one
- * must be compared.
+ * Refuse a caller who may not do `work_queue.owner_action` (spec `member-checks`
+ * §8.5): a signed-in person who is not the Owner member. The person bar itself
+ * is the mount's (`audience: 'person'`), and with login on it has already asked
+ * for a browser session, so a user is present exactly when one must be compared.
  */
-function assertOwner(deps: CapabilityDeps, context: CapabilityHandlerContext): void {
-  if (context.userId !== undefined && !queueOf(deps).isOwner(context.userId)) {
+function assertOwner(context: CapabilityHandlerContext): void {
+  if (!memberMay(context, 'work_queue.owner_action')) {
     throw new CapabilityToolError({ code: 'OWNER_ONLY', error: 'Only the owner can do this.' });
   }
 }
 
 /** The owner check, then the agent the path names: it must be on the team. */
 function agentOf(deps: CapabilityDeps, agentId: string, context: CapabilityHandlerContext) {
-  assertOwner(deps, context);
+  assertOwner(context);
   const queue = queueOf(deps);
   if (!queue.agentExists(agentId)) {
     throw new CapabilityToolError({
@@ -123,8 +119,6 @@ function refusing<T>(run: () => T): T {
 const AgentId = z.string().min(1).describe('The Mesh id of the agent whose queue this is.');
 /** The item a path names. */
 const ItemId = z.string().min(1).describe('The work item.');
-/** `{id}` in the path fills `agentId`. */
-const AGENT_PARAM = { id: 'agentId' } as const;
 /** Why a person-only door is closed to agents, for the catalog. */
 const PERSON_ONLY_NOTE = 'a person’s own queue controls; agents use the work queue tools';
 
@@ -143,8 +137,7 @@ export const workQueueGetCapability = defineCapability({
   surfaces: {
     http: {
       method: 'get',
-      path: '/api/agents/{id}/work-queue',
-      params: AGENT_PARAM,
+      path: '/api/agents/{agentId}/work-queue',
       audience: 'person',
     },
   },
@@ -169,8 +162,7 @@ export const workQueueUpdateCapability = defineCapability({
   surfaces: {
     http: {
       method: 'patch',
-      path: '/api/agents/{id}/work-queue',
-      params: AGENT_PARAM,
+      path: '/api/agents/{agentId}/work-queue',
       audience: 'person',
     },
   },
@@ -189,9 +181,9 @@ export const workQueueStopAllCapability = defineCapability({
   areaNote: PERSON_ONLY_NOTE,
   input: SetWorkQueuesStoppedRequestSchema,
   output: SetWorkQueuesStoppedRequestSchema,
-  surfaces: { http: { method: 'put', path: '/api/work-queues/stop', audience: 'person' } },
+  surfaces: { http: { method: 'put', path: '/api/work-queues/stopped', audience: 'person' } },
   invoke: async (deps, input, context) => {
-    assertOwner(deps, context);
+    assertOwner(context);
     queueOf(deps).service.setAllStopped(input.stopped);
     return { stopped: input.stopped };
   },
@@ -210,8 +202,7 @@ export const workQueueSetOrderCapability = defineCapability({
   surfaces: {
     http: {
       method: 'put',
-      path: '/api/agents/{id}/work-queue/order',
-      params: AGENT_PARAM,
+      path: '/api/agents/{agentId}/work-queue/order',
       audience: 'person',
     },
   },
@@ -232,8 +223,7 @@ export const workQueueAddItemCapability = defineCapability({
   surfaces: {
     http: {
       method: 'post',
-      path: '/api/agents/{id}/work-queue/items',
-      params: AGENT_PARAM,
+      path: '/api/agents/{agentId}/work-queue/items',
       success: 201,
       audience: 'person',
     },
@@ -258,8 +248,7 @@ export const workQueueRemoveItemCapability = defineCapability({
   surfaces: {
     http: {
       method: 'delete',
-      path: '/api/agents/{id}/work-queue/items/{itemId}',
-      params: AGENT_PARAM,
+      path: '/api/agents/{agentId}/work-queue/items/{itemId}',
       success: 204,
       audience: 'person',
     },
@@ -274,17 +263,21 @@ export const workQueueRemoveItemCapability = defineCapability({
 export const workQueueRequeueItemCapability = defineCapability({
   id: 'work-queue.requeue_item',
   title: 'Queue ended work again',
-  description: 'Put an ended item at the back of the queue. It starts a new chat.',
+  description:
+    'Put an ended item at the back of the queue (`status: "queued"`). It starts a new chat.',
   tier: 'act',
   area: null,
   areaNote: PERSON_ONLY_NOTE,
-  input: z.object({ agentId: AgentId, itemId: ItemId }),
+  input: z.object({
+    agentId: AgentId,
+    itemId: ItemId,
+    status: z.literal('queued').describe('The only status a person can set: queue it again.'),
+  }),
   output: WorkItemSchema,
   surfaces: {
     http: {
-      method: 'post',
-      path: '/api/agents/{id}/work-queue/items/{itemId}/requeue',
-      params: AGENT_PARAM,
+      method: 'patch',
+      path: '/api/agents/{agentId}/work-queue/items/{itemId}',
       audience: 'person',
     },
   },

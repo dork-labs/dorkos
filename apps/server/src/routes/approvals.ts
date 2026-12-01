@@ -4,11 +4,11 @@
  * The app's side of the approval primitive: list what is waiting, then say
  * yes or no.
  *
- * - `GET /api/approvals/pending` — approvals still waiting on a person
+ * - `GET /api/approvals/pending` — approvals still waiting on a person, a page at a time
  * - `GET /api/approvals/:id/full-detail` — the full list behind a pending
  *   Marketplace summary card (DOR-3070), as readable as the card itself
- * - `POST /api/approvals/:id/grant` — allow the requested action, once or always
- * - `POST /api/approvals/:id/deny` — refuse it, with an optional reason
+ * - `POST /api/approvals/:id/decision` — `{ answer: 'once' | 'always' }` allows
+ *   the requested action; `{ answer: 'deny', reason? }` refuses it
  * - `POST /api/approvals/:id/dismiss-suggestion` — "Not now" on the card's
  *   Always allow suggestion, for that agent and action for good
  *
@@ -43,7 +43,7 @@
  * read headers the caller chose to send. The credential check could not help
  * either: it asked whether a credential was present, never what kind.
  *
- * So `POST /:id/grant` and `POST /:id/deny` run
+ * So `POST /:id/decision` runs
  * `requireOperatorCookieUnderLogin` as a second bar (`approval-person-bars.ts`), and every API key is
  * refused at both. **Deny is guarded for the same reason as grant, not as a
  * symmetry**: an agent that can deny can suppress a person's decision and bury
@@ -65,7 +65,7 @@
  *
  * ## Three answers, and each one is audited (spec `agent-permissions` D7, D14)
  *
- * The grant body is `{ answer: 'once' | 'always' }`. `once` allows this call.
+ * A yes is `{ answer: 'once' | 'always' }`. `once` allows this call.
  * `always` also sets this action to Allowed for the agent that asked, through
  * the same permission service Settings writes through, BEFORE the approval is
  * granted: granting is what wakes the held call, so the resumed call and the
@@ -103,8 +103,7 @@ import { registerHookReviewRoutes } from './hook-review-routes.js';
 import { Hono, type Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import {
-  DenyApprovalBodySchema,
-  GrantApprovalBodySchema,
+  ApprovalDecisionBodySchema,
   approvalRequesterLabel,
   type ApprovalAnswer,
 } from '@dorkos/shared/approval-schemas';
@@ -138,10 +137,11 @@ import {
   type PermissionService,
   type PermissionWriter,
 } from '../services/core/permissions/index.js';
-import { titleForMcpTool } from '../services/core/mcp-tool-tiers.js';
 import { permissionProblemBody, writerForPosture } from './permissions.js';
 import { isProblem, type Problem } from '@dorkos/shared/problem';
 import { logger } from '../lib/logger.js';
+import { answerPage } from '../lib/paging/hand-route-page.js';
+import { oldestFirstKey } from '../lib/paging/keyset-page.js';
 import { projectsOfFolders } from '../services/projects/project-registry.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import {
@@ -173,6 +173,9 @@ import {
   isAgentRaiseCard,
 } from '../services/core/approvals/agent-raise/agent-raise-cards.js';
 import { remoteAnswerDevice } from '../services/core/auth/sessions/remote-answer-device.js';
+
+/** The decision route's context, so its `id` param is typed as present. */
+type DecisionContext = Context<ApiEnv, '/:id/decision'>;
 
 /** Optional collaborators the boot wiring supplies; omitted in unit tests. */
 export interface ApprovalsRouterOptions {
@@ -235,13 +238,11 @@ export function createApprovalsRoutes(
 
   /**
    * Name the action an approval is about, the way the card names it: the
-   * registry title for a capability id, the tool table's title for a
-   * hand-registered tool, and the id itself when neither knows it.
+   * registry title for a capability id or a moved tool's old name, and the id
+   * itself when the registry does not know it.
    */
   const titleFor = (capabilityId: string): string =>
-    options.describeCapability?.(capabilityId)?.title ??
-    titleForMcpTool(capabilityId) ??
-    capabilityId;
+    options.describeCapability?.(capabilityId)?.title ?? capabilityId;
 
   /**
    * Record one answer as exactly one `permission.answered` event (spec
@@ -506,15 +507,23 @@ export function createApprovalsRoutes(
     return result({ ok: true, approvalId, outcome: 'granted', answer });
   };
 
-  // GET /pending -- approvals still waiting on a person
+  // GET /pending -- approvals still waiting on a person, a page at a time,
+  // oldest first on when each was asked (DOR-4982). Every reader sees the same
+  // cards, so the cursor is plain; only the answer hints below differ.
   router.get('/pending', async (c) => {
-    // Resolve the asking folders' projects first (spec `flow-multiproject`
-    // §6.2), so every card this read builds carries its project.
-    await projectsOfFolders(approvals.pendingFolders());
     const facts = honoRequestFacts(c);
     const from = await answeringFrom(facts);
-    return c.json({
-      approvals: approvals.listPending().map((card) => {
+    return answerPage(c, {
+      list: 'approvals-pending',
+      noun: 'approvals',
+      // Resolve the asking folders' projects first (spec `flow-multiproject`
+      // §6.2), so every card this read builds carries its project.
+      read: async () => {
+        await projectsOfFolders(approvals.pendingFolders());
+        return approvals.listPending();
+      },
+      keyOf: (card) => oldestFirstKey([card.requestedAt, card.approvalId]),
+      show: (card) => {
         // A front-door settings card is confirmed at this computer too, so its
         // card says so there rather than springing the sheet (Security M1 on #3878).
         const deskConfirms =
@@ -522,16 +531,10 @@ export function createApprovalsRoutes(
           card.capabilityId === CONFIG_PATCH_CAPABILITY &&
           configPatchCardTouchesFrontDoor(card.approvalId) &&
           !deskGoesOnWithoutSheet(facts);
-        return {
-          ...card,
-          answerNeedsStepUp: !isAtThisComputer(facts) || deskConfirms,
-          ...(from
-            ? { answeringFrom: from }
-            : deskConfirms
-              ? { answeringFrom: 'this computer' }
-              : {}),
-        };
-      }),
+        const hint = from ?? (deskConfirms ? 'this computer' : undefined);
+        const stepUp = !isAtThisComputer(facts) || deskConfirms;
+        return { ...card, answerNeedsStepUp: stepUp, ...(hint ? { answeringFrom: hint } : {}) };
+      },
     });
   });
 
@@ -545,22 +548,9 @@ export function createApprovalsRoutes(
     return c.json({ text });
   });
 
-  // POST /:id/grant -- allow the requested action, once or from now on
-  router.post('/:id/grant', async (c) => {
-    const authority = personOrRefuse(c);
-    if (authority instanceof Response) return authority;
-    // Wi-Fi may only deny (DOR-3648). That covers every narrower Wi-Fi bar:
-    // destructive (DOR-2969), raising what agents may do (DOR-3037) and a
-    // paid run (DOR-4204 PR 2, Security Must 2).
-    const wifi = refuseApprovalYesFromWifi(honoRequestFacts(c));
-    if (wifi) return problem(c, 'not_from_wifi', { detail: wifi.error });
+  /** A yes, once or from now on, for a caller the person bars already let through. */
+  const grant = async (c: DecisionContext, authority: Person, answer: ApprovalAnswer) => {
     const spend = approvals.answerScope(c.req.param('id'))?.spend === true;
-
-    // An empty POST reads as `{}`, as Express 5's undefined `req.body` did, and
-    // `answer` defaults to `once`, so an absent body is a plain one-time yes.
-    const parsed = GrantApprovalBodySchema.safeParse(readJsonBody(c, { emptyAs: {} }));
-    if (!parsed.success) return validationProblem(c, parsed.error);
-    const { answer } = parsed.data;
     const id = c.req.param('id');
     // A paid run's bars, at the tap and again at a held answer's confirmation.
     const refuseSpend = (facts: RequestFacts) =>
@@ -646,7 +636,7 @@ export function createApprovalsRoutes(
         return apply({ ...person, answeringFrom: from, confirmedWith: 'password' }, hash);
       },
     });
-  });
+  };
 
   // POST /:id/dismiss-suggestion -- "Not now" on the Always allow suggestion
   //
@@ -692,27 +682,21 @@ export function createApprovalsRoutes(
     return c.json({ ok: true, approvalId: id });
   });
 
-  // POST /:id/deny -- refuse the requested action
-  router.post('/:id/deny', async (c) => {
-    // The same person bars as grant; Deny never needs a per-action confirmation:
-    // an agent that can deny can bury the card a person would have answered.
-    const authority = personOrRefuse(c);
-    if (authority instanceof Response) return authority;
-
-    // An empty POST reads as `{}`, as Express 5's undefined `req.body` did, and
-    // a reason is optional, so an absent body is a valid bare denial.
-    const parsed = DenyApprovalBodySchema.safeParse(readJsonBody(c, { emptyAs: {} }));
-    if (!parsed.success) return validationProblem(c, parsed.error);
-
+  /**
+   * A no, for a caller the person bars already let through. Deny never needs a
+   * per-action confirmation: an agent that can deny can bury the card a person
+   * would have answered, so it meets the same person bars as a yes.
+   */
+  const deny = async (c: DecisionContext, authority: Person, reason: string | undefined) => {
     // From Wi-Fi a Deny carries no reason: the agent reads it, in a turn that
     // may run at its own level (DOR-3037). A bare Deny still lands, and so does
     // the owner's own reason (DOR-3242).
-    if (parsed.data.reason?.trim() && wifiTurnHeld(honoRequestFacts(c))) {
+    if (reason?.trim() && wifiTurnHeld(honoRequestFacts(c))) {
       return problem(c, 'not_from_wifi', { detail: WIFI_DENY_REASON_REFUSAL });
     }
     const id = c.req.param('id');
     const scope = approvals.answerScope(id);
-    const failure = approvals.deny(id, parsed.data.reason);
+    const failure = approvals.deny(id, reason);
     if (failure) return failed(c, failure);
     discardAgentRaise(id);
     if (scope)
@@ -725,6 +709,28 @@ export function createApprovalsRoutes(
       approvalId: id,
       outcome: approvals.declineKind(id) === 'incomplete' ? 'incomplete' : 'denied',
     });
+  };
+
+  // POST /:id/decision -- a person's answer: once, always, or deny with a reason.
+  // The order is the old grant's and deny's: the person bars, then (for anything
+  // but a deny) the Wi-Fi refusal, and only then the body's own checks.
+  router.post('/:id/decision', async (c) => {
+    const authority = personOrRefuse(c);
+    if (authority instanceof Response) return authority;
+    const raw = readJsonBody(c, { emptyAs: {} });
+    if ((raw as { answer?: unknown } | null)?.answer !== 'deny') {
+      // Wi-Fi may only deny (DOR-3648). That covers every narrower Wi-Fi bar:
+      // destructive (DOR-2969), raising what agents may do (DOR-3037) and a
+      // paid run (DOR-4204 PR 2, Security Must 2).
+      const wifi = refuseApprovalYesFromWifi(honoRequestFacts(c));
+      if (wifi) return problem(c, 'not_from_wifi', { detail: wifi.error });
+    }
+    const parsed = ApprovalDecisionBodySchema.safeParse(raw);
+    if (!parsed.success) return validationProblem(c, parsed.error);
+    const body = parsed.data;
+    return body.answer === 'deny'
+      ? deny(c, authority, body.reason)
+      : grant(c, authority, body.answer);
   });
 
   registerHookReviewRoutes(router, approvals, personOrRefuse, options.dorkHome);

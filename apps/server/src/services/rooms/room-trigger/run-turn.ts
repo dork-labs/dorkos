@@ -28,14 +28,19 @@ import { roomLaunchStepFor } from '../repo/room-launch-step.js';
 import { type LateRoomReply, type RoomTurnReply } from '../room-turn-port.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
 import { prepareSeat, reseatAfterLimit, settleSeatLaunch } from './reseat.js';
+import { frameDecided, outcomeKeyOf } from './outcome.js';
 
-/** The body of {@link RoomTriggerDispatcher.runOne}, already inside its scope. */
+/**
+ * The body of {@link RoomTriggerDispatcher.runOne}, already inside its scope.
+ *
+ * @returns How the turn ended for the room: `busy` when its run is back in line.
+ */
 export async function runOneInDispatch(
   self: RoomTriggerDispatcher,
   room: Room,
   entry: RoomEntry,
   target: TriggerTarget
-): Promise<void> {
+): Promise<ClaimOutcome> {
   const key = agentKey(room.id, target.authorId);
   recordDispatchStart({
     dispatchId: target.dispatchId,
@@ -70,10 +75,10 @@ export async function runOneInDispatch(
       // The same value reaches the runner as `cwd` a few lines down.
       cwd,
       entry,
-      working: self.workingIn(room.id),
-      // The cursor as it stood before the claim moved it. The stored row has
-      // already advanced past this entry, so reading it here would describe
-      // an empty window every time (room-participation spec §8.3).
+      working: self.workingFor(room.id),
+      // The cursor as it stood when the turn was claimed. The run moves the
+      // stored row past this entry at `started`, so reading it later would
+      // describe an empty window (room-participation spec §8.3).
       lastReadSeq: target.lastReadSeq,
       // Both halves of what is left to spend, resolved together so they can
       // never disagree about whether anything is counting.
@@ -105,6 +110,13 @@ export async function runOneInDispatch(
     // The seat this turn runs on: moved first when its transcript expired or
     // its account is nearly out, and carrying a move's one-shot launch.
     const launch = await prepareSeat(self, room, entry, target);
+    // Stop landed while this turn was being placed: the runner had no turn yet to
+    // interrupt, so none is started now, and its run is taken back (DOR-5555).
+    if (self.wasHalted(target.dispatchId)) {
+      if (target.port) self.line?.withdraw(target.port.runId, 'halted');
+      outcome = 'halted';
+      return outcome;
+    }
     if (target.sessionId)
       noteRoomTurnWakers(
         target.sessionId,
@@ -123,6 +135,7 @@ export async function runOneInDispatch(
       sessionId: target.sessionId,
       ...launch,
       entry,
+      ...(target.port ? { runId: target.port.runId, handOver: target.port.handOver } : {}),
       ...(turnStarter !== undefined ? { turnStarter } : {}),
       // Over EVERY message the turn answers: a gathered burst that mixes a
       // stranger and a person is external if any author is.
@@ -194,13 +207,9 @@ export async function runOneInDispatch(
       },
     });
 
-    // A REFUSAL IS NOT A READING. The claim moved this agent's cursor to the
-    // triggering entry on the assumption that the turn would be SHOWN what sits
-    // behind it — but `busy` is the runner declining before any model ran, so
-    // nothing was shown and nothing was read. Left forward, the whole backlog
-    // is permanently invisible, and the notice this outcome writes ("send it
-    // again when Ana is free") invites a message that would land ABOVE the
-    // advanced cursor and arrive with no context at all.
+    // A REFUSAL IS NOT A READING. `busy` is the runner declining before any
+    // model ran, so nothing was shown and nothing was read: a cursor that moved
+    // anyway goes back, or the whole backlog behind it would be invisible.
     if (result.unanswered === 'busy') self.rewindClaimCursor(room, entry, target);
     // Anything but a busy refusal launched on this session, so a moved seat's
     // one-shot launch is spent.
@@ -234,6 +243,12 @@ export async function runOneInDispatch(
       // the room's patience would otherwise hold a room dispatch open for up
       // to `rooms.lateReplyCeilingMinutes` to post nothing at the end of it.
       outcome = 'halted';
+      // Stop landed while this turn was being launched, and the chat turned out busy: its
+      // run went back in line, where the halt no longer looks. Take it back, so the room
+      // starts no later turn from what was asked before Stop (DOR-5555).
+      if (result.unanswered === 'busy' && target.port) {
+        self.line?.withdraw(target.port.runId, 'halted');
+      }
       // The runner's contract is resolve-or-reject, so a promise nobody reads
       // is still a rejection somebody must catch — the room simply is not
       // listening to this one any more. The turn itself keeps streaming into
@@ -312,8 +327,12 @@ export async function runOneInDispatch(
       // both as `refused` rather than `failed`, so an operator counting
       // crashes in the debug buffer does not find a refusal among them.
       outcome = refused.reason;
-      self.notices.reportSilence(room, entry, target, refused.reason, target.dispatchId, refused);
-    } else self.notices.reportSilence(room, entry, target, 'failed', target.dispatchId);
+      const keyed = { ...refused, ...outcomeKeyOf(self, target) };
+      self.notices.reportSilence(room, entry, target, refused.reason, target.dispatchId, keyed);
+    } else {
+      const keyed = outcomeKeyOf(self, target);
+      self.notices.reportSilence(room, entry, target, 'failed', target.dispatchId, keyed);
+    }
   } finally {
     // `runner.run()` resolving is the end of the WAIT, which is only the end
     // of the TURN when the turn beat the deadline. A late turn is still
@@ -327,6 +346,9 @@ export async function runOneInDispatch(
     // it went late), and whether the claim under this key is still THIS turn's
     // to release ({@link RoomTriggerDispatcher.releaseOwnClaim}).
     if (self.claimed.get(key)?.pastDeadline !== true) {
+      // The frame has written this turn's line, or decided it has none (T10b-2);
+      // a turn back in line decided nothing.
+      if (outcome !== 'busy') frameDecided(self, target);
       self.releaseOwnClaim(key, target.dispatchId, outcome);
     }
     // **Unconditional, and safe even for a turn `deliverLate` still owes an
@@ -338,6 +360,7 @@ export async function runOneInDispatch(
     // above declines to arm the late delivery.
     self.forgetHalt(target.dispatchId);
   }
+  return outcome;
 }
 
 /**

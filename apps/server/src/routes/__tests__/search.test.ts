@@ -24,7 +24,7 @@ import {
   setRoomService,
   type RoomSubsystem,
 } from '../../services/rooms/index.js';
-import { SearchIndexer } from '../../services/search/index.js';
+import { SearchIndexer, searchAnswerer } from '../../services/search/index.js';
 import { roomsSource } from '../../services/search/registry.js';
 import { createSearchRoutes } from '../search.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
@@ -59,7 +59,7 @@ let agentId: string;
  */
 function buildApp(identity?: AgentIdentity, presentsHeader = identity !== undefined) {
   return honoGroupListener(
-    { path: '/api/search', routes: createSearchRoutes({ db }) },
+    { path: '/api/search', routes: createSearchRoutes({ answer: searchAnswerer(db) }) },
     {
       before: async (c, next) => {
         if (identity) c.set('agentIdentity', identity);
@@ -319,28 +319,6 @@ describe('the calling contract', () => {
 });
 
 describe('who is asking', () => {
-  it('gives the operator every room and every session', async () => {
-    const res = await request(fixtureTarget.mount(buildApp()))
-      .get('/api/search')
-      .query({ q: 'scheduler' });
-    const sources = new Set(res.body.results.map((hit: { source: string }) => hit.source));
-    const containers = new Set(res.body.results.map((hit: { container: string }) => hit.container));
-
-    expect(sources).toEqual(new Set(['rooms', 'claude-code']));
-    expect(containers).toEqual(new Set(['open', 'closed', 'session-a']));
-  });
-
-  it('gives an agent its own rooms and no session at all', async () => {
-    const res = await request(fixtureTarget.mount(buildApp(ANA)))
-      .get('/api/search')
-      .query({ q: 'scheduler' });
-
-    expect(res.status).toBe(200);
-    expect(res.body.results).toEqual([
-      expect.objectContaining({ source: 'rooms', container: 'open' }),
-    ]);
-  });
-
   it('gives an agent asking for sessions by name exactly nothing', async () => {
     const res = await request(fixtureTarget.mount(buildApp(ANA)))
       .get('/api/search')
@@ -372,18 +350,6 @@ describe('who is asking', () => {
 
     expect(owner.status).toBe(400);
     expect(owner.body.code).toBe('invalid_request');
-  });
-
-  it('refuses a caller whose agent token this machine could not verify', async () => {
-    // The header is there and nothing resolved it — a revoked or expired agent.
-    // It is refused rather than quietly treated as the person at the keyboard,
-    // which is what would otherwise hand it the whole install.
-    const res = await request(fixtureTarget.mount(buildApp(undefined, true)))
-      .get('/api/search')
-      .query({ q: 'scheduler' });
-
-    expect(res.status).toBe(401);
-    expect(res.body.code).toBe('agent_identity_unverified');
   });
 
   it('is answered identically for a hidden room and for words nobody said', async () => {

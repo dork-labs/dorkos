@@ -1,17 +1,17 @@
 /** Mount the ordinary session message entry at its existing route position. */
 import type { Hono } from 'hono';
-import type { Db } from '@dorkos/db';
 import { SendMessageRequestSchema } from '@dorkos/shared/schemas';
 import { CREDITS_ACCOUNT_ID } from '@dorkos/shared/account-usage';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { askForPersonBeforeChat } from '../http/person-session-refusal.js';
-import { readJsonBody, sendProblem, validationProblem } from '@dorkos/http-kit';
+import { problem, readJsonBody, sendProblem, validationProblem } from '@dorkos/http-kit';
 import { parseSessionId } from '../lib/route-utils.js';
 import {
   dispatchSessionMessage,
   isSessionLaunchRefusal,
 } from '../services/session/launch/launch-session.js';
+import type { SessionLocationStore } from '../services/core/runtime-seam/session-location-store.js';
 import { sessionExists } from '../services/session/launch/session-exists.js';
 import { registeredSpellingOf } from '../services/session/launch/verify-chat-agent.js';
 import { httpTurnOrigin } from '../services/session/origin/turn-origin.js';
@@ -21,6 +21,7 @@ import { recordAccepted } from './session-message-accepted.js';
 import {
   isPersonChatWriteRefusal,
   observePersonChat,
+  personChatCallerOf,
   preparePersonChat,
   personChatMissing,
 } from './session-person-birth.js';
@@ -31,8 +32,20 @@ import {
   sessionNotFound,
 } from './session-route-replies.js';
 import { workspaceCallerOf } from './session-workspace-caller.js';
+import {
+  assertChatBoxTurns,
+  directLaunchOf,
+  handOverChatBox,
+  STILL_STARTING,
+  type ChatBoxMessage,
+} from './session-chat-box.js';
 import type { SessionRouteDeps } from './sessions.js';
 import { errorRefusalUnlessOwner } from './cloud-owner-bar.js';
+import {
+  commandScopeCallerOf,
+  packageCommandMayRun,
+} from '../startup/steps/capability-wiring/command-chat-scope.js';
+import { PACKAGE_COMMAND_MESSAGE } from '../services/session/launch/turn-not-started.js';
 
 /** What naming DorkOS credits for a new session says to a caller that is not the owner. */
 const RUN_ON_CREDITS = {
@@ -45,13 +58,15 @@ const RUN_ON_CREDITS = {
  *
  * @param router - The session router after its per-session guard.
  * @param deps - The session's live placement and registration lookups.
- * @param personBirthDb - The mounted database that owns person allocations.
+ * @param personBirth - The saved folders and person allocations, when mounted.
  */
 export function mountSessionSendMessage(
   router: Hono<ApiEnv>,
-  deps: Pick<SessionRouteDeps, 'personBirthDb' | 'meshCore' | 'roomSessionPlace'>,
-  personBirthDb?: Db
+  deps: Pick<SessionRouteDeps, 'personBirth' | 'meshCore' | 'roomSessionPlace' | 'turns'>,
+  personBirth?: SessionLocationStore
 ): void {
+  // A full server mounts the route with the turn port, or does not boot (T6c).
+  assertChatBoxTurns(deps.turns);
   // POST /api/sessions/:id/messages — Accept a message (trigger-only, ADR-0264;
   // accept-only, spec `persistent-session-runtime` §3.3).
   //
@@ -89,8 +104,8 @@ export function mountSessionSendMessage(
       if (refusal) return ownerRefusalReply(c, refusal);
     }
 
-    const db = personBirthDb ?? deps.personBirthDb;
-    const source = db && observePersonChat(db, sessionId);
+    const store = personBirth ?? deps.personBirth;
+    const source = store && observePersonChat(store, sessionId);
     // An id nobody started is a 404, never a new session (DOR-2712): a stale id
     // used to start a stranger session on the default runtime in the default
     // folder. Starting a chat is said out loud with `create: true`.
@@ -118,8 +133,15 @@ export function mountSessionSendMessage(
     const launch = httpLaunchOf(facts, sessionId);
     if (source && launch.launcher.kind !== 'person') return sendProblem(c, personChatMissing.body);
     const prepared =
-      db && source
-        ? await preparePersonChat(db, sessionId, facts, source, deps.meshCore, parsed.data.cwd)
+      store && source
+        ? await preparePersonChat(
+            store,
+            sessionId,
+            personChatCallerOf(facts),
+            source,
+            deps.meshCore,
+            parsed.data.cwd
+          )
         : undefined;
     if (prepared && 'refusal' in prepared) return sendProblem(c, prepared.refusal.body);
     // The acknowledged agent, named in any spelling of its folder (DOR-5117).
@@ -138,18 +160,41 @@ export function mountSessionSendMessage(
           }),
         }
       : parsed.data;
-    const result = await dispatchSessionMessage({
-      origin: httpTurnOrigin(launch.launcher.kind !== 'person'),
-      ...launch,
+    // An installed command that cannot run is refused before anything is saved (DOR-4440).
+    if (
+      request.packageCommand &&
+      !(await packageCommandMayRun(
+        { personBirth: store, meshCore: deps.meshCore, roomSessionPlace: deps.roomSessionPlace },
+        commandScopeCallerOf(facts),
+        sessionId,
+        request,
+        launch.launcher.kind === 'person'
+      ))
+    )
+      return problem(c, 'package_command_unavailable', { detail: PACKAGE_COMMAND_MESSAGE });
+    const message: ChatBoxMessage = {
       sessionId,
       request,
-      ...(prepared ? { personChatSource: prepared.binding } : {}),
+      origin: httpTurnOrigin(launch.launcher.kind !== 'person'),
+      launch,
       clientId,
-      meshCore: deps.meshCore,
-      roomSessionPlace: deps.roomSessionPlace,
       // Who is asking, for a new workspace a workspaceKey names (DOR-2335).
       workspaceCaller: workspaceCallerOf(facts),
-    }).catch((error: unknown) => {
+      ...(prepared ? { personSource: prepared.binding } : {}),
+      facts,
+      meshCore: deps.meshCore,
+    };
+    // Through the turn port (T6c, `session-chat-box.ts`). Only a test server,
+    // built with no port, takes the launch path directly (DOR-5523 removes it).
+    if (deps.turns) {
+      return (
+        (await handOverChatBox(c, deps.turns, message)) ??
+        problem(c, 'temporarily_unavailable', { detail: STILL_STARTING })
+      );
+    }
+    const result = await dispatchSessionMessage(
+      directLaunchOf(message, { meshCore: deps.meshCore, roomSessionPlace: deps.roomSessionPlace })
+    ).catch((error: unknown) => {
       if (prepared && isPersonChatWriteRefusal(error)) return null;
       throw error;
     });

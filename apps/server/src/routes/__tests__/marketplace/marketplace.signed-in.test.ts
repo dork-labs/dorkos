@@ -28,7 +28,11 @@ import {
 
 const h = useMarketplaceRoutes();
 
-const API_KEY = { userId: 'user_program', credential: 'api-key' } as const;
+const API_KEY = {
+  userId: 'user_program',
+  credential: 'api-key',
+  credentialId: 'key-1',
+} as const;
 const COOKIE = { userId: 'user_owner', credential: 'cookie' } as const;
 
 beforeEach(() => {
@@ -94,7 +98,7 @@ describe('adding a source (DOR-3330)', () => {
     expect(await listSourceNames(h)).not.toContain('from-app');
 
     await h.sourceManager.add({ name: 'from-app', source: 'https://example.com/from-app' });
-    expect((await h.del('/sources/from-app')).status).toBe(204);
+    expect((await h.del('/sources?name=from-app')).status).toBe(204);
     expect(await listSourceNames(h)).not.toContain('from-app');
   });
 });

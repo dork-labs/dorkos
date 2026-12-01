@@ -1,0 +1,139 @@
+/**
+ * Groups of the agent-writes census's refused list (`agent-writes-census.test.ts`),
+ * kept here so the census file stays under its line budget.
+ *
+ * @module services/core/agent-computer/__tests__/agent-writes-census.fixtures
+ */
+
+/** One refused group: why, and its routes. */
+type RefusedGroup = readonly [reason: string, routes: readonly string[]];
+
+/** The connections' writes. */
+export const CONNECTIONS_REFUSED: RefusedGroup = [
+  'connections are the hub’s',
+  [
+    'ALL /api/communities/*',
+    'ALL /api/community-connections/*',
+    'ALL /api/connectors/*',
+    'ALL /api/connectors/connections/:connectionId/events',
+    'ALL /api/connectors/connections/:connectionId/events/*',
+    'ALL /api/connectors/providers/*',
+    'DELETE /api/communities/:ref/agents/:localAgentId',
+    'DELETE /api/communities/:ref/rooms/:roomId/agents/:localAgentId/membership',
+    'DELETE /api/communities/:ref/rooms/:roomId/membership',
+    'DELETE /api/community-connections/:ref',
+    'DELETE /api/connectors/connections/:connectionId',
+    'DELETE /api/connectors/connections/:connectionId/events/subscriptions/:subscriptionId',
+    'DELETE /api/connectors/connections/:connectionId/every-agent',
+    'DELETE /api/connectors/providers/:provider/credential',
+    'DELETE /api/relay/adapters/:id',
+    'DELETE /api/relay/adapters/:id/confirm-references',
+    'DELETE /api/relay/bindings/:id',
+    'DELETE /api/relay/dead-letters',
+    'DELETE /api/relay/endpoints/:subject{.+}',
+    'PATCH /api/connectors/connections/:connectionId',
+    'PATCH /api/relay/adapters/:id/config',
+    'PATCH /api/relay/bindings/:id',
+    'POST /api/communities/:ref/agents/:localAgentId/enroll',
+    'POST /api/communities/:ref/dms',
+    'POST /api/communities/:ref/rooms/:roomId/agents/:localAgentId/halt',
+    'POST /api/communities/:ref/rooms/:roomId/agents/:localAgentId/membership',
+    'POST /api/communities/:ref/rooms/:roomId/attachments',
+    'POST /api/communities/:ref/rooms/:roomId/deliveries/:idempotencyKey/retry',
+    'POST /api/communities/:ref/rooms/:roomId/entries',
+    'POST /api/communities/:ref/rooms/:roomId/entries/:entryId/reports',
+    'POST /api/communities/:ref/rooms/:roomId/halt',
+    'POST /api/communities/:ref/rooms/:roomId/membership',
+    'POST /api/communities/:ref/rules/accept',
+    'POST /api/community-connections',
+    'POST /api/community-connections/:ref/cancel',
+    'POST /api/community-connections/:ref/poll',
+    'POST /api/community-connections/navigation/move',
+    'POST /api/connectors/agent-requests/:requestId/authentication-flows',
+    'POST /api/connectors/agent-requests/:requestId/decision',
+    'POST /api/connectors/cli/executions',
+    'POST /api/connectors/connections',
+    'POST /api/connectors/connections/:connectionId/events/subscriptions',
+    'POST /api/connectors/connections/:connectionId/pause',
+    'POST /api/connectors/connections/:connectionId/reconnect',
+    'POST /api/connectors/connections/:connectionId/remove',
+    'POST /api/connectors/connections/:connectionId/resume',
+    'POST /api/connectors/executions',
+    'DELETE /api/connectors/holds/:holdId',
+    'POST /api/connectors/reconciliation/revisions',
+    'POST /api/connectors/reconciliation/previews',
+    'POST /api/connectors/reviews',
+    'POST /api/connectors/reviews/:reviewRequestId/decision',
+    'DELETE /api/connectors/mini-app-access/:approvalId',
+    'POST /api/connectors/mini-app-access/decision',
+    'POST /api/connectors/webhooks/:providerInstanceId',
+    'POST /api/relay/adapters',
+    'POST /api/relay/adapters/:id/confirm-references',
+    'DELETE /api/relay/adapters/:id/enabled',
+    'PUT /api/relay/adapters/:id/enabled',
+    'POST /api/relay/adapters/reload',
+    'POST /api/relay/adapters/config-tests',
+    'POST /api/relay/bindings',
+    'POST /api/relay/bindings/:id/test',
+    'POST /api/relay/endpoints',
+    'POST /api/relay/messages',
+    'POST /api/relay/unclaimed-chats/:id/block',
+    'POST /api/relay/unclaimed-chats/:id/binding',
+    'POST /api/relay/unclaimed-chats/:id/ignore',
+    'POST /api/relay/unclaimed-chats/:id/leave',
+    'POST /api/relay/webhooks/:adapterId',
+    'PUT /api/communities/:ref/agents/:localAgentId/dms',
+    'PUT /api/communities/:ref/me/display-name',
+    'PUT /api/communities/:ref/rooms/:roomId/read-cursor',
+    'PUT /api/community-connections/:ref/answer-in',
+    'PUT /api/community-connections/:ref/wake-agents-from',
+    'PUT /api/community-connections/navigation/destination',
+    'PUT /api/community-connections/navigation/installation',
+    'PUT /api/connectors/connections/:connectionId/events/source',
+    'PUT /api/connectors/providers/:provider/credential',
+    'PUT /api/connectors/sessions/:sessionId/connections/:connectionId',
+    // The monthly spend limit and app prices are the person's, set at the hub (DOR-4204).
+    'PUT /api/connectors/spending/limit',
+    'PUT /api/connectors/spending/prices/:toolkit',
+    'PUT /api/community-connections/:ref/teammate-spend',
+  ],
+];
+
+/** The file browser's writes, person-only capabilities since DOR-4978. */
+export const FILE_BROWSER_REFUSED: RefusedGroup = [
+  'the file browser’s writes are a person’s (files.*, person-only); agents use their own runtime’s file tools (DOR-4978)',
+  ['DELETE /api/files', 'POST /api/files', 'POST /api/files/rename', 'PUT /api/files/content'],
+];
+
+/** A person's own API keys (DOR-5313): nobody signs in on an agent computer, so nobody manages one. */
+export const PROGRAMS_REFUSED: RefusedGroup = [
+  'a person’s own API keys; no person signs in here',
+  ['POST /api/programs', 'PATCH /api/programs/:programId', 'DELETE /api/programs/:programId'],
+];
+
+/**
+ * A program's claims on work (DOR-5463): only a program, by its own key, passes their bar, and an
+ * agent computer admits its agents alone. Agents claim through their chats (`work_claim`, /mcp).
+ */
+export const PROGRAM_CLAIMS_REFUSED: RefusedGroup = [
+  'a program’s claims on work, by its own key; an agent computer admits only its agents, which claim with work_claim',
+  ['POST /api/program-claims', 'DELETE /api/program-claims'],
+];
+
+/**
+ * The computer record (spec `space-computer-contract` §8, W5): a home keeps it, a person writes
+ * it, and an agent computer is no home. Its agents never change where they run.
+ */
+export const SPACE_COMPUTERS_REFUSED: RefusedGroup = [
+  'the computer record is the home’s, and a person’s to change; an agent computer is no home',
+  ['PATCH /api/space-computers/:hostId'],
+];
+
+/** The groups above, in the census's refused list. */
+export const MOVED_REFUSED: readonly RefusedGroup[] = [
+  CONNECTIONS_REFUSED,
+  FILE_BROWSER_REFUSED,
+  PROGRAMS_REFUSED,
+  PROGRAM_CLAIMS_REFUSED,
+  SPACE_COMPUTERS_REFUSED,
+];

@@ -14,7 +14,7 @@
  * - **file writes**: the file editor's saves, creating, moving and deleting
  *   files, a room's files, and recovering a failed save. Chat attachments are
  *   chat, and stay allowed;
- * - **API keys**, all of `/api/auth/api-key/*`, reads included: a key is not
+ * - **API keys**, all of `/api/auth/api-key/*` and `/api/programs/*`, reads included: a key is not
  *   bound to a route, so one made or read here would work from anywhere;
  * - **`/mcp` and A2A by cookie**: an agent tool brings its own key, never a
  *   person's network sign-in;
@@ -129,7 +129,7 @@ export const WIFI_REFUSED_ROUTES: readonly WifiRefusedRoute[] = [
     // Private browser metadata is read only for the owner over a trusted connection.
     surface: 'host',
     methods: 'writes',
-    pattern: /^\/api\/your-browser\/scan$/,
+    pattern: /^\/api\/your-browser\/profile-scans$/,
     reason: `Find browser profiles ${ON_THE_COMPUTER}`,
   },
   // A queue starts chats later with nobody watching, at the agent's own level, so
@@ -175,6 +175,13 @@ export const WIFI_REFUSED_ROUTES: readonly WifiRefusedRoute[] = [
     surface: 'api-keys',
     methods: 'all',
     pattern: /^\/api\/auth\/api-key(?:\/|$)/,
+    reason: `API keys are managed only ${ON_THE_COMPUTER}`,
+  },
+  // A program is an API key with its settings (DOR-5313): the same, reads included.
+  {
+    surface: 'api-keys',
+    methods: 'all',
+    pattern: /^\/api\/programs(?:\/|$)/,
     reason: `API keys are managed only ${ON_THE_COMPUTER}`,
   },
   {
@@ -227,21 +234,21 @@ export const WIFI_REFUSED_ROUTES: readonly WifiRefusedRoute[] = [
     surface: 'host',
     methods: 'writes',
     pattern:
-      /^\/api\/(?:harness\/(?:sync|adopt)|workspaces|directory|agents|agents\/create|agents\/current\/migrate-persona)$/,
+      /^\/api\/(?:harness\/(?:syncs|adopt)|workspaces|directory|agents|agents\/current\/migrate-persona)$/,
     reason: `Change folders and agents' setup ${ON_THE_COMPUTER}`,
   },
   {
     surface: 'host',
     methods: 'writes',
     pattern:
-      /^\/api\/extensions\/(?:reload|approve-set|[^/]+\/(?:enable|disable|init-server|restart|approve|revoke|dismiss-approval|remove|forget|move-out|secrets|settings|project-settings|room-access|forward-agents|forward\/pending))(?:\/|$)/,
+      /^\/api\/extensions\/(?:rescans|approve-set|[^/]+\/(?:enabled|init-server|restart|run-approval|dismiss-approval|installation|forget|move-out|secrets|settings|project-settings|room-access|forward-agents|forward\/pending))(?:\/|$)/,
     reason: `Turn on and set up extensions ${ON_THE_COMPUTER}`,
   },
   {
     surface: 'host',
     methods: 'writes',
     pattern:
-      /^\/api\/marketplace\/(?:packages\/[^/]+\/(?:install|uninstall|update|keep-files)|held-back\/[^/]+\/decision|updates|dev-links)(?:\/|$)/,
+      /^\/api\/marketplace\/(?:packages\/[^/]+\/(?:install|uninstall|update-checks|keep-files)|held-back\/[^/]+\/decision|updates|dev-links)(?:\/|$)/,
     reason: `Install and remove packages ${ON_THE_COMPUTER}`,
   },
   {
@@ -254,7 +261,7 @@ export const WIFI_REFUSED_ROUTES: readonly WifiRefusedRoute[] = [
   {
     surface: 'host',
     methods: 'writes',
-    pattern: /^\/api\/shapes\/[^/]+\/apply$/,
+    pattern: /^\/api\/shapes\/[^/]+\/applications$/,
     reason: `Change folders and agents' setup ${ON_THE_COMPUTER}`,
   },
   {
@@ -268,7 +275,7 @@ export const WIFI_REFUSED_ROUTES: readonly WifiRefusedRoute[] = [
     // Linking mints, and unlinking clears, the account key this computer holds.
     surface: 'front-door',
     methods: 'writes',
-    pattern: /^\/api\/cloud\/(?:link\/start|unlink)$/,
+    pattern: /^\/api\/cloud\/(?:link-flows|account-link)$/,
     reason: `Change sign-ins and keys ${ON_THE_COMPUTER}`,
   },
   {
@@ -281,7 +288,8 @@ export const WIFI_REFUSED_ROUTES: readonly WifiRefusedRoute[] = [
     // Chat app bots hold a token and decide which outside chats reach an agent.
     surface: 'front-door',
     methods: 'writes',
-    pattern: /^\/api\/relay\/(?:adapters|bindings|endpoints|unclaimed-chats\/[^/]+\/claim)(?:\/|$)/,
+    pattern:
+      /^\/api\/relay\/(?:adapters|bindings|endpoints|unclaimed-chats\/[^/]+\/binding)(?:\/|$)/,
     reason: `Change who reaches your agents ${ON_THE_COMPUTER}`,
   },
   {

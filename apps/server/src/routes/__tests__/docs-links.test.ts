@@ -138,12 +138,12 @@ describe('GET /api/documents/index', () => {
   });
 });
 
-/** `GET /api/documents/resolve` for one target. */
+/** `GET /api/documents/lookup` for one target. */
 function getResolve(target: Hono<ApiEnv>, query: Record<string, string>): Promise<Response> {
-  return Promise.resolve(target.request(`/api/documents/resolve?${new URLSearchParams(query)}`));
+  return Promise.resolve(target.request(`/api/documents/lookup?${new URLSearchParams(query)}`));
 }
 
-describe('GET /api/documents/resolve', () => {
+describe('GET /api/documents/lookup', () => {
   it('finds one target through the whole space, nearest first', async () => {
     const res = await getResolve(app(), { cwd: space, target: 'launch plan', from: 'README.md' });
     expect(res.status).toBe(200);
@@ -172,5 +172,18 @@ describe('GET /api/documents/resolve', () => {
     expect((await getResolve(app(), { cwd: space })).status).toBe(400);
     expect((await getResolve(app(), { cwd: 'space', target: 'plan' })).status).toBe(400);
     expect((await getResolve(app(), { cwd: base, target: 'plan' })).status).toBe(403);
+  });
+});
+
+describe('the Docs switch comes before the query', () => {
+  it('answers the /api 404, not a validation error, for a malformed query while Docs is off', async () => {
+    config.docs = { enabled: false };
+    const off = app();
+    for (const res of [await getIndex(off, null), await getResolve(off, { cwd: space })]) {
+      expect(res.status).toBe(404);
+      await expect(res.json()).resolves.toEqual(
+        problemBody('not_found', { detail: 'This server has no API route at that path.' })
+      );
+    }
   });
 });

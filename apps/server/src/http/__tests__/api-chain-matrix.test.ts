@@ -109,6 +109,8 @@ beforeAll(() => {
       owner: () => actor('person', 'owner'),
       system: () => actor('system', 'dorkos'),
       forUser: (userId: string) => actor('person', userId),
+      program: (_userId: string, keyId: string) => actor('program', keyId),
+      peer: (credential: string) => actor('external', credential),
       forAgentIdentity: (identity?: { agentPath: string }) =>
         identity ? actor('agent', identity.agentPath) : actor('agent', 'unidentified'),
     },

@@ -40,7 +40,9 @@ const deps = {
 
 const links = {
   servingOrigin: vi.fn((): string | null => 'https://me.dorkos.app'),
-  mint: vi.fn((mintedBy: Parameters<HubComputerLinkDeps['mint']>[0]) => codes.mint(mintedBy)),
+  mint: vi.fn((mintedBy: Parameters<HubComputerLinkDeps['mint']>[0]) =>
+    codes.mint({ kind: 'chats' }, mintedBy)
+  ),
   forget: vi.fn(async (computerId: string) => computerId === 'mac-1'),
   record: () => null,
 } satisfies HubComputerLinkDeps;
@@ -51,7 +53,11 @@ const server = listeningServer(
     {
       before: async (c, next) => {
         if (caller.credential)
-          c.set('user', { userId: 'user_owner', credential: caller.credential });
+          c.set('user', {
+            userId: 'user_owner',
+            credential: caller.credential,
+            ...(caller.credential === 'api-key' && { credentialId: 'key-1' }),
+          });
         await next();
       },
     }

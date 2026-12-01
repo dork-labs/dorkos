@@ -12,7 +12,7 @@ import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { MeshCore } from '@dorkos/mesh';
-import type { TaskRun } from '@dorkos/shared/schemas';
+import type { Task, TaskRun, TaskRunPage } from '@dorkos/shared/schemas';
 import { noopLogger } from '@dorkos/shared/logger';
 import type {
   CapabilityHandlerContext,
@@ -62,7 +62,7 @@ function run(id: string, scheduleId: string): TaskRun {
 function fakeReader(): TaskViewReader & { listRuns: ReturnType<typeof vi.fn> } {
   const runs = [run('r-scout', 's-scout'), run('r-atlas', 's-atlas'), run('r-global', 's-global')];
   return {
-    listTasks: vi.fn(async () => []),
+    listTasks: vi.fn(async (): Promise<Task[]> => []),
     scheduleOwners: () =>
       new Map([
         ['s-scout', 'scout'],
@@ -78,6 +78,15 @@ function fakeReader(): TaskViewReader & { listRuns: ReturnType<typeof vi.fn> } {
     ),
     getRun: (id) => runs.find((r) => r.id === id) ?? null,
     agentIdOfHome: (path) => (path === SCOUT_HOME ? 'scout' : undefined),
+    templates: async () => [
+      {
+        id: 'daily',
+        name: 'daily',
+        description: 'Every day',
+        prompt: 'Sum up.',
+        cron: '0 9 * * *',
+      },
+    ],
   };
 }
 
@@ -96,15 +105,18 @@ afterEach(() => setTaskViewReader(undefined));
 describe('tasks.view_runs and tasks.view_run', () => {
   it('give a person every run', async () => {
     setTaskViewReader(fakeReader());
-    const runs = (await call('tasks.view_runs', {})) as TaskRun[];
+    const { runs } = (await call('tasks.view_runs', {})) as TaskRunPage;
     expect(runs.map((r) => r.id)).toEqual(['r-scout', 'r-atlas', 'r-global']);
   });
 
   it('give an agent its own schedules’ runs and global ones’, never another agent’s', async () => {
     setTaskViewReader(fakeReader());
-    const runs = (await call('tasks.view_runs', {}, SCOUT)) as TaskRun[];
+    const { runs } = (await call('tasks.view_runs', {}, SCOUT)) as TaskRunPage;
     expect(runs.map((r) => r.id)).toEqual(['r-scout', 'r-global']);
-    expect(await call('tasks.view_runs', { scheduleId: 's-atlas' }, SCOUT)).toEqual([]);
+    expect(await call('tasks.view_runs', { scheduleId: 's-atlas' }, SCOUT)).toEqual({
+      runs: [],
+      nextCursor: null,
+    });
     await expect(call('tasks.view_run', { id: 'r-atlas' }, SCOUT)).rejects.toMatchObject({
       payload: { code: 'TASK_RUN_NOT_FOUND', error: 'No run has that id.' },
     });
@@ -116,14 +128,14 @@ describe('tasks.view_runs and tasks.view_run', () => {
   it('give an agent DorkOS cannot name only global schedules’ runs', async () => {
     setTaskViewReader(fakeReader());
     const unnamed = { agentIdentityPresented: true } as CapabilityHandlerContext;
-    const runs = (await call('tasks.view_runs', {}, unnamed)) as TaskRun[];
+    const { runs } = (await call('tasks.view_runs', {}, unnamed)) as TaskRunPage;
     expect(runs.map((r) => r.id)).toEqual(['r-global']);
   });
 
   it('leave out each summary on a turn whose reads are narrowed', async () => {
     setTaskViewReader(fakeReader());
     const narrowed = { ...SCOUT, narrowedReads: true } as CapabilityHandlerContext;
-    const [first] = (await call('tasks.view_runs', {}, narrowed)) as TaskRun[];
+    const [first] = ((await call('tasks.view_runs', {}, narrowed)) as TaskRunPage).runs;
     expect(first?.outputSummary).toBeNull();
   });
 
@@ -144,6 +156,86 @@ describe('tasks.view_list', () => {
     await call('tasks.view_list', {}, facts(false));
     await call('tasks.view_list', {});
     expect(vi.mocked(reader.listTasks).mock.calls).toEqual([[true], [false], [false]]);
+  });
+});
+
+describe('tasks.view_list paging', () => {
+  it('follows the cursor in the list’s order, and refuses it in the other view', async () => {
+    const reader = fakeReader();
+    const tasks = ['t-c', 't-a', 't-b'].map((id) => ({ id }) as unknown as Task);
+    vi.mocked(reader.listTasks).mockResolvedValue(tasks);
+    setTaskViewReader(reader);
+    const person = { request: { clearsAgentBar: true } } as CapabilityHandlerContext;
+    type Page = { tasks: Task[]; nextCursor: string | null };
+    const first = (await call('tasks.view_list', { limit: 2 }, person)) as Page;
+    const rest = (await call('tasks.view_list', { cursor: first.nextCursor }, person)) as Page;
+    expect([...first.tasks, ...rest.tasks].map((t) => t.id)).toEqual(['t-c', 't-a', 't-b']);
+    expect(rest.nextCursor).toBeNull();
+    await expect(call('tasks.view_list', { cursor: first.nextCursor })).rejects.toMatchObject({
+      payload: { code: 'INVALID_CURSOR' },
+    });
+  });
+});
+
+describe('tasks.list_templates (DOR-4978)', () => {
+  it('reads the templates for any caller, in no permission area, as the hand route did', async () => {
+    setTaskViewReader(fakeReader());
+    const capability = taskViewDomain.capabilities.find((c) => c.id === 'tasks.list_templates')!;
+    expect(capability.area).toBeNull();
+    await expect(call('tasks.list_templates', {}, SCOUT)).resolves.toEqual([
+      {
+        id: 'daily',
+        name: 'daily',
+        description: 'Every day',
+        prompt: 'Sum up.',
+        cron: '0 9 * * *',
+      },
+    ]);
+  });
+});
+
+describe('tasks.view_runs paging over the store', () => {
+  it('reads every run newest first across pages, and refuses a cursor sealed to another reader', async () => {
+    const db = createTestDb();
+    const store = new TaskStore(db);
+    const task = store.createTask({
+      name: 'nightly',
+      description: 'n',
+      prompt: 'p',
+      filePath: '/tmp/tasks/nightly/SKILL.md',
+    });
+    const made = [1, 2, 3, 4, 5].map(() => store.createRun(task.id, 'scheduled').id);
+    const whole = store.listRuns({ limit: 50 }).map((r) => r.id);
+    expect([...whole].sort()).toEqual([...made].sort());
+    setTaskViewReader(
+      taskViewReader({
+        store,
+        scheduler: {} as TaskSchedulerService,
+        registrar: {} as TaskRegistrar,
+        dorkHome: '/tmp',
+        defaultTimezone: () => 'UTC',
+        meshCore: { listWithPaths: () => [] } as unknown as MeshCore,
+      })
+    );
+    const read: string[] = [];
+    let cursor: string | undefined;
+    let first: TaskRunPage | undefined;
+    do {
+      const page = (await call('tasks.view_runs', {
+        limit: 2,
+        ...(cursor && { cursor }),
+      })) as TaskRunPage;
+      first ??= page;
+      read.push(...page.runs.map((r) => r.id));
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor && read.length < 20);
+    // The same order the store reads whole, newest first, nothing repeated.
+    expect(read).toEqual(whole);
+    await expect(
+      call('tasks.view_runs', { limit: 2, cursor: first!.nextCursor! }, SCOUT)
+    ).rejects.toMatchObject({ payload: { code: 'INVALID_CURSOR' } });
+    expect(() => taskViewDomain.capabilities[1]!.input.parse({ offset: '2' })).toThrow(/cursor/);
+    store.close();
   });
 });
 

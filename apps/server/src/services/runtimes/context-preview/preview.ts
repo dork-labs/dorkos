@@ -23,12 +23,12 @@ import type {
 } from '@dorkos/shared/agent-instructions-schemas';
 import type { AgentRegistryPort } from '@dorkos/shared/agent-runtime';
 import type { Task, TaskRun } from '@dorkos/shared/types';
-import type { AgentHome } from '../../core/agent-identity/index.js';
+import type { AgentHome } from '@dorkos/shared/agent-facts';
 import type { AgentContextSource } from '../shared/source/agent-context-source.js';
 import { buildAgentContextAppend } from '../shared/agent-context.js';
 import {
   renderBlockedAreaLines,
-  resolveToolVisibilityFor,
+  resolveBlockedAreasFor,
 } from '../shared/permission-tool-filter.js';
 import { loadsAgentToAgentTools } from '../shared/tools/tool-exposure-policy.js';
 import { joinFitted } from '../../session/context-window/context-fit.js';
@@ -39,8 +39,8 @@ import { buildCodexPrompt } from '../codex/turn-input.js';
 import { buildOpenCodeTurnParts } from '../opencode/messaging/turn-context.js';
 import { buildOpenCodeSystem } from '../opencode/messaging/turn-input.js';
 import { buildDoeContextParts } from '../doe/context.js';
-import { buildTaskAppend } from '../../tasks/task-append.js';
-import { renderRoomConventions } from '../../rooms/repo/room-conventions.js';
+import { runtimeFacts } from '../agent-facts.js';
+import { renderRoomConventions } from '../../core/room-conventions/room-conventions-block.js';
 import {
   SESSION_BLOCKS,
   TURN_BLOCKS,
@@ -125,7 +125,7 @@ const TEMPLATE_RUN = { id: token('task.run_id'), trigger: 'scheduled' } as TaskR
  */
 function callerAppendFor(place: InstructionsPlace, agentId?: string): string {
   if (place === 'task') {
-    return buildTaskAppend(templateTask(agentId ?? token('agent.id')), TEMPLATE_RUN);
+    return runtimeFacts().taskAppend(templateTask(agentId ?? token('agent.id')), TEMPLATE_RUN);
   }
   if (place === 'room') {
     return renderRoomConventions(
@@ -170,16 +170,16 @@ interface Built {
  * @param input - The view's facts.
  */
 async function buildClaudeCode(input: BuildInput): Promise<Built> {
-  const visibility = input.agent ? await resolveToolVisibilityFor(input.home) : undefined;
+  const blockedAreas = input.agent ? await resolveBlockedAreasFor(input.home) : undefined;
   const append = await buildSystemPromptAppend(
     input.home,
     input.cwd,
-    visibility ? toolDocGates(visibility.blockedAreas) : allGatesOpen(),
+    blockedAreas ? toolDocGates(blockedAreas) : allGatesOpen(),
     {
       agentSession: input.agent
         ? loadsAgentToAgentTools(!!input.meshCore?.getByPath(input.home))
         : true,
-      blockedAreaLines: visibility ? renderBlockedAreaLines(visibility.blockedAreas) : '',
+      blockedAreaLines: blockedAreas ? renderBlockedAreaLines(blockedAreas) : '',
       source: input.source,
     }
   );

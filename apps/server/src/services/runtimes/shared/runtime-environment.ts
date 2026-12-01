@@ -39,6 +39,8 @@ export interface RuntimeEnvironmentInput {
    */
   pathPrepend?: readonly string[];
   platform?: NodeJS.Platform;
+  /** Telemetry is off for a reason the parent can't show (the project `.env`'s `DO_NOT_TRACK`). */
+  telemetryOff?: boolean;
 }
 
 function enabled(value: string | undefined): boolean {
@@ -204,7 +206,7 @@ export function projectRuntimeEnvironment(input: RuntimeEnvironmentInput): Recor
   }
   if (input.purpose === 'turn' && input.pathPrepend?.length) prependPath(result, input, windows);
   // Set last, so no inherited value or override can turn telemetry back on.
-  if (parentDisablesTelemetry(input))
+  if (input.telemetryOff || parentDisablesTelemetry(input))
     for (const [name, value] of Object.entries(RUNTIME_TELEMETRY_OFF_ENV)) {
       if (windows)
         for (const key of Object.keys(result)) if (key.toUpperCase() === name) delete result[key];

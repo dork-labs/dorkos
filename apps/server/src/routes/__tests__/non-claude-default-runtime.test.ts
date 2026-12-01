@@ -50,7 +50,10 @@ const openCodeModels = [
   },
   { value: 'openai/gpt-5.5', displayName: 'GPT-5.5', description: 'via OpenCode' },
 ];
-const openCodeCommands = { commands: [{ name: 'oc-init', description: 'OpenCode command' }] };
+const openCodeCommands = {
+  commands: [{ fullCommand: '/oc-init', description: 'OpenCode command' }],
+  lastScanned: '2026-11-01T00:00:00.000Z',
+};
 const openCodeSubagents = [{ name: 'oc-reviewer', description: 'OpenCode subagent' }];
 
 /**
@@ -95,10 +98,10 @@ vi.mock('../../services/core/config-manager.js', () => ({
 
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withRuntimeMenus } from '../../http/__tests__/composed-listener.js';
 
 const admission = new MainRequestAdmission();
-const testServer = listeningServer(composedListener(admission));
+const testServer = listeningServer(composedListener(admission, withRuntimeMenus()));
 
 describe('cold-discovery routes with a non-Claude default runtime', () => {
   beforeEach(() => {
@@ -114,7 +117,7 @@ describe('cold-discovery routes with a non-Claude default runtime', () => {
   it('GET /api/commands returns the default runtime own commands', async () => {
     const res = await request(testServer).get('/api/commands');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual(openCodeCommands);
+    expect(res.body).toEqual({ ...openCodeCommands, nextCursor: null });
   });
 
   it('GET /api/subagents returns the default runtime own subagents', async () => {

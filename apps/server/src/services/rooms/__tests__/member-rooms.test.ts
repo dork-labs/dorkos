@@ -49,7 +49,7 @@
  *
  * The second floor is therefore a lock no single-defect test can turn, and it is
  * kept deliberately rather than by oversight — the same posture
- * `core/__tests__/mcp-tool-gate.test.ts` records for `presentsAgentIdentity`.
+ * `core/__tests__/dorkos-tool-gate.test.ts` records for `presentsAgentIdentity`.
  * What it guards is a row the index should never have returned; nothing in the
  * shipped code can produce one while the first floor is correct, which is the
  * point of it.
@@ -83,6 +83,8 @@ import { searchForCaller } from '../../search/index.js';
 import type { AuthorRegistry } from '../author-registry.js';
 import { roomsDomain } from '../room-capabilities.js';
 import { MEMBER_ROOMS_PAGE_MAX, type RoomService } from '../room-service.js';
+import { callerAuthor } from '../service/room-caller-author.js';
+import type { CapabilityHandlerContext } from '../../core/capabilities/index.js';
 import {
   agentLookupFor,
   createRoomHarness,
@@ -741,5 +743,48 @@ describe('who the two lookups act as', () => {
     // path: the message is indexed and the operator CAN find it — through
     // `GET /api/search`, which is the surface that grants them every room.
     expect(ownerFinds('buzzard').some((hit) => hit.startsWith(`rooms:${theirs.id}:`))).toBe(true);
+  });
+});
+
+describe('V7: every capability cell of member-checks §6.3, before and after G4', () => {
+  // Purpose: fails if moving the ladder into the member directory changed any answer on the
+  // capability door, author or refusal code and words, in any posture.
+  const id = (author: string) => () => ({ id: author });
+  const authorRegistry = {
+    ...{ resolveAgent: id('agent-author'), bindOwner: id('owner') },
+    ...{ human: id('someone'), localHuman: id('local-author') },
+  };
+  const answer = (context: CapabilityHandlerContext): string => {
+    try {
+      return callerAuthor({ authorRegistry } as unknown as RoomService, context).id;
+    } catch (err) {
+      return `${(err as { code: string }).code}: ${(err as Error).message}`;
+    }
+  };
+  const unverified =
+    'AGENT_IDENTITY_UNVERIFIED: That agent identity could not be verified. Its token may have been revoked, or it may have expired.';
+  const chat =
+    'UNIDENTIFIED_CALLER: This chat has no agent of its own, so it cannot act in rooms. Start it from an agent.';
+  const nobody =
+    'UNIDENTIFIED_CALLER: This DorkOS requires a login, and this call named nobody. Present an agent token or sign in.';
+  const all = (a: string): string[] => [a, a, a];
+  // Each row: the caller, then its answer with no owner yet, with an owner and login off, and with login on.
+  it.each<[string, CapabilityHandlerContext, string[]]>([
+    ['a verified agent', { identity: ANA_IDENTITY }, all('agent-author')],
+    ['an agent token that cannot be verified', { agentIdentityPresented: true }, all(unverified)],
+    ['an inactive agent', { identity: { ...ANA_IDENTITY, inactive: 'expired' } }, all(unverified)],
+    ['a chat with no agent of its own', { sessionId: 'session-example' }, all(chat)],
+    ['the owner’s account', { userId: 'owner-account' }, ['someone', 'owner', 'owner']],
+    ['another account', { userId: 'other-account' }, all('someone')],
+    ['nobody named', {}, ['local-author', 'owner', nobody]],
+  ])('%s', (_name, context, expected) => {
+    // No owner yet; an owner with login off; login on.
+    const seen = (['none', 'off', 'on'] as const).map((login) => {
+      Object.assign(installState, { ownerId: login === 'none' ? null : 'owner-account' });
+      installState.loginEnabled = login === 'on';
+      return [answer(context), answer(context)];
+    });
+    // Each posture answers the same twice: the ladder reads, and keeps nothing.
+    expect(seen).toEqual(expected.map((a) => [a, a]));
   });
 });

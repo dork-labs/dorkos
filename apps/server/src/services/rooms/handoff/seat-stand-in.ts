@@ -24,7 +24,7 @@
  *
  * @module server/services/rooms/handoff/seat-stand-in
  */
-import { newDispatchId } from '@dorkos/shared/dispatch-id';
+import { newDispatchId } from '../../../lib/identity/dispatch-id.js';
 import type { TurnPermissionBound } from '@dorkos/shared/agent-runtime';
 import { logger } from '../../../lib/logger.js';
 import { mergeMarks, NO_MARKS, type TurnMarks } from '../../core/turn-power/turn-marks.js';
@@ -52,8 +52,6 @@ export interface SeatStandInPort {
 
 /** The hand-off's owner, for the durable record and the end notice. */
 interface StandInOwner {
-  /** This process's claim on the hand-off's record. */
-  bootOwner: string;
   /** Whether the room, the membership and the room chat are still the ones it was accepted for. */
   targetCurrent: () => boolean;
   /** The notice the sender gets once it is posted. */
@@ -153,7 +151,7 @@ function paused(handoff: RoomHandoff): boolean {
  * @param core - The room service's shared state.
  * @param port - The posting door.
  * @param handoff - The hand-off whose room chat did not take it in time.
- * @param owner - This process's ownership of it.
+ * @param owner - Its target check and the notice it posts with.
  * @returns How it ended; a refusal leaves the record for the caller to decline.
  */
 export function postForBusySeat(
@@ -176,13 +174,13 @@ export function postForBusySeat(
     const now = Date.now();
     const row = outbox.readOwned(handoff.id, handoff.authorId);
     if (row?.state === 'queued') {
-      outbox.claimQueued(handoff.id, handoff.envelopeJson, owner.bootOwner, now, () => {
+      outbox.claimQueued(handoff.id, handoff.envelopeJson, now, () => {
         if (!owner.targetCurrent()) throw new Error('Handoff target changed before its claim.');
       });
     } else if (row?.state !== 'preparing' && row?.state !== 'running') {
       return { posted: false, reason: NOT_POSTED };
     }
-    outbox.markRunning(handoff.id, owner.bootOwner, dispatchId, now);
+    outbox.markRunning(handoff.id, dispatchId, now);
     const rendered = renderPostedHandoff(handoff, { text: handoff.draft });
     const entry = port.post(
       handoff.roomId,
@@ -196,13 +194,7 @@ export function postForBusySeat(
       },
       (entryId, tx, seq) => {
         if (!owner.targetCurrent()) throw new Error('Handoff no longer owns this post.');
-        outbox.postedBinder(
-          handoff.id,
-          owner.bootOwner,
-          dispatchId,
-          entryId,
-          owner.postedNotice
-        )(tx, seq);
+        outbox.postedBinder(handoff.id, dispatchId, entryId, owner.postedNotice)(tx, seq);
       }
     );
     postedFor.set(entry.id, handoff.admission.callerSessionId);

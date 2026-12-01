@@ -12,8 +12,8 @@
  * showed up in the operator's own feed as their own action.
  *
  * No person bar was added, deliberately. `binding_create`, `binding_delete`,
- * `relay_enable_adapter` and `relay_disable_adapter` are all tier `act` in
- * `MCP_TOOL_TIERS` — the repo has already decided an agent may do this work —
+ * `relay_enable_adapter` and `relay_disable_adapter` are all tier `act` as
+ * capabilities — the repo has already decided an agent may do this work —
  * and unlike the extensions toggles (DOR-1507) none of it writes a leaf of the
  * `operator-only` `extensions` section of `~/.dork/config.json`; adapters and
  * bindings live in Relay's own store. Barring the HTTP door would refuse what
@@ -189,14 +189,8 @@ export function createAdapterRoutes(deps: AdapterRouteDeps): Hono<ApiEnv> {
   const { adapterManager, traceStore, activity } = deps;
   const router = new Hono<ApiEnv>();
 
-  router.get('/adapters/catalog', (c) => {
-    try {
-      return c.json(adapterManager.getCatalog());
-    } catch (err) {
-      logger.error('[relay] GET /adapters/catalog failed', { err });
-      return problem(c, 'internal_error', { detail: 'Couldn’t list connections. Try again.' });
-    }
-  });
+  // The lists and the `/:id` reads are capabilities the mount serves
+  // (`services/relay/setup-reads/`, DOR-4978).
 
   router.post('/adapters/reload', async (c) => {
     try {
@@ -206,14 +200,6 @@ export function createAdapterRoutes(deps: AdapterRouteDeps): Hono<ApiEnv> {
       logger.error('[relay] POST /adapters/reload failed', { err });
       return problem(c, 'internal_error', { detail: 'Couldn’t reload connections. Try again.' });
     }
-  });
-
-  router.get('/adapters', (c) => c.json(adapterManager.listAdapters()));
-
-  router.get('/adapters/:id', (c) => {
-    const adapter = adapterManager.getAdapter(c.req.param('id'));
-    if (!adapter) return problem(c, 'not_found', { detail: CONNECTION_NOT_FOUND });
-    return c.json(adapter);
   });
 
   // Test, add and save: held for "Confirm it's you" when they hand a
@@ -252,7 +238,7 @@ export function createAdapterRoutes(deps: AdapterRouteDeps): Hono<ApiEnv> {
 
   registerEnableRoute(router, adapterManager);
 
-  router.post('/adapters/:id/disable', async (c) => {
+  router.delete('/adapters/:id/enabled', async (c) => {
     try {
       await adapterManager.disable(c.req.param('id'));
       return c.json({ ok: true });
@@ -286,20 +272,6 @@ export function createAdapterRoutes(deps: AdapterRouteDeps): Hono<ApiEnv> {
   });
 
   // --- Binding Management Routes ---
-  router.get('/bindings', (c) => {
-    const bindingStore = adapterManager.getBindingStore();
-    if (!bindingStore) return problem(c, 'temporarily_unavailable', { detail: BINDINGS_STARTING });
-    return c.json({ bindings: bindingStore.getAll() });
-  });
-
-  router.get('/bindings/:id', (c) => {
-    const bindingStore = adapterManager.getBindingStore();
-    if (!bindingStore) return problem(c, 'temporarily_unavailable', { detail: BINDINGS_STARTING });
-    const binding = bindingStore.getById(c.req.param('id'));
-    if (!binding) return problem(c, 'not_found', { detail: BINDING_NOT_FOUND });
-    return c.json({ binding });
-  });
-
   const createBinding = async (c: Context<ApiEnv>): Promise<Response> => {
     const bindingStore = adapterManager.getBindingStore();
     if (!bindingStore) return problem(c, 'temporarily_unavailable', { detail: BINDINGS_STARTING });
@@ -357,11 +329,11 @@ export function createAdapterRoutes(deps: AdapterRouteDeps): Hono<ApiEnv> {
   };
 
   /**
-   * Re-point an existing binding to a different agent (connection-scoping
-   * spec §Part 2 Move semantics) — the client's answer to "This chat reaches
-   * X. Move it to Y?" after a 409 above. Clears the binding's stale session
-   * mappings (created under the OLD agent's project) so the next inbound
-   * message starts fresh under the new one.
+   * Re-point an existing binding to a different agent (`PATCH /bindings/:id
+   * {agentId}`, spec §Part 2) — the answer to "This chat reaches X. Move it
+   * to Y?" after a 409 above. Clears the binding's stale session mappings
+   * (created under the OLD agent's project) so the next inbound message
+   * starts fresh under the new one.
    */
   const moveBinding = async (c: Context<ApiEnv>): Promise<Response> => {
     const bindingStore = adapterManager.getBindingStore();

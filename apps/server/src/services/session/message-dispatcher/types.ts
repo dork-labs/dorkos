@@ -25,6 +25,8 @@ import type { SessionLaunchWarning } from '@dorkos/shared/schemas';
 import type { SessionStateProjector } from '../session-state-projector.js';
 import type { TriggerTurnOpts, TriggerTurnResult } from '../trigger-turn.js';
 import type { CompactionBoundaryTag } from '../trigger-command-intent.js';
+import type { RelayTurnOptions, TaskTurnOptions } from './turn-deps.js';
+import type { QueuedPackageCommand } from '../package-commands/queue-package-command.js';
 
 /** The turn a session currently has open, and who owns it. */
 export interface InFlightTurn {
@@ -48,10 +50,10 @@ export interface InFlightTurn {
 
 /** One accepted message waiting for its turn to come round. */
 export interface PendingDispatch {
-  /** An optional host lifetime, never document authority. */
-  privateDispatchSignal?: AbortSignal;
   /** The server-minted message id; the same id the queue row is keyed by. */
   messageId: string;
+  /** Its run (spec `turns-survive-restarts` §4.7): what the launch gate passes for a continuation. */
+  runId?: string;
   /** The session key it is queued under (canonical where one is known). */
   sessionKey: string;
   /** Who asked for it — the lock identity its turn will run under. */
@@ -98,7 +100,7 @@ export interface PendingDispatch {
    * until the turn settles is handed back as answered rather than failed.
    */
   folded: () => void;
-  /** A protected document's durable budget wait, independent of lock waiting. */
+  /** Not before this time (epoch ms): another run of its chat named when to try again. */
   notBefore?: number;
   /**
    * Set while this message is held for the agent's background work (DOR-2065):
@@ -174,6 +176,8 @@ export type DispatchLifecycleEvent =
 
 /** Inputs for {@link dispatchMessage}. */
 export interface DispatchMessageOpts {
+  /** A server-verified command choice or an explicit invalid recovered choice. */
+  packageCommand?: QueuedPackageCommand;
   /** Display-only source of this send, carried through queuing to the runtime. */
   turnStarter?: MessageOpts['turnStarter'];
   sessionId: string;
@@ -188,6 +192,12 @@ export interface DispatchMessageOpts {
    * is recorded on that run rather than a new run being written.
    */
   runId?: string;
+  /**
+   * The key the run is made under, when its source minted one (spec
+   * `turns-survive-restarts` §6.4, `start_key`): a lost-work wake after a
+   * restart, so a boot that dies mid-wake never makes the run twice.
+   */
+  startKey?: string;
   /**
    * The words stay at their source, not in the queue (a turn-port run whose
    * words are not a composer's, §3.5): no queue row is written, the wait bound
@@ -272,6 +282,10 @@ export interface DispatchMessageOpts {
    * authority on the one condition it may be sent under.
    */
   newSessionPermissionMode?: PermissionModeId;
+  /** A scheduled task's own level and rules; see {@link TaskTurnOptions}. */
+  taskTurn?: TaskTurnOptions;
+  /** A relay delivery's own level; see {@link RelayTurnOptions}. */
+  relayTurn?: RelayTurnOptions;
   /**
    * The loosest level this turn may run at. Passed straight through;
    * `MessageOpts.permissionCeiling` is the authority on what it means.
@@ -315,10 +329,13 @@ export interface DispatchMessageOpts {
   onSettled?(outcome: 'ok' | 'failed', refusal?: string): void;
   /** Receives the `seq` of this turn's `turn_start` — its identity on the stream. */
   onTurnStart?(seq: number): void;
-  /** Server-owned receipt for a protected automatic follow-up. */
-  privateReceiptId?: string;
-  /** Host lifetime for an automatic protected delivery. */
-  privateDispatchSignal?: AbortSignal;
+  /**
+   * A protected source's start, claimed on the space side and handed over
+   * through the turn port (T11b, §4.7): its words are kept off `turn_start`, no
+   * runtime hold is offered, it is never held for a pause or parked, and it is
+   * never the owner's own send. See {@link TriggerTurnOpts.protectedTurn}.
+   */
+  protectedTurn?: TriggerTurnOpts['protectedTurn'];
   /**
    * Nobody is watching THIS turn. Passed straight through; see
    * {@link TriggerTurnOpts.unattended}.
@@ -333,8 +350,11 @@ export interface DispatchMessageOpts {
    *   waits.
    * - `'refuse'` — answer `{ accepted: false }` and write nothing, while the
    *   agent is still producing. For a trigger a machine generated on somebody's
-   *   behalf (an MCP sign-in resume, a UI action), where the reason it was sent
-   *   may not survive the wait and firing it late is worse than not firing it.
+   *   behalf (the cut-short-work wake), where the reason it was sent may not
+   *   survive the wait and firing it late is worse than not firing it. A caller
+   *   on the turn port says the same with a deadline (`notAfter`, spec
+   *   `turns-survive-restarts` §3.2): a widget click and a sign-in resume moved
+   *   there in T7.
    *   Once the turn has ENDED there is nothing to fire late into, so the message
    *   is accepted and runs as the stream finishes closing — with no queue row
    *   behind it, and dropped rather than deferred if that stream outlasts the
@@ -496,7 +516,7 @@ export interface DispatchPlan {
    *
    * **`'refuse-foreign'` is deliberately NOT this**, though it can wait in the
    * same window. What the two carry is different: a `'refuse'` trigger is
-   * machine-generated (a widget click, a sign-in nudge) and belongs to nobody,
+   * machine-generated (a cut-short-work wake) and belongs to nobody,
    * while a `'refuse-foreign'` message is a person's words in a room, which
    * DOR-1230 accepts precisely so the room answers them. Those keep their PLACE
    * IN LINE — bounded by what is left of their original wait — rather than being
@@ -519,6 +539,7 @@ export interface DispatchPlan {
     | 'turnStarter'
     | 'cwd'
     | 'context'
+    | 'packageCommand'
     | 'roomContext'
     | 'roomTurn'
     | 'forAgent'
@@ -530,6 +551,8 @@ export interface DispatchPlan {
     | 'accountHint'
     | 'settings'
     | 'newSessionPermissionMode'
+    | 'taskTurn'
+    | 'relayTurn'
     | 'permissionCeiling'
     | 'continuationHold'
     | 'carriedMarks'
@@ -537,8 +560,7 @@ export interface DispatchPlan {
     | 'onError'
     | 'onSettled'
     | 'onTurnStart'
-    | 'privateReceiptId'
-    | 'privateDispatchSignal'
+    | 'protectedTurn'
     | 'unattended'
     | 'launchWarnings'
   > & {

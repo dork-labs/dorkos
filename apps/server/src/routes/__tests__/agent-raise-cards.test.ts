@@ -132,9 +132,9 @@ const agentAddsApprover = (config: Record<string, unknown> = ADD_APPROVER) =>
 /** The person says yes over Remote Access, then confirms it's them. */
 async function yesWithStepUp(approvalId: string) {
   const held = await request(app())
-    .post(`/api/approvals/${approvalId}/grant`)
+    .post(`/api/approvals/${approvalId}/decision`)
     .set('Origin', ORIGIN)
-    .send({});
+    .send({ answer: 'once' });
   expect(held.status).toBe(428);
   expect(held.body.code).toBe('step_up_required');
   return request(app())
@@ -293,9 +293,9 @@ describe('an agent adding someone who may approve on a chat connection', () => {
     const asked = await agentAddsApprover();
     await yesWithStepUp(asked.body.approvalId);
     const again = await request(app())
-      .post(`/api/approvals/${asked.body.approvalId}/grant`)
+      .post(`/api/approvals/${asked.body.approvalId}/decision`)
       .set('Origin', ORIGIN)
-      .send({});
+      .send({ answer: 'once' });
     expect(again.status).toBeGreaterThanOrEqual(400);
     expect(manager.updateConfig).toHaveBeenCalledTimes(1);
   });
@@ -315,9 +315,9 @@ describe('an agent adding someone who may approve on a chat connection', () => {
   it('asks for the same step-up at this computer once an owner exists', async () => {
     const asked = await agentAddsApprover();
     const held = await request(app('desk'))
-      .post(`/api/approvals/${asked.body.approvalId}/grant`)
+      .post(`/api/approvals/${asked.body.approvalId}/decision`)
       .set('Origin', ORIGIN)
-      .send({});
+      .send({ answer: 'once' });
     expect(held.status).toBe(428);
     expect(held.body.code).toBe('step_up_required');
     expect(manager.updateConfig).not.toHaveBeenCalled();
@@ -353,7 +353,7 @@ describe('an agent adding someone who may approve on a chat connection', () => {
   it('never offers Always allow', async () => {
     const asked = await agentAddsApprover();
     const always = await request(app())
-      .post(`/api/approvals/${asked.body.approvalId}/grant`)
+      .post(`/api/approvals/${asked.body.approvalId}/decision`)
       .set('Origin', ORIGIN)
       .send({ answer: 'always' });
     expect(always.status).toBe(409);
@@ -364,9 +364,9 @@ describe('an agent adding someone who may approve on a chat connection', () => {
   it('takes no yes from Wi-Fi', async () => {
     const asked = await agentAddsApprover();
     const res = await request(app('wifi'))
-      .post(`/api/approvals/${asked.body.approvalId}/grant`)
+      .post(`/api/approvals/${asked.body.approvalId}/decision`)
       .set('Origin', ORIGIN)
-      .send({});
+      .send({ answer: 'once' });
     expect(res.status).toBe(403);
     expect(manager.updateConfig).not.toHaveBeenCalled();
   });
@@ -475,7 +475,7 @@ describe('an agent raising a chat route', () => {
 
   it('still refuses an agent pointing a route at another agent: no card for that yet', async () => {
     const res = await request(app())
-      .post(`/api/relay/bindings/${routeId}/move`)
+      .patch(`/api/relay/bindings/${routeId}`)
       .set(...AGENT)
       .send({ agentId: 'agent-b' });
     expect(res.status).toBe(403);

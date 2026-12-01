@@ -173,7 +173,7 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
     const { createRoomHarness, agentLookupFor, roomVoice } =
       await import('../../../rooms/__tests__/room-test-harness.js');
     const { buildRoomContext } = await import('../../../rooms/room-context.js');
-    const { createSessionRoomTurnRunner } = await import('../../../rooms/room-turn-runner.js');
+    const { directRoomRunner } = await import('../../../rooms/__tests__/room-door.fixture.js');
     const { setRoomService } = await import('../../../rooms/index.js');
     const { roomsDomain } = await import('../../../rooms/room-capabilities.js');
     const { RoomSeatMover } = await import('../../../rooms/reseat/seat-mover.js');
@@ -278,7 +278,8 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
     ownedRuntimes.push(runtime);
     runtimeRegistry.register(runtime);
     runtime.setSessionSettings(runtimeRegistry);
-    const productionRunner = createSessionRoomTurnRunner({
+    // The production runner, starting its turns through the turn port's room launch (T10a).
+    const productionRunner = directRoomRunner({
       waitMs: () => 10000,
       ceilingMs: () => 15000,
     });
@@ -349,12 +350,7 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
       [terminalSource],
       'actual-runtime-oracle'
     );
-    const notices = new HandoffTerminalNotices(
-      h.store.handoffOutbox,
-      terminalSource,
-      acceptance,
-      () => {}
-    );
+    const notices = new HandoffTerminalNotices(h.store.handoffOutbox, terminalSource, acceptance);
     h.service.handoffs.initializeDurable(() => notices.flush());
     const launches: Array<{ id: string; options: Options }> = [];
     const oldText = 'Prior instruction never to replay.';

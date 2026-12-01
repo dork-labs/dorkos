@@ -196,8 +196,14 @@ export type TurnRuntimeTypeResolver = (turn: {
  * @param binding.agentDirectory - The agent this conversation belongs to, when
  *   one resolved.
  */
-/** See {@link ClaudeCodeAdapterDeps.noteTurnStart}. Must not throw. */
-export type TurnStartNote = (turn: { sessionId: string; from: string }) => void;
+/**
+ * See {@link ClaudeCodeAdapterDeps.noteTurnStart}. Must not throw.
+ *
+ * @param turn.taskRunId - The scheduler's run this turn is, set only by the
+ *   task handler: the host names the run's words after it, as the scheduler's
+ *   own fire does (DOR-5508).
+ */
+export type TurnStartNote = (turn: { sessionId: string; from: string; taskRunId?: string }) => void;
 
 export type SessionRuntimeBinder = (binding: {
   sessionId: string;
@@ -538,9 +544,12 @@ export interface ClaudeCodeAdapterDeps {
   recallChatPlace?: ChatPlaceRecall;
   /**
    * Told when a turn is about to start, with the session it runs in and who sent
-   * the message, before anything runs. The host uses it to know, per turn,
-   * whether the turn is a stranger's (a bridged chat, an outside agent), which
-   * the session's first binding alone cannot say. Absent means nobody is told.
+   * the message, just before `sendMessage`: an agent turn's and a scheduled
+   * task's run alike. The host uses it to know, per turn, whether the turn is a
+   * stranger's (a bridged chat, an outside agent), which the session's first
+   * binding alone cannot say; the DorkOS server starts each turn through its
+   * turn port as a run whose origin this sender decides. Absent means nobody is
+   * told.
    */
   noteTurnStart?: TurnStartNote;
   /**

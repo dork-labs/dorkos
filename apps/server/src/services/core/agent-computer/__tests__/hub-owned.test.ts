@@ -17,22 +17,24 @@ vi.mock('../../../../lib/logger.js', () => ({
   logError: (err: unknown) => ({ err }),
 }));
 
-const { HUB_OWNED_ACTIONS, agentComputerActionRefusal } = await import('../hub-owned.js');
-const { MCP_TOOL_TIERS, gatedActionForMcpTool } = await import('../../mcp-tool-tiers.js');
+const { HUB_ACCOUNT_READS, HUB_OWNED_ACTIONS, agentComputerActionRefusal } =
+  await import('../hub-owned.js');
 const { composeCapabilityRegistryForDocs } =
   await import('../../self-description/dorkos-registry.js');
 const { CapabilityGateRefusal } = await import('../../capabilities/tier-enforcement.js');
-const { gateHandRegisteredMcpTools } = await import('../../mcp-tool-gate.js');
+const { gateViewOf } = await import('../../capabilities/declarations/gate-action.js');
+const { composeRegistry } = await import('../../capabilities/registry.js');
+const { relaySettingsAgentToolsDomain } =
+  await import('../../../relay/agent-tools/relay-settings-capabilities.js');
 
-/** Every action that exists: registry capabilities, then hand-registered tools. */
+/** Every action that exists: the registry's capabilities (every DorkOS tool is one, C9b). */
 function everyAction() {
-  const capabilities = composeCapabilityRegistryForDocs().capabilities.map((c) => ({
-    id: c.id,
+  // By the id the gate decides each as: a moved tool keeps its old name (C9a).
+  return composeCapabilityRegistryForDocs().capabilities.map((c) => ({
+    id: gateViewOf(c).id,
     title: c.title,
     tier: c.tier,
   }));
-  const tools = Object.keys(MCP_TOOL_TIERS).map((name) => gatedActionForMcpTool(name));
-  return [...capabilities, ...tools];
 }
 
 beforeEach(() => {
@@ -41,15 +43,18 @@ beforeEach(() => {
 
 describe('the hub-owned table', () => {
   it('names only actions that exist', () => {
-    const ids = new Set(everyAction().map((action) => action.id));
-    const stale = [...HUB_OWNED_ACTIONS.keys()].filter((id) => !ids.has(id));
+    const ids = new Set<string>(everyAction().map((action) => action.id));
+    const stale = [...HUB_OWNED_ACTIONS.keys(), ...HUB_ACCOUNT_READS].filter((id) => !ids.has(id));
     expect(stale).toEqual([]);
   });
 
   it('refuses every hub-owned and every destructive action, and nothing else', () => {
     for (const action of everyAction()) {
       const refused = agentComputerActionRefusal(action) !== null;
-      const expected = HUB_OWNED_ACTIONS.has(action.id) || action.tier === 'destructive';
+      const expected =
+        HUB_OWNED_ACTIONS.has(action.id) ||
+        HUB_ACCOUNT_READS.has(action.id) ||
+        action.tier === 'destructive';
       expect(refused, action.id).toBe(expected);
     }
   });
@@ -70,8 +75,6 @@ describe('the hub-owned table', () => {
       'mesh_register',
       'mesh_unregister',
       'mesh_deny',
-      // A scan registers what it finds, so the REST path and /invoke agree (DOR-4978).
-      'mesh.discover',
       'mesh.register_agent',
       'mesh.remove_agent',
       'mesh.delete_agent_data',
@@ -106,20 +109,88 @@ describe('the gates that run actions', () => {
     });
   });
 
-  it('refuses a hub-owned hand-registered tool at once, without its handler', async () => {
-    const handler = vi.fn(async () => ({ content: [{ type: 'text' as const, text: '{}' }] }));
-    const [tool] = gateHandRegisteredMcpTools([
-      { name: 'tasks_create', description: 'Create', inputSchema: {}, handler },
-    ] as never[]);
-    const result = (await (tool as { handler: (a: never, e: unknown) => Promise<unknown> }).handler(
-      {} as never,
-      {}
-    )) as { content: { text: string }[] };
-    expect(handler).not.toHaveBeenCalled();
-    expect(JSON.parse(result.content[0]!.text)).toMatchObject({
+  it('refuses the DorkOS account reads on every door, as the agent gate refuses their paths', async () => {
+    const registry = composeCapabilityRegistryForDocs();
+    for (const id of HUB_ACCOUNT_READS) {
+      const refusal: unknown = await registry.invoke(id, {}).catch((err) => err);
+      expect(refusal, id).toBeInstanceOf(CapabilityGateRefusal);
+      expect(
+        (refusal as InstanceType<typeof CapabilityGateRefusal>).decision.payload
+      ).toMatchObject({
+        message: 'This is an agent computer. Its DorkOS account belongs to its hub.',
+      });
+    }
+  });
+
+  // The tasks tools (C9a), and the chat-connection, agent directory, agent-creation, mini app
+  // builder and chat route tools (C9b) moved onto
+  // the registry gated by their old names: the hub still owns every write, refused by those names before any handler
+  // runs, and before the check that the service runs here.
+  it.each([
+    ['tasks.create_task', 'tasks_create', 'schedules'],
+    ['tasks.update_task', 'tasks_update', 'schedules'],
+    ['tasks.delete_task', 'tasks_delete', 'schedules'],
+    ['relay.enable_adapter', 'relay_enable_adapter', 'connections'],
+    ['relay.disable_adapter', 'relay_disable_adapter', 'connections'],
+    ['relay.reload_adapters', 'relay_reload_adapters', 'connections'],
+    ['mesh.register_folder', 'mesh_register', 'agents'],
+    ['mesh.deny_path', 'mesh_deny', 'agents'],
+    ['mesh.unregister_agent', 'mesh_unregister', 'agents'],
+    ['agents.create_agent', 'create_agent', 'agents'],
+    ['extensions.create_extension', 'create_extension', 'extensions'],
+    ['extensions.reload_extensions', 'reload_extensions', 'extensions'],
+    ['extensions.test_extension', 'test_extension', 'extensions'],
+    ['relay.create_binding', 'binding_create', 'connections'],
+    ['relay.delete_binding', 'binding_delete', 'connections'],
+  ])('refuses %s as %s, before it runs', async (id, gateId, what) => {
+    const registry = composeCapabilityRegistryForDocs();
+    const refusal: unknown = await registry.invoke(id, {}).catch((err) => err);
+    expect(refusal).toBeInstanceOf(CapabilityGateRefusal);
+    expect((refusal as InstanceType<typeof CapabilityGateRefusal>).decision.payload).toMatchObject({
       status: 'denied',
-      capabilityId: 'tasks_create',
+      capabilityId: gateId,
       approvable: false,
+      message: `This is an agent computer. Only its hub changes its ${what}.`,
+    });
+  });
+
+  // The A1 train's doors (DOR-4978): the invoke route is open on an agent computer, so the
+  // waiting-chats answers and the mini app rescans are named by their own ids. The code
+  // AGENT_COMPUTER_HUB_OWNED is the HTTP gate's; here it is the same unapprovable refusal.
+  it.each([
+    ['relay.ignore_unclaimed_chat', { id: 'c-1' }, 'connections'],
+    ['relay.block_unclaimed_chat', { id: 'c-1' }, 'connections'],
+    ['relay.leave_unclaimed_chat', { id: 'c-1' }, 'connections'],
+    ['extensions.rescan', {}, 'extensions'],
+    ['extensions.follow_folder', { cwd: null }, 'extensions'],
+  ])('refuses %s through invoke, not approvable', async (id, input, what) => {
+    expect(HUB_OWNED_ACTIONS.get(id)).toBe(what);
+    const registry = composeCapabilityRegistryForDocs();
+    const refusal: unknown = await registry.invoke(id, input).catch((err) => err);
+    expect(refusal).toBeInstanceOf(CapabilityGateRefusal);
+    expect((refusal as InstanceType<typeof CapabilityGateRefusal>).decision.payload).toMatchObject({
+      status: 'denied',
+      capabilityId: id,
+      reason: 'permission_blocked',
+      approvable: false,
+      message: `This is an agent computer. Only its hub changes its ${what}.`,
+    });
+  });
+
+  // A service being off is a fact about this server, like the hub's rule, and comes after it:
+  // on an agent computer with no chat-connection manager, a write is refused as the hub's.
+  it('refuses a hub-owned write before saying its service is off', async () => {
+    const registry = composeRegistry([relaySettingsAgentToolsDomain], {
+      logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() } as never,
+      runningServices: () => new Set(),
+    });
+    const refusal: unknown = await registry
+      .invoke('relay.enable_adapter', { id: 'tg' })
+      .catch((err) => err);
+    expect(refusal).toBeInstanceOf(CapabilityGateRefusal);
+    expect((refusal as InstanceType<typeof CapabilityGateRefusal>).decision.payload).toMatchObject({
+      capabilityId: 'relay_enable_adapter',
+      message: 'This is an agent computer. Only its hub changes its connections.',
     });
   });
 });

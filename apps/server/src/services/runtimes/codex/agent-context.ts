@@ -8,13 +8,13 @@
  *
  * @module services/runtimes/codex/agent-context
  */
-import type { AgentHome } from '../../core/agent-identity/index.js';
+import type { AgentHome } from '@dorkos/shared/agent-facts';
 import { buildRoomToolsBlock } from '../shared/room-tools-context.js';
 import {
   renderBlockedAreaLines,
-  resolveToolVisibilityFor,
+  resolveBlockedAreasFor,
 } from '../shared/permission-tool-filter.js';
-import { CODEX_DORKOS_TOOL_PREFIX } from '../shared/dorkos-tool-names.js';
+import { CODEX_DORKOS_TOOL_PREFIX } from '../../core/tool-names/tool-names.js';
 
 /**
  * Where a Codex agent drives a browser (DOR-4357). On macOS, Codex's own
@@ -85,7 +85,7 @@ export async function buildCodexAgentContext(
     github,
     buildRoomToolsBlock(CODEX_DORKOS_TOOL_PREFIX),
     buildBrowserToolsBlock(CODEX_DORKOS_TOOL_PREFIX),
-    renderBlockedAreaLines((await resolveToolVisibilityFor(agentPath)).blockedAreas),
+    renderBlockedAreaLines(await resolveBlockedAreasFor(agentPath)),
   ]
     .filter(Boolean)
     .join('\n\n');

@@ -26,6 +26,7 @@ import { Hono } from 'hono';
 import type { DisplayNameSource } from '@dorkos/shared/config-schema';
 import { logError, logger } from '../lib/logger.js';
 import { problem } from '@dorkos/http-kit';
+import type { TeamRosterReader } from '../services/identity/team-capabilities.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
 import type { AuthorRegistry } from '../services/rooms/author-registry.js';
@@ -108,6 +109,61 @@ export interface TeamRouterDeps {
 }
 
 /**
+ * The whole roster, as `team.list` reads it: per-source degradation in the
+ * ADR-0310 envelope, `{ members, warnings? }`, with each agent's computer
+ * placement on it. `warnings` is omitted entirely when every source read
+ * cleanly.
+ *
+ * Every dependency goes over as a THUNK, and that is the contract rather than
+ * a style: `aggregateTeamRoster` reads each one inside its own degradation
+ * envelope, so a locked database or a corrupt `config.json` costs exactly what
+ * that read knew and the roster still answers. It also gets freshness right
+ * for free: an install becomes owned partway through its life (the
+ * enable-login flow), so the account is read per call and never captured.
+ *
+ * @param deps - The registries and config readers the roster aggregates.
+ * @returns The reader, for `setTeamRosterReader`.
+ */
+export function teamRosterReader(deps: TeamRouterDeps): TeamRosterReader {
+  return async () => {
+    const mesh = deps.meshCore;
+    const roster = await aggregateTeamRoster({
+      listPeople: () => deps.authors.listActive('human'),
+      listAgentAuthors: () => deps.authors.listActive('agent'),
+      listAgents: () => {
+        if (!mesh) throw new Error('The agent registry is not running.');
+        // The public listing strips the project directory; the profile needs
+        // it. Joined here, from the mesh's own paths listing, so the strip
+        // that keeps `/Users/…` out of a shared room stays exactly where it
+        // is and this one entitled reader puts it back for itself.
+        const pathById = new Map(mesh.listWithPaths().map((a) => [a.id, a.projectPath]));
+        return mesh.listWithHealth().map((agent) => {
+          const projectPath = pathById.get(agent.id);
+          return projectPath ? { ...agent, projectPath } : agent;
+        });
+      },
+      listClaims: () => deps.activeClaims(),
+      listRooms: () => deps.listRooms(),
+      sessionActivity: () => deps.sessionActivity(),
+      account: () => {
+        const owner = deps.ownerAccount();
+        if (!owner) return null;
+        return { id: owner.id, name: owner.name, email: deps.ownerEmail(owner.id) };
+      },
+      configDisplayName: () => deps.configDisplayName(),
+      configDisplayNameSource: () => deps.configDisplayNameSource(),
+      defaultAgentName: () => deps.defaultAgentName(),
+    });
+    return {
+      ...roster,
+      members: roster.members.map((member) =>
+        member.agent ? { ...member, agent: projectComputerPlacement(member.agent) } : member
+      ),
+    };
+  };
+}
+
+/**
  * The `/api/team` routes.
  *
  * @param deps - The registries and config readers the roster aggregates.
@@ -116,65 +172,8 @@ export interface TeamRouterDeps {
 export function createTeamRoutes(deps: TeamRouterDeps): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
 
-  // GET /api/team — the roster. Per-source degradation in the ADR-0310
-  // envelope: `{ members, warnings? }`, always 200 when the request itself is
-  // well-formed, `warnings` omitted entirely when every source read cleanly.
-  router.get('/', async (c) => {
-    try {
-      const mesh = deps.meshCore;
-
-      // Every dependency goes over as a THUNK, and that is the contract rather
-      // than a style: `aggregateTeamRoster` reads each one inside its own
-      // degradation envelope, so a locked database or a corrupt `config.json`
-      // costs exactly what that read knew and the roster still answers 200. Any
-      // value resolved HERE, before the call, would be a 500 again — which is
-      // what five of these were.
-      //
-      // It also gets freshness right for free: an install becomes owned partway
-      // through its life (the enable-login flow), so the account is read per
-      // request and never captured.
-      const roster = await aggregateTeamRoster({
-        listPeople: () => deps.authors.listActive('human'),
-        listAgentAuthors: () => deps.authors.listActive('agent'),
-        listAgents: () => {
-          if (!mesh) throw new Error('The agent registry is not running.');
-          // The public listing strips the project directory; the profile needs
-          // it. Joined here, from the mesh's own paths listing, so the strip
-          // that keeps `/Users/…` out of a shared room stays exactly where it
-          // is and this one entitled reader puts it back for itself.
-          const pathById = new Map(mesh.listWithPaths().map((a) => [a.id, a.projectPath]));
-          return mesh.listWithHealth().map((agent) => {
-            const projectPath = pathById.get(agent.id);
-            return projectPath ? { ...agent, projectPath } : agent;
-          });
-        },
-        listClaims: () => deps.activeClaims(),
-        listRooms: () => deps.listRooms(),
-        sessionActivity: () => deps.sessionActivity(),
-        account: () => {
-          const owner = deps.ownerAccount();
-          if (!owner) return null;
-          return { id: owner.id, name: owner.name, email: deps.ownerEmail(owner.id) };
-        },
-        configDisplayName: () => deps.configDisplayName(),
-        configDisplayNameSource: () => deps.configDisplayNameSource(),
-        defaultAgentName: () => deps.defaultAgentName(),
-      });
-
-      return c.json({
-        ...roster,
-        members: roster.members.map((member) =>
-          member.agent ? { ...member, agent: projectComputerPlacement(member.agent) } : member
-        ),
-      });
-    } catch (err) {
-      // Nothing the roster reads reaches here — every source is caught inside
-      // the aggregation. This is the backstop for the response itself failing,
-      // and it stays, because "unreachable" is a claim about today's code.
-      logger.error('[Team] roster read failed', logError(err));
-      return problem(c, 'internal_error', { detail: 'The team list couldn’t be read.' });
-    }
-  });
+  // GET /api/team is `team.list`, a capability the mount serves
+  // (`services/identity/team-capabilities.ts`, DOR-4978), over {@link teamRosterReader}.
 
   // GET /api/team/:memberId/rooms — where one roster member can be found (spec
   // `profile-unification` §3.2). 404 means "no member by that id"; a member who

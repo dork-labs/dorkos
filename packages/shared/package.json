@@ -25,6 +25,10 @@
       "types": "./src/connector-hold-schemas.ts",
       "default": "./dist/connector-hold-schemas.js"
     },
+    "./connector-accessible-schemas": {
+      "types": "./src/connector-accessible-schemas.ts",
+      "default": "./dist/connector-accessible-schemas.js"
+    },
     "./connector-exclusion-schemas": {
       "types": "./src/connector-exclusion-schemas.ts",
       "default": "./dist/connector-exclusion-schemas.js"
@@ -73,17 +77,13 @@
       "types": "./src/transport-heartbeats.ts",
       "default": "./dist/transport-heartbeats.js"
     },
+    "./transport-work-graph": {
+      "types": "./src/transport-work-graph.ts",
+      "default": "./dist/transport-work-graph.js"
+    },
     "./sign-in-landing": {
       "types": "./src/sign-in-landing.ts",
       "default": "./dist/sign-in-landing.js"
-    },
-    "./transport-sign-in-landing": {
-      "types": "./src/transport-sign-in-landing.ts",
-      "default": "./dist/transport-sign-in-landing.js"
-    },
-    "./transport-onboarding": {
-      "types": "./src/transport-onboarding.ts",
-      "default": "./dist/transport-onboarding.js"
     },
     "./types": {
       "types": "./src/types.ts",
@@ -125,10 +125,6 @@
       "types": "./src/atomic-write.ts",
       "default": "./dist/atomic-write.js"
     },
-    "./secret-file": {
-      "types": "./src/secret-file.ts",
-      "default": "./dist/secret-file.js"
-    },
     "./node-pty-spawn-helper": {
       "types": "./src/node-pty-spawn-helper.ts",
       "default": "./dist/node-pty-spawn-helper.js"
@@ -160,6 +156,34 @@
     "./running-chats": {
       "types": "./src/running-chats.ts",
       "default": "./dist/running-chats.js"
+    },
+    "./extension-list-schemas": {
+      "types": "./src/extension-list-schemas.ts",
+      "default": "./dist/extension-list-schemas.js"
+    },
+    "./paging": {
+      "types": "./src/paging.ts",
+      "default": "./dist/paging.js"
+    },
+    "./program-schemas": {
+      "types": "./src/program-schemas.ts",
+      "default": "./dist/program-schemas.js"
+    },
+    "./space-computers": {
+      "types": "./src/space-computers.ts",
+      "default": "./dist/space-computers.js"
+    },
+    "./work-graph-reads": {
+      "types": "./src/work-graph-reads.ts",
+      "default": "./dist/work-graph-reads.js"
+    },
+    "./child-environment": {
+      "types": "./src/child-environment.ts",
+      "default": "./dist/child-environment.js"
+    },
+    "./project-environment": {
+      "types": "./src/project-environment.ts",
+      "default": "./dist/project-environment.js"
     },
     "./telemetry-consent": {
       "types": "./src/telemetry-consent.ts",
@@ -377,10 +401,6 @@
       "types": "./src/workspace.ts",
       "default": "./dist/workspace.js"
     },
-    "./harness-ids": {
-      "types": "./src/harness-ids.ts",
-      "default": "./dist/harness-ids.js"
-    },
     "./additional-context": {
       "types": "./src/additional-context.ts",
       "default": "./dist/additional-context.js"
@@ -413,14 +433,6 @@
       "types": "./src/dorkbot-templates.ts",
       "default": "./dist/dorkbot-templates.js"
     },
-    "./extension-secrets": {
-      "types": "./src/extension-secrets.ts",
-      "default": "./dist/extension-secrets.js"
-    },
-    "./extension-settings": {
-      "types": "./src/extension-settings.ts",
-      "default": "./dist/extension-settings.js"
-    },
     "./activity-schemas": {
       "types": "./src/activity-schemas.ts",
       "default": "./dist/activity-schemas.js"
@@ -449,6 +461,14 @@
       "types": "./src/session-stream.ts",
       "default": "./dist/session-stream.js"
     },
+    "./dorkos-events": {
+      "types": "./src/dorkos-events.ts",
+      "default": "./dist/dorkos-events.js"
+    },
+    "./dorkos-event-frame": {
+      "types": "./src/dorkos-event-frame.ts",
+      "default": "./dist/dorkos-event-frame.js"
+    },
     "./interaction-events": {
       "types": "./src/interaction-events.ts",
       "default": "./dist/interaction-events.js"
@@ -465,9 +485,9 @@
       "types": "./src/doc-links.ts",
       "default": "./dist/doc-links.js"
     },
-    "./transport-doc-links": {
-      "types": "./src/transport-doc-links.ts",
-      "default": "./dist/transport-doc-links.js"
+    "./app-version": {
+      "types": "./src/app-version.ts",
+      "default": "./dist/app-version.js"
     },
     "./person-session": {
       "types": "./src/person-session.ts",
@@ -477,13 +497,29 @@
       "types": "./src/step-up.ts",
       "default": "./dist/step-up.js"
     },
-    "./session-relay-link": {
-      "types": "./src/session-relay-link.ts",
-      "default": "./dist/session-relay-link.js"
-    },
     "./session-relay-agent-computer": {
       "types": "./src/session-relay-agent-computer.ts",
       "default": "./dist/session-relay-agent-computer.js"
+    },
+    "./wire/features": {
+      "types": "./src/wire/features.ts",
+      "default": "./dist/wire/features.js"
+    },
+    "./wire/link": {
+      "types": "./src/wire/link.ts",
+      "default": "./dist/wire/link.js"
+    },
+    "./wire/limits": {
+      "types": "./src/wire/limits.ts",
+      "default": "./dist/wire/limits.js"
+    },
+    "./wire/status": {
+      "types": "./src/wire/status.ts",
+      "default": "./dist/wire/status.js"
+    },
+    "./session-relay-link": {
+      "types": "./src/session-relay-link.ts",
+      "default": "./dist/session-relay-link.js"
     },
     "./run-schemas": {
       "types": "./src/run-schemas.ts",
@@ -492,6 +528,34 @@
     "./turn-port": {
       "types": "./src/turn-port.ts",
       "default": "./dist/turn-port.js"
+    },
+    "./tools-port": {
+      "types": "./src/tools-port.ts",
+      "default": "./dist/tools-port.js"
+    },
+    "./computer-records": {
+      "types": "./src/computer-records.ts",
+      "default": "./dist/computer-records.js"
+    },
+    "./turn-chat-box": {
+      "types": "./src/turn-chat-box.ts",
+      "default": "./dist/turn-chat-box.js"
+    },
+    "./turn-start-carries": {
+      "types": "./src/turn-start-carries.ts",
+      "default": "./dist/turn-start-carries.js"
+    },
+    "./turn-hand-over": {
+      "types": "./src/turn-hand-over.ts",
+      "default": "./dist/turn-hand-over.js"
+    },
+    "./room-session-copy": {
+      "types": "./src/room-session-copy.ts",
+      "default": "./dist/room-session-copy.js"
+    },
+    "./session-activity": {
+      "types": "./src/session-activity.ts",
+      "default": "./dist/session-activity.js"
     },
     "./bounded-json": {
       "types": "./src/bounded-json.ts",
@@ -509,6 +573,10 @@
       "types": "./src/runtime-connect.ts",
       "default": "./dist/runtime-connect.js"
     },
+    "./runtime-connect-schemas": {
+      "types": "./src/runtime-connect-schemas.ts",
+      "default": "./dist/runtime-connect-schemas.js"
+    },
     "./ui-widget": {
       "types": "./src/ui-widget.ts",
       "default": "./dist/ui-widget.js"
@@ -525,17 +593,9 @@
       "types": "./src/diff-tools.ts",
       "default": "./dist/diff-tools.js"
     },
-    "./dispatch-id": {
-      "types": "./src/dispatch-id.ts",
-      "default": "./dist/dispatch-id.js"
-    },
     "./dork-ref": {
       "types": "./src/dork-ref.ts",
       "default": "./dist/dork-ref.js"
-    },
-    "./dork-address": {
-      "types": "./src/dork-address.ts",
-      "default": "./dist/dork-address.js"
     },
     "./entity-ref": {
       "types": "./src/entity-ref.ts",
@@ -621,10 +681,6 @@
       "types": "./src/mention-addressing.ts",
       "default": "./dist/mention-addressing.js"
     },
-    "./canonical-directory": {
-      "types": "./src/canonical-directory.ts",
-      "default": "./dist/canonical-directory.js"
-    },
     "./paths": {
       "types": "./src/paths.ts",
       "default": "./dist/paths.js"
@@ -681,10 +737,6 @@
       "types": "./src/canvas-doc-frame-wire.ts",
       "default": "./dist/canvas-doc-frame-wire.js"
     },
-    "./canvas-app-manifest": {
-      "types": "./src/canvas-app-manifest.ts",
-      "default": "./dist/canvas-app-manifest.js"
-    },
     "./browser-frame-wire": {
       "types": "./src/browser-frame-wire.ts",
       "default": "./dist/browser-frame-wire.js"
@@ -692,6 +744,38 @@
     "./chat-messages": {
       "types": "./src/chat-messages.ts",
       "default": "./dist/chat-messages.js"
+    },
+    "./chat-client-id": {
+      "types": "./src/chat-client-id.ts",
+      "default": "./dist/chat-client-id.js"
+    },
+    "./connections-lease": {
+      "types": "./src/connections-lease.ts",
+      "default": "./dist/connections-lease.js"
+    },
+    "./approval-text": {
+      "types": "./src/approval-text.ts",
+      "default": "./dist/approval-text.js"
+    },
+    "./computer-asks": {
+      "types": "./src/computer-asks.ts",
+      "default": "./dist/computer-asks.js"
+    },
+    "./agent-facts": {
+      "types": "./src/agent-facts.ts",
+      "default": "./dist/agent-facts.js"
+    },
+    "./consent-entries": {
+      "types": "./src/consent-entries.ts",
+      "default": "./dist/consent-entries.js"
+    },
+    "./folder-allows-card": {
+      "types": "./src/folder-allows-card.ts",
+      "default": "./dist/folder-allows-card.js"
+    },
+    "./room-attachment-paths": {
+      "types": "./src/room-attachment-paths.ts",
+      "default": "./dist/room-attachment-paths.js"
     },
     "./todo-promise-schemas": {
       "types": "./src/todo-promise-schemas.ts",
@@ -753,10 +837,6 @@
       "types": "./src/file-save/recovery.ts",
       "default": "./dist/file-save/recovery.js"
     },
-    "./prompts/prompt-kinds": {
-      "types": "./src/prompts/prompt-kinds.ts",
-      "default": "./dist/prompts/prompt-kinds.js"
-    },
     "./space-page": {
       "types": "./src/space-page/index.ts",
       "default": "./dist/space-page/index.js"
@@ -783,7 +863,6 @@
     "@dork-labs/connector-providers": "workspace:*",
     "ajv": "^8.20.0",
     "tldts": "7.0.28",
-    "ulidx": "^2.4.1",
     "zod": "^4.6.6"
   },
   "devDependencies": {

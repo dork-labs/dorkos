@@ -13,18 +13,29 @@
  */
 import type { Db } from '@dorkos/db';
 import type { ChatRun } from '@dorkos/shared/run-schemas';
+import type { WakeRequest } from '@dorkos/shared/turn-port';
 import {
   chatKeyOf,
   getComputerTurnPort,
   isAgentLaunchCapFull,
   isRunHeld,
+  dropKeptRow,
+  keptRowIds,
   queueRowExists,
+  restoreDraftRow,
+  setLaunchGate,
   setTurnFactsSink,
+  tellSenderTurnLost,
+  wakeChat as wakeChatQueue,
+  wakeChatForLostWork,
+  watchRunEvents,
+  watchRunSessionEvents,
+  runTurnWaitsOnPerson,
   type ComputerTurnPort,
 } from '../session/turn-port/index.js';
 import { logger } from '../../lib/logger.js';
-import { createRunFactsSink } from './run-facts-sink.js';
-import { RUN_LEASE_RENEW_MS, RunStore, type RunStopRequest } from './run-store.js';
+import { linkingFactsSink } from './run-bindings.js';
+import { RUN_LEASE_RENEW_MS, RunStore, type RunStopRequest, type TurnRun } from './run-store.js';
 import { writeStopReceipt, writeStopRequest, type StopRequestRef } from './run-stops.js';
 import { EffectStore } from './effects/effect-store.js';
 import { TurnNotices } from './effects/turn-notices.js';
@@ -33,9 +44,24 @@ import { effectHandlers, type EffectHandlerDeps } from './effects/handlers/index
 import { EffectWorker } from './effects/worker.js';
 import { StartTurns } from './effects/start-turns.js';
 import { startTurnHandler, type StartTurnDeps } from './effects/handlers/start-turn.js';
+import { wakeChatHandler } from './effects/handlers/wake-chat.js';
+import { saveWake, WAKE_SOURCE, wakeWords } from './effects/wakes.js';
 import { admit } from './admission.js';
 import { SpaceTurnPort } from './turn-port.js';
 import { chatRunsOf, RunAnnouncer } from './run-view.js';
+import { RunRecovery, type BootFacts, type RunRecoveryDeps } from './recovery/run-recovery.js';
+import { RESTART_SOURCE, restartWordSource } from './recovery/continue-after-restart.js';
+import { restartHandlers } from './recovery/restart-handlers.js';
+import { RoomOutcomes } from './effects/handlers/room-outcome.js';
+import { ScheduleCap, type ScheduleCapSource } from './schedule-cap.js';
+import { WebChatCap } from './web-chat-cap.js';
+import { handOverNow } from './hand-over-now.js';
+import { RoomLine } from './room-line.js';
+import { releaseRoomSlotOnMove, roomTriggerVerdict, type RoomSlotSeat } from './room-admission.js';
+import { StartPayloadSchema, type StartPayload } from './effects/start-payload.js';
+import type { RunSlots } from './effects/handlers/start-turn.js';
+import type { StartTurnInput } from '@dorkos/shared/turn-port';
+import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 
 export {
   IllegalRunTransitionError,
@@ -47,6 +73,17 @@ export {
   type TurnRun,
 } from './run-store.js';
 export { createRunFactsSink } from './run-facts-sink.js';
+export type { ScheduleCapSource } from './schedule-cap.js';
+export type { RoomSlotHolder, RoomSlotSeat } from './room-admission.js';
+export {
+  ROOM_TRIGGER_SOURCE,
+  roomTriggerRef,
+  type RoomHold,
+  type RoomTrigger,
+} from './room-hold.js';
+export type { RoomLine, RoomTriggerSave, WaitingRoomRun } from './room-line.js';
+export type { RoomOutcomeOwner, RoomOutcomePayload } from './effects/handlers/room-outcome.js';
+export type { RunTurnReading } from './run-turn-stream.js';
 export type { StopRequestRef } from './run-stops.js';
 export {
   RUN_ENDS,
@@ -54,6 +91,7 @@ export {
   TurnStartRefusedError,
   type RunWatchFilter,
   type SpaceRefusalReason,
+  type BuiltTurn,
   type WordSource,
 } from './turn-port.js';
 
@@ -70,6 +108,27 @@ export interface RunRecord {
   starts: StartTurns;
   /** A chat's runs as every device reads them (§4.6), by any id the chat answers to. */
   view: (chatId: string) => ChatRun[];
+  /** What follows the runs a restart ended (§7.3), and the launch gate's answer (§7.5). */
+  recovery: RunRecovery;
+  /** The scheduler's cap on task turns at once, as admission reads it (§3.5). */
+  scheduleCap: ScheduleCap;
+  /**
+   * Save one event's wake (§6.2 `wake_chat`, §6.3), and with it the source's
+   * own claim on the event when it has one: both commit together, and a claim
+   * that answers false saves nothing.
+   *
+   * @returns Whether this call saved the wake.
+   */
+  wake: (request: WakeRequest, claim?: () => boolean) => boolean;
+  /** Save a run and hand it over now, for a caller that answers its asker at once (T6). */
+  handOver: (input: StartTurnInput, opts?: { runId?: string }) => Promise<HandOverNowAnswer>;
+  /** A room trigger's waiting runs (T10b, §3.10): save, add an entry, move, read. */
+  line: RoomLine;
+  /**
+   * Make the room's slots again from the record, after a restart and before the
+   * worker's first pass: one for every live room run (§3.10).
+   */
+  rebuildRoomSlots: () => void;
 }
 
 let installed:
@@ -104,6 +163,16 @@ export interface RunRecordOptions {
   admission?: Partial<Pick<StartTurnDeps, 'admission' | 'admit'>>;
   /** A lifted pause, heard so the runs it held go at once (`AgentPauseService.onResumed`). */
   onResumed?: (listener: () => void) => () => void;
+  /** What recovery reads of runtimes and chats (§7.2, §7.3); startup passes the registry's answers. */
+  /**
+   * The rooms domain's slots (T10b, §3.10), read when admission asks about a
+   * room run. Absent where no rooms domain is wired.
+   */
+  roomSlots?: () => RoomSlotSeat | undefined;
+  recovery?: Pick<
+    RunRecoveryDeps,
+    'capabilitiesOf' | 'runtimeOf' | 'settledElsewhere' | 'ceilingOf' | 'cwdOf' | 'reportLost'
+  >;
 }
 
 /**
@@ -121,10 +190,31 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     agentHome,
     admission,
     onResumed: _onResumed,
+    recovery: recoveryDeps,
+    roomSlots,
     ...storeOpts
   } = opts;
-  const now = opts.now ?? Date.now;
+  // Read per call, never captured: a clock taken while a test fakes `Date` stays frozen.
+  const now = opts.now ?? (() => Date.now());
   const effects = new EffectStore(db, { now });
+  // A freed slot lets the runs waiting for one look again now, not at their next backoff.
+  const scheduleCap = new ScheduleCap(() => effects.wakeAllStarts());
+  const webChatCap = new WebChatCap(() => effects.wakeAllStarts());
+  // Every slot a run takes the moment admission lets it go.
+  const seat = (): RoomSlotSeat | undefined => (roomSlots ?? registeredRoomSlots)();
+  const slots: RunSlots = {
+    claim: (run, start) => {
+      scheduleCap.claim(run);
+      webChatCap.claim(run);
+      const hold = start?.roomTrigger;
+      if (hold) seat()?.take(run.id, hold);
+    },
+    release: (runId: string) => {
+      scheduleCap.release(runId);
+      webChatCap.release(runId);
+      seat()?.release(runId);
+    },
+  };
   // Every created or moved run puts its chat's runs on the chat's stream (§4.6).
   const view = (chatId: string): ChatRun[] => chatRunsOf(store, effects, chatId);
   const announcer = new RunAnnouncer(view);
@@ -134,18 +224,46 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     ...storeOpts,
     // A run with nothing to follow it settles on the worker's next pass.
     onEnded: () => effects.announceWork(),
-    // Its `start_turn` settles, goes back to `pending`, or wakes the waiting.
-    // Read at call time: nothing moves a run before the record is built.
-    onMoved: (run, from) => {
+    // Its `start_turn` settles, goes back to `pending`, or wakes the waiting (read at call time).
+    onMoved: (run, from, cause) => {
+      // A protected source hears every move back in line with its cause, and
+      // every ending after `started`, inside the move's transaction (T11b).
+      if (from === 'starting' && run.status === 'queued') port.backInLine(run, cause);
+      if (run.status === 'ended' && run.startedAt !== null) port.endedAfterStart(run);
+      scheduleCap.onRunMoved(run, from);
+      webChatCap.onRunMoved(run, from);
       starts.onRunMoved(run, from);
+      recovery.onRunMoved(run, from);
+      const slotted = seat();
+      if (slotted) releaseRoomSlotOnMove(slotted, run, from);
+      // A started run marks what its turn read; a restart's retirement marks it
+      // again, so a crash between the two writes cannot show it twice (§3.10).
+      const cut = run.ending === 'process_died' || run.ending === 'shutdown';
+      if (run.status === 'started' || (run.status === 'ended' && cut && run.startedAt !== null)) {
+        port.started(run);
+      }
+      // A room trigger's chain that ended owes the room its line; a cut one, at its decision.
+      if (run.status === 'ended' && from !== 'ended' && !cut) outcomes.owe(run);
       announcer.changed(run.sessionId);
     },
     onChanged: (chatKey) => announcer.changed(chatKey),
   });
+  const outcomes = new RoomOutcomes({ runs: store, effects, now });
+  const line = new RoomLine({ runs: store, effects, now, port: () => port, outcomes });
   // A pause the record is not told of still refuses at the door (`AGENT_PAUSED`).
-  const admissionSources = admission?.admission ?? {
-    pausedAgent: () => undefined,
-    machineFull: isAgentLaunchCapFull,
+  const admissionSources = {
+    ...(admission?.admission ?? {
+      pausedAgent: () => undefined,
+      machineFull: isAgentLaunchCapFull,
+    }),
+    scheduleFull: () => scheduleCap.full(),
+    webChatsFull: () => webChatCap.full(),
+    opensChat: (runId: string) => starts.opensChat(runId),
+    roomRule: (run: TurnRun, start: Pick<StartPayload, 'roomTrigger'>) => {
+      const slotted = seat();
+      if (!slotted || !start.roomTrigger) return undefined;
+      return roomTriggerVerdict(run, start.roomTrigger, { seat: slotted, line, runs: store });
+    },
   };
   const admitRun = admission?.admit ?? admit;
   const port: SpaceTurnPort = new SpaceTurnPort({
@@ -154,6 +272,9 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     ...(agentHome ? { agentHome } : {}),
     computer: computer ?? getComputerTurnPort,
     queueRowExists,
+    events: watchRunEvents,
+    sessionEvents: watchRunSessionEvents,
+    waitsOnPerson: runTurnWaitsOnPerson,
     starts: (): StartTurns => starts,
     pausedAgent: (agentId, cwd, sessionId) => admissionSources.pausedAgent(agentId, cwd, sessionId),
     preview: (run, start) => {
@@ -162,15 +283,57 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
         runs: store,
         ...admissionSources,
       });
+      // A room's run never waits `paused` (§3.5): it is cancelled when it is let go.
+      if ('wait' in verdict && verdict.wait === 'paused' && run.origin.kind === 'room')
+        return undefined;
       return 'wait' in verdict ? verdict.wait : undefined;
     },
   });
-  const starts: StartTurns = new StartTurns(store, effects, () => port, now);
+  const starts: StartTurns = new StartTurns(store, effects, () => port, now, wakeChatQueue);
+  const recovery = new RunRecovery({
+    store,
+    effects,
+    port,
+    now,
+    // A dead boot's `once` effect ended at boot is recorded by its kind, as on the worker's pass.
+    onUnknown: (effect) => worker.endedUnknown(effect),
+    onDecided: (run, decision) => outcomes.decided(run, decision, store.epoch),
+    chat: {
+      keyOf: chatKeyOf,
+      restoreDraft: restoreDraftRow,
+      dropRow: dropKeptRow,
+      tellSender: tellSenderTurnLost,
+      wake: wakeChatQueue,
+      keptRowIds,
+    },
+    ...recoveryDeps,
+  });
+  // A continuation's words, read from the run it continues (§7.4).
+  port.registerSource(RESTART_SOURCE, restartWordSource(store));
+  // A wake's run reads its words back from the wake (§6.3).
+  port.registerSource(WAKE_SOURCE, wakeWords(effects));
   const worker = new EffectWorker({
     effects,
     runs: store,
+    // A dead boot's run whose lease ran out after the boot pass is decided here.
+    afterRetire: () => recovery.decidePending(),
     handlers: {
       ...effectHandlers(handlerDeps),
+      post_room_outcome: outcomes.handler(),
+      wake_chat: wakeChatHandler({
+        runs: store,
+        effects,
+        port,
+        ...(handlerDeps?.chatExists ? { chatExists: handlerDeps.chatExists } : {}),
+      }),
+      ...restartHandlers({
+        runs: store,
+        effects,
+        ...(recoveryDeps?.ceilingOf ? { ceilingOf: recoveryDeps.ceilingOf } : {}),
+        ...(recoveryDeps?.cwdOf ? { cwdOf: recoveryDeps.cwdOf } : {}),
+        wakeLostWork: wakeChatForLostWork,
+        release: (key) => recovery.releaseLostWork(key),
+      }),
       start_turn: startTurnHandler({
         runs: store,
         starts,
@@ -179,6 +342,8 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
         queueRowExists,
         admission: admissionSources,
         admit: admitRun,
+        scheduleCap: slots,
+        roomWaits: (run, hold, reason) => seat()?.waiting?.(run, hold, reason),
       }),
     },
     epoch: opts.epoch,
@@ -192,6 +357,44 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     port,
     starts,
     view,
+    recovery,
+    scheduleCap,
+    line,
+    rebuildRoomSlots: () => {
+      const slotted = seat();
+      if (!slotted) return;
+      const holders = store.liveRunsOfOrigin('room').flatMap((run) => {
+        // Its start is done once it started: read the saved one in whatever state.
+        const start = effects
+          .listForRun(run.id)
+          .filter((effect) => effect.kind === 'start_turn')
+          .at(-1);
+        const room = StartPayloadSchema.safeParse(start?.payload);
+        const of = room.success ? (room.data.roomTrigger ?? room.data.room) : undefined;
+        return of
+          ? [{ runId: run.id, roomId: of.roomId, authorId: of.authorId, agentPath: of.agentPath }]
+          : [];
+      });
+      slotted.rebuild(holders);
+    },
+    wake: (request, claim) =>
+      effects.transaction(() => (claim?.() ?? true) && saveWake(effects, request, now())),
+    handOver: (input, handOpts) =>
+      handOverNow(
+        {
+          runs: store,
+          effects,
+          starts,
+          port,
+          computer: computer ?? getComputerTurnPort,
+          admission: admissionSources,
+          admit: admitRun,
+          slots,
+          now,
+        },
+        input,
+        handOpts
+      ),
   };
 }
 
@@ -209,7 +412,9 @@ export function installRunRecord(db: Db, opts: RunRecordOptions): RunStore {
   uninstallRunRecord();
   const record = createRunRecord(db, opts);
   const { store } = record;
-  setTurnFactsSink(createRunFactsSink(store, record.notices, record.starts));
+  setTurnFactsSink(linkingFactsSink(db, store, record.notices, record.starts));
+  // Every launch path asks the gate first (§7.5): turn code reaches it through its seat.
+  setLaunchGate(record.recovery);
   const renew = setInterval(() => {
     try {
       store.renewLeases();
@@ -225,20 +430,101 @@ export function installRunRecord(db: Db, opts: RunRecordOptions): RunStore {
 }
 
 /**
+ * Recover the runs a restart ended (§7.3): decide each one, save what follows
+ * it, and the lost-work wakes. Called once the server is listening
+ * (`startup/steps/after-listen.ts`), before {@link startRunEffects} and before
+ * any chat's queue resumes. Never throws.
+ *
+ * @param facts - What the boot found beside the record: the background-work records.
+ */
+export function recoverRuns(facts: BootFacts = {}): void {
+  installed?.recovery.recoverAtBoot(facts);
+}
+
+/**
  * Start the outbox's worker. Called once the server is listening and the
- * notification pipeline exists (`startup/steps/after-listen.ts`), before any
- * chat's queue resumes (§7.3, step 8).
+ * notification pipeline exists (`startup/steps/after-listen.ts`), after
+ * {@link recoverRuns} and before any chat's queue resumes (§7.3, step 8).
  */
 export function startRunEffects(): void {
   if (!installed) return;
+  installed.rebuildRoomSlots();
   installed.worker.start();
   // A lifted pause lets the runs it held go now, not at their next backoff (§3.5).
   installed.stopResumes ??= installed.onResumed?.(() => installed?.effects.wakeAllStarts());
 }
 
+/** The rooms domain's slots, registered by startup once rooms are wired (T10b). */
+let roomSeat: RoomSlotSeat | undefined;
+
+function registeredRoomSlots(): RoomSlotSeat | undefined {
+  return roomSeat;
+}
+
+/**
+ * Register the rooms domain's slots, which admission asks about a room run and
+ * the record rebuilds at boot (T10b, §3.10). Startup calls it before the
+ * effects worker starts; `undefined` unregisters.
+ *
+ * @param seat - The rooms domain's slots.
+ */
+export function setRoomSlotSeat(seat: RoomSlotSeat | undefined): void {
+  roomSeat = seat;
+}
+
+/**
+ * Save one event's wake through the run record (§6.2 `wake_chat`, §6.3): the
+ * door every wake source uses. A source with a claim of its own on the event
+ * (an approval's delivery claim) passes it, so the claim and the wake commit
+ * together. Before startup built the record, nothing is saved and it says so.
+ *
+ * @param request - The wake.
+ * @param claim - The source's own write deciding the event is this wake's.
+ * @returns Whether this call saved the wake: false for a key already saved,
+ *   a claim another holder won, or no record yet.
+ */
+export function wakeChat(request: WakeRequest, claim?: () => boolean): boolean {
+  if (!installed) {
+    logger.warn('[runs] a wake came before the run record was built', {
+      sourceKind: request.sourceKind,
+      eventId: request.eventId,
+    });
+    return false;
+  }
+  return installed.wake(request, claim);
+}
+
 /** The space face of the turn port, or `undefined` before startup wired the run record. */
 export function turnPort(): SpaceTurnPort | undefined {
   return installed?.port;
+}
+
+/**
+ * Save a run and hand it over now (`hand-over-now.ts`, T6): for a caller that
+ * answers its own asker at once, a spin-off's first message or a message sent
+ * from the web. `undefined` before startup wired the run record.
+ *
+ * @param input - The start, as the space face's `start()` takes it.
+ * @param opts.runId - The run's id, when the caller minted it.
+ * @returns What became of the hand-over.
+ * @throws {TurnStartRefusedError} When the start is refused before anything is saved.
+ */
+export function handOverTurn(
+  input: StartTurnInput,
+  opts?: { runId?: string }
+): Promise<HandOverNowAnswer> | undefined {
+  return installed?.handOver(input, opts);
+}
+
+/**
+ * Tell admission the scheduler's cap (`scheduler.maxConcurrentRuns`) and the
+ * scheduler's live runs outside the port, or clear it (§3.5, T12). Nothing
+ * happens before startup wired the run record.
+ *
+ * @param source - The scheduler's limit and its other live runs.
+ */
+export function setScheduleCap(source: ScheduleCapSource | undefined): void {
+  installed?.scheduleCap.setSource(source);
 }
 
 /** The installed run record and its outbox, or `undefined` before startup wired them. */
@@ -270,11 +556,31 @@ export function chatRuns(sessionId: string): ChatRun[] {
 }
 
 /**
+ * Whether a chat's live run is a scheduled task's (T12): its turn is told by
+ * the task run's own `run.completed`, so the chat's lifecycle tells nothing of
+ * it. False before startup wired the record. Never throws.
+ *
+ * @param sessionId - The chat, by any id it answers to.
+ */
+export function scheduledRunHolds(sessionId: string): boolean {
+  if (!installed) return false;
+  try {
+    return installed.store.liveRunOf(sessionId)?.origin?.kind === 'schedule';
+  } catch (err) {
+    logger.warn('[runs] could not read a chat’s live run', {
+      sessionId,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return false;
+  }
+}
+
+/**
  * The projector's emitter found a turn finished and worth telling (§6.2):
  * when the turn is a run's, the run's `notify_person` effect tells it, and
  * this answers `true` so the emitter writes nothing. A turn with no run (a
- * task's or a relay's, until T12 and T13), or a boot whose worker never
- * started, answers `false`, and the emitter tells it as before. Never throws.
+ * relay's, until T13), or a boot whose worker never started, answers
+ * `false`, and the emitter tells it as before. Never throws.
  *
  * @param sessionId - The chat, by any id it answers to.
  * @param turnRef - The turn, by its `turn_start` seq, as the status change carries it.
@@ -304,6 +610,7 @@ export function uninstallRunRecord(): void {
   installed.stopResumes?.();
   clearInterval(installed.renew);
   setTurnFactsSink(undefined);
+  setLaunchGate(undefined);
   installed = undefined;
 }
 

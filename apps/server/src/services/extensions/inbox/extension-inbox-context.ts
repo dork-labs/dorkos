@@ -11,10 +11,10 @@
  */
 import type { RequestHandler } from 'express';
 import { problemBody } from '@dorkos/http-kit';
-import { PROBLEM_CONTENT_TYPE } from '@dorkos/shared/problem';
+import { PROBLEM_CONTENT_TYPE, type Problem } from '@dorkos/shared/problem';
 import type { InboxApi, PersonCheck, ProjectSettingsReader } from '@dorkos/extension-api/server';
+import type { PersonBarCopy } from '@dorkos/shared/capabilities';
 import type { RequestFacts } from '../../../http/request-facts.js';
-import { assessPerson, type PersonBarCopy } from '../../../routes/extensions-person-bar.js';
 import { expressRequestFacts } from '../http/express-bridge.js';
 import { PERSON_APP_HEADER, PERSON_SESSION_REQUIRED_CODE } from '@dorkos/shared/person-session';
 import {
@@ -26,6 +26,40 @@ import { projectRegistry } from '../../projects/project-registry.js';
 import { getExtensionInbox, type ExtensionInboxService } from './extension-inbox.js';
 import { projectSettingsStore } from './extension-project-settings.js';
 import { runInPersonRequest } from '../person-record/person-record.js';
+
+/**
+ * What one surface says when the person bar refuses (`lib/http/person-bar.ts`):
+ * the same fixed copy every DorkOS surface declares.
+ */
+export type ExtensionPersonCopy = PersonBarCopy;
+
+/**
+ * The person bar's verdict on one request: the refusal to answer with, or
+ * `null` when a person is asking. Boot passes the extensions routes' own bar
+ * (`assessPerson`), so an extension's routes refuse exactly as DorkOS's do.
+ */
+export type AssessExtensionPerson = (
+  facts: RequestFacts,
+  copy: ExtensionPersonCopy
+) => { status: number; body: Problem } | null;
+
+let assessExtensionPerson: AssessExtensionPerson | undefined;
+
+/**
+ * Wire the person bar every extension route and fetch handler runs. Boot
+ * calls it once, before any extension serves a request.
+ *
+ * @param assess - The bar's verdict on one request.
+ */
+export function setExtensionPersonBar(assess: AssessExtensionPerson): void {
+  assessExtensionPerson = assess;
+}
+
+/** The person bar, or a plain error when boot has not wired one: never an open door. */
+function personBarOrThrow(): AssessExtensionPerson {
+  if (!assessExtensionPerson) throw new Error('The DorkOS person bar is not wired yet.');
+  return assessExtensionPerson;
+}
 
 /** The inbox, or a plain error when boot has not wired one. */
 function inboxOrThrow(): ExtensionInboxService {
@@ -91,12 +125,10 @@ export function createInboxApi(
  *
  * @param extensionName - The extension's manifest name.
  */
-export function requirePersonCopy(extensionName: string): PersonBarCopy {
+export function requirePersonCopy(extensionName: string): ExtensionPersonCopy {
   return {
     code: 'person_only',
     subject: `${extensionName}'s settings`,
-    crossSite: (origin) =>
-      `DorkOS changed nothing. ${origin} isn’t DorkOS. Change ${extensionName}'s settings in DorkOS.`,
     agent: `DorkOS changed nothing. Only a person can change ${extensionName}'s settings.`,
   };
 }
@@ -125,7 +157,7 @@ export function personVerdict(request: RequestFacts, extensionName: string): Per
  */
 function extensionPersonRefusal(request: RequestFacts, extensionName: string) {
   const facts: RequestFacts = { ...request, method: undefined };
-  const refusal = assessPerson(facts, requirePersonCopy(extensionName));
+  const refusal = personBarOrThrow()(facts, requirePersonCopy(extensionName));
   const fromTheApp = facts.headers[PERSON_APP_HEADER] !== undefined;
   if (refusal && fromTheApp && personSessionWasMissing(facts) && isPersonWithoutSession(facts)) {
     const body = problemBody(PERSON_SESSION_REQUIRED_CODE, {

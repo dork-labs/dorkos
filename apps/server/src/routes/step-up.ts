@@ -18,8 +18,9 @@
  * - **The app's own page:** an `Origin` header that is exactly one of this
  *   server's own origins, port included, and no `Sec-Fetch-Site` but
  *   `same-origin`.
- * - **A person, not a program:** no agent identity, no approval token, no
- *   `Authorization`, `X-Api-Key` or `Proxy-Authorization` header.
+ * - **A person, not a program:** no agent identity, no approval token and no
+ *   program credential (`lib/http/program-credential.ts`). A tunnel's Basic
+ *   auth is not one.
  * - **The browser that asked:** the session that held the action.
  * - **A connection the password may cross:** this computer, or an encrypted
  *   connection from another device. Never plain `http` from another device.
@@ -57,8 +58,7 @@ import {
 } from '../services/core/auth/step-up/remote-password-failures.js';
 import { requestCodeForHash } from '../services/core/auth/step-up/request-code.js';
 import { resolveTrustedOrigins } from '../lib/trusted-origins.js';
-import { presentsAgentIdentity } from '../middleware/agent-identity.js';
-import { presentsProgramCredential } from '../lib/caller-authority.js';
+import { presentsProgram } from '../lib/caller-authority.js';
 import { recordAudit } from '../services/audit/audit-trail.js';
 import { currentStepUpExtensionRisks } from '../services/extensions/step-up/step-up-extension-risk.js';
 import { pageStampsEnforced, staleConfirm } from '../services/extensions/step-up/page-stamp.js';
@@ -68,7 +68,6 @@ import {
 } from '../services/extensions/step-up/step-up-risk-ledger.js';
 import { remoteAnswerDevice } from '../services/core/auth/sessions/remote-answer-device.js';
 import { signInStartedAt } from '../services/core/auth/sessions/signed-in-devices.js';
-import { APPROVAL_TOKEN_HEADER } from '../services/core/capabilities/index.js';
 import { getAuth, readOwnerAccount } from '../services/core/auth/index.js';
 import { isAtThisComputer, isOnEncryptedConnection } from '../services/core/auth/gate-policy.js';
 import {
@@ -79,6 +78,7 @@ import {
 } from '../services/core/auth/owner-password.js';
 import {
   cancelHeldStepUp,
+  admitsConfirm,
   peekHeldStepUp,
   spendStepUpTry,
   takeHeldStepUp,
@@ -87,13 +87,6 @@ import {
 
 /** The longest password Better Auth stores. */
 const MAX_PASSWORD_LENGTH = 128;
-
-/**
- * What a page from before 0.141.0 shows when it is too old to confirm from
- * (DOR-5086). Its sheet shows a refused read's own words; this one says how out.
- * Since 0.141, remove in 0.143 with `fromOlderPage` (DOR-5089).
- */
-const OLDER_PAGE_RELOAD_ERROR = 'DorkOS changed after this page opened. Reload it, then try again.';
 
 /** What the routes read, injectable for tests. */
 export interface StepUpRouteDeps {
@@ -288,10 +281,7 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
    */
   function refuseCaller(c: Context<ApiEnv>, write: boolean): Response | undefined {
     const facts = honoRequestFacts(c);
-    const program =
-      presentsAgentIdentity(facts) ||
-      facts.headers[APPROVAL_TOKEN_HEADER] !== undefined ||
-      presentsProgramCredential(facts);
+    const program = presentsProgram(facts);
     const origin = facts.headers.origin;
     const site = facts.headers['sec-fetch-site'];
     const ownPage =
@@ -301,9 +291,16 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
     return undefined;
   }
 
-  /** The live held action this caller held, or the refusal. */
-  function heldOrRefusal(c: Context<ApiEnv>): HeldStepUp | Response {
-    const entry = peekHeldStepUp(c.req.param('heldActionId') ?? '');
+  /**
+   * The live held action this caller held, or the refusal. On a confirm, the
+   * held call's own bars run first and a refusal reads as no hold, leaving it
+   * held (DOR-4978). A read of the sheet or a cancel runs nothing and grants
+   * nothing, so it skips them.
+   */
+  function heldOrRefusal(c: Context<ApiEnv>, confirming = false): HeldStepUp | Response {
+    const id = c.req.param('heldActionId') ?? '';
+    if (confirming && !admitsConfirm(id, honoRequestFacts(c))) return refuse(c, 'expired');
+    const entry = peekHeldStepUp(id);
     if (!entry) return refuse(c, 'expired');
     const sessionId = honoRequestFacts(c).user?.sessionId ?? null;
     if (entry.sessionId !== sessionId) return refuse(c, 'held_by_another_browser');
@@ -361,44 +358,6 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
     });
   }
 
-  /**
-   * Whether the asking page is from before the named stale reasons (DOR-5086):
-   * every page this server sends carries a stamp, and such a page sends it on
-   * each step-up call. A page left open across the update has none, and its
-   * code reads only `extension-risk`. So it is answered in that shape, with
-   * `stale` naming the reason beside it: a refused confirm, and a
-   * `stale-sign-in` read, whose "Sign in again" signs in in place. Its read
-   * when the page itself is too old (`stale-page`) is refused instead, with
-   * words that say reload, since that sign-in alone never clears it. A script
-   * sends none either, and gets the same. None of it lets anything confirm.
-   *
-   * Since 0.141, remove in 0.143 (DOR-5089), once no supported page needs it.
-   */
-  function fromOlderPage(c: Context<ApiEnv>): boolean {
-    return honoRequestFacts(c).headers[PAGE_STAMP_HEADER] === undefined;
-  }
-
-  /**
-   * The refusal a page from before 0.141.0 reads ({@link fromOlderPage}): the
-   * old `{ error, code: 'extension-risk' }` body, the only one its code ends
-   * the sheet on, with `stale` beside it. Deliberately not a problem document,
-   * which that page can't read; every other caller gets one.
-   *
-   * Since 0.141, remove in 0.143 with `fromOlderPage` (DOR-5089).
-   */
-  function olderPageRefusal(
-    c: Context<ApiEnv>,
-    error: string,
-    stale: StepUpStaleConfirm,
-    withBlockedBy: boolean
-  ): Response {
-    return c.json(
-      // eslint-disable-next-line problem-only/no-error-body -- the 0.140.1 page reads this shape; removed with `fromOlderPage` at 0.143 (DOR-5089).
-      { error, code: 'extension-risk', ...(withBlockedBy ? { blockedBy: [] } : {}), stale },
-      409
-    );
-  }
-
   /** The refusal for `unavailable`, naming the extensions when they are why. */
   function refuseUnavailable(
     c: Context<ApiEnv>,
@@ -407,7 +366,6 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
   ): Response {
     const code = UNAVAILABLE_CODE[unavailable];
     if (unavailable === 'stale-sign-in' || unavailable === 'stale-page') {
-      if (fromOlderPage(c)) return olderPageRefusal(c, REFUSALS[code].detail, unavailable, true);
       return refuse(c, code, { stale: unavailable });
     }
     if (unavailable !== 'extension-risk') return refuse(c, code);
@@ -499,15 +457,6 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
     const { unavailable, risks } = await passwordUnavailable(c);
     const stale =
       unavailable === 'stale-sign-in' || unavailable === 'stale-page' ? unavailable : undefined;
-    // A page from before the named reasons, too old to confirm from: its sheet shows a
-    // refused read's own words with only Close. A 200 view would show its "Sign in again",
-    // which signs in without reloading and lands here again (DOR-5086).
-    if (stale === 'stale-page' && fromOlderPage(c)) {
-      return olderPageRefusal(c, OLDER_PAGE_RELOAD_ERROR, stale, false);
-    }
-    // A page from before the named reasons reads only `extension-risk` (see fromOlderPage);
-    // only its `stale-sign-in` read gets here.
-    const shown = stale && fromOlderPage(c) ? 'extension-risk' : unavailable;
     const view: HeldStepUpView = {
       heldActionId: entry.statement.heldActionId,
       requestCode: requestCodeForHash(entry.statement.inputSha256),
@@ -518,8 +467,8 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
       ...(entry.warnings.length > 0 ? { warnings: [...entry.warnings] } : {}),
       expiresAt: entry.statement.expiresAt,
       methods: unavailable ? [] : ['password'],
-      ...(shown ? { passwordUnavailable: shown } : {}),
-      ...(shown === 'extension-risk' ? { blockedBy: [...risks] } : {}),
+      ...(unavailable ? { passwordUnavailable: unavailable } : {}),
+      ...(unavailable === 'extension-risk' ? { blockedBy: [...risks] } : {}),
       ...(stale ? { stale } : {}),
       triesLeft: entry.triesLeft,
     };
@@ -529,7 +478,7 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
   router.post('/:heldActionId/password', async (c) => {
     const callerRefusal = refuseCaller(c, true);
     if (callerRefusal) return callerRefusal;
-    const entry = heldOrRefusal(c);
+    const entry = heldOrRefusal(c, true);
     if (entry instanceof Response) return entry;
     const { unavailable, risks } = await passwordUnavailable(c);
     if (unavailable) return refuseUnavailable(c, unavailable, risks);
@@ -550,7 +499,7 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
   router.post('/:heldActionId/change-password', async (c) => {
     const callerRefusal = refuseCaller(c, true);
     if (callerRefusal) return callerRefusal;
-    const entry = heldOrRefusal(c);
+    const entry = heldOrRefusal(c, true);
     if (entry instanceof Response) return entry;
     const { unavailable, risks } = await passwordUnavailable(c);
     if (unavailable) return refuseUnavailable(c, unavailable, risks);

@@ -65,6 +65,23 @@ describe('census: gates.yaml reconciliation', () => {
     ]);
   });
 
+  it('fails on a gate that leans on an outside account and names no second path', () => {
+    const spec = baseSpec();
+    const gate = spec.gates.gates.find((g) => g.id === 'wf.nightly.report')!;
+    gate.outside_account = 'One subscription sign-in, shared by every run.';
+    const { findings } = census(spec);
+    expect(findings.map((f) => f.code)).toEqual(['schema/invalid']);
+    expect(findings[0]!.message).toContain('second_path');
+  });
+
+  it('passes a gate that names both its outside account and its second path', () => {
+    const spec = baseSpec();
+    const gate = spec.gates.gates.find((g) => g.id === 'wf.nightly.report')!;
+    gate.outside_account = 'One subscription sign-in, shared by every run.';
+    gate.second_path = 'A second sign-in from another account, tried in the same run.';
+    expect(census(spec).findings).toEqual([]);
+  });
+
   it('fails when a ruleset gate is not a rule the config lists', () => {
     const spec = baseSpec();
     spec.gates.gates.push({

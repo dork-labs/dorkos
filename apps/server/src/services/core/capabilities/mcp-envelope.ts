@@ -21,39 +21,10 @@
  * @module services/core/capabilities/mcp-envelope
  */
 
-/**
- * The MCP text-content envelope a phase-1 descriptor handler returns: one or
- * more text blocks carrying the JSON-encoded payload, plus an optional
- * `isError` flag set on failure paths.
- */
-export interface McpTextEnvelope {
-  /** One or more text blocks carrying the JSON-encoded payload. */
-  content: { type: 'text'; text: string }[];
-  /** Set by the handler on failure paths. */
-  isError?: boolean;
-}
-
-/**
- * A capability handler outcome that must surface to the MCP client as an
- * `isError` result. Carries the plain payload the handler produced (already the
- * structured `{ error, code, ... }` shape) so the transport adapter re-wraps it
- * verbatim.
- *
- * A capability's `invoke` throws this (via {@link unwrapMcpEnvelope}) instead of
- * returning it, so the registry's plain-data contract holds while the exact
- * error payload and the `isError` flag are preserved for the wire.
- */
-export class CapabilityToolError extends Error {
-  /**
-   * Wrap an error payload a capability handler returned.
-   *
-   * @param payload - The plain error payload the handler produced.
-   */
-  constructor(public readonly payload: unknown) {
-    super('Capability invocation returned an error result.');
-    this.name = 'CapabilityToolError';
-  }
-}
+// The refusal half of the capability contract lives in the port file (capability-definition.ts),
+// so a domain takes it from there; this plain re-export keeps existing callers working.
+export { CapabilityToolError, unwrapMcpEnvelope } from './capability-definition.js';
+export type { McpTextEnvelope } from './capability-definition.js';
 
 /**
  * A capability result that carries PIXELS beside its JSON.
@@ -80,25 +51,4 @@ export class CapabilityImageResult {
     readonly image: { readonly data: string; readonly mimeType: string },
     readonly payload: unknown
   ) {}
-}
-
-/**
- * Unwrap a phase-1 handler's MCP text envelope to its plain JSON payload.
- *
- * Parses the first text block back to the value the handler serialized. When
- * the envelope is flagged `isError`, throws a {@link CapabilityToolError}
- * carrying that payload so the transport adapter reproduces the `isError`
- * envelope; otherwise returns the payload for the capability's `invoke` to hand
- * back as plain data.
- *
- * @param envelope - The handler's MCP text-content result.
- * @returns The plain JSON payload (success path).
- * @throws {CapabilityToolError} When the envelope is flagged `isError`.
- */
-export function unwrapMcpEnvelope(envelope: McpTextEnvelope): unknown {
-  const payload = JSON.parse(envelope.content[0].text) as unknown;
-  if (envelope.isError) {
-    throw new CapabilityToolError(payload);
-  }
-  return payload;
 }

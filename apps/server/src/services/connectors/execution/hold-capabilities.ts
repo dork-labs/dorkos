@@ -3,8 +3,8 @@
  * in a connected app while it waits out its cancel window (spec
  * `trusted-by-default-flip` §5.6, DOR-2739).
  *
- * Any agent may cancel, and so may a person through `POST
- * /api/connectors/holds/:id/cancel`, except the agent that asked for the
+ * Any agent may cancel, and so may a person through `DELETE
+ * /api/connectors/holds/:id`, except the agent that asked for the
  * action: it is refused whether it names itself by identity or by its chat.
  * Cancelling is the safe direction, so it never asks anyone.
  *
@@ -12,12 +12,12 @@
  */
 import { z } from 'zod';
 import { CancelHeldActionResponseSchema } from '@dorkos/shared/connector-hold-schemas';
+import { type CapabilityHandlerContext } from '../../core/capabilities/index.js';
 import {
   defineCapability,
   type CapabilityDeps,
   type CapabilityDomain,
-  type CapabilityHandlerContext,
-} from '../../core/capabilities/index.js';
+} from '../../core/capabilities/capability-definition.js';
 import { CapabilityToolError } from '../../core/capabilities/mcp-envelope.js';
 import type {
   CancelHoldResult,

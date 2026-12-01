@@ -1,24 +1,30 @@
 /** Keep a person's acknowledged chat tied to its exact source until first binding. */
-import { agents, and, eq, sessionBirthAllocations, sessionLocations, type Db } from '@dorkos/db';
 import type { MeshCore } from '@dorkos/mesh';
 import type { RequestFacts } from '../http/request-facts.js';
 import { BoundaryError, validateBoundaryOrDorkHome } from '../lib/boundary.js';
 import { readOwnerAccount } from '../services/core/auth/index.js';
 import { PreparedSettingsWriteError } from '../services/core/runtime-seam/prepared-settings-write.js';
-import {
-  readDraftSource,
-  type PersonChatBinding,
-} from '../services/core/runtime-seam/person-draft-settings.js';
+import type { PersonChatBinding } from '../services/core/runtime-seam/person-draft-settings.js';
 import { SessionBirthWriteError } from '../services/core/runtime-seam/session-birth-write.js';
+import {
+  personChatOwnerKey,
+  type SessionLocationStore,
+} from '../services/core/runtime-seam/session-location-store.js';
 import { primaryOf } from '../services/session/resolution/session-key-registry.js';
 import { problemBody } from '@dorkos/http-kit';
 import type { Problem } from '@dorkos/shared/problem';
-import { assessPerson, type PersonBarCopy, type PersonRefusal } from './extensions-person-bar.js';
+import {
+  firstSendBar,
+  firstSendBarAnswersOf,
+  firstSendBarRefusal,
+  type PersonBarCopy,
+  type PersonRefusal,
+} from '../lib/http/person-bar.js';
 
-const PERSON_BAR: PersonBarCopy = {
+/** What the chat-folder bar says when it refuses. */
+export const PERSON_BAR: PersonBarCopy = {
   code: 'person_only',
   subject: 'chat folders',
-  crossSite: () => 'Open DorkOS to choose a chat folder.',
   agent: 'Only a person can choose a chat folder.',
 };
 
@@ -29,16 +35,15 @@ const PERSON_BAR: PersonBarCopy = {
  * @returns The refusal as a problem document, or `null` when a person is asking.
  */
 export function assessSessionLocationPerson(facts: RequestFacts): PersonRefusal | null {
-  if (facts.headers['sec-fetch-site'] === 'cross-site') {
-    const body = problemBody('person_only', { detail: PERSON_BAR.crossSite('another site') });
-    return { status: body.status, body };
-  }
-  return assessPerson(facts, PERSON_BAR);
+  return firstSendBarRefusal(
+    firstSendBar(firstSendBarAnswersOf(facts, PERSON_BAR.subject)),
+    PERSON_BAR
+  );
 }
 
 /** The owner key used by the existing saved-location routes. */
 export function sessionLocationOwnerId(facts: RequestFacts): string {
-  return facts.user?.userId ?? readOwnerAccount()?.id ?? 'local';
+  return personChatOwnerKey(facts.user?.userId ?? readOwnerAccount()?.id);
 }
 
 /** The same response for a missing or differently owned acknowledged chat. */
@@ -63,30 +68,49 @@ type PreparedPersonChat =
   | { binding: PersonChatBinding; registeredAgentPath: string; cwd?: never };
 
 /** Capture the exact source before runtime/model or placement reads can yield. */
-export function observePersonChat(db: Db, id: string) {
-  const allocation = db
-    .select()
-    .from(sessionBirthAllocations)
-    .where(eq(sessionBirthAllocations.sessionId, id))
-    .get();
-  const draft = readDraftSource(db, id);
+export function observePersonChat(store: SessionLocationStore, id: string) {
+  const allocation = store.birthAllocation(id);
+  const draft = store.draftSource(id);
   if ((!allocation || allocation.sourceKind === 'internal') && !draft) return;
   return { allocation, draft };
 }
 
+/**
+ * Who is asking for a person's chat, as {@link preparePersonChat} reads it:
+ * the first-Send bar's refusal, then the owner key, each asked in that order.
+ */
+export interface PersonChatCaller {
+  /** The bar's refusal, or `null` when a person passed it. */
+  refusal(): PersonRefusal | null;
+  /** The owner key their saved folders and chats are kept under. */
+  ownerKey(): string;
+}
+
+/**
+ * A hand route's caller, from its own request facts.
+ *
+ * @param facts - The request's facts.
+ */
+export function personChatCallerOf(facts: RequestFacts): PersonChatCaller {
+  return {
+    refusal: () => assessSessionLocationPerson(facts),
+    ownerKey: () => sessionLocationOwnerId(facts),
+  };
+}
+
 /** Revalidate an observed source for either ordinary settings or ordinary first send. */
 export async function preparePersonChat(
-  db: Db,
+  store: SessionLocationStore,
   id: string,
-  facts: RequestFacts,
+  caller: PersonChatCaller,
   source: NonNullable<ReturnType<typeof observePersonChat>>,
   meshCore: Pick<MeshCore, 'getProjectPath'> | undefined,
   requestedCwd?: string
 ): Promise<PreparedPersonChat | { refusal: PersonChatRefusal }> {
-  const refusal = assessSessionLocationPerson(facts);
+  const refusal = caller.refusal();
   if (refusal) return { refusal };
   const { allocation, draft } = source;
-  const ownerId = sessionLocationOwnerId(facts);
+  const ownerId = caller.ownerKey();
   if (
     primaryOf(id) !== id ||
     (allocation && draft) ||
@@ -104,7 +128,7 @@ export async function preparePersonChat(
       meshCore?.getProjectPath(registeredAgentId) !== recordedPath
     )
       return { refusal: personChatMissing };
-    const agent = db.select().from(agents).where(eq(agents.id, registeredAgentId)).get();
+    const agent = store.registeredAgent(registeredAgentId);
     if (!agent || agent.projectPath !== recordedPath) return { refusal: personChatMissing };
     if (draft) {
       if (draft.sourceCreatedAt !== agent.registeredAt) return { refusal: personChatMissing };
@@ -130,11 +154,7 @@ export async function preparePersonChat(
     };
   }
   if (!owned.locationId) return { refusal: personChatMissing };
-  const location = db
-    .select()
-    .from(sessionLocations)
-    .where(and(eq(sessionLocations.id, owned.locationId), eq(sessionLocations.ownerId, ownerId)))
-    .get();
+  const location = store.owned(owned.locationId, ownerId);
   if (!location) return { refusal: personChatMissing };
   try {
     if (

@@ -15,10 +15,14 @@ import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { noopLogger } from '@dorkos/shared/logger';
 
-import type { McpToolDeps } from '../../services/runtimes/claude-code/mcp-tools/types.js';
+import type { AgentToolDeps } from '../../services/core/agent-tool-kit/agent-tool-kit.js';
 import { composeDorkOsCapabilityRegistry } from '../../services/core/self-description/dorkos-registry.js';
 import { createCapabilitiesCatalogRoutes } from '../capabilities-catalog.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import {
+  setMemberDirectory,
+  type MemberDirectory,
+} from '../../services/core/member-checks/member-directory.js';
 
 // The routes are served through the `/api` chain, whose host guard and session
 // gate read the login setting: off, as on a fresh install.
@@ -31,7 +35,7 @@ const fixtureTarget = swappableServer();
 function buildApp(
   registry = composeDorkOsCapabilityRegistry({
     logger: noopLogger,
-    operatorDeps: {} as McpToolDeps,
+    operatorDeps: {} as AgentToolDeps,
   })
 ) {
   return honoGroupListener({
@@ -83,8 +87,11 @@ describe('GET /api/capabilities/catalog', () => {
       '/api/capabilities/catalog?domain=capabilities'
     );
     expect(res.status).toBe(200);
-    expect(res.body.total).toBe(1);
-    expect((res.body.capabilities as { id: string }[]).map((c) => c.id)).toEqual([
+    // The `capabilities` domain holds the catalog read and the runtime matrix
+    // (`GET /api/capabilities`), and nothing from any other domain.
+    expect(res.body.total).toBe(2);
+    expect((res.body.capabilities as { id: string }[]).map((c) => c.id).sort()).toEqual([
+      'capabilities.get',
       'capabilities.list',
     ]);
     expect(res.body.detail).toBe('full');
@@ -117,7 +124,7 @@ describe('GET /api/capabilities/catalog', () => {
     // compact and the full entry, and leaves when it is removed.
     const registry = composeDorkOsCapabilityRegistry({
       logger: noopLogger,
-      operatorDeps: {} as McpToolDeps,
+      operatorDeps: {} as AgentToolDeps,
     });
     const app = fixtureTarget.mount(buildApp(registry));
     const added = registry.contribute({
@@ -172,5 +179,29 @@ describe('GET /api/capabilities/catalog', () => {
     expect(res.status).toBe(400);
     expect(res.body.code).toBe('invalid_request');
     expect(String(res.body.detail)).toContain('cursor');
+  });
+
+  it("answers the caller's own view: a Member is shown nothing its row refuses (member-checks §7.4)", async () => {
+    const full = await request(fixtureTarget.mount(buildApp())).get('/api/capabilities/catalog');
+    const member: MemberDirectory = {
+      memberOf: () => ({ kind: 'person', level: 'member' }),
+      ownerAccountOf: () => null,
+      hasOwnerAccount: () => true,
+      loginOn: () => false,
+      resolveMember: () => ({
+        notAMember: true,
+        refusal: 'UNIDENTIFIED_CALLER',
+        reason: 'named-nobody',
+      }),
+    };
+    setMemberDirectory(member);
+    try {
+      const res = await request(fixtureTarget.mount(buildApp())).get('/api/capabilities/catalog');
+      expect(res.status).toBe(200);
+      expect(res.body.total).toBe(0);
+      expect(res.body.catalogVersion).not.toBe(full.body.catalogVersion);
+    } finally {
+      setMemberDirectory(undefined);
+    }
   });
 });

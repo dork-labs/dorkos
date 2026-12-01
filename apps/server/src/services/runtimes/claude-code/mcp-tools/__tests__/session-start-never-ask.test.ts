@@ -131,3 +131,17 @@ describe('other chats are unchanged', () => {
     });
   });
 });
+
+describe('a mode carried to another runtime goes by a closed table (Security S2)', () => {
+  const codexMode = (id: string) =>
+    CODEX_CAPABILITIES.permissionModes!.values.find((m) => m.id === id)!;
+
+  it.each(['plan', 'auto', 'bypassPermissions', 'someNewMode'])(
+    'a Claude chat at %s, with no row, starts a Codex chat at its strictest mode, never Full',
+    async (mode) => {
+      const granted = await start(mode, undefined, 'codex');
+      if (!granted.ok) return expect(granted.code).not.toBe('NAME_FULL_AUTONOMY');
+      expect(codexMode(granted.permission.mode)).toMatchObject({ reach: 'read' });
+    }
+  );
+});

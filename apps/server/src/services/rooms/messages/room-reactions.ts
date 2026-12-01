@@ -142,10 +142,19 @@ export class RoomReactions {
     // No count: an agent's reactions are not capped (ADR 261006-225605). A
     // reaction starts no turn and no cascade, so it cannot feed a loop, and the
     // pill carries the agent's id for anyone reviewing what it did.
+    // A turn that reacted answered: saved under its run chain in the reaction's own write (T10b-2).
+    const chainId = this.triggers.activeTurnHere(roomId, viewerAuthorId)?.chainId;
     const reacted = this.reactions.set(
       { roomId, entryId, authorId: viewerAuthorId, emoji },
       new Date().toISOString(),
-      on
+      on,
+      chainId === undefined
+        ? undefined
+        : (tx) =>
+            this.store.turnAnswers.stamp(
+              { chainId, roomId, authorId: viewerAuthorId, how: 'reaction', refId: entryId },
+              tx
+            )
     );
     // **A reaction can BE the answer** (spec `tool-only-room-replies` §D10). A
     // turn that reacts and says nothing has still put something in front of the
@@ -157,7 +166,7 @@ export class RoomReactions {
     // anybody can reach this line — and a retraction leaves the entry with
     // nothing on it, which is not an answer to anything. A person's reaction
     // marks nothing, because a claim belongs to an agent.
-    if (reacted) this.triggers.noteDeliberateReaction(roomId, viewerAuthorId);
+    if (reacted) this.triggers.noteDeliberateReaction(roomId, viewerAuthorId, entryId);
     this.publisher.publishReactions(roomId, entryId);
     return { reacted, frequents: this.reactions.frequents(viewerAuthorId) };
   }

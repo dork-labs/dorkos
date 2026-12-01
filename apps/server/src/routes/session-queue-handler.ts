@@ -2,8 +2,9 @@
  * The HTTP surface of a session's message queue (spec
  * `persistent-session-runtime` §3.3, task 2.4).
  *
- * Four routes over what {@link dispatchMessage} accepted: read the queue, edit
- * a waiting message, remove one, or send another chat's row now. They live here
+ * Three routes over what {@link dispatchMessage} accepted: edit a waiting
+ * message, remove one, or send another chat's row now. Reading the queue is a
+ * capability the mount serves (`sessions.queue`). They live here
  * rather than in `routes/sessions.ts` to keep that file under the size rule,
  * mirroring `session-ui-action-handler.ts`.
  *
@@ -12,10 +13,6 @@
  * client (ADR-0104's local FIFO was invisible to a second window). The
  * `enqueuedBy` field is there so a window can SAY which chips are its own, never
  * so the server can refuse the others.
- *
- * `GET` is deliberately redundant with the session snapshot, which carries the
- * same list. It exists for integrations and for debugging, where opening an SSE
- * stream to read one small list is a poor trade.
  *
  * @module routes/session-queue-handler
  */
@@ -59,18 +56,6 @@ function parseMessageId(raw: string | undefined): string | undefined {
 }
 
 /**
- * `GET /api/sessions/:id/queue` — the messages waiting on this session, head
- * first.
- *
- * @param c - The request context; `:id` is the session
- */
-export function sessionQueueListHandler(c: Context<ApiEnv>): Response {
-  const sessionId = parseSessionId(c.req.param('id'));
-  if (!sessionId) return invalidSessionId(c);
-  return c.json({ queue: listQueuedMessages(sessionId) });
-}
-
-/**
  * `PATCH /api/sessions/:id/queue/:messageId` — change a waiting message's words,
  * its place in the queue, or both.
  *
@@ -106,6 +91,12 @@ export function sessionQueueUpdateHandler(meshCore: MeshCore | undefined) {
         ? { holdToDefault: true }
         : {}),
     });
+    // A queued installed command runs as chosen or not at all (DOR-4440).
+    if (message === 'package-command') {
+      return problem(c, 'conflict', {
+        detail: 'Remove this message and choose the command again.',
+      });
+    }
     if (message === 'not-yours') {
       return problem(c, 'conflict', {
         detail: 'Another chat sent this message. It can be moved or removed, not reworded.',
@@ -185,7 +176,7 @@ export function sessionQueueSteerHandler(meshCore: MeshCore | undefined) {
 }
 
 /**
- * Register every route over a session's durable message queue.
+ * Register the hand routes that change a session's durable message queue.
  *
  * @param router - The session router mounted at `/api/sessions`.
  * @param meshCore - Mesh, which lists the registered homes.
@@ -194,7 +185,6 @@ export function registerSessionQueueRoutes(
   router: Hono<ApiEnv>,
   meshCore: MeshCore | undefined
 ): void {
-  router.get('/:id/queue', sessionQueueListHandler);
   router.patch('/:id/queue/:messageId', sessionQueueUpdateHandler(meshCore));
   router.delete('/:id/queue/:messageId', sessionQueueRemoveHandler(meshCore));
   router.post('/:id/queue/:messageId/steer', sessionQueueSteerHandler(meshCore));

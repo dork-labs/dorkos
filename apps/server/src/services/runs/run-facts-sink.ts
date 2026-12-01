@@ -59,6 +59,21 @@ export interface HandedStarts {
    * @param run - The run, as stored with its row.
    */
   rowTaken(run: TurnRun): void;
+  /**
+   * A `queued` run was handed back by the computer before the line (T5's
+   * hand-back of a run still `queued`): its protected source gives its claim
+   * back, as for a written 8 (T11b). Inside the hand-back's transaction.
+   *
+   * @param run - The run, `queued`.
+   */
+  handedBack?(run: TurnRun): void;
+  /**
+   * The computer side says a chat's busy state may have ended (its pump was
+   * woken): a protected run waiting `chat_busy` there is tried again now (T11b).
+   *
+   * @param chatKey - The chat.
+   */
+  chatMayBeFree?(chatKey: string): void;
 }
 
 /**
@@ -84,7 +99,7 @@ function requeueOtherStarting(store: RunStore, chatKey: string, keepId?: string)
   const live = store.liveRunOf(chatKey);
   if (live && live.status === 'starting' && live.id !== keepId) {
     const ours = live.ownerEpoch === store.epoch;
-    store.move(live, 'queued', { ownerEpoch: null, leaseUntil: null });
+    store.move(live, 'queued', { ownerEpoch: null, leaseUntil: null }, 'runtime_opened');
     // A launch of this boot is still under way and holds its words; another
     // boot's would have been retired already, and its words are not here.
     if (ours) store.holdWords(live.id);
@@ -115,7 +130,6 @@ function recordStarted(store: RunStore, fact: Extract<RunFact, { kind: 'started'
     store.move(run, 'started', {
       runtime: fact.runtime,
       runtimeTurnRef: fact.runtimeTurnRef,
-      turnBindingId: fact.turnBindingId ?? null,
       ...(fact.warnings?.length ? { warningsJson: JSON.stringify(fact.warnings) } : {}),
       startedAt: store.stamp(),
       ...store.lease(),
@@ -242,13 +256,15 @@ function dispatcherFeed(
   starts: HandedStarts | undefined
 ): DispatcherRunFeed {
   return {
-    accept: ({ chatKey, origin, queueMessageId }) =>
+    accept: ({ chatKey, origin, queueMessageId, sourceRef, startKey }) =>
       store.create({
         chatKey,
         status: 'queued',
         openedBy: 'caller',
         origin,
         ...(queueMessageId !== undefined ? { queueMessageId } : {}),
+        ...(sourceRef !== undefined ? { sourceRef } : {}),
+        ...(startKey !== undefined ? { startKey } : {}),
       }).id,
 
     queueRowTaken: (runId, queueMessageId) =>
@@ -267,13 +283,21 @@ function dispatcherFeed(
         const run = store.get(runId);
         // From `starting`, the move itself sends its `start_turn` back (§6.2).
         if (run?.status === 'starting') {
-          store.move(run, 'queued', { ownerEpoch: null, leaseUntil: null });
+          store.move(run, 'queued', { ownerEpoch: null, leaseUntil: null }, 'hand_back');
         } else if (run?.status === 'queued') {
+          starts?.handedBack?.(run);
           starts?.reopen(run);
         }
       }),
 
+    chatMayBeFree: (chatKey) => starts?.chatMayBeFree?.(chatKey),
+
+    runStarting: (runId) => store.get(runId)?.status === 'starting',
+
     liveRunOf: (chatKey) => store.liveRunOf(chatKey)?.id,
+
+    stopAsked: (runId) =>
+      store.get(runId)?.endingDetail.stopRequests?.some((asked) => asked.via === 'stop') === true,
 
     runOfQueueRow: ({ chatKey, queueMessageId }) =>
       store.transaction(() => {
@@ -349,6 +373,28 @@ function dispatcherFeed(
         if (run?.status === 'queued' || run?.status === 'starting') cancelRun(store, run, why);
       }),
 
+    outcomeUnknownAfterDeadBoot: (runId) => {
+      const run = store.get(runId);
+      const died = run?.ending === 'process_died' || run?.ending === 'shutdown';
+      if (!run || !died || run.ownerEpoch === store.epoch) return false;
+      outcomeUnknownAfterStart(store, run);
+      return true;
+    },
+
+    outcomeUnknown: (runId) =>
+      store.transaction(() => {
+        const run = store.get(runId);
+        if (run?.status === 'queued' || run?.status === 'starting') {
+          cancelRun(store, run, 'outcome_unknown', { outcomeUnknown: true });
+        } else if (run && run.ownerEpoch !== store.epoch) outcomeUnknownAfterStart(store, run);
+      }),
+
+    moveQueued: (runId, toChatKey) =>
+      store.transaction(() => {
+        const run = store.get(runId);
+        if (run?.status === 'queued') store.moveToChat(run, toChatKey);
+      }),
+
     supersedeRow: (queueMessageId) =>
       store.transaction(() => {
         const run = store.findByQueueMessage(queueMessageId);
@@ -360,6 +406,14 @@ function dispatcherFeed(
             runId: run.id,
             status: run.status,
           });
+        }
+      }),
+
+    landedWithoutTurn: (runId) =>
+      store.transaction(() => {
+        const run = store.get(runId);
+        if (run?.status === 'queued') {
+          store.move(run, 'superseded', { waitReason: null, endedAt: store.stamp() });
         }
       }),
 
@@ -407,7 +461,6 @@ function dispatcherFeed(
           startedAt: null,
           deliveredAt: null,
           runtimeTurnRef: null,
-          turnBindingId: null,
           ownerEpoch: null,
           leaseUntil: null,
           waitingOnPerson: false,
@@ -433,14 +486,32 @@ function rowLeaving(store: RunStore, queueMessageId: string, why: QueueRowExit):
     cancelRun(store, run, why, why === 'outcome_unknown' ? { outcomeUnknown: true } : {});
   } else if (run.status === 'starting' && (why === 'cancelled' || why === 'outcome_unknown')) {
     cancelRun(store, run, why, why === 'outcome_unknown' ? { outcomeUnknown: true } : {});
-  } else if (run.status === 'started' && why === 'outcome_unknown') {
-    // An earlier boot's private message reached `turn_start` and nobody saw
-    // more (§4.7): it ended with its process, and is never replayed.
-    store.endTurn(run, 'process_died', { outcomeUnknown: true });
+  } else if (why === 'outcome_unknown') {
+    outcomeUnknownAfterStart(store, run);
   }
   // `removed` or `session_gone` while a launch is under way: that launch ends
   // the run, as 7 or 9 (§4.7). A `started` or `running` run's row leaves by
   // `delivered` or at settle, which wrote the run first.
+}
+
+/**
+ * A private message's attempt reached `turn_start` in a boot that is gone,
+ * and nobody saw more (§4.7): its run ended with that process, its words are
+ * never replayed, and it is never carried on after the restart (§7.3), since
+ * its source keeps its own rule (a page's events stay `in_doubt` for their
+ * person). A run its lease already retired is only marked.
+ */
+function outcomeUnknownAfterStart(store: RunStore, run: TurnRun): void {
+  // `started` is always an earlier boot's here: this boot's own claims end before it.
+  if (run.status === 'started' || (run.status === 'running' && run.ownerEpoch !== store.epoch)) {
+    store.endTurn(run, 'process_died', { outcomeUnknown: true });
+  } else if (
+    (run.status === 'ended' || run.status === 'settled') &&
+    run.ownerEpoch !== store.epoch &&
+    run.recoveryDecidedAt === null
+  ) {
+    store.annotate(run.id, { endingDetail: { ...run.endingDetail, outcomeUnknown: true } });
+  }
 }
 
 /**

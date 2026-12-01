@@ -1,8 +1,9 @@
 /**
- * Shape routes (DOR-355, spec §9) — list, apply, and fork installed Shapes.
+ * Shape routes (DOR-355, spec §9) — apply and fork installed Shapes. The list,
+ * `GET /api/shapes`, is `shapes.list` on the capability mount
+ * (`services/shapes/shape-list-capability.ts`, DOR-4978).
  *
- * - `GET  /api/shapes` — installed Shapes (name, displayName, active flag, lineage).
- * - `POST /api/shapes/:name/apply` — apply a Shape; returns the exact §5 value
+ * - `POST /api/shapes/:name/applications` — apply a Shape; returns the exact §5 value
  *   `{ ok, applied, warnings[], offeredAgents[] }` so the client restores the
  *   chrome (`applied.layout`) without a second fetch.
  * - `POST /api/shapes/:name/fork` — fork a Shape (body
@@ -20,7 +21,7 @@
  * work. `fork` does not: it copies a manifest into
  * `{dorkHome}/shapes/<name>/` and nothing else — no schedule, no extension, no
  * permission mode, and the copy is inert until somebody applies it, which is the
- * gated step. `GET /` reads. Said explicitly so the asymmetry reads as a decision
+ * gated step. Said explicitly so the asymmetry reads as a decision
  * rather than an omission.
  *
  * @module routes/shapes
@@ -45,12 +46,11 @@ import {
   type ApplyShapeDeps,
 } from '../services/shapes/apply-shape.js';
 import { forkShape, ShapeForkConflictError, type ForkShapeDeps } from '../services/shapes/fork.js';
-import { listInstalledShapes } from '../services/shapes/shape-services.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
 
 /** Constructor dependencies for {@link createShapesRoutes}. */
 export interface ShapesRouterDeps {
-  /** Resolved DorkOS data directory. */
+  /** Resolved DorkOS data directory, where `shapes.list` reads the installed Shapes. */
   dorkHome: string;
   /** Injected collaborators for the apply flow. */
   applyDeps: ApplyShapeDeps;
@@ -135,9 +135,8 @@ function notInstalled(c: Context<ApiEnv>, name: string): Response {
  * to look up would ADD an agent-invocable path — `POST
  * /api/capabilities/shapes.apply/invoke` and `dorkos call shapes.apply` — to the
  * exact effect this is closing. `GatedAction` is the shape the gate already
- * defines for an effect that is not a capability (see its TSDoc, and
- * `core/mcp-tool-gate.ts`, where all 47 hand-registered MCP tools reach the gate
- * the same way). Everything downstream is identical either way: the same decision
+ * defines for an effect that is not a capability (see its TSDoc; the hand-registered
+ * MCP tools reached the gate the same way until they became capabilities, C9b). Everything downstream is identical either way: the same decision
  * type, the same 202/403, the same `X-DorkOS-Approval` retry header.
  *
  * The id is dotted so it reads like the capability it would become if shapes ever
@@ -201,15 +200,10 @@ export function createShapesRoutes(deps: ShapesRouterDeps): Hono<ApiEnv> {
     });
   };
 
-  // GET /api/shapes — installed Shapes, active flag resolved from config.
-  router.get('/', async (c) => {
-    const active = deps.applyDeps.configStore.getShapePrefs().active;
-    const shapes = await listInstalledShapes(deps.dorkHome, active);
-    return c.json({ shapes });
-  });
+  // GET /api/shapes is `shapes.list` on the capability mount (DOR-4978).
 
-  // POST /api/shapes/:name/apply — apply a Shape. Only "not installed" is fatal.
-  router.post('/:name/apply', async (c) => {
+  // POST /api/shapes/:name/applications — apply a Shape. Only "not installed" is fatal.
+  router.post('/:name/applications', async (c) => {
     const name = c.req.param('name');
     const malformed = refuseNonSlug(c, name);
     if (malformed) return malformed;
