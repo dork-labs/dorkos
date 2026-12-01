@@ -293,6 +293,7 @@
           "file_too_large",
           "repo_cap_exceeded",
           "merge_in_flight",
+          "hold_not_waiting",
           "chat_token_required",
           "chat_message_not_found",
           "reports_to_cycle",
@@ -29158,8 +29159,9 @@
         "x-stability": "preview"
       }
     },
-    "/api/connectors/holds/{holdId}/cancel": {
-      "post": {
+    "/api/connectors/holds/{holdId}": {
+      "delete": {
+        "operationId": "connectors.cancel_hold",
         "tags": [
           "Connectors"
         ],
@@ -29198,7 +29200,7 @@
             }
           },
           "404": {
-            "description": "`not_found`: no action is waiting under that id. It already ran, was cancelled, or DorkOS restarted",
+            "description": "`hold_not_waiting`: no action is waiting under that id. It already ran, was cancelled, or DorkOS restarted",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -29208,7 +29210,6 @@
             }
           }
         },
-        "operationId": "connectors.cancelHolds",
         "x-stability": "stable"
       }
     },
@@ -45458,8 +45459,9 @@
         "description": "**Preview.** This operation may change in any release."
       }
     },
-    "/api/cloud/link/cancel": {
-      "post": {
+    "/api/cloud/link-flows/current": {
+      "delete": {
+        "operationId": "cloud.cancel_link_flow",
         "tags": [
           "Cloud"
         ],
@@ -45559,7 +45561,6 @@
             }
           }
         },
-        "operationId": "cloud.cancelLink",
         "x-stability": "preview"
       }
     },

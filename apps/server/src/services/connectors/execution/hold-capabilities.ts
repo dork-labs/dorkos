@@ -3,8 +3,8 @@
  * in a connected app while it waits out its cancel window (spec
  * `trusted-by-default-flip` §5.6, DOR-2739).
  *
- * Any agent may cancel, and so may a person through `POST
- * /api/connectors/holds/:id/cancel`, except the agent that asked for the
+ * Any agent may cancel, and so may a person through `DELETE
+ * /api/connectors/holds/:id`, except the agent that asked for the
  * action: it is refused whether it names itself by identity or by its chat.
  * Cancelling is the safe direction, so it never asks anyone.
  *

@@ -70,7 +70,7 @@ const EXCEPTIONS: Record<string, string> = {
   'remote-access POST /withdraw': 'Withdraws access.',
   'tunnel DELETE /': 'Only closes access.',
   'extensions-trusted-sources DELETE /trusted-sources': 'Removes trust.',
-  'cloud POST /link/cancel': 'Cancels a link.',
+  'cloud DELETE /link-flows/current': 'Cancels a link.',
   'cloud DELETE /account-link': 'Removes the account link.',
   'cloud POST /account-link/checks': 'Checks an existing link; can only remove it.',
   'cloud POST /seats/:seatId/release': 'Releases a seat.',

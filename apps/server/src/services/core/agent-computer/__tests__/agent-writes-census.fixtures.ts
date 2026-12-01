@@ -59,7 +59,7 @@ export const CONNECTIONS_REFUSED: RefusedGroup = [
     'POST /api/connectors/connections/:connectionId/remove',
     'POST /api/connectors/connections/:connectionId/resume',
     'POST /api/connectors/executions',
-    'POST /api/connectors/holds/:holdId/cancel',
+    'DELETE /api/connectors/holds/:holdId',
     'POST /api/connectors/reconciliation/revisions',
     'POST /api/connectors/reconciliation/previews',
     'POST /api/connectors/reviews',

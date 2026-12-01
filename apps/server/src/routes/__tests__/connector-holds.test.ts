@@ -1,5 +1,5 @@
 /**
- * `POST /api/connectors/holds/:holdId/cancel` (spec `trusted-by-default-flip`
+ * `DELETE /api/connectors/holds/:holdId` (spec `trusted-by-default-flip`
  * §5.6): a person or another agent cancels an agent's held action; the agent
  * that asked cannot. Driven through the real `/api` chain and identity
  * middleware, so who is cancelling is read exactly as production reads it.
@@ -61,10 +61,10 @@ beforeEach(async () => {
 });
 
 function cancel(id: string, headers: Record<string, string> = {}) {
-  return request(target.server).post(`/api/connectors/holds/${id}/cancel`).set(headers).send({});
+  return request(target.server).delete(`/api/connectors/holds/${id}`).set(headers);
 }
 
-describe('POST /api/connectors/holds/:holdId/cancel', () => {
+describe('DELETE /api/connectors/holds/:holdId', () => {
   it('lets a person cancel, and the action never runs', async () => {
     const res = await cancel(holdId);
     expect(res.status).toBe(200);
@@ -91,6 +91,7 @@ describe('POST /api/connectors/holds/:holdId/cancel', () => {
   it('answers 404 for an action that is not waiting', async () => {
     const res = await cancel('no-such-hold');
     expect(res.status).toBe(404);
-    expect(res.body).toMatchObject({ code: 'not_found' });
+    // Its own code, never the bare `not_found` a missing route answers.
+    expect(res.body).toMatchObject({ code: 'hold_not_waiting' });
   });
 });

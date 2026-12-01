@@ -95,9 +95,8 @@
     "verb-path": {
       "agents": 3,
       "auth": 2,
-      "cloud": 2,
       "computers": 3,
-      "connectors": 2,
+      "connectors": 1,
       "devices": 1,
       "hub": 1,
       "marketplace": 1,

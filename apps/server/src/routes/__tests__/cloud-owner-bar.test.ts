@@ -210,8 +210,8 @@ const WRITES: Write[] = [
   },
   {
     name: 'cancel a link',
-    method: 'post',
-    path: '/link/cancel',
+    method: 'delete',
+    path: '/link-flows/current',
     effect: manager.cancelLink,
     action: 'stop linking this computer to a DorkOS account',
   },

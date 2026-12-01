@@ -41,7 +41,13 @@ export function CloudLinkInline({ origin }: CloudLinkInlineProps) {
   if (view.kind === 'pending') {
     return (
       <div data-testid="cloud-link-inline">
-        <PendingLinkCode key={view.userCode} view={view} cancel={link.cancel} relinking={false} />
+        <PendingLinkCode
+          key={view.userCode}
+          view={view}
+          cancel={link.cancel}
+          relinking={false}
+          cancelError={link.startError}
+        />
       </div>
     );
   }
