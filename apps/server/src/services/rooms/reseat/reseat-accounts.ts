@@ -218,7 +218,9 @@ export function accountFactOf(row: RankedAccount, liveRuns: number): AccountFact
  * The accounts a turn on this runtime could move to, best first, as plain
  * data: {@link reseatCandidates} (never credits, never kept out, never one the
  * project does not allow, never one whose sign-in is unhealthy), without one
- * last seen signed out, and without the run's own. An account that is out
+ * last seen signed out, without one billed per turn (its ledger holds metered
+ * spend: an automatic move never lands on anything that bills, DOR-3248), and
+ * without the run's own. An account that is out
  * stays in the list, so the rule can say when the soonest is usable again.
  *
  * @param ranking - Core's ranking for the folder's project, best first.
@@ -233,6 +235,6 @@ export function moveTargetFacts(
   liveRunsOn: (accountId: string) => number
 ): AccountFact[] {
   return reseatCandidates(ranking, runtime)
-    .filter((row) => row.id !== currentId && row.signedOut !== true)
+    .filter((row) => row.id !== currentId && row.signedOut !== true && row.usage.spend === null)
     .map((row) => accountFactOf(row, liveRunsOn(row.id)));
 }

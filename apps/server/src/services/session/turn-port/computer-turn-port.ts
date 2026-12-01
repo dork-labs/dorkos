@@ -121,7 +121,15 @@ export interface ComputerTurnPortDeps {
   accountFacts?: (
     question: ResolvedAccountFactsQuestion,
     liveRunsOn: (accountId: string) => number
-  ) => Promise<TurnAccountFacts>;
+  ) => Promise<TurnAccountFacts>; /**
+   * Whether a launch on this computer would bill per token whatever account it
+   * names (a stored or inherited API key): then no account is a move target
+   * that is surely a subscription, so nothing is known and every run stays
+   * where it was going (DOR-3248: an automatic move never lands on anything
+   * that bills). Absent reads as yes: a move needs proof it lands on a
+   * subscription, so without the check nothing moves.
+   */
+  billsPerToken?: () => boolean;
 }
 
 /** The launch path's refusals, as the port names them. */
@@ -411,7 +419,7 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
     },
     handOver,
     async accountFacts(question) {
-      if (!deps.accountFacts) return NO_ACCOUNT_LEDGER;
+      if (!deps.accountFacts || deps.billsPerToken?.() !== false) return NO_ACCOUNT_LEDGER;
       try {
         // A start that names no runtime or folder runs where its chat or agent does.
         const agentPath =

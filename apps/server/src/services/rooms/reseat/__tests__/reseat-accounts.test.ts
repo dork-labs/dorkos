@@ -188,6 +188,20 @@ describe('the turn account rule’s facts (DOR-5190)', () => {
     expect(accountRoomOf({ ...row('a'), signedOut: true })).toBe('signed-out');
   });
 
+  // DOR-3248: an automatic move never lands on anything that bills.
+  it('never offers an account billed per turn as a move target', () => {
+    const metered = row('keyed');
+    metered.usage = { ...metered.usage, spend: { costUsd: 1 } } as unknown as AccountUsage;
+    expect(
+      moveTargetFacts(
+        [row('meadow'), metered, row('quarry')],
+        'claude-code',
+        'meadow',
+        () => 0
+      ).map((f) => f.id)
+    ).toEqual(['quarry']);
+  });
+
   it('offers the accounts a run could move to, keeping out ones for their reset time', () => {
     const facts = moveTargetFacts(
       [
