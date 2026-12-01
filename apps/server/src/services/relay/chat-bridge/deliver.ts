@@ -577,8 +577,7 @@ export class ChatBridgeDelivery {
     this.rearmsBusy(entry, author);
     if (this.busyIsARepeat(entry, bridge)) return 'damped';
 
-    const subject = this.deps.resolveSubject(bridge);
-    if (!subject) {
+    if (!this.deps.resolveSubject(bridge)) {
       logger.warn('[chat-bridge] no outbound subject (no adapter, or unbound); refusing', {
         roomId: bridge.roomId,
         adapterId: bridge.adapterId,
@@ -605,7 +604,7 @@ export class ChatBridgeDelivery {
       createdAt: new Date(this.now()).toISOString(),
     });
 
-    return this.attemptDelivery({ entry, bridge, subject, from, payload, author, provenance });
+    return this.attemptDelivery({ entry, bridge, from, payload, author, provenance });
   }
 
   /**
@@ -616,20 +615,23 @@ export class ChatBridgeDelivery {
   private async attemptDelivery(ctx: {
     entry: RoomEntry;
     bridge: Bridge;
-    subject: string;
     from: string;
     payload: Record<string, unknown>;
     author: AuthorRecord | null | undefined;
     provenance: Provenance;
   }): Promise<DeliverOutcome> {
-    const { entry, bridge, subject, from, payload, author, provenance } = ctx;
+    const { entry, bridge, from, payload, author, provenance } = ctx;
     const attempts = this.retryBackoffMs.length + 1;
 
     for (let i = 0; i < attempts; i += 1) {
-      // `from` is always a `relay.bridge.*` principal here (built by
-      // `buildBridgePrincipal` above), so this trusted server publisher asserts
-      // the DOR-889 trust marker; without it the pipeline guard would reject the
-      // delivery as a caller-supplied bridge principal.
+      // Each attempt asks the rule again: a retry waits, and the binding may go off meanwhile.
+      const subject = this.deps.resolveSubject(bridge);
+      if (!subject) {
+        this.deps.bridges.deleteOutboundRef(entry.id);
+        return 'no_bridge';
+      }
+      // `from` is a `relay.bridge.*` principal (built above), so this trusted server publisher
+      // asserts the DOR-889 trust marker the pipeline guard requires of it.
       const result = await this.deps.publisher.publish(subject, payload, {
         from,
         serverBridgePrincipal: true,
@@ -649,18 +651,16 @@ export class ChatBridgeDelivery {
       // not render). Not a delivery and not a failure; leave the ref and stop.
       if (ar?.skipped) return 'noop';
       if (ar?.success) {
-        // Patch the platform id in (spec §6.3). Prefer the adapter's own message
-        // id; fall back to the relay message id only so the ref is non-null
-        // (delivered) even if an adapter did not surface one.
+        // Patch the platform id in (spec §6.3): the adapter's own message id, else the relay
+        // message id, so the ref is non-null (delivered) even if an adapter surfaced none.
         this.deps.bridges.patchOutboundPlatformId(
           entry.id,
           ar.responseMessageId ?? result.messageId
         );
         this.deps.bridges.stampActivity(bridge.roomId, new Date(this.now()).toISOString());
-        // The busy damper arms only on a line that actually LANDED. Arming it
-        // before the send would let a blocked or exhausted delivery silence
-        // every later busy line about a state the chat was never told about
-        // (DOR-1359).
+        // The busy damper arms only on a line that actually LANDED. Arming it before the send
+        // would let a blocked or exhausted delivery silence every later busy line about a state
+        // the chat was never told about (DOR-1359).
         this.armBusyDamp(entry, bridge);
         // Recovered from a transient failure: re-scan the room to flush whatever
         // queued behind it (spec §6.1's third trigger). Only after a real retry —
