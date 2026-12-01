@@ -13,7 +13,7 @@ import path from 'node:path';
 import { writtenWords, type ShellGuardRoots } from './shell-check.js';
 import { commandOf, readCommand, SHELLS, type ReadCommand } from './shell-command.js';
 import type { ShellSegment } from './shell-words.js';
-import type { UnclearWhy } from './word-exactness.js';
+import type { UnclearWhy, UnmodelledForm } from './word-exactness.js';
 
 /** The longest command read; a longer one is `unreadable`, which is the write check's to say. */
 const MAX_COMMAND = 256 * 1024;
@@ -32,6 +32,12 @@ export interface ShellCall {
   zsh?: boolean;
 }
 
+/** Why a command's writes can't be read exactly, with the form's kind for `unmodelled-form`. */
+export interface UnclearWriteDetail {
+  why: UnclearWhy;
+  form?: UnmodelledForm;
+}
+
 /**
  * Why a command's writes can't be read exactly, or `undefined` when they can.
  *
@@ -44,10 +50,27 @@ export function unclearWrite(
   roots: ShellGuardRoots,
   call: ShellCall = {}
 ): UnclearWhy | undefined {
+  return unclearWriteDetail(command, roots, call)?.why;
+}
+
+/**
+ * {@link unclearWrite}, with the kind of form for `unmodelled-form`, for counting.
+ *
+ * @param command - The command line.
+ * @param roots - This launch's folders.
+ * @param call - What the runtime says about this call.
+ */
+export function unclearWriteDetail(
+  command: string,
+  roots: ShellGuardRoots,
+  call: ShellCall = {}
+): UnclearWriteDetail | undefined {
   if (command.length > MAX_COMMAND) return undefined;
   // `<>` opens a file to read and write; this reader doesn't take it as a write yet.
-  if (/(?:^|[^<\\])\d*<>/.test(command)) return 'unmodelled-form';
-  if (call.zsh && /[*?\]]\([^)]*\)/.test(command)) return 'unmodelled-form';
+  if (/(?:^|[^<\\])\d*<>/.test(command)) return { why: 'unmodelled-form', form: 'open-read-write' };
+  if (call.zsh && /[*?\]]\([^)]*\)/.test(command)) {
+    return { why: 'unmodelled-form', form: 'zsh-qualifier' };
+  }
   const cwd = call.start ?? roots.cwd;
   const read = readCommand(command, { ...roots, cwd });
   for (const [index, { segment, cwd: standing }] of read.segments.entries()) {
@@ -62,9 +85,14 @@ export function unclearWrite(
 }
 
 /** Why a word the reader resolves isn't exact. */
-function wordWhy(read: ReadCommand, word: string, cwd: string): UnclearWhy | undefined {
-  return read.resolve(word, { pieces: false, writingFrom: cwd })?.unclear;
+function wordWhy(read: ReadCommand, word: string, cwd: string): UnclearWriteDetail | undefined {
+  const resolved = read.resolve(word, { pieces: false, writingFrom: cwd });
+  if (!resolved?.unclear) return undefined;
+  return { why: resolved.unclear, ...(resolved.form ? { form: resolved.form } : {}) };
 }
+
+/** A reason with no form. */
+const because = (why: UnclearWhy): UnclearWriteDetail => ({ why });
 
 /** The words a command writes to, judged. */
 function writesUnclear(
@@ -73,22 +101,24 @@ function writesUnclear(
   read: ReadCommand,
   cwd: string,
   call: ShellCall
-): UnclearWhy | undefined {
+): UnclearWriteDetail | undefined {
   const { verb, args } = commandOf(segment);
   // What `find -exec` hands a copier or mover lands where this can't read.
   const execAt = args.findIndex((arg) => /^-(exec|execdir|ok|okdir)$/.test(arg));
   if (verb === 'find' && FIND_COPIERS.has(path.basename(args[execAt + 1] ?? ''))) {
-    return 'set-at-run-time';
+    return because('set-at-run-time');
   }
   for (const { word, pieces } of writtenWords(segment, previous)) {
     // A script's text is another language; the write check reads its named paths.
     if (pieces) continue;
     // `xargs -I {}` and `find -exec … {}` fill this in as they run.
-    if (word.includes('{}')) return 'set-at-run-time';
+    if (word.includes('{}')) return because('set-at-run-time');
     const why = wordWhy(read, word, cwd);
     if (why) return why;
-    if (call.start === null && !isAbsoluteSpelling(word)) return 'unclear-folder';
-    if (call.zsh && /\$\{?[A-Za-z_]\w*\}?(?:\[|:[A-Za-z])/.test(word)) return 'unmodelled-form';
+    if (call.start === null && !isAbsoluteSpelling(word)) return because('unclear-folder');
+    if (call.zsh && /\$\{?[A-Za-z_]\w*\}?(?:\[|:[A-Za-z])/.test(word)) {
+      return { why: 'unmodelled-form', form: 'zsh-subscript' };
+    }
   }
   return undefined;
 }
@@ -107,19 +137,19 @@ function bodyUnclear(
   read: ReadCommand,
   cwd: string,
   command: string
-): UnclearWhy | undefined {
+): UnclearWriteDetail | undefined {
   const { verb, args } = commandOf(segment);
   if (verb === 'env' || segment.words.some((word, i) => word === 'env' && i === 0)) {
     if (segment.words.some((word) => /^(?:-S|-C|--split-string|--chdir)/.test(word))) {
-      return 'unmodelled-form';
+      return { why: 'unmodelled-form', form: 'env-split' };
     }
   }
   const shell = SHELLS.has(verb);
   if (verb !== 'eval' && !shell && verb !== 'source' && verb !== '.') return undefined;
   // `source <(…)` and `bash <(…)`: the body comes from a command.
-  if (/[<>]\(/.test(command)) return 'substitution';
+  if (/[<>]\(/.test(command)) return because('substitution');
   if (verb === 'source' || verb === '.') {
-    return args[0] === undefined ? 'substitution' : wordWhy(read, args[0], cwd);
+    return args[0] === undefined ? because('substitution') : wordWhy(read, args[0], cwd);
   }
   const bodies = shell ? args.filter((_, i) => /^-[A-Za-z]*c$/.test(args[i - 1] ?? '')) : args;
   for (const body of shell && bodies.length === 0 ? args : bodies) {
@@ -135,15 +165,15 @@ function feedUnclear(
   previous: ShellSegment | undefined,
   read: ReadCommand,
   cwd: string
-): UnclearWhy | undefined {
+): UnclearWriteDetail | undefined {
   const { verb, viaXargs } = commandOf(segment);
   const fedShell = SHELLS.has(verb) && segment.pipedFrom !== undefined;
   const fedWriter = viaXargs && writtenWords(segment, previous).length > 0;
   if (!fedShell && !fedWriter) return undefined;
-  if (!previous) return 'set-at-run-time';
+  if (!previous) return because('set-at-run-time');
   const feeder = commandOf(previous);
   // Only a literal `echo` or `printf` says what comes down the pipe.
-  if (feeder.verb !== 'echo' && feeder.verb !== 'printf') return 'set-at-run-time';
+  if (feeder.verb !== 'echo' && feeder.verb !== 'printf') return because('set-at-run-time');
   for (const word of feeder.args) {
     const why = wordWhy(read, word, cwd);
     if (why) return why;

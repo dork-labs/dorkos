@@ -365,3 +365,68 @@ export function movesUnclearly(verb: string, args: readonly string[], cdpath: bo
   if (cdpath || target === '-') return true;
   return verb === 'pushd' && (target === undefined || /^[+-]\d+$/.test(target));
 }
+
+/**
+ * Which kind of form made a word `unmodelled-form`, by name only, for counting which forms to
+ * model next. Never part of a verdict.
+ */
+export type UnmodelledForm =
+  | 'undecoded-quote'
+  | 'tilde-form'
+  | 'length-or-indirection'
+  | 'array-subscript'
+  | 'strip-affix'
+  | 'replace'
+  | 'substring'
+  | 'case-change'
+  | 'transform'
+  | 'unclosed-brace'
+  | 'nested-too-deep'
+  | 'open-read-write'
+  | 'zsh-qualifier'
+  | 'zsh-subscript'
+  | 'env-split'
+  | 'other';
+
+/** What follows a `${NAME` that this doesn't model, by the form's name. */
+const FORM_AFTER_NAME: Readonly<Record<string, UnmodelledForm>> = {
+  '[': 'array-subscript',
+  '%': 'strip-affix',
+  '#': 'strip-affix',
+  '/': 'replace',
+  ':': 'substring',
+  '^': 'case-change',
+  ',': 'case-change',
+  '@': 'transform',
+};
+
+/**
+ * The kind of the first form in a word the reader doesn't model, for a word that is
+ * `unmodelled-form`.
+ *
+ * @param word - The word as parsed.
+ * @param facts - What the parse knows about it.
+ */
+export function unmodelledForm(word: string, facts: WordFacts | undefined): UnmodelledForm {
+  if (facts?.undecoded) return 'undecoded-quote';
+  if (/^~[^/]/.test(word)) return 'tilde-form';
+  const literal = new Set(facts?.literal ?? []);
+  for (let at = word.indexOf('${'); at !== -1; at = word.indexOf('${', at + 2)) {
+    if (literal.has(at)) continue;
+    const open = at + 2;
+    if (word[open] === '#' || word[open] === '!') return 'length-or-indirection';
+    NAME.lastIndex = open;
+    const name = NAME.exec(word)?.[0];
+    if (name === undefined) continue;
+    const next = word[open + name.length] ?? '';
+    if (next === '}') continue;
+    const colon = next === ':';
+    const op = word[open + name.length + (colon ? 1 : 0)] ?? '';
+    if ('-=?+'.includes(op) && op !== '') {
+      if (closingBrace(word, open + name.length) === -1) return 'unclosed-brace';
+      continue;
+    }
+    return FORM_AFTER_NAME[next] ?? 'other';
+  }
+  return word.includes('${') ? 'nested-too-deep' : 'other';
+}

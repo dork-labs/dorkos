@@ -26,8 +26,10 @@ import {
   namesSetBy,
   redefinesFolderMoves,
   shiftFacts,
+  unmodelledForm,
   wordUnclear,
   type UnclearWhy,
+  type UnmodelledForm,
 } from './word-exactness.js';
 import { openGlob, type WorkBudget } from './shell-wildcards.js';
 
@@ -211,6 +213,8 @@ export interface ResolveOptions {
 export interface Resolved {
   paths: string[];
   unclear?: UnclearWhy;
+  /** For `unmodelled-form`, which kind of form, for counting only. */
+  form?: UnmodelledForm;
 }
 
 /** What a word could name, and where to look. */
@@ -522,7 +526,8 @@ export function readCommand(
         if (globbed === null) return null;
         all.push(...globbed);
       }
-      return { paths: all, ...(unclear ? { unclear } : {}) };
+      const form = unclear === 'unmodelled-form' ? unmodelledForm(word, own) : undefined;
+      return { paths: all, ...(unclear ? { unclear } : {}), ...(form ? { form } : {}) };
     },
   };
 }

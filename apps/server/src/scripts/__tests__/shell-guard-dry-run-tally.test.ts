@@ -88,13 +88,27 @@ describe('tallying calls', () => {
       unclearFarFromProtected: 2,
       startFolderDiffers: 1,
       powershell: 1,
-      failed: 0,
+      checkFailed: {},
     });
+    // Everything refused with the rule on, today's refusals included.
+    expect(day.refusedTotal).toEqual({ writes: 1, 'set-at-run-time': 1, substitution: 1 });
   });
 
-  it('counts a write to the protected-files list Claude Code’s guard leaves alone', () => {
-    const day = tallied(line(`echo x > ${roots.dorkHome}/config.json`))['2026-11-30']!;
-    expect(day.listWrites).toBe(1);
+  it('counts which kind of form an unmodelled one is', () => {
+    const day = tallied(line('echo x > ${HOME%/}a'), line("echo x > $'a\\x41'"))['2026-11-30']!;
+    expect(day.unmodelledForms).toEqual({ 'strip-affix': 1, 'undecoded-quote': 1 });
+  });
+
+  it('counts list writes by entry, by what Claude Code does today, and by the kind of work', () => {
+    const day = tallied(
+      line(`echo x > ${roots.dorkHome}/config.json`),
+      line(`sed -i s/a/b/ ${roots.dorkHome}/config.json`),
+      line(`echo x > ${agent}/.claude/settings.json`)
+    )['2026-11-30']!;
+    expect(day.listWrites).toBe(3);
+    expect(day.listByEntry['data:config.json']).toEqual({ 'left-to-claude-code-deny-rules': 2 });
+    expect(day.listByEntry['agent-home:.claude/settings.json']).toEqual({ 'refused-by-guard': 1 });
+    expect(day.listByWork).toEqual({ redirect: 2, 'in-place-edit': 1 });
   });
 
   it('keeps nothing but numbers', () => {
@@ -111,12 +125,14 @@ describe('the summary', () => {
     expect(summarise(tally)).toMatchObject({
       days: 1,
       unclearFarFromProtected: 2,
+      refusedTotal: 2,
+      refusedTotalByWhy: { substitution: 2 },
       overThreshold: true,
     });
   });
 
   it('is under it when the rule refuses nothing far from a protected path', () => {
     const tally = tallied(line('echo x > out.txt'), line('echo x > log-$(date +%s).txt'));
-    expect(summarise(tally)).toMatchObject({ unclear: 0, overThreshold: false });
+    expect(summarise(tally)).toMatchObject({ refusedTotal: 0, overThreshold: false });
   });
 });
