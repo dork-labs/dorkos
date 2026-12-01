@@ -578,6 +578,21 @@ step surfaces 0.142.0
 check 'surfaces: an existing draft is patched, not duplicated' "0 yes no" \
   "$rc $(has "$(calls)" '[app] api --method PATCH repos/made-up/repo/releases/5 --input <f>') $(has "$(calls)" '--method POST repos/made-up/repo/releases')"
 check 'surfaces: the patch sets the computed body' true "$(jq -s '.[0] | (.body | startswith("### Added")) and (has("draft") | not)' "$GH_LOG.input")"
+# GitHub's answer to the draft write must be the tag, still a draft; anything
+# else stops the step before any dispatch.
+for answer in '{"id":5,"tag_name":"v0.142.0","draft":false}' '{"id":5,"tag_name":"v0.141.0","draft":true}' '{}'; do
+  fx_steps
+  echo "$answer" >"$tmp/fx/release_post"
+  step surfaces 0.142.0
+  check "surfaces: the draft POST answers $answer: fail, no call after it" \
+    "2 [app] api --method POST repos/made-up/repo/releases --input <f>" "$rc $(calls | tail -n 1)"
+  fx_steps
+  echo '[{"id":5,"tag_name":"v0.142.0","draft":true}]' >"$tmp/fx/releases"
+  echo "$answer" >"$tmp/fx/release_patch"
+  step surfaces 0.142.0
+  check "surfaces: the draft PATCH answers $answer: fail, no call after it" \
+    "2 [app] api --method PATCH repos/made-up/repo/releases/5 --input <f>" "$rc $(calls | tail -n 1)"
+done
 
 # Refusals: nothing written but the one issue.
 refused() { # <name> <expected calls before the issue>
