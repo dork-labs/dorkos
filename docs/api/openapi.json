@@ -30315,10 +30315,37 @@
           "Hub"
         ],
         "summary": "List linked computers",
-        "description": "**Preview.** This operation may change in any release.\n\nOn a hub: each computer it serves, the name it linked with, whether it is connected now, and the relay features it advertised. Elsewhere this path is not found.",
+        "description": "**Preview.** This operation may change in any release.\n\nOn a hub: each computer it serves, the name it linked with, whether it is connected now, and the relay features it advertised, in the order they were linked. Elsewhere this path is not found. A page at a time: pass `nextCursor` back as `cursor` for the next page; null on the last one.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
         "responses": {
           "200": {
-            "description": "The linked computers",
+            "description": "One page of the linked computers",
             "content": {
               "application/json": {
                 "schema": {
@@ -30362,11 +30389,29 @@
                           "features"
                         ]
                       }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as `cursor` for the next page; null on the last one."
                     }
                   },
                   "required": [
-                    "computers"
+                    "computers",
+                    "nextCursor"
                   ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: `limit` is out of range, the query has another field, or the cursor was not given by this list",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -30402,6 +30447,7 @@
           "Hub"
         ],
         "summary": "List an agent's chats on a linked computer",
+        "description": "**Preview.** This operation may change in any release.\n\nNewest first, as the computer sends them (at most 200). Each page asks the computer again. A page at a time: pass `nextCursor` back as `cursor` for the next page; null on the last one.",
         "parameters": [
           {
             "schema": {
@@ -30420,11 +30466,36 @@
             "description": "A Mesh agent id",
             "name": "agentId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
           }
         ],
         "responses": {
           "200": {
-            "description": "The chats",
+            "description": "One page of the chats",
             "content": {
               "application/json": {
                 "schema": {
@@ -30460,10 +30531,18 @@
                         "additionalProperties": false
                       },
                       "maxItems": 200
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as `cursor` for the next page; null on the last one."
                     }
                   },
                   "required": [
-                    "chats"
+                    "chats",
+                    "nextCursor"
                   ],
                   "additionalProperties": false
                 }
@@ -30471,7 +30550,7 @@
             }
           },
           "400": {
-            "description": "Not a request the relay carries (`invalid_request`)",
+            "description": "`invalid_request`: `limit` is out of range, the query has another field, or the cursor was not given by this list; or not a request the relay carries",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -30571,9 +30650,8 @@
             }
           }
         },
-        "operationId": "hub.getComputersAgentsChats",
-        "x-stability": "preview",
-        "description": "**Preview.** This operation may change in any release."
+        "operationId": "hub.listComputersAgentsChats",
+        "x-stability": "preview"
       }
     },
     "/api/hub/computers/{computerId}/sessions/{sessionId}/messages": {
