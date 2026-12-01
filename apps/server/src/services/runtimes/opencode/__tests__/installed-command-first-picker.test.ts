@@ -15,7 +15,12 @@ import {
 } from '../../../session/resolution/claude-code-facts.js';
 import { initBoundary } from '../../../../lib/boundary.js';
 import { frontDoorStepUpHarness } from '../../../../routes/__tests__/front-door-step-up-harness.js';
-import { createCommandRoutes } from '../../../../routes/commands.js';
+import { capabilityGroup } from '../../../../http/__tests__/capability-group.js';
+import {
+  runtimeMenuDomains,
+  setRuntimeMenuReader,
+} from '../../../core/runtime-doors/runtime-menu-capabilities.js';
+import { runtimeMenuReader } from '../../../../startup/steps/capability-wiring/runtime-menu-reader.js';
 import { sessionLocationStore } from '../../../core/runtime-seam/session-location-store.js';
 import { createSessionLocationsRoutes } from '../../../../routes/session-locations.js';
 import { createSessionRoutes } from '../../../../routes/sessions.js';
@@ -84,13 +89,15 @@ const harness = frontDoorStepUpHarness(() => {
   runtime.setSessionSettings(runtimeRegistry);
   setMessageQueueStore(new MessageQueueStore(db));
   const personBirth = sessionLocationStore(db);
+  setRuntimeMenuReader(runtimeMenuReader(() => ({ personBirth, meshCore: mesh })));
   return [
     { path: '/api/sessions', routes: createSessionRoutes({ personBirth, meshCore: mesh }) },
     {
       path: '/api/session-locations',
       routes: createSessionLocationsRoutes(personBirth, { meshCore: mesh }),
     },
-    { path: '/api/commands', routes: createCommandRoutes({ personBirth, meshCore: mesh }) },
+    // The commands list on the capability mount, reading a person's chat as boot wires it.
+    capabilityGroup(runtimeMenuDomains.find((domain) => domain.name === 'commands')!),
   ];
 });
 afterAll(async () => {
@@ -98,6 +105,7 @@ afterAll(async () => {
   resetMessageDispatcher();
   setMessageQueueStore(undefined);
   setAgentHomeRegistry(undefined);
+  setRuntimeMenuReader(undefined);
   mesh?.close();
   vi.unstubAllEnvs();
   if (root) await rm(root, { recursive: true, force: true });

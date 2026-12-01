@@ -62,11 +62,10 @@ import {
 } from './launch-caller.js';
 import { auditLaunched, auditRefusedLaunch } from './launch-audit.js';
 import {
-  PACKAGE_COMMAND_UNAVAILABLE,
+  PACKAGE_COMMAND_REFUSAL,
   acceptPersonPackageCommand,
   personTypedIt,
 } from '../package-commands/package-command-turn.js';
-import { PACKAGE_COMMAND_MESSAGE } from './turn-not-started.js';
 import { launchBindingSourceArgs, resolveChatPlace } from './resolve-chat-place.js';
 import { registeredChatAgentPath } from './verify-chat-agent.js';
 import { recordedAgentOf, sessionToolWarnings } from './session-tool-warnings.js';
@@ -205,7 +204,7 @@ export interface SessionLaunchRefusal {
     | 'DESK_NOT_OWN'
     | 'ACCOUNT_NOT_ALLOWED'
     | 'AGENT_PAUSED'
-    | typeof PACKAGE_COMMAND_UNAVAILABLE;
+    | typeof PACKAGE_COMMAND_REFUSAL.refused;
   /** The sentence a caller shows as-is. */
   message: string;
   /** With `AGENT_PAUSED`: the paused agent's mesh id, so the app can resume it. */
@@ -669,9 +668,7 @@ async function launchSessionMessage(
     effectiveCwd,
     opts.request
   );
-  if (packageCommand === 'unavailable') {
-    return { refused: PACKAGE_COMMAND_UNAVAILABLE, message: PACKAGE_COMMAND_MESSAGE };
-  }
+  if (packageCommand === 'unavailable') return PACKAGE_COMMAND_REFUSAL;
   // The registry seeds this session's model, effort and trust stop from the
   // server defaults if this call is what BINDS it — see `resolveSessionDefaults`
   // — filling only what nobody chose, and re-checking a mode chosen before the

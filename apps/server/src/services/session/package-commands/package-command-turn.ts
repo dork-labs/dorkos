@@ -6,11 +6,17 @@ import {
 } from '@dorkos/shared/agent-runtime';
 import { resolveCommandIntent } from '@dorkos/shared/command-intents';
 import type { SendMessageRequest, StreamEvent } from '@dorkos/shared/types';
-import { installedCommandNotStarted } from '../launch/turn-not-started.js';
+import { installedCommandNotStarted, PACKAGE_COMMAND_MESSAGE } from '../launch/turn-not-started.js';
 import type { PackageCommandChoice, QueuedPackageCommand } from './queue-package-command.js';
 import { knownSessionCwd } from '../resolution/resolve-read-cwd.js';
 
 export const PACKAGE_COMMAND_UNAVAILABLE = 'PACKAGE_COMMAND_UNAVAILABLE';
+
+/** The launch's refusal for a person's installed command that cannot run here (DOR-4440). */
+export const PACKAGE_COMMAND_REFUSAL = {
+  refused: PACKAGE_COMMAND_UNAVAILABLE,
+  message: PACKAGE_COMMAND_MESSAGE,
+} as const;
 
 function commandWords(content: string): { name: string; arguments: string } | undefined {
   const match = /^\/(\S+)(?:\s+([\s\S]*))?$/u.exec(content.trim());

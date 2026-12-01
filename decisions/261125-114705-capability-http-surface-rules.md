@@ -72,6 +72,17 @@ Decided with Security and the architect on DOR-4978. None of the three exists ye
     - `sameSiteRequest`: yes when the browser says the request came from the same site. A handler that kept a cross-site check on its hand route asks it.
     - `isOwnDeviceSession(targetId)`: the handler hands over the id it was asked to act on and gets back whether that is the caller's own device session. The caller's own session id never reaches the handler. The device sign-out handler asks it for its Wi-Fi rule and still reads `frontDoorOwner`, as amendment 10 says.
 
+## Amendment (2026-12-01, DOR-4440): two request facts for the person bar, `markedCrossSite` and `trustedOrigin`
+
+Decided with Security, the API lead and the architect on DOR-4440. Both land with their first door, the commands list, and are enforced by code and a pinned test.
+
+15. **`markedCrossSite` replaces `sameSiteRequest`, and `trustedOrigin` is new.** Amendment 14 named `sameSiteRequest`; it was never built, and its name promised more than a server can see. Both facts extend amendment 5's pinned list, both are yes/no answers the mount works out from the gate's facts and freezes, and neither is read from the input.
+    - `markedCrossSite`: yes only when a browser said the request came from another site. A request that carries no such word from a browser (a tool that is not a browser) is a no.
+    - `trustedOrigin`: yes when the request named no `Origin`, or named one of this server's own trusted origins or hosts, by the same test the person bar runs. It is not the same answer as the first: a page on another origin of the same site is not marked cross-site and is not a trusted origin, and the hand routes refuse it.
+    - **`markedCrossSite` is never a pass by itself.** It is the one fact here whose no is the permissive answer, so only the helper below may read it, and a census holds that. Everything else the bar needs fails closed.
+    - **A bar made of several facts is a helper, not a fact.** The bar a person's first Send clears reads these two and the session facts through one helper (`firstSendBar`), which the hand routes and the capability both call and which answers pass or the reason. A missing word from the browser is not cross-site; the origin is still tested, and nothing passes on the first fact alone. The reason is never a request fact; facts stay yes/no.
+    - Both are absent on MCP, in-session and in-process calls. There the helper has no facts to read and gives no pass.
+
 Terminology (2026-12-01): this record says Wi-Fi; the product now says network, since the same listener carries wired and VPN (Tailscale) devices (DOR-5135). A later change renames the code names.
 
 ## Consequences

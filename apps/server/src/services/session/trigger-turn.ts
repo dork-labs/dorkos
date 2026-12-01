@@ -892,9 +892,10 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
     // send below; they still go here, ahead of the notes that follow.
     const stagedAt = additionalContext.length;
     if (!commandUnavailable) await dispatchContext.takeNotes(additionalContext, opts);
+    // Stop or remove retired its row while it was being prepared: nothing ran.
     if (selectedPackage && !opts.packageCommandStillQueued?.()) {
       dispatchContext.cleanup();
-      return { accepted: false, suspended: true };
+      return { accepted: false, stopped: true };
     }
     // **What the `ui` verbs need to know about this turn, bound runtime-neutrally**
     // (spec `canvas-agent-seat` §5). `control_ui` and `get_ui_state` answer about

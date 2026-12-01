@@ -2,6 +2,7 @@
 covers:
   - 'feat(opencode): OpenCode chats run installed package slash commands (DOR-4440)'
   - "feat(turns): a person's installed command crosses the turn port, refused at the door (DOR-4440)"
+  - "feat(commands): only a person's own chat lists its installed commands, on the capability mount (DOR-4440)"
 ---
 
 ### Added

@@ -21,6 +21,7 @@ import { recordAccepted } from './session-message-accepted.js';
 import {
   isPersonChatWriteRefusal,
   observePersonChat,
+  personChatCallerOf,
   preparePersonChat,
   personChatMissing,
 } from './session-person-birth.js';
@@ -40,7 +41,10 @@ import {
 } from './session-chat-box.js';
 import type { SessionRouteDeps } from './sessions.js';
 import { errorRefusalUnlessOwner } from './cloud-owner-bar.js';
-import { packageCommandMayRun } from './command-chat-scope.js';
+import {
+  commandScopeCallerOf,
+  packageCommandMayRun,
+} from '../startup/steps/capability-wiring/command-chat-scope.js';
 import { PACKAGE_COMMAND_MESSAGE } from '../services/session/launch/turn-not-started.js';
 
 /** What naming DorkOS credits for a new session says to a caller that is not the owner. */
@@ -130,7 +134,14 @@ export function mountSessionSendMessage(
     if (source && launch.launcher.kind !== 'person') return sendProblem(c, personChatMissing.body);
     const prepared =
       store && source
-        ? await preparePersonChat(store, sessionId, facts, source, deps.meshCore, parsed.data.cwd)
+        ? await preparePersonChat(
+            store,
+            sessionId,
+            personChatCallerOf(facts),
+            source,
+            deps.meshCore,
+            parsed.data.cwd
+          )
         : undefined;
     if (prepared && 'refusal' in prepared) return sendProblem(c, prepared.refusal.body);
     // The acknowledged agent, named in any spelling of its folder (DOR-5117).
@@ -154,7 +165,7 @@ export function mountSessionSendMessage(
       request.packageCommand &&
       !(await packageCommandMayRun(
         { personBirth: store, meshCore: deps.meshCore, roomSessionPlace: deps.roomSessionPlace },
-        facts,
+        commandScopeCallerOf(facts),
         sessionId,
         request,
         launch.launcher.kind === 'person'
