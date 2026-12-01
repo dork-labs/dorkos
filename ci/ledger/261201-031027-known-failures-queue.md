@@ -28,7 +28,15 @@ excuses a listed test only when it fails with the same signature; every other re
 is empty for a fork or Dependabot PR, a change to a dependency file, any test on the Security path list,
 on `ci/security/never-excuse.txt`, named census or parity, or under packages/ci-steward/, scripts/ or
 .github/, and on any doubt. The census refuses `--known` in any workflow but test.yml and
-browser-test.yml. browser-test's queue leg has no per-test gate yet, so it is not wired.
+browser-test.yml, or in any script under scripts/. browser-test's queue leg has no per-test gate yet,
+so it is not wired. The list is also empty unless main's run holds one report per shard job `(i/N)` of
+its latest attempt, for 1..N with one N, plus one per extra report job that ran, and no other (S4).
+
+Entries queued ahead: this relies on the queue's ALLGREEN grouping (ruleset 19893973). M3 reads only
+the entry's own PR and `HEAD^1..HEAD`. Under ALLGREEN each entry ahead has its own queue build under the
+same M3 rules and must pass for anything behind it to merge. Under HEADGREEN a group merges on its last
+entry's build alone, so switching (ledger 261031-091500) must first extend M3 to every PR in
+`merge_group.base_sha..HEAD`.
 
 Baseline: discarded queue builds during main-red stretches of test, Nov 17 to Nov 30. Target: under 10%.
 Evaluate after 14 days. Revert if a queue build goes green on an excused test whose failure differed

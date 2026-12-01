@@ -17,15 +17,36 @@ export const ALARM_AUTHOR = 'github-actions[bot]';
 /** The alarm's label. */
 export const ALARM_LABEL = 'main-red';
 
-/** The only workflows the list serves (M4), with their alarm names and artifacts. */
+/**
+ * The only workflows the list serves (M4), with their alarm names and report
+ * artifacts. `artifacts` ends in `*`: shard job `<shardJob> (i/N)` uploads
+ * `<prefix>i`, and each job in `extraJobs` that ran uploads `<prefix><suffix>`.
+ */
 export const KNOWN_WORKFLOWS: Readonly<
-  Record<string, { name: string; runner: Runner; artifacts: string }>
+  Record<
+    string,
+    {
+      name: string;
+      runner: Runner;
+      artifacts: string;
+      shardJob: string;
+      extraJobs: Readonly<Record<string, string>>;
+    }
+  >
 > = {
-  'test.yml': { name: 'test', runner: 'vitest', artifacts: 'vitest-shard-report-*' },
+  'test.yml': {
+    name: 'test',
+    runner: 'vitest',
+    artifacts: 'vitest-shard-report-*',
+    shardJob: 'test-shard',
+    extraJobs: { 'test-binary': 'binary', 'codex-sandbox': 'codex' },
+  },
   'browser-test.yml': {
     name: 'browser-test',
     runner: 'playwright',
     artifacts: 'browser-results-shard-*',
+    shardJob: 'browser-shard',
+    extraJobs: {},
   },
 };
 

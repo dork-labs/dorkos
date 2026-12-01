@@ -13,10 +13,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { checkKnownFailuresHomes } from '../census.ts';
+import { checkKnownFailuresHomes, runCensus } from '../census.ts';
 import { computeKnown, type KnownDeps, type KnownOptions } from '../known-failures.ts';
 import { knownFailuresMain, realDeps } from '../known-failures-cli.ts';
 import { parseNeverExcuse } from '../known-list.ts';
+import { baseSpec, NOW as SPEC_NOW, writeRepo } from './fixture.ts';
 
 const REPO = path.resolve(import.meta.dirname, '../../../..');
 const NOW = new Date('2026-12-01T12:00:00Z');
@@ -87,6 +88,9 @@ function world() {
       { file: FILE, title: 'widgets > is fine', status: 'passed' },
     ] as Row[],
     changed: ['apps/client/src/widgets.tsx'],
+    jobs: [{ name: 'test-shard-count' }, { name: 'test-shard (1/1)' }] as Obj[],
+    reports: ['1'],
+    jobsTotal: undefined as number | undefined,
     calls: [] as string[],
   };
 }
@@ -103,10 +107,13 @@ function deps(w: World, over: Partial<KnownDeps> = {}): KnownDeps {
       if (p.startsWith(`repos/${SLUG}/issues?`)) return w.issues;
       if (p.startsWith(`repos/${SLUG}/actions/workflows/test.yml/runs?`))
         return { workflow_runs: w.runs };
+      if (/^repos\/[^/]+\/[^/]+\/actions\/runs\/[0-9]+\/jobs\?/.test(p))
+        return { total_count: w.jobsTotal ?? w.jobs.length, jobs: w.jobs };
       throw new Error(`unexpected GitHub read: ${p}`);
     },
     download: (_id, _pattern, dir) => {
-      const out = path.join(dir, 'vitest-shard-report-1', 'apps', 'server');
+      for (const r of w.reports.slice(1)) mkdirSync(path.join(dir, `vitest-shard-report-${r}`));
+      const out = path.join(dir, `vitest-shard-report-${w.reports[0]}`, 'apps', 'server');
       mkdirSync(out, { recursive: true });
       const byFile = new Map<string, Row[]>();
       for (const r of w.rows) byFile.set(r.file, [...(byFile.get(r.file) ?? []), r]);
@@ -166,11 +173,28 @@ const issues =
   (...list: Obj[]) =>
   (w: World) =>
     void (w.issues = list);
+const shards = (...ids: string[]) => ids.map((i) => ({ name: `test-shard (${i})` }));
+const reported =
+  (reports: string[], ...ids: string[]) =>
+  (w: World) =>
+    void Object.assign(w, { reports, jobs: shards(...ids) });
+// Off the Security path list (checked below), so only the name refuses them.
+const CENSUS = 'apps/server/src/lib/__tests__/git-runner-census.test.ts';
+const PARITY = 'apps/server/src/services/widgets/__tests__/widgets-parity.test.ts';
 const broken = () => {
   throw new Error('cannot read it');
 };
 
 describe('the base fixture', () => {
+  it('S4: lists with every shard and extra report present, and a skipped extra job', () => {
+    const w = world();
+    w.jobs = [...shards('2/2', '1/2'), { name: 'test-binary', conclusion: 'success' }];
+    w.jobs.push({ name: 'codex-sandbox', conclusion: 'skipped' });
+    w.reports = ['1', '2', 'binary'];
+    expect(listed(w).entries).toHaveLength(1);
+    expect(real.securityMatches([CENSUS, PARITY, FILE])).toEqual([false, false, false]);
+  });
+
   it("lists main's one failing test, with its signature, run, SHA and issue", () => {
     const list = listed(world());
     expect(list.entries).toEqual([
@@ -218,9 +242,10 @@ const EMPTY: Array<[string, Bend]> = [
   ['M1: a merge_group run', newer({ event: 'merge_group', head_branch: 'gh-readonly-queue/x' })],
   ['M1: a push run from another head repository', newer({ head_repository: { id: 999 } })],
   ['M1: another workflow file', newer({ path: '.github/workflows/other.yml' })],
+  ['M1: a push run on another branch of this repo', newer({ head_branch: 'feature/x' })],
   ['M2: a Security-path test', failing('apps/server/src/services/core/auth/__tests__/a.test.ts')],
-  ['M2: a census suite', failing('apps/server/src/lib/__tests__/git-runner-census.test.ts')],
-  ['M2: a parity suite', failing('apps/server/src/routes/__tests__/person-bar-parity.test.ts')],
+  ['M2: a census suite', failing(CENSUS)],
+  ['M2: a parity suite', failing(PARITY)],
   ['M2: a ci-steward test', failing('packages/ci-steward/src/__tests__/quarantine.test.ts')],
   ['M2: a .github test', failing('.github/scripts/x.test.ts')],
   ['M2: an absolute scripts/ path', failing(`${RUNNER_ROOT}/scripts/__tests__/o.test.ts`)],
@@ -263,6 +288,13 @@ const EMPTY: Array<[string, Bend]> = [
     (w) => void w.rows.push({ ...w.rows[0]!, message: MESSAGE(FILE, 40) }),
   ],
   ['S1: a failure with no message', failing(FILE, TITLE, '')],
+  // Each S4 row bends jobs and reports so that only its own check can refuse.
+  ['S4: a shard with no report', (w) => void (w.jobs = shards('1/2', '2/2'))],
+  ['S4: shard jobs disagreeing on the count', reported(['1', '2'], '1/2', '2/3')],
+  ['S4: a shard job missing', reported(['2'], '2/2')],
+  ['S4: test-binary ran with no report', (w) => void w.jobs.push({ name: 'test-binary' })],
+  ['S4: a report no job made', (w) => void w.reports.push('7')],
+  ['S4: jobs past one page', (w) => void (w.jobsTotal = 101)],
   ['S2: four hours after the first red run', o({ now: new Date('2026-12-01T14:00:00Z') })],
   ['S2: four hours after the issue opened', issues(alarm({ created_at: '2026-12-01T07:00:00Z' }))],
   [
@@ -343,5 +375,18 @@ describe('M4: the census row', () => {
       '.github/workflows/security-gate.yml',
     ]);
     expect(checkKnownFailuresHomes(REPO, '.github/workflows')).toEqual([]);
+  });
+
+  it('runCensus flags a script under scripts/ that hands --known to quarantine-gate', () => {
+    const spec = baseSpec();
+    spec.extraFiles['scripts/ok.sh'] = 'quarantine-gate --lane x\n';
+    spec.extraFiles['scripts/release/gate.sh'] =
+      'args+=(--known "$f"); quarantine-gate "${args[@]}"\n';
+    const root = writeRepo(spec);
+    dirs.push(root);
+    const found = runCensus({ root, now: SPEC_NOW }).findings;
+    expect(found.map((f) => `${f.code} ${f.file}`)).toEqual([
+      'known/elsewhere scripts/release/gate.sh',
+    ]);
   });
 });
