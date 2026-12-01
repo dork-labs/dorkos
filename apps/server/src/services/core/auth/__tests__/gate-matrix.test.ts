@@ -427,7 +427,7 @@ const WIFI_REFUSED_SURFACES: readonly [string, string, string][] = [
   ['A2A by cookie', 'POST', '/a2a'],
   ['front-door setting', 'POST', '/api/lan-access'],
   ['admin reset', 'POST', '/api/admin/reset'],
-  ['sign-out-all', 'POST', '/api/devices/sign-out-all'],
+  ['sign-out-all', 'DELETE', '/api/devices/sessions'],
 ];
 
 describe('the Wi-Fi level: every refused surface × every caller kind', () => {

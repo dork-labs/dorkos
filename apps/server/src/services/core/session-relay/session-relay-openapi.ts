@@ -157,7 +157,7 @@ function registerPasskeyOpenApi(registry: OpenAPIRegistry): void {
   registerWrite(
     registry,
     'post',
-    '/passkeys/finish',
+    '/passkeys/registrations',
     'Pin the approvals passkey just made',
     'Takes the live enrol statement whether it passes or not. Accepts only the same bytes ' +
       '`/passkeys/options` issued, unexpired, and a registration over `SHA-256` of them from the ' +

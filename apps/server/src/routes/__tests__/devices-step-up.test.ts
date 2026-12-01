@@ -47,7 +47,7 @@ describe('signed-in device confirmation', () => {
   });
 
   it('holds signing out others, and binds it to the asking browser', async () => {
-    const held = await owner.call('post', '/api/devices/sign-out-all', 'own-tunnel').send({});
+    const held = await owner.call('delete', '/api/devices/sessions', 'own-tunnel').send({});
     expect(held.status).toBe(428);
     expect((await owner.confirm(held.body.heldActionId, 'own-tunnel', true)).body.code).toBe(
       'held_by_another_browser'
@@ -63,7 +63,7 @@ describe('signed-in device confirmation', () => {
   });
 
   it('confirms signing out others once and keeps the asking browser', async () => {
-    const held = await owner.call('post', '/api/devices/sign-out-all').send({});
+    const held = await owner.call('delete', '/api/devices/sessions').send({});
     expect(held.status).toBe(428);
     const confirmed = await owner.confirm(held.body.heldActionId);
     expect(confirmed.body).toMatchObject({ ok: true, status: 200 });

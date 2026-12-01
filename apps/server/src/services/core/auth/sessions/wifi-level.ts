@@ -345,7 +345,7 @@ export const WIFI_REFUSED_ROUTES: readonly WifiRefusedRoute[] = [
   {
     surface: 'sign-out-all',
     methods: 'writes',
-    pattern: /^\/api\/devices\/sign-out-all(?:\/|$)/,
+    pattern: /^\/api\/devices\/sessions$/,
     reason: `Sign out everywhere ${ON_THE_COMPUTER}`,
   },
   {
