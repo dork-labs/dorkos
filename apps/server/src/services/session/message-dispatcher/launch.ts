@@ -48,6 +48,7 @@ import type { PausedAgentRef } from '../../mesh/pause/agent-pause.js';
 import type { DispatchPlan, InFlightTurn } from './types.js';
 import { joinWaitingChatRows } from './join-chat-rows.js';
 import { withRunTurn } from './turn-deps.js';
+import { watchPersonWaits } from './person-wait.js';
 import { isOwnersCleanSend } from './owner-send.js';
 import { withKeptCeiling } from './carried-limits.js';
 import { feedRun, handBackRun, launchVerdictOf, runStopAsked } from './run-feed.js';
@@ -199,6 +200,8 @@ export function launchDispatch(
   let heldByPause: PausedAgentRef | undefined;
   // The row as this turn's start took it off the queue (DOR-4353).
   let startedRow: QueuedMessageRecord | undefined;
+  // Tells the run while its turn waits on a person (DOR-5602); stopped before the run ends.
+  let stopWaits: (() => void) | undefined;
   const remainingMs = opts.budgetExhausted
     ? 0
     : Math.max(0, plan.budgetMs - (Date.now() - plan.startedWaitingAt));
@@ -323,6 +326,7 @@ export function launchDispatch(
         // the row is kept and nobody is told it started.
         heldByPause = pausedAgentOfPlan(plan);
         if (heldByPause) return;
+        if (plan.runId !== undefined) stopWaits = watchPersonWaits(plan.runId, plan.projector);
         recoveryFailures.delete(messageId);
         // Kept, so a pause that cuts the turn before the agent reads it can
         // put the row back (DOR-4353), even once delivery deleted it.
@@ -364,6 +368,7 @@ export function launchDispatch(
       },
       onError: turn.onError,
       onSettled: (turnOutcome, reason, agentActed) => {
+        stopWaits?.();
         // This turn has let go of the write-lock, so whatever the lock refused
         // may try again now. Its boundary is no substitute: a turn that ends and
         // then drains background work announces `turn_end` long before it lets
@@ -410,6 +415,7 @@ export function launchDispatch(
   } catch (err) {
     // What becomes of the words is decided before the slot goes back, so a
     // cancel writes 9 and only a run going back in line writes 8.
+    stopWaits?.();
     endFailedStart(plan);
     clearIfOurs();
     // Rejected with what was thrown, unchanged: `triggerTurn` throws typed
