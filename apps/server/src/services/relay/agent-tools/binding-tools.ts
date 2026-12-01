@@ -105,13 +105,33 @@ export interface BindingDeleteCaller {
   readonly agentIdentityPresented?: boolean;
 }
 
+/** Records a removed chat route in the Activity feed, naming who removed it. */
+export type ChatRouteRemovedRecorder = (
+  removed: { readonly id: string; readonly agentId: string; readonly adapterName: string },
+  caller: BindingDeleteCaller
+) => Promise<void>;
+
+/** What removing a chat route reads: the chat-connection manager's stores. */
+export type BindingDeleteDeps = Pick<
+  AgentToolDeps,
+  'bindingStore' | 'bindingRouter' | 'adapterManager'
+>;
+
 /**
  * Delete a chat route by id, as `DELETE /api/relay/bindings/{id}` and the
  * `binding_delete` tool both do (DOR-4978): its chats with no route left are
  * cleaned up, every open window is told, and the Activity feed names who did
  * it. An id that names no route is refused, never answered as done.
+ *
+ * @param deps - The stores to act on.
+ * @param caller - Who is removing it, as the registry verified the call.
+ * @param record - Writes the Activity row, where the server has a feed.
  */
-export function createBindingDeleteHandler(deps: AgentToolDeps, caller: BindingDeleteCaller = {}) {
+export function createBindingDeleteHandler(
+  deps: BindingDeleteDeps,
+  caller: BindingDeleteCaller = {},
+  record?: ChatRouteRemovedRecorder
+) {
   return async (args: { id: string }) => {
     const store = deps.bindingStore;
     if (!store) {
@@ -124,20 +144,13 @@ export function createBindingDeleteHandler(deps: AgentToolDeps, caller: BindingD
     await deps.bindingRouter?.cleanupOrphanedSessions(new Set(store.getAll().map((b) => b.id)));
     // A freshness signal, so other windows re-read their chat routes.
     broadcastBindingsChanged();
-    const actor = deps.relayReach?.activityActorOf(caller);
-    if (deps.activityService && binding && actor) {
+    if (record && binding) {
       const adapter = deps.adapterManager?.getAdapter(binding.adapterId);
       const adapterName = adapter?.config.label || adapter?.config.id || binding.adapterId;
-      await deps.activityService.emit({
-        ...actor,
-        category: 'config',
-        eventType: 'config.binding_deleted',
-        resourceType: 'binding',
-        resourceId: args.id,
-        summary: `Deleted binding: ${binding.agentId} \u2192 ${adapterName}`,
-      });
+      await record({ id: args.id, agentId: binding.agentId, adapterName }, caller);
     }
-    return jsonContent({ ok: true, result: 'Deleted', id: args.id });
+    // The HTTP door's answer, which the tool now gives too: one act, one answer.
+    return jsonContent({ ok: true });
   };
 }
 

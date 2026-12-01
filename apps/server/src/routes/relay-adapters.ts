@@ -68,31 +68,8 @@ import {
 } from './relay-problems.js';
 import { registerSettingRoutes } from './relay-adapter-setting-routes.js';
 import type { ActivityService } from '../services/activity/activity-service.js';
-import { personActivityActor, readActivityActor } from '../services/activity/activity-actor.js';
+import { readActivityActor } from '../services/activity/activity-actor.js';
 import { bindingChanged, registerBindingWrites } from './relay-binding-step-up.js';
-
-/**
- * The Activity row a removed chat connection leaves (`relay.remove_connection`):
- * a person-only door, so the person removed it.
- *
- * @param activity - The Activity feed.
- * @returns What the removal calls once the connection is gone.
- */
-export function connectionRemovedRecorder(
-  activity: Pick<ActivityService, 'emit'>
-): (id: string, name: string) => Promise<void> {
-  return async (id, name) => {
-    await activity.emit({
-      ...personActivityActor(),
-      category: 'relay',
-      eventType: 'relay.adapter_removed',
-      resourceType: 'adapter',
-      resourceId: id,
-      resourceLabel: name,
-      summary: `Removed ${name} adapter`,
-    });
-  };
-}
 
 /** Resolve a human-readable name for an adapter, falling back to its ID. */
 function resolveAdapterName(adapterManager: AdapterManager, adapterId: string): string {

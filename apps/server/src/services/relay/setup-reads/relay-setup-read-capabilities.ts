@@ -60,6 +60,7 @@ export interface RelaySetupReadDeps {
     | 'getAdapter'
     | 'getCatalog'
     | 'getBindingStore'
+    | 'getBindingRouter'
     | 'listUnparsedEntryIds'
     | 'removeAdapter'
     | 'resolveAdapterName'

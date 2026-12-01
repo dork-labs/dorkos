@@ -9,6 +9,7 @@
 /** Every capability the mount serves, in the order it mounts them. */
 export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'operator.activity_list',
+  'relay.delete_binding',
   'marketplace.list_sources',
   'marketplace.cache_status',
   'marketplace.browse',
@@ -70,11 +71,11 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'extensions.list',
   'extensions.list_approval_sets',
   'extensions.list_trusted_sources',
+  'extensions.rescan',
+  'extensions.follow_folder',
   'extensions.list_pending_approvals',
   'extensions.list_stale_approvals',
   'extensions.list_step_up_risks',
-  'extensions.rescan',
-  'extensions.follow_folder',
   'notifications.list',
   'notifications.mark_all_read',
   'notifications.mark_read',
@@ -97,10 +98,9 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'relay.list_connections',
   'relay.list_connection_kinds',
   'relay.get_connection',
-  'relay.remove_connection',
-  'relay.delete_binding',
   'relay.list_chat_routes',
   'relay.get_chat_route',
+  'relay.remove_connection',
   // The claim feed, right after the setup reads (DOR-4978).
   'relay.list_unclaimed_chats',
   'relay.ignore_unclaimed_chat',

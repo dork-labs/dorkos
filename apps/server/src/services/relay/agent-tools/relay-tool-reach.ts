@@ -19,8 +19,6 @@ import type { readOutside } from '../../tasks/credits/credits-work.js';
 import type { noteBeatBypass } from '../../heartbeats/beat-turns.js';
 import type { deliverOverRelay, RelayDeliveryOutcome } from '../../notifications/channels/relay.js';
 import type { readableSessionIds } from '../../audit/session-visibility.js';
-import type { ActivityActor } from '../../activity/activity-actor.js';
-import type { BindingDeleteCaller } from './binding-tools.js';
 
 /** The helpers the relay tools call in other domains. */
 export interface RelayToolReach {
@@ -46,11 +44,6 @@ export interface RelayToolReach {
    * `POST /api/relay/bindings` holds for the owner's confirm (`binding_create`).
    */
   bindingCreateRaises: (body: unknown) => boolean;
-  /**
-   * Who the Activity feed names for a chat route removed (`binding_delete`, and
-   * its HTTP door): the verified agent, an unverified token, or the person.
-   */
-  activityActorOf: (caller: BindingDeleteCaller) => ActivityActor;
 }
 
 /**

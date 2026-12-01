@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(api): removing a chat connection asks the owner first, and the mini app approval lists run through the capability mount'
+  - 'fix(api): chat route removal answers wherever its routes run, and names its caller'
 ---
 
 ### Changed

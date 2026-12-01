@@ -15,7 +15,12 @@ import { harnessStatusReader } from '../../../services/harness/status-read.js';
 import { shapeListDepsFrom } from '../../../services/shapes/shape-list-capability.js';
 import type { HonoApiDeps } from '../../../http/hono-api.js';
 import { profileDoorDeps } from '../../../routes/profile.js';
-import { connectionRemovedRecorder } from '../../../routes/relay-adapters.js';
+import {
+  activityActorForIdentity,
+  personActivityActor,
+} from '../../../services/activity/activity-actor.js';
+import type { ChatRouteRemovedRecorder } from '../../../services/relay/agent-tools/binding-tools.js';
+import type { ActivityService } from '../../../services/activity/activity-service.js';
 import {
   ContinueError,
   continueOptions,
@@ -38,6 +43,56 @@ export const continueOptionsDeps: ContinueOptionsDeps = {
 };
 
 /**
+ * The Activity row a removed chat connection leaves (`relay.remove_connection`):
+ * a person-only door (`audience: 'person'`), so the registry refused every agent
+ * and key before it ran, and the person removed it.
+ *
+ * @param activity - The Activity feed.
+ * @returns What the removal calls once the connection is gone.
+ */
+export function connectionRemovedRecorder(
+  activity: Pick<ActivityService, 'emit'>
+): (id: string, name: string) => Promise<void> {
+  return async (id, name) => {
+    await activity.emit({
+      ...personActivityActor(),
+      category: 'relay',
+      eventType: 'relay.adapter_removed',
+      resourceType: 'adapter',
+      resourceId: id,
+      resourceLabel: name,
+      summary: `Removed ${name} adapter`,
+    });
+  };
+}
+
+/**
+ * The Activity row a removed chat route leaves (`relay.delete_binding`), naming who the
+ * registry verified: the agent, a token that did not verify, or the person
+ * (`readActivityActor`'s three answers).
+ *
+ * @param activity - The Activity feed.
+ */
+export function chatRouteRemovedRecorder(
+  activity: Pick<ActivityService, 'emit'>
+): ChatRouteRemovedRecorder {
+  return async ({ id, agentId, adapterName }, { identity, agentIdentityPresented }) => {
+    const actor =
+      identity || agentIdentityPresented
+        ? activityActorForIdentity(identity)
+        : personActivityActor();
+    await activity.emit({
+      ...actor,
+      category: 'config',
+      eventType: 'config.binding_deleted',
+      resourceType: 'binding',
+      resourceId: id,
+      summary: `Deleted binding: ${agentId} \u2192 ${adapterName}`,
+    });
+  };
+}
+
+/**
  * The route-backed doors' deps, from the route deps the hand routes held.
  *
  * @param deps - The route deps startup built.
@@ -55,6 +110,7 @@ export function routeDoorDeps(
   | 'claimFeedDeps'
   | 'profileDoorDeps'
   | 'recordConnectionRemoved'
+  | 'recordChatRouteRemoved'
   | 'pushDoorDeps'
   | 'continueOptionsDeps'
 > {
@@ -77,6 +133,7 @@ export function routeDoorDeps(
     // A removed chat connection in the Activity feed, as the person (DOR-4978).
     ...(deps.relay?.activity && {
       recordConnectionRemoved: connectionRemovedRecorder(deps.relay.activity),
+      recordChatRouteRemoved: chatRouteRemovedRecorder(deps.relay.activity),
     }),
     // The push devices and their key, on `/api/push` (DOR-4978).
     ...(deps.push && { pushDoorDeps: deps.push }),

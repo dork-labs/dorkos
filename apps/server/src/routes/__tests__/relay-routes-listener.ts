@@ -14,9 +14,11 @@ import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { relaySetupReadDomain } from '../../services/relay/setup-reads/relay-setup-read-capabilities.js';
 import { createRelayRoutes, type RelayRouteDeps } from '../relay.js';
 import { relayWebhookBodyRule } from '../relay-webhooks.js';
-import { connectionRemovedRecorder } from '../relay-adapters.js';
+import {
+  chatRouteRemovedRecorder,
+  connectionRemovedRecorder,
+} from '../../startup/steps/capability-wiring/route-door-deps.js';
 import { relayMessageAgentToolsDomain } from '../../services/relay/agent-tools/relay-message-capabilities.js';
-import { createRelayToolReach } from '../../startup/agent-tool-reach/relay-tool-reach.js';
 
 /**
  * A Node request listener serving the Relay routes behind the `/api` chain.
@@ -41,20 +43,11 @@ export function relayRoutesListener(
             }),
             // Removing a chat route is the `binding_delete` tool's HTTP door (DOR-4978).
             capabilityGroup(relayMessageAgentToolsDomain, {
-              // The chat routes run, as wherever the hand route was mounted.
+              // Chat connections run wherever these routes do, as boot's registry counts them.
               runningServices: () => new Set(['chat-connections'] as const),
-              operatorDeps: {
-                adapterManager,
-                // Read per call, as a test swaps the store in after mounting.
-                get bindingStore() {
-                  return adapterManager.getBindingStore();
-                },
-                get bindingRouter() {
-                  return adapterManager.getBindingRouter();
-                },
-                relayReach: createRelayToolReach(),
-                ...(activity ? { activityService: activity } : {}),
-              } as never,
+              // The HTTP routes' own manager, as boot hands it in: the chat routes run.
+              relaySetupReadDeps: { adapterManager },
+              ...(activity ? { recordChatRouteRemoved: chatRouteRemovedRecorder(activity) } : {}),
             }),
           ]
         : []),

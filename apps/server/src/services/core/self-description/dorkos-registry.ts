@@ -390,7 +390,7 @@ export function composeDorkOsCapabilityRegistry(
   // Which services run: the one fact every projection reads a capability's `requires` by
   // (C9b). From the tool deps boot built, as Claude Code's session decided which hand tools
   // to list; a caller that hands in its own keeps it.
-  deps.runningServices ??= () => runningServicesOf(deps.operatorDeps);
+  deps.runningServices ??= () => runningServicesOf(deps);
   const registry = composeRegistry(domains, deps, onInvocation);
   // Back-write the composed registry so `capabilities.list` can serialize it.
   // Done immediately after composition, before any request is served — this is
@@ -576,15 +576,16 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
 /**
  * Which services run, read from the tool deps boot built (C9b): Relay while
  * its core was handed in (boot hands it in only once Relay has started), and
- * the chat-connection manager while one was. Absent counts as not running.
+ * the chat-connection manager while one was, to the tools or the HTTP routes.
+ * Absent counts as not running.
  *
- * @param toolDeps - The agent tool deps, when the server has them.
+ * @param deps - The registry's deps.
  */
-function runningServicesOf(
-  toolDeps: CapabilityDeps['operatorDeps']
-): ReadonlySet<CapabilityService> {
+function runningServicesOf(deps: CapabilityDeps): ReadonlySet<CapabilityService> {
+  const toolDeps = deps.operatorDeps;
   const running = new Set<CapabilityService>();
   if (toolDeps?.relayCore) running.add('relay');
-  if (toolDeps?.adapterManager) running.add('chat-connections');
+  // The HTTP routes' manager counts too (DOR-4978): it runs wherever they were mounted.
+  if (toolDeps?.adapterManager || deps.relaySetupReadDeps) running.add('chat-connections');
   return running;
 }

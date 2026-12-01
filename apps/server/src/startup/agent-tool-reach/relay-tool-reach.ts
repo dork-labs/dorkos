@@ -17,7 +17,6 @@ import * as relayChannel from '../../services/notifications/channels/relay.js';
 import * as notificationService from '../../services/notifications/notification-service.js';
 import * as sessionVisibility from '../../services/audit/session-visibility.js';
 import * as bindingStepUp from '../../routes/relay-binding-step-up.js';
-import * as activityActor from '../../services/activity/activity-actor.js';
 import type { RelayToolReach } from '../../services/relay/agent-tools/relay-tool-reach.js';
 
 /** The relay tools' reach, over this process's live services. */
@@ -34,10 +33,5 @@ export function createRelayToolReach(): RelayToolReach {
     readableSessionIds: (reader, ids) => sessionVisibility.readableSessionIds(reader, ids),
     // The HTTP door's own rule, so both doors judge one create the same way.
     bindingCreateRaises: (body) => bindingStepUp.bindingCreateRaises(body),
-    // The feed's three answers, from the call's verified identity (DOR-4978).
-    activityActorOf: ({ identity, agentIdentityPresented }) =>
-      identity || agentIdentityPresented
-        ? activityActor.activityActorForIdentity(identity)
-        : activityActor.personActivityActor(),
   };
 }

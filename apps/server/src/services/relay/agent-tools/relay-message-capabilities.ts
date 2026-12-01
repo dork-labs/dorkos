@@ -41,6 +41,17 @@ import {
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/registry.js';
+import type { ChatRouteRemovedRecorder } from './binding-tools.js';
+
+declare module '../../core/capabilities/capability-definition.js' {
+  interface CapabilityDeps {
+    /**
+     * Records a removed chat route in the Activity feed, naming who removed it. Built at boot
+     * where the feed is (`startup/steps/capability-wiring/route-door-deps.ts`).
+     */
+    recordChatRouteRemoved?: ChatRouteRemovedRecorder;
+  }
+}
 import {
   LIST_ENDPOINTS_DESCRIPTION,
   NOTIFY_USER_DESCRIPTION,
@@ -80,6 +91,36 @@ type ToolName = (typeof RELAY_MESSAGE_TOOL_NAMES)[number] | (typeof BINDING_TOOL
 const NOTHING_WIRED = 'The DorkOS tools are still starting on this server.';
 
 /**
+ * Remove one chat route (`binding_delete` and `DELETE /api/relay/bindings/{id}`): on the
+ * chat-connection manager the HTTP routes hold, else the one the agent tools were handed,
+ * with the Activity row naming who the registry verified.
+ *
+ * @param deps - The registry's dependency bag.
+ * @param input - The route's id.
+ * @param context - Who the registry verified is calling.
+ */
+async function deleteChatRoute(
+  deps: CapabilityDeps,
+  input: { id: string },
+  context: CapabilityHandlerContext
+): Promise<unknown> {
+  const manager = deps.relaySetupReadDeps?.adapterManager;
+  const stores = manager
+    ? {
+        adapterManager: manager as never,
+        bindingStore: manager.getBindingStore(),
+        bindingRouter: manager.getBindingRouter(),
+      }
+    : (deps.operatorDeps ?? {});
+  const caller = {
+    ...(context.identity ? { identity: context.identity } : {}),
+    ...(context.agentIdentityPresented ? { agentIdentityPresented: true } : {}),
+  };
+  const handler = createBindingDeleteHandler(stores, caller, deps.recordChatRouteRemoved);
+  return unwrapMcpEnvelope(await handler(input));
+}
+
+/**
  * Run one tool's handler for one call and hand back its plain payload, or throw
  * its refusal as a {@link CapabilityToolError} so the wire envelope is the same.
  *
@@ -94,6 +135,9 @@ async function runTool(
   input: unknown,
   context: CapabilityHandlerContext
 ): Promise<unknown> {
+  // Removing a chat route reads the chat-connection manager, not the agent tool deps, so its
+  // HTTP door answers wherever the manager runs, as its hand route did (DOR-4978).
+  if (name === 'binding_delete') return deleteChatRoute(deps, input as { id: string }, context);
   const tools = deps.operatorDeps;
   if (!tools) throw new CapabilityToolError({ error: NOTHING_WIRED });
   const args = input as never;
@@ -114,14 +158,6 @@ async function runTool(
       return unwrapMcpEnvelope(await createBindingListHandler(tools)());
     case 'binding_create':
       return unwrapMcpEnvelope(await createBindingCreateHandler(tools)(args));
-    case 'binding_delete': {
-      // Who removed it, for the Activity feed: as the registry verified the call.
-      const caller = {
-        ...(context.identity ? { identity: context.identity } : {}),
-        ...(context.agentIdentityPresented ? { agentIdentityPresented: true } : {}),
-      };
-      return unwrapMcpEnvelope(await createBindingDeleteHandler(tools, caller)(args));
-    }
     case 'binding_list_sessions':
       return unwrapMcpEnvelope(await createBindingListSessionsHandler(tools)(args));
   }

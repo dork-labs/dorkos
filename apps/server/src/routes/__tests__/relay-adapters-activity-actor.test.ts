@@ -54,11 +54,14 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { connectionRemovedRecorder, createAdapterRoutes } from '../relay-adapters.js';
+import { createAdapterRoutes } from '../relay-adapters.js';
+import {
+  chatRouteRemovedRecorder,
+  connectionRemovedRecorder,
+} from '../../startup/steps/capability-wiring/route-door-deps.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { relaySetupReadDomain } from '../../services/relay/setup-reads/relay-setup-read-capabilities.js';
 import { relayMessageAgentToolsDomain } from '../../services/relay/agent-tools/relay-message-capabilities.js';
-import { createRelayToolReach } from '../../startup/agent-tool-reach/relay-tool-reach.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { ActivityService } from '../../services/activity/activity-service.js';
 import { BindingStore } from '../../services/relay/binding-store.js';
@@ -183,14 +186,10 @@ describe('who the Activity feed says changed a connection or a chat route', () =
           recordConnectionRemoved: connectionRemovedRecorder(activity),
         }),
         capabilityGroup(relayMessageAgentToolsDomain, {
-          // The chat routes run, as wherever the hand route was mounted.
+          // Chat connections run wherever these routes do, as boot's registry counts them.
           runningServices: () => new Set(['chat-connections'] as const),
-          operatorDeps: {
-            adapterManager,
-            bindingStore,
-            activityService: activity,
-            relayReach: createRelayToolReach(),
-          } as never,
+          relaySetupReadDeps: { adapterManager },
+          recordChatRouteRemoved: chatRouteRemovedRecorder(activity),
         }),
         { path: '/api/relay', routes: createAdapterRoutes({ adapterManager, activity }) },
       ])

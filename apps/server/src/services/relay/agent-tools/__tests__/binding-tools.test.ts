@@ -130,14 +130,12 @@ describe('Binding MCP Tools', () => {
   });
 
   describe('binding_delete', () => {
-    it('returns Deleted on success', async () => {
+    it('answers ok, as its HTTP door does (DOR-4978)', async () => {
       const store = makeMockBindingStore();
       const handler = createBindingDeleteHandler(makeMockDeps(store));
       const result = await handler({ id: 'b-1' });
       expect(result.isError).toBeUndefined();
-      const data = JSON.parse(result.content[0].text);
-      expect(data.result).toBe('Deleted');
-      expect(data.id).toBe('b-1');
+      expect(JSON.parse(result.content[0].text)).toEqual({ ok: true });
       expect(store.delete).toHaveBeenCalledWith('b-1');
     });
 
