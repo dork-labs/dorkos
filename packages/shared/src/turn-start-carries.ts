@@ -16,6 +16,7 @@
  */
 import { z } from 'zod';
 import type { TurnPermissionCeiling } from './agent-runtime.js';
+import { CanvasChannelDocEventsContextSchema } from './canvas-channel-schemas.js';
 
 /**
  * A room hand-off's carry, as its claim answered it: what the drafting chat's
@@ -47,6 +48,9 @@ export interface ProtectedHandoffCarry {
  *   offered, an approval never waits on a person, the start is never a
  *   composer's and never the owner's own send.
  * - `handoffCarry`: a room hand-off's carry, as its claim answered it.
+ * - `docEvents`: a page's events, as its claim rebuilt them, for the turn's
+ *   context. Only the server sets it, at hand-over: `start()` refuses it like
+ *   `protectedWords`, and it is never saved with the run's start.
  *
  * @param ceiling - The port's turn ceiling schema.
  */
@@ -62,6 +66,7 @@ export function protectedStartFields(ceiling: z.ZodType<TurnPermissionCeiling>) 
         outsideWords: z.literal(true).optional(),
       })
       .optional(),
+    docEvents: CanvasChannelDocEventsContextSchema.optional(),
   };
 }
 

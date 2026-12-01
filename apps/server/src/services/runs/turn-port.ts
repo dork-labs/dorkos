@@ -319,11 +319,15 @@ export class SpaceTurnPort {
     input: StartTurnInput,
     opts: { runId?: string; handOverAt?: number } = {}
   ): StartTurnResult {
-    // Only the server's own save marks a start protected (T11b): never a caller.
-    if (input?.protectedWords !== undefined) {
+    // Only the server's own save marks a start protected, and only its claim carries a
+    // page's events (T11b): never a caller.
+    const serverOnly = (['protectedWords', 'docEvents'] as const).find(
+      (field) => input?.[field] !== undefined
+    );
+    if (serverOnly) {
       throw new TurnStartRefusedError(
         'invalid_input',
-        'The turn could not be started: protectedWords is set only by DorkOS.'
+        `The turn could not be started: ${serverOnly} is set only by DorkOS.`
       );
     }
     return this.save(input, opts);

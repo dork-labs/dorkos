@@ -72,6 +72,8 @@ export function startPayloadOf(start: StartTurnInput): StartPayload {
     notAfter: _notAfter,
     startKey: _startKey,
     askedByRef: _askedByRef,
+    // A page's events cross only on the hand-over request, never in a saved start (T11b).
+    docEvents: _docEvents,
     room,
     ...payload
   } = start;

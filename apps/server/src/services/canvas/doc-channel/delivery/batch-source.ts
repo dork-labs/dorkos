@@ -362,6 +362,20 @@ export class DocumentEventBatchSource implements PrivateSessionMessageSourceAdap
   ): undefined {
     this.transition(tx, receipt, outcome === 'ok' ? 'turn_done' : 'failed', now);
   }
+  /** A claim given back unused (T11b): the batch waits `accepted` again for the next claim. */
+  onClaimGivenBack(tx: DbTransaction, receipt: SessionMessageAcceptanceReceipt, now: string): void {
+    tx.update(canvasDocBatches)
+      .set({ status: 'accepted', updatedAt: now })
+      .where(
+        and(
+          eq(canvasDocBatches.batchId, receipt.sourceId),
+          eq(canvasDocBatches.generation, receipt.sourceGeneration),
+          eq(canvasDocBatches.admissionReceiptId, receipt.id),
+          eq(canvasDocBatches.status, 'dispatching')
+        )
+      )
+      .run();
+  }
   /** Stop accepted work after a final refusal without reopening its immutable generation. */
   onCancelled(
     tx: DbTransaction,

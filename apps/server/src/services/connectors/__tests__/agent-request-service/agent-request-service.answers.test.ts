@@ -73,7 +73,7 @@ describe('ConnectorAgentRequestService', () => {
 
   it('does not let awaiting-owner rows hide a cold terminal result', async () => {
     const accept = vi.fn();
-    const requests = h.service({ resume: { accept, nudge: vi.fn() } });
+    const requests = h.service({ resume: { accept } });
     // One agent keeps one open request per app, so the page is filled by many agents.
     const created = await Promise.all(
       Array.from({ length: 26 }, (_, index) =>
