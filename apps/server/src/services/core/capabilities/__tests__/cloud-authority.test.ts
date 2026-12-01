@@ -84,9 +84,6 @@ describe('mintCloudAuthority', () => {
         'hub_assignment_changed',
         'inbox_pending',
         'keepalive',
-        // A hub's take-down of a published page: the command stream drops it
-        // in this build, so it never reaches a mint.
-        'page_take_down',
         'viewer_open',
       ].sort()
     );

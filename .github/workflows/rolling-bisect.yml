@@ -16,7 +16,9 @@ name: rolling-bisect
 # `bisect_sha=<sha>`, which checks that merge out and runs the full suite on
 # it, titled "bisect <sha> for run <id>", in a concurrency group of its own.
 # H passing there is a flake: said once, no culprit. H failing again starts a
-# binary search of the merges since the last green push run (G). Each bisect
+# binary search of the merges since G: the newest earlier push run that was
+# green, or red with one of H's failing job families passed, which is then the
+# family bisected (main already red for another reason; DOR-5579). Each bisect
 # run's completion wakes this workflow again, which reads every run so far and
 # dispatches the next midpoint. One probe of H plus at most ceil(log2(N))
 # dispatches for N merges (N <= 16, so at most 5 in all), plus one re-run of

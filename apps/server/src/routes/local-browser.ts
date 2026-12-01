@@ -16,13 +16,14 @@ import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody } from '@dorkos/http-kit';
 import type { ProblemCode } from '@dorkos/shared/problem';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { refuseUnlessAccountOwner, requirePersonAtThisComputer } from '../lib/caller-authority.js';
+import { clearsTheAgentBar, personHereRefusal } from '../lib/caller-authority.js';
+import { computerOwner } from '../services/core/computer-owner/computer-owner.js';
 import {
   LocalBrowserError,
   type LocalBrowserService,
 } from '../services/session/local-browser/service.js';
 import { decideSessionGate } from '../services/core/auth/session-gate.js';
-import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
+import { isAtThisComputer, personSessionRequired } from '../services/core/auth/gate-policy.js';
 import { mountLocalBrowserProfileRemoval } from './local-browser-profile-removal.js';
 import {
   mountLocalBrowserProfileRoutes,
@@ -132,7 +133,8 @@ const VIEWER_DENIED = 'Open the browser view again.';
 
 /** Refuse anything but the owner, in person, at this computer. */
 const personOnly: MiddlewareHandler<ApiEnv> = async (c, next) => {
-  if (requirePersonAtThisComputer(honoRequestFacts(c)) !== undefined)
+  const facts = honoRequestFacts(c);
+  if (personHereRefusal(facts) !== undefined || (facts.user && !computerOwner().is(facts.user)))
     return problem(c, 'person_only', { detail: 'Only you can do this, from DorkOS.' });
   return next();
 };
@@ -150,7 +152,11 @@ export function createLocalBrowserRoutes(
       return problem(c, 'operator_only', {
         detail: 'Use DorkOS on this computer to control its browser.',
       });
-    if (refuseUnlessAccountOwner(facts) !== undefined)
+    // The agent bar, then, where a session is asked for, this computer's owner.
+    if (
+      !clearsTheAgentBar(facts) ||
+      (personSessionRequired(facts) && !computerOwner().is(facts.user))
+    )
       return problem(c, 'owner_only', { detail: 'Only this DorkOS owner can choose its browser.' });
     return next();
   });
@@ -178,7 +184,10 @@ export function createLocalBrowserRoutes(
       nonce = c.req.header('x-viewer-nonce');
     if (!id && !nonce) return c.json(await service.personState(selector(c)));
     const facts = honoRequestFacts(c);
-    const person = browserViewerPrincipal(facts, requirePersonAtThisComputer(facts) === undefined);
+    const person = browserViewerPrincipal(
+      facts,
+      personHereRefusal(facts) === undefined && (!facts.user || computerOwner().is(facts.user))
+    );
     if (
       !viewers ||
       !person ||
@@ -197,7 +206,11 @@ export function createLocalBrowserRoutes(
     const fresh = { ...honoRequestFacts(c), user: decision.user };
     const still =
       decision.allowed &&
-      browserViewerPrincipal(fresh, requirePersonAtThisComputer(fresh) === undefined);
+      // The re-read account, never the first read's, is the one the owner test asks about.
+      browserViewerPrincipal(
+        fresh,
+        personHereRefusal(fresh) === undefined && (!fresh.user || computerOwner().is(fresh.user))
+      );
     if (!still || still.ownerId !== person.ownerId || still.sessionId !== person.sessionId)
       throw new BrowserViewerError('viewer_denied');
     viewers.assertLive(person, id, nonce);

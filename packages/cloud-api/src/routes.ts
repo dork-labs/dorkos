@@ -99,12 +99,6 @@ export const V1_ROUTES = {
    */
   hubNextWake: '/v1/hubs/self/next-wake',
   /**
-   * `POST` a report the hub received for one of its published pages
-   * (`PageReportRequestSchema`). Hub instance key only; answered 202 with
-   * `PageReportResponseSchema`.
-   */
-  hubPageReports: '/v1/hubs/self/page-reports',
-  /**
    * `POST` a hub's request for a wake pass (`WakePassMintRequestSchema`),
    * answered 201 with `WakePassMintResponseSchema`; `DELETE` revokes every
    * pass the hub holds, answered 204. Hub instance key only.
@@ -117,11 +111,16 @@ export const V1_ROUTES = {
   hubLastWake: '/v1/hubs/self/last-wake',
   /**
    * `POST` from a person's own computer, with its instance key and no body, to
-   * wake its own account's hub so it can deliver a notice, or send or call
-   * for a published page. Answered 202 with
+   * wake its own account's hub so it can deliver a notice. Answered 202 with
    * `HubWakeResponseSchema`; capped for each computer (`hub-wake.ts`).
    */
   instancesHubWake: '/v1/instances/hub-wake',
+  /** DorkOS Publish: the key the request carried (`PublishKeySchema`). Any working key. */
+  publishKey: '/v1/publish/key',
+  /** DorkOS Publish, step one: send a file list (`PublishUploadRequestSchema`). */
+  publishUploads: '/v1/publish/uploads',
+  /** DorkOS Publish: list the account's pages (`PublishPageListSchema`). */
+  publishPages: '/v1/publish/pages',
   /**
    * Which hub this agent computer works for, and the code it links with. That
    * computer's own instance key only; answered with `AgentComputerAssignmentSchema`.
@@ -510,4 +509,95 @@ export const v1Path = {
    * @param spaceId - The directory's identifier for the space.
    */
   directorySpace: (spaceId: string) => `/v1/directory/spaces/${enc(spaceId)}`,
+  /**
+   * DorkOS Publish, step two: `PUT` one blob's raw bytes, answered 204.
+   *
+   * @param uploadId - The upload from step one.
+   * @param sha256 - The blob's sha256, as lowercase hex.
+   */
+  publishUploadBlob: (uploadId: string, sha256: string) =>
+    `/v1/publish/uploads/${enc(uploadId)}/blobs/${enc(sha256)}`,
+  /**
+   * DorkOS Publish, step three: commit an upload (`PublishCommitRequestSchema`).
+   *
+   * @param uploadId - The upload from step one.
+   */
+  publishUploadCommit: (uploadId: string) => `/v1/publish/uploads/${enc(uploadId)}/commit`,
+  /**
+   * DorkOS Publish: `GET` a page with its versions, or `DELETE` it to take it down.
+   *
+   * @param pageId - The page's identifier.
+   */
+  publishPage: (pageId: string) => `/v1/publish/pages/${enc(pageId)}`,
+  /**
+   * DorkOS Publish: one version's file list (`PublishVersionFilesSchema`).
+   *
+   * @param pageId - The page's identifier.
+   * @param version - The version number.
+   */
+  publishVersionFiles: (pageId: string, version: number | string) =>
+    `/v1/publish/pages/${enc(pageId)}/versions/${enc(String(version))}/files`,
+  /**
+   * DorkOS Publish: one version's files as one zip, an attachment.
+   *
+   * @param pageId - The page's identifier.
+   * @param version - The version number.
+   */
+  publishVersionDownload: (pageId: string, version: number | string) =>
+    `/v1/publish/pages/${enc(pageId)}/versions/${enc(String(version))}/download`,
+  /**
+   * DorkOS Publish: turn one way in on or off (`PublishSetWaysRequestSchema`).
+   *
+   * @param pageId - The page's identifier.
+   */
+  publishPageWays: (pageId: string) => `/v1/publish/pages/${enc(pageId)}/ways`,
+  /**
+   * DorkOS Publish: a new password (`PublishNewPasswordRequestSchema`).
+   *
+   * @param pageId - The page's identifier.
+   */
+  publishPagePassword: (pageId: string) => `/v1/publish/pages/${enc(pageId)}/password`,
+  /**
+   * DorkOS Publish: add one list entry (`PublishListAddRequestSchema`).
+   *
+   * @param pageId - The page's identifier.
+   */
+  publishPageList: (pageId: string) => `/v1/publish/pages/${enc(pageId)}/list`,
+  /**
+   * DorkOS Publish: remove one list entry (`PublishListRemoveRequestSchema`).
+   *
+   * @param pageId - The page's identifier.
+   */
+  publishPageListRemove: (pageId: string) => `/v1/publish/pages/${enc(pageId)}/list/remove`,
+  /**
+   * DorkOS Publish: show one version (`PublishPinRequestSchema`).
+   *
+   * @param pageId - The page's identifier.
+   */
+  publishPagePin: (pageId: string) => `/v1/publish/pages/${enc(pageId)}/pin`,
+  /**
+   * DorkOS Publish: show the newest version again (`PublishUnpinRequestSchema`).
+   *
+   * @param pageId - The page's identifier.
+   */
+  publishPageUnpin: (pageId: string) => `/v1/publish/pages/${enc(pageId)}/unpin`,
+  /**
+   * DorkOS Publish: who opened the page (`PublishOpenLogSchema`).
+   *
+   * @param pageId - The page's identifier.
+   */
+  publishPageOpens: (pageId: string) => `/v1/publish/pages/${enc(pageId)}/opens`,
+  /**
+   * DorkOS Publish: ask a person to approve a widening (`PublishWideningRequestSchema`).
+   *
+   * @param pageId - The page's identifier.
+   */
+  publishPageWideningRequests: (pageId: string) =>
+    `/v1/publish/pages/${enc(pageId)}/widening-requests`,
+  /**
+   * DorkOS Publish: a widening request's state (`PublishWideningStateSchema`).
+   *
+   * @param requestId - The request's identifier.
+   */
+  publishWideningRequest: (requestId: string) => `/v1/publish/widening-requests/${enc(requestId)}`,
 } as const;

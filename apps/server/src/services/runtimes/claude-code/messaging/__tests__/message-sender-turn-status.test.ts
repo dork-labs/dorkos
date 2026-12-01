@@ -1,16 +1,15 @@
 import { isolatedRequiredLaunchOwner } from './required-launch-fixture.js';
+import {
+  noteCredentialsUnreadable,
+  resetCredentialReadHealth,
+} from '../../tooling/credential-read-health.js';
+import { INIT_TIMEOUT_MS } from '../../sessions/session-pump-contract.js';
 /**
- * Auto-mode guard at the SDK-options seam.
- *
- * `permissionMode: 'auto'` is only accepted by models that report
- * `supportsAutoMode`; anything else makes the SDK reject the query with a 400.
- * The model-capability cache can legitimately be cold (fresh process, expired
- * 24h TTL), which reports "unknown" rather than "unsupported" — and a send must
- * survive that. These tests pin the two things that must hold on the uncertain
- * path: the SDK is handed `default`, and the operator's stored `auto` choice is
- * left alone so it resumes as soon as the capability loads.
+ * What `executeSdkQuery` tells the person about a turn it cannot run as asked: the
+ * Auto-mode guard at the SDK-options seam, and the catch-all error classification.
+ * One setup for both; the mapper stays inert, as neither reads mapped output.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { executeSdkQuery, type MessageSenderOpts } from '../message-sender.js';
 import type { AgentSession } from '../../agent-types.js';
 import type { StreamEvent } from '@dorkos/shared/types';
@@ -52,22 +51,55 @@ vi.mock('../../../../core/credential-env.js', () => ({
 vi.mock('../../sdk/context-usage.js', () => ({
   fetchContextBreakdown: vi.fn().mockResolvedValue(undefined),
 }));
-// Keep the mapper inert: this test reads the SDK options and the guard's own
-// system_status, neither of which comes from mapped output.
 vi.mock('../../sdk/sdk-event-mapper.js', () => ({
   mapSdkMessage: vi.fn(async function* () {}),
 }));
 
-function makeSession(overrides: Partial<AgentSession> = {}): AgentSession {
+function baseSession(overrides: Partial<AgentSession> = {}): AgentSession {
   return {
     sdkSessionId: 'sdk-1',
     lastActivity: Date.now(),
-    permissionMode: 'auto',
+    permissionMode: 'default',
     hasStarted: false,
     pendingInteractions: new Map(),
     eventQueue: [],
     ...overrides,
   };
+}
+
+const makeSession = baseSession;
+
+function makeOpts(overrides: Partial<MessageSenderOpts> = {}): MessageSenderOpts {
+  return {
+    cwd: '/mock/project',
+    requiredLaunches,
+    onSdkSessionRebind: async () => {},
+    ...overrides,
+  };
+}
+
+/** Drive one turn whose SDK stream throws `error`, collecting yielded events. */
+async function runThrowingTurn(error: Error, session = makeSession()): Promise<StreamEvent[]> {
+  vi.mocked(query).mockImplementation(
+    () =>
+      ({
+        // eslint-disable-next-line require-yield -- the stream throws before any yield
+        [Symbol.asyncIterator]: async function* (): AsyncGenerator<never> {
+          throw error;
+        },
+      }) as unknown as ReturnType<typeof query>
+  );
+  const events: StreamEvent[] = [];
+  for await (const event of executeSdkQuery('s1', 'hello', session, makeOpts())) {
+    events.push(event);
+  }
+  return events;
+}
+
+/** The `data` payload of the single emitted `error` event. */
+function errorData(events: StreamEvent[]): Record<string, unknown> {
+  const error = events.find((e) => e.type === 'error');
+  return error?.data as Record<string, unknown>;
 }
 
 /** The turn-completion `result` SDK message. */
@@ -108,7 +140,21 @@ async function runTurn(
   return { options: capturedOptions!, events };
 }
 
+/**
+ * Auto-mode guard at the SDK-options seam.
+ *
+ * `permissionMode: 'auto'` is only accepted by models that report
+ * `supportsAutoMode`; anything else makes the SDK reject the query with a 400.
+ * The model-capability cache can legitimately be cold (fresh process, expired
+ * 24h TTL), which reports "unknown" rather than "unsupported" — and a send must
+ * survive that. These tests pin the two things that must hold on the uncertain
+ * path: the SDK is handed `default`, and the operator's stored `auto` choice is
+ * left alone so it resumes as soon as the capability loads.
+ */
 describe('executeSdkQuery — auto-mode guard', () => {
+  const makeSession = (overrides: Partial<AgentSession> = {}) =>
+    baseSession({ permissionMode: 'auto', ...overrides });
+
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -156,6 +202,9 @@ describe('executeSdkQuery — auto-mode guard', () => {
 });
 
 describe('executeSdkQuery — records which model Auto was confirmed for', () => {
+  const makeSession = (overrides: Partial<AgentSession> = {}) =>
+    baseSession({ permissionMode: 'auto', ...overrides });
+
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -174,5 +223,76 @@ describe('executeSdkQuery — records which model Auto was confirmed for', () =>
     const session = makeSession({ model: 'opus' });
     await runTurn(session, { modelSupportsAutoMode: true });
     expect(session.autoModeConfirmedFor).toBe('opus');
+  });
+});
+
+/**
+ * Catch-all error classification in `executeSdkQuery`.
+ *
+ * A pre-stream credential failure (the classic first-run "not signed in" case)
+ * throws out of the SDK query before any typed error event reaches the mappers.
+ * The catch-all must classify that raw thrown message: an auth failure earns the
+ * `auth_error` category (so the client offers "Fix sign-in"), while an ordinary
+ * failure stays `execution_error`. The raw message must always survive in
+ * `details` so nothing is hidden from the user.
+ */
+describe('executeSdkQuery — catch-all error classification', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetCredentialReadHealth();
+  });
+
+  afterEach(() => {
+    resetCredentialReadHealth();
+    vi.useRealTimers();
+  });
+
+  it('reports an unreadable sign-in only when a sign-in read is known to have hung (DOR-3670)', async () => {
+    vi.useFakeTimers();
+    const root = '/mock/account';
+    noteCredentialsUnreadable(root);
+    const close = vi.fn();
+    vi.mocked(query).mockReturnValue({
+      close,
+      [Symbol.asyncIterator]: () => ({ next: () => new Promise(() => {}) }),
+    } as unknown as ReturnType<typeof query>);
+    const events: StreamEvent[] = [];
+    const consuming = (async () => {
+      for await (const event of executeSdkQuery(
+        'hung',
+        'hello',
+        makeSession({ accountRoot: root }),
+        makeOpts()
+      ))
+        events.push(event);
+    })();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(query).toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(INIT_TIMEOUT_MS);
+    await consuming;
+    expect(close).toHaveBeenCalledOnce();
+    expect(errorData(events)).toMatchObject({
+      code: 'credentials_unreadable',
+      category: 'execution_error',
+      message: "Agents can't read their sign-in. Check this Mac for a password prompt.",
+    });
+  });
+
+  it('classifies a thrown pre-stream auth failure as auth_error and keeps the raw message in details', async () => {
+    const events = await runThrowingTurn(
+      new Error('API Error: 401 OAuth access token has been revoked.')
+    );
+
+    const data = errorData(events);
+    expect(data.category).toBe('auth_error');
+    expect(data.details).toContain('OAuth access token has been revoked');
+  });
+
+  it('leaves an ordinary thrown failure as execution_error', async () => {
+    const events = await runThrowingTurn(new Error('spawn claude ENOENT'));
+
+    const data = errorData(events);
+    expect(data.category).toBe('execution_error');
+    expect(data.details).toContain('ENOENT');
   });
 });

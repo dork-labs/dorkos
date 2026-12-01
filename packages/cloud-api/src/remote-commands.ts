@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 import { IdSchema, TimestampSchema } from './primitives.js';
-import { PageLinkKeySchema, PageReportReasonReadSchema } from './published-pages.js';
 import { HandleSchema } from './seats.js';
 
 /*
@@ -13,9 +12,6 @@ import { HandleSchema } from './seats.js';
 /**
  * One event on the instance command stream.
  *
- * A take-down's `reason` reads tolerantly through a transform, so generate
- * this schema's JSON Schema with `{ io: 'input' }`.
- *
  * A published discriminated union rather than an untyped string, so adding a
  * command kind later is a package release the two sides can agree on rather
  * than a field they disagree about.
@@ -24,9 +20,8 @@ import { HandleSchema } from './seats.js';
  * acknowledges it and logs that it ignored it. The service sends a newer kind
  * only to an instance whose reported version knows it: `viewer_open` and
  * `hub_assignment_changed` reach the builds that published them,
- * `agent_computer_assignment_changed` reaches only an agent computer whose
- * version knows it, and `page_take_down` only a hub whose build serves
- * published pages (an earlier build carries the schema but drops the kind).
+ * and `agent_computer_assignment_changed` reaches only an agent computer whose
+ * version knows it.
  */
 export const RemoteCommandSchema = z
   .discriminatedUnion('kind', [
@@ -118,19 +113,6 @@ export const RemoteCommandSchema = z
       })
       .describe(
         'For a hub only: read `GET /v1/hubs/self/assignment` again now, because its front-door proof was replaced or it ended. Carries nothing else, and no authority.'
-      ),
-    z
-      .object({
-        kind: z.literal('page_take_down'),
-        id: IdSchema,
-        leaseToken: z.string().min(1),
-        linkKey: PageLinkKeySchema.describe('The page to take down, by its link key.'),
-        reason: PageReportReasonReadSchema.describe(
-          'Why the service took it down. The hub tells the owner why in the app`s own words for this reason. A reason this release does not know reads as other.'
-        ),
-      })
-      .describe(
-        'For a hub only: take this published page down as its owner`s own take-down does, record the hosted service as the actor, and tell the owner why. `applied`: its files are gone and its link answers as a taken-down page. `ignored`: no such page, or already down, or a repeat. `failed`: the hub could not. Carries no free text from the service. A hub knows this kind from the build that serves published pages, not the first build that carries the schema; the service sends it to no hub before that.'
       ),
     z
       .object({

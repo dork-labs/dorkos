@@ -198,7 +198,7 @@ DorkOS Cloud today offers accounts, remote access and credits. **Built.** Manage
 
 ### Publishing
 
-Anyone with a free account can publish a mini app or a doc as a published page: a saved copy with a link, within limits on size, storage, use and how long a page stays up. A published mini app is a live app: anyone it is shared with can use it on the web, with no DorkOS of their own. A new page is private until it is shared: with named people, with a space's members, with anyone who has the link, or listed in public. An agent can publish; an agent needs a yes to widen who can open a page. Bigger limits are paid. Pages live on their own separate web address, with abuse controls. **Later** (roadmap item 19, ADR `261125-183122`).
+You can publish a mini app or a doc as a published page: a saved copy with a link, within limits on size, storage, use and how long a page stays up. Our own accounts publish first; sign-up for everyone else opens once the abuse controls are in. Pages live on DorkOS Publish, a service of its own, on their own separate web address, and stay up while your computer sleeps. A published mini app is a live app: anyone it is shared with can use it on the web, with no DorkOS of their own. A new page is private until it is shared: with people on its list, by a password, or with anyone who has the link; later with a space's members, or listed in public. An agent can publish; an agent needs a yes to widen who can open a page. Bigger limits are paid. **Later** (roadmap item 19, ADR `261125-183122`).
 
 ---
 
