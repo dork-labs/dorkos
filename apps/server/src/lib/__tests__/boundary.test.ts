@@ -355,32 +355,16 @@ describe('boundary module', () => {
   describe('expandTilde', () => {
     const home = os.homedir();
 
-    it('expands bare ~ to home directory', () => {
-      expect(boundary.expandTilde('~')).toBe(home);
-    });
-
-    it('expands ~/ prefix to home directory', () => {
-      expect(boundary.expandTilde('~/.dork/agents')).toBe(`${home}/.dork/agents`);
-    });
-
-    it('expands ~/nested/path correctly', () => {
-      expect(boundary.expandTilde('~/a/b/c')).toBe(`${home}/a/b/c`);
-    });
-
-    it('leaves absolute paths unchanged', () => {
-      expect(boundary.expandTilde('/usr/local/bin')).toBe('/usr/local/bin');
-    });
-
-    it('leaves relative paths without tilde unchanged', () => {
-      expect(boundary.expandTilde('relative/path')).toBe('relative/path');
-    });
-
-    it('does not expand tilde in the middle of a path', () => {
-      expect(boundary.expandTilde('/some/~/path')).toBe('/some/~/path');
-    });
-
-    it('does not expand ~user syntax (only bare ~ and ~/)', () => {
-      expect(boundary.expandTilde('~otheruser/dir')).toBe('~otheruser/dir');
+    it.each([
+      ['expands bare ~ to home directory', '~', home],
+      ['expands ~/ prefix to home directory', '~/.dork/agents', `${home}/.dork/agents`],
+      ['expands ~/nested/path correctly', '~/a/b/c', `${home}/a/b/c`],
+      ['leaves absolute paths unchanged', '/usr/local/bin', '/usr/local/bin'],
+      ['leaves relative paths without tilde unchanged', 'relative/path', 'relative/path'],
+      ['does not expand tilde in the middle of a path', '/some/~/path', '/some/~/path'],
+      ['does not expand ~user syntax (only bare ~ and ~/)', '~otheruser/dir', '~otheruser/dir'],
+    ])('%s', (_title, input, expected) => {
+      expect(boundary.expandTilde(input)).toBe(expected);
     });
   });
 
