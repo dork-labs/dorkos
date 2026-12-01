@@ -245,6 +245,10 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
     ],
   ],
   [
+    'a Mac home’s two paths, refused with 404 here: served only on its pipes’ own listeners (W6)',
+    ['ALL /relay/computer', 'ALL /relay/link'],
+  ],
+  [
     'where work runs is the hub’s',
     [
       'ALL /api/session-locations/*',
