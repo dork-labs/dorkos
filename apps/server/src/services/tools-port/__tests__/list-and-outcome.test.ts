@@ -4,7 +4,10 @@
  * `computer-side-starts-alone` §5.1, C10-3.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { AGENT_COMPUTER_MAX_TOOL_SCHEMA_BYTES } from '@dorkos/shared/session-relay-agent-computer';
+import {
+  AGENT_COMPUTER_MAX_TOOL_DESCRIPTION_CHARS,
+  AGENT_COMPUTER_MAX_TOOL_SCHEMA_BYTES,
+} from '@dorkos/shared/session-relay-agent-computer';
 import { composeCapabilityRegistryForDocs } from '../../core/self-description/dorkos-registry.js';
 import { registryToolSource } from '../../../startup/agent-tool-reach/registry-tool-source.js';
 import { createToolLister, type LeftOutTools } from '../list.js';
@@ -26,10 +29,13 @@ const tool = (name: string, over: Partial<SourceTool> = {}): SourceTool => ({
 const sourceOf = (tools: SourceTool[]): ToolSource => ({ tools: () => tools, invoke: vi.fn() });
 
 describe('the list (D8)', () => {
-  it('DorkOS’s own list is under 200 tools and every schema fits 16 KiB', () => {
+  it('DorkOS’s own list is under 200 tools, every schema fits 16 KiB and every description its cap', () => {
     const own = registryToolSource(composeCapabilityRegistryForDocs()).tools();
     expect(own.length).toBeLessThan(200);
     for (const listed of own) {
+      expect(listed.description.length, listed.name).toBeLessThanOrEqual(
+        AGENT_COMPUTER_MAX_TOOL_DESCRIPTION_CHARS
+      );
       expect(
         Buffer.byteLength(JSON.stringify(listed.inputSchema)),
         listed.name
