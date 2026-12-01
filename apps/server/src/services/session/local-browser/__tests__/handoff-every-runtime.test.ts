@@ -11,7 +11,7 @@ import { noopLogger } from '@dorkos/shared/logger';
 import { composeRegistry } from '../../../core/capabilities/index.js';
 import { createServerPrincipal } from '../../../connectors/principal/server-principal.js';
 import { createCapabilityMcpClient } from '../../../runtimes/claude-code/mcp-tools/__tests__/capability-mcp-client.js';
-import { createAgentRuntimeMcpServer } from '../../../runtimes/connector-mcp/agent-runtime-server.js';
+import { agentToolsTestServer } from '../../../runtimes/connector-mcp/__tests__/agent-tools-test-server.js';
 import { createLocalBrowserDomain } from '../capabilities.js';
 import { BrowserHandover } from '../handover.js';
 import type { SignInWindow } from '../sign-in-window.js';
@@ -131,7 +131,7 @@ describe('a browser handed to a person refuses its agent on every runtime', () =
         agentPath: '/agents/atlas',
         canonicalCwd: '/work/atlas',
       });
-      const server = createAgentRuntimeMcpServer(registry, principal, {
+      const server = await agentToolsTestServer(registry, principal, {
         agentPath: '/agents/atlas',
         displayName: 'Atlas',
         createdAt: '2026-11-11T00:00:00.000Z',
