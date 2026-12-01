@@ -849,6 +849,23 @@ test('the P0 deep-review list names the identity paths, and only security paths'
   }
 });
 
+test('the shell guard audit line and the OpenCode ask that carries a call folder are security paths (DOR-5469)', () => {
+  for (const filename of [
+    'apps/server/src/services/runtimes/claude-code/audit-tool-hooks.ts',
+    'apps/server/src/services/runtimes/opencode/events/session-event-mapper.ts',
+  ]) {
+    assert.ok(touchesSecurity([{ filename }], pattern), filename);
+  }
+  for (const filename of [
+    'apps/server/src/services/runtimes/claude-code/audit-tool-hooks-notes.ts',
+    'apps/server/src/services/runtimes/claude-code/__tests__/audit-tool-hooks.test.ts',
+    'apps/server/src/services/runtimes/opencode/events/session-event-mappers.ts',
+    'apps/server/src/services/runtimes/opencode/events/event-mapper.ts',
+  ]) {
+    assert.equal(touchesSecurity([{ filename }], pattern), false, filename);
+  }
+});
+
 test("Security's 07:13 paths are security paths, and their look-alikes are not", () => {
   for (const filename of [
     'packages/db/drizzle/0000_magenta_gladiator.sql',

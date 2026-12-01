@@ -285,6 +285,9 @@ gates:
   - id: wf.release-publish.publish
     source: .github/workflows/release-publish.yml
     purpose: Publishes the packed tarballs to npm by trusted publishing (pinned to the main-only npm-release environment) only after prove, prepare, the gate (which shipped P) and smoke passed and the tip is unchanged; no person approves it (DOR-5123, DOR-5574).
+  - id: wf.release-publish.record
+    source: .github/workflows/release-publish.yml
+    purpose: Never gates a merge. After a successful publish, opens one public issue "Released vX.Y.Z" labelled release-record (version, release point P, run link, rollback command), assigns it to doriancollier, and closes it; a re-run opens no second one. Main's release-record.sh, issues write only, no secret (DOR-5574, Security R4).
 
   # --- queue-repeat-guard.yml ---
   - id: wf.queue-repeat-guard.door

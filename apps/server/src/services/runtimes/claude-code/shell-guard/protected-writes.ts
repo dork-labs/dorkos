@@ -38,6 +38,33 @@ interface ProtectedWrites {
   mayName(word: string, cwd: string): boolean;
 }
 
+/** Every literal name the list's writes hold, three letters or more, lowercased. */
+function listedNames(full: boolean): string[] {
+  return [
+    ...new Set(
+      protectedPathsAt(full)
+        .filter((entry) => entry.deny === 'write')
+        .flatMap((entry) =>
+          entry.path
+            .split('/')
+            .map((part) => part.split('*')[0]!.toLowerCase())
+            .filter((part) => part.length >= 3)
+        )
+    ),
+  ];
+}
+
+/**
+ * Whether a command's text names something on the protected-files list's writes, in any case:
+ * a quick cut for when no check runs, with no folder worked out and nothing read from disk.
+ *
+ * @param text - The command line.
+ */
+export function namesProtectedWrite(text: string): boolean {
+  const lower = text.toLowerCase();
+  return [...listedNames(false), ...listedNames(true)].some((name) => lower.includes(name));
+}
+
 /** Whether `child` is `parent` or below it, in any letter case. */
 function within(parent: string, child: string): boolean {
   const relative = path.relative(parent.toLowerCase(), child.toLowerCase());
@@ -88,16 +115,7 @@ export function protectedWrites(
     return bases.flatMap(spellings).map((base) => path.join(base, ...literal));
   });
   // Every literal name in the list, for a word that names one by a spelling not worked out yet.
-  const names = [
-    ...new Set(
-      entries.flatMap((entry) =>
-        entry.path
-          .split('/')
-          .map((part) => part.split('*')[0]!.toLowerCase())
-          .filter((part) => part.length >= 3)
-      )
-    ),
-  ];
+  const names = listedNames(full);
   // A target is checked as named and where it really is, most often one path: walk it once.
   const walked = new Map<string, boolean>();
   const takes = (target: string): boolean => {
