@@ -223,9 +223,14 @@ check 'a missing label is created, then added' 'label create auto-revert|pr edit
   "$(grep -E '^(label create auto-revert|pr edit .*auto-revert)' "$GH_LOG" | sed 's/ --repo made-up\/repo --color.*//' | tail -2 | paste -sd'|' -)"
 check 'the bisect wording' yes "$(grep -q 'a bisect found #12' "$GH_LOG" && echo yes || echo no)"
 check 'the author is told' 1 "$(grep -c 'issues/12/comments' "$GH_LOG")"
+# A re-run of a failed probe gets a fresh bisect decision (the key holds the
+# attempt), which names the same culprit again. The branch is named from the
+# culprit, not the probe, so the second call opens and pushes nothing.
 git -C "$tmp/wc" switch -q main
+before=$(git -C "$tmp/origin.git" rev-parse "refs/heads/auto-revert/${CUL:0:12}")
 rv "$CUL" 1
 check 'a revert branch already there: not twice' 0 "$(grep -c 'pr create' "$GH_LOG")"
+check 'probe attempt 2, same culprit: nothing pushed' "$before" "$(git -C "$tmp/origin.git" rev-parse "refs/heads/auto-revert/${CUL:0:12}")"
 gitrepo
 rv "$(sha_of 'release')" 1
 check 'never the release commit' 0 "$(grep -c 'pr create' "$GH_LOG")"
