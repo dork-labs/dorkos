@@ -580,16 +580,14 @@ export const ROOMS = {
   SNAPSHOT_HISTORY_LIMIT: 100,
 
   /**
-   * Lock identity every room-triggered turn takes. One id, not one per turn: the
-   * session write-lock is per session and a room binds one session per agent, so
-   * two turns for the same agent in the same room are the same writer and the
-   * second must queue rather than be refused as a foreign client.
+   * The lock identity room-triggered turns took before T10b-2, when a room's turn
+   * moved to its run's own (`turn-port:<runId>`). No turn launches under it now;
+   * it is kept for the queue rows earlier builds wrote under it.
    *
-   * It lives HERE rather than in `room-turn-runner.ts` because a second module
-   * has to recognise it: the message dispatcher sweeps legacy queue rows written
-   * under it (`adoptQueuedMessages`), and the dispatcher is the neutral ingress —
-   * it must not import a room. A shared constant is the seam; see the sweep for
-   * why it can only be matched by this id.
+   * It lives HERE rather than in a room module because the message dispatcher
+   * sweeps those legacy rows (`adoptQueuedMessages`), and the dispatcher is the
+   * neutral ingress — it must not import a room. A shared constant is the seam;
+   * see the sweep for why it can only be matched by this id.
    */
   CLIENT_ID: 'dorkos-room',
 } as const;

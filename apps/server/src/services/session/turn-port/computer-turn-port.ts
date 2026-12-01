@@ -86,7 +86,7 @@ import { toRuns } from '../message-dispatcher/run-feed.js';
 import { chatBoxLaunchOf, landedWithoutTurn } from './chat-box-launch.js';
 import { stopRunTurn } from './run-events.js';
 import type { ComputerTurnPort, HandOverResult } from './computer-face.js';
-import { TURN_PORT_CLIENT_PREFIX } from './client-id.js';
+import { turnPortClientId } from './client-id.js';
 import { launchRoomTurn, type RoomLaunchDeps } from './room-launch.js';
 
 /** What the computer face needs at startup. */
@@ -134,6 +134,12 @@ async function dispatchOrRefuse(
   }
 }
 
+/** Whether another run is live in the request's chat (§3.1, `chat_busy`). */
+function chatBusyFor(request: TurnStartRequest): boolean {
+  const live = turnFacts()?.dispatcher.liveRunOf(queueKeyOf(request.sessionId));
+  return live !== undefined && live !== request.runId;
+}
+
 /**
  * The lock identity of a run's turn: the run itself, under the extension
  * prefix for a mini app and the heartbeat prefix for a beat, whose context
@@ -147,7 +153,9 @@ function clientIdOf(runId: string, origin: TurnOrigin, askedByRef: string | unde
   if (origin.kind === 'session-relay') return relayClientId(runId);
   // An account move and an account's resume keep the identity their direct call gave (T6e).
   if (origin.kind === 'account-handoff' || origin.kind === 'account-resume') return origin.kind;
-  return `${origin.kind === 'heartbeat' ? HEARTBEAT_CLIENT_PREFIX : TURN_PORT_CLIENT_PREFIX}${runId}`;
+  return origin.kind === 'heartbeat'
+    ? `${HEARTBEAT_CLIENT_PREFIX}${runId}`
+    : turnPortClientId(runId);
 }
 
 /** The chat a chat message names as its sender; refused when it names none. */
@@ -208,8 +216,7 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
     // composer, whatever origin it copied from the turn it picks up (§7.3).
     // A run with a deadline never waits as a row either (§3.5, T7).
     const composer = wordsWaitInComposer(request) && request.attempt === 1;
-    const live = turnFacts()?.dispatcher.liveRunOf(queueKeyOf(request.sessionId));
-    const chatBusy = live !== undefined && live !== request.runId;
+    const chatBusy = chatBusyFor(request);
     if (!composer && chatBusy) return { answer: { refused: 'chat_busy' } };
     if (request.prepare || request.additionalDirectories) {
       // Only a room's turn launches with them (T10, `handOverRoom`).
@@ -323,8 +330,8 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
     };
   }
   /**
-   * A room's turn (T10): its own launch, which decides a busy chat as the room
-   * always has (`'refuse-foreign'` under the room's lock identity). It never
+   * A room's turn (T10): its own launch, under the run's own lock identity
+   * (T10b-2), refused `chat_busy` by any turn already holding the chat. It never
    * counts toward the launch cap, as no room turn ever has.
    */
   async function handOverRoom(
@@ -333,6 +340,8 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
   ): Promise<HandOverResult> {
     if (request.origin.kind !== 'room') throw new Error('Only a room’s run carries a room turn');
     if (!deps.roomLaunch) throw new Error('This computer does not launch room turns yet');
+    // A room's words stay at the room, never in a composer (§3.1).
+    if (chatBusyFor(request)) return { answer: { refused: 'chat_busy' } };
     inFlight.add(request.runId);
     try {
       return await launchRoomTurn(deps.roomLaunch, { ...request, room });
