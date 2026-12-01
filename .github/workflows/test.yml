@@ -1198,7 +1198,7 @@ jobs:
       - name: Read main's known failures
         id: known
         env:
-          EVENT: ${{ github.event_name }}
+          EVENT: ${{ github.event_name == 'pull_request' && startsWith(github.base_ref, 'release/') && 'release_pull_request' || github.event_name }}
           GH_TOKEN: ${{ github.token }}
           HEAD_REF: ${{ github.event.merge_group.head_ref }}
         run: |
@@ -1643,7 +1643,7 @@ jobs:
       - name: Refuse any failure the quarantine lane does not cover
         if: ${{ github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/') }}
         env:
-          EVENT: ${{ github.event_name }}
+          EVENT: ${{ github.event_name == 'pull_request' && startsWith(github.base_ref, 'release/') && 'release_pull_request' || github.event_name }}
           # Main's known failures, from test-shard-count (merge queue only).
           KNOWN: ${{ needs.test-shard-count.outputs.known_vitest }}
         run: |
@@ -2275,7 +2275,7 @@ jobs:
         if: ${{ github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/') }}
         env:
           RUN: ${{ steps.plan.outputs.run }}
-          EVENT: ${{ github.event_name }}
+          EVENT: ${{ github.event_name == 'pull_request' && startsWith(github.base_ref, 'release/') && 'release_pull_request' || github.event_name }}
           # Main's known failures, as each shard reads them (merge queue only).
           KNOWN: ${{ needs.test-shard-count.outputs.known_vitest }}
         run: |
