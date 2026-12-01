@@ -168,15 +168,15 @@ describe('the counts that explain a reason', () => {
       line(`sqlite3 ${elsewhere}/dork.db 'select 1'`)
     )['2026-11-30']!;
     expect(day.listByWork).toMatchObject({ 'sqlite-write': 1, 'sqlite-read': 1 });
-    // `sqlite3.connect` isn't a write call the guard reads in a script, so only the two `sqlite3`
-    // calls count; the copy outside the data folder matches no entry at all.
-    expect(day.listByEntryPlace['data:dork*.db*']).toEqual({ 'inside-data-folder': 2 });
+    // A script that opens the database counts as writing it, so all three count; the copy outside
+    // the data folder matches no entry at all.
+    expect(day.listByEntryPlace['data:dork*.db*']).toEqual({ 'inside-data-folder': 3 });
   });
 
-  it('counts a check that throws by its error code, never its message', () => {
+  it('no longer fails the check on a long word, and keeps no word in the counts', () => {
     const long = 'A'.repeat(300);
     const day = tallied(line(`python3 -c "open('o','w'); x='${long}'"`))['2026-11-30']!;
-    expect(day.checkFailed).toEqual({ 'list-check/ENAMETOOLONG': 1 });
+    expect(day.checkFailed).toEqual({});
     expect(JSON.stringify(day)).not.toContain(long);
   });
 });
