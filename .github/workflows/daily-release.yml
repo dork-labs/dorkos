@@ -346,7 +346,13 @@ jobs:
     # it, once the fix is on main, lets the cuts resume. GITHUB_TOKEN, issues
     # only: no workflow starts on it, and no secret or environment is read.
     needs: plan
-    if: needs.plan.outputs.live == 'true' && !inputs.rehearse && needs.plan.outputs.step == 'rollback'
+    # `!cancelled() && needs.plan.result == 'success'`, as in `cut`: with no
+    # status function GitHub adds `success()`, which is false when any ancestor
+    # was skipped, and `due` is skipped on every dispatch, so a dispatched
+    # rollback would never set its hold.
+    if: >-
+      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.live == 'true' &&
+      !inputs.rehearse && needs.plan.outputs.step == 'rollback'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -464,8 +470,10 @@ jobs:
 
   advance:
     needs: plan
+    # The same guard as `hold`: a dispatched `action=advance` skips `due`.
     if: >-
-      needs.plan.outputs.live == 'true' && !inputs.rehearse &&
+      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.live == 'true' &&
+      !inputs.rehearse &&
       contains(fromJSON('["tag","publish","surfaces","homebrew","backmerge"]'), needs.plan.outputs.step)
     runs-on: ubuntu-latest
     # The merge-tail App key lives only in `automation`, which deploys main
@@ -671,9 +679,11 @@ jobs:
     # the plan finished and no step it chose failed; otherwise the next push
     # tries again, up to timed-slot.sh's MAX_FAILED failed runs a day.
     needs: [due, plan, cut, advance]
+    # Never on a rehearsal, whatever `due` says (t1g): a rehearsal must not mark
+    # the day's slot done and so skip the real cut.
     if: >-
-      !cancelled() && needs.due.outputs.due == 'true' && needs.plan.result == 'success' &&
-      needs.cut.result != 'failure' && needs.advance.result != 'failure'
+      !cancelled() && !inputs.rehearse && needs.due.outputs.due == 'true' &&
+      needs.plan.result == 'success' && needs.cut.result != 'failure' && needs.advance.result != 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

@@ -271,16 +271,26 @@ check 'rehearse: the workflow token only' '2 2' "$(count 'GH_TOKEN' "$rh") $(cou
 
 # The skip: hold, cut and advance each need !inputs.rehearse, in its boolean
 # form and never compared with a string, and the plan sets live=false.
-check 'hold skips on a rehearsal' "    if: needs.plan.outputs.live == 'true' && !inputs.rehearse && needs.plan.outputs.step == 'rollback'" "$(key "$(job hold)" if)"
+check 'hold skips on a rehearsal' "    if: >-
+      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.live == 'true' &&
+      !inputs.rehearse && needs.plan.outputs.step == 'rollback'" "$(key "$(job hold)" if)"
 check 'cut skips on a rehearsal' "    if: >-
       !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.live == 'true' &&
       !inputs.rehearse && (needs.plan.outputs.step == 'cut' ||
       (needs.plan.outputs.step == 'rollback' && needs.hold.result == 'success'))" "$(key "$(job cut)" if)"
 check 'advance skips on a rehearsal' "    if: >-
-      needs.plan.outputs.live == 'true' && !inputs.rehearse &&
+      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.live == 'true' &&
+      !inputs.rehearse &&
       contains(fromJSON('[\"tag\",\"publish\",\"surfaces\",\"homebrew\",\"backmerge\"]'), needs.plan.outputs.step)" "$(key "$(job advance)" if)"
 check 'inputs.rehearse is never compared with a string' 0 "$(count "inputs\.rehearse *[!=]=|[!=]= *inputs\.rehearse|event\.inputs\.rehearse" "$(cat "$wf")")"
-check 'inputs.rehearse: the three skips, the rehearse job, the run group and two env lines' 7 "$(count 'inputs\.rehearse' "$(grep -v '^ *#' "$wf")")"
+# hold and advance carry !cancelled() and plan's success, as cut does: with no
+# status function GitHub adds success(), false when any ancestor was skipped,
+# and `due` is skipped on every dispatch (a dispatched rollback or advance).
+check 'hold, cut and advance run past a skipped due' 3 \
+  "$(for j in hold cut advance; do key "$(job $j)" if | tr -d '\n' | grep -c "!cancelled() && needs.plan.result == 'success'"; done | paste -sd+ - | bc)"
+# slot-done never runs on a rehearsal (t1g), whatever due says.
+check 'slot-done skips on a rehearsal' 1 "$(key "$(job slot-done)" if | tr -d '\n' | grep -c '!cancelled() && !inputs.rehearse && needs.due.outputs.due')"
+check 'inputs.rehearse: the four skips, the rehearse job, the run group and two env lines' 8 "$(count 'inputs\.rehearse' "$(grep -v '^ *#' "$wf")")"
 check 'a rehearsal run has its own run group' $'concurrency:\n  group: daily-release${{ inputs.rehearse && \'-rehearsal\' || \'\' }}\n  cancel-in-progress: false' \
   "$(awk '/^concurrency:$/ {on = 1} on && /^$/ {exit} on' "$wf")"
 
