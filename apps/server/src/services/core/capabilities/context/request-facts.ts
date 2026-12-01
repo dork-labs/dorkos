@@ -176,6 +176,20 @@ export interface CapabilityRequestFacts {
    */
   readonly managesNotifications: boolean;
   /**
+   * Whether a browser marked the request as coming from another site's page
+   * (`Sec-Fetch-Site: cross-site`); no header is a no. **Never a pass by
+   * itself:** its no is the permissive answer, so only `firstSendBar`
+   * (`lib/http/person-bar.ts`) reads it, beside {@link trustedOrigin} and the
+   * person, and a census holds that (ADR 261125-114705, amendment 15).
+   */
+  readonly markedCrossSite: boolean;
+  /**
+   * Whether the request named no `Origin`, or one of this server's own trusted
+   * origins or hosts, by the person bar's own test (`isTrustedRequestOrigin`,
+   * ADR 261125-114705, amendment 15).
+   */
+  readonly trustedOrigin: boolean;
+  /**
    * Whether this call is a person's read on the capability's own REST path:
    * that path minted its person proof for an `observe` call (`personCaller`)
    * and the request carried no program credential at all, no `x-api-key` and

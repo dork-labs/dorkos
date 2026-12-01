@@ -45,6 +45,7 @@ import { useRuntimeCapabilities } from '@/layers/entities/runtime';
 import { useInteractionStore } from '@/layers/entities/interactions';
 import { carryInteractionForward } from '../lib/carry-interaction-forward';
 import { clearComposerOnConfirmed } from '../lib/clear-composer-on-confirmed';
+import { prepareInstalledCommandSend } from '../lib/installed-command-send';
 import { sequenceEnqueue } from '../lib/enqueue-sequencer';
 import { usePrepareSessionSend } from './messaging/use-prepare-session-send';
 import type { SessionStoreActions } from './use-session-store-actions';
@@ -305,6 +306,10 @@ export function useSessionSubmit({
       // ambient selected directory, which the auto-fire can read before the URL's
       // `?dir=` has settled onto the new agent.
       const cwd = opts.cwd ?? selectedCwdRef.current;
+      const selected =
+        !opts.kickoff && clearInput
+          ? prepareInstalledCommandSend(targetSessionId, content, transformContentRef.current)
+          : undefined;
       setError(null);
 
       // A session absent from the list cache is being CREATED by this send —
@@ -372,7 +377,7 @@ export function useSessionSubmit({
         draft: routeContext?.draft,
         kickoff: opts.kickoff,
         clearInput,
-        transform: transformContentRef.current,
+        transform: selected?.transform ?? transformContentRef.current,
       });
       const ready = preparation instanceof Promise ? await preparation : preparation;
       if (!ready) return;
@@ -425,7 +430,7 @@ export function useSessionSubmit({
       // instead of double-submitting. turn_start clears it.
       streamStore.setTriggerPending(targetSessionId, true);
 
-      if (ready.clearInput) setInput('');
+      if (ready.clearInput && !selected) setInput('');
 
       try {
         // Client UI-state snapshot for agent situational awareness (ADR-0273),
@@ -440,6 +445,7 @@ export function useSessionSubmit({
 
         const postOptions: PostMessageOptions = {
           clientMessageId: optimisticId,
+          ...(selected && { packageCommand: selected.choice }),
           context,
         };
         // A send to an id the server does not know starts a chat only when it
@@ -482,7 +488,8 @@ export function useSessionSubmit({
         // folded into `context`: `seedContext` is prose written FOR the model,
         // and the neutral client-signal bag is not (ADR-0273).
         const seedContext = takeSeedContextRef.current?.();
-        if (seedContext) postOptions.seedContext = seedContext;
+        const background = selected?.context(seedContext) ?? seedContext;
+        if (background) postOptions.seedContext = background;
 
         const { sessionId: canonicalId } = await transport.postMessage(
           targetSessionId,
@@ -490,6 +497,7 @@ export function useSessionSubmit({
           cwd ?? undefined,
           postOptions
         );
+        selected?.accepted(ready.clearInput);
         unacceptedCreates.delete(targetSessionId);
         if (routeContext) {
           const confirmed = { ...routeContext, draft: false };
@@ -597,7 +605,7 @@ export function useSessionSubmit({
         setError({
           heading: 'Couldn’t send message',
           message: (err as Error).message || 'Couldn’t reach DorkOS. Try again.',
-          retryable: true,
+          retryable: !selected,
           ...refusalOf(err),
         });
       }
@@ -709,12 +717,16 @@ export function useSessionSubmit({
       // follows the order the keys were pressed, not the order uploads happen to
       // finish. This is request ordering only: no queue state, no gating on turn
       // status (see enqueue-sequencer).
+      const selected = prepareInstalledCommandSend(
+        targetSessionId,
+        content,
+        transformContentRef.current
+      );
       return sequenceEnqueue(targetSessionId, async (): Promise<boolean> => {
         let finalContent: string;
         try {
-          finalContent = transformContentRef.current
-            ? await transformContentRef.current(content)
-            : content;
+          const transform = selected?.transform ?? transformContentRef.current;
+          finalContent = transform ? await transform(content) : content;
         } catch (err) {
           setError({
             heading: errorHeading,
@@ -754,6 +766,7 @@ export function useSessionSubmit({
             {
               context,
               disposition,
+              ...(selected && { packageCommand: selected.choice, seedContext: selected.context() }),
               ...(creates
                 ? {
                     create: true,
@@ -764,6 +777,7 @@ export function useSessionSubmit({
                 : {}),
             }
           );
+          selected?.accepted(false);
           if (creates) unacceptedCreates.delete(targetSessionId);
           if (routeContext) setSessionRouteContext(canonicalId, { ...routeContext, draft: false });
           commitUiState(canonicalId);

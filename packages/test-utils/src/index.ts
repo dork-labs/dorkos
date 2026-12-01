@@ -40,6 +40,7 @@ export * from './mock-global-mcp.js';
 export * from './mock-programs.js';
 export * from './runtime-conformance.js';
 export * from './runtime-conformance-session-list.js';
+export * from './runtime-conformance-package-commands.js';
 export * from './runtime-guard-conformance.js';
 export * from './sse-helpers.js';
 export * from './sse-test-helpers.js';

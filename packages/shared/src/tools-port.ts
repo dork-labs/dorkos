@@ -122,6 +122,12 @@ const [OkOutcomeSchema, FailedOutcomeSchema] = RelayToolCallOutcomeSchema.option
  * A tool's answer as the port returns it: the wire outcome, where an `ok`
  * answer may also carry pictures. Output and pictures together stay inside the
  * one output bound, so an answer the port returns always fits `tools.call`.
+ *
+ * A failed answer's `message` is the tool's error text exactly as the agent
+ * would read it, at most 1,000 characters; a longer one is cut at a character
+ * boundary and ends with a plain mark that it was cut. It is text to hand on,
+ * never parsed back into an object: `code` is the only field code may branch
+ * on. Gate refusals and asks are `ok` answers, as they are on every MCP door.
  */
 export const ToolsPortOutcomeSchema = z
   .discriminatedUnion('ok', [

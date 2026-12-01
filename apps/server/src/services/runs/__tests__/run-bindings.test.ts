@@ -94,6 +94,16 @@ describe('anything less than certain links nothing (B1, B2)', () => {
     expect(bindings.link(bound('binding-a', STARTED + 1_000))).toBe(false);
   });
 
+  it('with a run whose owner is gone (another boot’s, its lease past)', () => {
+    const run = runIn('running');
+    db.update(turnRuns)
+      .set({ ownerEpoch: '01BOOTEPOCH0000000000000OLD', leaseUntil: STARTED })
+      .where(eq(turnRuns.id, run.id))
+      .run();
+    expect(bindings.link(bound('binding-a'))).toBe(false);
+    expect(store.get(run.id)?.status).not.toBe('running');
+  });
+
   it('with a run still starting', () => {
     runIn('starting');
     expect(bindings.link(bound('binding-a'))).toBe(false);

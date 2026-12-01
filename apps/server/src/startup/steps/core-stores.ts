@@ -112,6 +112,7 @@ import { wireScheduledChatMoves } from '../space-views.js';
 import { setCallerOwnerReader } from '../../routes/capability-caller.js';
 import { startSpaceComputers } from '../space-computers.js';
 import { currentServerRole } from '../../lib/server-role.js';
+import { requireRecordSink } from '../../services/session/turn-port/index.js';
 
 /** What {@link wireCoreStores} reads from the startup steps before it. */
 export interface WireCoreStoresInput {
@@ -234,6 +235,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       },
     },
   });
+  // Turn code that reports records needs a sink that takes them, before any turn starts (R4).
+  requireRecordSink();
   // Which boot carries out a room hand-off or a report is the outbox worker's lease on the
   // row's effect (spec §6.5, DOR-5217): registered before any room or report is written.
   setOutboxLeases(createRoomOutboxLeases(getRunRecord()!.effects, runs.epoch));

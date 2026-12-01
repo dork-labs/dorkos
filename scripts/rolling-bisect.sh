@@ -4,6 +4,7 @@
 #   scripts/rolling-bisect.sh decide <facts.json>
 #   scripts/rolling-bisect.sh facts <run-id>
 #   scripts/rolling-bisect.sh sweep
+#   scripts/rolling-bisect.sh probe <workflow-file> <origin-run-id> [<sha>]
 #
 # DOR-5122, under DOR-5098 (Dorian, Nov 23: release fast, fix forward). The
 # decision behind .github/workflows/rolling-bisect.yml.
@@ -68,9 +69,12 @@
 # exactly one decision: its key is the newest finished bisect run of the
 # origin (or the origin itself before any) and its attempt, `<id>-<attempt>`.
 # rolling-bisect.yml's `next` job uploads an artifact named
-# rolling-bisect-decided-<key> for every decision but `wait` and `decided`,
-# inside the workflow's concurrency group and before the report and revert
-# jobs start, so any later run reads it (`decided`) and does nothing.
+# rolling-bisect-decided-<key> for the newest decision it acted on (any but
+# `wait` and `decided`), inside the workflow's concurrency group and before
+# the report and revert jobs start, so any later run reads it (`decided`) and
+# does nothing. Since Dec 1 that job also waits for the bisect run it started
+# and decides again (scripts/rolling-bisect-next.sh), so the wake-ups above
+# are backstops.
 #
 # `sweep` finds, for each workflow in ROLLING_FILES, the bisects whose newest
 # bisect run finished in the last WINDOW seconds with none in flight and no
@@ -106,8 +110,14 @@
 # the tree's own workflow when that file did not change since G; when it did,
 # the answer is `inconclusive workflow-changed`.
 #
+# `probe` prints the id of the newest bisect run of <origin-run-id> in
+# <workflow-file>, found as `sweep` finds them (path, repository, event,
+# branch, then the title): the one titled for <sha> in any state, or without
+# <sha> the newest still in flight. Prints nothing when there is none. Reads
+# one listing. scripts/rolling-bisect-next.sh waits on the run it names.
+#
 # Exit codes: 0 a decision was printed; 2 usage or unreadable input.
-# Fixtures: scripts/test-rolling-bisect.sh.
+# Fixtures: scripts/test-rolling-bisect.sh, scripts/test-rolling-bisect-wait.sh.
 set -uo pipefail
 
 GH=${GH:-gh}
@@ -129,7 +139,8 @@ PROBES='[.workflow_runs[]? | select(.event == "workflow_dispatch" and .head_bran
     and ((.path // "") | sub("@.*$"; "")) == $path
     and ((.display_title // "") | test("^bisect [0-9a-f]{40} for run [1-9][0-9]*$")))
   | {id, attempt: .run_attempt, status, conclusion, head: .head_sha, wf: .workflow_id,
-     updated: .updated_at, of: (.display_title | split(" ")[4] | tonumber)}]'
+     updated: .updated_at, sha: (.display_title | split(" ")[1]),
+     of: (.display_title | split(" ")[4] | tonumber)}]'
 # Per bisected run with none in flight, its newest finished bisect run.
 LATEST='group_by(.of) | map(select(all(.[]; .status == "completed")) | max_by(.updated))'
 # Red push runs before H whose jobs are read in the search for G; a green run
@@ -137,7 +148,7 @@ LATEST='group_by(.of) | map(select(all(.[]; .status == "completed")) | max_by(.u
 SCAN=20
 
 usage() {
-  sed -n '4,6p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '4,7p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 err() {
@@ -413,9 +424,24 @@ sweep() {
   jq -r --argjson i $(((now / 900) % n)) '.[$i] | "\(.id) \(.wf)"' <<<"$picks"
 }
 
+probe() {
+  local file=$1 of=$2 sha=${3:-} runs
+  [[ " $ROLLING_FILES " == *" $file "* ]] || err "not a rolling workflow: $file"
+  repo_id
+  runs=$("$GH" api "repos/$REPO/actions/workflows/$file/runs?event=workflow_dispatch&branch=main&per_page=100") ||
+    err "could not read the dispatch runs of $file"
+  jq -r --argjson repo "$REPO_ID" --arg path ".github/workflows/$file" --argjson of "$of" --arg sha "$sha" \
+    "$PROBES"' | map(select(.of == $of and (if $sha == "" then .status != "completed" else .sha == $sha end)))
+      | max_by(.id) | .id // empty' <<<"$runs" || err "could not read the dispatch runs of $file"
+}
+
 case "${1:-}" in
   decide) [ $# -eq 2 ] || usage; decide "$2" ;;
   facts) [ $# -eq 2 ] && [[ "$2" =~ ^[1-9][0-9]*$ ]] || usage; facts "$2" ;;
   sweep) [ $# -eq 1 ] || usage; sweep ;;
+  probe)
+    [ $# -ge 3 ] && [ $# -le 4 ] && [[ "$3" =~ ^[1-9][0-9]*$ && "${4:-0000000000000000000000000000000000000000}" =~ ^[0-9a-f]{40}$ ]] || usage
+    probe "$2" "$3" "${4:-}"
+    ;;
   *) usage ;;
 esac

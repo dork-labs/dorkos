@@ -673,7 +673,7 @@ describe('editing and removing what is waiting', () => {
     const edited = editQueuedMessage(session, queued.outcome.messageId, {
       content: 'first draft, spelled properly',
     });
-    expect(edited !== 'not-yours' && edited?.content).toBe('first draft, spelled properly');
+    expect(typeof edited === 'object' && edited?.content).toBe('first draft, spelled properly');
 
     first.open();
     await settle();

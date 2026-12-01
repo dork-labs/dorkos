@@ -25,6 +25,8 @@
  */
 import type { OpencodeClient, SessionMessagesResponse } from '@opencode-ai/sdk';
 import { unwrap } from '../sessions/session-mapper.js';
+import type { PromptDispatch } from '../tool-turn/prompt.js';
+import { creditsPromptModel } from '../credits-mode.js';
 import { parseModelSelection } from './turn-input.js';
 
 /** The `{providerID, modelID}` pair `session.summarize` takes as its body. */
@@ -179,24 +181,26 @@ async function readConfiguredDefaultModel(
 }
 
 /**
- * Ask the sidecar to compact a session on `model`. `arm` runs right before the
- * request, so the turn's plugin checks cover compaction too (DOR-5258).
+ * Hand native compaction to the same subscribed, leased turn as a prompt.
+ * `publishToolTurn` runs right before the request, so the turn's plugin checks
+ * cover compaction too (DOR-5258).
  *
- * @param client - The sidecar's client.
- * @param ocSessionId - The OpenCode session to compact.
- * @param model - The model the summary runs on.
- * @param arm - Arms the turn's in-turn plugin checks.
+ * @param dispatch - The turn's sidecar client, session, plan and send hook.
+ * @param cwd - The chat's folder.
+ * @param trackedModel - The model the chat has recorded, if any.
  * @throws {Error} When the sidecar refuses the request.
  */
-export async function summarizeOpenCodeSession(
-  client: OpencodeClient,
-  ocSessionId: string,
-  model: OpenCodeModelSelection,
-  arm: () => void
+export async function dispatchOpenCodeCompaction(
+  { client, ocSessionId, plan, publishToolTurn }: PromptDispatch,
+  cwd: string,
+  trackedModel?: string
 ): Promise<void> {
-  arm();
+  const model =
+    plan.mode === 'credits'
+      ? creditsPromptModel(trackedModel, plan)
+      : await resolveCompactionModel(client, { ocSessionId, cwd, trackedModel });
+  publishToolTurn();
   const summarized = await client.session.summarize({ path: { id: ocSessionId }, body: model });
-  if (summarized.error !== undefined) {
-    throw new Error(`OpenCode session.summarize failed: ${JSON.stringify(summarized.error)}`);
-  }
+  if (summarized.error !== undefined)
+    throw new Error('OpenCode session.summarize failed: ' + JSON.stringify(summarized.error));
 }
