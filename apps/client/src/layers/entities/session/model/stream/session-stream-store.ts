@@ -58,6 +58,7 @@ import {
 } from './live-turn-retention';
 import { TURN_EVENT_TYPES } from './turn-event-types';
 import { applyRunningSubagent, rebaseRunningSubagents } from './running-subagents';
+import { answeredOnTarget, settleSendAgainstHistory } from './trigger-latch';
 
 /** Maximum number of sessions retained before LRU eviction (mirrors the chat store). */
 const MAX_RETAINED_SESSIONS = 20;
@@ -858,19 +859,8 @@ export const useSessionStreamStore: SessionStreamStore = create<
             // A (re)connect may have skipped `chat_activity` nudges in the gap,
             // so the Sent cards and "Stopped by" lines re-read (spin-off-chats §6).
             session.chatActivityVersion += 1;
-            // A snapshot whose history already ends with the optimistic message
-            // means the send was persisted server-side before this (re)connect —
-            // e.g. a mid-turn reconnect, where the user message is written at turn
-            // start. Keeping the optimistic copy would render the message twice
-            // until the turn settles. Content-compare is best-effort (a
-            // transformContent send won't match and self-heals at settle).
-            const optimistic = session.optimisticUserMessage;
-            if (optimistic) {
-              const lastUser = [...snapshot.messages].reverse().find((m) => m.role === 'user');
-              if (lastUser && lastUser.content === optimistic.content) {
-                session.optimisticUserMessage = null;
-              }
-            }
+            // This window's send, if the snapshot shows it already answered.
+            settleSendAgainstHistory(session);
           },
           false,
           'session-stream/applySnapshot'
@@ -925,6 +915,14 @@ export const useSessionStreamStore: SessionStreamStore = create<
             const hasContinuity = source.optimisticUserMessage !== null || source.triggerPending;
             if (!hasContinuity) return;
             const target = touchAndGet(state, toSessionId);
+            // The target already took a snapshot of the answered send (a fast
+            // first turn): moving either across would leave them for good.
+            const moving = source.optimisticUserMessage;
+            if (moving && answeredOnTarget(target, moving.content)) {
+              source.optimisticUserMessage = null;
+              source.triggerPending = false;
+              return;
+            }
             // The optimistic message moves only when the target has none — a
             // target-side optimistic (e.g. a send already re-keyed by the 202
             // path) is newer and wins.
