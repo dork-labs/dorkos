@@ -339,8 +339,9 @@ check 'decide: the refusal names the action and never echoes bad_version' 'yes n
   "$(grep -qF 'a rehearsal uses action=cut' "$tmp/d.out" && echo yes) $(grep -qF 0.142.0 "$tmp/d.out" && echo yes || echo no)"
 check 'decide: no rehearsal (a cron run): unchanged' '0 facts' "$(decide '' advance '')"
 live() { # <REHEARSE> <LIVE_VAR>: the live output of the summary step
+  local rehearse=$1 live_var=$2
   : >"$tmp/o"
-  (cd "$tmp/planjob" && PATH="$tmp/bin:$PATH" REHEARSE=$1 LIVE_VAR=$2 DECISION='NONE nothing' PICK='' P='' PLAN_EXIT='' \
+  (cd "$tmp/planjob" && PATH="$tmp/bin:$PATH" REHEARSE=$rehearse LIVE_VAR=$live_var DECISION='NONE nothing' PICK='' P='' PLAN_EXIT='' \
     VERSION='' PREVIOUS=0.141.0 ROLLBACK='' RUNNER_TEMP=$tmp GITHUB_OUTPUT=$tmp/o GITHUB_STEP_SUMMARY=$tmp/s \
     bash "$tmp/summary.sh" >/dev/null 2>&1)
   echo "$? $(sed -n 's/^live=//p' "$tmp/o")"
