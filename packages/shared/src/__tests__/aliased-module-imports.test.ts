@@ -102,8 +102,8 @@ describe('config-schema.ts does not drag a registered schema into the SRC-aliase
     // `registerPath` and are serialised inline; only a handful are registered as
     // named components, and those are the ones `.openapi()` is called on by
     // NAME — which is where the failure came from. The count is small on
-    // purpose; the case below pins the one that matters.
-    expect(registered.size).toBeGreaterThanOrEqual(3);
+    // purpose; the case below pins one that is still registered.
+    expect(registered.size).toBeGreaterThanOrEqual(2);
 
     const dangerous = sharedModulesExporting(registered);
     expect(dangerous.size).toBeGreaterThan(0);
@@ -128,12 +128,15 @@ describe('config-schema.ts does not drag a registered schema into the SRC-aliase
     ).toEqual([]);
   });
 
-  it('harness-schemas is one of the modules that rule is about', () => {
-    // The specific pairing the failure came from, asserted so the case above
+  it('relay-envelope-schemas is one of the modules that rule is about', () => {
+    // A pairing that is still registered by name, asserted so the case above
     // cannot pass because the registry scrape quietly stopped finding anything.
+    // The original pairing (harness-schemas' HarnessStatusResponseSchema) left
+    // the registry when the harness status read moved onto the capability
+    // mount, whose schemas reach the document inline rather than by name.
     const registered = registeredSchemaNames();
-    expect(registered).toContain('HarnessStatusResponseSchema');
-    expect(sharedModulesExporting(registered).has('harness-schemas')).toBe(true);
+    expect(registered).toContain('RelayFlowDirectionSchema');
+    expect(sharedModulesExporting(registered).has('relay-envelope-schemas')).toBe(true);
   });
 
   it('harness-ids.ts is a constants leaf, so holding two copies of it is harmless', () => {

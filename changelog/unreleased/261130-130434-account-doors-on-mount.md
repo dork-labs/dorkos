@@ -6,6 +6,7 @@ covers:
   - 'refactor(server): wire the profile doors from the route-door side file'
   - "feat(api): the mini app access revoke and a chat's app switch record what they changed"
   - 'fix(api): say "chat" and "way DorkOS reaches apps" in three moved capability descriptions'
+  - "fix(api): three tests follow the A1 train's moves"
 ---
 
 ### Changed
