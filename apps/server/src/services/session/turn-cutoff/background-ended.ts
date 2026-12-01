@@ -5,7 +5,7 @@
  *
  * - the one-time `background_stopped` note to its next turn, with the reason
  *   (`background-stopped.ts`), so the agent does not wait on work that will
- *   never report. Owed at once, before the line is saved;
+ *   never report. Owed once the outcome is known, before the line is settled;
  * - the saved line the chat shows (`chat-messages/stops/background-stop-record.ts`),
  *   keyed once per chat and ending so it survives a restart and is written once.
  *
@@ -21,12 +21,14 @@ import { noteBackgroundStopped } from './background-stopped.js';
  */
 export function backgroundEndingReport(saveLine?: (ending: BackgroundEnding) => Promise<void>) {
   return (ending: BackgroundEnding): Promise<void> | void => {
-    noteBackgroundStopped(ending.sessionId, {
-      answer: ending.outcome,
-      at: ending.at,
-      reason: ending.reason,
-      jobs: ending.jobs,
-    });
+    if (ending.outcome !== 'pending' && ending.jobs > 0) {
+      noteBackgroundStopped(ending.sessionId, {
+        answer: ending.outcome,
+        at: ending.at,
+        reason: ending.reason,
+        jobs: ending.jobs,
+      });
+    }
     return saveLine?.(ending);
   };
 }

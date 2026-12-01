@@ -20,12 +20,16 @@ async function flush(): Promise<void> {
   for (let i = 0; i < 20; i += 1) await Promise.resolve();
 }
 
-/** A warm pump running `jobs` background tasks, and the endings it reports. */
+/**
+ * A warm pump running `jobs` background tasks, and the endings it reports,
+ * each with how many times the process had been closed when it was told.
+ */
 async function warmPump(
   jobs: Array<{ id: string; type: 'local_bash' | 'local_agent' }>,
   wedged = false
 ) {
-  const endings: PumpWorkEnding[] = [];
+  const endings: Array<Omit<PumpWorkEnding, 'at'> & { closed: number }> = [];
+  const keys = new Set<number>();
   let query: FakeQuery | undefined;
   const pump = new SessionPump({
     sessionId: 'chat-lark',
@@ -36,12 +40,15 @@ async function warmPump(
       return q;
     },
     drainGraceMs: 20,
-    onWorkEnded: (ending) => endings.push(ending),
+    onWorkEnded: ({ at, ...ending }) => {
+      keys.add(at);
+      endings.push({ ...ending, closed: query!.closed });
+    },
   });
   await pump.warm();
   query!.emit(backgroundTasksMessage(jobs));
   await flush();
-  return { pump, endings };
+  return { pump, endings, keys };
 }
 
 /** Run an ending, letting both grace windows elapse under the fake clock. */
@@ -65,35 +72,52 @@ afterEach(() => {
 
 describe('the ending a warm process reports', () => {
   it('reports the four-hour ceiling once, with the jobs it held', async () => {
-    const { pump, endings } = await warmPump([{ id: 'helper-1', type: 'local_agent' }]);
+    const { pump, endings, keys } = await warmPump([{ id: 'helper-1', type: 'local_agent' }]);
     vi.advanceTimersByTime(SESSIONS.BACKGROUND_WORK_PARK_CEILING_MS);
     expect(await settle(pump.reap())).toBe(true);
-    expect(endings).toEqual([{ reason: 'ceiling', jobs: 1, outcome: 'ended' }]);
+    // Saved before the close, settled after it, under one key.
+    expect(endings).toEqual([
+      { reason: 'ceiling', jobs: 1, outcome: 'pending', closed: 0 },
+      { reason: 'ceiling', jobs: 1, outcome: 'ended', closed: 1 },
+    ]);
+    expect(keys.size).toBe(1);
   });
 
   it('reports a slot reclaim of a process holding only shells', async () => {
     const { pump, endings } = await warmPump(TWO_SHELLS);
     expect(await settle(pump.reapReclaimable())).toBe(true);
-    expect(endings).toEqual([{ reason: 'reclaim', jobs: 2, outcome: 'ended' }]);
+    expect(endings).toEqual([
+      { reason: 'reclaim', jobs: 2, outcome: 'pending', closed: 0 },
+      { reason: 'reclaim', jobs: 2, outcome: 'ended', closed: 1 },
+    ]);
   });
 
   it.each(['pause', 'credits'] as const)('reports a %s stop with its own reason', async (why) => {
     const { pump, endings } = await warmPump(TWO_SHELLS);
     await settle(pump.teardown('stop', why));
-    expect(endings).toEqual([{ reason: why, jobs: 2, outcome: 'ended' }]);
+    expect(endings).toEqual([
+      { reason: why, jobs: 2, outcome: 'pending', closed: 0 },
+      { reason: why, jobs: 2, outcome: 'ended', closed: 1 },
+    ]);
   });
 
   it('says some may still run when the process outlives its grace', async () => {
     const { pump, endings } = await warmPump(TWO_SHELLS, true);
     await settle(pump.teardown('stop', 'pause'));
-    expect(endings).toEqual([{ reason: 'pause', jobs: 2, outcome: 'may-remain' }]);
+    expect(endings).toEqual([
+      { reason: 'pause', jobs: 2, outcome: 'pending', closed: 0 },
+      { reason: 'pause', jobs: 2, outcome: 'may-remain', closed: 1 },
+    ]);
   });
 
   it('reports a record sweep past the ceiling as the ceiling, the only time it ends work', async () => {
     const { pump, endings } = await warmPump(TWO_SHELLS);
     vi.advanceTimersByTime(SESSIONS.BACKGROUND_WORK_PARK_CEILING_MS);
     await settle(pump.teardown('sweep'));
-    expect(endings).toEqual([{ reason: 'ceiling', jobs: 2, outcome: 'ended' }]);
+    expect(endings).toEqual([
+      { reason: 'ceiling', jobs: 2, outcome: 'pending', closed: 0 },
+      { reason: 'ceiling', jobs: 2, outcome: 'ended', closed: 1 },
+    ]);
   });
 
   it('reports nothing for an idle end, which waits until nothing runs', async () => {

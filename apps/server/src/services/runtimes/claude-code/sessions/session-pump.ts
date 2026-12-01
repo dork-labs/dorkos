@@ -744,20 +744,27 @@ export class SessionPump {
   }
 
   /**
-   * Save which ending DorkOS chose and the jobs the process holds now, before
-   * it is closed; nothing for an ending with no reason or no jobs.
+   * Save which ending DorkOS chose and the jobs the process holds now, and
+   * report it `pending`, before it is closed; nothing for an ending with no
+   * reason or no jobs.
    */
   private saveWorkEnding(reason: PumpWorkEnding['reason'] | undefined): void {
     const jobs = this.liveTaskIds().length;
+    const at = Date.now();
     this.workEnding =
-      reason !== undefined && jobs > 0 ? { reason, jobs, outcome: 'ended' } : undefined;
+      reason !== undefined && jobs > 0 ? { reason, jobs, at, outcome: 'pending' } : undefined;
+    if (this.workEnding) this.reportWorkEnding(this.workEnding);
   }
 
-  /** Report an ending {@link drain} took, once the process is gone (or its grace ran out). */
-  private reportWorkEnding(ending: PumpWorkEnding | undefined, exited: boolean): void {
+  /**
+   * Tell the observer about an ending: `pending` as saved, or the outcome
+   * {@link drain} learned once the process is gone (or its grace ran out).
+   */
+  private reportWorkEnding(ending: PumpWorkEnding | undefined, exited?: boolean): void {
     if (!ending) return;
+    const outcome = exited === undefined ? 'pending' : exited ? 'ended' : 'may-remain';
     try {
-      this.opts.onWorkEnded?.({ ...ending, outcome: exited ? ending.outcome : 'may-remain' });
+      this.opts.onWorkEnded?.({ ...ending, outcome });
     } catch (err) {
       logger.warn('[SessionPump] a work-ended observer threw', {
         sessionId: this.sessionId,

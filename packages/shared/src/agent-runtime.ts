@@ -2649,10 +2649,12 @@ export interface BackgroundEnding {
   /** How many background jobs were running when it ended. */
   jobs: number;
   /**
-   * `ended` when DorkOS saw it all stop; `may-remain` when it could not
-   * confirm that, so the words never say "stopped".
+   * `pending` when reported before the work is closed, so the fact outlives a
+   * restart (it reads as `may-remain` until settled); then `ended` when DorkOS
+   * saw it all stop, or `may-remain` when it could not confirm that, so the
+   * words never say "stopped".
    */
-  outcome: 'ended' | 'may-remain';
-  /** When it ended, as epoch ms; part of the saved line's key. */
+  outcome: 'pending' | 'ended' | 'may-remain';
+  /** When DorkOS decided to end it, as epoch ms; part of the saved line's key. */
   at: number;
 }

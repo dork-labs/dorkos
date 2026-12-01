@@ -507,8 +507,9 @@ export class CodexBackgroundWork {
 
   /**
    * The ceiling: stop the task and every other leftover of the same turn (they
-   * were tracked together, so they reach it together), then report the ending
-   * once, with how many jobs and whether all of it stopped (DOR-3844).
+   * were tracked together, so they reach it together). The ending is reported
+   * `pending` before the stop and settled after it, with how many jobs and
+   * whether all of it stopped (DOR-3844).
    */
   private reachCeiling(taskId: string): void {
     const first = this.tasks.get(taskId);
@@ -522,6 +523,10 @@ export class CodexBackgroundWork {
       sessionId,
       tasks: due.length,
     });
+    // Saved before the stop, so the line outlives a restart in between.
+    const report = this.options.onEnded ?? reportBackgroundEnded;
+    const at = Date.now();
+    report({ sessionId, reason: 'ceiling', jobs: due.length, outcome: 'pending', at });
     void Promise.allSettled(due.map((tracked) => this.options.terminate(tracked.task))).then(
       (results) => {
         let jobs = 0;
@@ -545,11 +550,9 @@ export class CodexBackgroundWork {
           if (result.value.stopped || result.value.mayRemain) jobs += 1;
           mayRemain ||= result.value.mayRemain;
         });
-        // Every one had just ended on its own: DorkOS ended nothing, so no line.
-        if (jobs === 0) return;
+        // No jobs: every one had just ended on its own, which withdraws the line.
         const outcome = mayRemain ? 'may-remain' : 'ended';
-        const report = this.options.onEnded ?? reportBackgroundEnded;
-        report({ sessionId, reason: 'ceiling', jobs, outcome, at: Date.now() });
+        report({ sessionId, reason: 'ceiling', jobs, outcome, at });
       }
     );
   }

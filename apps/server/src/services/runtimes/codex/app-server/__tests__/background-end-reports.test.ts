@@ -56,9 +56,13 @@ describe('the ceiling', () => {
     work.track([task('cmd-1'), task('helper-1', { kind: 'agent', processId: undefined })]);
     await vi.advanceTimersByTimeAsync(CEILING * 3);
     expect(terminate).toHaveBeenCalledTimes(2);
+    // Saved before the stop, settled after it, under one key.
+    const at = expect.any(Number);
     expect(ended).toEqual([
-      { sessionId: 's1', reason: 'ceiling', jobs: 2, outcome: 'ended', at: expect.any(Number) },
+      { sessionId: 's1', reason: 'ceiling', jobs: 2, outcome: 'pending', at },
+      { sessionId: 's1', reason: 'ceiling', jobs: 2, outcome: 'ended', at },
     ]);
+    expect(ended[0]!.at).toBe(ended[1]!.at);
   });
 
   it.each([
@@ -68,14 +72,17 @@ describe('the ceiling', () => {
     const { work } = tracker(answer);
     work.track([task('cmd-1')]);
     await vi.advanceTimersByTimeAsync(CEILING);
-    expect(ended).toMatchObject([{ reason: 'ceiling', jobs: 1, outcome: 'may-remain' }]);
+    expect(ended).toMatchObject([
+      { reason: 'ceiling', jobs: 1, outcome: 'pending' },
+      { reason: 'ceiling', jobs: 1, outcome: 'may-remain' },
+    ]);
   });
 
-  it('reports nothing when every task had just ended on its own', async () => {
+  it('withdraws its line when every task had just ended on its own', async () => {
     const { work } = tracker(async () => ({ stopped: false, mayRemain: false }));
     work.track([task('cmd-1')]);
     await vi.advanceTimersByTimeAsync(CEILING);
-    expect(ended).toEqual([]);
+    expect(ended).toMatchObject([{ outcome: 'pending', jobs: 1 }, { jobs: 0 }]);
   });
 
   it('keeps two turns’ leftovers as two endings', async () => {
@@ -84,7 +91,7 @@ describe('the ceiling', () => {
     await vi.advanceTimersByTimeAsync(CEILING / 2);
     work.track([task('cmd-2')]);
     await vi.advanceTimersByTimeAsync(CEILING);
-    expect(ended.map((e) => e.jobs)).toEqual([1, 1]);
+    expect(ended.filter((e) => e.outcome === 'ended').map((e) => e.jobs)).toEqual([1, 1]);
   });
 });
 
@@ -117,11 +124,14 @@ describe('a pause and a credits unlink', () => {
     h.host.home(PERSON_HOME).nextTurn(backgroundCommandTurn('pnpm dev').script);
     await h.run(h.request({ sessionId: 's1' }));
     expect(await h.transport.endSession('s1', 'pause')).toBe(true);
-    await vi.waitFor(() => expect(ended).toHaveLength(1));
-    expect(ended[0]).toMatchObject({ sessionId: 's1', reason: 'pause', jobs: 1 });
+    expect(ended).toMatchObject([
+      { sessionId: 's1', reason: 'pause', jobs: 1, outcome: 'pending' },
+      { sessionId: 's1', reason: 'pause', jobs: 1 },
+    ]);
+    expect(ended[1]!.outcome).not.toBe('pending');
     // Nothing left: ending it again reports nothing more.
     expect(await h.transport.endSession('s1', 'pause')).toBe(false);
-    expect(ended).toHaveLength(1);
+    expect(ended).toHaveLength(2);
   });
 
   it('reports nothing for an ending with no reason, or no background work', async () => {
@@ -150,7 +160,9 @@ describe('a pause and a credits unlink', () => {
     h.host.home(CREDITS_ENV_HOME).nextTurn(backgroundCommandTurn('pnpm dev').script);
     await h.run(h.request({ sessionId: 's1', launch: credits as never }));
     await h.transport.closeCreditsProcess();
-    await vi.waitFor(() => expect(ended).toHaveLength(1));
-    expect(ended[0]).toMatchObject({ sessionId: 's1', reason: 'credits', jobs: 1 });
+    expect(ended).toMatchObject([
+      { sessionId: 's1', reason: 'credits', jobs: 1, outcome: 'pending' },
+      { sessionId: 's1', reason: 'credits', jobs: 1 },
+    ]);
   });
 });

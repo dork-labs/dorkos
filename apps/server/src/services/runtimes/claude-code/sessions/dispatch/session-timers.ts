@@ -32,7 +32,7 @@
  * The same ending owes the chat a line when it took background jobs with it
  * (DOR-3844, {@link reportWorkEnded}): the pump saves which ending it was (the
  * ceiling, a slot reclaim, a pause, a credits unlink) and what was running, and
- * reports it once the process is gone.
+ * reports it `pending` before the close and settled once the process is gone.
  *
  * @module services/runtimes/claude-code/sessions/dispatch/session-timers
  */
@@ -80,6 +80,5 @@ export function endSessionTimers(
  * @param key - The session's resolved key
  */
 export function reportWorkEnded(key: string) {
-  return (ending: PumpWorkEnding): void =>
-    reportBackgroundEnded({ sessionId: key, ...ending, at: Date.now() });
+  return (ending: PumpWorkEnding): void => reportBackgroundEnded({ sessionId: key, ...ending });
 }

@@ -10,8 +10,12 @@
  * the one-time note to the chat's next turn, and the saved line the chat
  * shows. Runtimes depend on this hook only, never on the session side.
  *
- * An ending that held no background jobs reports nothing: an idle end, or a
- * process held only by timers, has no line to show.
+ * Each ending is reported twice under one key (chat, reason, `at`): first
+ * `pending`, BEFORE the work is closed, so the fact is saved even if the
+ * server dies mid-close; then its outcome once known. A settled report with
+ * no jobs (everything had just ended on its own) withdraws the pending line.
+ * A pending report with no jobs is dropped: an idle end, or a process held
+ * only by timers, has no line to show.
  *
  * @module services/runtimes/shared/background/background-endings
  */
@@ -39,7 +43,7 @@ export function connectBackgroundEndingReporter(next: BackgroundEndingReporter |
  * @param ending - What ended, why, and whether all of it stopped.
  */
 export function reportBackgroundEnded(ending: BackgroundEnding): void {
-  if (ending.jobs <= 0 || !reporter) return;
+  if (!reporter || (ending.jobs <= 0 && ending.outcome === 'pending')) return;
   const warn = (err: unknown) =>
     logger.warn('[background-endings] could not report an ending', {
       sessionId: ending.sessionId,

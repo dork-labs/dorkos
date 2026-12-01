@@ -195,6 +195,8 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   // The computer side's view of those rows: a rekey carries them, a history reads stops.
   wireChatRowsPort(chatMessageStore);
   // When DorkOS itself ends a chat's background work, the chat keeps a line saying why (DOR-3844).
+  // A line saved before its close whose outcome a stop cut off says some may still run.
+  chatMessageStore.settlePendingBackgroundStops();
   connectBackgroundEndingReporter(
     backgroundEndingReport(
       backgroundEndingWriter({

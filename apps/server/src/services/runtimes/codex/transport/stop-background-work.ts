@@ -89,9 +89,10 @@ export async function interruptHelperTurn(
 
 /**
  * End one chat's background work because DorkOS chose to (DOR-3844), and
- * report it with why, how many jobs, and the stop's answer: `may-remain`
- * when it could not confirm everything stopped. Without a reason it stops and
- * reports nothing.
+ * report it with why and how many jobs: `pending` before the stop, then the
+ * stop's answer (`may-remain` when it could not confirm everything stopped;
+ * no jobs when nothing was left to stop, which withdraws the line). Without a
+ * reason it stops and reports nothing.
  *
  * @param sessionId - The chat.
  * @param reason - Why DorkOS ended it, when the caller knows.
@@ -107,9 +108,18 @@ export async function endChatBackground(
   report: (ending: BackgroundEnding) => void = reportBackgroundEnded
 ): Promise<'none' | 'ended' | 'may-remain'> {
   const jobs = background.runningTasks(sessionId).length;
+  const at = Date.now();
+  // Saved before the stop, so the line outlives a restart in between.
+  if (reason !== undefined && jobs > 0) report({ sessionId, reason, jobs, outcome: 'pending', at });
   const answer = await stop().catch(() => 'may-remain' as const);
-  if (reason !== undefined && answer !== 'none') {
-    report({ sessionId, reason, jobs, outcome: answer, at: Date.now() });
+  if (reason !== undefined && jobs > 0) {
+    report({
+      sessionId,
+      reason,
+      jobs: answer === 'none' ? 0 : jobs,
+      outcome: answer === 'none' ? 'ended' : answer,
+      at,
+    });
   }
   return answer;
 }

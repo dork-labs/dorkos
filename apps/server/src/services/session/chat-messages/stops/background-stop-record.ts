@@ -75,11 +75,16 @@ export async function recordBackgroundStop(
 }
 
 /** What {@link backgroundEndingWriter} needs. */
-export type BackgroundEndingDeps = Omit<BackgroundStopDeps, 'stopBackgroundWork'>;
+export type BackgroundEndingDeps = Omit<BackgroundStopDeps, 'store' | 'stopBackgroundWork'> & {
+  store: Pick<ChatMessageStore, 'insert' | 'get' | 'update' | 'delete'> | undefined;
+};
 
 /**
  * The line writer startup hands to `backgroundEndingReport`: one row per chat and
- * ending, the reason and job count in its `summary`.
+ * ending, the reason and job count in its `summary`. Saved `pending` before the
+ * work is closed and settled once the outcome is known; a row still pending at
+ * boot is settled `may-remain` (`ChatMessageStore.settlePendingBackgroundStops`).
+ * A pending row reads as `may-remain` meanwhile.
  *
  * @param deps - The store, the canonical id, and the windows to tell.
  */
@@ -88,9 +93,19 @@ export function backgroundEndingWriter(deps: BackgroundEndingDeps) {
     if (!deps.store) return;
     const canonical = await deps.canonicalId(ending.sessionId).catch(() => ending.sessionId);
     const id = `background-end-${canonical}-${ending.reason}-${ending.at}`;
-    if (deps.store.get(id)) return;
+    const row = deps.store.get(id);
     const summary = JSON.stringify({ ending: ending.reason, jobs: ending.jobs });
-    deps.store.insert({ ...backgroundStopRow(id, canonical, ending.outcome), summary });
+    if (ending.jobs <= 0) {
+      // Everything had just ended on its own: DorkOS ended nothing, so no line.
+      if (row?.text !== 'pending') return;
+      deps.store.delete(id);
+    } else if (!row) {
+      deps.store.insert({ ...backgroundStopRow(id, canonical, ending.outcome), summary });
+    } else if (row.text === 'pending' && ending.outcome !== 'pending') {
+      deps.store.update(id, { text: ending.outcome, summary });
+    } else {
+      return; // Already saved, or already settled: written once.
+    }
     deps.announce(ending.sessionId);
   };
 }
@@ -102,7 +117,7 @@ export function backgroundEndingWriter(deps: BackgroundEndingDeps) {
 function backgroundStopRow(
   id: string,
   chatId: string,
-  answer: 'ended' | 'may-remain'
+  answer: 'pending' | 'ended' | 'may-remain'
 ): Parameters<ChatMessageStore['insert']>[0] {
   return {
     id,

@@ -323,8 +323,10 @@ export type PumpStopReason = SessionEndReason;
 /**
  * Background work DorkOS ended with this process, for {@link SessionPumpOptions.onWorkEnded}
  * (DOR-3844). Only the endings DorkOS chose with jobs still running: the
- * four-hour ceiling, a slot reclaim, a pause and a credits unlink. An idle
- * reap has none, because it waits until nothing runs.
+ * four-hour ceiling (a record sweep past it included), a slot reclaim, a
+ * pause and a credits unlink. An idle reap has none, because it waits until
+ * nothing runs. Told twice, with one `at`: `pending` before the close, then
+ * the outcome once the process is gone.
  */
 export interface PumpWorkEnding {
   /** Which ending it was. */
@@ -332,10 +334,12 @@ export interface PumpWorkEnding {
   /** How many background jobs the process named live when it was ended. */
   jobs: number;
   /**
-   * `ended` when the process exited inside its grace, taking its shells with
-   * it; `may-remain` when it had not, so some work may still run.
+   * `pending` before the close; then `ended` when the process exited inside its
+   * grace, taking its shells with it, or `may-remain` when it had not.
    */
-  outcome: 'ended' | 'may-remain';
+  outcome: 'pending' | 'ended' | 'may-remain';
+  /** When DorkOS decided to end it, as epoch ms; the key both reports share. */
+  at: number;
 }
 
 /** One message being dispatched into the pump. */
@@ -430,9 +434,9 @@ export interface SessionPumpOptions {
    */
   onBackgroundWorkChange?: (holding: boolean) => void;
   /**
-   * DorkOS ended this process while it held background jobs (DOR-3844), told
-   * once the process is gone so the outcome is known. A throw is logged and
-   * swallowed.
+   * DorkOS is ending this process while it holds background jobs (DOR-3844):
+   * told `pending` before the close, so the fact outlives a restart, and again
+   * once the process is gone with the outcome. A throw is logged and swallowed.
    */
   onWorkEnded?: (ending: PumpWorkEnding) => void;
   /** Override the grace window between the polite close and the forceful one. */

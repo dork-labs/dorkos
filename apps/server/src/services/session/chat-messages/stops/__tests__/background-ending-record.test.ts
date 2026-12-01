@@ -73,6 +73,41 @@ describe('backgroundEndingWriter', () => {
     expect(announce).not.toHaveBeenCalled();
   });
 
+  /** The chat's lines, as its windows read them. */
+  const lines = (store = storeOver()) =>
+    store
+      .listBackgroundStopsOf('chat-wren-canonical')
+      .map((row) => backgroundStopNotice(row).background);
+
+  it('saves the line before the close and settles it in place once the outcome is known', async () => {
+    const write = writerOver(storeOver());
+    await write(ending({ outcome: 'pending' }));
+    // Until it settles it reads as "some may still be running", never "stopped".
+    expect(lines()).toEqual(['may-remain']);
+    await write(ending({ outcome: 'ended' }));
+    expect(lines()).toEqual(['ended']);
+    // A late duplicate of the pending report never undoes the outcome.
+    await write(ending({ outcome: 'pending' }));
+    expect(lines()).toEqual(['ended']);
+  });
+
+  it('shows may-remain once when the server stopped between the save and the outcome', async () => {
+    await writerOver(storeOver())(ending({ outcome: 'pending' }));
+    // The restart: a new store over the same database, settled at boot.
+    const restarted = storeOver();
+    expect(restarted.settlePendingBackgroundStops()).toBe(1);
+    expect(restarted.settlePendingBackgroundStops()).toBe(0);
+    expect(lines(restarted)).toEqual(['may-remain']);
+    expect(restarted.listBackgroundStopsOf('chat-wren-canonical')[0]!.text).toBe('may-remain');
+  });
+
+  it('withdraws the saved line when DorkOS turned out to end nothing', async () => {
+    const write = writerOver(storeOver());
+    await write(ending({ outcome: 'pending' }));
+    await write(ending({ outcome: 'ended', jobs: 0 }));
+    expect(lines()).toEqual([]);
+  });
+
   it('keeps two endings of one chat as two lines', async () => {
     const write = writerOver(storeOver());
     await write(ending());
@@ -99,10 +134,16 @@ describe('reportBackgroundEnded', () => {
     expect(takeBackgroundStoppedForTurn([], 'chat-wren')).toBeNull();
   });
 
-  it('reports nothing for an ending that held no jobs', async () => {
+  it('owes no note while the ending is still pending', () => {
+    connectBackgroundEndingReporter(backgroundEndingReport(async () => {}));
+    reportBackgroundEnded(ending({ outcome: 'pending' }));
+    expect(takeBackgroundStoppedForTurn([], 'chat-wren')).toBeNull();
+  });
+
+  it('reports nothing for an ending found to hold no jobs before its close', async () => {
     const writer = vi.fn(async () => {});
     connectBackgroundEndingReporter(backgroundEndingReport(writer));
-    reportBackgroundEnded(ending({ jobs: 0 }));
+    reportBackgroundEnded(ending({ jobs: 0, outcome: 'pending' }));
     await Promise.resolve();
     expect(writer).not.toHaveBeenCalled();
     expect(takeBackgroundStoppedForTurn([], 'chat-wren')).toBeNull();
