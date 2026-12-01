@@ -186,8 +186,8 @@ decide() {
           elif $i.pr != "merged" then
             if ($i.branchSha | sha | not) or $i.branchSha != $i.base then
               "WAIT release/\($v) has no merged release PR and is not at a main commit (cut by hand?)"
-            elif $r.pPrev == $i.branchSha and $r.newest == $r.bad and $r.aheadBy == 1 and ($r.prev | semver) then
-              if ($f.hold // "") != "" then "WAIT DAILY_RELEASE_HOLD is set: \($f.hold)" else "ROLLBACK \($r.bad) \($r.prev) \($r.pPrev)" end
+            elif $r.pPrev == $i.branchSha and $r.newest == $r.bad and $r.aheadBy == 1 and ($r.prev | semver) then (if ($f.hold // "") != "" then "WAIT DAILY_RELEASE_HOLD is set: \($f.hold)" else "ROLLBACK \($r.bad) \($r.prev) \($r.pPrev)" end)
+            elif ($r.bad // "") != "" and ($f.holdIssue.title // "") == "Release hold: v\($r.bad) was rolled back" then "REFUSE release/\($v) is the rollback of v\($r.bad), but the branch is not at the commit of v\($r.prev // "?") (\($r.pPrev // "?")) with v\($r.bad) the newest on npm and v\($r.prev // "?") one commit on main; a rollback ships only that commit"
             else stop($f) // "RESUME \($i.version) \($i.branchSha)" end
           elif $i.tag | not then "TAG \($i.version)"
           elif $i.onNpm | not then
