@@ -832,7 +832,7 @@ contains 'advance: the mentions check comes from main' '            .claude/scri
 contains 'advance: main checked out by the SHA it read' '          ref: ${{ steps.base.outputs.b }}' "$adv"
 contains 'advance: B reaches the step through env' '          B: ${{ steps.base.outputs.b }}' "$adv"
 check 'advance: no expression inside a run block' no \
-  "$(awk '/^        run: \|/ {on = 1; next} on && /^      - / {on = 0} on && /\$\{\{/ {print "yes"; exit}' <<<"$adv" | grep -q yes && echo yes || echo no)"
+  "$(awk '/^        run: \|/ {on = 1; next} on && /^      - / {on = 0} on && /\$\{\{/ {found = 1} END {print (found ? "yes" : "no")}' <<<"$adv")"
 contains 'advance: surfaces with its own token' 'APP_TOKEN=$SURFACES_TOKEN bash tools/scripts/daily-release.sh surfaces "$VERSION"' "$adv"
 contains 'advance: back-merge with its own token, on the checkout of B' 'APP_TOKEN=$BACKMERGE_TOKEN bash tools/scripts/daily-release.sh backmerge "$VERSION" main "$B"' "$adv"
 contains 'advance: Homebrew with the workflow token only' 'bash tools/scripts/daily-release.sh homebrew "$VERSION"' "$adv"
