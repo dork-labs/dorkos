@@ -145,6 +145,13 @@ export const BackgroundStoppedDataSchema = z.object({
   jobs: z.number().int().positive().optional(),
 });
 
+/** The `turn_cutoff` context entry, as the additional-context union holds it. */
+export const TurnCutoffEntrySchema = z.object({
+  kind: z.literal('turn_cutoff'),
+  scope: z.literal('per-turn'),
+  data: TurnCutoffDataSchema,
+});
+
 /** The `timers_stopped` context entry, as the additional-context union holds it. */
 export const TimersStoppedEntrySchema = z.object({
   kind: z.literal('timers_stopped'),
