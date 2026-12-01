@@ -111,6 +111,8 @@ const parts: WireParts = {
         },
         call: (call) => dialer.call(call),
         open: () => void dialer.onViewerOpen(LATER),
+        boot: () => dialer.keepUp(),
+        close: () => dialer.close(),
       };
     },
     rawComputer: (socket, features, identity) =>

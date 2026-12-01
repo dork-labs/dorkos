@@ -230,7 +230,7 @@ export interface RunStoreOptions {
    * the run as stored and the status it left: where a run's `start_turn`
    * settles, goes back to `pending`, or wakes its chat's waiting starts (§6.2).
    */
-  onMoved?: (run: TurnRun, from: RunStatus) => void;
+  onMoved?: (run: TurnRun, from: RunStatus, cause?: RequeueCause) => void;
   /**
    * Called when a chat's runs read differently without a status move (§4.6,
    * `run_update`): a run created, a column annotated, runs moved to another
@@ -239,3 +239,24 @@ export interface RunStoreOptions {
    */
   onChanged?: (chatKey: string) => void;
 }
+
+/**
+ * Why a run went back in line from `starting` (transition 8), or was handed
+ * back while still `queued` (T5): a closed list (spec §4.7, T11b). Only these
+ * two give a protected source's claim back, because only these are the
+ * computer's own word that the runtime was not given the words:
+ *
+ * - `hand_back`: the computer handed the run back before the line (a busy
+ *   chat, a refused write-lock, a failure while the launch was prepared, a
+ *   clean stop).
+ * - `runtime_opened`: a turn the runtime opened by itself took the chat while
+ *   the launch waited for the lock.
+ *
+ * A move with no cause, or one not on the list (its owner is gone, its lease
+ * ran out, recovery put it back), is never a hand-back: a claimed protected
+ * run ends `outcome_unknown` instead.
+ */
+export const REQUEUE_CAUSES = ['hand_back', 'runtime_opened'] as const;
+
+/** One of {@link REQUEUE_CAUSES}. */
+export type RequeueCause = (typeof REQUEUE_CAUSES)[number];

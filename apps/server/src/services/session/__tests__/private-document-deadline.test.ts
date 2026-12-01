@@ -264,7 +264,6 @@ describe('private document dispatch deadlines', () => {
       originAuthorityDigest: accepted.receipt.originAuthorityDigest,
       sourceGeneration: accepted.receipt.sourceGeneration,
       dispatchAttemptId: null,
-      turnStartSeq: null,
       settledAt: null,
       cancellationCode: null,
     });
@@ -401,7 +400,6 @@ describe('private document dispatch deadlines', () => {
       id: accepted.receipt.id,
       state: 'cancelled',
       dispatchAttemptId: null,
-      turnStartSeq: null,
     });
   });
 

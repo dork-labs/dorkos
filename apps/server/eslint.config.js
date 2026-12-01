@@ -107,6 +107,19 @@ const COMPUTER_OWNER_SLOT_BAN = {
     'Only startup/steps/computer-owner.ts fills the computer-owner check (member checks G10). Call wireComputerOwner(), which always builds its own.',
 };
 
+// The room viewer makers (member checks G8a, DOR-5150; t1m Q4 condition 2, Security t2d S2):
+// a `RoomViewer` says whether its holder sees every room and operates, so only named files
+// may make one. Today none does; G8a's later steps add each caller here by name, in a block
+// that restates the other bans, and on Security's path list (`__tests__/room-viewer-makers.test.ts`
+// pins both). Tests may call them. Rides `@typescript-eslint/no-restricted-imports`, so every
+// block below that sets that rule restates it.
+const ROOM_VIEWER_MAKER_BAN = {
+  regex: '(?:^|/)member-checks(?:/index|/member-gate)?(?:\\.js)?$',
+  importNames: ['roomViewerFor', 'ownerRoomViewer', 'authorRoomViewer'],
+  message:
+    "Only the files named beside ROOM_VIEWER_MAKER_BAN make a room viewer (member checks G8a). Add the file there, and to Security's path list.",
+};
+
 // SDK confinement (Hard Rule #2): each agent SDK is importable only inside its
 // own runtime adapter directory. Flat-config rule entries REPLACE (not merge),
 // so every block below that configures `no-restricted-imports` must restate
@@ -645,6 +658,7 @@ export default defineConfig([
             MEMBER_DIRECTORY_SLOT_BAN,
             CALLER_OWNER_READER_SLOT_BAN,
             COMPUTER_OWNER_SLOT_BAN,
+            ROOM_VIEWER_MAKER_BAN,
           ],
         },
       ],
@@ -685,6 +699,7 @@ export default defineConfig([
             MEMBER_DIRECTORY_SLOT_BAN,
             CALLER_OWNER_READER_SLOT_BAN,
             COMPUTER_OWNER_SLOT_BAN,
+            ROOM_VIEWER_MAKER_BAN,
           ],
         },
       ],
@@ -702,6 +717,7 @@ export default defineConfig([
             MEMBER_DIRECTORY_SLOT_BAN,
             CALLER_OWNER_READER_SLOT_BAN,
             COMPUTER_OWNER_SLOT_BAN,
+            ROOM_VIEWER_MAKER_BAN,
           ],
         },
       ],
@@ -719,6 +735,7 @@ export default defineConfig([
             MEMBER_DIRECTORY_SLOT_BAN,
             CALLER_OWNER_READER_SLOT_BAN,
             COMPUTER_OWNER_SLOT_BAN,
+            ROOM_VIEWER_MAKER_BAN,
           ],
         },
       ],
@@ -736,6 +753,7 @@ export default defineConfig([
             ...REGISTRY_BIND_BANS,
             CALLER_OWNER_READER_SLOT_BAN,
             COMPUTER_OWNER_SLOT_BAN,
+            ROOM_VIEWER_MAKER_BAN,
           ],
         },
       ],
@@ -754,6 +772,7 @@ export default defineConfig([
             ...REGISTRY_BIND_BANS,
             MEMBER_DIRECTORY_SLOT_BAN,
             COMPUTER_OWNER_SLOT_BAN,
+            ROOM_VIEWER_MAKER_BAN,
           ],
         },
       ],
@@ -772,6 +791,7 @@ export default defineConfig([
             ...REGISTRY_BIND_BANS,
             MEMBER_DIRECTORY_SLOT_BAN,
             CALLER_OWNER_READER_SLOT_BAN,
+            ROOM_VIEWER_MAKER_BAN,
           ],
         },
       ],

@@ -131,6 +131,13 @@ describe('prepareBackmerge on a fixture repository', () => {
     expect(() => prepare()).toThrow(/is not UTF-8 text/);
   });
 
+  it('refuses a written file whose bytes differ from what git staged', () => {
+    // A .gitattributes on main: the pick writes VERSION with CRLF to the
+    // checkout, while the index (and so the tree) holds it with LF.
+    repo.build({ mainEdit: () => repo.write('.gitattributes', 'VERSION text eol=crlf\n') });
+    expect(() => prepare()).toThrow(/\n {2}VERSION differs from what git staged/);
+  });
+
   it('refuses a checkout that is not at B, or not clean', () => {
     repo.build();
     expect(() => prepare(repo.P)).toThrow(/not at main's tip/);

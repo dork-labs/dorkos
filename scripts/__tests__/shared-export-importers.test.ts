@@ -62,6 +62,8 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
     "A contract, so it stays in shared for good: the turn port's hand-over answer (a receipt, a wait or a refusal) between the space side and the computer side (DOR-5214). Both live in the server today; the contract is what lets them part.",
   'turn-chat-box':
     "Part of the turn port's contract (spec turns-survive-restarts §3.8, DOR-5510): the chat box's launch details cross from the space side to the computer side inside a start, and turn-port's StartTurnInput names them. Both live in the server today; the contract is what lets them part.",
+  'turn-start-carries':
+    "Part of the turn port's contract (spec turns-survive-restarts §4.7, T11b, DOR-5500): what a protected source's start carries beside its words, spread into turn-port's caller fields. Both sides live in the server today; the contract is what lets them part.",
   'turn-port':
     'A contract, so it stays in shared for good: the one between the space side and the computer side (ADR 261124-150516). Both live in the server today; the contract is what lets them part.',
   'entity-ref':

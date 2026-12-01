@@ -106,6 +106,60 @@ describe('compare', () => {
   });
 });
 
+// DOR-5579, Dec 1: past both parts is a report, never a failure; a budget
+// raised or removed by hand still fails.
+describe('the CLI', () => {
+  const CLI = join(ROOT, 'scripts', 'test-ratio', 'check-test-ratio.ts');
+  const run = (root: string, ...args: string[]) => {
+    try {
+      return {
+        code: 0,
+        out: execFileSync('node', [CLI, '--root', root, ...args], {
+          encoding: 'utf8',
+          stdio: 'pipe',
+          env: { ...process.env, GITHUB_ACTIONS: '' },
+        }),
+      };
+    } catch (e) {
+      const err = e as { status: number; stdout: string; stderr: string };
+      return { code: err.status, out: `${err.stdout}${err.stderr}` };
+    }
+  };
+
+  it('reports a package past its budget and exits 0; a hand-raised budget exits 1', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'test-ratio-cli-'));
+    try {
+      const sh = (...a: string[]) =>
+        execFileSync('git', ['-c', 'core.hooksPath=/dev/null', ...a], {
+          cwd: dir,
+          encoding: 'utf8',
+        });
+      sh('init', '-q');
+      mkdirSync(join(dir, 'apps/p/src/__tests__'), { recursive: true });
+      writeFileSync(join(dir, 'apps/p/src/a.ts'), 'x\n'.repeat(1000));
+      writeFileSync(join(dir, 'apps/p/src/__tests__/a.test.ts'), 'x\n'.repeat(2000));
+      mkdirSync(join(dir, dirname(BASELINE_PATH)), { recursive: true });
+      const put = (tests: number) =>
+        writeFileSync(
+          join(dir, BASELINE_PATH),
+          JSON.stringify({ $comment: 'c', packages: { 'apps/p': { ratio: 1, tests } } })
+        );
+      put(1000);
+      sh('add', '-A');
+      sh('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'base');
+      const over = run(dir);
+      expect(over.code).toBe(0);
+      expect(over.out).toContain('test-ratio (report, not a failure): apps/p:');
+      put(5000);
+      const raised = run(dir, '--base', 'HEAD');
+      expect(raised.code).toBe(1);
+      expect(raised.out).toContain('apps/p: budget loosened');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('testLinesAdded', () => {
   const sh = (dir: string, ...args: string[]) =>
     execFileSync('git', ['-c', 'core.hooksPath=/dev/null', ...args], {

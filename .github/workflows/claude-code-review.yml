@@ -761,6 +761,7 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           WORKFLOW_PATH: .github/workflows/claude-code-review.yml
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           # No trusted branch means no comparison. `unknown` is not `yes`, so the
           # wording below stays the cautious one rather than inventing a cause.
@@ -778,6 +779,18 @@ jobs:
             echo "edits=yes" >> "$GITHUB_OUTPUT"
             echo "this PR changes $WORKFLOW_PATH, so the action will refuse to review it"
           fi
+
+          # Whether the PR's OWN commits change it (Dec 1). A branch cut before
+          # the default branch last changed this file holds the older copy
+          # without editing it. The action refuses it the same way, but the
+          # remedy is to merge the default branch, not the dispatch. Asked from
+          # the merge base to the PR's head; `unknown` keeps the older wording.
+          own=unknown
+          if [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] &&
+             base=$(git merge-base "$HEAD_SHA" "origin/$DEFAULT_BRANCH" 2>/dev/null); then
+            if git diff --quiet "$base" "$HEAD_SHA" -- "$WORKFLOW_PATH"; then own=no; else own=yes; fi
+          fi
+          echo "own=$own" >> "$GITHUB_OUTPUT"
 
       # Timestamp cutoff for the verdict probe below, so it only looks at comments
       # this run could plausibly have posted (not leftovers from an earlier review
@@ -1450,6 +1463,7 @@ jobs:
           SINCE: ${{ steps.review-fallback.outputs.since || steps.review-start.outputs.time }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SELF_EDIT: ${{ steps.self-edit.outputs.edits }}
+          SELF_EDIT_OWN: ${{ steps.self-edit.outputs.own }}
           FALLBACK_USE: ${{ steps.review-fallback.outputs.use }}
           FIRST_LOG: ${{ steps.review-fallback.outputs.primary_log }}
         run: |
@@ -1640,7 +1654,13 @@ jobs:
               # No "try again": there is nothing to try. Every automatic run on
               # this PR will end the same way until it merges, which is why the
               # remedy named here is the trusted dispatch rather than the label.
-              body="This check is red because this pull request changes \`.github/workflows/claude-code-review.yml\`, and the reviewer refuses to run from a copy of its own workflow that differs from \`$DEFAULT_BRANCH\`. That is an anti-exfiltration guard inside the action — a pull request must not be able to rewrite the workflow that holds the reviewer's credentials — and it is not a finding about this code. Nothing here has been reviewed, so this check stays red on purpose. Re-running it or adding \`re-review\` will do exactly the same thing. To get a real review, ask for one by hand from the default branch, which is trusted: \`gh workflow run claude-code-review.yml -f pr=<number>\`. Once this merges, reviews on other pull requests are unaffected."
+              if [ "${SELF_EDIT_OWN:-}" = no ]; then
+                # The branch predates the default branch's last change to this
+                # file: the PR does not edit it, and merging fixes it (Dec 1).
+                body="This check is red because this branch was cut before \`.github/workflows/claude-code-review.yml\` last changed on \`$DEFAULT_BRANCH\`, so it still holds the older copy, and the reviewer refuses to run from a copy of its own workflow that differs from \`$DEFAULT_BRANCH\`. This pull request does not change that file, and this is not a finding about your code. Merge \`$DEFAULT_BRANCH\` into the branch (or rebase onto it) and push; the review then runs as usual."
+              else
+                body="This check is red because this pull request changes \`.github/workflows/claude-code-review.yml\`, and the reviewer refuses to run from a copy of its own workflow that differs from \`$DEFAULT_BRANCH\`. That is an anti-exfiltration guard inside the action — a pull request must not be able to rewrite the workflow that holds the reviewer's credentials — and it is not a finding about this code. Nothing here has been reviewed, so this check stays red on purpose. Re-running it or adding \`re-review\` will do exactly the same thing. To get a real review, ask for one by hand from the default branch, which is trusted: \`gh workflow run claude-code-review.yml -f pr=<number>\`. Once this merges, reviews on other pull requests are unaffected."
+              fi
               ;;
             *)
               body="This check is red because the review did not finish, not because it found blocking issues — and it left no readable record of why, so the reason is only in the [Actions log]($RUN_URL). Add the \`re-review\` label to try again."

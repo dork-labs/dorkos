@@ -6770,6 +6770,15 @@
                     "connected": {
                       "type": "boolean"
                     },
+                    "homeProblem": {
+                      "type": "string",
+                      "enum": [
+                        "unreachable",
+                        "unrecognised",
+                        "unproved",
+                        "outdated"
+                      ]
+                    },
                     "pinnedAt": {
                       "type": [
                         "string",
@@ -6920,6 +6929,15 @@
                     },
                     "connected": {
                       "type": "boolean"
+                    },
+                    "homeProblem": {
+                      "type": "string",
+                      "enum": [
+                        "unreachable",
+                        "unrecognised",
+                        "unproved",
+                        "outdated"
+                      ]
                     },
                     "pinnedAt": {
                       "type": [
@@ -7113,6 +7131,15 @@
                     "connected": {
                       "type": "boolean"
                     },
+                    "homeProblem": {
+                      "type": "string",
+                      "enum": [
+                        "unreachable",
+                        "unrecognised",
+                        "unproved",
+                        "outdated"
+                      ]
+                    },
                     "pinnedAt": {
                       "type": [
                         "string",
@@ -7255,6 +7282,15 @@
                     },
                     "connected": {
                       "type": "boolean"
+                    },
+                    "homeProblem": {
+                      "type": "string",
+                      "enum": [
+                        "unreachable",
+                        "unrecognised",
+                        "unproved",
+                        "outdated"
+                      ]
                     },
                     "pinnedAt": {
                       "type": [
@@ -15755,6 +15791,15 @@
                     "connected": {
                       "type": "boolean"
                     },
+                    "homeProblem": {
+                      "type": "string",
+                      "enum": [
+                        "unreachable",
+                        "unrecognised",
+                        "unproved",
+                        "outdated"
+                      ]
+                    },
                     "pinnedAt": {
                       "type": [
                         "string",
@@ -16233,6 +16278,15 @@
                     },
                     "connected": {
                       "type": "boolean"
+                    },
+                    "homeProblem": {
+                      "type": "string",
+                      "enum": [
+                        "unreachable",
+                        "unrecognised",
+                        "unproved",
+                        "outdated"
+                      ]
                     },
                     "pinnedAt": {
                       "type": [

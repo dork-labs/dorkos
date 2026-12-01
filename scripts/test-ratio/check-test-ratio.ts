@@ -46,8 +46,9 @@
  * today (the ratio rounded up to two decimals, never below `MIN_CEILING`), so a
  * package can take a few small PRs of tests before it has to prune.
  *
+ * REPORTED, never failed (DOR-5579): `over`, past both parts. A whole package's budget failed whichever
+ *   PR came next (#4734, #4735, #4789); the weekly prune lowers it, and CI prints a `::warning::`.
  * WHAT FAILS (exit 1):
- *   - over:    a package is past both parts of its ceiling;
  *   - new:     a measured package not in the baseline has more test than
  *              source (`NEW_PACKAGE_CEILING`);
  *   - raised:  with `--base <ref>`, a part of a ceiling is higher than the
@@ -472,12 +473,19 @@ function main(argv: string[]): number {
     if (before) findings.push(...raisedAgainst(baseline, before, counts));
   }
 
-  if (findings.length === 0) {
-    console.log('test-ratio: clean. Every package is within its test budget.');
+  const over = findings.filter((f) => f.kind === 'over');
+  const failing = findings.filter((f) => f.kind !== 'over');
+  for (const f of over) {
+    const line = `test-ratio (report, not a failure): ${describe(f)}`;
+    console.log(process.env.GITHUB_ACTIONS === 'true' ? `::warning::${line}` : line);
+  }
+  if (failing.length === 0) {
+    if (over.length === 0)
+      console.log('test-ratio: clean. Every package is within its test budget.');
     return 0;
   }
-  console.error(`test-ratio: ${findings.length} problem(s):`);
-  for (const f of findings) console.error(`  ${describe(f)}`);
+  console.error(`test-ratio: ${failing.length} problem(s):`);
+  for (const f of failing) console.error(`  ${describe(f)}`);
   return 1;
 }
 

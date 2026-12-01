@@ -21,6 +21,8 @@ export interface WireSocket {
   on(event: 'message', listener: (data: unknown, isBinary?: boolean) => void): void;
   on(event: 'close', listener: () => void): void;
   on(event: 'error', listener: (error: Error) => void): void;
+  /** The home answered the upgrade with this HTTP status instead of a WebSocket. */
+  on(event: 'refused', listener: (status: number) => void): void;
 }
 
 /** Frames in flight, delivered only when the test pumps, as a network would. */

@@ -15,6 +15,19 @@
  * (`chat_busy`), and a room's run is never left waiting `paused` (§3.5): a room
  * run that admission finds paused is cancelled, and the room says so.
  *
+ * **A protected source's run** (T11b, §4.7) differs only where its source
+ * declares itself protected; a room trigger's behaviour does not change:
+ *
+ * - its source's `busy` names when and why (`source_deferred`), and the wait
+ *   does not count toward the worker's attempts;
+ * - a run whose claim is made is never built again: the computer face still
+ *   holds it, or it is cancelled `outcome_unknown`;
+ * - `chat_busy`, `agent_paused` (waits `paused`), a full cap (`machine_full`)
+ *   give the claim back in the transaction that records the wait;
+ *   `unknown_runtime` gives it back and is tried again with the counted
+ *   backoff, then cancelled; any other refusal cancels the run, and its source
+ *   ends its receipt with the reason (`endedWithoutTurn`).
+ *
  * @module services/runs/effects/handlers/start-built
  */
 import type { HandOverResult } from '../../../session/turn-port/index.js';
@@ -51,6 +64,12 @@ export async function handOverBuilt(
     return { kind: 'done' };
   }
   if (deps.computer()?.holds(run.id)) return { kind: 'await' };
+  const guarded = deps.port.isProtected(run);
+  // Claimed and not held (a hand-over that threw, or no answer): never built again.
+  if (guarded && deps.port.claimed(run)) {
+    deps.starts.cancel(run.id, OUTCOME_UNKNOWN);
+    return { kind: 'done' };
+  }
   const verdict = (deps.admit ?? admit)({ ...run, origin: run.origin }, start, {
     runs: deps.runs,
     ...deps.admission,
@@ -72,7 +91,9 @@ export async function handOverBuilt(
   }
   if (built.kind === 'busy') {
     letGo();
-    return endOrWait(deps, run, effect, ctx, { wait: 'chat_busy' }, start);
+    const wait = built.wait ?? 'chat_busy';
+    const busy = built.retryAt !== undefined ? { wait, retryAt: built.retryAt } : { wait };
+    return endOrWait(deps, run, effect, ctx, busy, start);
   }
   const now = deps.runs.get(run.id);
   if (now?.status !== 'queued') {
@@ -84,14 +105,18 @@ export async function handOverBuilt(
   try {
     const computer = deps.computer();
     if (!computer) throw new Error('The computer face is not wired yet');
-    const request = requestOf(
-      now,
-      built.input.origin,
-      built.input.content,
-      startPayloadOf(built.input),
-      verdict,
-      built.input.room?.context
-    );
+    const { docEvents } = built.input;
+    const request = {
+      ...requestOf(
+        now,
+        built.input.origin,
+        built.input.content,
+        startPayloadOf(built.input),
+        verdict,
+        built.input.room?.context
+      ),
+      ...(docEvents ? { docEvents } : {}),
+    };
     const handOver = (): Promise<HandOverResult> =>
       computer.handOver
         ? computer.handOver(request)
@@ -100,6 +125,10 @@ export async function handOverBuilt(
   } catch (err) {
     letGo();
     deps.port.handed(run, undefined);
+    // After a protected claim a throw is not a wait: the claim stands, and the
+    // next pass cancels the run `outcome_unknown` unless the computer holds it.
+    if (guarded)
+      return { kind: 'wait', retryAt: ctx.now(), outcome: { failures: failuresOf(effect) } };
     if (failuresOf(effect) + 1 < EFFECT_MAX_ATTEMPTS) throw err;
     deps.starts.cancel(run.id, 'start_failed');
     return { kind: 'done' };
@@ -119,11 +148,61 @@ export async function handOverBuilt(
     return { kind: 'await' };
   }
   letGo();
+  if (guarded) return protectedRefusal(deps, now, effect, ctx, start, result);
   if (answer.refused === 'chat_busy' || result.capFull) {
     deps.port.handed(run, undefined);
     return endOrWait(deps, run, effect, ctx, { wait: 'chat_busy' }, start);
   }
   deps.starts.cancel(run.id, answer.refused);
+  deps.port.handed(run, result);
+  return { kind: 'done' };
+}
+
+/** Kept in a run's `ending_detail` when nobody can know whether its turn ran (§7.3). */
+const OUTCOME_UNKNOWN = 'outcome_unknown';
+
+/** The refusals after which a protected run waits, with its claim given back (§4.7). */
+const PROTECTED_WAITS = { chat_busy: 'chat_busy', agent_paused: 'paused' } as const;
+
+/**
+ * What a protected run does on the computer face's refusal, after its claim
+ * (T11b, §4.7 "The moments"): a wait gives the claim back in the transaction
+ * that records it; `unknown_runtime` gives it back and is tried again with the
+ * counted backoff; anything else cancels the run, and its source ends its
+ * receipt with the reason.
+ *
+ * @param deps - The handler's sources.
+ * @param run - The run, `queued`.
+ * @param effect - Its `start_turn`.
+ * @param ctx - The worker's context.
+ * @param start - Its saved start.
+ * @param result - The computer face's refusal.
+ */
+function protectedRefusal(
+  deps: StartTurnDeps,
+  run: TurnRun,
+  effect: TurnEffect,
+  ctx: EffectContext,
+  start: StartPayload,
+  result: HandOverResult
+): EffectAnswer {
+  const refused = 'refused' in result.answer ? result.answer.refused : undefined;
+  const wait = result.capFull
+    ? 'machine_full'
+    : refused !== undefined && refused in PROTECTED_WAITS
+      ? PROTECTED_WAITS[refused as keyof typeof PROTECTED_WAITS]
+      : undefined;
+  if (wait !== undefined) {
+    return deps.runs.transaction(() => {
+      deps.port.giveBack(run);
+      return endOrWait(deps, run, effect, ctx, { wait }, start);
+    });
+  }
+  if (refused === 'unknown_runtime' && failuresOf(effect) + 1 < EFFECT_MAX_ATTEMPTS) {
+    deps.port.giveBack(run);
+    throw new Error('The computer does not know the runtime this start names');
+  }
+  deps.starts.cancel(run.id, refused ?? 'start_failed');
   deps.port.handed(run, result);
   return { kind: 'done' };
 }

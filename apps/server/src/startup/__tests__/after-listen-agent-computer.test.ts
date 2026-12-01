@@ -71,6 +71,7 @@ const { setChatReportBack } =
   await import('../../services/session/chat-messages/chat-message-current.js');
 const { setRoomOutboxOwner } =
   await import('../../services/runs/effects/handlers/room-outboxes.js');
+const { RelayDialer } = await import('../../services/core/session-relay/relay-dialer.js');
 
 const resolved = () => ({ catch: () => undefined, then: () => ({ catch: () => undefined }) });
 /** Everything `startAfterListen` reads, as inert stubs. */
@@ -197,6 +198,21 @@ describe('the report outbox owner at startAfterListen', () => {
     } finally {
       setRoomOutboxOwner('report_to_parent', undefined);
       uninstallRunRecord();
+    }
+  });
+});
+
+// Step W4: boot is one way in for an agent-computer pin's dial. It asks the dialer once, with
+// nothing passed, so it reads the same facts as every other way in.
+describe('the relay at startAfterListen', () => {
+  it('asks the dialer to keep an agent-computer pin up, once, with no arguments', async () => {
+    const keepUp = vi.spyOn(RelayDialer.prototype, 'keepUp');
+    try {
+      await startAfterListen(refs as never, built());
+      expect(keepUp).toHaveBeenCalledTimes(1);
+      expect(keepUp).toHaveBeenCalledWith();
+    } finally {
+      keepUp.mockRestore();
     }
   });
 });

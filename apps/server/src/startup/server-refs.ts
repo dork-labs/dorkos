@@ -202,8 +202,6 @@ export interface ServerRefs {
   marketplaceMcpDeps: MarketplaceMcpDeps | undefined;
   /** Set during `start()` and read by more than one startup step. */
   connectorAgentRequests: ConnectorAgentRequestService | undefined;
-  /** Set during `start()` and read by more than one startup step. */
-  acceptedPrivateSessionCursor: string | undefined;
 }
 
 /** The fields {@link createServerRefs} leaves to `index.ts`, which keeps them as plain variables. */
@@ -274,6 +272,5 @@ export function createServerRefs(): Omit<ServerRefs, BareServerRefs> {
     mcpToolDeps: undefined,
     marketplaceMcpDeps: undefined,
     connectorAgentRequests: undefined,
-    acceptedPrivateSessionCursor: undefined,
   };
 }

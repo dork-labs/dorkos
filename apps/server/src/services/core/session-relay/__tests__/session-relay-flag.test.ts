@@ -196,3 +196,22 @@ describe('turning Remote Access off (DOR-3650)', () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('a switch that changes is a way in for an agent-computer pin (step W4)', () => {
+  it('asks the dialer to keep the pin up, with no arguments, for Remote Access and the experiment only', () => {
+    const keepUp = vi.spyOn(RelayDialer.prototype, 'keepUp');
+    sessionRelayDialer();
+    let listener: ((change: { paths: readonly string[] }) => void) | undefined;
+    watchSessionRelaySwitch(((fn: typeof listener) => {
+      listener = fn;
+      return () => undefined;
+    }) as never);
+    listener!({ paths: ['ui.theme'] });
+    expect(keepUp).not.toHaveBeenCalled();
+    listener!({ paths: ['remoteAccess.enabled'] });
+    listener!({ paths: ['sessionRelay'] });
+    expect(keepUp).toHaveBeenCalledTimes(2);
+    expect(keepUp.mock.calls.every((args) => args.length === 0)).toBe(true);
+    keepUp.mockRestore();
+  });
+});

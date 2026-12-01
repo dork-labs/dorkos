@@ -28,9 +28,10 @@ check() {
     printf 'FAIL  %s\n        expected: %s\n        actual:   %s\n' "$1" "$2" "$3" >&2
   fi
 }
-# contains <name> <needle> <haystack>
+# contains <name> <needle> <haystack>: the needle as one block, every line in
+# order (grep -F would pass a multi-line needle when any one line matched).
 contains() {
-  if grep -qF -- "$2" <<<"$3"; then pass=$((pass + 1)); else
+  if [[ "$3" == *"$2"* ]]; then pass=$((pass + 1)); else
     fail=$((fail + 1))
     printf 'FAIL  %s\n        missing: %s\n' "$1" "$2" >&2
   fi
@@ -577,6 +578,21 @@ step surfaces 0.142.0
 check 'surfaces: an existing draft is patched, not duplicated' "0 yes no" \
   "$rc $(has "$(calls)" '[app] api --method PATCH repos/made-up/repo/releases/5 --input <f>') $(has "$(calls)" '--method POST repos/made-up/repo/releases')"
 check 'surfaces: the patch sets the computed body' true "$(jq -s '.[0] | (.body | startswith("### Added")) and (has("draft") | not)' "$GH_LOG.input")"
+# GitHub's answer to the draft write must be the tag, still a draft; anything
+# else stops the step before any dispatch.
+for answer in '{"id":5,"tag_name":"v0.142.0","draft":false}' '{"id":5,"tag_name":"v0.141.0","draft":true}' '{}'; do
+  fx_steps
+  echo "$answer" >"$tmp/fx/release_post"
+  step surfaces 0.142.0
+  check "surfaces: the draft POST answers $answer: fail, no call after it" \
+    "2 [app] api --method POST repos/made-up/repo/releases --input <f>" "$rc $(calls | tail -n 1)"
+  fx_steps
+  echo '[{"id":5,"tag_name":"v0.142.0","draft":true}]' >"$tmp/fx/releases"
+  echo "$answer" >"$tmp/fx/release_patch"
+  step surfaces 0.142.0
+  check "surfaces: the draft PATCH answers $answer: fail, no call after it" \
+    "2 [app] api --method PATCH repos/made-up/repo/releases/5 --input <f>" "$rc $(calls | tail -n 1)"
+done
 
 # Refusals: nothing written but the one issue.
 refused() { # <name> <expected calls before the issue>
@@ -803,7 +819,13 @@ check 'unreadable state: exit 2' 2 "$?"
 # Every job that can write (the app token, issues: write, actions: write) runs
 # only when the plan says live, and the rollback's cut only after its hold.
 wf=$repo_root/.github/workflows/daily-release.yml
-job() { awk -v j="  $1:" '$0 == j {on = 1; print; next} on && /^  [a-z-]+:$/ {exit} on' "$wf"; }
+job() { awk -v j="  $1:" '$0 == j {on = 1; print; next} on && /^  [A-Za-z0-9_-]+:$/ {exit} on' "$wf"; }
+# Each job is there before any row that looks for what it lacks.
+for j in plan hold cut advance; do
+  check "the $j job is there" yes "$([ "$(job "$j" | wc -l)" -gt 8 ] && echo yes || echo no)"
+done
+check 'contains fails a block when only one of its lines matches' 1 \
+  "$(fail=0; contains self $'a\nz' $'a\nb' 2>/dev/null; echo "$fail")"
 for j in hold cut advance; do
   contains "$j runs only when live" "needs.plan.outputs.live == 'true'" "$(job "$j")"
 done

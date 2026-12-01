@@ -118,7 +118,7 @@ export const conformancePersonDoorDeps: Pick<
     updatePin: async () => null,
     clearPin: () => undefined,
     closeRelay: () => undefined,
-    connected: () => false,
+    dial: { connected: () => false, homeProblem: () => null },
     suggestedName: () => 'conformance',
     presence: () => ({ active: false, devices: [] }),
     devices: () => [],
