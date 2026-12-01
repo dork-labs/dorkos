@@ -148,10 +148,12 @@ const additions = [
   ['scripts/queue-supersede.sh', 'scripts/test-queue-supersede.sh'],
   // The daily release's driver and its tag and branch checks (DOR-5574), and the scripts the
   // review and security-verdict workflows run. Their tests and fixtures stay ungated, except
-  // the daily release's two suites, which pin its permissions and skips (Security S2).
+  // the daily release's three suites, which pin its permissions, skips and bounds (Security S2).
   ['scripts/daily-release.sh', 'scripts/daily-releases.sh'],
   ['scripts/test-daily-release.sh', 'scripts/test-daily-releases.sh'],
   ['scripts/test-daily-release-rehearse.sh', 'scripts/test-daily-release.sh.bak'],
+  // The REBACKMERGE suite pins the close-and-delete step's bounds and its token (DOR-5574).
+  ['scripts/test-daily-release-rebackmerge.sh', 'scripts/test-daily-release-rebackmerges.sh'],
   ['scripts/release/daily-release-rehearse.sh', 'scripts/test-daily-release-rehearsal.sh'],
   ['scripts/classify-review-failure.sh', 'scripts/classify-review-failures.sh'],
   ['scripts/review-gh.sh', 'scripts/fixtures/review-gh/permissive-helper.sh'],
@@ -168,6 +170,9 @@ const additions = [
   ['packages/cli/scripts/release-branch/proof.ts', 'packages/cli/scripts/release-branchx/proof.ts'],
   ['packages/cli/scripts/release-cli.ts', 'packages/cli/scripts/release-cli.tsx'],
   ['scripts/test-release-gate.sh', 'scripts/test-release-gates.sh'],
+  // The release record (DOR-5574, Security R4): its suite pins the job's permissions.
+  ['scripts/release-record.sh', 'scripts/ci/release-record.sh'],
+  ['scripts/test-release-record.sh', 'scripts/test-release-records.sh'],
   ['ci/required-checks.json', 'ci/required-checks.md'],
   // DOR-4972: the work graph's reads decide what a reader sees of a chat, the claim
   // service writes their history, `namesPerson` in the registry is the owner rule, the
@@ -205,6 +210,9 @@ const additions = [
   ],
   ['packages/shared/src/space-computers.ts', 'packages/shared/src/space-computers-old.ts'],
   ['apps/server/src/startup/space-computers.ts', 'apps/server/src/startup/space-computer.ts'],
+  // DOR-5484 (C10-1): the tools port's contract and what a computer reports.
+  ['packages/shared/src/tools-port.ts', 'packages/shared/src/tools-ports.ts'],
+  ['packages/shared/src/computer-records.ts', 'packages/shared/src/computer-record.ts'],
 ];
 for (const [match, miss] of additions) {
   test(`new trust path and rename: ${match}`, () => {

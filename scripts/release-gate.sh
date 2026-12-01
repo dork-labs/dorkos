@@ -17,7 +17,11 @@
 #      ci/required-checks.json has a GitHub Actions check run on P from a
 #      gh-readonly-queue/main/* build, and its latest attempt passed (success,
 #      or skipped as GitHub's queue counts it). A squash queue merge lands the
-#      queue's own commit on main, so those runs sit on P's SHA.
+#      queue's own commit on main, so those runs sit on P's SHA. A context
+#      that is a workflow organization ruleset 28474099 can require (pr-gates,
+#      not-held, release-window) counts only from that workflow, by workflow
+#      id: the ruleset's copy when it ran on P, else the repository's own
+#      (main's .github/scripts/required-workflow-runs.jq names both).
 #
 # What it does NOT re-check, because proof.ts (job `prove`) and release-cli.ts
 # (job `prepare`) already prove it: the tip equals expected_sha, the branch was
@@ -28,7 +32,8 @@
 # The caller ships only on the exact line `SHIP`.
 # facts.json: {version, p, mainHead, unreadable[], compare{status, ahead_by,
 #   behind_by, commits[{sha, parents[], message}]}, pSubject, pr, revertPrOpen,
-#   fullRuns{workflows[], events[], runs[]}, required[], checkRuns[], suites[]}
+#   fullRuns{workflows[], events[], runs[]}, required[], checkRuns[], suites[],
+#   requiredWorkflows{<name>: {repo, ruleset}}, queueRuns[{id, suite, workflow_id}]}
 # `facts` builds it from read-only GitHub reads (GH overrides the binary; REPO
 # defaults to $GITHUB_REPOSITORY, then dork-labs/dorkos). A read that fails is
 # listed in `unreadable`, and `decide` refuses on it.
@@ -81,15 +86,23 @@ decide() {
         | {w: $w, run: .}] as $full
     # 3: each required context, from P own merge-queue build, latest attempt per suite.
     | ([($f.suites // [])[] | select((.head_branch // "") | startswith("gh-readonly-queue/main/")) | .id]) as $queue
+    | (($f.queueRuns // []) | map({key: (.suite | tostring), value: .workflow_id}) | from_entries) as $wid
     | [($f.required // [])[] as $c
         | [($f.checkRuns // [])[]
-            | select(.name == $c and .app_id == $app and (.suite as $s | $queue | index($s)))]
+            | select(.name == $c and .app_id == $app and (.suite as $s | $queue | index($s)))
+            | . + {wid: $wid[.suite | tostring]}]
+        # A required workflow by workflow id, never by name alone: its ruleset copy if it ran, else its own.
+        | ($f.requiredWorkflows[$c]? // null) as $w
+        | if $w == null then .
+          else (if any(.[]; .wid == $w.ruleset) then $w.ruleset else $w.repo end) as $id
+            | map(select(.wid == $id)) end
         | group_by(.suite) | map(sort_by(.id) | last)
         | {c: $c, runs: .}] as $req
     | if ($f.version // "" | test("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$") | not) then refuse("bad version")
       elif ($p | sha | not) then refuse("bad P sha")
       elif ($f.unreadable // ["facts"] | length) > 0 then refuse("unreadable: " + ($f.unreadable // ["facts"] | join(", ")))
       elif ($f.mainHead | sha | not) then refuse("unreadable: main head")
+      elif ($f.requiredWorkflows | type) != "object" or ($f.requiredWorkflows | length) == 0 then refuse("unreadable: required workflow ids")
       # 1. On main, first parent, not reverted.
       elif (["ahead", "identical"] | index($f.compare.status)) == null or $f.compare.behind_by != 0 then
         refuse("P \($p[0:12]) is not on main (compare says \($f.compare.status))")
@@ -136,6 +149,7 @@ paged() {
 facts() {
   local version=$1 p=$2 unreadable=() raw
   local head='null' compare='null' subject='' pr=0 open='null' required='null' runs='[]' checks='null' suites='null'
+  local rw='null' qruns='null' lib
   # mark <what>: note a failed read.
   mark() { unreadable+=("$1"); }
 
@@ -155,6 +169,16 @@ facts() {
       jq -e 'type == "array" and length > 0 and all(type == "string")' <<<"$raw" >/dev/null 2>&1; then
       required=$(jq -c . <<<"$raw")
     else mark 'required checks'; fi
+    # main's ids of the workflows an organization ruleset can require, read from
+    # its jq module at the same head and resolved there.
+    lib=$(mktemp -d) || err "no temp dir"
+    if "$GH" api --hostname github.com "repos/$REPO/contents/.github/scripts/required-workflow-runs.jq?ref=$(jq -r . <<<"$head")" \
+      --jq '.content | gsub("\n"; "") | @base64d' >"$lib/required-workflow-runs.jq" &&
+      raw=$(jq -nc -L "$lib" 'include "required-workflow-runs"; required_workflows' 2>/dev/null) &&
+      jq -e 'type == "object" and length > 0' <<<"$raw" >/dev/null 2>&1; then
+      rw=$raw
+    else mark 'required workflow ids'; fi
+    rm -rf "$lib"
   fi
 
   if raw=$("$GH" api --hostname github.com "repos/$REPO/commits/$p" --jq '.commit.message | split("\n")[0]'); then
@@ -188,6 +212,11 @@ facts() {
   if suites=$(paged "repos/$REPO/commits/$p/check-suites?app_id=$ACTIONS_APP_ID&per_page=100" \
     '{total: .total_count, items: [.check_suites[] | {id, head_branch, app_id: .app.id}]}'); then :
   else suites='null'; mark 'check suites'; fi
+  # Which workflow made each merge-queue build's suite on P: a required workflow
+  # counts by workflow id (rule 3).
+  if qruns=$(paged "repos/$REPO/actions/runs?head_sha=$p&event=merge_group&per_page=100" \
+    '{total: .total_count, items: [.workflow_runs[] | {id, suite: .check_suite_id, workflow_id}]}'); then :
+  else qruns='null'; mark 'queue runs'; fi
 
   local events workflows list
   read -ra list <<<"$FULL_RUN_EVENTS"
@@ -196,10 +225,12 @@ facts() {
   jq -n --arg version "$version" --arg p "$p" --argjson head "$head" --argjson compare "$compare" \
     --arg subject "$subject" --argjson pr "$pr" --argjson open "$open" --argjson required "$required" \
     --argjson runs "$runs" --argjson checks "$checks" --argjson suites "$suites" --argjson events "$events" \
-    --argjson workflows "$workflows" --args '{version: $version, p: $p, mainHead: $head,
+    --argjson workflows "$workflows" --argjson rw "$rw" --argjson qruns "$qruns" \
+    --args '{version: $version, p: $p, mainHead: $head,
       unreadable: $ARGS.positional, compare: $compare, pSubject: $subject, pr: $pr, revertPrOpen: $open,
       fullRuns: {workflows: $workflows, events: $events, runs: $runs},
-      required: $required, checkRuns: $checks, suites: $suites}' ${unreadable[@]+"${unreadable[@]}"}
+      required: $required, checkRuns: $checks, suites: $suites,
+      requiredWorkflows: $rw, queueRuns: $qruns}' ${unreadable[@]+"${unreadable[@]}"}
 }
 
 case "${1:-}" in

@@ -45,8 +45,6 @@ export function boot(
     holdCeilingMs?: number;
     runNow?: () => number;
     pausedAgent?: () => { name: string } | undefined;
-    continuesCut?: boolean;
-    perRoomBudget?: number;
   } = {}
 ): World {
   const h = createRoomHarness({
@@ -58,10 +56,6 @@ export function boot(
     ...(opts.holdCeilingMs !== undefined ? { holdCeilingMs: opts.holdCeilingMs } : {}),
     ...(opts.runNow ? { runNow: opts.runNow } : {}),
     ...(opts.pausedAgent ? { pausedAgent: opts.pausedAgent } : {}),
-    ...(opts.continuesCut ? { continuesCut: true } : {}),
-    ...(opts.perRoomBudget !== undefined
-      ? { maxAutomaticTurnsPerRoomPerHour: opts.perRoomBudget }
-      : {}),
   });
   const ana = h.authors.resolveAgent(ANA_PATH, 'ana').id;
   const rooms =

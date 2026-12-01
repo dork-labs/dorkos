@@ -58,8 +58,6 @@ import { WebChatCap } from './web-chat-cap.js';
 import { handOverNow } from './hand-over-now.js';
 import { RoomLine } from './room-line.js';
 import { releaseRoomSlotOnMove, roomTriggerVerdict, type RoomSlotSeat } from './room-admission.js';
-import { RUN_ENDS } from './run-turn-stream.js';
-import { isUndecided } from './run-types.js';
 import { StartPayloadSchema, type StartPayload } from './effects/start-payload.js';
 import type { RunSlots } from './effects/handlers/start-turn.js';
 import type { StartTurnInput } from '@dorkos/shared/turn-port';
@@ -214,9 +212,6 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     release: (runId: string) => {
       scheduleCap.release(runId);
       webChatCap.release(runId);
-      // A continuation back in line keeps the place its chain held (T10b-2); its end lets it go.
-      const run = store.get(runId);
-      if (run !== undefined && run.continuesRunId !== null && run.status === 'queued') return;
       seat()?.release(runId);
     },
   };
@@ -249,9 +244,6 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
       }
       // A room trigger's chain that ended owes the room its line; a cut one, at its decision.
       if (run.status === 'ended' && from !== 'ended' && !cut) outcomes.owe(run);
-      // A continuation that never started ends its chain too (M1): the cut first attempt's line.
-      if (run.continuesRunId !== null && run.startedAt === null && RUN_ENDS.has(run.status))
-        outcomes.owe(run, 'restart');
       announcer.changed(run.sessionId);
     },
     onChanged: (chatKey) => announcer.changed(chatKey),
@@ -305,11 +297,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     now,
     // A dead boot's `once` effect ended at boot is recorded by its kind, as on the worker's pass.
     onUnknown: (effect) => worker.endedUnknown(effect),
-    onDecided: (run, decision) => {
-      outcomes.decided(run, decision, store.epoch);
-      // Not carried on: the place it kept goes now, after the decision commits (T10b-2).
-      if (decision !== 'continued') queueMicrotask(() => seat()?.release(run.id));
-    },
+    onDecided: (run, decision) => outcomes.decided(run, decision, store.epoch),
     chat: {
       keyOf: chatKeyOf,
       restoreDraft: restoreDraftRow,
@@ -343,8 +331,6 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
         effects,
         ...(recoveryDeps?.ceilingOf ? { ceilingOf: recoveryDeps.ceilingOf } : {}),
         ...(recoveryDeps?.cwdOf ? { cwdOf: recoveryDeps.cwdOf } : {}),
-        continuationRef: (dead) => port.continuationRefOf(dead),
-        handOn: (deadRunId, continuationRunId) => seat()?.handOn(deadRunId, continuationRunId),
         wakeLostWork: wakeChatForLostWork,
         release: (key) => recovery.releaseLostWork(key),
       }),
@@ -377,13 +363,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     rebuildRoomSlots: () => {
       const slotted = seat();
       if (!slotted) return;
-      // A continued run keeps its place only until its continuation is made (T10b-2).
-      const keeping = store.roomRunsKeepingPlaces().filter((run) => {
-        if (run.status !== 'ended' || isUndecided(run)) return true;
-        const effect = effects.byKey(`continue:${run.id}`);
-        return effect?.state === 'pending' || effect?.state === 'leased';
-      });
-      const holders = keeping.flatMap((run) => {
+      const holders = store.liveRunsOfOrigin('room').flatMap((run) => {
         // Its start is done once it started: read the saved one in whatever state.
         const start = effects
           .listForRun(run.id)

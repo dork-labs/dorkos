@@ -20,7 +20,7 @@ export interface RestartFacts {
   continuationsInChain: (chainId: string) => number;
   /**
    * Whether something other than the run record owns what follows the run: a
-   * task's run, or a room's aside or hand-off seat turn (§7.3, T10b-2).
+   * task's run or a room's claim that already settled (§7.3).
    */
   settledElsewhere: (run: TurnRun) => boolean;
 }
@@ -78,10 +78,5 @@ export function decideRestart(run: TurnRun, facts: RestartFacts): RestartDecisio
   if (!facts.continues(run.runtime)) return 'not_resumable';
   if (facts.continuationsInChain(run.chainId) >= RUNS.RESTART_CONTINUE_MAX) return 'chain_cap';
   if (facts.settledElsewhere(run)) return 'quiet';
-  // A room's turn past its own deadline is not carried on: the room said how late is too
-  // late, and the line says so instead (T10b-2). Elsewhere `not_after` bounds a start only.
-  if (run.origin?.kind === 'room' && run.notAfter !== null && facts.now > run.notAfter) {
-    return 'not_resumable';
-  }
   return pastAgeBound(run, facts.now) ? 'not_resumable' : 'continued';
 }
