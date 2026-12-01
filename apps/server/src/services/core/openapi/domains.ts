@@ -32,7 +32,6 @@ import { registerDevicesOpenApi } from '../auth/sessions/devices-openapi.js';
 import { registerOwnerFactorsOpenApi } from '../auth/factors/owner-factors-openapi.js';
 import { registerProblemOpenApi } from './problem-openapi.js';
 import { registerEventsOpenApi } from './events-openapi.js';
-import { registerPushOpenApi } from './push-openapi.js';
 import { registerServedStreamsOpenApi } from './served-streams-openapi.js';
 import { RelayedSessionStreamFrameSchema } from './stream-frames-openapi.js';
 
@@ -69,7 +68,6 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerOwnerFactorsOpenApi(registry);
   registerAccountSigninOpenApi(registry);
   registerEventsOpenApi(registry);
-  registerPushOpenApi(registry);
 }
 
 /**
