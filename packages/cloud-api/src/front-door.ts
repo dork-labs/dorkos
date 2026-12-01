@@ -52,8 +52,7 @@ export const FRONT_DOOR_RESERVED_PATH_PREFIX = '/_dorkos/front-door/' as const;
  *
  * **Only a request the hub itself accepted counts**: one that passed that
  * path's own check (the owner's session, a program's key, a linked computer's
- * secret, a link code), or a page read on the hub's content host answered
- * with a page. A request the hub refuses (`401`, `403`, `404`, a failed pass,
+ * secret, a link code). A request the hub refuses (`401`, `403`, `404`, a failed pass,
  * a wrong `Origin`, or any other refusal) never counts. The health check, and
  * any probe the hosted side or the proxy in front of the hub makes for its
  * own purposes, never count toward this floor and never keep a hub awake.

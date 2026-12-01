@@ -92,7 +92,10 @@ export class RoomSeatMessages implements RoomSeatMessagesPort {
   }
 
   /** The sender's live room turn, held now and marked only by an accepted send (DOR-4670). */
-  privateAnswerMark(sessionId: string, agentPath: string): (() => void) | undefined {
+  privateAnswerMark(
+    sessionId: string,
+    agentPath: string
+  ): ((messageId: string) => void) | undefined {
     return this.core.triggers.privateAnswerMark(sessionId, agentPath);
   }
 

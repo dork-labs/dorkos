@@ -142,6 +142,14 @@ const EXPIRED_TRIGGER = [
   `</${CONTEXT_TAG.approval_verdict}>`,
 ].join('\n');
 
+/** A renamed action can retire a permission after someone already granted it. */
+const RETIRED_TRIGGER = [
+  `<${CONTEXT_TAG.approval_verdict}>`,
+  'An approval you asked for has ended because its action changed.',
+  'Read the approval_verdict context for what to do next.',
+  `</${CONTEXT_TAG.approval_verdict}>`,
+].join('\n');
+
 /** The turn content for one outcome. */
 const TRIGGER_CONTENT: Record<ApprovalVerdictData['outcome'], string> = {
   granted: DECIDED_TRIGGER,
@@ -160,18 +168,22 @@ const TRIGGER_CONTENT: Record<ApprovalVerdictData['outcome'], string> = {
  * @param approvals - The approval store, for the row and the delivery claim.
  * @param approvalId - The approval a person has just answered.
  * @param wake - Saves the wake with the claim.
+ * @param retirement - Set when the expiry retired an action whose name changed (DOR-4481).
  * @returns Whether this call took the claim and saved the wake.
  */
 export function deliverApprovalVerdict(
   approvals: VerdictSource,
   approvalId: string,
-  wake: VerdictWake
+  wake: VerdictWake,
+  retirement?: 'action_renamed'
 ): boolean {
   try {
     // Read first, because it is cheap and it answers "is there anywhere to
     // deliver to at all" — the sessionless surfaces and the still-pending rows
     // never reach the claim.
-    const delivery = approvals.verdictDelivery(approvalId);
+    const delivery = retirement
+      ? approvals.verdictDelivery(approvalId, retirement)
+      : approvals.verdictDelivery(approvalId);
     if (!delivery) return false;
     const { sessionId, cwd, verdict } = delivery;
     // WHERE the turn runs. The ROW's directory wins: the projector registry
@@ -192,7 +204,7 @@ export function deliverApprovalVerdict(
         start: {
           sessionId,
           cwd: workingDir,
-          content: TRIGGER_CONTENT[verdict.outcome],
+          content: verdict.retirement ? RETIRED_TRIGGER : TRIGGER_CONTENT[verdict.outcome],
           // DorkOS carries the bound chat on with the verdict: it adds no power to it.
           origin: { kind: 'resume' },
           tier: 'owner',
@@ -248,7 +260,11 @@ export function startApprovalVerdictDelivery(
 ): () => void {
   return eventFanOut.subscribe((eventName, data) => {
     if (eventName !== 'approval_resolved') return;
-    const payload = data as { approvalId?: string; outcome?: ApprovalOutcome };
+    const payload = data as {
+      approvalId?: string;
+      outcome?: ApprovalOutcome;
+      retirement?: unknown;
+    };
     if (
       payload.outcome !== 'granted' &&
       payload.outcome !== 'denied' &&
@@ -258,7 +274,12 @@ export function startApprovalVerdictDelivery(
     }
     const approvalId = payload.approvalId;
     if (!approvalId) return;
+    // An expiry that retired a renamed action says so, so the agent asks again (DOR-4481).
+    const retirement =
+      payload.outcome === 'expired' && payload.retirement === 'action_renamed'
+        ? payload.retirement
+        : undefined;
     // One read and one write on the broadcast's path; the turn is the outbox's.
-    deliverApprovalVerdict(approvals, approvalId, wake);
+    deliverApprovalVerdict(approvals, approvalId, wake, retirement);
   });
 }

@@ -28,6 +28,7 @@ import {
 } from './room-hold.js';
 import type { RunStore, TurnRun } from './run-store.js';
 import type { SpaceTurnPort, WordSource } from './turn-port.js';
+import type { RoomOutcomeOwner, RoomOutcomes } from './effects/handlers/room-outcome.js';
 
 /** A room trigger's run to save. */
 export interface RoomTriggerSave {
@@ -70,8 +71,32 @@ export class RoomLine {
       effects: EffectStore;
       now: () => number;
       port: () => SpaceTurnPort;
+      /** The chains' owed lines (`post_room_outcome`); absent where no outbox runs. */
+      outcomes?: RoomOutcomes;
     }
   ) {}
+
+  /**
+   * Register the rooms domain as the writer of each trigger chain's after-turn
+   * line from saved facts (`post_room_outcome`, T10b-2).
+   *
+   * @param owner - What writes a line, or answers `later` while its frame is open.
+   * @returns Unregister.
+   */
+  registerOutcome(owner: RoomOutcomeOwner): () => void {
+    return this.deps.outcomes?.register(owner) ?? (() => undefined);
+  }
+
+  /**
+   * The frame wrote a chain's line, or decided it has none: end the chain's
+   * owed line and forget its saved answers, in one write.
+   *
+   * @param chainId - The chain.
+   * @param forget - Forget its saved answers.
+   */
+  settleOutcome(chainId: string, forget: () => void): void {
+    this.deps.outcomes?.settle(chainId, forget);
+  }
 
   /**
    * A run, as the record holds it.

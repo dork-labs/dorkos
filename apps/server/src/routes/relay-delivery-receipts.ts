@@ -12,9 +12,10 @@ import {
   RelayMessageIdSchema,
   type RelaySendMessageRequest,
 } from '@dorkos/shared/relay-schemas';
+import { memberGateForRoute, memberMayAtRoute } from '../http/member-gate.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { credentialGated } from '../services/core/auth/gate-policy.js';
-import { readOwnerAccount } from '../services/core/auth/index.js';
+import { namedRouteAction } from '../services/core/member-checks/member-gate.js';
 import type { ActivityService } from '../services/activity/activity-service.js';
 import type { AdapterManager } from '../services/relay/adapter-manager.js';
 import { logger } from '../lib/logger.js';
@@ -111,6 +112,10 @@ export function createReceiptStatusHandler(relayCore: RelayCore): Handler<ApiEnv
     if (enabled && !userId) {
       return c.json(authRequiredBody(), 401);
     }
+    const name = 'relay.see_all_receipts';
+    const route = namedRouteAction(name);
+    const gate = memberGateForRoute(c, 'GET /api/relay/messages/:messageId/status', route);
+    if (gate instanceof Response) return gate;
     const id = RelayMessageIdSchema.safeParse(c.req.param('messageId'));
     if (!id.success) {
       return problem(c, 'invalid_request', { detail: 'That isn’t a message id.' });
@@ -122,7 +127,8 @@ export function createReceiptStatusHandler(relayCore: RelayCore): Handler<ApiEnv
           ? {
               loginEnabled: true,
               userId: userId!,
-              installOwnerUserId: readOwnerAccount()?.id ?? null,
+              // The receipts with no owner are the Owner member's: their own id, or none.
+              installOwnerUserId: memberMayAtRoute(c, gate.member, name) ? userId : null,
             }
           : { loginEnabled: false }
       );

@@ -60,6 +60,7 @@ import {
 } from './session-bindings/room-seat-birth.js';
 import { DepartedSeatStore } from './manage/departed-seat-store.js';
 import { RoomListReads } from './manage/room-list-reads.js';
+import { RoomTurnAnswers } from './turn-answers/turn-answers.js';
 import {
   parseEntryBody,
   toEntry,
@@ -198,8 +199,11 @@ export class RoomStore {
 
   /** Durable public sources on this store's exact database connection. */
   readonly handoffOutbox: HandoffOutboxStore;
+  /** What a turn answered with, by its run chain, and the room lines keyed on it (T10b-2). */
+  readonly turnAnswers: RoomTurnAnswers;
   constructor(private readonly db: Db) {
     this.handoffOutbox = new HandoffOutboxStore(db);
+    this.turnAnswers = new RoomTurnAnswers(db);
     this.sessionLedger = new RoomSessionLedger(db);
     this.departedSeats = new DepartedSeatStore(db);
     this.listReads = new RoomListReads(db);
@@ -1007,6 +1011,7 @@ export class RoomStore {
             // (DOR-1434). Every writer that is not inside a turn omits it, and
             // `null` is the honest record of "no turn behind this write".
             dispatchId: entry.dispatchId ?? null,
+            sourceKey: entry.sourceKey ?? null,
             parentEntryId: entry.parentEntryId,
             threadRootEntryId: entry.threadRootEntryId,
             signature: null,
@@ -1021,23 +1026,10 @@ export class RoomStore {
 
         bind?.(tx, seq);
 
-        return {
-          roomId: entry.roomId,
-          seq,
-          id: entry.id,
-          authorId: entry.authorId,
-          kind: entry.kind,
-          body: entry.body,
-          mentions: [...entry.mentions],
-          mentionSpans: [...(entry.mentionSpans ?? [])],
-          sessionId: entry.sessionId,
-          cascadeRoot: entry.cascadeRoot,
-          cascadeDepth: entry.cascadeDepth,
-          parentEntryId: entry.parentEntryId,
-          threadRootEntryId: entry.threadRootEntryId,
-          signature: null,
-          createdAt: entry.createdAt,
-        };
+        // The stored entry: what was written, less the two columns kept off the wire.
+        const { dispatchId: _dispatch, sourceKey: _key, mentions, mentionSpans, ...rest } = entry;
+        const spans = [...(mentionSpans ?? [])];
+        return { ...rest, seq, mentions: [...mentions], mentionSpans: spans, signature: null };
       },
       { behavior: 'immediate' }
     );

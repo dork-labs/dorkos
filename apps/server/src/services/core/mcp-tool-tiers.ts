@@ -143,63 +143,44 @@ export interface McpToolTier {
  * `core/external-mcp/`. Tools marked "in-session only" have no external `/mcp`
  * registration today; see the module TSDoc for why that changes nothing here.
  */
-export const MCP_TOOL_TIERS = {
+// Typed as a record: no hand tool is left (C9b), so an inferred `{}` would type every reader's
+// row as nothing. The table goes with the hand gate (C9b-10).
+export const MCP_TOOL_TIERS: Readonly<Record<string, McpToolTier>> = {
   // ── Core ────────────────────────────────────────────────────────────────
   // The four core tools are capabilities now, gated by these same names
   // (`core/operator/agent-tools/core-agent-capabilities.ts`, C9b).
-
   // ── Accounts ────────────────────────────────────────────────────────────
   // The two account tools are capabilities now, gated by these same names
   // (`core/operator/agent-tools/account-agent-capabilities.ts`, C9b).
-
   // ── Sessions ────────────────────────────────────────────────────────────
-  // Starts work that runs on its own and can spend an account, so it is an
-  // agent action a person can switch to Ask or Blocked. Nothing is lost if it
-  // goes wrong (the session can be stopped), so `act`, not `destructive`.
-  session_start: {
-    tier: 'act',
-    area: 'agents',
-    // What the card grants: where, on whose bill, with what power (absent means
-    // the calling chat's own level; a mode above it is refused by the handler,
-    // never granted by an approval), as whom, and to do what.
-    approvalDisplayFields: ['cwd', 'account', 'permissionMode', 'agentPath', 'prompt'],
-    title: 'Start a spin-off chat',
-  },
-
+  // `session_start` is a capability now, gated by this same name
+  // (`core/operator/agent-tools/start-spin-off-capability.ts`, C9b).
   // ── Tasks ───────────────────────────────────────────────────────────────
   // The five `tasks_*` tools are capabilities now, gated by these same names
   // (`tasks/agent-tools/task-agent-capabilities.ts`, C9a).
-
   // ── Relay: messaging ────────────────────────────────────────────────────
   // Agent-to-agent sends are the chat tools now (`chat_send`, `chat_read`,
   // `chat_stop`), declared as capabilities with their own tiers; the relay send,
   // inbox and endpoint tools were retired (spec `spin-off-chats` §7).
   // `relay_list_endpoints` and `relay_notify_user` are capabilities now, gated by
   // these same names (`relay/agent-tools/relay-message-capabilities.ts`, C9b).
-
   // ── Relay: chat connections ─────────────────────────────────────────────
   // The four chat-connection tools are capabilities now, gated by these same
   // names (`relay/agent-tools/relay-settings-capabilities.ts`, C9b).
-
   // ── Relay: traces and counters ──────────────────────────────────────────
   // The two trace tools are capabilities now, gated by these same names
   // (`relay/agent-tools/trace-capabilities.ts`, C9b).
-
   // ── Chat routes ─────────────────────────────────────────────────────────
   // The four `binding_*` tools are capabilities now, gated by these same names
   // (`relay/agent-tools/relay-message-capabilities.ts`, C9b).
-
   // ── Mesh ────────────────────────────────────────────────────────────────
   // The eight agent directory tools are capabilities now, gated by these same
   // names (`mesh/agent-tools/mesh-agent-capabilities.ts`, C9b).
-
   // ── Agents ──────────────────────────────────────────────────────────────
   // `create_agent` is a capability now, gated by this same name (C9b).
-
   // ── Extensions ──────────────────────────────────────────────────────────
   // The six mini app builder tools are capabilities now, gated by these same
   // names (`extensions/builder-tools/builder-tool-capabilities.ts`, C9b).
-
   // ── The app and its preview ─────────────────────────────────────────────
   // Nothing here any more. `control_ui`, `get_ui_state` and every `browser_*`
   // verb — the reads, the six driving verbs and the two recording verbs — were
@@ -210,10 +191,10 @@ export const MCP_TOOL_TIERS = {
   // same gate this table feeds, reached from the inside instead of from a
   // wrapper. No tier changed in the move: the reads and the two verbs that only
   // look at a page stayed `observe`, and everything that acts stayed `act`.
-} as const satisfies Record<string, McpToolTier>;
+};
 
 /** The name of a hand-registered MCP tool that carries a tier. */
-export type McpToolName = keyof typeof MCP_TOOL_TIERS;
+export type McpToolName = string;
 
 /**
  * The {@link GatedAction} for a hand-registered MCP tool, ready to hand to the

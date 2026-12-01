@@ -58,6 +58,7 @@ describe('conformance fixtures', () => {
       'inference',
       'instances',
       'problem',
+      'publish',
       'remote',
       'seats',
       'session',

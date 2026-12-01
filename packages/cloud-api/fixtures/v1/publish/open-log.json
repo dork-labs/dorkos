@@ -1,0 +1,14 @@
+{
+  "items": [
+    {
+      "at": "2026-01-02T11:30:00Z",
+      "way": "list",
+      "email": "sam@example.org"
+    },
+    {
+      "at": "2026-01-02T11:20:00Z",
+      "way": "password"
+    }
+  ],
+  "nextCursor": null
+}

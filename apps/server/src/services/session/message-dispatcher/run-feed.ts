@@ -111,6 +111,15 @@ export function recordRunRow(runId: string, queueMessageId: string): boolean {
 }
 
 /**
+ * Whether the run was asked to stop before its turn began (DOR-5562).
+ *
+ * @param runId - The run.
+ */
+export function runStopAsked(runId: string): boolean {
+  return toRuns('stop asked', (feed) => feed.stopAsked(runId), false);
+}
+
+/**
  * A turn-port run whose words stay at their source started no turn: it goes
  * back to the space side, which hands it over again for a new launch (§6.2).
  *

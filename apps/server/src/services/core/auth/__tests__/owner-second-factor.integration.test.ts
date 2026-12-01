@@ -359,9 +359,9 @@ describe('sign-in checks change only at this computer', () => {
       const cookie = cookiesOf(signedIn);
       const changes = [
         post('/api/owner-factors/passkeys/options', via, cookie).send({ label: 'x' }),
-        post('/api/owner-factors/passkeys/finish', via, cookie).send({ response: {} }),
-        post('/api/owner-factors/authenticator/start', via, cookie).send({ label: 'x' }),
-        post('/api/owner-factors/authenticator/confirm', via, cookie).send({ id: 'x', code: '1' }),
+        post('/api/owner-factors/passkeys', via, cookie).send({ response: {} }),
+        post('/api/owner-factors/authenticator-setups', via, cookie).send({ label: 'x' }),
+        post('/api/owner-factors/authenticators', via, cookie).send({ setupId: 'x', code: '1' }),
         post('/api/owner-factors/anything', via, cookie, 'delete').send({}),
       ];
       for (const res of await Promise.all(changes)) {
@@ -379,9 +379,7 @@ describe('sign-in checks change only at this computer', () => {
   );
 
   it('with a passkey on this computer, adding an authenticator app needs a passkey check first', async () => {
-    const res = await post('/api/owner-factors/authenticator/start', 'direct', deskCookie).send({
-      label: 'Phone',
-    });
+    const res = await askSetup();
     expect(res.status).toBe(428);
     expect(res.body.code).toBe('PASSKEY_CHECK_REQUIRED');
     expect(res.body.secret).toBeUndefined();
@@ -411,7 +409,7 @@ describe('sign-in checks change only at this computer', () => {
     expect(confirmed.body).toMatchObject({ ok: true, status: 200 });
     const fresh = new SoftAuthenticator({ rpId: 'localhost', origin: ORIGIN, userHandle: 'bmV3' });
     const made = fresh.attest({ challenge: confirmed.body.result.options.challenge });
-    const finish = await post('/api/owner-factors/passkeys/finish', 'direct', deskCookie).send({
+    const finish = await post('/api/owner-factors/passkeys', 'direct', deskCookie).send({
       response: {
         id: made.credentialId,
         rawId: made.credentialId,
@@ -470,7 +468,7 @@ describe('sign-in checks change only at this computer', () => {
 
   it('a page at another of this computer’s addresses is asked to use the passkey’s own, never skipped', async () => {
     const at127 = `127.0.0.1:${env.DORKOS_PORT}`;
-    const res = await post('/api/owner-factors/authenticator/start', 'direct', deskCookie)
+    const res = await post('/api/owner-factors/authenticator-setups', 'direct', deskCookie)
       .set('Host', at127)
       .set('Origin', `http://${at127}`)
       .send({ label: 'Phone' });
@@ -485,12 +483,12 @@ describe('sign-in checks change only at this computer', () => {
         body: { userId: readOwnerAccount()!.id, name: 'made-up' },
       })
     ).key;
-    const start = () => post('/api/owner-factors/authenticator/start', 'direct', deskCookie);
+    const start = () => post('/api/owner-factors/authenticator-setups', 'direct', deskCookie);
     const asAgent = await start().set('X-DorkOS-Agent', 'agent-token').send({ label: 'x' });
     const withToken = await start()
       .set(APPROVAL_TOKEN_HEADER, 'made-up-token')
       .send({ label: 'x' });
-    const withKey = await post('/api/owner-factors/authenticator/start', 'direct')
+    const withKey = await post('/api/owner-factors/authenticator-setups', 'direct')
       .set('Authorization', `Bearer ${key}`)
       .send({ label: 'x' });
     for (const res of [asAgent, withToken, withKey]) {
@@ -513,12 +511,10 @@ describe('sign-in checks change only at this computer', () => {
       rpId: 'localhost',
     });
     removeOwnerFactor(owner, oldId);
-    const asked = await post('/api/owner-factors/authenticator/start', 'direct', deskCookie).send({
-      label: 'Phone',
-    });
+    const asked = await askSetup();
     expect(asked.status).toBe(428);
     const proof = old.assert({ challenge: asked.body.options.challenge });
-    const res = await post('/api/owner-factors/authenticator/start', 'direct', deskCookie).send({
+    const res = await post('/api/owner-factors/authenticator-setups', 'direct', deskCookie).send({
       label: 'Phone',
       passkey: {
         id: proof.credentialId,
@@ -536,13 +532,16 @@ describe('sign-in checks change only at this computer', () => {
     expect(res.body.code).toBe('passkey_refused');
   });
 
+  /** Ask to start an authenticator app, with no passkey check yet. */
+  function askSetup(label = 'Phone') {
+    return post('/api/owner-factors/authenticator-setups', 'direct', deskCookie).send({ label });
+  }
+
   /** Start an authenticator app up to its first code: a passkey check, then the password. */
   async function startAuthenticator(label: string): Promise<{ id: string; secret: string }> {
-    const asked = await post('/api/owner-factors/authenticator/start', 'direct', deskCookie).send({
-      label,
-    });
+    const asked = await askSetup(label);
     expect(asked.status).toBe(428);
-    const held = await post('/api/owner-factors/authenticator/start', 'direct', deskCookie).send({
+    const held = await post('/api/owner-factors/authenticator-setups', 'direct', deskCookie).send({
       label,
       passkey: deskProof(asked.body.options.challenge),
     });
@@ -554,8 +553,8 @@ describe('sign-in checks change only at this computer', () => {
 
   /** Confirm an authenticator app with its current code. */
   function confirmAuthenticator(id: string, totp: string) {
-    return post('/api/owner-factors/authenticator/confirm', 'direct', deskCookie).send({
-      id,
+    return post('/api/owner-factors/authenticators', 'direct', deskCookie).send({
+      setupId: id,
       code: totpCodeAt(totp, totpStepOf(Date.now())),
     });
   }
@@ -574,6 +573,20 @@ describe('sign-in checks change only at this computer', () => {
   function factorRow(id: string) {
     return db.select().from(ownerFactors).where(eq(ownerFactors.id, id)).get();
   }
+
+  it('confirms only `{ setupId, code }`: the old `id` field, or any other, is a 400', async () => {
+    const { id, secret } = await startAuthenticator('Phone');
+    const code = totpCodeAt(secret, totpStepOf(Date.now()));
+    for (const body of [
+      { id, code },
+      { setupId: id, code, label: 'x' },
+    ]) {
+      const res = await post('/api/owner-factors/authenticators', 'direct', deskCookie).send(body);
+      expect([res.status, res.body.code]).toEqual([400, 'invalid_request']);
+    }
+    expect(factorRow(id)?.confirmedAt).toBeNull();
+    db.delete(ownerFactors).where(eq(ownerFactors.id, id)).run();
+  });
 
   it('when the earlier sign-ins can’t be ended, the first check is not added, and a retry adds it', async () => {
     const tunnel = cookiesOf(await signIn('own-tunnel'));
@@ -661,26 +674,8 @@ describe('sign-in checks change only at this computer', () => {
     const tunnel = cookiesOf(await signIn('own-tunnel'));
     const managed = cookiesOf(await signIn('managed'));
     const otherDesk = cookiesOf(await signIn('direct'));
-    const asked = await post('/api/owner-factors/authenticator/start', 'direct', deskCookie).send({
-      label: 'Phone',
-    });
-    expect(asked.status).toBe(428);
-    const held = await post('/api/owner-factors/authenticator/start', 'direct', deskCookie).send({
-      label: 'Phone',
-      passkey: deskProof(asked.body.options.challenge),
-    });
-    expect(held.body.code).toBe('step_up_required');
-    const started = await confirmHeld(held.body.heldActionId);
-    expect(started.body).toMatchObject({ ok: true, status: 200 });
-    const { id, secret: fresh } = started.body.result as { id: string; secret: string };
-    const confirmed = await post(
-      '/api/owner-factors/authenticator/confirm',
-      'direct',
-      deskCookie
-    ).send({
-      id,
-      code: totpCodeAt(fresh, totpStepOf(Date.now())),
-    });
+    const { id, secret: fresh } = await startAuthenticator('Phone');
+    const confirmed = await confirmAuthenticator(id, fresh);
     expect(confirmed.status).toBe(200);
     const read = (cookie: string, via: RequestIngress) => {
       let req = request(target.server)
@@ -702,9 +697,7 @@ describe('sign-in checks change only at this computer', () => {
     const keys = confirmedFactors(owner, 'passkey');
     for (const row of keys) removeOwnerFactor(owner, row.id);
     try {
-      const res = await post('/api/owner-factors/authenticator/start', 'direct', deskCookie).send({
-        label: 'Phone',
-      });
+      const res = await askSetup();
       expect(res.status).toBe(428);
       expect(res.body.code).toBe('step_up_required');
     } finally {

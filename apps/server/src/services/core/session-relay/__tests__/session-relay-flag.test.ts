@@ -30,10 +30,16 @@ import {
   wireSessionRelay,
 } from '../index.js';
 import { RelayDialer } from '../relay-dialer.js';
-import { readRelayPin, withRelayPinLock, writeRelayPin, type RelayPin } from '../pin-store.js';
+import {
+  RELAY_HUB_COMPUTER_LINK,
+  readRelayPin,
+  withRelayPinLock,
+  writeRelayPin,
+  type RelayPin,
+} from '../pin-store.js';
 
 const PIN: RelayPin = {
-  v: 2,
+  ...RELAY_HUB_COMPUTER_LINK,
   computerId: 'computer-1',
   hubOrigin: 'https://dorian.hub.example.test',
   hubKey: randomBytes(32).toString('base64url'),

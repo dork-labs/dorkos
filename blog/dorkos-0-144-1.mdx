@@ -1,0 +1,16 @@
+---
+title: DorkOS 0.144.1
+description: When you press Stop in a room, the agent now stops.
+date: 2026-11-30
+author: DorkOS Team
+category: release
+tags: [release, rooms]
+---
+
+DorkOS 0.144.1 makes Stop in a room hold. An agent that was just getting ready to answer no longer starts anyway after you press Stop.
+
+## All Changes
+
+### Fixed
+
+- When you press Stop in a room, the agent now stops. Before, if you pressed Stop just as the agent was getting ready to answer, it could still start its answer a moment later in its own chat and do that work. The room stayed quiet, so you might not have noticed. (DOR-5555)

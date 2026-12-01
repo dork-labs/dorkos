@@ -101,13 +101,20 @@ REPEAT_EJECTIONS=2
 
 # The checks that failed in at least $n queue removals of the current head.
 # Shared by the verdict and by --repeat-failure so the two cannot disagree.
+# Checks that read the repository's state, not the code, never count:
+# release-window fails for every entry while a release freezes main, and
+# not-held while a hold label is on. #4774 failed release-window twice during
+# the 0.144.1 freeze on Nov 30 and was taken out as a "real bug" once the
+# freeze had cleared. A code check that fails alongside one still counts.
 REPEATS_DEF='
+  def state_checks: ["release-window", "not-held"];
   def repeated_failures($n):
     (.headSince // null) as $since
     | [ (.queueRemovals // [])[]
         | select(type == "object")
         | select($since != null and ((.at // "") > $since))
-        | [(.failedChecks // [])[] | tostring] | unique ]
+        | [(.failedChecks // [])[] | tostring
+           | select(. as $c | state_checks | index($c) | not)] | unique ]
     | [ .[][] ] | group_by(.) | map(select(length >= $n) | .[0]);
   # A removal that names failed checks but has no readable time, or whose
   # failedChecks is not a list, cannot be placed before or after the push, so

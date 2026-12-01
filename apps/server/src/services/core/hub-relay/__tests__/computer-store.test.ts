@@ -2,7 +2,8 @@
  * @vitest-environment node
  *
  * What a hub keeps about the computers it serves: an owner-only file of ids,
- * secret hashes and pinned keys, never a secret itself.
+ * secret hashes, pinned keys and roles, never a secret itself. A record from
+ * before roles reads as a `computer` (step W2).
  */
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
@@ -23,6 +24,7 @@ import { logger } from '../../../../lib/logger.js';
 import {
   HUB_RELAY_MAX_COMPUTERS,
   LinkedComputerKeyMismatchError,
+  LinkedComputerRoleMismatchError,
   findComputerBySecret,
   readLinkedComputers,
   relaySecretHash,
@@ -31,8 +33,15 @@ import {
   type LinkComputerInput,
 } from '../computer-store.js';
 
-const linkComputer = async (input: LinkComputerInput, dorkHome: string) =>
-  (await storeLinkedComputer(input, dorkHome)).record;
+/** A link as the owner's own code makes one: a `computer`, over https, unless the test says. */
+type TestLink = Omit<LinkComputerInput, 'role' | 'linkedVia'> & Partial<LinkComputerInput>;
+const asLinked = (input: TestLink): LinkComputerInput => ({
+  role: 'computer',
+  linkedVia: 'https',
+  ...input,
+});
+const linkComputer = async (input: TestLink, dorkHome: string) =>
+  (await storeLinkedComputer(asLinked(input), dorkHome)).record;
 
 let home: string;
 const file = () => path.join(home, 'hub-relay', 'computers.json');
@@ -167,9 +176,55 @@ describe('the linked computer store', () => {
 
   it('says whether a link replaced a record', async () => {
     const input = { computerId: 'c', secretHash: relaySecretHash(secret()), computerKey: key() };
-    expect((await storeLinkedComputer(input, home)).replaced).toBe(false);
+    expect((await storeLinkedComputer(asLinked(input), home)).replaced).toBe(false);
     const again = { ...input, secretHash: relaySecretHash(secret()) };
-    expect((await storeLinkedComputer(again, home)).replaced).toBe(true);
+    expect((await storeLinkedComputer(asLinked(again), home)).replaced).toBe(true);
+  });
+
+  it('reads a record from before roles as a computer linked over https, and writes the newest', async () => {
+    const s = secret();
+    const v1 = {
+      v: 1,
+      computerId: 'old-mac',
+      secretHash: relaySecretHash(s),
+      computerKey: key(),
+      computerName: 'Old Mac',
+      linkedAt: '2026-10-01T00:00:00.000Z',
+    };
+    fs.mkdirSync(path.dirname(file()), { recursive: true });
+    fs.writeFileSync(file(), JSON.stringify([v1]));
+    const read = { ...v1, v: 2, role: 'computer', linkedVia: 'https' };
+    expect(readLinkedComputers(home)).toEqual([read]);
+    expect(findComputerBySecret(s, home)?.role).toBe('computer');
+
+    await linkComputer(
+      { computerId: 'new', secretHash: relaySecretHash(secret()), computerKey: key() },
+      home
+    );
+    const stored = JSON.parse(fs.readFileSync(file(), 'utf8')) as Array<{ v: number }>;
+    expect(stored.map((record) => record.v)).toEqual([2, 2]);
+    expect(stored[0]).toEqual(read);
+  });
+
+  it('never upgrades a format 1 record that holds a field only format 2 has', () => {
+    const v1 = { v: 1, computerId: 'a', secretHash: relaySecretHash(secret()), computerKey: key() };
+    fs.mkdirSync(path.dirname(file()), { recursive: true });
+    const linkedAt = '2026-10-01T00:00:00.000Z';
+    fs.writeFileSync(file(), JSON.stringify([{ ...v1, linkedAt, role: 'agent-computer' }]));
+    expect(readLinkedComputers(home)).toEqual([]);
+  });
+
+  it('keeps the role the code gave, and refuses a relink as another role', async () => {
+    const kept = secret();
+    const computerKey = key();
+    const input = { computerId: 'box', secretHash: relaySecretHash(kept), computerKey };
+    const record = await linkComputer({ ...input, role: 'agent-computer' }, home);
+    expect(record).toMatchObject({ v: 2, role: 'agent-computer', linkedVia: 'https' });
+    expect(record.hostId).toBeUndefined();
+    await expect(
+      linkComputer({ ...input, secretHash: relaySecretHash(secret()), role: 'computer' }, home)
+    ).rejects.toBeInstanceOf(LinkedComputerRoleMismatchError);
+    expect(findComputerBySecret(kept, home)?.role).toBe('agent-computer');
   });
 
   it('reads the file once, until it changes on disk or is written', async () => {
