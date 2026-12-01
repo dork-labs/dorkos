@@ -148,10 +148,12 @@ const additions = [
   ['scripts/queue-supersede.sh', 'scripts/test-queue-supersede.sh'],
   // The daily release's driver and its tag and branch checks (DOR-5574), and the scripts the
   // review and security-verdict workflows run. Their tests and fixtures stay ungated, except
-  // the daily release's two suites, which pin its permissions and skips (Security S2).
+  // the daily release's three suites, which pin its permissions, skips and bounds (Security S2).
   ['scripts/daily-release.sh', 'scripts/daily-releases.sh'],
   ['scripts/test-daily-release.sh', 'scripts/test-daily-releases.sh'],
   ['scripts/test-daily-release-rehearse.sh', 'scripts/test-daily-release.sh.bak'],
+  // The REBACKMERGE suite pins the close-and-delete step's bounds and its token (DOR-5574).
+  ['scripts/test-daily-release-rebackmerge.sh', 'scripts/test-daily-release-rebackmerges.sh'],
   ['scripts/release/daily-release-rehearse.sh', 'scripts/test-daily-release-rehearsal.sh'],
   ['scripts/classify-review-failure.sh', 'scripts/classify-review-failures.sh'],
   ['scripts/review-gh.sh', 'scripts/fixtures/review-gh/permissive-helper.sh'],
