@@ -169,7 +169,7 @@ export interface HarnessRecord {
  */
 export function createHarnessRecord(
   db: Db,
-  opts: Pick<RunRecordOptions, 'roomSlots' | 'now'> & {
+  opts: Pick<RunRecordOptions, 'roomSlots' | 'now' | 'recovery'> & {
     pausedAgent?: (agentId: string | null, cwd: string | undefined) => { name: string } | undefined;
   } = {}
 ): HarnessRecord {
@@ -185,6 +185,7 @@ export function createHarnessRecord(
     },
     ...(opts.roomSlots ? { roomSlots: opts.roomSlots } : {}),
     ...(opts.now ? { now: opts.now } : {}),
+    ...(opts.recovery ? { recovery: opts.recovery } : {}),
   });
   live.add(record);
   return { record, computer };

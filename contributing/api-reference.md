@@ -295,6 +295,45 @@ pnpm --filter=@dorkos/site generate:api-docs  # 2. that JSON -> docs/api/api/**/
 
 The `docs-openapi-check` workflow runs both and fails on any difference, so CI catches it. Catching it locally costs one extra command.
 
+## Naming routes
+
+One page for how a route is named. The lint rules enforce most of it; this says why, with real changes from this repo. The rules themselves are in [The API lint gate](#the-api-lint-gate) and are not repeated here.
+
+**One parameter name per resource.** A resource has one name for its id, in every path. A session is `{sessionId}`, never `{id}` in one path and `{sessionId}` in another. The lint rule `param-name` counts the strays.
+
+**Collections are plural nouns.** `/api/sessions`, `/api/notifications`, `/api/approvals`. A single thing is the collection plus its id: `/api/sessions/{sessionId}`.
+
+**An action that is not create, read, update or delete becomes a noun under the thing.** The method says what happens; the last segment says what it happens to. Never end a path in a verb. Real changes (DOR-4982):
+
+| Before                                       | After                                       | Why                                                        |
+| -------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------- |
+| `POST /api/tasks/runs/{id}/cancel`           | `DELETE /api/tasks/runs/{id}`               | A cancel is the run going away: `DELETE` on the thing.     |
+| `POST /api/connectors/holds/{holdId}/cancel` | `DELETE /api/connectors/holds/{holdId}`     | The same cancel, on a hold.                                |
+| `POST /api/cloud/link/cancel`                | `DELETE /api/cloud/link-flows/current`      | The sign-in in progress is a thing you can remove.         |
+| `POST /api/workbench/probe`                  | `POST /api/workbench/port-checks`           | A check is made, so it is created: `POST` on `.../checks`. |
+| `POST /api/todo-promises/{id}/confirm`       | `POST /api/todo-promises/{id}/confirmation` | A confirmation is a thing that comes to exist.             |
+
+The command words the lint refuses are in `COMMAND_WORDS` in `scripts/api-lint/rules.ts` (`verb-path`).
+
+**Every list pages by cursor.** `cursor` and `limit` go in, `nextCursor` comes out (`null` on the last page). A cursor the list did not give is a `400`, never read as page one. Paging must not change the order the app shows: write down today's order first and test that all pages read in that order.
+
+**A few lists do not page.** They live in `scripts/api-lint/list-paging-exemptions.ts`, each with a category and a one-line reason. See "Lists that never page" under [The rules](#the-rules). Paging being work is never a reason.
+
+**A rename lands in one change.** When a route is renamed, the same change fixes every caller: the app, the desktop app, the CLI, MCP tools, extensions, the site, the browser specs and the docs. There is no alias, no old path kept, no deprecation period (ADR `261123-170832`). Search for the last path segment in every quoting form, and for its regex-escaped form in `page.route` mocks.
+
+## Two kinds of approval
+
+DorkOS has two systems that both ask a person "yes or no". They share a word and nothing else, so each has a name here.
+
+|                | Tool approval                                                                                                                                                                   | Capability approval                                                                                                                                                                                                                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What it is for | A person says yes or no to one tool call an agent wants to make in a chat (a shell command, a file edit).                                                                       | A person signs off on a DorkOS action declared `destructive` (its tier, set by `defineCapability`) before it runs.                                                                                                                                                                                |
+| What it holds  | A pending interaction on the session, keyed by `toolCallId`. The runtime waits on it.                                                                                           | A one-time `approvalToken`, hashed at rest, bound to the capability and its exact input, spent once, and expiring.                                                                                                                                                                                |
+| Answered with  | `POST /api/sessions/{id}/answers` with `kind: "approve"` or `"deny"`.                                                                                                           | `POST /api/approvals/{id}/decision`. The agent then retries with the token (`approvalToken` argument or header), or an in-session hold resumes the call.                                                                                                                                          |
+| Where it lives | `apps/server/src/services/session/pending-interactions.ts`; the Claude Code runtime's `messaging/interactive-handlers.ts`. Guide: [interactive-tools.md](interactive-tools.md). | `apps/server/src/services/core/approvals/` (the service and the token); `services/core/capabilities/tier-enforcement.ts` (what is gated), `capability-approval-hold.ts` and `approval-wording.ts`. Routes: `apps/server/src/routes/approvals.ts`. User guide: `docs/guides/action-approvals.mdx`. |
+
+How they differ: a tool approval is about the runtime's own tools and ends when that one call is answered. A capability approval is about DorkOS's own tools, and leaves a token that proves the person agreed to exactly that input. Whether the two should become one is DOR-4925's decision; until then, nothing is merged or renamed in code.
+
 ## The API lint gate
 
 The API lint gate (DOR-4996) stops the HTTP API from getting worse while old routes are migrated area by area (DOR-4977). It reads committed files: `docs/api/openapi.json` with its internal part `docs/api/openapi-internal.json` merged in (internal operations are documented, only not published, so they count as documented and every rule holds them), and the route census `apps/server/src/http/__tests__/route-census.baseline.json`, and holds what it finds to a baseline that may only go down. It is one of the ratchets `pnpm ratchet` runs (`scripts/ratchets/registry.ts`), in the `Ratchets (DOR-4948)` step of the required `typecheck` job.

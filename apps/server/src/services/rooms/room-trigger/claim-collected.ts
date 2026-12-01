@@ -42,7 +42,8 @@ export function claimPicked(
   collection: RoomCollection,
   chosen: NonNullable<ReturnType<RoomTriggerDispatcher['chooseTrigger']>>,
   sessionId: string | null,
-  chainId?: string
+  chainId?: string,
+  continues?: TriggerTarget['continues']
 ): { room: Room; entry: RoomEntry; target: TriggerTarget } | null {
   const { room, authorId, agentPath, displayName } = collection;
   const entry = chosen.held.entry;
@@ -57,6 +58,7 @@ export function claimPicked(
       : {}),
     reason: chosen.held.reason,
     dispatchId: newDispatchId(),
+    ...(continues ? { continues } : {}),
     sessionId: sessionId ?? '',
     lastReadSeq: self.deps.store.getMember(room.id, authorId)?.lastReadSeq ?? 0,
     arrivedDuringPrevTurn: new Set(
@@ -73,7 +75,10 @@ export function claimPicked(
       ...(held.entry.body.via ? { body: { via: held.entry.body.via } } : {}),
     })),
   };
-  const afford = self.deps.budget.tryReserve(room.id);
+  // A continuation is the turn its cut first attempt already counted (T10b-2, M2).
+  const afford = continues
+    ? { allowed: true as const, counted: false }
+    : self.deps.budget.tryReserve(room.id);
   if (!afford.allowed) {
     self.notices.reportBudget(room, entry, afford.scope ?? 'room', target.dispatchId);
     wakeForBudgetRefusal(agentPath, chosen.held.reason, entry, self.deps.authors);

@@ -356,9 +356,6 @@ export interface DispatchMessageOpts {
    *   is accepted and runs as the stream finishes closing — with no queue row
    *   behind it, and dropped rather than deferred if that stream outlasts the
    *   wait bound ({@link DispatchPlan.transient}).
-   * - `'refuse-foreign'` — refuse a turn ANOTHER client opened, and wait behind
-   *   one of the caller's own. For a caller that already sequences its own turns
-   *   and only needs protecting from a stranger; see {@link WhenBusy}.
    */
   whenBusy?: WhenBusy;
 }
@@ -367,29 +364,19 @@ export interface DispatchMessageOpts {
  * What a caller wants done when the session is already working.
  *
  * **"Already working" means the agent is still PRODUCING**, not that the last
- * turn's stream has finished closing. Both refusing modes ask
- * {@link isStillProducing} first, so neither of them refuses over a turn that has
+ * turn's stream has finished closing. A refusing caller asks
+ * {@link isStillProducing} first, so it never refuses over a turn that has
  * already ended — see that function for the window this cost the product
  * (DOR-1239).
  *
- * **`'refuse-foreign'` is the same promise as `'refuse'`, asked of the right
- * question.** A refusing caller is saying "do not queue my trigger behind
- * somebody else's work" — and a turn the CALLER ITSELF opened is not somebody
- * else's work. Rooms are why the distinction exists: a room already allows one
- * turn per `(room, agent)` and holds a re-mention until that turn's claim
- * releases (RP8, `room-collect.ts`), so by the time the held message is
- * dispatched the previous turn has ended on the projector — but the in-flight
- * slot it took is cleared a beat later, when the turn settles. A blanket
- * `'refuse'` lost that race and told the room its own agent was busy with
- * something else, so the room wrote "didn't pick this up, send it again" over a
- * message it was about to answer (DOR-1230).
- *
- * A foreign turn is still refused, which is the case the notice was written for:
- * somebody typing into the very agent a room addressed.
+ * A third mode, `'refuse-foreign'`, waited behind the caller's own turn and
+ * refused only a stranger's; rooms were its one caller (DOR-1230). It went in
+ * T10b-2: a room's turn keeps its words at the room under the port's default
+ * rule, and its member's slot waits a re-mention upstream.
  *
  * @see DispatchMessageOpts.whenBusy
  */
-export type WhenBusy = 'queue' | 'refuse' | 'refuse-foreign';
+export type WhenBusy = 'queue' | 'refuse';
 
 /** What happened to a message the dispatcher accepted. */
 export interface MessageDispatchResult extends TriggerTurnResult {
@@ -399,9 +386,8 @@ export interface MessageDispatchResult extends TriggerTurnResult {
    * Where the message sat in its session's queue at acceptance, 1-based.
    * `1` means it was the head — nothing was ahead of it. `0` means it is on no
    * queue at all: a refusal, a steer/stage that landed natively through the
-   * degradation ladder, or any refusing caller that WAITS — a `'refuse-foreign'`
-   * behind its own turn, or a {@link DispatchPlan.transient} behind a closing
-   * stream. Those are accepted (`queued: true`) and deliberately rowless, so
+   * degradation ladder, a {@link DispatchPlan.transient} behind a closing
+   * stream, or words kept at their source (`wordsAtSource`). Those are accepted (`queued: true`) and deliberately rowless, so
    * there is no position to report. See the module doc.
    */
   queuePosition: number;
@@ -465,28 +451,17 @@ export interface DispatchPlan {
   /**
    * What a launch that started no turn means for this message: go back in line
    * (`'queue'`, the default everywhere except the callers that opt out) or be
-   * given up on (either refusing mode) — unless {@link DispatchPlan.answered},
-   * which outranks it.
+   * given up on (`'refuse'`).
    */
   whenBusy: WhenBusy;
   /**
    * Somebody has already been told this message was accepted.
    *
-   * True wherever that is so: a `'refuse-foreign'` plan that waited out the
-   * caller's own turn, and every row {@link adoptQueuedMessages} recovered,
-   * whose original caller was answered by a process that is now gone.
-   *
-   * It only CHANGES anything for a refusing plan, and there it outranks
-   * `whenBusy`. Giving up is the promise `'refuse'` makes about words nobody
-   * has been promised anything about; once an `accepted: true` is out there it
-   * cannot be taken back, so the message goes back in line like anybody else's
-   * rather than evaporating (the DOR-480 rule, in the module doc above).
-   *
-   * It buys a bounded second chance, not an unlimited one: what it may still
-   * spend is whatever is left of {@link DispatchPlan.budgetMs} measured from the
-   * unmoved {@link DispatchPlan.startedWaitingAt}, and when that runs out the
-   * plan is dropped once and reported. {@link returnToQueue} is where both
-   * halves live.
+   * True wherever that is so: a plan parked at acceptance, and every row
+   * {@link adoptQueuedMessages} recovered, whose original caller was answered
+   * by a process that is now gone. A refusing plan given up after it was
+   * answered reports `failed`, so its caller hears that no turn will start
+   * ({@link returnToQueue}).
    */
   answered: boolean;
   /**
@@ -504,20 +479,10 @@ export interface DispatchPlan {
    * here is the narrower claim — that this particular wait must not be re-parked
    * and must not be forced through:
    *
-   * - {@link returnToQueue} must not re-park it. It is `answered: true` by
-   *   construction, so the bounded second chance a `'refuse-foreign'` gets would
-   *   otherwise apply to it, and this one has nothing to come back for.
+   * - {@link returnToQueue} must not re-park it: it has nothing to come back for.
    * - The budget bound must not FORCE it through. A budget-exhausted launch
    *   deliberately skips the in-flight slot, which for a stream that is still
    *   open means a second `sendMessage` racing the first on one session.
-   *
-   * **`'refuse-foreign'` is deliberately NOT this**, though it can wait in the
-   * same window. What the two carry is different: a `'refuse'` trigger is
-   * machine-generated (a cut-short-work wake) and belongs to nobody,
-   * while a `'refuse-foreign'` message is a person's words in a room, which
-   * DOR-1230 accepts precisely so the room answers them. Those keep their PLACE
-   * IN LINE — bounded by what is left of their original wait — rather than being
-   * dropped at the first refusal.
    *
    * It sorts behind anything with a row ({@link orderedWaiting}), which is
    * anything a person typed — the right way round, since those words came first.

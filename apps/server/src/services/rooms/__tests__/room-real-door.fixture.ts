@@ -71,7 +71,7 @@ export interface RealDoor {
    * frames hear nothing more, its dispatcher and record go, every lease runs out,
    * and recovery runs before the new record's worker. `record` is the new one.
    */
-  restart(): void;
+  restart(opts?: { continuesCut?: boolean }): void;
 }
 
 /**
@@ -127,10 +127,20 @@ export function useRealRoomTurnDoor(): RealDoor {
       roomSessionPlace: () => undefined,
       roomLaunch: { runtimes: runtimeRegistry, runtimeTypeOf: resolveTurnRuntimeType },
     });
-    const install = (epoch: string, now?: () => number): void => {
+    const install = (epoch: string, now?: () => number, continuesCut = false): void => {
       installRunRecord(world.db, {
         epoch,
         ...(now ? { now } : {}),
+        ...(continuesCut
+          ? {
+              recovery: {
+                capabilitiesOf: () => ({
+                  continuesInterruptedTurn: true,
+                  wakesForLostBackgroundWork: false,
+                }),
+              },
+            }
+          : {}),
         computer: () => computer,
         agentHome: () => (id) => [ANA, BO].find((agent) => agent.id === id)?.home,
         admission: {
@@ -141,13 +151,13 @@ export function useRealRoomTurnDoor(): RealDoor {
     };
     install('01BXXTEPXCHREAD0XXR0000000');
     const listening = new Set<() => void>();
-    world.restart = () => {
+    world.restart = (opts = {}) => {
       for (const off of listening) off();
       listening.clear();
       resetMessageDispatcher();
       uninstallRunRecord();
       const later = Date.now() + 60 * 60_000;
-      install('01BXXTEPXCHREAD0XXR0000001', () => later);
+      install('01BXXTEPXCHREAD0XXR0000001', () => later, opts.continuesCut === true);
       recoverRuns({});
     };
     setTurnPreparer('room-files', (preparation, sessionId) =>
