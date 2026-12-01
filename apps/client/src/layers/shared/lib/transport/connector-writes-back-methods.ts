@@ -19,8 +19,11 @@ import { createTransportApiClient } from './api-client';
 export function createConnectorWritesBackMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   return {
-    getConnectorWritesBack(connectionId: string): Promise<ConnectorWritesBack> {
-      return api.call('connectors.getConnectionsWritesBack', { path: { connectionId } });
+    // A capability on the mount (DOR-4978), person-only: it never waits on an approval.
+    async getConnectorWritesBack(connectionId: string): Promise<ConnectorWritesBack> {
+      return (await api.call('connectors.get_writes_back', {
+        path: { connectionId },
+      })) as ConnectorWritesBack;
     },
 
     // Turning it on is held for "Confirm it's you" by the app window's fetch,

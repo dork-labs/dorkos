@@ -77,10 +77,6 @@ export function broadcastExtensionReloaded(extensionIds: string[]): void {
   });
 }
 
-const CwdChangedBodySchema = z.object({
-  cwd: z.string().nullable(),
-});
-
 const SetSecretBodySchema = z.object({
   value: z.string().min(1),
 });
@@ -255,40 +251,8 @@ export function createExtensionsRoutes(deps: ExtensionsRouterDeps): Hono<ApiEnv>
     }
   });
 
-  // POST /api/extensions/rescans -- Re-scan the filesystem and recompile what changed
-  //
-  // The scan reads every known project, so it runs after this answers: the
-  // reply is the list as it stands, and clients hear what the scan changed
-  // from the `extension_reloaded` broadcast.
-  router.post('/rescans', (c) => {
-    try {
-      extensionManager.requestRefresh();
-      return c.json(extensionManager.listPublic());
-    } catch (err) {
-      logger.error('[Extensions] Failed to reload extensions', err);
-      return failed(c, 'reload extensions');
-    }
-  });
-
-  // POST /api/extensions/cwd-changed -- Notify server that the active CWD changed
-  router.post('/cwd-changed', async (c) => {
-    try {
-      const parsed = CwdChangedBodySchema.safeParse(readJsonBody(c));
-      if (!parsed.success) return validationProblem(c, parsed.error);
-
-      const diff = await extensionManager.updateCwd(parsed.data.cwd);
-      const changed = diff.added.length > 0 || diff.removed.length > 0;
-      if (changed) {
-        logger.info(
-          `[Extensions] CWD changed: +${diff.added.length} -${diff.removed.length} extensions`
-        );
-      }
-      return c.json({ changed, added: diff.added, removed: diff.removed });
-    } catch (err) {
-      logger.error('[Extensions] Failed to handle CWD change', err);
-      return failed(c, 'load this folder’s extensions');
-    }
-  });
+  // POST /api/extensions/rescans and /cwd-changed are `extensions.rescan` and
+  // `extensions.follow_folder` on the capability mount (DOR-4978).
 
   // GET /api/extensions/:id/bundle -- Serve compiled JS bundle
   router.get('/:id/bundle', async (c) => {

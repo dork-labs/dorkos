@@ -60,6 +60,10 @@ describe('createRelayMethods', () => {
         () => methods.blockUnclaimedChat('c/1'),
         { url: '/api/relay/unclaimed-chats/c%2F1/block', method: 'POST', body: undefined },
       ],
+      [
+        () => methods.leaveUnclaimedChat('c/1'),
+        { url: '/api/relay/unclaimed-chats/c%2F1/leave', method: 'POST', body: undefined },
+      ],
     ];
     for (const [call, expected] of calls) {
       const fetchMock = answer({ binding: {}, chats: [] });

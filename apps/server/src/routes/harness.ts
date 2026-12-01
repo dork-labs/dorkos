@@ -1,7 +1,10 @@
 /**
- * The two agent-file routes for one project: `GET /api/harness/status`, which
+ * The agent-file routes for one project: `GET /api/harness/status`, which
  * reads and never writes, and `POST /api/harness/syncs`, which is the Sync now
- * button (spec `harness-sync-status` §2.1 and §2.2).
+ * button (spec `harness-sync-status` §2.1 and §2.2), and the adopt beside it.
+ * The GET is `harness.status` on the capability mount
+ * (`services/harness/doors/harness-status-capability.ts`, DOR-4978); this file
+ * keeps the two writes, and the reasoning below still governs the read.
  *
  * Everything from here down to "What the sync does" is about the GET alone.
  *
@@ -175,7 +178,6 @@ import {
 import {
   HarnessAdoptBodySchema,
   type HarnessAdoptResponse,
-  HarnessStatusQuerySchema,
   HarnessSyncBodySchema,
 } from '@dorkos/shared/harness-schemas';
 import { BoundaryError, validateBoundaryOrDorkHome } from '../lib/boundary.js';
@@ -185,7 +187,6 @@ import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import { boundaryProblem } from '../http/problems/boundary-refusal.js';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { readQuery } from '../http/request-query.js';
 import { resolveDecisionAuthority } from '../services/core/approvals/index.js';
 import {
   askAboutWithheldHooks,
@@ -197,7 +198,6 @@ import {
   type HookApprovalGateway,
 } from '../services/core/approvals/computer-asks/index.js';
 import { storedHookDecisions, type HookDecisions } from '../services/harness/hook-consent.js';
-import { collectClaudeOnlyPlugins } from '../services/harness/claude-enabled-plugins.js';
 import { projectWithConsent, withProjectLock } from '../services/harness/project-with-consent.js';
 import { buildHarnessStatus } from '../services/harness/status.js';
 import { resolveDirectoryOwnership } from '../services/harness/directory-ownership.js';
@@ -206,32 +206,12 @@ import { provenDorkosInstallsIfFull } from '../services/harness/dorkos-installed
 import type { HarnessId } from '@dorkos/shared/harness-schemas';
 
 /**
- * The shared query shape, plus the one rule that cannot live beside it.
- *
- * `projectPath` must be ABSOLUTE. Without this, a relative one is resolved
- * against the server's own `process.cwd()` — still boundary-checked, so nothing
- * escapes, but the answer describes a directory the caller never named, and
- * which one depends on where the operator happened to start the process.
- *
- * The check is bolted on HERE rather than added to `HarnessStatusQuerySchema`
- * because `@dorkos/shared/harness-schemas` is what the CLIENT is built to import — that is
- * why the harness vocabulary was moved down into it at all — and `isAbsolute` is
- * `node:path`, whose answer is platform-dependent (`C:\…` and `\\server\share`
- * are absolute on Windows and not on POSIX). Reimplementing it as a regex in a
- * browser-safe module would be a second, wrong copy of a platform question the
- * server can just ask. Nothing is lost in the generated docs: `zod-to-openapi`
- * projects no refinement, so the blankness rule beside it is invisible there
- * too, and the OpenAPI description states the requirement in words.
- */
-const HarnessStatusQuery = HarnessStatusQuerySchema.refine(
-  ({ projectPath }) => isAbsolute(projectPath),
-  { path: ['projectPath'], error: 'projectPath must be an absolute path' }
-);
-
-/**
- * The sync body, with the same absolute-path rule bolted on for the same reason
- * as {@link HarnessStatusQuery}: `isAbsolute` is `node:path`, whose answer is
- * platform-dependent, and the browser-safe schema module cannot ask it.
+ * The sync body, with the one rule that cannot live beside its shape:
+ * `projectPath` must be ABSOLUTE. Without it, a relative one is resolved
+ * against the server's own `process.cwd()`, a directory the caller never
+ * named. It is bolted on here because `isAbsolute` is `node:path`, whose answer
+ * is platform-dependent, and the browser-safe schema module cannot ask it. The
+ * status read keeps the same rule (`services/harness/doors/harness-status-capability.ts`).
  */
 const HarnessSyncBody = HarnessSyncBodySchema.refine(({ projectPath }) => isAbsolute(projectPath), {
   path: ['projectPath'],
@@ -240,7 +220,7 @@ const HarnessSyncBody = HarnessSyncBodySchema.refine(({ projectPath }) => isAbso
 
 /**
  * The adopt body, with the same absolute-path rule bolted on for the same reason
- * as {@link HarnessStatusQuery} and {@link HarnessSyncBody}.
+ * as {@link HarnessSyncBody}.
  *
  * It fires BEFORE `resolveProject` does anything, which matters more here than
  * on the two beside it: a relative path resolved against the server's own
@@ -330,7 +310,7 @@ function answered(applied: AdoptResult): HarnessAdoptResult {
  *
  * @param deps - The data directory, the hook-decision reader, and the approval
  *   primitive the sync asks through.
- * @returns The routes (`GET /status`, `POST /sync`, `POST /adopt`), for
+ * @returns The routes (`POST /syncs`, `POST /adopt`), for
  *   `app.route('/api/harness', …)`.
  */
 export function createHarnessRoutes(deps: HarnessRouterDeps): Hono<ApiEnv> {
@@ -352,7 +332,7 @@ export function createHarnessRoutes(deps: HarnessRouterDeps): Hono<ApiEnv> {
    * Resolve a caller-supplied project path to one this router may answer about,
    * or answer the refusal itself.
    *
-   * Shared by both routes, because "which directory is this really, and may the
+   * Shared by both writes (the status read keeps its own copy), because "which directory is this really, and may the
    * caller see it" is one question and two answers to it would be one of them
    * wrong. Every branch matches the module doc: a null byte is `400`, anything
    * else the boundary refuses is `403`, an absent directory is `404`, a
@@ -399,45 +379,8 @@ export function createHarnessRoutes(deps: HarnessRouterDeps): Hono<ApiEnv> {
     return resolved;
   }
 
-  // GET /api/harness/status?projectPath=<absolute path>
-  router.get('/status', async (c) => {
-    const parsed = HarnessStatusQuery.safeParse(readQuery(c));
-    if (!parsed.success) {
-      return validationProblem(c, parsed.error);
-    }
-    const resolved = await resolveProject(c, parsed.data.projectPath, 'GET /status');
-    if (typeof resolved !== 'string') return resolved;
-
-    try {
-      // Sent as-is apart from `claudeOnly`: the response IS the status model,
-      // and a route that reshaped it would be a second voice describing one
-      // tree. The one addition is the field the model cannot compute, for the
-      // reason the module doc gives.
-      const proven = await proveInstalls(resolved);
-      const status = buildHarnessStatus({
-        projectPath: resolved,
-        dorkHome: deps.dorkHome,
-        decisions: readHookDecisions(),
-        ...installsOption(proven),
-        // The one fact about this DorkOS the tree cannot show: the agent tool
-        // its own sessions run on. A project that has never run it has left no
-        // files for detection to find, so without this the panel is silent
-        // about the tool most likely to be reading the wrong instructions
-        // (DOR-1901).
-        dorkosHarness: readDorkosHarness(),
-      });
-      const claudeOnly = await collectClaudeOnlyPlugins({
-        projectPath: resolved,
-        dorkHome: deps.dorkHome,
-      });
-      return c.json({ ...status, claudeOnly });
-    } catch (err: unknown) {
-      // Logged, not echoed: the engine's message can name a path the caller did
-      // not send, and every state a person can act on is already a 200.
-      logger.error('[harness] GET /status failed', { err, projectPath: resolved });
-      return problem(c, 'internal_error', { detail: 'Couldn’t read this folder’s agent files.' });
-    }
-  });
+  // GET /api/harness/status is `harness.status` on the capability mount
+  // (`services/harness/doors/harness-status-capability.ts`, DOR-4978).
 
   // POST /api/harness/syncs  { projectPath: <absolute path> }
   router.post('/syncs', async (c) => {

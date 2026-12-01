@@ -10,7 +10,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { eq, sessionMetadata, type Db } from '@dorkos/db';
 import type { DoeInferenceConfig } from '@dorkos/shared/config-schema';
 
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withRuntimeMenus } from '../../http/__tests__/composed-listener.js';
 import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { DoeRuntime } from '../../services/runtimes/doe/doe-runtime.js';
@@ -57,7 +57,8 @@ beforeEach(async () => {
   vi.stubEnv('DORK_HOME', dorkHome);
   initConfigManager(dorkHome);
   await initBoundary(directory);
-  target.mount(composedListener(new MainRequestAdmission()));
+  // `GET /api/models` is the runtime menu on the capability mount, read as boot wires it.
+  target.mount(composedListener(new MainRequestAdmission(), withRuntimeMenus()));
   db = createTestDb();
   runtimeRegistry.setDb(db);
   resolveModel.mockClear();

@@ -1,8 +1,8 @@
 /**
- * Shape routes (DOR-355, spec §9) — list, apply, and fork installed Shapes.
+ * Shape routes (DOR-355, spec §9) — apply and fork installed Shapes. The list,
+ * `GET /api/shapes`, is `shapes.list` on the capability mount
+ * (`services/shapes/shape-list-capability.ts`, DOR-4978).
  *
- * - `GET  /api/shapes` — installed Shapes (name, displayName, active flag, lineage),
- *   a page at a time, A to Z by name as the list always came (DOR-4982).
  * - `POST /api/shapes/:name/applications` — apply a Shape; returns the exact §5 value
  *   `{ ok, applied, warnings[], offeredAgents[] }` so the client restores the
  *   chrome (`applied.layout`) without a second fetch.
@@ -21,7 +21,7 @@
  * work. `fork` does not: it copies a manifest into
  * `{dorkHome}/shapes/<name>/` and nothing else — no schedule, no extension, no
  * permission mode, and the copy is inert until somebody applies it, which is the
- * gated step. `GET /` reads. Said explicitly so the asymmetry reads as a decision
+ * gated step. Said explicitly so the asymmetry reads as a decision
  * rather than an omission.
  *
  * @module routes/shapes
@@ -46,14 +46,11 @@ import {
   type ApplyShapeDeps,
 } from '../services/shapes/apply-shape.js';
 import { forkShape, ShapeForkConflictError, type ForkShapeDeps } from '../services/shapes/fork.js';
-import { listInstalledShapes } from '../services/shapes/shape-services.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
-import { answerPage } from '../lib/paging/hand-route-page.js';
-import { listPosition } from '../lib/paging/keyset-page.js';
 
 /** Constructor dependencies for {@link createShapesRoutes}. */
 export interface ShapesRouterDeps {
-  /** Resolved DorkOS data directory. */
+  /** Resolved DorkOS data directory, where `shapes.list` reads the installed Shapes. */
   dorkHome: string;
   /** Injected collaborators for the apply flow. */
   applyDeps: ApplyShapeDeps;
@@ -203,22 +200,7 @@ export function createShapesRoutes(deps: ShapesRouterDeps): Hono<ApiEnv> {
     });
   };
 
-  // GET /api/shapes — installed Shapes, active flag resolved from config.
-  // Every reader sees the same Shapes, so the cursor is plain. The key is each
-  // Shape's place in the A-to-Z list, so every page read in turn keeps that order.
-  router.get('/', (c) =>
-    answerPage(c, {
-      list: 'shapes',
-      noun: 'shapes',
-      read: async () => {
-        const active = deps.applyDeps.configStore.getShapePrefs().active;
-        const shapes = await listInstalledShapes(deps.dorkHome, active);
-        return shapes.map((shape, index) => ({ shape, index }));
-      },
-      keyOf: ({ shape, index }) => [listPosition(index), shape.name],
-      show: ({ shape }) => shape,
-    })
-  );
+  // GET /api/shapes is `shapes.list` on the capability mount (DOR-4978).
 
   // POST /api/shapes/:name/applications — apply a Shape. Only "not installed" is fatal.
   router.post('/:name/applications', async (c) => {

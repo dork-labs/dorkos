@@ -6,6 +6,8 @@
  *
  * @module startup/steps/late-routes
  */
+import { setTeamRosterReader } from '../../services/identity/team-capabilities.js';
+import { teamRosterReader } from '../../routes/team.js';
 import { listRecentSessions } from '../../services/session/index.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import {
@@ -133,6 +135,8 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
     configDisplayNameSource: () => configManager.getAll().profile.displayNameSource,
     defaultAgentName: () => configManager.getAll().agents.defaultAgent,
   };
+  // `GET /api/team` reads it through the capability mount (`team.list`, DOR-4978).
+  setTeamRosterReader(teamRosterReader(deps.team));
 
   // The operator's own profile — their photo and their name (spec
   // `identity-consistency` §W3.3, §W3.5). The store is chosen HERE and nowhere

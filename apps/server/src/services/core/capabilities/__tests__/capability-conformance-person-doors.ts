@@ -9,7 +9,8 @@ import type { CapabilityDeps } from '../capability-definition.js';
  * A person's MCP servers for every agent, chat from the web switched off,
  * agent folders where no agent lives, the owner's connection doors and the
  * person's extension doors and lists, an empty Inbox and no push devices, the
- * crash-report intake and the port check, and the profile and read-state doors,
+ * crash-report intake, the port check, closing a terminal, a project's
+ * agent-file status, an empty claim feed, and the profile and read-state doors,
  * which refuse any call with no room author before these run.
  */
 export const conformancePersonDoorDeps: Pick<
@@ -24,6 +25,11 @@ export const conformancePersonDoorDeps: Pick<
   | 'pushDoorDeps'
   | 'clientErrorDeps'
   | 'portCheckDeps'
+  | 'connectionAccessDeps'
+  | 'providerKeyDeps'
+  | 'terminalCloseDeps'
+  | 'harnessStatusDeps'
+  | 'claimFeedDeps'
   | 'profileDoorDeps'
   | 'readStateDoorDeps'
 > = {
@@ -44,12 +50,27 @@ export const conformancePersonDoorDeps: Pick<
       listPublic: () => [],
       listShadowedPublic: () => [],
       listRecords: () => [],
+      // The rescans (DOR-4978): nothing to scan, and no folder's mini apps change.
+      requestRefresh: () => undefined,
+      updateCwd: async () => ({ added: [], removed: [] }),
     } as unknown as NonNullable<CapabilityDeps['extensionPersonDeps']>['manager'],
     broadcastReloaded: () => undefined,
   },
   // `/api/connectors`: behind the account-decision bar, so a call with no mount proof is
   // refused before any of these run (DOR-4978).
   connectionOwnerDeps: {} as NonNullable<CapabilityDeps['connectionOwnerDeps']>,
+  // The owner's access doors: behind the same bar, refused before any of these run.
+  connectionAccessDeps: {} as NonNullable<CapabilityDeps['connectionAccessDeps']>,
+  // `/api/connectors/providers`: nothing set up.
+  providerKeyDeps: {
+    bootstrapper: {
+      listStatuses: async () => [],
+      appConnections: async () => ({
+        ways: [],
+        newApps: { status: 'setup_needed', reason: 'nothing_set_up' },
+      }),
+    },
+  },
   // `GET /api/notifications`: an empty Inbox (DOR-4978).
   // Its writes refuse a caller the mount handed no answer about, before these run.
   notificationReadDeps: {
@@ -64,6 +85,19 @@ export const conformancePersonDoorDeps: Pick<
   // `/api/errors` drops every report, and `/api/workbench/port-checks` finds nothing listening.
   clientErrorDeps: { capture: async () => undefined },
   portCheckDeps: { probe: async () => false, personalComputer: () => true },
+  // `DELETE /api/terminal/{id}`: no terminal is open, so it closes nothing.
+  terminalCloseDeps: { destroy: () => undefined },
+  // `/api/harness/status`: no project folder is there.
+  harnessStatusDeps: { read: async () => ({ ok: false, refusal: 'missing' }) },
+  // `/api/relay/unclaimed-chats`: an empty feed, and no connection here can leave a chat.
+  claimFeedDeps: {
+    store: {
+      list: () => [],
+      getById: () => undefined,
+      ignore: () => undefined,
+      block: () => undefined,
+    },
+  },
   // `/api/profile` and `PUT /api/read-cursors`: no room author off the REST path, so each
   // call is refused before any of these run (DOR-4978).
   profileDoorDeps: {} as NonNullable<CapabilityDeps['profileDoorDeps']>,

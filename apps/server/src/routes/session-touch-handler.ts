@@ -6,8 +6,9 @@
  * All three routes that touch `session_touches` go through here, so they ask
  * one question — {@link isPersonAtTheApp} — and save under the same id. They
  * live here rather than in `routes/sessions.ts` to keep that file under the
- * size rule, mirroring `session-queue-handler.ts`. `POST /:id/stream-health`
- * mounts beside `/opened` for the same reason.
+ * size rule, mirroring `session-queue-handler.ts`. The window's other signal,
+ * `POST /:id/stream-health`, is `sessions.report_stream_health` on the
+ * capability mount (DOR-4978).
  *
  * @module routes/session-touch-handler
  */
@@ -21,7 +22,6 @@ import { invalidSessionId } from './session-route-replies.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { getSessionTouchStore, laterIso } from '../services/session/origin/session-touch-store.js';
 import type { ResolveTouches } from '../services/session/origin/touched-by-you-overlay.js';
-import { sessionStreamHealthHandler } from './session-stream-health-handler.js';
 
 /**
  * `POST /api/sessions/:id/opened` — the chat page is showing this chat (D3).
@@ -99,13 +99,11 @@ export function touchedSinceKeeper(
 }
 
 /**
- * Mount the two signals an app window sends about a chat it shows:
- * `POST /:id/opened` (above) and `POST /:id/stream-health` (handled in
- * `session-stream-health-handler.ts`).
+ * Mount the signal an app window sends when it shows a chat: `POST /:id/opened`
+ * (above).
  *
  * @param router - The `/api/sessions` route group.
  */
 export function mountWindowSignalRoutes(router: Hono<ApiEnv>): void {
   router.post('/:id/opened', sessionOpenedHandler);
-  router.post('/:id/stream-health', sessionStreamHealthHandler);
 }

@@ -506,7 +506,7 @@ export function modelsQueryOptions(transport: Transport, opts?: ModelsQueryScope
 }
 ```
 
-`GET /api/models` (`routes/models.ts`) resolves `?runtime=` > `?sessionId=` > the registry default and returns that runtime's `getSupportedModels()`. Pass `runtime` for a session that has not started: the server has no row to resolve its `sessionId` against yet.
+`GET /api/models` (`models.get`, `services/core/runtime-doors/runtime-menu-capabilities.ts`) resolves `?runtime=` > `?sessionId=` > the registry default and returns that runtime's `getSupportedModels()`. Pass `runtime` for a session that has not started: the server has no row to resolve its `sessionId` against yet.
 
 ## Session Entity: useSubagents
 
@@ -524,7 +524,7 @@ export function useSubagents(sessionId?: string) {
 }
 ```
 
-`GET /api/subagents` (`routes/subagents.ts`) asks the runtime that owns `sessionId`, or the default runtime when there is none. Values are cached by `RuntimeCache` and refreshed on `reloadPlugins()`.
+`GET /api/subagents` (`subagents.list`, the same file) asks the runtime that owns `sessionId`, or the default runtime when there is none. Values are cached by `RuntimeCache` and refreshed on `reloadPlugins()`.
 
 ## Session Chat Store (Zustand)
 

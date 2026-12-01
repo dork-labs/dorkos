@@ -21,6 +21,11 @@ import { initConfigManager } from '../../services/core/config-manager.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { createConnectorWritesBackRoutes } from '../connector-writes-back.js';
 import { writesBackStore } from '../../services/connectors/access/writes-back-store.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import {
+  connectionAccessDomain,
+  type ConnectionAccessDeps,
+} from '../../services/connectors/owner-access/owner-access-capabilities.js';
 
 const OWNER = { kind: 'local_install', installationId: 'install-a' } as const;
 const NOW = '2026-11-19T12:00:00.000Z';
@@ -73,18 +78,30 @@ describe('writes-back routes', () => {
     }
   });
 
+  // Reading the switch is `connectors.get_writes_back` on the mount (DOR-4978), behind the same bar.
   function app() {
+    const bar = {
+      resolveOwner: () => OWNER,
+      loginEnabled: () => false,
+      trustedOrigins: () => ['http://localhost:4242'],
+    };
+    const doors = { writesBack: writesBackStore(db) } as unknown as ConnectionAccessDeps;
     return fixtureTarget.mount(
-      honoGroupListener({
-        path: '/api/connectors',
-        routes: createConnectorWritesBackRoutes({
-          store: writesBackStore(db),
-          resolveOwner: () => OWNER,
-          loginEnabled: () => false,
-          trustedOrigins: () => ['http://localhost:4242'],
-          now: () => new Date(NOW),
-        }),
-      })
+      honoGroupListener([
+        capabilityGroup(
+          connectionAccessDomain,
+          { connectionAccessDeps: doors },
+          { accountDecision: bar }
+        ),
+        {
+          path: '/api/connectors',
+          routes: createConnectorWritesBackRoutes({
+            store: writesBackStore(db),
+            ...bar,
+            now: () => new Date(NOW),
+          }),
+        },
+      ])
     );
   }
 
@@ -125,7 +142,25 @@ describe('writes-back routes', () => {
     expect(column('mail')).toBe(false);
   });
 
+  it('answers a connection that is gone with the hand route’s 404', async () => {
+    const res = await request(app())
+      .get('/api/connectors/connections/gone/writes-back')
+      .expect(404);
+    expect(res.body).toMatchObject({
+      code: 'not_found',
+      detail: 'That app isn’t connected anymore. Pick it again from the list.',
+    });
+  });
+
   it('refuses an agent', async () => {
+    const read = await request(app())
+      .get('/api/connectors/connections/tracker/writes-back')
+      .set('X-DorkOS-Agent', 'agent-a')
+      .expect(403);
+    expect(read.body).toMatchObject({
+      code: 'person_only',
+      detail: 'Programs and agents can’t make account decisions.',
+    });
     await request(app())
       .put('/api/connectors/connections/tracker/writes-back')
       .set('X-DorkOS-Agent', 'agent-a')

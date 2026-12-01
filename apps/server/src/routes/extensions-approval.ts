@@ -43,6 +43,7 @@ import { honoRequestFacts } from '../http/request-facts.js';
 import { notificationEntitlement } from '../services/notifications/notification-entitlement.js';
 import type { ActivityService } from '../services/activity/activity-service.js';
 import { logger } from '../lib/logger.js';
+import { configManager } from '../services/core/config-manager.js';
 import { readActivityActor } from '../services/activity/activity-actor.js';
 import { broadcastExtensionReloaded } from './extensions.js';
 import { listPendingExtensionApprovals } from '../services/extensions/extension-approval-queue.js';
@@ -70,7 +71,14 @@ export function extensionPersonDoorDeps(
   activity: Pick<ActivityService, 'emit'>
 ): { extensionPersonDeps?: ExtensionPersonDeps } {
   return manager
-    ? { extensionPersonDeps: { manager, activity, broadcastReloaded: broadcastExtensionReloaded } }
+    ? {
+        extensionPersonDeps: {
+          manager,
+          activity,
+          broadcastReloaded: broadcastExtensionReloaded,
+          trustedSources: () => configManager.get('extensions').trustedSources ?? [],
+        },
+      }
     : {};
 }
 

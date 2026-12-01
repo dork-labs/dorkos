@@ -361,76 +361,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/projects": {
-      "get": {
-        "tags": [
-          "Projects"
-        ],
-        "summary": "List the projects this machine knows",
-        "description": "Every git main checkout the server has seen as a session, agent, workspace or install folder whose folder exists right now, sorted by name. A root only an extension reported or a lookup named is not listed until it is seen. A project whose folder is gone is hidden, not forgotten (a drive may be unplugged). Each project's `name` is URL-safe, unique, and never changes once given: the folder's name, or `name~parent` when another project already had it. `originRepo` is the `owner/name` of a GitHub `origin` remote, else null. A page at a time: pass `nextCursor` back as `cursor` for the next page. A project seen or hidden while paging can repeat or be missed.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 4096,
-              "description": "The `nextCursor` of the page before; leave it out for the first page."
-            },
-            "required": false,
-            "description": "The `nextCursor` of the page before; leave it out for the first page.",
-            "name": "cursor",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 200,
-              "default": 50,
-              "description": "How many this page holds, 1 to 200."
-            },
-            "required": false,
-            "description": "How many this page holds, 1 to 200.",
-            "name": "limit",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One page of the known projects",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProjectListResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: `limit` is out of range, the query has another field, or the cursor was not given by this list",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: the projects could not be read",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "projects.list",
-        "x-stability": "internal"
-      }
-    },
     "/api/projects/lookup": {
       "get": {
         "operationId": "projects.find_project",
@@ -10537,52 +10467,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/sessions/daily-counts": {
-      "get": {
-        "tags": [
-          "Sessions"
-        ],
-        "summary": "Count sessions started per day across all agents",
-        "description": "Counts the sessions started each local day across every registered agent (DOR-1039), oldest day first. Per-runtime failures degrade to `warnings[]`, which makes the counts a floor rather than a total (ADR-0310).",
-        "parameters": [
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 31,
-              "default": 7
-            },
-            "required": false,
-            "name": "days",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Machine-wide daily session counts",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SessionDailyCountsResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "sessions.getDailyCounts",
-        "x-stability": "internal"
-      }
-    },
     "/api/sessions/{sessionId}/opened": {
       "post": {
         "tags": [
@@ -10617,52 +10501,6 @@
           }
         },
         "operationId": "sessions.createOpened",
-        "x-stability": "internal"
-      }
-    },
-    "/api/sessions/{sessionId}/stream-health": {
-      "post": {
-        "tags": [
-          "Sessions"
-        ],
-        "summary": "Report a turn a window missed",
-        "description": "Called by the app when the fleet-wide `/api/events` stream says this session ran a turn and the window's own `/api/sessions/{sessionId}/events` stream delivered none of it. The window reconnects on its own; the server only logs the report, beside its own count of open windows and live subscribers for the session, so the miss can be found later. Changes nothing.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "sessionId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StreamHealthReport"
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Logged"
-          },
-          "400": {
-            "description": "The id is not a session id (`invalid_request`), or the body is not a report (`invalid_request`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "sessions.createStreamHealth",
         "x-stability": "internal"
       }
     },
@@ -11859,86 +11697,6 @@
       }
     },
     "/api/extensions/trusted-sources": {
-      "get": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "List the code sources a person trusts",
-        "description": "Every source a person chose to trust outright, in the order they trusted it. An extension whose copy provably came from one of these (DorkOS’s own installer recorded fetching it from there) runs without asking first. A copy that only claims a source never counts. A page at a time: pass `nextCursor` back as `cursor` for the next; a cursor this list did not give is refused with `400 invalid_request`. A source trusted or dropped while paging can repeat or be missed.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 4096,
-              "description": "The `nextCursor` of the page before; leave it out for the first page."
-            },
-            "required": false,
-            "description": "The `nextCursor` of the page before; leave it out for the first page.",
-            "name": "cursor",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 200,
-              "default": 50,
-              "description": "How many this page holds, 1 to 200."
-            },
-            "required": false,
-            "description": "How many this page holds, 1 to 200.",
-            "name": "limit",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One page of the trusted sources",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "sources": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/TrustedSource"
-                      }
-                    },
-                    "nextCursor": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "description": "Pass as `cursor` for the next page; null on the last one."
-                    }
-                  },
-                  "required": [
-                    "sources",
-                    "nextCursor"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: a bad `limit`, or a cursor this list did not give",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalErrorProblem"
-          }
-        },
-        "operationId": "extensions.listTrustedSources",
-        "x-stability": "internal"
-      },
       "post": {
         "tags": [
           "Extensions"
@@ -12099,31 +11857,172 @@
         },
         "operationId": "extensions.deleteTrustedSources",
         "x-stability": "internal"
-      }
-    },
-    "/api/permissions": {
+      },
       "get": {
+        "operationId": "extensions.list_trusted_sources",
         "tags": [
-          "Permissions"
+          "Extensions"
         ],
-        "summary": "Read what agents may do by default",
-        "description": "The preset, the changes a person made on top of it, every area with its actions and the state each resolves to for everyone, and the agents that are set differently.",
+        "summary": "List the code sources a person trusts",
+        "description": "Every source a person chose to trust outright, in the order they trusted it. An extension whose copy provably came from one of these (DorkOS’s own installer recorded fetching it from there) runs without asking first. A copy that only claims a source never counts. A source trusted or dropped while paging can repeat or be missed. A page at a time: pass `nextCursor` back as `cursor` for the next; a cursor this list did not give is refused with `400 invalid_request`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
         "responses": {
           "200": {
-            "description": "The default layer",
+            "description": "List the code sources a person trusts result",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PermissionsResponse"
+                  "type": "object",
+                  "properties": {
+                    "sources": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TrustedSource"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as `cursor` for the next page; null on the last one."
+                    }
+                  },
+                  "required": [
+                    "sources",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
           },
           "500": {
-            "$ref": "#/components/responses/InternalErrorProblem"
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
-        "operationId": "permissions.get",
         "x-stability": "internal"
       }
     },
@@ -12468,95 +12367,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/team": {
-      "get": {
-        "tags": [
-          "Team"
-        ],
-        "summary": "List every identity on this install",
-        "description": "One read-only aggregation over the `authors` registry (people) and the mesh cache (agents). It writes nothing and mints nothing: every id it returns already existed, which is why there is no POST here (ADR 260806-222535). Exactly one row carries `isSelf: true` — the operator reading it, under their real name rather than the room-scoped `You` — and `person.email` is carried on that row and no other. `ownerId` is derived at read time: the operator on every locally-registered agent, `null` on a system agent and on every person. `agent.recentlyActive` restates `healthStatus === \"active\"`, which the mesh defines as \"seen within the last hour\" — it is not a live-turn signal. Degradation follows ADR-0310, and covers EVERY read rather than just the two registries: `authors`, `agents`, `operator` (the account lookup) and `config` each contribute a `warnings[]` entry on failure while the rest still return, so a roster that cannot say your name still lists your agents and this endpoint has no 500 path through its sources. `warnings` is omitted entirely when every source read cleanly — never sent as `[]`. A page at a time, in that order: pass `nextCursor` back as `cursor` for the next page; `warnings` rides every page. A member added or removed while paging can repeat or be missed.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 4096,
-              "description": "The `nextCursor` of the page before; leave it out for the first page."
-            },
-            "required": false,
-            "description": "The `nextCursor` of the page before; leave it out for the first page.",
-            "name": "cursor",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 200,
-              "default": 50,
-              "description": "How many this page holds, 1 to 200."
-            },
-            "required": false,
-            "description": "How many this page holds, 1 to 200.",
-            "name": "limit",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One page of the roster: the operator first, then people, then agents",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/TeamRosterResponse"
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "nextCursor": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "description": "Pass as `cursor` for the next page; null on the last one."
-                        }
-                      },
-                      "required": [
-                        "nextCursor"
-                      ]
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: `limit` is out of range, the query has another field, or the cursor was not given by this list",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The roster itself could not be assembled (not a per-source failure)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "team.list",
-        "x-stability": "internal"
-      }
-    },
     "/api/team/{memberId}/rooms": {
       "get": {
         "tags": [
@@ -12872,80 +12682,6 @@
           }
         },
         "operationId": "profile.getAvatar",
-        "x-stability": "internal"
-      }
-    },
-    "/api/harness/status": {
-      "get": {
-        "tags": [
-          "Harness"
-        ],
-        "summary": "What every agent tool does with every agent file in one project",
-        "description": "One row per agent file, one cell per agent tool the project has turned on, and the projection plan’s own sentence under each — never a paraphrase, so the terminal and the screen say the same thing about the same file. **It writes nothing**: no manifest is scaffolded, nothing is turned on, and no settings store is opened. That is DOR-678’s rule, learned when `dorkos harness sync --check` scaffolded a manifest into whatever folder a person happened to be standing in. **`state` answers for the project as a whole**, and has three values. `ready` — the manifest parsed and everything below is populated. `not-set-up` — there is no `.agents/harness.manifest.json`, answered `200` rather than `404`, because a project with no manifest is a state the app is built to draw and a `404` would say the route is not there. `unreadable` — there is one and it will not parse, with `detail` saying why in words a person can act on. On anything but `ready` every list is empty and every count is zero. **No file bytes**: the response carries artifact names, repo-relative paths and reasons, and a withheld package’s hook commands are deliberately left out of it. `projectPath` must be absolute — a relative one is refused rather than resolved against wherever the server was started — and inside the configured directory boundary or under `{dorkHome}/agents`, the subtree every DorkOS-managed agent lives in.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "projectPath",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "What this project’s agent-file sharing looks like right now, in any of the three states an HTTP caller can see",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HarnessStatusResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: `projectPath` was missing, blank or relative. `not_a_folder`: it named something that is not a directory",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`outside_boundary`: `projectPath` resolves outside the directory boundary and outside `{dorkHome}/agents`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no directory there. Separated from `not-set-up` on purpose: a typo would otherwise read as a real folder that simply has nothing set up in it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: the read failed. The reason is logged, never echoed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "harness.getStatus",
         "x-stability": "internal"
       }
     },
@@ -15189,6 +14925,301 @@
         "x-stability": "internal"
       }
     },
+    "/api/extensions/rescans": {
+      "post": {
+        "operationId": "extensions.rescan",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "Look again for mini apps",
+        "description": "Ask DorkOS to look again at every folder mini apps live in and rebuild what changed. Answers the list as it stands now; the scan runs after, and every open window hears what it changed. Runs nothing a person has not allowed.",
+        "responses": {
+          "200": {
+            "description": "Look again for mini apps result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExtensionListItem"
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/extensions/cwd-changed": {
+      "post": {
+        "operationId": "extensions.follow_folder",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "Load a folder’s mini apps",
+        "description": "Tell DorkOS which folder the app works in now (`cwd`, or `null` for none), so it loads that project’s mini apps and puts away the last one’s. Answers which ids were added and removed, and whether anything changed.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "cwd": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The folder the app works in now, or `null` for none."
+                  }
+                },
+                "required": [
+                  "cwd"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Load a folder’s mini apps result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "changed": {
+                      "type": "boolean",
+                      "description": "Whether any mini app was added or removed."
+                    },
+                    "added": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The ids loaded for this folder."
+                    },
+                    "removed": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The ids put away with the last folder."
+                    }
+                  },
+                  "required": [
+                    "changed",
+                    "added",
+                    "removed"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
     "/api/push/subscriptions/{id}": {
       "delete": {
         "operationId": "push.remove_subscription",
@@ -16434,6 +16465,129 @@
                     "active",
                     "devices"
                   ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/permissions": {
+      "get": {
+        "operationId": "permissions.get",
+        "tags": [
+          "Permissions"
+        ],
+        "summary": "Read what agents may do by default",
+        "description": "The preset, the changes a person made on top of it, every area with its actions and the state each resolves to for everyone, and the agents that are set differently.",
+        "responses": {
+          "200": {
+            "description": "Read what agents may do by default result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionsResponse"
                 }
               }
             }
@@ -19009,6 +19163,481 @@
         "x-stability": "internal"
       }
     },
+    "/api/subagents": {
+      "get": {
+        "operationId": "subagents.list",
+        "tags": [
+          "Subagents"
+        ],
+        "summary": "List the subagents a runtime offers",
+        "description": "The subagents the runtime of `sessionId` reports, or the default runtime’s with no `sessionId`. A server with no runtime lists none.",
+        "parameters": [
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ],
+              "description": "The chat whose runtime to ask. A key sent more than once reads as none."
+            },
+            "required": false,
+            "description": "The chat whose runtime to ask. A key sent more than once reads as none.",
+            "name": "sessionId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the subagents a runtime offers result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "subagents": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SubagentInfo"
+                      }
+                    }
+                  },
+                  "required": [
+                    "subagents"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/projects": {
+      "get": {
+        "operationId": "projects.list",
+        "tags": [
+          "Projects"
+        ],
+        "summary": "List the projects this machine knows",
+        "description": "Every git main checkout the server has seen as a chat, agent, workspace or install folder whose folder exists right now, sorted by name. A root only an extension reported or a lookup named is not listed until it is seen. A project whose folder is gone is hidden, not forgotten (a drive may be unplugged). Each project's `name` is URL-safe, unique, and never changes once given: the folder's name, or `name~parent` when another project already had it. `originRepo` is the `owner/name` of a GitHub `origin` remote, else null. A page at a time: pass `nextCursor` back as `cursor` for the next page. A project seen or hidden while paging can repeat or be missed.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the projects this machine knows result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectListResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the projects could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/team": {
+      "get": {
+        "operationId": "team.list",
+        "tags": [
+          "Team"
+        ],
+        "summary": "List every identity on this install",
+        "description": "One read-only aggregation over the `authors` registry (people) and the mesh cache (agents). It writes nothing and mints nothing: every id it returns already existed, which is why there is no POST here (ADR 260806-222535). Exactly one row carries `isSelf: true` — the operator reading it, under their real name rather than the room-scoped `You` — and `person.email` is carried on that row and no other. `ownerId` is derived at read time: the operator on every locally-registered agent, `null` on a system agent and on every person. `agent.recentlyActive` restates `healthStatus === \"active\"`, which the mesh defines as \"seen within the last hour\" — it is not a live-turn signal. Degradation follows ADR-0310, and covers EVERY read rather than just the two registries: `authors`, `agents`, `operator` (the account lookup) and `config` each contribute a `warnings[]` entry on failure while the rest still return, so a roster that cannot say your name still lists your agents and this endpoint has no 500 path through its sources. `warnings` is omitted entirely when every source read cleanly — never sent as `[]`. A page at a time, in that order: pass `nextCursor` back as `cursor` for the next page; `warnings` rides every page. A member added or removed while paging can repeat or be missed.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List every identity on this install result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/TeamRosterResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Pass as `cursor` for the next page; null on the last one."
+                        }
+                      },
+                      "required": [
+                        "nextCursor"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The roster itself could not be assembled (not a per-source failure)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
     "/api/lan-access": {
       "get": {
         "operationId": "lan-access.status",
@@ -19227,6 +19856,292 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/sessions/daily-counts": {
+      "get": {
+        "operationId": "sessions.list_daily_counts",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Count chats started per day",
+        "description": "How many chats were started each local day across every registered agent, oldest day first, over `days` days (1 to 31, 7 when left out). A program that failed or timed out is named in `warnings`, which makes the counts a floor rather than a total.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "How many days, 1 to 31. Defaults to 7."
+            },
+            "required": false,
+            "description": "How many days, 1 to 31. Defaults to 7.",
+            "name": "days",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Count chats started per day result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDailyCountsResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/sessions/{sessionId}/stream-health": {
+      "post": {
+        "operationId": "sessions.report_stream_health",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Report a turn a window missed",
+        "description": "The app says a chat ran a turn its window never heard. The window reconnects on its own; the server only logs the report beside its own count of open windows, so the miss can be found later. Changes nothing. An agent reports only on a chat it may read.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The chat, by its session id."
+            },
+            "required": true,
+            "description": "The chat, by its session id.",
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "description": "`silent-turn` or `unrendered-turn`."
+                  },
+                  "silentMs": {
+                    "description": "How long the window waited, in ms."
+                  },
+                  "lastSeq": {
+                    "description": "The last event sequence the window applied."
+                  },
+                  "connectionState": {
+                    "description": "The window’s stream state: `connecting`, `connected`, and so on."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Report a turn a window missed result"
           },
           "400": {
             "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
@@ -19798,6 +20713,716 @@
         "x-stability": "internal"
       }
     },
+    "/api/harness/status": {
+      "get": {
+        "operationId": "harness.status",
+        "tags": [
+          "Harness"
+        ],
+        "summary": "Read a project’s agent-file sharing",
+        "description": "One row per agent file, one cell per agent tool the project has turned on, and the projection plan’s own sentence under each. It writes nothing. `state` is `ready`, `not-set-up` (no `.agents/harness.manifest.json`, still `200`) or `unreadable`; on anything but `ready` every list is empty. No file bytes, and no hook commands. `projectPath` must be absolute, inside the directory boundary or under `{dorkHome}/agents`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "projectPath",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a project’s agent-file sharing result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "projectPath": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "ready",
+                        "not-set-up",
+                        "unreadable"
+                      ]
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "computedAt": {
+                      "type": "string"
+                    },
+                    "enabled": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "claude-code",
+                          "codex",
+                          "cursor",
+                          "gemini",
+                          "copilot",
+                          "opencode"
+                        ]
+                      }
+                    },
+                    "notEnabled": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "harness": {
+                            "type": "string",
+                            "enum": [
+                              "claude-code",
+                              "codex",
+                              "cursor",
+                              "gemini",
+                              "copilot",
+                              "opencode"
+                            ]
+                          },
+                          "why": {
+                            "type": "string",
+                            "enum": [
+                              "footprint",
+                              "dorkos-runtime"
+                            ]
+                          },
+                          "signal": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "harness",
+                          "why"
+                        ]
+                      }
+                    },
+                    "clean": {
+                      "type": "boolean"
+                    },
+                    "counts": {
+                      "type": "object",
+                      "properties": {
+                        "skills": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "globalSkills": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "drifted": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "conflicts": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "orphans": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "adoptable": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "pendingApproval": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "skills",
+                        "globalSkills",
+                        "drifted",
+                        "conflicts",
+                        "orphans",
+                        "adoptable",
+                        "pendingApproval"
+                      ]
+                    },
+                    "sweepPreview": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "removals": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "reason"
+                        ]
+                      }
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "artifact": {
+                            "type": "string",
+                            "enum": [
+                              "skill",
+                              "instruction",
+                              "hook",
+                              "command",
+                              "plugin",
+                              "agent",
+                              "rule",
+                              "mcp",
+                              "manifest"
+                            ]
+                          },
+                          "provenance": {
+                            "type": "string",
+                            "enum": [
+                              "authored",
+                              "installed",
+                              "harness-native"
+                            ]
+                          },
+                          "scope": {
+                            "type": "string",
+                            "enum": [
+                              "project",
+                              "global"
+                            ],
+                            "default": "project"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "adoptable": {
+                            "type": "boolean"
+                          },
+                          "cells": {
+                            "type": "object",
+                            "properties": {
+                              "claude-code": {
+                                "type": "object",
+                                "properties": {
+                                  "state": {
+                                    "type": "string",
+                                    "enum": [
+                                      "native",
+                                      "projected",
+                                      "drifted",
+                                      "dropped",
+                                      "warned",
+                                      "conflict",
+                                      "pending-approval"
+                                    ]
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  },
+                                  "target": {
+                                    "type": "string"
+                                  },
+                                  "warnings": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "state"
+                                ]
+                              },
+                              "codex": {
+                                "type": "object",
+                                "properties": {
+                                  "state": {
+                                    "type": "string",
+                                    "enum": [
+                                      "native",
+                                      "projected",
+                                      "drifted",
+                                      "dropped",
+                                      "warned",
+                                      "conflict",
+                                      "pending-approval"
+                                    ]
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  },
+                                  "target": {
+                                    "type": "string"
+                                  },
+                                  "warnings": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "state"
+                                ]
+                              },
+                              "cursor": {
+                                "type": "object",
+                                "properties": {
+                                  "state": {
+                                    "type": "string",
+                                    "enum": [
+                                      "native",
+                                      "projected",
+                                      "drifted",
+                                      "dropped",
+                                      "warned",
+                                      "conflict",
+                                      "pending-approval"
+                                    ]
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  },
+                                  "target": {
+                                    "type": "string"
+                                  },
+                                  "warnings": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "state"
+                                ]
+                              },
+                              "gemini": {
+                                "type": "object",
+                                "properties": {
+                                  "state": {
+                                    "type": "string",
+                                    "enum": [
+                                      "native",
+                                      "projected",
+                                      "drifted",
+                                      "dropped",
+                                      "warned",
+                                      "conflict",
+                                      "pending-approval"
+                                    ]
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  },
+                                  "target": {
+                                    "type": "string"
+                                  },
+                                  "warnings": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "state"
+                                ]
+                              },
+                              "copilot": {
+                                "type": "object",
+                                "properties": {
+                                  "state": {
+                                    "type": "string",
+                                    "enum": [
+                                      "native",
+                                      "projected",
+                                      "drifted",
+                                      "dropped",
+                                      "warned",
+                                      "conflict",
+                                      "pending-approval"
+                                    ]
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  },
+                                  "target": {
+                                    "type": "string"
+                                  },
+                                  "warnings": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "state"
+                                ]
+                              },
+                              "opencode": {
+                                "type": "object",
+                                "properties": {
+                                  "state": {
+                                    "type": "string",
+                                    "enum": [
+                                      "native",
+                                      "projected",
+                                      "drifted",
+                                      "dropped",
+                                      "warned",
+                                      "conflict",
+                                      "pending-approval"
+                                    ]
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  },
+                                  "target": {
+                                    "type": "string"
+                                  },
+                                  "warnings": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "state"
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "required": [
+                          "artifact",
+                          "provenance",
+                          "name",
+                          "adoptable",
+                          "cells"
+                        ]
+                      }
+                    },
+                    "projectLevel": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "drop",
+                              "warning",
+                              "write",
+                              "notice"
+                            ]
+                          },
+                          "artifact": {
+                            "type": "string",
+                            "enum": [
+                              "skill",
+                              "instruction",
+                              "hook",
+                              "command",
+                              "plugin",
+                              "agent",
+                              "rule",
+                              "mcp",
+                              "manifest"
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "target": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "artifact",
+                          "name",
+                          "reason"
+                        ]
+                      }
+                    },
+                    "pendingApproval": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "packageName": {
+                            "type": "string"
+                          },
+                          "events": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "commandCount": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "unasked",
+                              "refused",
+                              "unreadable-config"
+                            ]
+                          },
+                          "detail": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "packageName",
+                          "events",
+                          "commandCount",
+                          "reason"
+                        ]
+                      }
+                    },
+                    "claudeOnly": {
+                      "type": "object",
+                      "properties": {
+                        "root": {
+                          "type": "string"
+                        },
+                        "readAt": {
+                          "type": "string"
+                        },
+                        "unreadable": {
+                          "type": "string"
+                        },
+                        "mayBeOverridden": {
+                          "type": "boolean"
+                        },
+                        "plugins": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "marketplace": {
+                                "type": "string"
+                              },
+                              "repo": {
+                                "type": "string"
+                              },
+                              "settingsScope": {
+                                "type": "string",
+                                "enum": [
+                                  "user",
+                                  "project"
+                                ]
+                              },
+                              "offer": {
+                                "type": "string",
+                                "enum": [
+                                  "install",
+                                  "add-source-then-install",
+                                  "unknown-source",
+                                  "no-package",
+                                  "sources-unreadable"
+                                ]
+                              },
+                              "sourceUrl": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "marketplace",
+                              "settingsScope",
+                              "offer"
+                            ]
+                          }
+                        },
+                        "personalHookCommands": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "unreadableParts": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "extraKnownMarketplaces",
+                              "hooks"
+                            ]
+                          }
+                        },
+                        "skippedEntries": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "sourcesUnreadable": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "root",
+                        "readAt",
+                        "mayBeOverridden",
+                        "plugins",
+                        "personalHookCommands",
+                        "unreadableParts"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "projectPath",
+                    "state",
+                    "computedAt",
+                    "enabled",
+                    "notEnabled",
+                    "clean",
+                    "counts",
+                    "sweepPreview",
+                    "removals",
+                    "rows",
+                    "projectLevel",
+                    "pendingApproval"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request` or `not_a_folder`: a missing, relative or file path.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`outside_boundary`: outside the boundary and `{dorkHome}/agents`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no folder there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
     "/api/errors": {
       "post": {
         "operationId": "errors.report",
@@ -20023,6 +21648,134 @@
           },
           "409": {
             "description": "`conflict`: a hub or an agent computer looks for no dev servers.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/terminal/{id}": {
+      "delete": {
+        "operationId": "terminal.close",
+        "tags": [
+          "Terminal"
+        ],
+        "summary": "Close a terminal",
+        "description": "Close one embedded terminal on this computer by its id, ending its shell. Closing one that is already gone answers the same.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The terminal’s id, from opening it."
+            },
+            "required": true,
+            "description": "The terminal’s id, from opening it.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Close a terminal result"
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -24195,632 +25948,6 @@
       }
     },
     "schemas": {
-      "HarnessStatusResponse": {
-        "type": "object",
-        "properties": {
-          "projectPath": {
-            "type": "string"
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "ready",
-              "not-set-up",
-              "unreadable"
-            ]
-          },
-          "detail": {
-            "type": "string"
-          },
-          "computedAt": {
-            "type": "string"
-          },
-          "enabled": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "claude-code",
-                "codex",
-                "cursor",
-                "gemini",
-                "copilot",
-                "opencode"
-              ]
-            }
-          },
-          "notEnabled": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "harness": {
-                  "type": "string",
-                  "enum": [
-                    "claude-code",
-                    "codex",
-                    "cursor",
-                    "gemini",
-                    "copilot",
-                    "opencode"
-                  ]
-                },
-                "why": {
-                  "type": "string",
-                  "enum": [
-                    "footprint",
-                    "dorkos-runtime"
-                  ]
-                },
-                "signal": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "harness",
-                "why"
-              ]
-            }
-          },
-          "clean": {
-            "type": "boolean"
-          },
-          "counts": {
-            "type": "object",
-            "properties": {
-              "skills": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "globalSkills": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "drifted": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "conflicts": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "orphans": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "adoptable": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "pendingApproval": {
-                "type": "integer",
-                "minimum": 0
-              }
-            },
-            "required": [
-              "skills",
-              "globalSkills",
-              "drifted",
-              "conflicts",
-              "orphans",
-              "adoptable",
-              "pendingApproval"
-            ]
-          },
-          "sweepPreview": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "removals": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "path": {
-                  "type": "string"
-                },
-                "reason": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "path",
-                "reason"
-              ]
-            }
-          },
-          "rows": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "artifact": {
-                  "type": "string",
-                  "enum": [
-                    "skill",
-                    "instruction",
-                    "hook",
-                    "command",
-                    "plugin",
-                    "agent",
-                    "rule",
-                    "mcp",
-                    "manifest"
-                  ]
-                },
-                "provenance": {
-                  "type": "string",
-                  "enum": [
-                    "authored",
-                    "installed",
-                    "harness-native"
-                  ]
-                },
-                "scope": {
-                  "type": "string",
-                  "enum": [
-                    "project",
-                    "global"
-                  ],
-                  "default": "project"
-                },
-                "name": {
-                  "type": "string"
-                },
-                "source": {
-                  "type": "string"
-                },
-                "adoptable": {
-                  "type": "boolean"
-                },
-                "cells": {
-                  "type": "object",
-                  "properties": {
-                    "claude-code": {
-                      "type": "object",
-                      "properties": {
-                        "state": {
-                          "type": "string",
-                          "enum": [
-                            "native",
-                            "projected",
-                            "drifted",
-                            "dropped",
-                            "warned",
-                            "conflict",
-                            "pending-approval"
-                          ]
-                        },
-                        "reason": {
-                          "type": "string"
-                        },
-                        "target": {
-                          "type": "string"
-                        },
-                        "warnings": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      },
-                      "required": [
-                        "state"
-                      ]
-                    },
-                    "codex": {
-                      "type": "object",
-                      "properties": {
-                        "state": {
-                          "type": "string",
-                          "enum": [
-                            "native",
-                            "projected",
-                            "drifted",
-                            "dropped",
-                            "warned",
-                            "conflict",
-                            "pending-approval"
-                          ]
-                        },
-                        "reason": {
-                          "type": "string"
-                        },
-                        "target": {
-                          "type": "string"
-                        },
-                        "warnings": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      },
-                      "required": [
-                        "state"
-                      ]
-                    },
-                    "cursor": {
-                      "type": "object",
-                      "properties": {
-                        "state": {
-                          "type": "string",
-                          "enum": [
-                            "native",
-                            "projected",
-                            "drifted",
-                            "dropped",
-                            "warned",
-                            "conflict",
-                            "pending-approval"
-                          ]
-                        },
-                        "reason": {
-                          "type": "string"
-                        },
-                        "target": {
-                          "type": "string"
-                        },
-                        "warnings": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      },
-                      "required": [
-                        "state"
-                      ]
-                    },
-                    "gemini": {
-                      "type": "object",
-                      "properties": {
-                        "state": {
-                          "type": "string",
-                          "enum": [
-                            "native",
-                            "projected",
-                            "drifted",
-                            "dropped",
-                            "warned",
-                            "conflict",
-                            "pending-approval"
-                          ]
-                        },
-                        "reason": {
-                          "type": "string"
-                        },
-                        "target": {
-                          "type": "string"
-                        },
-                        "warnings": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      },
-                      "required": [
-                        "state"
-                      ]
-                    },
-                    "copilot": {
-                      "type": "object",
-                      "properties": {
-                        "state": {
-                          "type": "string",
-                          "enum": [
-                            "native",
-                            "projected",
-                            "drifted",
-                            "dropped",
-                            "warned",
-                            "conflict",
-                            "pending-approval"
-                          ]
-                        },
-                        "reason": {
-                          "type": "string"
-                        },
-                        "target": {
-                          "type": "string"
-                        },
-                        "warnings": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      },
-                      "required": [
-                        "state"
-                      ]
-                    },
-                    "opencode": {
-                      "type": "object",
-                      "properties": {
-                        "state": {
-                          "type": "string",
-                          "enum": [
-                            "native",
-                            "projected",
-                            "drifted",
-                            "dropped",
-                            "warned",
-                            "conflict",
-                            "pending-approval"
-                          ]
-                        },
-                        "reason": {
-                          "type": "string"
-                        },
-                        "target": {
-                          "type": "string"
-                        },
-                        "warnings": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      },
-                      "required": [
-                        "state"
-                      ]
-                    }
-                  }
-                }
-              },
-              "required": [
-                "artifact",
-                "provenance",
-                "name",
-                "adoptable",
-                "cells"
-              ]
-            }
-          },
-          "projectLevel": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "type": "string",
-                  "enum": [
-                    "drop",
-                    "warning",
-                    "write",
-                    "notice"
-                  ]
-                },
-                "artifact": {
-                  "type": "string",
-                  "enum": [
-                    "skill",
-                    "instruction",
-                    "hook",
-                    "command",
-                    "plugin",
-                    "agent",
-                    "rule",
-                    "mcp",
-                    "manifest"
-                  ]
-                },
-                "name": {
-                  "type": "string"
-                },
-                "source": {
-                  "type": "string"
-                },
-                "target": {
-                  "type": "string"
-                },
-                "reason": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "kind",
-                "artifact",
-                "name",
-                "reason"
-              ]
-            }
-          },
-          "pendingApproval": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "packageName": {
-                  "type": "string"
-                },
-                "events": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "commandCount": {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                "reason": {
-                  "type": "string",
-                  "enum": [
-                    "unasked",
-                    "refused",
-                    "unreadable-config"
-                  ]
-                },
-                "detail": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "packageName",
-                "events",
-                "commandCount",
-                "reason"
-              ]
-            }
-          },
-          "claudeOnly": {
-            "type": "object",
-            "properties": {
-              "root": {
-                "type": "string"
-              },
-              "readAt": {
-                "type": "string"
-              },
-              "unreadable": {
-                "type": "string"
-              },
-              "mayBeOverridden": {
-                "type": "boolean"
-              },
-              "plugins": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "name": {
-                      "type": "string"
-                    },
-                    "marketplace": {
-                      "type": "string"
-                    },
-                    "repo": {
-                      "type": "string"
-                    },
-                    "settingsScope": {
-                      "type": "string",
-                      "enum": [
-                        "user",
-                        "project"
-                      ]
-                    },
-                    "offer": {
-                      "type": "string",
-                      "enum": [
-                        "install",
-                        "add-source-then-install",
-                        "unknown-source",
-                        "no-package",
-                        "sources-unreadable"
-                      ]
-                    },
-                    "sourceUrl": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "name",
-                    "marketplace",
-                    "settingsScope",
-                    "offer"
-                  ]
-                }
-              },
-              "personalHookCommands": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "unreadableParts": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "extraKnownMarketplaces",
-                    "hooks"
-                  ]
-                }
-              },
-              "skippedEntries": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "sourcesUnreadable": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "root",
-              "readAt",
-              "mayBeOverridden",
-              "plugins",
-              "personalHookCommands",
-              "unreadableParts"
-            ]
-          }
-        },
-        "required": [
-          "projectPath",
-          "state",
-          "computedAt",
-          "enabled",
-          "notEnabled",
-          "clean",
-          "counts",
-          "sweepPreview",
-          "removals",
-          "rows",
-          "projectLevel",
-          "pendingApproval"
-        ]
-      },
-      "ProjectListResponse": {
-        "type": "object",
-        "properties": {
-          "projects": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ProjectInfo"
-            }
-          },
-          "nextCursor": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Pass as `cursor` for the next page; null on the last one."
-          }
-        },
-        "required": [
-          "projects",
-          "nextCursor"
-        ]
-      },
-      "ProjectInfo": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/ProjectRef"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "originRepo": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "lastSeenAt": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "originRepo",
-              "lastSeenAt"
-            ]
-          }
-        ]
-      },
       "ProjectResolveResponse": {
         "type": "object",
         "properties": {
@@ -24978,65 +26105,6 @@
           "service",
           "createdAt",
           "lastSeenAt"
-        ]
-      },
-      "SessionDailyCountsResponse": {
-        "type": "object",
-        "properties": {
-          "days": {
-            "type": "integer"
-          },
-          "dailyCounts": {
-            "type": "array",
-            "items": {
-              "type": "integer"
-            }
-          },
-          "warnings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SessionListWarning"
-            }
-          }
-        },
-        "required": [
-          "days",
-          "dailyCounts"
-        ]
-      },
-      "StreamHealthReport": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": [
-              "silent-turn",
-              "unrendered-turn"
-            ]
-          },
-          "silentMs": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "lastSeq": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "connectionState": {
-            "type": "string",
-            "enum": [
-              "connecting",
-              "connected",
-              "reconnecting",
-              "disconnected"
-            ]
-          }
-        },
-        "required": [
-          "kind",
-          "silentMs",
-          "lastSeq",
-          "connectionState"
         ]
       },
       "SessionTriggerResponse": {
@@ -25527,6 +26595,20 @@
           "version"
         ]
       },
+      "TrustedSourcesResponse": {
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrustedSource"
+            }
+          }
+        },
+        "required": [
+          "sources"
+        ]
+      },
       "TrustedSource": {
         "type": "object",
         "properties": {
@@ -25541,20 +26623,6 @@
         "required": [
           "source",
           "trustedAt"
-        ]
-      },
-      "TrustedSourcesResponse": {
-        "type": "object",
-        "properties": {
-          "sources": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TrustedSource"
-            }
-          }
-        },
-        "required": [
-          "sources"
         ]
       },
       "TrustedSourceRequest": {
@@ -26278,241 +27346,6 @@
             "type": "boolean"
           }
         }
-      },
-      "TeamMember": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "minLength": 1
-          },
-          "kind": {
-            "$ref": "#/components/schemas/AuthorKind"
-          },
-          "displayName": {
-            "type": "string",
-            "minLength": 1
-          },
-          "handle": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "emoji": {
-            "type": "string"
-          },
-          "color": {
-            "type": "string"
-          },
-          "imageUrl": {
-            "type": "string"
-          },
-          "isSelf": {
-            "type": "boolean"
-          },
-          "ownerId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "origin": {
-            "$ref": "#/components/schemas/AuthorOrigin"
-          },
-          "agent": {
-            "$ref": "#/components/schemas/TeamAgentFacts"
-          },
-          "person": {
-            "$ref": "#/components/schemas/TeamPersonFacts"
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "displayName",
-          "handle",
-          "isSelf",
-          "ownerId",
-          "origin"
-        ]
-      },
-      "TeamAgentFacts": {
-        "type": "object",
-        "properties": {
-          "manifestId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "authorId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "runtime": {
-            "$ref": "#/components/schemas/AgentRuntime"
-          },
-          "effectiveRuntimeId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 128
-          },
-          "model": {
-            "type": "string"
-          },
-          "healthStatus": {
-            "$ref": "#/components/schemas/AgentHealthStatus"
-          },
-          "recentlyActive": {
-            "type": "boolean"
-          },
-          "namespace": {
-            "type": "string"
-          },
-          "projectPath": {
-            "type": "string"
-          },
-          "activity": {
-            "$ref": "#/components/schemas/TeamAgentActivity"
-          },
-          "isDefault": {
-            "type": "boolean"
-          },
-          "isSystem": {
-            "type": "boolean"
-          },
-          "registeredAt": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "manifestId",
-          "runtime",
-          "healthStatus",
-          "recentlyActive",
-          "activity",
-          "isDefault",
-          "isSystem",
-          "registeredAt"
-        ]
-      },
-      "TeamAgentActivity": {
-        "type": "object",
-        "properties": {
-          "working": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "roomId": {
-                "type": "string",
-                "minLength": 1
-              },
-              "roomName": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "since": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "roomId",
-              "roomName",
-              "since"
-            ]
-          },
-          "lastActiveAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "working",
-          "lastActiveAt"
-        ]
-      },
-      "TeamPersonFacts": {
-        "type": "object",
-        "properties": {
-          "role": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "email": {
-            "type": "string"
-          },
-          "lastSeenAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "linkedToYou": {
-            "type": "boolean"
-          },
-          "nameSuggestedBy": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "minLength": 1
-          },
-          "accountId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "isViewer": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "role",
-          "lastSeenAt"
-        ]
-      },
-      "TeamSourceWarning": {
-        "type": "object",
-        "properties": {
-          "source": {
-            "type": "string",
-            "minLength": 1
-          },
-          "message": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "required": [
-          "source",
-          "message"
-        ]
-      },
-      "TeamRosterResponse": {
-        "type": "object",
-        "properties": {
-          "members": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TeamMember"
-            }
-          },
-          "warnings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TeamSourceWarning"
-            }
-          }
-        },
-        "required": [
-          "members"
-        ]
       },
       "MemberRoomsResponse": {
         "type": "object",
@@ -27545,6 +28378,309 @@
           "error"
         ]
       },
+      "SubagentInfo": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Agent type identifier (e.g. \"Explore\")"
+          },
+          "description": {
+            "type": "string",
+            "description": "Description of when to use this agent"
+          },
+          "model": {
+            "type": "string",
+            "description": "Model alias this agent uses, or undefined to inherit parent"
+          }
+        },
+        "required": [
+          "name",
+          "description"
+        ]
+      },
+      "ProjectListResponse": {
+        "type": "object",
+        "properties": {
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectInfo"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `cursor` for the next page; null on the last one."
+          }
+        },
+        "required": [
+          "projects",
+          "nextCursor"
+        ]
+      },
+      "ProjectInfo": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ProjectRef"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "originRepo": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastSeenAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "originRepo",
+              "lastSeenAt"
+            ]
+          }
+        ]
+      },
+      "TeamMember": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AuthorKind"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "handle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "emoji": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "imageUrl": {
+            "type": "string"
+          },
+          "isSelf": {
+            "type": "boolean"
+          },
+          "ownerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origin": {
+            "$ref": "#/components/schemas/AuthorOrigin"
+          },
+          "agent": {
+            "$ref": "#/components/schemas/TeamAgentFacts"
+          },
+          "person": {
+            "$ref": "#/components/schemas/TeamPersonFacts"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "displayName",
+          "handle",
+          "isSelf",
+          "ownerId",
+          "origin"
+        ]
+      },
+      "TeamAgentFacts": {
+        "type": "object",
+        "properties": {
+          "manifestId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "authorId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "runtime": {
+            "$ref": "#/components/schemas/AgentRuntime"
+          },
+          "effectiveRuntimeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "model": {
+            "type": "string"
+          },
+          "healthStatus": {
+            "$ref": "#/components/schemas/AgentHealthStatus"
+          },
+          "recentlyActive": {
+            "type": "boolean"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "projectPath": {
+            "type": "string"
+          },
+          "activity": {
+            "$ref": "#/components/schemas/TeamAgentActivity"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "isSystem": {
+            "type": "boolean"
+          },
+          "registeredAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "manifestId",
+          "runtime",
+          "healthStatus",
+          "recentlyActive",
+          "activity",
+          "isDefault",
+          "isSystem",
+          "registeredAt"
+        ]
+      },
+      "TeamAgentActivity": {
+        "type": "object",
+        "properties": {
+          "working": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "roomId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "roomName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "since": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "roomId",
+              "roomName",
+              "since"
+            ]
+          },
+          "lastActiveAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "working",
+          "lastActiveAt"
+        ]
+      },
+      "TeamPersonFacts": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": "string"
+          },
+          "lastSeenAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "linkedToYou": {
+            "type": "boolean"
+          },
+          "nameSuggestedBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "accountId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "isViewer": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "role",
+          "lastSeenAt"
+        ]
+      },
+      "TeamSourceWarning": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "source",
+          "message"
+        ]
+      },
+      "TeamRosterResponse": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamMember"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamSourceWarning"
+            }
+          }
+        },
+        "required": [
+          "members"
+        ]
+      },
       "LanAccessStatus": {
         "type": "object",
         "properties": {
@@ -27772,6 +28908,30 @@
               "status"
             ]
           }
+        ]
+      },
+      "SessionDailyCountsResponse": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer"
+          },
+          "dailyCounts": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionListWarning"
+            }
+          }
+        },
+        "required": [
+          "days",
+          "dailyCounts"
         ]
       },
       "DirectoryEntry": {

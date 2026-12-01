@@ -1,6 +1,7 @@
 /**
  * The person's switch, per connected app, that lets an agent whose turn read only that app write
- * back to it without asking (DOR-4794). Read it, and turn it on or off.
+ * back to it without asking (DOR-4794): turn it on or off. Reading it is
+ * `connectors.get_writes_back` on the capability mount (DOR-4978), behind the same owner bar.
  *
  * Owner-only: an agent, an approval token or a program is refused by `resolveConnectorOperator`
  * before the store is reached, so no agent can raise its own power here. Turning it on is a raise,
@@ -14,7 +15,6 @@ import { Hono, type Context } from 'hono';
 import {
   ConnectorWritesBackChangeRequestSchema,
   ConnectorWritesBackChangeSchema,
-  ConnectorWritesBackSchema,
 } from '@dorkos/shared/connector-exclusion-schemas';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
@@ -59,20 +59,6 @@ export interface ConnectorWritesBackRouterDeps extends ConnectorOwnerBoundaryDep
  */
 export function createConnectorWritesBackRoutes(deps: ConnectorWritesBackRouterDeps): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
-
-  router.get('/connections/:connectionId/writes-back', (c) => {
-    const owner = resolveConnectorOperator(c, deps);
-    if (owner instanceof Response) return owner;
-    try {
-      return c.json(
-        ConnectorWritesBackSchema.parse(
-          deps.store.readWritesBack(owner, c.req.param('connectionId'))
-        )
-      );
-    } catch (error) {
-      return notFoundOr(c, error);
-    }
-  });
 
   router.put('/connections/:connectionId/writes-back', async (c) => {
     const owner = resolveConnectorOperator(c, deps);

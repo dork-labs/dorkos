@@ -44,6 +44,9 @@ import type { ComposioHttpClient } from '../../services/connectors/providers/com
 import type { NangoHttpClient } from '../../services/connectors/providers/nango-client.js';
 import { createConnectorProvidersRoutes } from '../connector-providers.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { providerKeyDomain } from '../../services/connectors/provider-keys/provider-key-capabilities.js';
+import { connectorStoreUnavailable } from '../connector-owner-boundary.js';
 import {
   confirmFixtureRequest,
   FIXTURE_BROWSER_HEADER,
@@ -139,6 +142,12 @@ describe('connector-providers router', () => {
     });
     return honoGroupListener(
       [
+        // The statuses are `connectors.list_providers` on the mount (DOR-4978).
+        capabilityGroup(
+          providerKeyDomain,
+          { providerKeyDeps: { bootstrapper } },
+          { prechecks: { 'connector-store': () => connectorStoreUnavailable(registry) } }
+        ),
         {
           path: '/api/connectors/providers',
           routes: createConnectorProvidersRoutes({ bootstrapper, credentialStore: store }),

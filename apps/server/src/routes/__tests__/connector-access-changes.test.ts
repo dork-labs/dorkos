@@ -1,4 +1,7 @@
-/** The person's access-change routes: owner only, with the reason exactly as written. */
+/**
+ * The person's access-change doors: owner only, with the reason exactly as written. The list
+ * and one change are capabilities on the mount (DOR-4978) behind the same bar as the Undo route.
+ */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,6 +18,11 @@ import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { AccessNarrowingError } from '../../services/connectors/access/access-narrowing.js';
 import { createConnectorAccessChangeRoutes } from '../connector-access-changes.js';
 import { accessChangeReads } from '../../services/connectors/access/access-change-ledger.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import {
+  connectionAccessDomain,
+  type ConnectionAccessDeps,
+} from '../../services/connectors/owner-access/owner-access-capabilities.js';
 
 const OWNER = { kind: 'local_install', installationId: 'install-a' } as const;
 const fixtureTarget = swappableServer();
@@ -38,18 +46,25 @@ describe('access-change routes', () => {
   });
 
   function buildApp(options: { user?: RequestUser; loginEnabled?: boolean } = {}) {
+    const bar = {
+      resolveOwner: () => OWNER,
+      loginEnabled: () => options.loginEnabled ?? false,
+      trustedOrigins: () => ['http://localhost:4242'],
+      isAccountOwner: (user: RequestUser | undefined) => user?.userId === 'user-a',
+    };
+    const doors = { ledger: accessChangeReads(db) } as unknown as ConnectionAccessDeps;
     return honoGroupListener(
-      {
-        path: '/api/connectors',
-        routes: createConnectorAccessChangeRoutes({
-          narrowing,
-          ledger: accessChangeReads(db),
-          resolveOwner: () => OWNER,
-          loginEnabled: () => options.loginEnabled ?? false,
-          trustedOrigins: () => ['http://localhost:4242'],
-          isAccountOwner: (user) => user?.userId === 'user-a',
-        }),
-      },
+      [
+        capabilityGroup(
+          connectionAccessDomain,
+          { connectionAccessDeps: doors },
+          { accountDecision: bar }
+        ),
+        {
+          path: '/api/connectors',
+          routes: createConnectorAccessChangeRoutes({ narrowing, ...bar }),
+        },
+      ],
       {
         before: async (c, next) => {
           if (options.user) c.set('user', options.user);

@@ -154,6 +154,29 @@ describe('the gates that run actions', () => {
     });
   });
 
+  // The A1 train's doors (DOR-4978): the invoke route is open on an agent computer, so the
+  // waiting-chats answers and the mini app rescans are named by their own ids. The code
+  // AGENT_COMPUTER_HUB_OWNED is the HTTP gate's; here it is the same unapprovable refusal.
+  it.each([
+    ['relay.ignore_unclaimed_chat', { id: 'c-1' }, 'connections'],
+    ['relay.block_unclaimed_chat', { id: 'c-1' }, 'connections'],
+    ['relay.leave_unclaimed_chat', { id: 'c-1' }, 'connections'],
+    ['extensions.rescan', {}, 'extensions'],
+    ['extensions.follow_folder', { cwd: null }, 'extensions'],
+  ])('refuses %s through invoke, not approvable', async (id, input, what) => {
+    expect(HUB_OWNED_ACTIONS.get(id)).toBe(what);
+    const registry = composeCapabilityRegistryForDocs();
+    const refusal: unknown = await registry.invoke(id, input).catch((err) => err);
+    expect(refusal).toBeInstanceOf(CapabilityGateRefusal);
+    expect((refusal as InstanceType<typeof CapabilityGateRefusal>).decision.payload).toMatchObject({
+      status: 'denied',
+      capabilityId: id,
+      reason: 'permission_blocked',
+      approvable: false,
+      message: `This is an agent computer. Only its hub changes its ${what}.`,
+    });
+  });
+
   // A service being off is a fact about this server, like the hub's rule, and comes after it:
   // on an agent computer with no chat-connection manager, a write is refused as the hub's.
   it('refuses a hub-owned write before saying its service is off', async () => {

@@ -98,10 +98,10 @@ vi.mock('../../services/core/config-manager.js', () => ({
 
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withRuntimeMenus } from '../../http/__tests__/composed-listener.js';
 
 const admission = new MainRequestAdmission();
-const testServer = listeningServer(composedListener(admission));
+const testServer = listeningServer(composedListener(admission, withRuntimeMenus()));
 
 describe('cold-discovery routes with a non-Claude default runtime', () => {
   beforeEach(() => {
