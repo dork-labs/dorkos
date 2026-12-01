@@ -9,8 +9,7 @@
  * - {@link HUB_OWNED_ACTIONS}: capability ids and hand-registered MCP tool
  *   names. Every gate that runs an action asks
  *   {@link agentComputerActionRefusal} first: `registry.invoke` (every
- *   registry capability, trusted callers included) and `runGate` in
- *   `mcp-tool-gate.ts` (every hand-registered tool, on both MCP servers).
+ *   capability, every DorkOS tool among them since C9b, trusted callers included).
  *   Every `destructive` action is refused there too: it waits for a person's
  *   approval, and nobody on an agent computer can give one, so it answers at
  *   once instead of hanging.

@@ -45,8 +45,6 @@ const EXPECTED = [
   'services/core/capabilities/registry.ts › memberGateFor › gateMember × 1',
   // A route that performs a capability itself, through the registry's gate.
   'services/core/capabilities/tier-enforcement.ts › authorizeCapability › memberGateFor × 1',
-  // The hand-registered MCP tools.
-  'services/core/mcp-tool-gate.ts › runGate › memberGate × 1',
 ];
 
 /** Every `.ts` file under `apps/server/src`, excluding tests and declaration files. */

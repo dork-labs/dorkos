@@ -132,7 +132,7 @@ export const chatStartSpinOffToolsDomain: CapabilityDomain = {
           throw new CapabilityToolError({ error: (err as Error).message, code: 'CORE_UNWIRED' });
         }
         const caller = callerOf(context);
-        return unwrapMcpEnvelope(await reach.startSpinOff(tools, input as never, () => caller));
+        return unwrapMcpEnvelope(await reach.startSpinOff(tools, input, () => caller));
       },
     }),
   ],

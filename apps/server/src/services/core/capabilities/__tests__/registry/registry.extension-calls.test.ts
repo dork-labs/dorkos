@@ -121,7 +121,6 @@ describe('extension layer — the handler sees a narrowed call (DOR-2685 review)
       approval: { via: 'approval' },
       preflight: { authorityBinding: {} },
       approvalToken: 'secret-token',
-      handTools: { has: () => true },
       userId: 'u-1',
     };
     await definition!.invoke(deps, { to: 'a' }, full as never);

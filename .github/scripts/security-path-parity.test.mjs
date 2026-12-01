@@ -548,10 +548,6 @@ for (const [match, miss] of [
     'apps/server/src/services/session/runtime-turns/runtime-turn.ts',
     'apps/server/src/services/session/runtime-turn/runtime-turn.ts',
   ],
-  [
-    'apps/server/src/services/core/mcp-tool-tiers.ts',
-    'apps/server/src/services/core/mcp-tool-tier.ts',
-  ],
   ['apps/server/src/services/core/mcp-server.ts', 'apps/server/src/services/core/mcp-servers.ts'],
   // The owner-checks ratchet: its rule, its classed baseline and its checker (DOR-5331).
   ['apps/server/eslint-rules/owner-checks.js', 'apps/server/eslint-rules/owner-checks.jsx'],

@@ -1,42 +1,26 @@
 /**
- * The tier gate on the hand-registered MCP tools (DOR-468), proven on the REAL
- * tool surface of BOTH servers.
- *
- * ## What this file is for
- *
- * The registry's conformance suite proves the gate is inside `registry.invoke`, so
- * every capability inherits it. The 47 hand-registered tools are not capabilities
- * and inherit nothing, so they need their own proof, and it has to be driven
- * through the real composition roots rather than through a fixture. That is the
- * point of `handRegisteredInSessionTools` and `createExternalMcpServer` below: a
- * domain that quietly stopped being gated would show up here, whereas a test that
- * restated the tool list would stay green.
+ * The DorkOS tools that used to be registered by hand, now capabilities gated by
+ * their old names (`gateActionId`), proven on the REAL tool surface of BOTH
+ * servers and through the registry's gate.
  *
  * ## The checks, and the failure each one exists for
  *
- * - **Coverage, both directions, both servers.** Every registered tool has a tier,
- *   and every declared tier belongs to a registered tool. A tool that exists on one
- *   server only (there are seven) has exactly one entry, which is checked against
- *   the UNION of the two servers.
- * - **The retry argument.** `approvalToken` is advertised on every destructive tool
- *   on every server it appears on, and nowhere else. Miss it and the gate becomes
- *   an infinite loop: the model is told to retry with a token it has no way to
- *   send, because the MCP SDK strips an argument the schema does not declare.
- * - **The gate actually refuses.** Both destructive tools, on both servers, with
- *   and without an identity, come back `approval_required` with the handler never
- *   reached.
- * - **And then allows.** A granted token lets the same call through, and the
- *   handler never sees the token — so the approval covers exactly the arguments
- *   that run.
- * - **`observe` and `act` are untouched**, because a gate that made ordinary work
- *   prompt would be reverted within a day, and rightly.
- *
- * Break-it record: making `runGate` always allow turns 19 of 33 red; dropping
- * `approvalToken` from `gatedInputSchema` turns the advertisement checks and both
- * real-client round trips red (the MCP SDK strips an unadvertised argument).
- *
- * The type pin that a raw `McpServer` is not a `ToolRegistrar` lives in
- * `mcp-tool-gate.ts`, because this file is quarantined from the tsconfig.
+ * - **What a card can say.** Exactly two of these tools are destructive, each
+ *   names the thing it would remove, sits in an area a person can switch off,
+ *   and shows only real arguments on its card.
+ * - **What skips the prompt.** The tokenless read set is only `observe`, and the
+ *   interactive auto-allow list names real tools, none destructive, with a
+ *   written reason for each entry that changes something or reads other people's
+ *   words. Every `control_ui` action carries a reach verdict.
+ * - **The retry argument.** `approvalToken` is advertised exactly on the tools
+ *   that can ask, on each real server. Miss it and the gate becomes an endless
+ *   loop: the model is told to retry with a token it has no way to send, because
+ *   the MCP SDK strips an argument the schema does not declare.
+ * - **The gate runs.** `tasks_delete` and `mesh_unregister`, on both servers,
+ *   with and without an identity, come back `approval_required` with the handler
+ *   never reached; a granted token, or Trusted, lets the same call through; an
+ *   agent whose access was turned off is refused; an unwired gate refuses.
+ * - **The real client round trip**, so the token survives the wire.
  *
  * @vitest-environment node
  */
@@ -59,10 +43,9 @@ vi.mock('@dorkos/shared/manifest', async (importOriginal) => ({
 }));
 
 import { createTaskToolReach } from '../../../startup/agent-tool-reach/task-tool-reach.js';
-import { MOVED_TOOLS, externalProbeTools, inSessionProbeTools } from './mcp-tool-gate.fixtures.js';
+import { gatedToolCall } from './dorkos-tool-gate.fixtures.js';
 import { createExternalMcpServer } from '../mcp-server.js';
 import { createDorkOsToolServer } from '../../runtimes/claude-code/mcp-tools/index.js';
-import { MCP_TOOL_TIERS, gatedActionForMcpTool, type McpToolTier } from '../mcp-tool-tiers.js';
 import { readOnlyMcpToolNamesOf } from '../external-mcp/tool-security.js';
 import { UI_COMMAND_REACH, UiCommandSchema } from '@dorkos/shared/schemas';
 import {
@@ -71,6 +54,8 @@ import {
 } from '../../runtimes/claude-code/tool-gate/auto-allow.js';
 import { IN_SESSION_TOOL_PREFIX } from '../tool-names/tool-names.js';
 import { composeCapabilityRegistryForDocs } from '../self-description/dorkos-registry.js';
+import { gateViewOf } from '../capabilities/declarations/gate-action.js';
+import { capabilityMcpInputObject } from '../capabilities/mcp-projection.js';
 import {
   initCapabilityTierGate,
   resetCapabilityTierGate,
@@ -95,10 +80,9 @@ const AGENT: AgentIdentity = {
 };
 
 /**
- * Records whether a destructive handler was actually reached.
- *
- * The whole claim is "the call did not happen", so it is read off the fake service
- * the handler would have called, never inferred from the shape of the response.
+ * Records whether a destructive handler was actually reached. The claim is "the
+ * call did not happen", so it is read off the fake service the handler would
+ * have called, never inferred from the shape of the response.
  */
 let deletedTaskIds: string[] = [];
 let unregisteredAgentIds: string[] = [];
@@ -107,27 +91,18 @@ let unregisteredAgentIds: string[] = [];
 const TARGET_AGENT_ID = '01JXAMPLE0000000000000TEST';
 
 /**
- * Deps with EVERY optional service handle present.
- *
- * That matters more than it looks: several in-session domains return no tools at
- * all when their handle is absent (bindings, adapters, traces, most of
- * extensions), so a thinner fixture would quietly shrink the surface under test,
- * so the fixture turns everything on.
- *
- * The two destructive handlers get real behaviour, because "the call did not
- * happen" has to be read off the service they would have reached.
+ * Deps with EVERY optional service handle present, so no domain drops out of
+ * the real servers' tool lists. The two destructive handlers get real behaviour,
+ * because "the call did not happen" has to be read off the service they reach.
  */
 function createDeps(): AgentToolDeps {
   return {
     transcriptReader: { listSessions: vi.fn().mockResolvedValue([]) },
-    defaultCwd: '/tmp/mcp-tool-gate',
+    defaultCwd: '/tmp/dorkos-tool-gate',
     tasksReach: createTaskToolReach(),
     taskStore: {
-      // `tasks_delete` reads the row before removing it, so a schedule that was
-      // waiting on the operator can have its standing condition ended
-      // (DOR-1387). Answering `undefined` is the honest fixture here: this file
-      // is about the permission gate, and a schedule nobody was waiting on is
-      // the case where that read changes nothing.
+      // `tasks_delete` reads the row first, to end a schedule's standing
+      // condition (DOR-1387); a schedule nobody was waiting on changes nothing.
       getTask: () => undefined,
       deleteTask: (id: string) => {
         deletedTaskIds.push(id);
@@ -150,10 +125,27 @@ function createDeps(): AgentToolDeps {
   } as unknown as AgentToolDeps;
 }
 
-/** A registered tool as both servers expose it to this file (`mcp-tool-gate.fixtures.ts`). */
-const inSessionTools = (identity?: AgentIdentity) => inSessionProbeTools(createDeps, identity);
-const externalTools = (identity?: AgentIdentity) => externalProbeTools(createDeps, identity);
-const MOVED = MOVED_TOOLS;
+/** The tasks and agent directory tools through the registry's gate, on one server. */
+const toolsFor = (server: 'in-session' | 'external', identity?: AgentIdentity) =>
+  gatedToolCall(createDeps(), server, identity);
+
+/** A tool as a real server registered it. */
+interface RegisteredTool {
+  inputSchema?: { shape?: Record<string, unknown> };
+  outputSchema?: unknown;
+}
+
+/** The two real servers, built from the real composers. */
+const REAL_SERVERS = {
+  'in-session': () => createDorkOsToolServer(createDeps()).instance,
+  external: () => createExternalMcpServer(createDeps()),
+};
+
+/** The tools one real server registered, by name. */
+function registeredOn(server: keyof typeof REAL_SERVERS): Record<string, RegisteredTool> {
+  return (REAL_SERVERS[server]() as unknown as { _registeredTools: Record<string, RegisteredTool> })
+    ._registeredTools;
+}
 
 /** Read the plain payload back out of an MCP text result. */
 function payloadOf(result: CallToolResult): Record<string, unknown> {
@@ -161,56 +153,38 @@ function payloadOf(result: CallToolResult): Record<string, unknown> {
   return JSON.parse(first.text ?? 'null') as Record<string, unknown>;
 }
 
-/** Every tool the table declares a tier for. */
-const declaredNames = Object.keys(MCP_TOOL_TIERS).sort();
+const DOCS_REGISTRY = composeCapabilityRegistryForDocs();
 
 /**
- * The tier of ANY agent-facing tool, hand-registered or registry-generated.
- *
- * `MCP_TOOL_TIERS` covers only the hand-registered surface, which was enough
- * while the interactive auto-allow list held nothing else. The `rooms` domain put
- * capability-generated names on that list (DOR-1229), and a lookup that could not
- * see them would have reported them as naming no real tool — the pin below going
- * red for the opposite of the reason it exists. So the resolver reads the real
- * capability metadata, which is the same declaration `registry.invoke` gates on.
- *
- * The all-domains projection rather than {@link composeDorkOsCapabilityRegistry}:
- * that one includes a domain only when its live service handle is present, so a
- * tier lookup built from it would answer "no such tool" for every domain this
- * file does not happen to wire — which is exactly the false red above, moved.
+ * The tier of ANY agent-facing tool, read off the capability metadata
+ * `registry.invoke` gates on. The all-domains projection, so a domain this file
+ * does not wire still answers rather than reading as "no such tool".
  */
-const capabilityTiers = new Map([
-  ...composeCapabilityRegistryForDocs()
-    .capabilities.filter((cap) => cap.surfaces.mcp !== undefined)
-    .map((cap) => [cap.surfaces.mcp!.toolName, cap.tier] as const),
+const capabilityTiers = new Map<string, string>([
+  ...DOCS_REGISTRY.capabilities.flatMap((cap) =>
+    cap.surfaces.mcp ? [[cap.surfaces.mcp.toolName, cap.tier] as const] : []
+  ),
   // The connector tools declare no ordinary surface: Claude's session registers them by id
   // (`registerClaudeConnectorCapabilityTools`), and Claude Code may show the dot as `_`.
-  ...composeCapabilityRegistryForDocs()
-    .capabilities.filter((cap) => isConnectorRuntimeCapabilityId(cap.id))
+  ...DOCS_REGISTRY.capabilities
+    .filter((cap) => isConnectorRuntimeCapabilityId(cap.id))
     .flatMap((cap) => [[cap.id, cap.tier] as const, [cap.id.replace('.', '_'), cap.tier] as const]),
 ]);
 
-/** A tool's declared tier, or `undefined` when no surface declares one. */
-function tierOf(bareName: string): string | undefined {
-  return (
-    (MCP_TOOL_TIERS as Record<string, { tier: string } | undefined>)[bareName]?.tier ??
-    capabilityTiers.get(bareName)
-  );
-}
+/** A tool's declared tier, or `undefined` when no capability declares one. */
+const tierOf = (bareName: string): string | undefined => capabilityTiers.get(bareName);
 
-/** The tools each server really registers by hand, resolved once. */
-const registeredByServer = {
-  'in-session': [...inSessionTools().keys()].filter((name) => !MOVED.has(name)).sort(),
-  external: [...externalTools().keys()].filter((name) => !MOVED.has(name)).sort(),
-};
+/** Every former hand tool as the gate sees it, under the name it is still gated by. */
+const GATED = new Map(
+  DOCS_REGISTRY.capabilities.flatMap((cap) =>
+    cap.gateActionId ? [[cap.gateActionId as string, gateViewOf(cap)] as const] : []
+  )
+);
 
-/** A tool's declaration: its hand row, or the capability it moved to (C9a, C9b). */
-const declOf = (name: string) =>
-  (MCP_TOOL_TIERS as Record<string, McpToolTier | undefined>)[name] ?? MOVED.get(name)!;
-
-/** The two tools behind a person, both capabilities gated by their old names now. */
-const DESTRUCTIVE = [...declaredNames, ...MOVED.keys()]
-  .filter((name) => declOf(name).tier === 'destructive')
+/** The tools behind a person. */
+const DESTRUCTIVE = [...GATED.values()]
+  .filter((view) => view.tier === 'destructive')
+  .map((view) => view.id)
   .sort();
 
 /** A sample call for each destructive tool: what it would do, and to what. */
@@ -219,168 +193,67 @@ const DESTRUCTIVE_INPUT: Record<string, Record<string, unknown>> = {
   mesh_unregister: { agentId: TARGET_AGENT_ID },
 };
 
-describe('hand-registered MCP tools carry a permission tier', () => {
-  describe('coverage', () => {
-    it('every tool both servers register declares a tier', () => {
-      // The reverse of the production guarantee: the composers above would have
-      // THROWN for an undeclared tool, so reaching this line already proves it.
-      // Asserted anyway, because a silent try/catch upstream would hide that.
-      for (const [server, names] of Object.entries(registeredByServer)) {
-        const undeclared = names.filter((name) => !declaredNames.includes(name));
-        expect(undeclared, `${server} registers tools with no declared tier`).toEqual([]);
-      }
-    });
-
-    it('every declared tier belongs to a tool one of the servers registers', () => {
-      // Keyed by tool NAME, not by server, so a tool that exists on one server only
-      // needs exactly one entry — and the union is what that entry is checked
-      // against. Seven tools are in-session only today.
-      const everywhere = new Set([
-        ...registeredByServer['in-session'],
-        ...registeredByServer.external,
-      ]);
-      const orphans = declaredNames.filter((name) => !everywhere.has(name));
-      expect(orphans, 'declared tiers for tools nothing registers').toEqual([]);
-    });
-
-    it('covers the whole hand-registered surface, and it is not empty', () => {
-      // A count, so a composer that silently registered nothing cannot make every
-      // other check in this file vacuously green. Browser, canvas and chat tools are
-      // capabilities, gated in `registry.invoke`, so they are not counted here.
-      // The tasks tools (C9a), and the core, chat-connection, trace, agent directory, account,
-      // agent-creation, mini app builder, relay messaging and chat route tools and `session_start`
-      // (C9b) are capabilities now, gated by these names; no hand tool is left.
-      expect(registeredByServer['in-session']).toHaveLength(0);
-      expect(registeredByServer.external).toHaveLength(0);
-      expect(declaredNames).toHaveLength(0);
-    });
-
-    it('names exactly two tools destructive', () => {
+describe('the tools gated by their old names', () => {
+  describe('their declarations', () => {
+    it('lets every destructive tool NAME what it would destroy (DOR-1929)', () => {
       // Pinned by name. Promoting a third is a product decision, not a refactor,
       // and an approval card people learn to dismiss makes every card weaker.
-      // Both moved onto the registry gated by these names (C9a, C9b); the hand table names none.
       expect(DESTRUCTIVE).toEqual(['mesh_unregister', 'tasks_delete']);
-    });
-  });
-
-  describe('the table itself', () => {
-    it('lets every destructive tool NAME what it would destroy (DOR-1929)', () => {
-      for (const name of DESTRUCTIVE) {
-        const subject = declOf(name).approvalSubject;
-        expect(
-          subject,
-          `${name} would ask a person to approve destroying a bare id. Declare ` +
-            `approvalSubject so the card can say WHICH thing.`
-        ).toBeTruthy();
-        // The subject must be a field the card shows; 'names only real arguments
-        // on a card' below proves every card field is a real argument.
-        expect(declOf(name).approvalDisplayFields).toContain(subject!.field);
-      }
-    });
-
-    it('carries the subject declaration onto the action the gate decides on', () => {
-      // The table is only half the guarantee: a declaration the projection drops
-      // is a field that reads correct here and resolves nothing in production.
-      expect(MOVED.get('mesh_unregister')!.approvalSubject).toEqual({
+      expect(GATED.get('mesh_unregister')!.approvalSubject).toEqual({
         field: 'agentId',
         kind: 'agent',
       });
-      expect(MOVED.get('tasks_delete')!.approvalSubject).toEqual({
-        field: 'id',
-        kind: 'task',
-      });
-    });
-
-    it('declares card fields exactly where a card can appear', () => {
-      // A card appears for a destructive tool, and for an `act` tool with an
-      // area once a person sets that area to Ask (spec `agent-permissions` D6).
-      const canAsk = (name: (typeof declaredNames)[number]) => {
-        const declared: McpToolTier = MCP_TOOL_TIERS[name];
-        return (
-          declared.tier === 'destructive' || (declared.tier === 'act' && declared.area !== null)
-        );
-      };
-      const strays = declaredNames.filter(
-        (name) => !canAsk(name) && MCP_TOOL_TIERS[name].approvalDisplayFields
-      );
-      expect(strays, 'card fields on a tool that never builds a card').toEqual([]);
-      const missing = declaredNames.filter(
-        (name) => canAsk(name) && !MCP_TOOL_TIERS[name].approvalDisplayFields
-      );
-      expect(missing, 'a tool that can ask, with no card fields').toEqual([]);
-    });
-
-    it('names only real arguments on a card, and none only for a tool that takes none', () => {
-      for (const server of ['in-session', 'external'] as const) {
-        const tools = server === 'in-session' ? inSessionTools() : externalTools();
-        for (const name of declaredNames) {
-          const fields = (MCP_TOOL_TIERS[name] as McpToolTier).approvalDisplayFields;
-          const tool = tools.get(name);
-          if (!fields || !tool) continue;
-          const args = Object.keys(tool.inputSchema).filter((k) => k !== 'approvalToken');
-          for (const field of fields) expect(args, `${name} on ${server}`).toContain(field);
-          if (fields.length === 0) expect(args, `${name} takes arguments`).toEqual([]);
-        }
+      expect(GATED.get('tasks_delete')!.approvalSubject).toEqual({ field: 'id', kind: 'task' });
+      // The subject must be a field the card shows.
+      for (const name of DESTRUCTIVE) {
+        const view = GATED.get(name)!;
+        expect(view.approvalDisplayFields).toContain(view.approvalSubject!.field);
       }
     });
 
-    it('refuses to hand out an action for a tool nobody tiered', () => {
-      expect(() => gatedActionForMcpTool('a_tool_nobody_tiered')).toThrow(
-        /declares no permission tier/
-      );
-    });
-
-    it('keeps tool ids out of the capability id space', () => {
-      // An approval binds to `${id}` + an input hash, and both spaces share that
-      // one field. Capability ids always contain a dot and the COMPILER enforces
-      // it (`CapabilityDefinition.id` is `` `${string}.${string}` ``). Nothing
-      // types the tool half, so a tool named `tasks.delete` would be accepted and
-      // could collide with a capability's binding. Asserted here instead.
-      const dotted = declaredNames.filter((name) => name.includes('.'));
-      expect(dotted, 'these tool names could collide with a capability id').toEqual([]);
+    it('names only real arguments on a card, and none only for a tool that takes none', () => {
+      for (const view of GATED.values()) {
+        const fields = view.approvalDisplayFields;
+        // A card read from a display view names the view's keys, which the registry's conformance
+        // suite checks; this pins the cards read straight off the arguments.
+        if (!fields || view.approvalView) continue;
+        const args = Object.keys(capabilityMcpInputObject(view).shape).filter(
+          (key) => key !== 'approvalToken'
+        );
+        for (const field of fields) expect(args, view.id).toContain(field);
+        if (fields.length === 0) expect(args, `${view.id} takes arguments`).toEqual([]);
+      }
     });
 
     it('never lets a tokenless tool be anything but observe', () => {
-      // The tokenless read set is the carve-out that reaches the login-off
-      // `/mcp` surface WITHOUT a token, and its hand-listed half is now a second
-      // source of truth for "this tool only reads" alongside the tier table. All
-      // 18 agree today and nothing pinned that.
-      //
-      // The second assertion is the one that matters: promoting a tool on that
-      // list to `destructive` without also removing it from the list would make an
-      // irreversible action reachable with no credential at all.
-      const tokenless = readOnlyMcpToolNamesOf(composeCapabilityRegistryForDocs());
-      const notObserve = declaredNames.filter(
-        (name) => tokenless.has(name) && MCP_TOOL_TIERS[name].tier !== 'observe'
-      );
-      expect(notObserve, 'reachable without a token but not observe-tier').toEqual([]);
+      // The tokenless read set reaches the login-off `/mcp` surface WITHOUT a
+      // token. A tool on it promoted past `observe` would make a change, or an
+      // irreversible removal, reachable with no credential at all.
+      const tokenless = readOnlyMcpToolNamesOf(DOCS_REGISTRY);
+      expect(tokenless.size, 'the tokenless set came back empty').toBeGreaterThan(0);
       expect(
-        DESTRUCTIVE.filter((name) => tokenless.has(name)),
-        'a destructive tool is in the tokenless read-only carve-out'
+        [...tokenless].filter((name) => tierOf(name) !== 'observe'),
+        'reachable without a token but not observe-tier'
       ).toEqual([]);
     });
 
     it('puts every destructive tool in an area a person can switch off', () => {
       // A destructive tool with no area is one no permission can Block: it would
-      // ask on every call and nothing could take it away. This used to be pinned
-      // against the always-on tool-group set, which the permission areas replaced
-      // (spec `agent-permissions` D2).
+      // ask on every call and nothing could take it away (spec `agent-permissions` D2).
       expect(
-        DESTRUCTIVE.filter((name) => declOf(name).area === null),
+        DESTRUCTIVE.filter((name) => GATED.get(name)!.area === null),
         'a destructive tool has no area, so nothing can turn it off'
       ).toEqual([]);
     });
 
     it('keeps the interactive auto-allow list real and never destructive', () => {
-      // `DORKOS_AGENT_TOOLS` is the fourth hand-written subset of the tool surface
-      // and the one with the least ceremony in front of it: `canUseTool` allows
-      // everything in it outright, with no prompt, in every interactive session.
-      // DOR-499 left it hand-written on purpose (see its TSDoc), so this is the
-      // safe-direction pin that replaces derivation.
+      // `canUseTool` allows everything on `DORKOS_AGENT_TOOLS` outright, with no
+      // prompt, in every interactive session. It is hand-written on purpose
+      // (DOR-499), so this is the pin that stands in for deriving it.
       const bare = [...DORKOS_AGENT_TOOLS].map((name) => name.slice(IN_SESSION_TOOL_PREFIX.length));
 
-      // A renamed tool leaves a dead entry behind, which silently starts prompting
-      // for something meant to be frictionless. Safe, but nobody would notice.
+      // A renamed tool leaves a dead entry behind, which quietly starts prompting
+      // for something meant to be frictionless.
       expect(
         bare.filter((name) => tierOf(name) === undefined),
         'these auto-allow entries name no real tool, so they do nothing'
@@ -400,11 +273,7 @@ describe('hand-registered MCP tools carry a permission tier', () => {
      * reason, so nothing joins the no-prompt path by inheriting a tier.
      */
     it('makes every mutating or identity-scoped auto-allow entry say out loud why it may skip the prompt', () => {
-      /**
-       * Each auto-allowed tool that mutates or reads third-party content, and the
-       * argument for it. Adding one to `DORKOS_AGENT_TOOLS` fails this until it is
-       * written up.
-       */
+      /** Each auto-allowed tool that changes something or reads other people's words, and why. */
       const AUTO_ALLOW_ACT_REASONS: Record<string, string> = {
         accounts_probe:
           "Reads one idle Claude account's usage numbers by starting Claude Code on an idle prompt: no turn runs, nothing is spent, no transcript is written, and nothing a person owns changes (DOR-3289). It keeps its own floor of one try a minute per account, single-flight, whoever calls it. It asks in a turn held to a ceiling (a Wi-Fi message from anyone but the owner, say). Below Full, the tool itself refuses a turn carrying that Wi-Fi mark; at Full it runs, with one Activity line. A stranger on a chat app or in a room marks nothing, so neither stops their question from reaching this tool.",
@@ -419,7 +288,7 @@ describe('hand-registered MCP tools carry a permission tier', () => {
         list_member_rooms:
           'ONLY under a resolved agent identity (DOR-1532), and it is the room verb with NO ARGUMENT at all — which is exactly why the qualifier carries the whole weight here. With an identity it lists that agent\'s own `room_members` rows and nothing else: not every room on the machine, not rooms it was taken out of, and not archived ones. It writes nothing, triggers no turn and returns no message body — names, kinds, join dates and last activity for places the operator already seated it. Without an identity the caller resolves to the install owner, whose `seesEveryRoom` makes "the rooms you are in" mean every room on the machine including their own DMs with agents, enumerated in one call from an ordinary coding session; the gate raises the ordinary card there. And it must not raise one WITH an identity for the room verbs\' reason: the turn that needs a room id is a room turn, where nobody is positioned to answer, and this is the tool that turns "search_member_rooms found it in some other room" into a room the agent can actually read back.',
         search_member_rooms:
-          "ONLY under a resolved agent identity (DOR-1532). It is `search_room_history` with the caller's WHOLE membership as its scope, so it is the widest read in the domain and creates none of that width: the scope is exactly what message-search §7's access table already grants an agent — its member rooms, each floored at its OWN `joinedSeq`, per room and never one global floor, because one floor either leaks what was said before it arrived in a room it joined late or hides what is its own in a room it joined early. A non-member room answers identically to a room id that does not exist, and session transcripts are unreachable: the scope names the rooms source container by container and the query carries `source_id` beside `origin_key`, so a session whose opaque id collides with a room's is still a different container. Without an identity the caller is the install owner, and one no-argument call would search their entire room history; the gate asks there. WITH one it must not ask, and this is the verb that proves it: `<session_model>` tells every agent to reach for it when a room turn asks about something said elsewhere, and DOR-1229 measured what a card in a room turn costs — eleven minutes to answer one question, then an auto-deny.",
+          "ONLY under a resolved agent identity (DOR-1532). It is `search_room_history` with the caller's WHOLE membership as its scope, so it is the widest read in the domain and creates none of that width: the scope is exactly what message-search §7's access table already grants an agent — its member rooms, each floored at its OWN `joinedSeq`, per room and never one global floor, because one floor either shows what was said before it arrived in a room it joined late or hides what is its own in a room it joined early. A non-member room answers identically to a room id that does not exist, and session transcripts are unreachable: the scope names the rooms source container by container and the query carries `source_id` beside `origin_key`, so a session whose opaque id collides with a room's is still a different container. Without an identity the caller is the install owner, and one no-argument call would search their entire room history; the gate asks there. WITH one it must not ask, and this is the verb that proves it: `<session_model>` tells every agent to reach for it when a room turn asks about something said elsewhere, and DOR-1229 measured what a card in a room turn costs — eleven minutes to answer one question, then an auto-deny.",
         get_room:
           "ONLY under a resolved agent identity (DOR-1610), and on this list DESPITE being `observe` for `read_room_history`'s reason turned one notch: what it returns is not machine state but WHO — a room's topic and its whole roster, every member with a handle and a human-or-agent kind. With an identity the bound is exactly the membership the roster panel and the agent's own room context block already show it: `requireMemberRoom` resolves the caller's own row before anything, and a room it is not in answers identically to a room that does not exist, so a room id is not a capability. Without one the caller resolves to the install owner, and one call reads out any room the OPERATOR belongs to and everyone in it — their private DMs with other agents included. Not every room on the machine, and the difference is worth stating rather than overclaiming: `requireMemberRoom` wants an explicit member row even from the owner, so `seesEveryRoom` never comes into it. The operator's own rooms, read by an ordinary coding session nobody asked, is argument enough. It must not ask WITH an identity for the domain's standing reason: the turn that needs to know who is listening BEFORE it speaks is a room turn, where nobody is positioned to answer a card.",
         find_room:
@@ -481,8 +350,7 @@ describe('hand-registered MCP tools carry a permission tier', () => {
     /**
      * `control_ui` is one tool name with many effects chosen by an argument, so
      * name-level checks cannot see it. This pins that every action carries a reach
-     * verdict (the `Record` type would too, but this file is tsconfig-quarantined).
-     * The verdicts themselves are checked by the client's
+     * verdict. The verdicts themselves are checked by the client's
      * `ui-action-dispatcher.test.ts`; Codex refuses reaching actions in its own tests.
      */
     it('classifies every branch of the control_ui multiplexer', () => {
@@ -513,13 +381,16 @@ describe('hand-registered MCP tools carry a permission tier', () => {
     it('keeps every structured-output tool at observe', () => {
       // A tool with an `outputSchema` must return `structuredContent` on any
       // non-error result, and a refusal carries none. `observe` never produces a
-      // refusal, so this holds today — pinned here so a later tier change on one of
-      // these tools breaks loudly instead of at an operator's first approval.
-      for (const tool of externalTools().values()) {
-        if (!tool.outputSchema) continue;
-        expect(MCP_TOOL_TIERS[tool.name].tier, `${tool.name} declares an outputSchema`).toBe(
-          'observe'
-        );
+      // refusal, so a tier change on one of these must break here, not at an
+      // operator's first approval.
+      const structured = Object.entries(registeredOn('external'))
+        .filter(([, tool]) => tool.outputSchema !== undefined)
+        .map(([name]) => name);
+      expect(structured.length, 'no tool lists an outputSchema; this went vacuous').toBeGreaterThan(
+        0
+      );
+      for (const name of structured) {
+        expect(tierOf(name), `${name} declares an outputSchema`).toBe('observe');
       }
     });
   });
@@ -530,18 +401,21 @@ describe('hand-registered MCP tools carry a permission tier', () => {
         // A destructive tool always asks; an `act` tool with an area asks when a
         // person sets that area to Ask (spec `agent-permissions` D6). A read
         // never asks, and neither does a tool with no area.
-        const tools = server === 'in-session' ? inSessionTools() : externalTools();
-        for (const tool of tools.values()) {
-          const advertises = Object.keys(tool.inputSchema).includes('approvalToken');
-          const declared = MCP_TOOL_TIERS[tool.name] ?? MOVED.get(tool.name)!;
+        const tools = registeredOn(server);
+        const checked = [...GATED.values()].filter((view) => tools[view.id]);
+        expect(checked.length, `${server} registers none of these tools`).toBeGreaterThan(0);
+        for (const view of checked) {
+          const advertises = Object.keys(tools[view.id].inputSchema?.shape ?? {}).includes(
+            'approvalToken'
+          );
           const shouldAdvertise =
-            declared.tier === 'destructive' || (declared.tier === 'act' && declared.area !== null);
+            view.tier === 'destructive' || (view.tier === 'act' && view.area !== null);
           expect(
             advertises,
             shouldAdvertise
-              ? `${tool.name} can ask but does not advertise approvalToken, so a retry ` +
+              ? `${view.id} can ask but does not advertise approvalToken, so a retry ` +
                   `has nowhere to put the approval and the gate loops forever`
-              : `${tool.name} can never ask but advertises approvalToken`
+              : `${view.id} can never ask but advertises approvalToken`
           ).toBe(shouldAdvertise);
         }
       });
@@ -586,15 +460,11 @@ describe('hand-registered MCP tools carry a permission tier', () => {
         .all()
         .filter((row) => row.action.startsWith('mcp.'));
 
-    // The hand gate's audit scope went with its last tool (C9b): capabilities record through the
-    // registry, pinned there.
-
     /** What the destructive handler would have touched, if it ran. */
     const sideEffects = (): string[] => [...deletedTaskIds, ...unregisteredAgentIds];
 
     for (const server of ['in-session', 'external'] as const) {
-      const toolsFor = (identity?: AgentIdentity) =>
-        server === 'in-session' ? inSessionTools(identity) : externalTools(identity);
+      const callAs = (identity?: AgentIdentity) => toolsFor(server, identity);
 
       for (const name of ['tasks_delete', 'mesh_unregister']) {
         // Identified, and then with no identity at all — the shape of the bypass an
@@ -605,7 +475,7 @@ describe('hand-registered MCP tools carry a permission tier', () => {
           ['anonymous', undefined],
         ] as const) {
           it(`${server} ${name} (${who}): refuses, and nothing ran`, async () => {
-            const result = await toolsFor(identity).get(name)!.call(DESTRUCTIVE_INPUT[name]);
+            const result = await callAs(identity)(name, DESTRUCTIVE_INPUT[name]);
 
             expect(sideEffects(), 'the handler ran anyway').toEqual([]);
             expect(result.isError).toBeUndefined();
@@ -622,14 +492,14 @@ describe('hand-registered MCP tools carry a permission tier', () => {
 
         // Spec `audit-trail` PR2: an allowed call used to leave nothing at all.
         it(`${server} ${name}: runs once a person approves, recorded in the audit log as the agent`, async () => {
-          const tools = toolsFor(AGENT);
-          const asked = payloadOf(await tools.get(name)!.call(DESTRUCTIVE_INPUT[name]));
+          const call = callAs(AGENT);
+          const asked = payloadOf(await call(name, DESTRUCTIVE_INPUT[name]));
           // Parked for approval: the gate's own audit row is not written for that.
           expect(gateAuditRows()).toEqual([]);
           expect(sideEffects()).toEqual([]);
 
           approvals.grant(asked.approvalId as string);
-          const result = await tools.get(name)!.call({
+          const result = await call(name, {
             ...DESTRUCTIVE_INPUT[name],
             approvalToken: asked.approvalToken as string,
           });
@@ -661,7 +531,7 @@ describe('hand-registered MCP tools carry a permission tier', () => {
           const attempts: unknown[] = [];
           initCapabilityTierGate({ approvals, onAttempt: (attempt) => attempts.push(attempt) });
           askFor();
-          const result = await toolsFor(AGENT).get(name)!.call(DESTRUCTIVE_INPUT[name]);
+          const result = await callAs(AGENT)(name, DESTRUCTIVE_INPUT[name]);
           expect(sideEffects()).toEqual([Object.values(DESTRUCTIVE_INPUT[name])[0]]);
           expect(payloadOf(result).status).not.toBe('approval_required');
           expect(approvals.listPending()).toEqual([]);
@@ -680,9 +550,10 @@ describe('hand-registered MCP tools carry a permission tier', () => {
         });
 
         it(`${server} ${name}: refuses an agent whose access was turned off`, async () => {
-          const result = await toolsFor({ ...AGENT, inactive: 'revoked' })
-            .get(name)!
-            .call(DESTRUCTIVE_INPUT[name]);
+          const result = await callAs({ ...AGENT, inactive: 'revoked' })(
+            name,
+            DESTRUCTIVE_INPUT[name]
+          );
           expect(sideEffects()).toEqual([]);
           expect(payloadOf(result).status).toBe('denied');
           expect(payloadOf(result).approvable).toBe(false);
@@ -690,9 +561,9 @@ describe('hand-registered MCP tools carry a permission tier', () => {
       }
 
       // DOR-1570: a card the agent waits on tells it to surface it, and never names `control_ui`
-      // where it does not exist. A capability's poll answer (C9b: no hand tool is left).
+      // where it does not exist.
       it(`${server}: tells the agent to surface the approval to the operator`, async () => {
-        const payload = payloadOf(await toolsFor(AGENT).get('tasks_delete')!.call({ id: 'x' }));
+        const payload = payloadOf(await callAs(AGENT)('tasks_delete', { id: 'x' }));
         const instructions = String((payload.retry as { instructions: string }).instructions);
         expect(instructions).toContain('waiting on their approval');
         expect(instructions).toContain('do not just stop');
@@ -703,7 +574,7 @@ describe('hand-registered MCP tools carry a permission tier', () => {
 
     it('fails closed when the gate was never wired to an approval service', async () => {
       resetCapabilityTierGate();
-      const result = await inSessionTools(AGENT).get('tasks_delete')!.call({ id: 'x' });
+      const result = await toolsFor('in-session', AGENT)('tasks_delete', { id: 'x' });
       expect(deletedTaskIds).toEqual([]);
       expect(payloadOf(result)).toMatchObject({
         status: 'denied',
@@ -714,23 +585,13 @@ describe('hand-registered MCP tools carry a permission tier', () => {
     /**
      * The same round trip over a REAL MCP client, on both servers.
      *
-     * Everything above calls the registered handler directly, which proves the
-     * wiring but skips the one step that can silently eat the retry: each SDK
-     * validates a tool call against the ADVERTISED input schema before the handler
-     * runs, and drops what the schema does not declare. So a `tasks_delete` that
-     * did not advertise `approvalToken` would pass every check above and still
-     * loop forever in production, because the token would never survive the wire.
-     *
-     * These two go through `client.callTool`, so the token makes the trip a model
-     * would actually make it on.
+     * Everything above calls the registry directly, which skips the one step
+     * that can quietly eat the retry: each SDK validates a call against the
+     * ADVERTISED input schema and drops what it does not declare. These go
+     * through `client.callTool`, so the token makes the trip a model makes.
      */
     describe('the retry survives a real client round trip', () => {
-      const servers = {
-        'in-session': () => createDorkOsToolServer(createDeps()).instance,
-        external: () => createExternalMcpServer(createDeps()),
-      };
-
-      for (const [name, build] of Object.entries(servers)) {
+      for (const [name, build] of Object.entries(REAL_SERVERS)) {
         it(`${name}: ask, approve, retry, and the schedule is deleted`, async () => {
           const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
           const client = new Client({ name: 'gate-probe', version: '0.0.0' });

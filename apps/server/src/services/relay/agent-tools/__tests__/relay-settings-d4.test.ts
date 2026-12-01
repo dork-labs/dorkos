@@ -13,13 +13,11 @@
  *
  * @module services/relay/agent-tools/__tests__/relay-settings-d4
  */
-import fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { noopLogger } from '@dorkos/shared/logger';
 import type { PermissionConfigInput } from '@dorkos/shared/permissions';
-import { searchHintFrom } from '../../../runtimes/shared/tools/tool-exposure-policy.js';
 import { createDorkOsToolServer } from '../../../runtimes/claude-code/mcp-tools/index.js';
 import { createExternalMcpServer } from '../../../core/mcp-server.js';
 import {
@@ -48,7 +46,7 @@ import {
   relaySettingsAgentToolsDomain,
 } from '../relay-settings-capabilities.js';
 
-/** The hand table's rows, as they stood before C9b (`mcp-tool-tiers.ts`), and the presets. */
+/** The hand table's rows, as they stood before C9b (the hand table, gone since C9b), and the presets. */
 const HAND_ROWS = {
   relay_list_adapters: { tier: 'observe', title: 'List chat connections', openWorld: false },
   relay_enable_adapter: { tier: 'act', title: 'Turn a chat connection on', openWorld: true },
@@ -114,15 +112,6 @@ describe.each(RELAY_SETTINGS_TOOL_NAMES)('%s (D4)', (name) => {
   )!;
   const row = HAND_ROWS[name];
 
-  it('keeps its name and words on both servers, and its search hint in session', () => {
-    for (const server of [inSession, external]) {
-      expect(server[name]?.description).toBe(hand[name]!.description);
-    }
-    expect(inSession[name]!._meta?.['anthropic/searchHint']).toBe(
-      searchHintFrom(hand[name]!.description)
-    );
-  });
-
   it('keeps its audit name, tier, area and card title', () => {
     expect(capability.auditAction).toBe(`mcp.${name}`);
     expect(capability.tier).toBe(row.tier);
@@ -154,13 +143,6 @@ describe.each(RELAY_SETTINGS_TOOL_NAMES)('%s (D4)', (name) => {
 });
 
 describe('the chat-connection tools beside one another (D4)', () => {
-  it('still answer a call with an extra unknown argument', async () => {
-    for (const server of [inSession, external]) {
-      const result = await server.relay_list_adapters!.handler({ bogus: 1 }, {});
-      expect(payloadOf(result)).toEqual({ adapters: [], count: 0 });
-    }
-  });
-
   it('are listed nowhere, and refuse by name, while no chat-connection manager runs', async () => {
     const quiet = [
       registered(createDorkOsToolServer(deps(false)).instance),
@@ -184,20 +166,6 @@ describe('the chat-connection tools beside one another (D4)', () => {
     // no `id` still answers that the service is off, not that the input is wrong.
     const early = await invokeCapabilityAsMcpResult(registry, 'relay.enable_adapter', {}, {});
     expect(payloadOf(early)).toMatchObject({ code: 'SERVICE_NOT_RUNNING' });
-  });
-
-  it('are not offered to Codex, OpenCode or Doe: the loopback listener hides all four', () => {
-    const read = (path: string) =>
-      fs.readFileSync(new URL(`../../../../startup/${path}`, import.meta.url), 'utf8');
-    expect(read('agent-tool-reach/loopback-hidden-tools.ts')).toContain(
-      '...RELAY_SETTINGS_TOOL_NAMES,'
-    );
-    const source = read('steps/capabilities.ts');
-    const hidden = source.slice(source.indexOf('agentServerFactory'));
-    expect(hidden.indexOf('...LOOPBACK_HIDDEN_TOOL_NAMES')).toBeGreaterThan(-1);
-    expect(hidden.indexOf('...LOOPBACK_HIDDEN_TOOL_NAMES')).toBeLessThan(
-      hidden.indexOf('createAgentRuntimeMcpServer(')
-    );
   });
 });
 

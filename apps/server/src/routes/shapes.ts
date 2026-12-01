@@ -135,9 +135,8 @@ function notInstalled(c: Context<ApiEnv>, name: string): Response {
  * to look up would ADD an agent-invocable path — `POST
  * /api/capabilities/shapes.apply/invoke` and `dorkos call shapes.apply` — to the
  * exact effect this is closing. `GatedAction` is the shape the gate already
- * defines for an effect that is not a capability (see its TSDoc, and
- * `core/mcp-tool-gate.ts`, where all 47 hand-registered MCP tools reach the gate
- * the same way). Everything downstream is identical either way: the same decision
+ * defines for an effect that is not a capability (see its TSDoc; the hand-registered
+ * MCP tools reached the gate the same way until they became capabilities, C9b). Everything downstream is identical either way: the same decision
  * type, the same 202/403, the same `X-DorkOS-Approval` retry header.
  *
  * The id is dotted so it reads like the capability it would become if shapes ever

@@ -12,8 +12,8 @@
  * showed up in the operator's own feed as their own action.
  *
  * No person bar was added, deliberately. `binding_create`, `binding_delete`,
- * `relay_enable_adapter` and `relay_disable_adapter` are all tier `act` in
- * `MCP_TOOL_TIERS` — the repo has already decided an agent may do this work —
+ * `relay_enable_adapter` and `relay_disable_adapter` are all tier `act` as
+ * capabilities — the repo has already decided an agent may do this work —
  * and unlike the extensions toggles (DOR-1507) none of it writes a leaf of the
  * `operator-only` `extensions` section of `~/.dork/config.json`; adapters and
  * bindings live in Relay's own store. Barring the HTTP door would refuse what

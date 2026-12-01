@@ -1,7 +1,7 @@
 /**
  * The registry's half of argument escalation (DOR-3703): a capability's
  * `escalate` field, asked inside `registry.invoke` exactly where the
- * hand-registered tool gate asks a tool's escalator (`mcp-tool-gate.ts`):
+ * hand-registered tool gate asked a tool's escalator (gone since C9b):
  * after the permission is resolved, before the tier decides, with the grant
  * noted after. Kept out of `registry.ts`, which is near its line limit, with
  * the other half of what a call is carded as: the change it would make

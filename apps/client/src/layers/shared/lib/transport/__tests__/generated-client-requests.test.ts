@@ -198,7 +198,7 @@ const plain: Record<string, () => Promise<unknown>> = {
   // Cloud. The bodyless writes send no body, as they always have.
   'POST /api/cloud/link-flows': () => cloud.startCloudLink(),
   'GET /api/cloud/account-link': () => cloud.getCloudLinkStatus(),
-  'POST /api/cloud/link/cancel': () => cloud.cancelCloudLink(),
+  'DELETE /api/cloud/link-flows/current': () => cloud.cancelCloudLink(),
   'DELETE /api/cloud/account-link': () => cloud.unlinkCloud(),
   'GET /api/cloud/status': () => cloud.getCloudStatus(),
   'POST /api/cloud/account-link/checks': () => cloud.checkCloudLink(),
@@ -283,6 +283,7 @@ const plain: Record<string, () => Promise<unknown>> = {
   'GET /api/connectors/agent-requests/q%2F1/authentication-flows/f%2F1': () =>
     conn.pollConnectorAgentRequestAuthentication('q/1', 'f/1'),
   'GET /api/connectors/access-changes/x%2F1': () => conn.getAccessChange('x/1'),
+  'DELETE /api/connectors/holds/h%2F1': () => conn.cancelHeldConnectorAction('h/1'),
   // Files, diffs and system reads. A flag goes out only when it is on.
   'GET /api/directory?path=%2Fa+b&showHidden=true&limit=200': () =>
     system.browseDirectory('/a b', true),

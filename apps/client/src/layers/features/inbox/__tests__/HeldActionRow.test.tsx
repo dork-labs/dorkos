@@ -98,17 +98,22 @@ describe('a held action in the Inbox', () => {
     expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
   });
 
-  it('says it is too late when the action already ran', async () => {
+  // Only the hold's own code means it stopped waiting. A bare `not_found` is a
+  // route this server lacks (an old tab after an update): the action may still run.
+  it.each([
+    ['hold_not_waiting', 'Too late to cancel'],
+    ['not_found', 'Couldn’t cancel. Try again.'],
+  ])('answers a 404 with code %s as "%s"', async (code, line) => {
     const cancelHeldConnectorAction = vi
       .fn()
-      .mockRejectedValue(Object.assign(new Error('gone'), { status: 404 }));
+      .mockRejectedValue(Object.assign(new Error('gone'), { status: 404, code }));
     renderList(<InboxList />, {
       listNotifications: list([waiting()]),
       cancelHeldConnectorAction,
     });
 
     await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
-    expect(await screen.findByText('Too late to cancel')).toBeInTheDocument();
+    expect(await screen.findByText(line)).toBeInTheDocument();
   });
 
   it('offers no Cancel once a later row says the hold ended', async () => {

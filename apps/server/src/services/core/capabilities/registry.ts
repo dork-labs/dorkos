@@ -86,7 +86,6 @@ export type {
   CapabilityHandlerContext,
   CapabilityInvocationContext,
   CapabilityPreflightResult,
-  HandToolReach,
 } from './context/invocation-context.js';
 
 /**
@@ -630,7 +629,6 @@ export function composeRegistry(
       if (capability.forwardsApproval) {
         if (supplied.approvalToken) invocationContext.approvalToken = supplied.approvalToken;
         if (supplied.retryChannel) invocationContext.retryChannel = supplied.retryChannel;
-        if (supplied.handTools) invocationContext.handTools = supplied.handTools;
       }
 
       // An eligible destructive connected-app call waits out a cancel window

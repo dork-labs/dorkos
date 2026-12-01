@@ -108,7 +108,6 @@
   "document-wrong": {
     "community-methods.ts#setCommunityWakeAgentsFrom": "communityConnections.updateWakeAgentsFrom: the API document leaves out its body",
     "community-methods.ts#startCommunityConnection": "communityConnections.create: the API document leaves out its body",
-    "connector-methods.ts#cancelHeldConnectorAction": "connectors.cancelHolds: sends a `{}` body the document does not describe",
     "device-methods.ts#removeOwnerFactor": "ownerFactors.delete: the API document gives this delete no body, and it sends one",
     "device-methods.ts#startAddingAuthenticator": "ownerFactors.start_authenticator_setup: the API document leaves out its `passkey` field",
     "device-methods.ts#startAddingPasskey": "ownerFactors.createPasskeysOptions: the API document leaves out its `passkey` field",

@@ -2647,8 +2647,9 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'post',
-  path: '/api/cloud/link/cancel',
+  method: 'delete',
+  path: '/api/cloud/link-flows/current',
+  operationId: 'cloud.cancel_link_flow',
   tags: ['Cloud'],
   summary: 'Stop a link flow in progress, or dismiss the note a finished relink left',
   description:

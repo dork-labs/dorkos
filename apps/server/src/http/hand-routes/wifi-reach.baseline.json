@@ -100,7 +100,7 @@
       "bar": "account-decision",
       "reason": "The account, behind its owner bar, as the hand route ran it."
     },
-    "POST /api/cloud/link/cancel": {
+    "DELETE /api/cloud/link-flows/current": {
       "reach": "handler-rules",
       "rules": ["none"],
       "bar": "account-decision",
@@ -141,7 +141,7 @@
       "reach": "list",
       "reason": "The central Wi-Fi list refuses it before routing."
     },
-    "POST /api/connectors/holds/:holdId/cancel": {
+    "DELETE /api/connectors/holds/:holdId": {
       "reach": "handler-rules",
       "rules": ["none"],
       "reason": "An answer to what waits on a person, on the hand route's own terms."

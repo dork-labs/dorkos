@@ -114,7 +114,7 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
       'POST /api/capabilities/:id/invoke',
       'POST /api/connectors/reviews',
       'POST /api/connectors/reviews/:reviewRequestId/decision',
-      'POST /api/connectors/holds/:holdId/cancel',
+      'DELETE /api/connectors/holds/:holdId',
       'POST /api/extension-decisions/:id/action',
       'POST /api/extension-decisions/:id/offer',
       'POST /api/extensions/:id/decisions/:decisionId/action',
@@ -150,7 +150,7 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
     // person, which Wi-Fi already reaches through api.media (DOR-4321).
     'POST /api/extensions/:id/media-tickets',
     'POST /api/cloud/credits/notices/dismiss',
-    'POST /api/cloud/link/cancel',
+    'DELETE /api/cloud/link-flows/current',
     'POST /api/cloud/account-link/checks',
     'POST /api/sign-in-landings/:id/retry',
     'POST /api/errors',

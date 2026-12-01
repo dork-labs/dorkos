@@ -93,3 +93,21 @@ node packages/test-utils/native/windows-run-custody/tests/run-windows-witnesses.
 ```
 
 The companion directory must be an absolute local path containing its exact executable and manifest. The producer records the compiler, SDK and source hashes. The consumer verifies both builds before invoking the native probe and the same eleven cases. Copy the producer compiler logs and consumer runtime receipt separately. The prepared mode is specific to ARM64. The x64 and eligible ia32 commands continue to compile their witness locally.
+
+## Source-built private inbox addon
+
+On Windows, point the test-utils build at an absolute local Node development directory with the headers under `include/node/` and `Release/node.lib` for the installed Node architecture. Use the installed Windows Node distribution with npm, Python and Visual Studio Build Tools available.
+
+```powershell
+pnpm --filter @dorkos/test-utils build:run-custody:windows:inbox $nodeDevelopmentDirectory
+```
+
+The command compiles a scratch copy of the six authored inbox inputs and writes `custody_inbox.node` and `custody_inbox.json` together under `inbox/build/verified/`. It prints the absolute directory and separate SHA-256 values for the manifest and addon. Keep the printed manifest digest with the build receipt. The verifier reads the current authored files and requires their exact hashes before accepting the prepared directory.
+
+Run the native directory and metadata record fixture against that prepared pair. The second input comes from the build receipt.
+
+```powershell
+node packages/test-utils/native/windows-run-custody/inbox/inbox-witness.mjs --prepared $addonDirectory $addonManifestSha256
+```
+
+The fixture observes the ACL of an ordinary request, claims request and cancel records, checks the exact ready record before publication of the grant, and removes the fixture records. The main and worker use separate directory leases. Stock Windows Vitest acquisition still requires independent main and worker guardian transport and positive native caller evidence.

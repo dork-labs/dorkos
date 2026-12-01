@@ -425,8 +425,6 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       // registry.ts must call enforceCapabilityTier directly again.
       'services/core/capabilities/package-review/continuation.ts':
         'the registry invoke gate, extracted for DOR-4868; ordinary requests call enforceCapabilityTier, and only a same-session/input one-shot grant with the exact content token can continue (DOR-467)',
-      'services/core/mcp-tool-gate.ts':
-        'the hand-registered MCP tools, which are not registry capabilities and so cannot inherit it (DOR-468)',
       'routes/shapes.ts':
         'POST /api/shapes/:name/applications, which owns its own effect and has no capability twin — shapes is not a registry domain, and minting one purely so authorizeCapability had something to look up would add an agent-invocable path to the effect being closed (DOR-625)',
       'services/core/capabilities/tier-enforcement.ts':
