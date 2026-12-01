@@ -391,6 +391,8 @@ export function readCommand(
   const facts = factsByWord(parsed);
   // Each name the command sets in a way this doesn't follow, and which way, for counting.
   const runTime = new Map<string, RunTimeSetter>();
+  // Each name given more than one exact value, and every value it was given.
+  const reassigned = new Map<string, Set<string>>();
   const state = (name: string) => nameState(name, { runTime, lists, vars });
   const assigned = new Set(
     parsed.flatMap(({ words }) =>
@@ -436,16 +438,22 @@ export function readCommand(
       const why = wordUnclear(raw, own, state, outputs);
       const setter: RunTimeSetter | undefined = append
         ? 'append'
-        : before !== undefined && before !== value
-          ? 'reassigned'
-          : why === 'substitution'
-            ? 'from-substitution'
-            : why
-              ? 'from-unclear-value'
-              : undefined;
+        : why === 'substitution'
+          ? 'from-substitution'
+          : why
+            ? 'from-unclear-value'
+            : undefined;
       if (setter) runTime.set(name, setter);
+      else if (before !== undefined && before !== value) {
+        // A name given more than one exact value holds one of them at each use: it reads as the
+        // set of them, as a loop's list does.
+        reassigned.set(name, new Set([...(reassigned.get(name) ?? [before]), value]));
+      }
       vars[name] = append ? `${before ?? ''}${value}` : value;
     }
+  }
+  for (const [name, values] of reassigned) {
+    if (!runTime.has(name)) lists.set(name, [...(lists.get(name) ?? []), ...values]);
   }
   // A `cd` this can't follow, or one the command redefines, leaves every relative word unclear.
   let folderUnclear = redefinesFolderMoves(command);

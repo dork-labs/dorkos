@@ -31,6 +31,7 @@ const EXACT = [
   'echo a > "$HOME/h.txt"',
   'echo a > ~/t.txt',
   'X=v1; echo a > $X.txt',
+  'F=first; echo a > $F.txt; F=second; echo a > $F.txt',
   'for f in p q; do echo a > $f.txt; done',
   'for a in 1; do for f in r s; do echo a > "$f.txt"; done; done',
   'for f in *.seed; do echo a > $f.out; done',
