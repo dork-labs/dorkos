@@ -137,7 +137,6 @@ import {
   type PermissionService,
   type PermissionWriter,
 } from '../services/core/permissions/index.js';
-import { titleForMcpTool } from '../services/core/mcp-tool-tiers.js';
 import { permissionProblemBody, writerForPosture } from './permissions.js';
 import { isProblem, type Problem } from '@dorkos/shared/problem';
 import { logger } from '../lib/logger.js';
@@ -239,13 +238,11 @@ export function createApprovalsRoutes(
 
   /**
    * Name the action an approval is about, the way the card names it: the
-   * registry title for a capability id, the tool table's title for a
-   * hand-registered tool, and the id itself when neither knows it.
+   * registry title for a capability id or a moved tool's old name, and the id
+   * itself when the registry does not know it.
    */
   const titleFor = (capabilityId: string): string =>
-    options.describeCapability?.(capabilityId)?.title ??
-    titleForMcpTool(capabilityId) ??
-    capabilityId;
+    options.describeCapability?.(capabilityId)?.title ?? capabilityId;
 
   /**
    * Record one answer as exactly one `permission.answered` event (spec

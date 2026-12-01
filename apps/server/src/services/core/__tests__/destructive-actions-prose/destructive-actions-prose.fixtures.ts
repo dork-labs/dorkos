@@ -3,7 +3,6 @@ import { gateViewOf } from '../../capabilities/declarations/gate-action.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { noopLogger } from '@dorkos/shared/logger';
-import { MCP_TOOL_TIERS } from '../../mcp-tool-tiers.js';
 import { composeDorkOsCapabilityRegistry } from '../../self-description/dorkos-registry.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 import type { MarketplaceMcpDeps } from '../../../marketplace-mcp/marketplace-mcp-tools.js';
@@ -124,13 +123,6 @@ export const PARTIAL_MARKER = 'destructive-actions: partial';
  */
 export const MARKER_FILES = ['blog/dorkos-0-8-0.mdx'];
 
-/** Hand-registered tools that stop and ask. */
-export function destructiveToolNames(): string[] {
-  return Object.entries(MCP_TOOL_TIERS)
-    .filter(([, declared]) => (declared.tier as string) === 'destructive')
-    .map(([name]) => name);
-}
-
 /** Registry capabilities that stop and ask, by id and by MCP tool name. */
 export function destructiveCapabilities(): { id: string; toolName?: string }[] {
   return composeDorkOsCapabilityRegistry({
@@ -148,7 +140,9 @@ export function destructiveCapabilities(): { id: string; toolName?: string }[] {
 
 /** The union, labelled the way the code labels it. */
 export function destructiveActionLabels(): string[] {
-  return [...destructiveToolNames(), ...destructiveCapabilities().map((c) => c.id)].sort();
+  return destructiveCapabilities()
+    .map((c) => c.id)
+    .sort();
 }
 
 /**
@@ -160,7 +154,6 @@ export function destructiveActionLabels(): string[] {
  */
 export function codeLabelSpellings(): string[][] {
   return [
-    ...destructiveToolNames().map((name) => [name]),
     ...destructiveCapabilities().map((c) => [c.id, c.toolName].filter((s): s is string => !!s)),
   ];
 }

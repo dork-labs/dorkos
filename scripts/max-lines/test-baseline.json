@@ -159,7 +159,6 @@
     "apps/server/src/services/connectors/execution/__tests__/read-marks-turn.test.ts": 711,
     "apps/server/src/services/connectors/execution/__tests__/runtime-mcp-server.test.ts": 514,
     "apps/server/src/services/connectors/principal/__tests__/runtime-principal-service.test.ts": 636,
-    "apps/server/src/services/core/__tests__/mcp-tool-gate.test.ts": 502,
     "apps/server/src/services/core/__tests__/runtime-registry.test.ts": 727,
     "apps/server/src/services/core/agent-computer/__tests__/agent-writes-census.test.ts": 601,
     "apps/server/src/services/core/auth/__tests__/owner-second-factor.integration.test.ts": 883,

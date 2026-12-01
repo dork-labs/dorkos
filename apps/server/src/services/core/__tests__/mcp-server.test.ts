@@ -62,10 +62,7 @@ vi.mock('@modelcontextprotocol/sdk/server/mcp.js', () => ({
 }));
 
 // ── Mocks so the real in-session tool modules import cleanly ────────────────
-// The tool definitions (name, description, inputSchema) now come from the
-// real in-session modules under runtimes/claude-code/mcp-tools/ — this file
-// asserts against those real definitions rather than stubs, mirroring
-// surface-parity.test.ts's mock set (DOR-499).
+// The tool definitions come from the real capability modules, not stubs (DOR-499).
 
 vi.mock('../../../env.js', () => ({
   env: { DORKOS_PORT: 4242, MCP_API_KEY: undefined },

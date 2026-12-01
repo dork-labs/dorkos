@@ -19,7 +19,6 @@ vi.mock('../../../../lib/logger.js', () => ({
 
 const { HUB_ACCOUNT_READS, HUB_OWNED_ACTIONS, agentComputerActionRefusal } =
   await import('../hub-owned.js');
-const { MCP_TOOL_TIERS, gatedActionForMcpTool } = await import('../../mcp-tool-tiers.js');
 const { composeCapabilityRegistryForDocs } =
   await import('../../self-description/dorkos-registry.js');
 const { CapabilityGateRefusal } = await import('../../capabilities/tier-enforcement.js');
@@ -28,16 +27,14 @@ const { composeRegistry } = await import('../../capabilities/registry.js');
 const { relaySettingsAgentToolsDomain } =
   await import('../../../relay/agent-tools/relay-settings-capabilities.js');
 
-/** Every action that exists: registry capabilities, then hand-registered tools. */
+/** Every action that exists: the registry's capabilities (every DorkOS tool is one, C9b). */
 function everyAction() {
   // By the id the gate decides each as: a moved tool keeps its old name (C9a).
-  const capabilities = composeCapabilityRegistryForDocs().capabilities.map((c) => ({
+  return composeCapabilityRegistryForDocs().capabilities.map((c) => ({
     id: gateViewOf(c).id,
     title: c.title,
     tier: c.tier,
   }));
-  const tools = Object.keys(MCP_TOOL_TIERS).map((name) => gatedActionForMcpTool(name));
-  return [...capabilities, ...tools];
 }
 
 beforeEach(() => {
@@ -46,7 +43,7 @@ beforeEach(() => {
 
 describe('the hub-owned table', () => {
   it('names only actions that exist', () => {
-    const ids = new Set(everyAction().map((action) => action.id));
+    const ids = new Set<string>(everyAction().map((action) => action.id));
     const stale = [...HUB_OWNED_ACTIONS.keys(), ...HUB_ACCOUNT_READS].filter((id) => !ids.has(id));
     expect(stale).toEqual([]);
   });

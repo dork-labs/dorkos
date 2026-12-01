@@ -8,7 +8,6 @@
  */
 import type { CapabilityRegistry } from '../services/core/capabilities/index.js';
 import { capabilityByActionId } from '../services/core/capabilities/declarations/gate-action.js';
-import { titleForMcpTool } from '../services/core/mcp-tool-tiers.js';
 import { describeAgentRaiseCapability } from '../services/core/approvals/agent-raise/agent-raise-cards.js';
 import { describeComputerAskCapability } from '../services/core/approvals/computer-asks/index.js';
 import { describeGlobalActivationCapability } from '../services/marketplace/consent/ask-withheld-global-plugins.js';
@@ -55,10 +54,8 @@ export function describeApprovalCapability(
  * asked `registry.get` alone named a moved tool by its raw name (C9a; C9b).
  *
  * @param registry - The composed registry, or `undefined` before it exists.
- * @param actionId - A capability id, a moved tool's old name, or a hand tool's name.
+ * @param actionId - A capability id, or a moved tool's old name.
  */
 export function actionTitleFor(registry: CapabilityRegistry | undefined, actionId: string): string {
-  return (
-    describeApprovalCapability(registry, actionId)?.title ?? titleForMcpTool(actionId) ?? actionId
-  );
+  return describeApprovalCapability(registry, actionId)?.title ?? actionId;
 }

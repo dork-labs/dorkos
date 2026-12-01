@@ -16,7 +16,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 
 import { composeCapabilityRegistryForDocs } from '../../self-description/dorkos-registry.js';
-import { MCP_TOOL_TIERS, gatedActionForMcpTool } from '../../mcp-tool-tiers.js';
 import { gateViewOf } from '../declarations/gate-action.js';
 import { APPLY_SHAPE_ACTION } from '../../../../routes/shapes.js';
 import { ApprovalService } from '../../approvals/index.js';
@@ -66,10 +65,7 @@ function destructiveActions(): (GatedAction & PermissionGatedAction)[] {
   const capabilities = composeCapabilityRegistryForDocs()
     .capabilities.filter((cap) => cap.tier === 'destructive')
     .map((cap) => gateViewOf(cap));
-  const tools = Object.entries(MCP_TOOL_TIERS)
-    .filter(([, tool]) => (tool.tier as string) === 'destructive')
-    .map(([name]) => gatedActionForMcpTool(name));
-  return [...capabilities, ...tools, APPLY_SHAPE_ACTION];
+  return [...capabilities, APPLY_SHAPE_ACTION];
 }
 
 describe('destructive actions under Trusted, with nothing set', () => {

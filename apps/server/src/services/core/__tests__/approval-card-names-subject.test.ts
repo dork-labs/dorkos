@@ -183,7 +183,7 @@ describe('an approval card names the agent it would remove', () => {
   // that decides how destructive the call is.
   //
   // Driven through `ApprovalService.request` rather than the gate because
-  // `MCP_TOOL_TIERS` has no two-argument destructive tool to drive, and
+  // no two-argument destructive tool is left to drive, and
   // `enforceCapabilityTier` is deliberately off the capabilities barrel
   // (`gate-bypass-scan.test.ts` pins its call sites). The store round-trip is
   // the seam that was broken.
