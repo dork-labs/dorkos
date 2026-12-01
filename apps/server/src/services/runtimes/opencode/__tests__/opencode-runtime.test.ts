@@ -63,6 +63,7 @@ import {
   assistantMessage,
   messageUpdated,
 } from './opencode-sse-fixtures.js';
+import { pushToolCall } from './tool-call-events.js';
 import {
   clearTestHomes,
   registerEveryFolderAsHome,
@@ -580,23 +581,7 @@ describe('OpenCodeRuntime', () => {
       const consumed = consume(runtime.sendMessage(sessionId, 'run it', { cwd: DIRECTORY }));
       const connection = await openTurn(harness);
       connection.push(globalEvent(DIRECTORY, statusEvent(OC_SESSION_A, { type: 'busy' })));
-      // As OpenCode does: the assistant message first, then its tool call with the call's input.
-      connection.push(
-        globalEvent(DIRECTORY, messageUpdated(assistantMessage(OC_SESSION_A, { id: 'msg_0001' })))
-      );
-      connection.push(
-        globalEvent(
-          DIRECTORY,
-          partUpdated(
-            toolPart(
-              OC_SESSION_A,
-              'call_001',
-              permissionType,
-              toolStatePending({ command: 'rm -rf dist' })
-            )
-          )
-        )
-      );
+      pushToolCall(connection, DIRECTORY, OC_SESSION_A, 'call_001', permissionType);
       connection.push(
         globalEvent(
           DIRECTORY,
@@ -944,26 +929,7 @@ describe('OpenCodeRuntime', () => {
         expect(consumed.events.some((e) => e.type === 'background_task_started')).toBe(true)
       );
       // The child's own message and tool call come before its ask, as on the live wire.
-      connection.push(
-        globalEvent(
-          DIRECTORY,
-          messageUpdated(assistantMessage(OC_CHILD_SESSION, { id: 'msg_child' }))
-        )
-      );
-      connection.push(
-        globalEvent(
-          DIRECTORY,
-          partUpdated(
-            toolPart(
-              OC_CHILD_SESSION,
-              'call_child',
-              'bash',
-              toolStatePending({ command: 'rm -rf dist' }),
-              { messageID: 'msg_child' }
-            )
-          )
-        )
-      );
+      pushToolCall(connection, DIRECTORY, OC_CHILD_SESSION, 'call_child', 'bash', 'msg_child');
       connection.push(
         globalEvent(
           DIRECTORY,
