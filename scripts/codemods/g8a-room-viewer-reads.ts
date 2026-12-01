@@ -32,22 +32,33 @@
  *      `services/rooms/__tests__/room-viewers.ts`.
  *   D. Prettier over every file it touched.
  *
+ * The runner (the text edits, the typed pass, Prettier and the report) is shared with PR 4's
+ * `g8a-room-viewer-writes.ts`, in `g8a-room-viewer-runner.ts`.
+ *
  * @module scripts/codemods/g8a-room-viewer-reads
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import prettier from 'prettier';
+import { join } from 'node:path';
 import ts from 'typescript';
-import { ARG_RULES, readSnippets, type Snippet } from './g8a-room-viewer-reads.edits.ts';
+import { ARG_RULES, readSnippets } from './g8a-room-viewer-reads.edits.ts';
+import {
+  applyEdits,
+  applySnippet,
+  convertTypedCalls,
+  format,
+  isStringy,
+  isTest,
+  leftovers,
+  problems,
+  read,
+  report,
+  ROOT,
+  SERVER,
+  write,
+  type TextEdit,
+} from './g8a-room-viewer-runner.ts';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const SERVER = join(ROOT, 'apps/server');
 const SERVICE = join(SERVER, 'src/services/rooms/room-service.ts');
-const VIEWERS_HELPER = join(SERVER, 'src/services/rooms/__tests__/room-viewers.ts');
-const SNIPPETS = readSnippets(
-  join(dirname(fileURLToPath(import.meta.url)), 'g8a-room-viewer-reads.snippets')
-);
+const SNIPPETS = readSnippets(join(ROOT, 'scripts/codemods/g8a-room-viewer-reads.snippets'));
 
 /** Each read method, and the index of its author id parameter. */
 export const READ_METHODS: Readonly<Record<string, number>> = {
@@ -74,39 +85,12 @@ export const READ_METHODS: Readonly<Record<string, number>> = {
   assertCanReadFiles: 1,
 };
 
-const touched = new Set<string>();
-const problems: string[] = [];
-const leftovers: string[] = [];
-
-function read(path: string): string {
-  return readFileSync(path, 'utf8');
-}
-
-function write(path: string, text: string): void {
-  if (read(path) === text) return;
-  writeFileSync(path, text);
-  touched.add(path);
-}
-
-/** Apply text edits (start, end, replacement), last first. */
-function applyEdits(text: string, edits: { start: number; end: number; text: string }[]): string {
-  const sorted = [...edits].sort((a, b) => b.start - a.start);
-  let out = text;
-  let last = Number.POSITIVE_INFINITY;
-  for (const edit of sorted) {
-    if (edit.end > last) continue; // overlapping: the outer one already covers it
-    out = out.slice(0, edit.start) + edit.text + out.slice(edit.end);
-    last = edit.start;
-  }
-  return out;
-}
-
 // --- A. The facade ------------------------------------------------------------------------
 
 function convertFacade(): void {
   const text = read(SERVICE);
   const sf = ts.createSourceFile(SERVICE, text, ts.ScriptTarget.Latest, true);
-  const edits: { start: number; end: number; text: string }[] = [];
+  const edits: TextEdit[] = [];
   const seen = new Set<string>();
   sf.forEachChild((node) => {
     if (!ts.isClassDeclaration(node) || node.name?.text !== 'RoomService') return;
@@ -139,334 +123,7 @@ function convertFacade(): void {
   write(SERVICE, applyEdits(text, edits));
 }
 
-// --- B. Text edits ------------------------------------------------------------------------
-
-/** Text without whitespace or trailing commas, to know an edit Prettier has reflowed since. */
-function squash(text: string): string {
-  return text.replace(/\s+/g, '').replace(/,(?=[}\])]|$)/g, '');
-}
-
-function applySnippet(snippet: Snippet): void {
-  const path = join(ROOT, snippet.file);
-  if (snippet.mode === 'new') {
-    if (!existsSync(path)) {
-      writeFileSync(path, snippet.to);
-      touched.add(path);
-    } else if (read(path) !== snippet.to) {
-      if (squash(read(path)) !== squash(snippet.to)) {
-        problems.push(`${snippet.file}: exists and differs from the snippet`);
-      }
-    }
-    return;
-  }
-  if (!existsSync(path)) {
-    problems.push(`${snippet.file}: missing`);
-    return;
-  }
-  const text = read(path);
-  const count = text.split(snippet.from).length - 1;
-  // Applied already, perhaps reflowed by Prettier since: compare without whitespace. An edit
-  // that only removes text is applied once its text is gone.
-  if (snippet.to === '' ? count === 0 : squash(text).includes(squash(snippet.to))) return;
-  if (snippet.mode === 'all' ? count === 0 : count !== 1) {
-    problems.push(
-      `${snippet.file}: anchor found ${count} times: ${JSON.stringify(snippet.from.slice(0, 90))}`
-    );
-    return;
-  }
-  write(path, text.split(snippet.from).join(snippet.to));
-}
-
 // --- C. Callers, with the type checker ------------------------------------------------------
-
-function isTest(path: string): boolean {
-  return /\/__tests__\/|\.test\.ts$/.test(path);
-}
-
-function importSpecifier(fromFile: string, target: string): string {
-  let spec = relative(dirname(fromFile), target).replace(/\.ts$/, '.js');
-  if (!spec.startsWith('.')) spec = `./${spec}`;
-  return spec;
-}
-
-/**
- * Import `viewerOf`, once: into the file's value import from the room test harness, which
- * re-exports it, or else as its own import of the helper after the last import.
- */
-function withViewerImport(path: string, text: string): string {
-  if (/\bimport\s*\{[^}]*\bviewerOf\b[^}]*\}\s*from/.test(text)) return text;
-  const sf = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
-  const imports = sf.statements.filter(ts.isImportDeclaration);
-  const harness = imports.find((node) => {
-    const spec = (node.moduleSpecifier as ts.StringLiteral).text;
-    const bindings = node.importClause?.namedBindings;
-    return (
-      spec.endsWith('/room-test-harness.js') &&
-      !node.importClause?.isTypeOnly &&
-      bindings !== undefined &&
-      ts.isNamedImports(bindings) &&
-      bindings.elements.length > 0
-    );
-  });
-  if (harness) {
-    const bindings = harness.importClause!.namedBindings as ts.NamedImports;
-    const last = bindings.elements[bindings.elements.length - 1]!;
-    return `${text.slice(0, last.getEnd())}, viewerOf${text.slice(last.getEnd())}`;
-  }
-  const after = imports.length ? imports[imports.length - 1]!.getEnd() : 0;
-  const line = `import { viewerOf } from '${importSpecifier(path, VIEWERS_HELPER)}';`;
-  return after === 0 ? `${line}\n${text}` : `${text.slice(0, after)}\n${line}${text.slice(after)}`;
-}
-
-function convertCallers(): void {
-  const config = ts.readConfigFile(join(SERVER, 'tsconfig.json'), ts.sys.readFile);
-  const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, SERVER);
-  const program = ts.createProgram({ rootNames: parsed.fileNames, options: parsed.options });
-  const checker = program.getTypeChecker();
-  const service = program.getSourceFile(SERVICE);
-  if (!service) throw new Error('room-service.ts is not in the server program');
-  const decls = new Set<ts.Node>();
-  service.forEachChild((node) => {
-    if (!ts.isClassDeclaration(node) || node.name?.text !== 'RoomService') return;
-    for (const member of node.members) {
-      if (ts.isMethodDeclaration(member) && ts.isIdentifier(member.name)) {
-        if (member.name.text in READ_METHODS) decls.add(member);
-      }
-    }
-  });
-  for (const sf of program.getSourceFiles()) {
-    if (!sf.fileName.startsWith(`${SERVER}/src/`)) continue;
-    const rel = relative(ROOT, sf.fileName);
-    const edits: { start: number; end: number; text: string }[] = [];
-    const lines = sf.text.split('\n');
-    /** The owner bindings this file gains: `{ …, human }` patterns that get `viewer` too. */
-    const ownerBindings = new Map<ts.ObjectBindingPattern, string>();
-    /** `let human: string;` declarations that gain a `let viewer` beside them, and their assignments. */
-    const ownerLets = new Map<
-      ts.VariableStatement,
-      { name: string; assigns: ts.ObjectLiteralExpression[] }
-    >();
-    const ownerName = /\bviewer\b/.test(sf.text) ? 'ownerViewer' : 'viewer';
-    let needsHelper = false;
-    const visit = (node: ts.Node): void => {
-      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
-        const access = node.expression;
-        const method = access.name.text;
-        const at = READ_METHODS[method];
-        const symbol = at === undefined ? undefined : checker.getSymbolAtLocation(access.name);
-        if (at !== undefined && symbol?.declarations?.some((d) => decls.has(d))) {
-          const arg = node.arguments[at];
-          const line = arg ? sf.getLineAndCharacterOfPosition(arg.getStart(sf)).line + 1 : 0;
-          // A row that shows a string is refused (`@ts-expect-error` on the line before) stays.
-          const expected = /@ts-expect-error/.test(lines[line - 2] ?? '');
-          const type = arg ? checker.getTypeAtLocation(arg) : undefined;
-          // An id a test read back untyped (a response body's field) is an author id too.
-          const untyped = type !== undefined && (type.flags & ts.TypeFlags.Any) !== 0;
-          if (arg && type && !expected && (isStringy(type) || (untyped && isTest(sf.fileName)))) {
-            const argText = arg.getText(sf);
-            const receiver = access.expression.getText(sf);
-            const ruled = ruleFor(rel, method, argText);
-            const owner = isTest(sf.fileName) ? harnessOwner(checker, sf, arg, ownerName) : null;
-            if (ruled !== null) {
-              edits.push({ start: arg.getStart(sf), end: arg.getEnd(), text: ruled });
-            } else if (owner !== null) {
-              edits.push({ start: arg.getStart(sf), end: arg.getEnd(), text: owner.text });
-              if (owner.pattern) ownerBindings.set(owner.pattern, owner.text);
-              if (owner.let)
-                ownerLets.set(owner.let.statement, {
-                  name: owner.text,
-                  assigns: owner.let.assigns,
-                });
-            } else if (isTest(sf.fileName) && isPlainReceiver(access.expression)) {
-              edits.push({
-                start: arg.getStart(sf),
-                end: arg.getEnd(),
-                text: `viewerOf(${receiver}, ${argText})`,
-              });
-              needsHelper = true;
-            } else {
-              leftovers.push(`${rel}:${line} ${method}(… ${argText} …)`);
-            }
-          }
-        }
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(sf);
-    for (const [pattern, name] of ownerBindings) {
-      const last = pattern.elements[pattern.elements.length - 1]!;
-      const binding = name === 'viewer' ? 'viewer' : `viewer: ${name}`;
-      edits.push({ start: last.getEnd(), end: last.getEnd(), text: `, ${binding}` });
-    }
-    for (const [statement, { name, assigns }] of ownerLets) {
-      const binding = name === 'viewer' ? 'viewer' : `viewer: ${name}`;
-      for (const assign of assigns) {
-        const last = assign.properties[assign.properties.length - 1]!;
-        edits.push({ start: last.getEnd(), end: last.getEnd(), text: `, ${binding}` });
-      }
-      const typed = /\bimport\b[^;]*\bRoomHarness\b[^;]*;/.test(sf.text)
-        ? "RoomHarness['viewer']"
-        : "ReturnType<typeof createRoomHarness>['viewer']";
-      // Declared beside `human`, in the same statement, so the file keeps its length.
-      const list = statement.declarationList;
-      const last = list.declarations[list.declarations.length - 1]!;
-      edits.push({ start: last.getEnd(), end: last.getEnd(), text: `, ${name}: ${typed}` });
-    }
-    let after = read(sf.fileName);
-    if (edits.length > 0) after = applyEdits(after, edits);
-    if (needsHelper) after = withViewerImport(sf.fileName, after);
-    write(sf.fileName, after);
-  }
-}
-
-/**
- * The harness's own owner viewer for an argument that is the harness's owner author id, so the
- * call keeps its length: `h.human` becomes `h.viewer`, and a `human` destructured from a harness
- * becomes `viewer`, destructured beside it. `null` for anything else.
- */
-function harnessOwner(
-  checker: ts.TypeChecker,
-  sf: ts.SourceFile,
-  arg: ts.Expression,
-  ownerName: string
-): {
-  text: string;
-  pattern?: ts.ObjectBindingPattern;
-  let?: { statement: ts.VariableStatement; assigns: ts.ObjectLiteralExpression[] };
-} | null {
-  const hasViewer = (type: ts.Type) => {
-    const viewer = type.getProperty('viewer');
-    if (!viewer) return false;
-    const declared = checker.getTypeOfSymbol(viewer);
-    return declared.getProperty('seesEveryRoom') !== undefined;
-  };
-  if (ts.isPropertyAccessExpression(arg) && arg.name.text === 'human') {
-    if (!isPlainReceiver(arg.expression)) return null;
-    return hasViewer(checker.getTypeAtLocation(arg.expression))
-      ? { text: `${arg.expression.getText()}.viewer` }
-      : null;
-  }
-  if (!ts.isIdentifier(arg)) return null;
-  const symbol = checker.getSymbolAtLocation(arg);
-  const declaration = symbol?.valueDeclaration;
-  if (declaration && ts.isVariableDeclaration(declaration)) {
-    return letOwner(checker, sf, symbol!, declaration, ownerName, hasViewer);
-  }
-  if (!declaration || !ts.isBindingElement(declaration)) return null;
-  const key = declaration.propertyName ?? declaration.name;
-  if (!ts.isIdentifier(key) || key.text !== 'human' || declaration.dotDotDotToken) return null;
-  const pattern = declaration.parent;
-  if (!ts.isObjectBindingPattern(pattern)) return null;
-  const holder = pattern.parent;
-  if (!ts.isVariableDeclaration(holder) || !holder.initializer) return null;
-  if (!hasViewer(checker.getTypeAtLocation(holder.initializer))) return null;
-  // Bound already (an earlier run): use the name it was bound under.
-  for (const element of pattern.elements) {
-    const property = element.propertyName ?? element.name;
-    if (ts.isIdentifier(property) && property.text === 'viewer' && ts.isIdentifier(element.name)) {
-      return { text: element.name.text };
-    }
-  }
-  return { text: ownerName, pattern };
-}
-
-/**
- * `let human: string;`, every assignment of which destructures it from a harness
- * (`({ …, human } = createRoomHarness(…))`): the owner viewer is destructured beside it each time,
- * into a `viewer` declared in the same `let`. `null` when any assignment is another shape.
- */
-function letOwner(
-  checker: ts.TypeChecker,
-  sf: ts.SourceFile,
-  symbol: ts.Symbol,
-  declaration: ts.VariableDeclaration,
-  ownerName: string,
-  hasViewer: (type: ts.Type) => boolean
-): {
-  text: string;
-  let?: { statement: ts.VariableStatement; assigns: ts.ObjectLiteralExpression[] };
-} | null {
-  if (!ts.isIdentifier(declaration.name) || declaration.name.text !== 'human') return null;
-  if (declaration.initializer) return null;
-  const list = declaration.parent;
-  const statement = list.parent;
-  if (!ts.isVariableDeclarationList(list) || !ts.isVariableStatement(statement)) return null;
-  if (list.declarations.length !== 1) return null;
-  const assigns: ts.ObjectLiteralExpression[] = [];
-  let other = false;
-  let bound: string | null = null;
-  const visit = (node: ts.Node): void => {
-    if (
-      ts.isIdentifier(node) &&
-      node !== declaration.name &&
-      checker.getSymbolAtLocation(node) === symbol
-    ) {
-      const parent = node.parent;
-      if (
-        ts.isBinaryExpression(parent) &&
-        parent.left === node &&
-        parent.operatorToken.kind === ts.SyntaxKind.EqualsToken
-      )
-        other = true;
-    }
-    if (
-      ts.isShorthandPropertyAssignment(node) &&
-      checker.getShorthandAssignmentValueSymbol(node) === symbol
-    ) {
-      const literal = node.parent;
-      let up: ts.Node = literal.parent;
-      while (ts.isParenthesizedExpression(up)) up = up.parent;
-      if (
-        ts.isObjectLiteralExpression(literal) &&
-        ts.isBinaryExpression(up) &&
-        up.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-        hasViewer(checker.getTypeAtLocation(up.right))
-      ) {
-        const already = literal.properties.find(
-          (p) => p.name && ts.isIdentifier(p.name) && p.name.text === 'viewer'
-        );
-        if (already) {
-          bound = ts.isShorthandPropertyAssignment(already)
-            ? 'viewer'
-            : ts.isPropertyAssignment(already) && ts.isIdentifier(already.initializer)
-              ? already.initializer.text
-              : null;
-        } else {
-          assigns.push(literal);
-        }
-      } else {
-        other = true;
-      }
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(sf);
-  if (other) return null;
-  if (bound !== null) return { text: bound }; // an earlier run bound it
-  if (assigns.length === 0) return null;
-  return { text: ownerName, let: { statement, assigns } };
-}
-
-/** A string, or a union of strings: an author id. */
-function isStringy(type: ts.Type): boolean {
-  if (type.isUnion()) return type.types.every((t) => isStringy(t));
-  return (type.flags & ts.TypeFlags.StringLike) !== 0;
-}
-
-/** A receiver the helper may read twice without a second effect: names, property reads, `getRoomService()`. */
-function isPlainReceiver(node: ts.Expression): boolean {
-  if (ts.isIdentifier(node) || node.kind === ts.SyntaxKind.ThisKeyword) return true;
-  if (ts.isPropertyAccessExpression(node)) return isPlainReceiver(node.expression);
-  if (ts.isParenthesizedExpression(node)) return isPlainReceiver(node.expression);
-  if (ts.isNonNullExpression(node)) return isPlainReceiver(node.expression);
-  if (ts.isCallExpression(node) && node.arguments.length === 0) {
-    return (
-      ts.isIdentifier(node.expression) &&
-      /^(getRoomService|rooms|service)$/.test(node.expression.text)
-    );
-  }
-  return false;
-}
 
 function ruleFor(rel: string, method: string, arg: string): string | null {
   for (const rule of ARG_RULES) {
@@ -479,15 +136,30 @@ function ruleFor(rel: string, method: string, arg: string): string | null {
   return null;
 }
 
-// --- D. Prettier ----------------------------------------------------------------------------
-
-async function format(): Promise<void> {
-  for (const path of touched) {
-    const options = (await prettier.resolveConfig(path)) ?? {};
-    const text = read(path);
-    const out = await prettier.format(text, { ...options, filepath: path });
-    if (out !== text) writeFileSync(path, out);
-  }
+function convertCallers(): void {
+  const methods = Object.keys(READ_METHODS);
+  convertTypedCalls(
+    [{ file: 'services/rooms/room-service.ts', className: 'RoomService', methods }],
+    (site) => {
+      const method = site.method.slice('RoomService.'.length);
+      const arg = site.call.arguments[READ_METHODS[method]!];
+      if (!arg) return null;
+      const line = site.sf.getLineAndCharacterOfPosition(arg.getStart(site.sf)).line + 1;
+      // A row that shows a string is refused (`@ts-expect-error` on the line before) stays.
+      if (/@ts-expect-error/.test(site.lineBefore(arg))) return null;
+      const type = site.checker.getTypeAtLocation(arg);
+      // An id a test read back untyped (a response body's field) is an author id too.
+      const untyped = (type.flags & ts.TypeFlags.Any) !== 0;
+      if (!isStringy(type) && !(untyped && isTest(site.sf.fileName))) return null;
+      const argText = arg.getText(site.sf);
+      const to = ruleFor(site.rel, method, argText) ?? site.viewerFor(arg);
+      if (to === null) {
+        leftovers.push(`${site.rel}:${line} ${method}(… ${argText} …)`);
+        return null;
+      }
+      return [{ start: arg.getStart(site.sf), end: arg.getEnd(), text: to }];
+    }
+  );
 }
 
 // --- Run ------------------------------------------------------------------------------------
@@ -500,14 +172,4 @@ if (process.argv.includes('--no-types')) {
   convertCallers();
 }
 await format();
-console.log(`Touched ${touched.size} files.`);
-for (const path of [...touched].sort()) console.log(`  ${relative(ROOT, path)}`);
-if (leftovers.length) {
-  console.log(`\nLEFT FOR A HAND EDIT (${leftovers.length}):`);
-  for (const line of leftovers) console.log(`  ${line}`);
-}
-if (problems.length) {
-  console.error(`\nANCHORS THAT DID NOT APPLY (${problems.length}):`);
-  for (const line of problems) console.error(`  ${line}`);
-  process.exit(1);
-}
+report();
