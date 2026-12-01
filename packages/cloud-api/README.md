@@ -616,7 +616,8 @@ front-door proof, both sides agree on this (`front-door.ts`):
   owner gets exactly the answer an unsigned request gets, and wakes nothing.
 - **The front door's cookies are not the hub's.** The front door removes `__Host-dorkos-door` and
   `__Host-dorkos-door-n` (`FRONT_DOOR_COOKIE_NAMES`) before it forwards a request. As a backstop,
-  a hub never logs, forwards, relays or shows either.
+  a hub drops both from every request and socket upgrade before anything on it reads the request,
+  so nothing on the hub logs, forwards, relays or shows either.
 - **Whether a hub serves.** `HubHealthSchema` is the part of the hub's `GET /api/health` answer the
   hosted side reads: an optional `serving`, `true` once the hub holds a confirmed assignment.
   Absent, from an older hub, reads as unknown; every other field passes through.
