@@ -65,7 +65,7 @@ import { ApprovalService } from '../../../../core/approvals/index.js';
 import { eventFanOut } from '../../../../core/event-fan-out.js';
 import { permissionActions } from '../../../../core/permissions/index.js';
 import { resolveToolVisibility } from '../../../shared/permission-tool-filter.js';
-import { createAgentRuntimeMcpServer } from '../../../connector-mcp/agent-runtime-server.js';
+import { agentToolsTestServer } from '../../../connector-mcp/__tests__/agent-tools-test-server.js';
 import {
   startConnectorRuntimeMcpListener,
   type ConnectorRuntimeMcpListener,
@@ -327,7 +327,7 @@ describe('extension tools reach and leave the Codex and OpenCode list (DOR-2685)
       serverFactory: () => new McpServer({ name: 'connections', version: '1.0.0' }),
       // As the composition root does: visibility read fresh for this request.
       agentServerFactory: (verified) =>
-        createAgentRuntimeMcpServer(
+        agentToolsTestServer(
           registry,
           verified,
           identity,
@@ -382,7 +382,7 @@ describe('an agent whose Extension tools are Blocked (DOR-2685)', () => {
 
     expect(extNames(await inSessionList(registry, hidden))).toEqual([]);
 
-    const server = createAgentRuntimeMcpServer(registry, principal, identity, hidden);
+    const server = await agentToolsTestServer(registry, principal, identity, hidden);
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: 'dor-2685-blocked', version: '0.0.0' });
     await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);

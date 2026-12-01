@@ -79,7 +79,7 @@ let gatePathEntries = #"""
 ^scripts/security-paths-check
 ^scripts/(arm-door|qa-real-data|design-ok|queue-repeat-guard|queue-reentry|queue-supersede|pr-gates-check|security-findings)\.sh$
 ^scripts/(daily-release|classify-review-failure|review-gh|review-mode|security-verdict-check)\.sh$
-^scripts/test-daily-release(-rehearse|-rebackmerge)?\.sh$
+^scripts/test-daily-release(-rehearse|-rebackmerge|-cut)?\.sh$
 ^scripts/ci/(tag-is-on-main|release-branch-contents)\.sh$
 ^ci/security/
 ^scripts/check-design-tokens\.ts$
@@ -122,6 +122,8 @@ let gatePathEntries = #"""
 ^apps/server/src/services/runtimes/(claude-code/(tool-gate/|turn-permission\.ts$|messaging/(interactive-handlers|launch-resolver|permission-mode-guard)\.ts$|mcp-tools/(session-start-permission\.ts$|session-tools\.ts$|tasks/))|shared/(permission-tool-filter|approval-verdict-block)\.ts$|opencode/messaging/approvals\.ts$|doe/approvals\.ts$)
 ^apps/server/src/services/(spaces|identity|computers|memory|marketplace|marketplace-mcp|terminal|core-extensions|mcp-apps)/
 ^apps/server/src/services/space-computers/
+^apps/server/src/services/tools-port/
+^apps/server/src/services/runtimes/connector-mcp/
 ^apps/server/src/services/rooms/(limits|repo|turn-guards|session-bindings)/
 ^apps/server/src/services/session/(origin|chat-messages|turn-identity|launch|reads)/
 ^apps/server/src/services/(tasks|core/agent-identity|core/external-mcp)/

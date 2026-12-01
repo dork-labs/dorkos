@@ -148,12 +148,14 @@ const additions = [
   ['scripts/queue-supersede.sh', 'scripts/test-queue-supersede.sh'],
   // The daily release's driver and its tag and branch checks (DOR-5574), and the scripts the
   // review and security-verdict workflows run. Their tests and fixtures stay ungated, except
-  // the daily release's three suites, which pin its permissions, skips and bounds (Security S2).
+  // the daily release's four suites, which pin its permissions, skips and bounds (Security S2).
   ['scripts/daily-release.sh', 'scripts/daily-releases.sh'],
   ['scripts/test-daily-release.sh', 'scripts/test-daily-releases.sh'],
   ['scripts/test-daily-release-rehearse.sh', 'scripts/test-daily-release.sh.bak'],
   // The REBACKMERGE suite pins the close-and-delete step's bounds and its token (DOR-5574).
   ['scripts/test-daily-release-rebackmerge.sh', 'scripts/test-daily-release-rebackmerges.sh'],
+  // The cut suite pins the cut's order, its recovery, PREVIOUS and the Chromium check (DOR-5123).
+  ['scripts/test-daily-release-cut.sh', 'scripts/test-daily-release-cuts.sh'],
   ['scripts/release/daily-release-rehearse.sh', 'scripts/test-daily-release-rehearsal.sh'],
   ['scripts/classify-review-failure.sh', 'scripts/classify-review-failures.sh'],
   ['scripts/review-gh.sh', 'scripts/fixtures/review-gh/permissive-helper.sh'],
@@ -212,6 +214,16 @@ const additions = [
   ],
   ['packages/shared/src/space-computers.ts', 'packages/shared/src/space-computers-old.ts'],
   ['apps/server/src/startup/space-computers.ts', 'apps/server/src/startup/space-computer.ts'],
+  // DOR-5484 (C10-3): the tools port (its tool source is under startup/agent-tool-reach/).
+  [
+    'apps/server/src/services/tools-port/run-of-call.ts',
+    'apps/server/src/services/tools-ports/index.ts',
+  ],
+  // DOR-5484 (C10-4): the loopback listener, now calling DorkOS tools through the port.
+  [
+    'apps/server/src/services/runtimes/connector-mcp/agent-runtime-server.ts',
+    'apps/server/src/services/runtimes/connector-mcps/agent-runtime-server.ts',
+  ],
   // DOR-5484 (C10-1): the tools port's contract and what a computer reports.
   ['packages/shared/src/tools-port.ts', 'packages/shared/src/tools-ports.ts'],
   ['packages/shared/src/computer-records.ts', 'packages/shared/src/computer-record.ts'],

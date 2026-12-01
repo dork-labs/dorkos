@@ -160,8 +160,8 @@
 #   DORKOS_LOAD_GATE_LINE=0     a --job skips the app's line for heavy jobs
 #                               (see "THE APP'S LINE" below), keeping this lock;
 #                               recorded as a `line_off` note
-#   DORKOS_LOAD_GATE_TSX        the tsx that runs scripts/load-gate/turn.ts
-#                               (node_modules/.bin/tsx); its own DORKOS_LOAD_GATE_*
+#   DORKOS_LOAD_GATE_TSX        the tsx that runs scripts/load-gate/turn.ts (else
+#                               this checkout's, else the main checkout's); its own DORKOS_LOAD_GATE_*
 #                               overrides are listed in that file
 #   DORKOS_LOAD_GATE_START_SECONDS  how long the helper may take to reach the
 #                               line before this lock runs the job alone (60)
@@ -534,7 +534,7 @@ if [ -n "${DORKOS_LOAD_GATE_IN_TURN:-}" ]; then
 elif [ "$job" = 1 ] && [ -z "$hold_pid" ]; then
   line=1
 fi
-TSX="${DORKOS_LOAD_GATE_TSX:-$repo_root/node_modules/.bin/tsx}"
+# shellcheck source=lib/load-gate-tsx.sh
 TURN_START_SECONDS="${DORKOS_LOAD_GATE_START_SECONDS:-60}"
 case $TURN_START_SECONDS in '' | *[!0-9]* | 0) TURN_START_SECONDS=60 ;; esac
 self="$here/$(basename -- "$0")"
@@ -547,10 +547,8 @@ join_line() {
     ci_steward_note line_off
     return 0
   fi
-  if [ ! -x "$TSX" ]; then
-    echo "[heavy-run-lock] no tsx in this checkout — not waiting in the app's line for heavy jobs." >&2
-    return 0
-  fi
+  # No tsx of its own (a new worktree): the main checkout's (lib/load-gate-tsx.sh).
+  . "$here/lib/load-gate-tsx.sh" && load_gate_tsx "$repo_root" || return 0
   # The helper writes `waiting` here once its ticket is in line, `ran` when the
   # command starts, `stopped` when a signal ended the wait.
   turn_file=$(mktemp "${TMPDIR:-/tmp}/dorkos-load-gate-turn.XXXXXX" 2>/dev/null) || return 0
@@ -564,7 +562,7 @@ join_line() {
   [ -n "${NODE_PATH+set}" ] && caller_node_path_set=1
   DORKOS_LOAD_GATE_CALLER_NODE_PATH_SET=$caller_node_path_set \
     DORKOS_LOAD_GATE_CALLER_NODE_PATH="${NODE_PATH-}" \
-    DORKOS_LOAD_GATE_TURN_FILE="$turn_file" "$TSX" "$repo_root/scripts/load-gate/turn.ts" \
+    DORKOS_LOAD_GATE_TURN_FILE="$turn_file" "$TSX" "$TURN_TS" \
     --wrap "$self" "$mode" -- "$@" <&7 7<&- &
   turn_pid=$!
   exec 7<&-

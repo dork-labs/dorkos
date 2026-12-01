@@ -244,7 +244,10 @@ verdict() {
     return 0
   fi
 
-  if [[ ! -r "$rw_lib/required-workflow-runs.jq" ]]; then
+  # The module must load and name every id as a positive integer.
+  if ! jq -en -L "$rw_lib" 'include "required-workflow-runs"; required_workflows
+      | type == "object" and length > 0 and all(.[]; type == "object"
+        and ([.repo, .ruleset] | all(type == "number" and . > 0 and . == floor)))' >/dev/null 2>&1; then
     echo "SKIP required-workflows-unknown"
     return 0
   fi

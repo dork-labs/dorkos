@@ -26,6 +26,7 @@ import type { RunFact } from '@dorkos/shared/turn-port';
 import { logger } from '../../lib/logger.js';
 import type { TurnFactsSink } from '../session/turn-port/index.js';
 import type { TurnNotices } from './effects/turn-notices.js';
+import { createRunBackgroundWork } from './run-background-work.js';
 import { createRunFactsSink, type HandedStarts } from './run-facts-sink.js';
 import { isUniqueViolation, type RunStore } from './run-store.js';
 import type { TurnRun } from './run-types.js';
@@ -111,8 +112,9 @@ export function createRunBindings(db: Db, store: RunStore): RunBindings {
 }
 
 /**
- * The run record's facts sink, with `bound` facts linked here and every other
- * fact written as {@link createRunFactsSink} writes it.
+ * The run record's facts sink, with `bound` facts linked here, records
+ * registered by {@link createRunBackgroundWork}, and every other fact written
+ * as {@link createRunFactsSink} writes it.
  *
  * @param db - The machine store.
  * @param store - The run record.
@@ -127,8 +129,11 @@ export function linkingFactsSink(
 ): TurnFactsSink {
   const sink = createRunFactsSink(store, notices, starts);
   const bindings = createRunBindings(db, store);
+  const work = createRunBackgroundWork(db, store);
   return {
     report: (fact) => (fact.kind === 'bound' ? void bindings.link(fact) : sink.report(fact)),
     dispatcher: sink.dispatcher,
+    // One kind so far (C10): every record is a background-work registration.
+    record: (record) => void work.register(record),
   };
 }

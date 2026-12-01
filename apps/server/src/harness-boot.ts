@@ -68,7 +68,7 @@ import {
   turnPort,
   uninstallRunRecord,
 } from './services/runs/index.js';
-import { setComputerTurnPort } from './services/session/turn-port/index.js';
+import { requireRecordSink, setComputerTurnPort } from './services/session/turn-port/index.js';
 import { createComputerTurnPort } from './services/session/turn-port/computer-turn-port.js';
 import { isAgentLaunchCapFull } from './services/session/launch/launch-cap.js';
 import { agentPause } from './services/mesh/pause/agent-pause.js';
@@ -210,6 +210,8 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
       },
     },
   });
+  // Turn code that reports records needs a sink that takes them, before any turn starts (R4).
+  requireRecordSink();
   setComputerTurnPort(
     createComputerTurnPort({ meshCore: () => mesh, roomSessionPlace: () => undefined })
   );
