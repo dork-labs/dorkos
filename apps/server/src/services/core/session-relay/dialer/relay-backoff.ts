@@ -41,9 +41,16 @@ export const RELAY_REFUSED_WAIT_MS = 60 * 60_000;
  * - `unrecognised`: the home answered 401, so it does not know this
  *   computer's secret;
  * - `unproved`: the server at the home's address could not prove it is the
- *   home this computer pinned.
+ *   home this computer pinned;
+ * - `outdated`: the home signed a refusal that names a newer relay version.
+ *
+ * Only `unrecognised` and `unproved` make a run of refusals; any other
+ * failure breaks one.
  */
 export type RelayHomeProblem = NonNullable<SessionRelayStatus['homeProblem']>;
+
+/** A refusal the home gave after the secret was sent, before it proved itself. */
+export type RelayHomeRefusal = Extract<RelayHomeProblem, 'unrecognised' | 'unproved'>;
 
 /** The clock and the random source. */
 export interface RelayBackoffClock {
@@ -79,7 +86,7 @@ export class RelayBackoff {
     }
     this.upSince = null;
     if (problem === 'unrecognised' || problem === 'unproved') this.refusedSince ??= now;
-    else if (problem === 'unreachable') this.refusedSince = null;
+    else if (problem !== null) this.refusedSince = null;
     const stretched =
       this.refusedSince !== null && now - this.refusedSince >= RELAY_REFUSED_STRETCH_AFTER_MS;
     const base = stretched

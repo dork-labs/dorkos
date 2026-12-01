@@ -319,10 +319,12 @@ export const SessionRelayStatusSchema = z.object({
   /**
    * Why the last dial failed, while linked; absent once a connection proved
    * itself. `unreachable` (no answer that says more), `unrecognised` (the home
-   * does not know this computer's secret) or `unproved` (the server at the
-   * home's address could not prove it is the home).
+   * does not know this computer's secret), `unproved` (the server at the
+   * home's address could not prove it is the home), or `outdated` (the home
+   * signed a refusal naming a newer relay version). Only for an agent-computer
+   * pin, which dials on its own.
    */
-  homeProblem: z.enum(['unreachable', 'unrecognised', 'unproved']).optional(),
+  homeProblem: z.enum(['unreachable', 'unrecognised', 'unproved', 'outdated']).optional(),
   /** When it was linked (ISO 8601); `null` when not linked. */
   pinnedAt: z.string().nullable(),
   /** The name to offer when linking: this computer's own host name. */

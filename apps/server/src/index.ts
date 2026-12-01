@@ -10,6 +10,7 @@ import { previewListeners } from './services/workbench-serve/index.js';
 import { runtimeRegistry } from './services/core/runtime-registry.js';
 import { canExpose, checkBindAllowed } from './services/core/auth/exposure-guard.js';
 import { tunnelManager } from './services/core/tunnel-manager.js';
+import { closeSessionRelay } from './services/core/session-relay/index.js';
 import { lanAccess } from './services/core/lan-access/index.js';
 import { registerRemoteListener } from './middleware/remote-access-switch.js';
 import { exitOnPortConflict } from './services/core/lifecycle/port-conflict.js';
@@ -469,6 +470,8 @@ async function shutdownServices(reason: 'authority' | 'shutdown' = 'shutdown') {
   docNotificationCleanup?.();
   docNotificationCleanup = undefined;
   logger.info('[DorkOS] shutting down services');
+  // Before every drain: a kept-up agent-computer link must not dial its home mid-teardown.
+  closeSessionRelay();
   // Drain owned turns while their tool, account and room dependencies remain live.
   await refs.doeRuntime?.shutdown();
   refs.doeRuntime = null;

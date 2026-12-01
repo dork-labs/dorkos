@@ -227,7 +227,7 @@ describe('the backoff', () => {
 });
 
 describe('nothing the home or the network answers stops the dialing', () => {
-  const answers: HomeMode[] = [401, 404, 503, 'forged', 'mute', 'down'];
+  const answers: HomeMode[] = [401, 404, 503, 'forged', 'refused-version', 'mute', 'down'];
   for (const answer of answers) {
     it(`${answer}: it keeps dialing, and connects once the home is back`, () => {
       const r = rig();
@@ -274,6 +274,64 @@ describe('a refusal after the secret was sent', () => {
     r.wire.drop();
     r.wait(MINUTE);
     expect(r.refusals).toEqual(['unrecognised', 'unproved', 'unrecognised']);
+  });
+
+  it('a close or a fresh keepUp forgets the named failure, and a new run is told again', () => {
+    const r = rig();
+    r.home = 401;
+    r.dialer.keepUp();
+    r.wait(MINUTE);
+    expect(r.dialer.homeProblem).toBe('unrecognised');
+    r.dialer.close();
+    expect(r.dialer.homeProblem).toBeNull();
+    r.dialer.keepUp();
+    r.wait(MINUTE);
+    expect(r.refusals).toEqual(['unrecognised', 'unrecognised']);
+    // A fresh keepUp while the home still refuses: forgotten, then told again.
+    r.dialer.keepUp();
+    expect(r.dialer.homeProblem).toBeNull();
+    r.wait(MINUTE);
+    expect(r.refusals).toEqual(['unrecognised', 'unrecognised', 'unrecognised']);
+  });
+
+  it('a version refusal the home signed is named apart, and is no refusal of the secret', () => {
+    const r = rig();
+    r.home = 'refused-version';
+    r.dialer.keepUp();
+    r.wait(2 * MINUTE);
+    expect(r.dialer.homeProblem).toBe('outdated');
+    expect(r.refusals).toEqual([]);
+  });
+
+  it('a computer pin’s failed dial names nothing and records nothing, as before', () => {
+    for (const answer of [401, 'forged', 'refused-version'] as const) {
+      const r = rig({ role: 'computer' });
+      r.home = answer;
+      expect(r.dialer.onViewerOpen(LATER)).toBe('applied');
+      r.wait(SECOND);
+      expect(r.dials).toHaveLength(1);
+      expect(r.dialer.homeProblem).toBeNull();
+      expect(r.refusals).toEqual([]);
+    }
+  });
+
+  it('a proved connection ends a run of refusals, even one past 24 hours', () => {
+    const r = rig();
+    r.home = 401;
+    r.dialer.keepUp();
+    r.wait(RELAY_REFUSED_STRETCH_AFTER_MS + HOUR);
+    expect(Math.max(...r.gaps())).toBeGreaterThan(45 * MINUTE);
+    r.home = 'up';
+    r.wait(HOUR + MINUTE);
+    expect(r.dialer.connected).toBe(true);
+    r.home = 401;
+    const from = r.dials.length;
+    const dropped = Date.now();
+    r.wire.drop();
+    r.wait(10 * MINUTE);
+    const gaps = [r.dials[from]! - dropped, ...r.gaps(from)];
+    expect(gaps.length).toBeGreaterThan(5);
+    expect(gaps.every((gap) => gap <= MINUTE + DELIVERY)).toBe(true);
   });
 
   it('shows on the relay’s status while linked, and never for a computer with no pin', () => {

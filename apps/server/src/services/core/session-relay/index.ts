@@ -15,7 +15,7 @@
  * @module services/core/session-relay
  */
 import { logger } from '../../../lib/logger.js';
-import { recordAudit } from '../../audit/audit-trail.js';
+import { auditTrail, recordAudit } from '../../audit/audit-trail.js';
 import { notify } from '../../notifications/notification-service.js';
 import { eventFanOut, type BroadcastAudience } from '../event-fan-out.js';
 import { ownerOnlyAudience } from '../../../lib/caller-principal.js';
@@ -33,7 +33,7 @@ import { liveRelayDeps, relayOwnerActor, type SessionRelayWiring } from './live-
 import { recordRelayAudit } from './relay-audit.js';
 import { RelayDeviceStore, announceNewDevice } from './relay-devices.js';
 import { RelayPresence } from './relay-presence.js';
-import type { RelayHomeProblem } from './dialer/relay-backoff.js';
+import type { RelayHomeProblem, RelayHomeRefusal } from './dialer/relay-backoff.js';
 import { RelayDialer } from './relay-dialer.js';
 import type { RelayDialerDeps } from './dialer/relay-dialer-types.js';
 import { connectRelaySocket } from './dialer/relay-socket.js';
@@ -129,10 +129,32 @@ export function sessionRelayPresence(): RelayPresence {
 }
 
 /** What the audit log says once per run of refusals of one kind from the home. */
-const REFUSAL_SUMMARY: Record<Exclude<RelayHomeProblem, 'unreachable'>, string> = {
+const REFUSAL_SUMMARY: Record<RelayHomeRefusal, string> = {
   unrecognised: 'The home does not recognise this computer',
   unproved: 'The server at the home’s address could not prove it is the home',
 };
+
+/**
+ * Record a run of refusals from the home as DorkOS's own event, not the
+ * owner's: the home caused it, and nobody here acted. Readable by the owner.
+ *
+ * @param refusal - Which refusal.
+ */
+function recordHomeRefusal(refusal: RelayHomeRefusal): void {
+  const system = auditTrail()?.accounts.system();
+  recordAudit({
+    ...(system ? { actor: system } : {}),
+    source: { surface: 'relay' },
+    action: 'relay.home.refused',
+    operation: 'auth',
+    outcome: 'refused',
+    summary: REFUSAL_SUMMARY[refusal],
+    error: refusal,
+    target: null,
+    visibility: 'participants',
+    participants: [relayOwnerActor().accountId],
+  });
+}
 
 /**
  * A relay dialer on the live facts: the dialable pin, the owner check, the
@@ -156,17 +178,7 @@ export function createSessionRelayDialer(
       sessionRelayDevices().seen(device);
       sessionRelayPresence().deviceSeen(device.id);
     },
-    onHomeProblem: (refusal) =>
-      recordRelayAudit(
-        { owner: relayOwnerActor, recordAudit },
-        {
-          action: 'relay.home.refused',
-          operation: 'auth',
-          outcome: 'refused',
-          summary: REFUSAL_SUMMARY[refusal],
-          error: refusal,
-        }
-      ),
+    onHomeProblem: (refusal) => recordHomeRefusal(refusal),
     connect,
   });
 }

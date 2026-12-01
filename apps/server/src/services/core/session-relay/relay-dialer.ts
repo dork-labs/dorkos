@@ -47,7 +47,7 @@ import type { RelayPin } from './pin-store.js';
 import type { RelayHomeProblem } from './dialer/relay-backoff.js';
 import type { RelayDialerDeps, RelaySocket } from './dialer/relay-dialer-types.js';
 import { RELAY_BACKLOGGED, RELAY_FRAME_TOO_LARGE } from './relay-errors.js';
-import { RelayKeepUp, unrefTimer } from './dialer/relay-keep-up.js';
+import { RelayKeepUp, relayProblemLine, unrefTimer } from './dialer/relay-keep-up.js';
 import {
   HubFeatureLink,
   RELAY_HUB_OFFLINE,
@@ -77,7 +77,7 @@ export const RELAY_REDIAL_BACKOFF_MS = 15_000;
 type State =
   | { state: 'idle' }
   /** `failure` is what this dial shows as if it ends before the hub proves itself. */
-  | { state: 'dialing'; socket: RelaySocket; failure: RelayHomeProblem }
+  | { state: 'dialing'; socket: RelaySocket; failure: RelayHomeProblem; role: RelayPin['role'] }
   | {
       state: 'open';
       socket: RelaySocket;
@@ -174,7 +174,7 @@ export class RelayDialer {
 
   /** End the connection, if any. Called at shutdown and when the pin is removed. */
   close(): void {
-    this.keep.stop();
+    this.keep.forget();
     if (this.current.state !== 'idle') this.current.socket.close(1000, 'closing');
     this.reset();
   }
@@ -216,7 +216,7 @@ export class RelayDialer {
     const handshake = startComputerHandshake(pin.computerId, features, this.deps.appVersion);
     const url = `${pin.hubOrigin.replace(/^https:/, 'wss:')}${pin.dialPath}`;
     const socket = this.deps.connect(url, { Authorization: `Bearer ${pin.relaySecret}` });
-    this.current = { state: 'dialing', socket, failure: 'unreachable' };
+    this.current = { state: 'dialing', socket, failure: 'unreachable', role: pin.role };
 
     // A throw inside a socket listener would escape into the process, so
     // every listener body is guarded: anything unexpected drops this socket.
@@ -254,7 +254,13 @@ export class RelayDialer {
     });
     socket.on(
       'error',
-      guarded(() => this.drop(socket))
+      guarded((error: Error) => {
+        // A failed dial is named once it ends; a live connection's error is logged here.
+        if (this.current.state === 'open' && this.current.socket === socket) {
+          logger.warn('[SessionRelay] The relay connection failed', { error: error.name });
+        }
+        this.drop(socket);
+      })
     );
     this.handshakeTimer = unrefTimer(
       setTimeout(() => {
@@ -289,13 +295,9 @@ export class RelayDialer {
         computerKey,
       });
       if (!finished.ok) {
-        // A refusal the pinned hub signed is the one case worth naming here;
-        // anything else failed the pinned key, and shows as such.
-        if (finished.reason === 'refused') {
-          logger.warn('[SessionRelay] The hub needs a newer relay version than this computer has');
-        } else {
-          current.failure = 'unproved';
-        }
+        // A refusal the pinned hub signed names a newer version; anything else
+        // failed the pinned key.
+        current.failure = finished.reason === 'refused' ? 'outdated' : 'unproved';
         this.failed();
         this.drop(socket);
         return;
@@ -452,14 +454,18 @@ export class RelayDialer {
 
   /**
    * The socket closed or was dropped: forget it if it was ours, and stop its
-   * streams. A dial that ended before the hub proved itself shows why; a kept
-   * up pin dials again after the backoff's wait.
+   * streams. A dial that ended before the hub proved itself says why: for an
+   * agent-computer pin once per run, through the keep-up state, which also
+   * dials again after the backoff's wait; for a `computer` pin in the log, as
+   * before.
    */
   private ended(socket: RelaySocket): void {
     const before = this.current;
     if (before.state === 'idle' || before.socket !== socket) return;
     this.reset();
-    this.keep.ended(before.state === 'dialing' ? before.failure : null, () => {
+    const failed = before.state === 'dialing' ? before : null;
+    if (failed && failed.role !== 'agent-computer') logger.warn(relayProblemLine(failed.failure));
+    this.keep.ended(failed?.role === 'agent-computer' ? failed.failure : null, () => {
       const pin = this.current.state === 'idle' ? this.keptUpPin() : null;
       if (this.current.state === 'idle' && !(pin && this.dialPinned(pin))) this.keep.stop();
     });

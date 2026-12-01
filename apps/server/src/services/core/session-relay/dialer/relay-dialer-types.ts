@@ -13,7 +13,7 @@ import type {
   RelayWebFrame,
 } from '@dorkos/shared/session-relay';
 import type { RelayPin } from '../pin-store.js';
-import type { RelayHomeProblem } from './relay-backoff.js';
+import type { RelayHomeRefusal } from './relay-backoff.js';
 import type { RelayLinkState } from '../relay-presence.js';
 
 /** The few things the dialer needs from a WebSocket, so tests can stand in for one. */
@@ -76,5 +76,5 @@ export interface RelayDialerDeps {
   /** Told the device each request names, before the request is served. */
   onDevice?: (device: RelayDevice) => void;
   /** Told once when dials start failing with a refusal from the home, and again only after a new kind. */
-  onHomeProblem?: (problem: Exclude<RelayHomeProblem, 'unreachable'>) => void;
+  onHomeProblem?: (problem: RelayHomeRefusal) => void;
 }

@@ -9,11 +9,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { vi } from 'vitest';
-import { user } from '@dorkos/db';
+import { auditEvents, user, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { Wire } from '@dorkos/test-utils/relay-socket-pair';
 import { remoteAccessOn } from '../../../../middleware/remote-access-switch.js';
 import { createPersonGate } from '../../../../startup/person-gate.js';
+import { AccountIds } from '../../../audit/account-ids.js';
+import { AuditLog } from '../../../audit/audit-log.js';
+import { initAuditTrail, resetAuditTrail } from '../../../audit/audit-trail.js';
 import { initAuth } from '../../auth/index.js';
 import { configManager, initConfigManager } from '../../config-manager.js';
 import { setPersonGate } from '../../person-gate/person-gate.js';
@@ -37,6 +40,57 @@ export type GateFact =
  * @param fact - The one fact to turn off.
  */
 export async function dialsWith(fact: GateFact): Promise<{ keepUp: number; viewerOpen: number }> {
+  return inWorld(fact, () => {
+    const count = (door: (dialer: ReturnType<typeof createSessionRelayDialer>) => void) => {
+      let dials = 0;
+      const dialer = createSessionRelayDialer(() => {
+        dials += 1;
+        return new Wire().computer;
+      });
+      door(dialer);
+      dialer.close();
+      return dials;
+    };
+    return {
+      keepUp: count((dialer) => dialer.keepUp()),
+      viewerOpen: count((dialer) => void dialer.onViewerOpen(LATER)),
+    };
+  });
+}
+
+/**
+ * With every fact allowing a dial, let the home answer an agent-computer
+ * pin's dial with 401 and return what the audit log holds afterwards.
+ */
+export async function auditAfterRefusal(): Promise<(typeof auditEvents.$inferSelect)[]> {
+  return inWorld('none', async (db) => {
+    initAuditTrail({
+      log: new AuditLog(db),
+      accounts: new AccountIds({ db, installId: 'inst-1', readOwnerAccount: () => null }),
+    });
+    try {
+      const dialer = createSessionRelayDialer(() => {
+        const wire = new Wire();
+        // After the dialer has its listeners, as a real socket answers later.
+        setImmediate(() => {
+          wire.computer.fire('refused', 401);
+          wire.computer.fire('error', new Error('Unexpected server response: 401'));
+          wire.computer.lose();
+        });
+        return wire.computer;
+      });
+      dialer.keepUp();
+      await new Promise((resolve) => setImmediate(resolve));
+      dialer.close();
+      return db.select().from(auditEvents).all();
+    } finally {
+      resetAuditTrail();
+    }
+  });
+}
+
+/** Run `body` over a throwaway data folder set up as {@link dialsWith} says. */
+async function inWorld<T>(fact: GateFact, body: (db: Db) => T | Promise<T>): Promise<T> {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-keep-up-'));
   vi.stubEnv('DORK_HOME', home);
   try {
@@ -70,21 +124,7 @@ export async function dialsWith(fact: GateFact): Promise<{ keepUp: number; viewe
       fact === 'paused pin'
     );
     await writeRelayPin(pin, home);
-
-    const count = (door: (dialer: ReturnType<typeof createSessionRelayDialer>) => void) => {
-      let dials = 0;
-      const dialer = createSessionRelayDialer(() => {
-        dials += 1;
-        return new Wire().computer;
-      });
-      door(dialer);
-      dialer.close();
-      return dials;
-    };
-    return {
-      keepUp: count((dialer) => dialer.keepUp()),
-      viewerOpen: count((dialer) => void dialer.onViewerOpen(LATER)),
-    };
+    return await body(db);
   } finally {
     setPersonGate(undefined);
     vi.unstubAllEnvs();

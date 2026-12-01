@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 // Before any server module loads: this process is a person's own computer.
 vi.stubEnv('DORKOS_SERVER_ROLE', 'computer');
-const { dialsWith } = await import('./keep-up-live-rig.js');
+const { auditAfterRefusal, dialsWith } = await import('./keep-up-live-rig.js');
 
 describe('the facts every dial reads', () => {
   it('with every fact allowing it, keepUp and viewer_open each dial', async () => {
@@ -33,5 +33,20 @@ describe('the facts every dial reads', () => {
 
   it('a computer pin: keepUp does not dial; viewer_open still does', async () => {
     expect(await dialsWith('computer pin')).toEqual({ keepUp: 0, viewerOpen: 1 });
+  });
+});
+
+describe('a refusal from the home on the live dialer', () => {
+  it('is written to the audit log once, as DorkOS’s own event, readable by the owner', async () => {
+    const events = await auditAfterRefusal();
+    expect(events).toMatchObject([
+      {
+        action: 'relay.home.refused',
+        actorKind: 'system',
+        outcome: 'refused',
+        error: 'unrecognised',
+        visibility: 'participants',
+      },
+    ]);
   });
 });

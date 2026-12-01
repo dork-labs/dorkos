@@ -16,7 +16,7 @@ import { recordedConnection } from '../../hub-relay/relay-endpoint.js';
 import { pinnableKey } from '../channel.js';
 import { RELAY_HUB_COMPUTER_LINK, type RelayPin } from '../pin-store.js';
 import { RelayDialer } from '../relay-dialer.js';
-import type { RelayHomeRefusal } from '../dialer/relay-keep-up.js';
+import type { RelayHomeRefusal } from '../dialer/relay-backoff.js';
 
 /** A date far enough ahead that a `viewer_open` never expires in a test. */
 export const LATER = '2099-01-01T00:00:00.000Z';
@@ -30,10 +30,11 @@ type Role = RelayPin['role'];
 /**
  * What the home is when the next dial reaches it: `up`; `down` (the address
  * refuses the connection); an HTTP status the upgrade is answered with;
- * `forged` (it signs with a key the computer never pinned); or `mute` (it
- * takes the connection and never answers).
+ * `forged` (it signs with a key the computer never pinned); `refused-version`
+ * (it signs a refusal naming a newer relay version); or `mute` (it takes the
+ * connection and never answers).
  */
-export type HomeMode = 'up' | 'down' | 'forged' | 'mute' | 401 | 404 | 503;
+export type HomeMode = 'up' | 'down' | 'forged' | 'refused-version' | 'mute' | 401 | 404 | 503;
 
 /** A pin as `role`, paused or not. */
 export const pinAs = (role: Role, paused = false): RelayPin => ({
@@ -107,6 +108,7 @@ export function rig(options: RigOptions = {}) {
           signer: { sign: (data) => sign(null, data, key), origin: ORIGIN },
           ...recordedConnection(recordAs(role), () => true),
           calls: fakeHome([]),
+          ...(mode === 'refused-version' ? { versions: { min: 2, max: 2 } } : {}),
         });
       }
       pair.queue.push(() => pair.computer.fire('open'));

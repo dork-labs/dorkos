@@ -6845,7 +6845,8 @@
                       "enum": [
                         "unreachable",
                         "unrecognised",
-                        "unproved"
+                        "unproved",
+                        "outdated"
                       ]
                     },
                     "pinnedAt": {
@@ -7004,7 +7005,8 @@
                       "enum": [
                         "unreachable",
                         "unrecognised",
-                        "unproved"
+                        "unproved",
+                        "outdated"
                       ]
                     },
                     "pinnedAt": {
@@ -7204,7 +7206,8 @@
                       "enum": [
                         "unreachable",
                         "unrecognised",
-                        "unproved"
+                        "unproved",
+                        "outdated"
                       ]
                     },
                     "pinnedAt": {
@@ -7355,7 +7358,8 @@
                       "enum": [
                         "unreachable",
                         "unrecognised",
-                        "unproved"
+                        "unproved",
+                        "outdated"
                       ]
                     },
                     "pinnedAt": {
@@ -15485,7 +15489,8 @@
                       "enum": [
                         "unreachable",
                         "unrecognised",
-                        "unproved"
+                        "unproved",
+                        "outdated"
                       ]
                     },
                     "pinnedAt": {
@@ -15972,7 +15977,8 @@
                       "enum": [
                         "unreachable",
                         "unrecognised",
-                        "unproved"
+                        "unproved",
+                        "outdated"
                       ]
                     },
                     "pinnedAt": {
