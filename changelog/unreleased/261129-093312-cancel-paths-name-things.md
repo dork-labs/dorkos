@@ -2,6 +2,7 @@
 covers:
   - 'feat(api): cancelling a held action and a link in progress name a thing instead of an action (DOR-5515)'
   - 'fix(client): a failed link cancel says nothing once the flow ended anyway (DOR-5515)'
+  - 'fix(api): the Wi-Fi reach baseline names the cancel nouns'
 ---
 
 ### Changed
