@@ -25546,8 +25546,9 @@
         "x-stability": "preview"
       }
     },
-    "/api/computers/start": {
-      "post": {
+    "/api/computers/running": {
+      "put": {
+        "operationId": "computers.start",
         "tags": [
           "Computers"
         ],
@@ -25698,12 +25699,10 @@
             }
           }
         },
-        "operationId": "computers.start",
         "x-stability": "preview"
-      }
-    },
-    "/api/computers/stop": {
-      "post": {
+      },
+      "delete": {
+        "operationId": "computers.stop",
         "tags": [
           "Computers"
         ],
@@ -25854,12 +25853,12 @@
             }
           }
         },
-        "operationId": "computers.stop",
         "x-stability": "preview"
       }
     },
-    "/api/computers/sign-in": {
+    "/api/computers/sign-in-window": {
       "post": {
+        "operationId": "computers.signIn",
         "tags": [
           "Computers"
         ],
@@ -26010,7 +26009,6 @@
             }
           }
         },
-        "operationId": "computers.signIn",
         "x-stability": "preview"
       }
     },
@@ -34782,6 +34780,7 @@
     },
     "/api/sessions/{sessionId}/tasks": {
       "get": {
+        "operationId": "sessions.getTasks",
         "tags": [
           "Sessions"
         ],
@@ -34840,7 +34839,6 @@
             }
           }
         },
-        "operationId": "sessions.getTasks",
         "x-stability": "stable"
       }
     },
@@ -36498,7 +36496,7 @@
         "x-stability": "preview"
       }
     },
-    "/api/relay/messages/{id}": {
+    "/api/relay/messages/{messageId}": {
       "get": {
         "tags": [
           "Relay"
@@ -36510,7 +36508,7 @@
               "type": "string"
             },
             "required": true,
-            "name": "id",
+            "name": "messageId",
             "in": "path"
           }
         ],
@@ -38814,8 +38812,9 @@
         "x-stability": "stable"
       }
     },
-    "/api/marketplace/packages/{name}/preview": {
+    "/api/marketplace/packages/{name}/previews": {
       "post": {
+        "operationId": "marketplace.previewPackages",
         "tags": [
           "Marketplace"
         ],
@@ -39906,7 +39905,6 @@
             }
           }
         },
-        "operationId": "marketplace.previewPackages",
         "x-stability": "stable"
       }
     },
@@ -79171,8 +79169,8 @@
         "x-stability": "preview"
       }
     },
-    "/api/agents/{agentId}/mcp-servers/{name}/enable": {
-      "post": {
+    "/api/agents/{agentId}/mcp-servers/{name}/enabled": {
+      "put": {
         "operationId": "mcp.enable",
         "tags": [
           "Mcp"
@@ -79321,10 +79319,8 @@
           }
         },
         "x-stability": "preview"
-      }
-    },
-    "/api/agents/{agentId}/mcp-servers/{name}/disable": {
-      "post": {
+      },
+      "delete": {
         "operationId": "mcp.disable",
         "tags": [
           "Mcp"
@@ -79475,7 +79471,7 @@
         "x-stability": "preview"
       }
     },
-    "/api/agents/{agentId}/mcp-servers/{name}/test": {
+    "/api/agents/{agentId}/mcp-servers/{name}/checks": {
       "post": {
         "operationId": "mcp.test",
         "tags": [
@@ -84848,8 +84844,8 @@
         "x-stability": "preview"
       }
     },
-    "/api/connectors/connections/{connectionId}/remove": {
-      "post": {
+    "/api/connectors/connections/{connectionId}/listing": {
+      "delete": {
         "operationId": "connectors.remove_connection",
         "tags": [
           "Connectors"
@@ -108996,8 +108992,8 @@
         "x-stability": "preview"
       }
     },
-    "/api/sessions/{sessionId}/tasks/{taskId}/stop": {
-      "post": {
+    "/api/sessions/{sessionId}/tasks/{taskId}": {
+      "delete": {
         "operationId": "sessions.stop_task",
         "tags": [
           "Sessions"

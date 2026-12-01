@@ -338,7 +338,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/computers/start": {
+    "/api/computers/running": {
         parameters: {
             query?: never;
             header?: never;
@@ -346,43 +346,27 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
         /**
          * Start the retained computer
          * @description **Preview.** This operation may change in any release.
          *
          *     Experimental local computer. Only the account owner may use this route. X-Client-Id identifies the admitted app window; it is required on reads and actions. Requests never accept guest endpoints, credentials or host paths. Control and input are bound to the app window and current generation. With login enabled, the existing login cookie is required. Errors expose a safe code, never private guest details. Stop can return cleanup-uncertain; that response does not confirm physical shutdown.
          */
-        post: operations["computers.start"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/computers/stop": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
+        put: operations["computers.start"];
+        post?: never;
         /**
          * Stop the computer
          * @description **Preview.** This operation may change in any release.
          *
          *     Experimental local computer. Only the account owner may use this route. X-Client-Id identifies the admitted app window; it is required on reads and actions. Requests never accept guest endpoints, credentials or host paths. Control and input are bound to the app window and current generation. With login enabled, the existing login cookie is required. Errors expose a safe code, never private guest details. Stop can return cleanup-uncertain; that response does not confirm physical shutdown.
          */
-        post: operations["computers.stop"];
-        delete?: never;
+        delete: operations["computers.stop"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/computers/sign-in": {
+    "/api/computers/sign-in-window": {
         parameters: {
             query?: never;
             header?: never;
@@ -1518,7 +1502,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/relay/messages/{id}": {
+    "/api/relay/messages/{messageId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1757,7 +1741,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/marketplace/packages/{name}/preview": {
+    "/api/marketplace/packages/{name}/previews": {
         parameters: {
             query?: never;
             header?: never;
@@ -3765,7 +3749,7 @@ export interface paths {
         patch: operations["mcp.update"];
         trace?: never;
     };
-    "/api/agents/{agentId}/mcp-servers/{name}/enable": {
+    "/api/agents/{agentId}/mcp-servers/{name}/enabled": {
         parameters: {
             query?: never;
             header?: never;
@@ -3773,43 +3757,27 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
         /**
          * Enable a managed MCP server
          * @description **Preview.** This operation may change in any release.
          *
          *     Enable a managed server so its tools are injected on the agent’s next turn — no restart, a server enabled mid-conversation is live on the next message. No new command is introduced (it was approved at add), so no approval is needed.
          */
-        post: operations["mcp.enable"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/agents/{agentId}/mcp-servers/{name}/disable": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
+        put: operations["mcp.enable"];
+        post?: never;
         /**
          * Disable a managed MCP server
          * @description **Preview.** This operation may change in any release.
          *
          *     Disable a managed server, removing its tools from the next turn’s injection while keeping its already-approved configuration on the manifest.
          */
-        post: operations["mcp.disable"];
-        delete?: never;
+        delete: operations["mcp.disable"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/agents/{agentId}/mcp-servers/{name}/test": {
+    "/api/agents/{agentId}/mcp-servers/{name}/checks": {
         parameters: {
             query?: never;
             header?: never;
@@ -4093,7 +4061,7 @@ export interface paths {
         patch: operations["connectors.rename_connection"];
         trace?: never;
     };
-    "/api/connectors/connections/{connectionId}/remove": {
+    "/api/connectors/connections/{connectionId}/listing": {
         parameters: {
             query?: never;
             header?: never;
@@ -4102,14 +4070,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        post?: never;
         /**
          * Remove a disconnected account
          * @description **Preview.** This operation may change in any release.
          *
          *     Take a disconnected account off the list, keeping its history. Only the owner of this DorkOS.
          */
-        post: operations["connectors.remove_connection"];
-        delete?: never;
+        delete: operations["connectors.remove_connection"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5861,7 +5829,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/sessions/{sessionId}/tasks/{taskId}/stop": {
+    "/api/sessions/{sessionId}/tasks/{taskId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -5870,14 +5838,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        post?: never;
         /**
          * Stop a chat’s background task
          * @description **Preview.** This operation may change in any release.
          *
          *     Stop one background task of the chat’s turn. The receipt says how the stop ended; `unconfirmed` and `failed` still mean the stop was asked of a real task. A task that already stopped is refused `task_not_running`.
          */
-        post: operations["sessions.stop_task"];
-        delete?: never;
+        delete: operations["sessions.stop_task"];
         options?: never;
         head?: never;
         patch?: never;
@@ -23666,7 +23634,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: string;
+                messageId: string;
             };
             cookie?: never;
         };
