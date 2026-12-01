@@ -124,6 +124,11 @@ let gatePathEntries = #"""
 ^apps/server/src/services/space-computers/
 ^apps/server/src/services/tools-port/
 ^apps/server/src/services/runtimes/connector-mcp/
+^apps/server/src/services/runtimes/opencode/mcp/
+^apps/server/src/services/runtimes/doe/mcp\.ts$
+^apps/server/src/services/runtimes/shared/dorkos-mcp-injection\.ts$
+^apps/server/src/services/runtimes/connector-tools\.ts$
+^apps/server/src/startup/computer-mcp-bridge\.ts$
 ^apps/server/src/services/rooms/(limits|repo|turn-guards|session-bindings)/
 ^apps/server/src/services/session/(origin|chat-messages|turn-identity|launch|reads)/
 ^apps/server/src/services/(tasks|core/agent-identity|core/external-mcp)/

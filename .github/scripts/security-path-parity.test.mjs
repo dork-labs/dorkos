@@ -222,6 +222,27 @@ const additions = [
     'apps/server/src/services/runtimes/connector-mcp/agent-runtime-server.ts',
     'apps/server/src/services/runtimes/connector-mcps/agent-runtime-server.ts',
   ],
+  // DOR-5484 (C10-5): where each runtime is handed the DorkOS tool server.
+  [
+    'apps/server/src/services/runtimes/opencode/mcp/mcp-manager.ts',
+    'apps/server/src/services/runtimes/opencode/mcps/mcp-manager.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/doe/mcp.ts',
+    'apps/server/src/services/runtimes/doe/mcp-old.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/shared/dorkos-mcp-injection.ts',
+    'apps/server/src/services/runtimes/shared/dorkos-mcp-injections.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/connector-tools.ts',
+    'apps/server/src/services/runtimes/connector-tools-old.ts',
+  ],
+  [
+    'apps/server/src/startup/computer-mcp-bridge.ts',
+    'apps/server/src/startup/computer-mcp-bridges.ts',
+  ],
   // DOR-5484 (C10-1): the tools port's contract and what a computer reports.
   ['packages/shared/src/tools-port.ts', 'packages/shared/src/tools-ports.ts'],
   ['packages/shared/src/computer-records.ts', 'packages/shared/src/computer-record.ts'],
