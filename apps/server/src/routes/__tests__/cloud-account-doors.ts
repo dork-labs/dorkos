@@ -1,6 +1,6 @@
 /**
  * The `/api/cloud` hand groups with the account doors the capability mount
- * serves beside them (DOR-4978), in the app's order, with the prechecks boot
+ * serves beside them (DOR-4978), in the app's order, with the server's own prechecks
  * hands the mount, so a route test reaches every path the group used to answer.
  *
  * @module routes/__tests__/cloud-account-doors
@@ -13,20 +13,17 @@ import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import type { MountedGroup } from '../../http/__tests__/hono-group-listener.js';
 import { createCloudAccountDomain } from '../../services/core/cloud/cloud-account-capabilities.js';
 import { getCloudLinkManager } from '../../services/core/auth/cloud-link.js';
-import { CLOUD_PRECHECKS } from '../cloud-account-prechecks.js';
 import cloudRouter from '../cloud.js';
 
 /**
  * The mount's account doors, as boot serves them.
  *
- * @param prechecks - The prechecks it runs; boot's by default. A test of a hand
+ * @param prechecks - Prechecks that replace the server's own (`precheckOf`). A test of a hand
  *   group it mounts without its gate leaves that gate's precheck out the same way.
  */
-export function cloudAccountDoors(
-  prechecks: CapabilityDoorPorts['prechecks'] = CLOUD_PRECHECKS
-): MountedGroup {
+export function cloudAccountDoors(prechecks?: CapabilityDoorPorts['prechecks']): MountedGroup {
   const domain = createCloudAccountDomain({ startLink: () => getCloudLinkManager().startLink() });
-  return capabilityGroup(domain, {}, { prechecks });
+  return capabilityGroup(domain, {}, prechecks ? { prechecks } : undefined);
 }
 
 /**
@@ -65,3 +62,13 @@ export const HELD_ACCOUNT_WRITES = new Map<string, readonly [string, string] | u
   ['reopen a space', ['cloud.space', 'Reopen this space on your DorkOS account.']],
   ['resend a move', undefined],
 ]);
+
+/**
+ * The account doors, then the hosted-space group at its mount with neither its
+ * gate nor the doors' `hosted-spaces` precheck: a test of the routes themselves.
+ *
+ * @param routes - The hosted-space group.
+ */
+export function ungatedSpaceGroups(routes: Hono<ApiEnv>): MountedGroup[] {
+  return cloudGroups(routes, '/api/cloud/communities', { 'hosted-spaces': () => undefined });
+}

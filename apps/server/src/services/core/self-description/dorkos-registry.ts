@@ -260,7 +260,8 @@ export function composeDorkOsCapabilityRegistry(
     );
   }
   // The owner's access doors and the provider statuses, on `/api/connectors` (DOR-4978).
-  if (deps.connectionAccessDeps) domains.push(connectionAccessDomain);
+  // The spend limit read sits behind the account-decision bar the connector doors wire.
+  if (deps.connectionAccessDeps) domains.push(connectionAccessDomain, spendingReadDomain);
   if (deps.providerKeyDeps) domains.push(providerKeyDomain);
   // The person's extension doors, on `/api/extensions` behind the person bar, and the
   // mini app lists beside them, which any caller reads (DOR-4978).
@@ -374,7 +375,7 @@ export function composeDorkOsCapabilityRegistry(
   domains.push(turnControlDomain, chatWindowDomain);
   if (deps.continueOptionsDeps) domains.push(continueOptionsDomain);
   // The DorkOS account's reads and doors, on every server as the hand routes were (DOR-4978).
-  domains.push(cloudReadDomain, cloudAccountDomain, spendingReadDomain);
+  domains.push(cloudReadDomain, cloudAccountDomain);
   // Unconditional too: the folder picker, the diff review and the workspace
   // reads read the filesystem and process-wide stores every server has, so
   // their paths answer wherever the hand routes used to. The file browser too

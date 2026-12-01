@@ -83,6 +83,7 @@ import { isDocOperatorAccount } from '../services/canvas/doc-channel/doc-source-
 import { readCallerPrincipal } from '../lib/caller-principal.js';
 import { notificationEntitlement } from '../services/notifications/notification-entitlement.js';
 import { problemRefusalUnlessOwner } from './cloud-owner-bar.js';
+import { precheckOf } from './cloud-account-prechecks.js';
 import { CONFIRM_ANOTHER_WAY, frontDoorProblem } from './front-door-step-up.js';
 import {
   accountDecisionBar,
@@ -195,7 +196,7 @@ export async function dispatchCapability(
 
   const http = capability.surfaces.http;
   // A declared precheck answers first, as the hand group's middleware did.
-  const unavailable = http?.precheck && dispatch.ports?.prechecks?.[http.precheck]?.();
+  const unavailable = http?.precheck && precheckOf(http.precheck, dispatch.ports)?.();
   if (unavailable) return sendProblem(c, unavailable);
 
   const facts = honoRequestFacts(c);

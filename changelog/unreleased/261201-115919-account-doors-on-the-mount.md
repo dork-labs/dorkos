@@ -1,6 +1,7 @@
 ---
 covers:
   - "feat(api): the DorkOS account's held writes and the spend limit read run through the capability mount"
+  - "fix(api): the account doors' first answers need no wiring, and the spend read starts with the connector doors"
 ---
 
 ### Changed

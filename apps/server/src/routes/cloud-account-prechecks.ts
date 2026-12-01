@@ -8,13 +8,15 @@
  * - `hub-account-link`: on a hub, whose account link belongs to DorkOS Cloud,
  *   a link write answers `hub_linked_by_cloud`.
  *
- * Each reads only process-wide state, never the request. Wired beside the
- * connector store's check at boot (`startup/steps/core-routes.ts`).
+ * Each reads only process-wide state, never the request, so the mount runs
+ * them with no wiring ({@link precheckOf}): every composition of the app keeps
+ * today's first answer. Boot wires only the connector store's check.
  *
  * @module routes/cloud-account-prechecks
  */
 import { problemBody } from '@dorkos/http-kit';
 import type { HttpPrecheck } from '@dorkos/shared/capabilities';
+import type { CapabilityDoorPorts } from './capability-dispatch.js';
 import type { Problem } from '@dorkos/shared/problem';
 
 import { currentServerRole } from '../lib/server-role.js';
@@ -44,3 +46,18 @@ export const CLOUD_PRECHECKS = {
       : problemBody(SPACES_DISABLED_CODE, { detail: SPACES_DISABLED_DETAIL }),
   'hub-account-link': hubAccountLinkRefusal,
 } as const satisfies Partial<Record<HttpPrecheck, () => Problem | undefined>>;
+
+/**
+ * The check a declared precheck runs: the one the doors were handed, else the
+ * server's own (`CLOUD_PRECHECKS`), else none.
+ *
+ * @param name - The capability's declared precheck.
+ * @param ports - What the doors were handed.
+ */
+export function precheckOf(
+  name: HttpPrecheck,
+  ports: CapabilityDoorPorts | undefined
+): (() => Problem | undefined) | undefined {
+  const own: Partial<Record<HttpPrecheck, () => Problem | undefined>> = CLOUD_PRECHECKS;
+  return ports?.prechecks?.[name] ?? own[name];
+}

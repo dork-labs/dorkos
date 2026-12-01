@@ -137,6 +137,7 @@ import {
   CLOUD_FOLDER_READS,
   createCloudReadDomain,
 } from '../services/core/cloud/cloud-read-capabilities.js';
+import { createCloudAccountDomain } from '../services/core/cloud/cloud-account-capabilities.js';
 import { spacesEnabled } from '../services/communities/spaces-config.js';
 
 const target = swappableServer();
@@ -144,13 +145,14 @@ const target = swappableServer();
 /** A finished app with the production API mounts, routed as the running server routes. */
 function bootApp() {
   const admission = new MainRequestAdmission();
-  // The hosted-space name check is a capability the mount serves (DOR-4978).
+  // The hosted-space name check and writes are capabilities the mount serves (DOR-4978).
   const cloudReads = createCloudReadDomain({
     ...CLOUD_FOLDER_READS,
     linkSummary: () => ({ linked: false, accountLabel: null, lastHeartbeatAt: null }),
     spacesEnabled,
   });
-  const capabilities = composeRegistry([cloudReads], { logger: noopLogger });
+  const cloudDoors = createCloudAccountDomain({ startLink: async () => ({}) as never });
+  const capabilities = composeRegistry([cloudReads, cloudDoors], { logger: noopLogger });
   return target.mount(composedListener(admission, { capabilities }));
 }
 
