@@ -70,6 +70,7 @@ const claudeCode: GuardPath = async (command, check) => {
       tool_name: 'Bash',
       tool_input: { command },
       tool_use_id: 'toolu_1',
+      cwd: roots.cwd,
     } as unknown as HookInput,
     undefined,
     { signal: new AbortController().signal }
@@ -87,6 +88,7 @@ const listCheck =
       command,
       roots: { cwd: work, data, home, accounts: [], agentFolders: [work], agentHomes: [agent] },
       full: true,
+      raisesCard: true,
       runtime,
       check,
     });
