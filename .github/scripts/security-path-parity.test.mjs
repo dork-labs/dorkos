@@ -147,8 +147,12 @@ const additions = [
   // queue-supersede cancels queue runs with an actions: write token (DOR-5579).
   ['scripts/queue-supersede.sh', 'scripts/test-queue-supersede.sh'],
   // The daily release's driver and its tag and branch checks (DOR-5574), and the scripts the
-  // review and security-verdict workflows run. Their tests and fixtures stay ungated.
-  ['scripts/daily-release.sh', 'scripts/test-daily-release.sh'],
+  // review and security-verdict workflows run. Their tests and fixtures stay ungated, except
+  // the daily release's two suites, which pin its permissions and skips (Security S2).
+  ['scripts/daily-release.sh', 'scripts/daily-releases.sh'],
+  ['scripts/test-daily-release.sh', 'scripts/test-daily-releases.sh'],
+  ['scripts/test-daily-release-rehearse.sh', 'scripts/test-daily-release.sh.bak'],
+  ['scripts/release/daily-release-rehearse.sh', 'scripts/test-daily-release-rehearsal.sh'],
   ['scripts/classify-review-failure.sh', 'scripts/classify-review-failures.sh'],
   ['scripts/review-gh.sh', 'scripts/fixtures/review-gh/permissive-helper.sh'],
   ['scripts/review-mode.sh', 'scripts/test-review-mode.sh'],
