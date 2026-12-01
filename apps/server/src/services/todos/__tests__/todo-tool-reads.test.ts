@@ -451,7 +451,9 @@ describe('to-do tools mark a turn only when a row carries outside words (DOR-466
     expect(
       await call('todo_promises.add', { what: 'Draft the made-up brief' }, chat)
     ).toMatchObject({ ok: true });
-    await call('todo_promises.list', {}, chat);
+    expect(await call('todo_promises.list', {}, chat)).toMatchObject({
+      todoPromises: expect.arrayContaining([expect.objectContaining({ state: 'open' })]),
+    });
     expect(marked(chat)).toBe(false);
     expect(await call('connectors.execute_write', { to: 'pat@example.invalid' }, chat)).toEqual({
       sent: true,
