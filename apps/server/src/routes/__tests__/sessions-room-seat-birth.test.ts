@@ -12,7 +12,11 @@ import {
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { OpenCodeRuntime } from '../../services/runtimes/opencode/opencode-runtime.js';
 import { OpenCodeSessionMap } from '../../services/runtimes/opencode/sessions/session-map.js';
+import { AuthorRegistry } from '../../services/rooms/author-registry.js';
+import { roomSessionPlace } from '../../services/rooms/repo/room-turn-place.js';
+import { RoomStore } from '../../services/rooms/room-store.js';
 import { onDispatchLifecycle } from '../../services/session/message-dispatcher.js';
+import { launchRoomTurn } from '../../services/session/turn-port/room-launch.js';
 import {
   cwd,
   harness,
@@ -252,4 +256,75 @@ it("an outside author's first turn on the owner's seat seeds no level and is bor
     permissionModeByPerson: null,
   });
   expect(pendingBirth()).toBeUndefined();
+});
+
+it("takes the owner's first message before the seat's scheduled room turn, which then runs once on the same chat", async () => {
+  const { sessionId, roomId, agentId, pendingBirth } = makeOwnerRoomSeat('minted', 'before-turn');
+  runtime.withScenarios([reply, reply]);
+  const settled = vi.fn();
+  const stop = onDispatchLifecycle((event) => {
+    if (event.phase === 'settled' && event.sessionId === sessionId) settled(event);
+  });
+  const store = new RoomStore(harness.db());
+  const place = roomSessionPlace({
+    bindings: store.sessionLedger,
+    authors: new AuthorRegistry(harness.db()),
+    seatBirth: store.roomSeatBirth.bind(store),
+    worktrees: () => null,
+  });
+  const sends = () =>
+    runtime.sendMessage.mock.calls.filter(([id]) => id === sessionId).map(([, words]) => words);
+  try {
+    // The owner writes first: the seat's chat is born a person's chat, under the seat's agent.
+    const first = await send(sessionId);
+    expect(first.status).toBe(202);
+    await vi.waitFor(() => expect(settled).toHaveBeenCalledTimes(1));
+    const born = row(sessionId);
+    expect(born).toMatchObject({
+      runtime: 'opencode',
+      agentPath: cwd,
+      launchOrigin: 'interactive',
+      modelLaunchState: 'pending-v1',
+    });
+    expect(pendingBirth()).toBeUndefined();
+
+    // The room's scheduled turn comes later, on the same seat, as the room launches it.
+    const turn = await launchRoomTurn(
+      {
+        runtimes: runtimeRegistry,
+        runtimeTypeOf: async () => 'opencode',
+        pendingSeatBirth: (id) => place.pendingSeatBirth?.(id),
+      },
+      {
+        runId: randomUUID(),
+        attempt: 1,
+        sessionId,
+        content: 'Scheduled room fixture',
+        origin: { kind: 'room', externalAuthor: false },
+        wireOrigin: 'room',
+        room: {
+          roomId,
+          authorId: agentId,
+          turnId: randomUUID(),
+          agentPath: cwd,
+          bound: true,
+          context: JSON.stringify({ room: { id: roomId, kind: 'channel', name: 'before-turn' } }),
+        },
+      } as unknown as Parameters<typeof launchRoomTurn>[1]
+    );
+    expect(turn.answer).toEqual({ accepted: true });
+    await vi.waitFor(() => expect(settled).toHaveBeenCalledTimes(2));
+
+    // One chat, born once: the room's turn neither re-births it nor opens a second one.
+    expect(row(sessionId)).toMatchObject({
+      runtime: 'opencode',
+      agentPath: cwd,
+      launchOrigin: 'interactive',
+    });
+    expect(pendingBirth()).toBeUndefined();
+    expect(store.sessionLedger.bindingForSession(sessionId)?.sessionId).toBe(sessionId);
+    expect(sends()).toEqual(['Owned first-send fixture', 'Scheduled room fixture']);
+  } finally {
+    stop();
+  }
 });
