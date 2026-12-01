@@ -1288,9 +1288,10 @@ contractSuite(
       expect: { status: 404, schema: problemWith('unknown_capability') },
     },
     {
-      name: 'GET /unclaimed-chats does not exist',
+      // A capability the mount serves (DOR-4978), like /adapters above.
+      name: 'GET /unclaimed-chats is not on this computer',
       path: '/api/relay/unclaimed-chats',
-      expect: { status: 404, body: NOT_FOUND },
+      expect: { status: 404, schema: problemWith('unknown_capability') },
     },
     {
       name: 'POST a JSON webhook does not exist',
