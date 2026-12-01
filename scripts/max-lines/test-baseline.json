@@ -178,7 +178,7 @@
     "apps/server/src/services/harness/__tests__/status-model.test.ts": 1022,
     "apps/server/src/services/identity/__tests__/aggregate-team.test.ts": 819,
     "apps/server/src/services/marketplace-mcp/__tests__/confirmation-provider.test.ts": 589,
-    "apps/server/src/services/marketplace-mcp/__tests__/tool-install.test.ts": 575,
+    "apps/server/src/services/marketplace-mcp/__tests__/tool-install.test.ts": 503,
     "apps/server/src/services/marketplace-mcp/__tests__/tool-update.test.ts": 592,
     "apps/server/src/services/marketplace/__tests__/integration.test.ts": 576,
     "apps/server/src/services/marketplace/__tests__/transaction.test.ts": 622,
