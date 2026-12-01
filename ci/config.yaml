@@ -46,8 +46,8 @@ data_tag_ruleset_id: 23705388
 #     until its release identity moves to main in its own PR) or with
 #     `dispatch_condition`, and on the dispatch refuse any copy but main's too.
 # Never a top-level `||` after either. The census refuses a job that breaks
-# one. This is not the lock (the environments' reviewer and deployment refs
-# are); it keeps a later edit from quietly dropping the gate.
+# one. It is defense in depth: it keeps a later edit from quietly dropping
+# the gate.
 tag_gate:
   workflows:
     - desktop-release.yml
@@ -75,17 +75,17 @@ tag_gate:
 # reads one of these secrets without naming its environment. Names and
 # settings only, never values.
 #
-# `prevent_self_review` is false on all three for the pilot: Dorian is both
-# the one who dispatches a release and its only reviewer, and with it on he
-# could not approve his own run. It becomes true on `release` and
-# `release-mirrors` once DOR-4036's approver account is the reviewer, so whoever
-# starts a run can never approve it.
+# `release` and `release-mirrors` have had no reviewer since 2026-11-30
+# (Dorian's call): a release run goes straight through, and each runs from
+# main only. With no reviewer rule
+# `prevent_self_review` is off on all three. If a reviewer comes back, list it
+# here and decide `prevent_self_review` with it (DOR-4036).
 secret_environments:
   # Signing: main's own copy of desktop-release.yml, dispatched on main. Never
   # a tag or another branch: those run their own copy of the workflow.
   - name: release
-    reviewers: [doriancollier]
-    prevent_self_review: false # true once DOR-4036's approver account is the reviewer
+    reviewers: []
+    prevent_self_review: false
     refs:
       - { name: main, type: branch }
     secrets:
@@ -96,8 +96,8 @@ secret_environments:
   # Publishing to Docker Hub and the Homebrew tap: main's own copy of
   # publish-docker.yml and update-homebrew.yml, dispatched on main.
   - name: release-mirrors
-    reviewers: [doriancollier]
-    prevent_self_review: false # true once DOR-4036's approver account is the reviewer
+    reviewers: []
+    prevent_self_review: false
     refs:
       - { name: main, type: branch }
     secrets:

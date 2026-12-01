@@ -344,6 +344,15 @@ tracked:
       passed every job of one of the failing job families, in the window. Read
       by hand from the bisect notes on the after-merge-failure issues and the
       runs' jobs (ledger 261130-233306); not computed by the daily collector.
+  - id: tracked.dead-queue-builds
+    unit: ratio
+    definition: >-
+      Share of merge-queue builds (one per test.yml merge_group run) that
+      kept running for more than 5 minutes after GitHub had thrown the build
+      away (a newer build of the same PR started, or the build neither merged
+      nor was the PR's last build), among all queue builds in the window.
+      Read by hand from the Actions runs API (ledger 261130-212813); not
+      computed by the daily collector.
 
 slo_metrics:
   - headroom

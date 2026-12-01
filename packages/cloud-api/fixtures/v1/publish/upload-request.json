@@ -1,0 +1,17 @@
+{
+  "pageId": "pg_000001",
+  "files": [
+    {
+      "path": "index.html",
+      "sha256": "e015beb9f3fa6b76138a6d8f6334efeae21d8b2769dc1c997b560b25784a3688",
+      "bytes": 20,
+      "contentType": "text/html; charset=utf-8"
+    },
+    {
+      "path": "style.css",
+      "sha256": "7c98040a541657584690ae2a1cc3b42a8b53b159cc60c5d3abbfecbaeac6c94a",
+      "bytes": 6,
+      "contentType": "text/css; charset=utf-8"
+    }
+  ]
+}

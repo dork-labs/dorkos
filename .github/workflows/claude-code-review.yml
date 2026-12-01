@@ -886,7 +886,7 @@ jobs:
       # Raising the budget is not the fix. The overshoot is relative to whatever
       # cap is set, so a bigger number moves the cliff instead of removing it —
       # and the cap has to stay, because it is what bounds a runaway loop inside
-      # the 25-minute job timeout above.
+      # the 45-minute job timeout above.
       #
       # What this line costs, stated plainly: a failure here is now silent on its
       # own, so the two steps below are the ONLY things between a broken reviewer
@@ -1274,6 +1274,8 @@ jobs:
           # `false` and cannot leak the value.
           HAVE_SECOND_OAUTH: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN_FALLBACK != '' }}
           HAVE_API_KEY: ${{ secrets.CLAUDE_REVIEW_API_KEY != '' }}
+          # The same folder the review step writes Security lens details to.
+          REVIEW_FINDINGS_DIR: ${{ runner.temp }}/security-findings
         run: |
           exec_file="$EXECUTION_FILE"
           if [ -z "$exec_file" ] || [ ! -f "$exec_file" ]; then
@@ -1293,6 +1295,11 @@ jobs:
             echo "no retry on a second credential (the first run did not end on a usage limit, or no second credential is set)"
             exit 0
           fi
+
+          # The first attempt may have saved Security lens details before it
+          # ran out of usage. Clear them, so what reaches Security comes from
+          # the attempt whose verdict is on the PR, never from the one that stopped.
+          rm -rf "$REVIEW_FINDINGS_DIR"
 
           primary_log="$RUNNER_TEMP/claude-execution-output.first.json"
           if mv "$exec_file" "$primary_log" 2>/dev/null; then

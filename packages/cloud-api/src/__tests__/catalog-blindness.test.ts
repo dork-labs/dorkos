@@ -157,6 +157,13 @@ const CATALOG_NAME_CONTROL = {
  */
 const MECHANISM_ENUMS: Record<string, string> = {
   ProblemCodeSchema: 'failure codes describe the protocol, not what anybody bought',
+  PublishAbilitySchema: 'what a DorkOS Publish key may do; abilities the protocol defines',
+  PublishAbilityReadSchema: 'the same abilities, read tolerantly; an unknown one grants nothing',
+  PublishLimitKindSchema: 'which stated Publish limit a refusal met; names no amount',
+  PublishMalformedReasonSchema:
+    'why a Publish request could not be read; the protocol`s own refusals',
+  PublishNotPublishableReasonSchema:
+    'why a file list cannot be published; rules about files, not plans',
   ScopeSchema: 'scopes are abilities the protocol defines',
   AuthenticationKindSchema: 'which authentication flow to run; names no vendor',
   ConnectionStatusSchema: 'the lifecycle of a connection',

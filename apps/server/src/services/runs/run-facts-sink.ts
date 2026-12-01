@@ -277,6 +277,9 @@ function dispatcherFeed(
 
     liveRunOf: (chatKey) => store.liveRunOf(chatKey)?.id,
 
+    stopAsked: (runId) =>
+      store.get(runId)?.endingDetail.stopRequests?.some((asked) => asked.via === 'stop') === true,
+
     runOfQueueRow: ({ chatKey, queueMessageId }) =>
       store.transaction(() => {
         // Read the chat's live run first, so a dead boot's `starting` run of
