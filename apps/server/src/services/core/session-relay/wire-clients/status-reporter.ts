@@ -15,6 +15,7 @@
 import {
   COMPUTER_STATUS_INTERVAL_MS,
   type ComputerStatusCall,
+  type ComputerStatusRefusals,
   type ComputerStatusRuns,
 } from '@dorkos/shared/wire/status';
 import { logger } from '../../../../lib/logger.js';
@@ -27,6 +28,15 @@ export interface ComputerReportSource {
   bootKey(): string;
   /** Everything else the report carries. */
   runs(): Omit<ComputerStatusRuns, 'bootId' | 'bootKey'>;
+  /**
+   * The run of refusals from an address this computer took for its home, not
+   * yet reported (W6, `computer.status.refusals`), and forgetting it once the
+   * home took it.
+   */
+  refusals?: {
+    pending(): ComputerStatusRefusals | null;
+    delivered(sent: ComputerStatusRefusals): void;
+  };
 }
 
 /** A report with nothing in it but what this build has sources for. */
@@ -52,11 +62,13 @@ export class StatusReporter {
    * Hold the source and the way to send.
    *
    * @param source - What to report.
-   * @param send - Send one status; settles once it is answered or failed.
+   * @param send - Send one status; settles once it is answered, `true` when the home took it.
+   * @param reportsRefusals - Whether both sides agreed `computer.status.refusals`.
    */
   constructor(
     private readonly source: ComputerReportSource,
-    private readonly send: (call: ComputerStatusCall) => Promise<void>
+    private readonly send: (call: ComputerStatusCall) => Promise<boolean | void>,
+    private readonly reportsRefusals = false
   ) {}
 
   /** Report now, and every interval after. */
@@ -83,6 +95,9 @@ export class StatusReporter {
           ...this.source.runs(),
         },
       };
+      // Only under its own feature: an older home's strict schema refuses the field.
+      const refusals = this.reportsRefusals ? (this.source.refusals?.pending() ?? null) : null;
+      if (refusals) call.refusals = refusals;
     } catch (error) {
       // A source that throws skips this report; the next interval tries again.
       logger.warn('[SessionRelay] Could not build this computer’s status', {
@@ -92,10 +107,15 @@ export class StatusReporter {
     }
     this.sending = true;
     this.again = false;
-    void this.send(call).finally(() => {
-      this.sending = false;
-      if (this.again) this.report();
-    });
+    const sent = call.refusals;
+    void this.send(call)
+      .then((taken) => {
+        if (taken === true && sent) this.source.refusals?.delivered(sent);
+      })
+      .finally(() => {
+        this.sending = false;
+        if (this.again) this.report();
+      });
   }
 
   /** The connection ended. */

@@ -79,7 +79,7 @@ let gatePathEntries = #"""
 ^scripts/security-paths-check
 ^scripts/(arm-door|qa-real-data|design-ok|queue-repeat-guard|queue-reentry|queue-supersede|pr-gates-check|security-findings)\.sh$
 ^scripts/(daily-release|classify-review-failure|review-gh|review-mode|security-verdict-check)\.sh$
-^scripts/test-daily-release(-rehearse|-rebackmerge)?\.sh$
+^scripts/test-daily-release(-rehearse|-rebackmerge|-cut)?\.sh$
 ^scripts/ci/(tag-is-on-main|release-branch-contents)\.sh$
 ^ci/security/
 ^scripts/check-design-tokens\.ts$
@@ -123,6 +123,12 @@ let gatePathEntries = #"""
 ^apps/server/src/services/(spaces|identity|computers|memory|marketplace|marketplace-mcp|terminal|core-extensions|mcp-apps)/
 ^apps/server/src/services/space-computers/
 ^apps/server/src/services/tools-port/
+^apps/server/src/services/runtimes/connector-mcp/
+^apps/server/src/services/runtimes/opencode/mcp/
+^apps/server/src/services/runtimes/doe/mcp\.ts$
+^apps/server/src/services/runtimes/shared/dorkos-mcp-injection\.ts$
+^apps/server/src/services/runtimes/connector-tools\.ts$
+^apps/server/src/startup/computer-mcp-bridge\.ts$
 ^apps/server/src/services/rooms/(limits|repo|turn-guards|session-bindings)/
 ^apps/server/src/services/session/(origin|chat-messages|turn-identity|launch|reads)/
 ^apps/server/src/services/(tasks|core/agent-identity|core/external-mcp)/
@@ -133,6 +139,9 @@ let gatePathEntries = #"""
 ^apps/server/src/startup/person-gate\.ts$
 ^apps/server/src/startup/programs\.ts$
 ^apps/server/src/startup/space-computers\.ts$
+^apps/server/src/services/core/mac-home/
+^apps/server/src/startup/mac-home/
+^apps/server/src/lib/(request-classifier|server-role)\.ts$
 ^apps/server/src/startup/test-composition/
 ^apps/server/src/lib/git-safety\.ts$
 ^packages/shared/src/safe-git\.ts$

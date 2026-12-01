@@ -217,6 +217,7 @@ export function buildStatusItemNodes(
         model={runtimeChip.model}
         onChangeRuntime={runtimeChip.onChangeRuntime}
         canSelect={runtimeChip.canSelect}
+        sessionId={sessionId || undefined}
         account={runtimeChip.account}
         // Always compact here, never `compactItems`: `nodes.model` below draws
         // the model's name unconditionally, at every density, so the runtime

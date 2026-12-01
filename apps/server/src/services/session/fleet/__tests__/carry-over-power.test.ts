@@ -63,10 +63,15 @@ describe('crossRuntimePermissionMode', () => {
     expect(carriedStop(undefined, PROFILES['claude-code'])).toBe('ask');
   });
 
-  it('falls back to the target’s most restrictive mode when it has none at the stop', () => {
+  it('steps down to the nearest stop below, and answers none when nothing is at or below', () => {
     const noAct: PermissionModeDescriptor[] = PROFILES.codex.values.filter((d) => d.stop !== 'act');
     expect(
       crossRuntimePermissionMode('acceptEdits', PROFILES['claude-code'], { values: noAct })
     ).toBe(modeAt('codex', 'ask'));
+    // Only autonomy declared: an ask chat may not move there (ADR 261130-135004).
+    const onlyAutonomy = PROFILES.codex.values.filter((d) => d.stop === 'autonomy');
+    expect(
+      crossRuntimePermissionMode('default', PROFILES['claude-code'], { values: onlyAutonomy })
+    ).toBeUndefined();
   });
 });

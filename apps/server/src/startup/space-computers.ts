@@ -106,6 +106,8 @@ export function channelRecordPort(store: SpaceComputerStore, dorkHome: string): 
         store.duplicateRefused(record.id);
         tellDuplicate(record);
       }),
+    refused: (computerId, run) =>
+      onRecord(computerId, (record) => store.homeRefused(record.id, run)),
   };
 }
 

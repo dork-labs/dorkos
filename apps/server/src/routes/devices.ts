@@ -3,14 +3,15 @@
  * part 2, DOR-2969; plan `2026-10-accounts-and-devices`).
  *
  * - `GET /sessions`: the signed-in person's own sign-ins, how each came in and
- *   when it was last used. Each is named by an opaque id, never its token. A
- *   person at this computer whose gate asked for no password sees the owner's.
+ *   when it was last used, a page at a time (`cursor`, `limit`, `nextCursor`).
+ *   Each is named by an opaque id, never its token. A person at this computer
+ *   whose gate asked for no password sees the owner's.
  * - `DELETE /sessions/:id`: sign one out. Your own current one from anywhere;
  *   any other only from the owner at this computer or on an encrypted
  *   connection ({@link requirePersonAtThisComputer}, DOR-3172), so a Wi-Fi
  *   sign-in, which anyone on that network can copy, cannot sign the owner's
  *   other devices out. The desk itself never needs a sign-in to undo it.
- * - `POST /sign-out-all`: the same bar. Signs out every sign-in but the one
+ * - `DELETE /sessions`: the same bar. Signs out every sign-in but the one
  *   asking (all of them when the asking person has none).
  *
  * Every sign-out closes what that sign-in had open, through the session-delete
@@ -26,15 +27,18 @@
 import { PERSON_PROOF_HEADER } from '@dorkos/shared/person-session';
 import { personProofMatches } from '../services/core/auth/person-proof.js';
 import { Hono, type Context } from 'hono';
+import { PageQuerySchema } from '@dorkos/shared/paging';
 import {
   WifiSignInDecisionSchema,
-  type SignedInDeviceList,
+  type SignedInDevice,
   type SignOutEverywhereElseResult,
   type WifiSignInRequestList,
 } from '@dorkos/shared/signed-in-devices';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
+import { readQuery } from '../http/request-query.js';
+import { answerQueriedPage } from '../lib/paging/hand-route-page.js';
 import type { RequestFacts } from '../http/request-facts.js';
 import { requirePersonAtThisComputer } from '../lib/caller-authority.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
@@ -46,6 +50,7 @@ import {
   requestSessionRoute,
 } from '../services/core/auth/sessions/session-route.js';
 import {
+  deviceIdOf,
   findSignedInDevice,
   listSignedInDevices,
   signOutOtherSessions,
@@ -118,6 +123,13 @@ async function resolveCaller(c: Context<ApiEnv>): Promise<DevicesCaller | null |
   return owner ? { userId: owner.id, atThisComputer } : null;
 }
 
+/** Who reads the devices list, by opaque ids, for its cursors. */
+function readerOf(caller: DevicesCaller | null): string {
+  if (!caller) return 'nobody';
+  const session = caller.sessionId === undefined ? '' : deviceIdOf(caller.sessionId);
+  return `${deviceIdOf(caller.userId)}:${session}`;
+}
+
 /**
  * Build the routes mounted at `/api/devices`.
  *
@@ -131,18 +143,29 @@ export function createDevicesRoutes(auth: () => Auth | undefined = getAuth): Hon
     await next();
   });
 
+  // A page at a time (DOR-4982), in the order the list always had: the asking
+  // sign-in first, then the most recently used. A sign-in used while the pages
+  // are read moves up, so that one walk can miss it.
   router.get('/sessions', async (c) => {
     const instance = auth();
-    const empty: SignedInDeviceList = { sessions: [], canSignOutOthers: false };
-    if (!instance) return c.json(empty);
-    const caller = await resolveCaller(c);
+    const caller = instance ? await resolveCaller(c) : null;
     if (caller instanceof Response) return caller;
-    if (!caller) return c.json(empty);
-    const body: SignedInDeviceList = {
-      sessions: await listSignedInDevices(instance, caller.userId, caller.sessionId),
-      canSignOutOthers: caller.atThisComputer,
-    };
-    return c.json(body);
+    const query = PageQuerySchema.strict().safeParse(readQuery(c));
+    if (!query.success) return validationProblem(c, query.error);
+    return answerQueriedPage<SignedInDevice>(c, query.data, {
+      // Each person's own sign-ins, their own first: a cursor is theirs alone,
+      // and names them by opaque ids, never a session id.
+      list: `signed-in-devices:${readerOf(caller)}`,
+      noun: 'sessions',
+      read: async () => ({
+        rows:
+          instance && caller
+            ? await listSignedInDevices(instance, caller.userId, caller.sessionId)
+            : [],
+        alongside: { canSignOutOthers: caller?.atThisComputer ?? false },
+      }),
+      keyOf: (device) => [`${device.current ? 1 : 0}${device.lastSeenAt}`, device.id],
+    });
   });
 
   router.delete('/sessions/:id', async (c) => {
@@ -258,7 +281,7 @@ export function createDevicesRoutes(auth: () => Auth | undefined = getAuth): Hon
     return c.json(approved);
   });
 
-  router.post('/sign-out-all', async (c) => {
+  router.delete('/sessions', async (c) => {
     const instance = auth();
     const caller = instance ? await resolveCaller(c) : null;
     if (caller instanceof Response) return caller;

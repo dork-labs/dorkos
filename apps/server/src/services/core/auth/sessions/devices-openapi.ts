@@ -7,6 +7,7 @@
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
+import { PageQuerySchema, nextCursorOutput } from '@dorkos/shared/paging';
 import {
   SignedInDeviceListSchema,
   SignOutEverywhereElseResultSchema,
@@ -53,9 +54,19 @@ export function registerDevicesOpenApi(registry: OpenAPIRegistry): void {
     description:
       "The signed-in person's own live sign-ins: how each came in, when it was made and last " +
       'used, and which one is asking. Each is named by an opaque id, never its token. A person ' +
-      "at this computer whose gate asks for no password sees the owner's.",
+      "at this computer whose gate asks for no password sees the owner's. A page at a time, " +
+      'the asking one first, then the most recently used: pass `nextCursor` back as `cursor` ' +
+      'for the next page; null on the last one.',
+    request: { query: PageQuerySchema },
     responses: {
-      200: json(SignedInDeviceListSchema, 'The sign-ins, the asking one first'),
+      200: json(
+        SignedInDeviceListSchema.extend({ nextCursor: nextCursorOutput }),
+        'One page of sign-ins, the asking one first'
+      ),
+      400: problemResponse(
+        '`invalid_request`: `limit` is out of range, the query has another field, or the ' +
+          'cursor was not given by this list'
+      ),
       401: SIGNED_OUT,
       403: PEOPLE_ONLY,
     },
@@ -81,8 +92,10 @@ export function registerDevicesOpenApi(registry: OpenAPIRegistry): void {
   });
 
   registry.registerPath({
-    method: 'post',
-    path: '/api/devices/sign-out-all',
+    method: 'delete',
+    path: '/api/devices/sessions',
+    // Set by hand: the derived `devices.deleteSessions` is signing out one device.
+    operationId: 'devices.deleteOtherSessions',
     tags: TAGS,
     summary: 'Sign out everywhere else',
     description:

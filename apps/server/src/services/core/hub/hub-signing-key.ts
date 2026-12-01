@@ -21,7 +21,12 @@
  *   with the relay's label line is refused, so a signature from it means
  *   nothing anywhere else.
  *
- * A person's own computer has no hub key; both readers throw there.
+ * **A Mac that is a home** for other computers (spec `space-computer-contract`
+ * §4.6, step W6) makes the same key, in the same file, when its owner mints
+ * its first agent-computer link code (`services/core/mac-home/`), and loads it
+ * at boot when the file is there. Its readers then answer on that Mac. A
+ * person's own computer that has never minted such a code has no key, and
+ * both readers throw there.
  *
  * @module services/core/hub/hub-signing-key
  */
@@ -49,6 +54,9 @@ export const HUB_KEY_SIGNS_ONLY = 'dorkos-session-relay/v1\n';
 
 /** The loaded key: its private half, and its public half as Cloud and a Mac see it. */
 let loaded: { privateKey: KeyObject; publicKey: string } | null = null;
+
+/** Whether this computer loaded or made the key as a Mac home (step W6). */
+let macHome = false;
 
 /** The public half of a private key: base64url of the raw 32 bytes. */
 function publicHalf(privateKey: KeyObject): string {
@@ -136,8 +144,41 @@ function syncDirectory(dir: string): void {
   }
 }
 
+/**
+ * Load a Mac home's key at boot, when its owner made one (step W6). A Mac with
+ * no key file stays without one until its owner mints an agent-computer code.
+ *
+ * @param dorkHome - The DorkOS data directory.
+ * @returns Whether a key was loaded.
+ */
+export function loadMacHomeKey(dorkHome: string): boolean {
+  if (currentServerRole() !== 'computer') return false;
+  const found = loaded !== null || loadHubSigningKey(dorkHome);
+  if (found) macHome = true;
+  return found;
+}
+
+/**
+ * A Mac home's public key, loading it, or making it when there is none and
+ * `mayCreate` (step W6): the first agent-computer link code, and only then.
+ * Made exactly as a hub's is: one atomic, owner-only write, never replaced.
+ *
+ * @param dorkHome - The DorkOS data directory.
+ * @param mayCreate - Whether a missing key may be made: the caller has checked
+ *   that no linked computer pinned a key that is now gone.
+ * @returns The public key, or `null` when there is none and it may not make one.
+ * @throws On a server that is not a person's own computer.
+ */
+export function ensureMacHomeKey(dorkHome: string, mayCreate: boolean): string | null {
+  if (currentServerRole() !== 'computer') throw new Error('Only a Mac can be a Mac home.');
+  const publicKey = ensureHubSigningKey(dorkHome, mayCreate);
+  if (publicKey !== null) macHome = true;
+  return publicKey;
+}
+
 /** The loaded key, or a throw that says why there is none. */
 function requireKey(): { privateKey: KeyObject; publicKey: string } {
+  if (currentServerRole() === 'computer' && macHome && loaded) return loaded;
   if (currentServerRole() !== 'hub') throw new Error('Only a hub has a hub signing key.');
   if (!loaded) throw new Error('This hub has no signing key yet: it has not confirmed an owner.');
   if (hubServingState().state !== 'serving')
@@ -148,7 +189,7 @@ function requireKey(): { privateKey: KeyObject; publicKey: string } {
 /**
  * The hub's public key: base64url of the raw 32 bytes (43 characters).
  *
- * @throws On a person's own computer, on a hub with no key yet, or on a
+ * @throws On a person's own computer that is not a Mac home, on a hub with no key yet, or on a
  *   hub that does not serve anybody now.
  */
 export function hubSigningPublicKey(): string {
@@ -161,7 +202,7 @@ export function hubSigningPublicKey(): string {
  * @param data - The transcript's exact bytes; must start with
  *   {@link HUB_KEY_SIGNS_ONLY}.
  * @returns The 64-byte Ed25519 signature.
- * @throws On a person's own computer, on a hub with no key yet, on a hub
+ * @throws On a person's own computer that is not a Mac home, on a hub with no key yet, on a hub
  *   that does not serve anybody now, or for data that is not a relay
  *   transcript.
  */
@@ -181,4 +222,5 @@ export function signWithHubKey(data: Uint8Array): Buffer {
  */
 export function resetHubSigningKeyForTests(): void {
   loaded = null;
+  macHome = false;
 }

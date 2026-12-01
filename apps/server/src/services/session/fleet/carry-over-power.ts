@@ -11,7 +11,10 @@
  * 2. the stop is capped at `act`: autonomy and bypass are never carried across
  *    runtimes, because the consent behind them was given for one runtime;
  * 3. the target mode is the one the TARGET runtime's profile puts at that stop,
- *    else the target's most restrictive trust mode.
+ *    else at the nearest stop below it, never above;
+ * 4. a target that declares no trust mode at that stop or below gets no move
+ *    at all (ADR `261130-135004`, decision 7): the answer is `undefined`, and
+ *    every start that crosses runtimes refuses on it.
  *
  * Pure: both profiles are inputs.
  *
@@ -20,7 +23,7 @@
 import type { PermissionStop } from '@dorkos/shared/agent-runtime';
 import type { SessionSettings } from '@dorkos/shared/schemas';
 import {
-  resolveStopMode,
+  PERMISSION_STOPS,
   resolveTrustStops,
   type DeclaredPermissionModes,
 } from '@dorkos/shared/permission-semantics';
@@ -44,13 +47,16 @@ export function carriedStop(
 }
 
 /**
- * The mode a session carried over to another runtime starts at.
+ * The mode a session carried over to another runtime starts at: the target's
+ * mode at the source's capped stop, or at the nearest stop below it. The one
+ * rule for every start that crosses runtimes; it never answers a mode above
+ * the source's stop.
  *
  * @param sourceMode - The source session's stored mode, or undefined for none.
  * @param source - The source runtime's declared modes.
  * @param target - The target runtime's declared modes.
  * @returns The target mode id, or `undefined` when the target declares no
- *   trust mode at all (the caller then writes none).
+ *   trust mode at that stop or below: then nothing may move there.
  */
 export function crossRuntimePermissionMode(
   sourceMode: string | undefined,
@@ -58,8 +64,11 @@ export function crossRuntimePermissionMode(
   target: DeclaredPermissionModes | undefined
 ): string | undefined {
   if (!target) return undefined;
-  const stop = carriedStop(sourceMode, source);
-  return resolveStopMode(stop, target.values) ?? resolveTrustStops(target.values)[0]?.mode.id;
+  const ceiling = PERMISSION_STOPS.indexOf(carriedStop(sourceMode, source));
+  const within = resolveTrustStops(target.values).filter(
+    (s) => PERMISSION_STOPS.indexOf(s.stop) <= ceiling
+  );
+  return within.at(-1)?.mode.id;
 }
 
 /** The settings a moved session copies: preference and power, never anything else. */

@@ -23,6 +23,7 @@ import {
   ToolsPortContextSchema,
   toolsPortRefusal,
   type ToolsPort,
+  type ToolsPortContext,
 } from '@dorkos/shared/tools-port';
 import { logger } from '../../lib/logger.js';
 import { createToolLister, type LeftOutTools } from './list.js';
@@ -45,6 +46,28 @@ export interface ToolsPortDeps {
 }
 
 /**
+ * Whether a context fails only on its agent id's form, on a loopback call
+ * whose agent id is the one the server's principal names. A loopback context
+ * is built by the server from that principal, and an agent's id is whatever
+ * its `agent.json` holds: DorkOS mints ULIDs, but one written elsewhere may
+ * not be one, and its turns must not lose their tools for it. The run rule
+ * still checks the id against the principal and the run.
+ */
+function serverNamedAgent(
+  ctx: ToolsPortContext,
+  caller: LoopbackCaller,
+  issues: readonly { path: readonly PropertyKey[] }[]
+): boolean {
+  const claims = caller.principal.claims;
+  return (
+    caller.transport === 'loopback' &&
+    claims.kind === 'runtime' &&
+    ctx.agentId === claims.agentId &&
+    issues.every((issue) => issue.path.length === 1 && issue.path[0] === 'agentId')
+  );
+}
+
+/**
  * Compose the port.
  *
  * @param deps - The tools, the run reads and who hears about tools left out.
@@ -62,9 +85,10 @@ export function createToolsPort(deps: ToolsPortDeps): ToolsPort<LoopbackCaller> 
           return toolsPortRefusal('tool_not_found');
         }
         const parsed = ToolsPortContextSchema.safeParse(ctx);
-        decided = parsed.success
-          ? runOfCall(deps.runs, parsed.data, caller)
-          : { refused: 'a malformed context' };
+        decided =
+          parsed.success || serverNamedAgent(ctx, caller, parsed.error.issues)
+            ? runOfCall(deps.runs, parsed.success ? parsed.data : ctx, caller)
+            : { refused: 'a malformed context' };
       } catch (error) {
         // A read that failed before anything was decided runs nothing.
         logger.error('[tools-port] a call could not be decided', {

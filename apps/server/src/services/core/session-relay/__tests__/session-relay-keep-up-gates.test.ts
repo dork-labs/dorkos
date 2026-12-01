@@ -38,7 +38,9 @@ describe('the facts every dial reads', () => {
 
 describe('a refusal from the home on the live dialer', () => {
   it('is written to the audit log once, as DorkOS’s own event, readable by the owner', async () => {
-    const events = await auditAfterRefusal();
+    const { events, refusalsKept } = await auditAfterRefusal();
+    // Not an agent computer's own link: no run is kept for a home to hear of (W6).
+    expect(refusalsKept).toBe(false);
     expect(events).toMatchObject([
       {
         action: 'relay.home.refused',

@@ -206,6 +206,8 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
       'DELETE /api/program-claims',
       // Renaming a computer (W5): `act`, no network mode, so the dispatcher refuses Wi-Fi.
       'PATCH /api/space-computers/:hostId',
+      // Continuing a chat on another runtime (DOR-5552): `act`, no network mode, so refused.
+      'POST /api/sessions/:sessionId/continue-on-runtime',
     ],
   'Work and agents at the chat level: tasks, to-dos, agent settings': [
     'DELETE /api/tasks/:id',
@@ -360,7 +362,7 @@ const MOUNTS: Readonly<Record<string, string>> = {
   'ALL /api/connectors/connections/:connectionId/events': 'An app’s event stream.',
   'ALL /api/connectors/connections/:connectionId/events/*': 'An app’s event stream.',
   'ALL /api/connectors/providers/*': 'Group middleware; stored keys are refused by path.',
-  'ALL /api/devices/*': 'Group middleware; sign-out-all is refused by path.',
+  'ALL /api/devices/*': 'Group middleware; signing out everywhere else is refused by path.',
   'ALL /api/owner-factors/*': 'Group middleware; its writes are refused by path.',
   'ALL /api/docs': 'The API reference, read only.',
   'ALL /api/docs/*': 'The API reference, read only.',
@@ -377,6 +379,8 @@ const MOUNTS: Readonly<Record<string, string>> = {
   'ALL /api/sign-in-landings/*': 'Group middleware for sign-in landing pages.',
   'ALL /api/test/mcp-oauth/mcp': 'Test runtime only.',
   'ALL /mcp': 'Agent tools; a cookie is refused there, a key decides.',
+  'ALL /relay/computer': 'A Mac home’s dial path: 404 here, served only on its pipes (W6).',
+  'ALL /relay/link': 'A Mac home’s link path: 404 here, served only on its pipes (W6).',
 };
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);

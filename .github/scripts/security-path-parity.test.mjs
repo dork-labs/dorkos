@@ -148,12 +148,14 @@ const additions = [
   ['scripts/queue-supersede.sh', 'scripts/test-queue-supersede.sh'],
   // The daily release's driver and its tag and branch checks (DOR-5574), and the scripts the
   // review and security-verdict workflows run. Their tests and fixtures stay ungated, except
-  // the daily release's three suites, which pin its permissions, skips and bounds (Security S2).
+  // the daily release's four suites, which pin its permissions, skips and bounds (Security S2).
   ['scripts/daily-release.sh', 'scripts/daily-releases.sh'],
   ['scripts/test-daily-release.sh', 'scripts/test-daily-releases.sh'],
   ['scripts/test-daily-release-rehearse.sh', 'scripts/test-daily-release.sh.bak'],
   // The REBACKMERGE suite pins the close-and-delete step's bounds and its token (DOR-5574).
   ['scripts/test-daily-release-rebackmerge.sh', 'scripts/test-daily-release-rebackmerges.sh'],
+  // The cut suite pins the cut's order, its recovery, PREVIOUS and the Chromium check (DOR-5123).
+  ['scripts/test-daily-release-cut.sh', 'scripts/test-daily-release-cuts.sh'],
   ['scripts/release/daily-release-rehearse.sh', 'scripts/test-daily-release-rehearsal.sh'],
   ['scripts/classify-review-failure.sh', 'scripts/classify-review-failures.sh'],
   ['scripts/review-gh.sh', 'scripts/fixtures/review-gh/permissive-helper.sh'],
@@ -217,9 +219,44 @@ const additions = [
     'apps/server/src/services/tools-port/run-of-call.ts',
     'apps/server/src/services/tools-ports/index.ts',
   ],
+  // DOR-5484 (C10-4): the loopback listener, now calling DorkOS tools through the port.
+  [
+    'apps/server/src/services/runtimes/connector-mcp/agent-runtime-server.ts',
+    'apps/server/src/services/runtimes/connector-mcps/agent-runtime-server.ts',
+  ],
+  // DOR-5484 (C10-5): where each runtime is handed the DorkOS tool server.
+  [
+    'apps/server/src/services/runtimes/opencode/mcp/mcp-manager.ts',
+    'apps/server/src/services/runtimes/opencode/mcps/mcp-manager.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/doe/mcp.ts',
+    'apps/server/src/services/runtimes/doe/mcp-old.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/shared/dorkos-mcp-injection.ts',
+    'apps/server/src/services/runtimes/shared/dorkos-mcp-injections.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/connector-tools.ts',
+    'apps/server/src/services/runtimes/connector-tools-old.ts',
+  ],
+  [
+    'apps/server/src/startup/computer-mcp-bridge.ts',
+    'apps/server/src/startup/computer-mcp-bridges.ts',
+  ],
   // DOR-5484 (C10-1): the tools port's contract and what a computer reports.
   ['packages/shared/src/tools-port.ts', 'packages/shared/src/tools-ports.ts'],
   ['packages/shared/src/computer-records.ts', 'packages/shared/src/computer-record.ts'],
+  // DOR-5170 (W6): a Mac as the home, its pipes' listeners and key, what classes a request as
+  // this computer, and this server's role, which the agent computer's dial gate reads.
+  [
+    'apps/server/src/services/core/mac-home/pipe-listener.ts',
+    'apps/server/src/services/core/mac-homes/pipe-listener.ts',
+  ],
+  ['apps/server/src/startup/mac-home/mac-home.ts', 'apps/server/src/startup/mac-homes/mac-home.ts'],
+  ['apps/server/src/lib/request-classifier.ts', 'apps/server/src/lib/request-classifiers.ts'],
+  ['apps/server/src/lib/server-role.ts', 'apps/server/src/lib/server-roles.ts'],
 ];
 for (const [match, miss] of additions) {
   test(`new trust path and rename: ${match}`, () => {

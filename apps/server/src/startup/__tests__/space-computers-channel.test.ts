@@ -53,6 +53,19 @@ describe('the channel’s record writer', () => {
     expect(now.events.map((event) => event.code)).toEqual(['duplicate', 'linked']);
   });
 
+  it('keeps one refusal event per record, so a computer cannot push its history out', async () => {
+    const record = await link(store, home, redeemed({ kind: 'added' }, PERSON), row('box-1'));
+    const port = channelRecordPort(store, home);
+    for (let n = 0; n < 60; n += 1) {
+      const since = `2026-12-01T10:${String(59 - n).padStart(2, '0')}:00.000Z`;
+      port.refused('box-1', { count: 2, since });
+    }
+    await written();
+    const events = store.get(record.id)!.events;
+    expect(events.map((event) => event.code)).toEqual(['home-refused', 'linked']);
+    expect(events[0]).toEqual({ code: 'home-refused', at: '2026-12-01T10:00:00.000Z', count: 120 });
+  });
+
   it('writes nothing for a channel id no linked record names', async () => {
     const record = await link(store, home, redeemed({ kind: 'added' }, PERSON), row('box-1'));
     const port = channelRecordPort(store, home);

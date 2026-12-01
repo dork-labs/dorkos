@@ -68,6 +68,7 @@ class TestHome implements WireHomeState {
           appVersion: hello.appVersion,
         }),
       duplicate: (computerId) => records.duplicate.push(computerId),
+      refused: (computerId, run) => records.refused.push({ computerId, ...run }),
     });
   }
 

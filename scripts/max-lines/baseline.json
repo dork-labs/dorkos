@@ -13,7 +13,7 @@
     "apps/client/src/dev/showcases/OneBarShowcases.tsx": 646,
     "apps/client/src/dev/showcases/RoomsShowcases.tsx": 598,
     "apps/client/src/dev/showcases/SettingsShowcases.tsx": 742,
-    "apps/client/src/layers/entities/session/model/stream/session-stream-store.ts": 593,
+    "apps/client/src/layers/entities/session/model/stream/session-stream-store.ts": 589,
     "apps/client/src/layers/features/canvas/model/use-devtools-bridge.ts": 976,
     "apps/client/src/layers/features/chat/model/stream/project-session-turn.ts": 681,
     "apps/client/src/layers/features/dashboard-sidebar/ui/context/ConnectCommunityDialog.tsx": 525,

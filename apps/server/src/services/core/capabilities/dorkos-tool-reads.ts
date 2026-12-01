@@ -489,6 +489,11 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // A person's own reads (DOR-4978): the accounts a chat could continue on, by their labels,
   // and the folder one of their saved references names.
   'sessions.get_continue_options': 'local',
+  // Continuing a chat on another runtime (DOR-5552): the runtimes it may move to, the new
+  // chat's id, and its links back and on; all the chat's own facts.
+  'sessions.runtime_move_targets': 'local',
+  'sessions.continue_on_runtime': 'local',
+  'sessions.links': 'local',
   // The rest of the registry's doors: ids, health, counts, folders and a person's changes.
   'mesh.status': 'local',
   'mesh.topology': 'local',

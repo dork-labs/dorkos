@@ -142,6 +142,13 @@ describe('a call on its own live run runs, through the registry', () => {
     expect(invoke).toHaveBeenCalledOnce();
   });
 
+  it('runs on a loopback turn whose run records no agent (the dispatcher launched it)', async () => {
+    const run = linkedRun();
+    db.update(turnRuns).set({ agentId: null }).where(eq(turnRuns.id, run.id)).run();
+    await expect(call()).resolves.toMatchObject({ ok: true });
+    expect(invoke).toHaveBeenCalledOnce();
+  });
+
   it('turns a tool that throws into a failed outcome, never a throw', async () => {
     linkedRun();
     invoke.mockRejectedValue(new Error('Invalid arguments'));
@@ -247,6 +254,48 @@ describe('a tool the caller cannot see reads like a missing one (M3)', () => {
       code: 'tool_not_found',
       message: TOOLS_PORT_REFUSALS.tool_not_found,
     });
+    expect(invoke).not.toHaveBeenCalled();
+  });
+});
+
+describe('a loopback agent id that is not a ULID (DOR-5604)', () => {
+  const handWritten = 'agent-written-by-hand';
+  const runOf = {
+    id: '01HZY8X3K7Q4M2N6P9R5T1V0WR',
+    sessionId: CHAT,
+    agentId: handWritten,
+    status: 'running',
+    endingDetail: {},
+  } as unknown as TurnRun;
+  const handPort = () =>
+    createToolsPort({
+      source: source(),
+      runs: { runOfBinding: () => runOf, liveRunOf: () => runOf },
+      tellLeftOut: () => {},
+    });
+
+  it('runs when it is the id the server’s principal names', async () => {
+    await expect(
+      handPort().call(
+        ctx({ agentId: handWritten }),
+        caller({ agentId: handWritten }),
+        'demo_read',
+        {},
+        new AbortController().signal
+      )
+    ).resolves.toMatchObject({ ok: true });
+  });
+
+  it('is refused not_your_run when it is not', async () => {
+    await expect(
+      handPort().call(
+        ctx({ agentId: 'agent-someone-else' }),
+        caller({ agentId: handWritten }),
+        'demo_read',
+        {},
+        new AbortController().signal
+      )
+    ).resolves.toEqual(refusedNotYourRun);
     expect(invoke).not.toHaveBeenCalled();
   });
 });
