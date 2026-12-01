@@ -262,7 +262,7 @@ for s in 'secrets\.' 'id-token' 'environment:' 'outputs:' '--commit' 'git-data-c
   'always\(\)' '--method' 'workflow run' 'pr (create|merge)' 'secrets: inherit' 'uses: \./' '\.ya?ml@'; do
   check "rehearse: names no $s" 0 "$(count "$s" "$rh")"
 done
-check 'rehearse: names no secret in any form' 0 "$(count '(^|[^A-Za-z0-9_-])secrets([^A-Za-z0-9_-]|$)' "$rh")"
+check 'rehearse: names no secret in any form' 0 "$(count '(^|[^A-Za-z0-9_-])[Ss][Ee][Cc][Rr][Ee][Tt][Ss]([^A-Za-z0-9_-]|$)' "$rh")"
 check 'rehearse: its own concurrency group, never cancelled' $'    concurrency:\n      group: daily-release-rehearse\n      cancel-in-progress: false' "$(key "$rh" concurrency)"
 check 'rehearse: two checkouts, both without persisted credentials' '2 2' \
   "$(count 'uses: actions/checkout@' "$rh") $(count '^          persist-credentials: false$' "$rh")"
@@ -300,8 +300,9 @@ check 'a rehearsal run has its own run group' $'concurrency:\n  group: daily-rel
 
 # Condition 2: every job that names a secret names `automation`. A secret is
 # any line with the word secrets: secrets.X, secrets['X'], toJSON(secrets),
-# `secrets: inherit` or a job-level secrets: map.
-SECRET='(^|[^A-Za-z0-9_-])secrets([^A-Za-z0-9_-]|$)'
+# `secrets: inherit` or a job-level secrets: map, in any letter case
+# (GitHub contexts ignore case, so Secrets.X is a secret too).
+SECRET='(^|[^A-Za-z0-9_-])[Ss][Ee][Cc][Rr][Ee][Tt][Ss]([^A-Za-z0-9_-]|$)'
 pre=$(awk '/^jobs:$/ {exit} {print}' "$wf")
 check 'no secret before the jobs (workflow env, defaults)' '1 0' "$(count '^env:$' "$pre") $(count "$SECRET" "$pre")"
 jobs_of() { awk '/^jobs:$/ {on = 1; next} on && /^  [A-Za-z0-9_-]+:$/ {sub(/:$/, ""); sub(/^  /, ""); print}' "$1"; }
@@ -318,9 +319,10 @@ printf '%s\n' 'jobs:' '  a-ok:' '    environment: automation' '    steps:' '    
   '  y_2:' '    uses: ./.github/workflows/w.yml' '    secrets: inherit' '  z3:' '    uses: ./.github/workflows/w.yml' \
   '    secrets:' '      T: ${{ vars.T }}' '  w_4:' '    steps:' '      - run: echo "$T"' '        env:' \
   "          T: \${{ secrets['T'] }}" '  v5:' '    steps:' '      - run: echo "$S"' '        env:' \
-  '          S: ${{ toJSON(secrets) }}' >"$tmp/census.yml"
-check "the census fails x_1, y_2, z3, w_4 and v5: secrets., inherit, a map, secrets['T'], toJSON(secrets)" \
-  'a-ok x_1 y_2 z3 w_4 v5 |5' \
+  '          S: ${{ toJSON(secrets) }}' '  u6:' '    steps:' '      - run: echo "$U"' '        env:' \
+  '          U: ${{ Secrets.U }}' >"$tmp/census.yml"
+check "the census fails x_1, y_2, z3, w_4, v5 and u6: secrets., inherit, a map, secrets['T'], toJSON(secrets), Secrets.U" \
+  'a-ok x_1 y_2 z3 w_4 v5 u6 |6' \
   "$(fail=0; census "$tmp/census.yml" 2>/dev/null; echo "|$fail")"
 census "$wf" >"$tmp/with" # in this shell, so its rows count
 check 'the jobs that name a secret: cut and advance only' 'cut advance ' "$(cat "$tmp/with")"
