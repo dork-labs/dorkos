@@ -6,6 +6,7 @@ covers:
   - 'fix(shell-guard): the dry run names the stage and error kind when it stops, and skips a bad line'
   - 'refactor(shell-guard): the dry run splits protected-list writes by place, and database reads from writes'
   - 'feat(shell-guard): a refused shell write says how to go on, and its reason is recorded for counting'
+  - 'fix(shell-guard): a name given several exact values reads as the set of them'
 ---
 
 ### Fixed

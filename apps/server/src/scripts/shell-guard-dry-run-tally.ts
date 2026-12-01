@@ -106,6 +106,8 @@ export interface DayTally {
   unmodelledForms: Partial<Record<UnmodelledForm, number>>;
   /** Of the newly refused `set-at-run-time` calls, what set the name or filled in the word. */
   setAtRunTime: Partial<Record<SetterKind, number>>;
+  /** Of those set from `$(…)`, which program the substitution runs, by a fixed name or `other`. */
+  substitutionPrograms: Partial<Record<string, number>>;
   /** Calls the first version's whole-command qualifier pattern matched, by where it matched. */
   oldQualifierPattern: Partial<Record<PatternContext, number>>;
   /** Calls whose answer today changes when read from the call's own folder, not the launch's. */
@@ -160,6 +162,7 @@ function emptyDay(): DayTally {
     unclear: {},
     unmodelledForms: {},
     setAtRunTime: {},
+    substitutionPrograms: {},
     oldQualifierPattern: {},
     measuredFromCallFolder: 0,
     unclearFarFromProtected: 0,
@@ -415,6 +418,9 @@ export function tallyCall(
     bump(day.refusedTotal, detail.why);
     if (detail.form) bump(day.unmodelledForms, detail.form);
     if (detail.setter) bump(day.setAtRunTime, detail.setter);
+    if (detail.setter === 'from-substitution') {
+      bump(day.substitutionPrograms, substitutionProgram(call.command));
+    }
     stage('counting', () => {
       if (!nearProtected(call.command, launched)) day.unclearFarFromProtected += 1;
     });
@@ -521,6 +527,7 @@ export function summarise(tally: DryRunTally) {
     unclearByWhy: sumBy(days.map((day) => day.unclear)),
     unmodelledForms: sumBy(days.map((day) => day.unmodelledForms)),
     setAtRunTime: sumBy(days.map((day) => day.setAtRunTime)),
+    substitutionPrograms: sumBy(days.map((day) => day.substitutionPrograms)),
     oldQualifierPattern: sumBy(days.map((day) => day.oldQualifierPattern)),
     measuredFromCallFolder: sum((day) => day.measuredFromCallFolder),
     listNewlyRefused: sum((day) => day.listNewlyRefused),
@@ -572,4 +579,52 @@ export function oldPatternContext(command: string): PatternContext | undefined {
   }
   const where = quote === "'" ? 'single-quoted' : quote === '"' ? 'double-quoted' : 'unquoted';
   return `${where}/${char}`;
+}
+
+/** Programs a `NAME=$(…)` commonly runs, counted by name; any other counts as `other`. */
+const NAMED_PROGRAMS = new Set([
+  'git',
+  'pwd',
+  'dirname',
+  'basename',
+  'realpath',
+  'readlink',
+  'date',
+  'mktemp',
+  'cat',
+  'ls',
+  'find',
+  'head',
+  'tail',
+  'jq',
+  'node',
+  'python',
+  'python3',
+  'echo',
+  'printf',
+  'which',
+  'command',
+  'gh',
+  'pnpm',
+  'npm',
+  'grep',
+  'sed',
+  'awk',
+  'cut',
+  'tr',
+  'wc',
+  'sort',
+  'uuidgen',
+  'hostname',
+]);
+
+/**
+ * The program the first `NAME=$(…)` in a command runs, by a fixed name or `other`: counts only.
+ *
+ * @param command - The command line.
+ */
+export function substitutionProgram(command: string): string {
+  const program = /\b[A-Za-z_]\w*=["']?\$\(\s*([\w./-]+)/.exec(command)?.[1];
+  const name = program?.split('/').pop() ?? '';
+  return NAMED_PROGRAMS.has(name) ? name : 'other';
 }
