@@ -95,7 +95,7 @@ import {
   type AccountDecisionPass,
   type PersonBarPass,
 } from '../services/core/capabilities/context/owner-authority.js';
-import { assessPerson } from '../lib/http/person-bar.js';
+import { assessPerson, isMarkedCrossSite, isTrustedRequestOrigin } from '../lib/http/person-bar.js';
 import { callerOfRequest } from './capability-caller.js';
 import { roomAuthorPassFor, roomAuthorRefusal } from './room-author-pass.js';
 
@@ -526,6 +526,7 @@ export function capabilityRequestFacts(
   let wifi: boolean | undefined;
   let turnHeld: boolean | undefined;
   let manages: boolean | undefined;
+  let origin: boolean | undefined;
   let frontDoor: ReturnType<typeof frontDoorRefusal> | null = null;
   const frontDoorAnswer = () =>
     frontDoor === null ? (frontDoor = frontDoorRefusal(facts)) : frontDoor;
@@ -566,6 +567,12 @@ export function capabilityRequestFacts(
     },
     get notAnAgentCaller() {
       return readCallerPrincipal(facts).kind !== 'agent';
+    },
+    get markedCrossSite() {
+      return isMarkedCrossSite(facts.headers);
+    },
+    get trustedOrigin() {
+      return (origin ??= isTrustedRequestOrigin(facts.headers.origin));
     },
     personOnRestPath,
   });

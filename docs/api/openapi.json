@@ -234,6 +234,7 @@
           "connection_not_ready",
           "room_session_moved",
           "desk_not_own",
+          "package_command_unavailable",
           "protected_folder",
           "queued_message_not_found",
           "queued_message_launching",
@@ -10352,6 +10353,45 @@
           "cwd": {
             "type": "string"
           },
+          "packageCommand": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "typed"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "selected"
+                    ]
+                  },
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$/u"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "reference"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
           "create": {
             "type": "boolean"
           },
@@ -17423,6 +17463,7 @@
           "mcp-server.tool_added",
           "mcp-server.reserved_name",
           "web.new_device",
+          "computer.duplicate",
           "signin.check_added",
           "signin.check_removed",
           "agent.secret_files",
@@ -20772,6 +20813,10 @@
             ],
             "description": "When it was last present; null before then."
           },
+          "present": {
+            "type": "boolean",
+            "description": "Whether the computer has reported in the last 90 seconds. The home itself always is; a computer too old to report is present while it is connected."
+          },
           "features": {
             "type": [
               "array",
@@ -20833,7 +20878,8 @@
                     "relinked",
                     "unlinked",
                     "renamed",
-                    "repaired"
+                    "repaired",
+                    "duplicate"
                   ]
                 },
                 "at": {
@@ -20858,6 +20904,7 @@
           "linkedAt",
           "unlinkedAt",
           "lastSeenAt",
+          "present",
           "features",
           "appVersion",
           "agents"
@@ -21301,6 +21348,10 @@
       "CommandEntry": {
         "type": "object",
         "properties": {
+          "packageCommandReference": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$/u"
+          },
           "namespace": {
             "type": "string"
           },
@@ -32462,7 +32513,7 @@
             }
           },
           "409": {
-            "description": "Refused before anything started, for where the turn would run (`desk_not_own`, `room_session_moved`), or because the account may not work in this project (`account_not_allowed_here`, whose body also names `project` and `accountId`), or because the agent is paused (`agent_paused`, whose body also names `agentId`); the body says what to do instead",
+            "description": "Refused before anything started, for where the turn would run (`desk_not_own`, `room_session_moved`), or because the account may not work in this project (`account_not_allowed_here`, whose body also names `project` and `accountId`), or because the agent is paused (`agent_paused`, whose body also names `agentId`), or because the installed command the message runs is gone or changed (`package_command_unavailable`); the body says what to do instead",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -108867,7 +108918,7 @@
           "Commands"
         ],
         "summary": "List the slash commands",
-        "description": "**Preview.** This operation may change in any release.\n\nThe slash commands and skills the resolved runtime offers, in its own order, a page at a time: pass `nextCursor` back as `cursor` for the next page, with the same `cwd`, `sessionId` and `runtime`. Send `refresh` on the first page only. A command added or removed while paging can repeat or be missed.",
+        "description": "**Preview.** This operation may change in any release.\n\nThe slash commands and skills the resolved runtime offers, in its own order, a page at a time: pass `nextCursor` back as `cursor` for the next page, with the same `cwd`, `sessionId` and `runtime`. Send `refresh` on the first page only. A command added or removed while paging can repeat or be missed. A runtime that runs installed package commands lists them only for a person’s own chat, in the folder DorkOS knows for it, never for a folder the request names.",
         "parameters": [
           {
             "schema": {
@@ -108996,7 +109047,7 @@
             }
           },
           "403": {
-            "description": "`outside_boundary`: `cwd` is outside the folders DorkOS may use",
+            "description": "`outside_boundary`: `cwd` is outside the folders DorkOS may use; `person_only`: a person’s chat with no runtime yet, asked from another site’s page or another origin",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -109006,7 +109057,7 @@
             }
           },
           "404": {
-            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "description": "`session_not_found`: a person’s chat with no runtime yet that is not theirs, or whose `cwd` is not its folder",
             "content": {
               "application/problem+json": {
                 "schema": {

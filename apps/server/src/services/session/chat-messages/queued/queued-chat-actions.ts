@@ -66,7 +66,7 @@ function chatRowOf(
     ?.list(queueKeyOf(sessionId))
     .find((candidate) => candidate.id === queueRowId);
   if (!row) return { outcome: 'not-found' };
-  if (!isChatClientId(row.enqueuedBy)) return { outcome: 'not-chat-row' };
+  if (row.packageCommand || !isChatClientId(row.enqueuedBy)) return { outcome: 'not-chat-row' };
   return { content: row.content };
 }
 

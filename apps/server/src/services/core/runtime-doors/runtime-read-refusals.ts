@@ -8,6 +8,7 @@
  *
  * @module services/core/runtime-doors/runtime-read-refusals
  */
+import { PERSON_BAR_CROSS_SITE } from '@dorkos/shared/capabilities';
 import type { ProblemCode } from '@dorkos/shared/problem';
 
 /** Every sentence the runtime reads refuse with, as the hand routes said it. */
@@ -42,6 +43,8 @@ export const COMPUTER_READ_SENTENCES = {
   // The runtime menus (`runtime-menu-capabilities.ts`), as the hand routes said them.
   unknownRuntime: 'No agent program by that name runs here.',
   commandsFailed: 'Couldn’t list the commands. Try again.',
+  // A person's chat with no runtime yet, refused as its first Send refuses it (DOR-4440).
+  personCrossSite: PERSON_BAR_CROSS_SITE,
 } as const;
 
 /** One refusal: its problem code, its fixed sentence, and the other sentences it may say. */
@@ -77,6 +80,8 @@ export const RUNTIME_TOOL_REFUSALS: Readonly<Record<string, RuntimeToolRefusal>>
   GIT_STATUS_FAILED: { code: 'internal_error', detail: C.gitFailed },
   RUNTIME_NOT_HERE: { code: 'invalid_request', detail: C.unknownRuntime },
   COMMANDS_LIST_FAILED: { code: 'internal_error', detail: C.commandsFailed },
+  COMMANDS_CHAT_NOT_FOUND: { code: 'session_not_found', detail: C.chatNotFound },
+  COMMANDS_PERSON_ONLY: { code: 'person_only', detail: C.personCrossSite },
   TURNS_UNAVAILABLE: { code: 'temporarily_unavailable', detail: S.turnsNotReady },
   TASK_NOT_RUNNING: { code: 'task_not_running', detail: S.taskNotRunning },
   TASK_STOP_FAILED: { code: 'internal_error', detail: S.taskStopFailed },

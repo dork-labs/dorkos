@@ -866,6 +866,23 @@ test('the shell guard audit line and the OpenCode ask that carries a call folder
   }
 });
 
+test('installed package commands, and the person scope that lists them where it moved, are security paths (DOR-4440)', () => {
+  for (const filename of [
+    'apps/server/src/services/session/package-commands/package-command-turn.ts',
+    'apps/server/src/services/session/package-commands/queue-package-command.ts',
+    'apps/server/src/startup/steps/capability-wiring/command-chat-scope.ts',
+    'apps/server/src/startup/steps/capability-wiring/runtime-menu-reader.ts',
+  ]) {
+    assert.ok(touchesSecurity([{ filename }], pattern), filename);
+  }
+  for (const filename of [
+    'apps/server/src/services/session/package-commands-notes.ts',
+    'apps/server/src/services/session/package-command.ts',
+  ]) {
+    assert.equal(touchesSecurity([{ filename }], pattern), false, filename);
+  }
+});
+
 test("Security's 07:13 paths are security paths, and their look-alikes are not", () => {
   for (const filename of [
     'packages/db/drizzle/0000_magenta_gladiator.sql',

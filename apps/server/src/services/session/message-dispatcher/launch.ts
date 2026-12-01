@@ -225,6 +225,9 @@ export function launchDispatch(
     schedulePump(sessionKey);
   };
   const { turn } = plan;
+  const store = getMessageQueueStore();
+  const row = store?.get(messageId);
+  const packageCommand = row?.packageCommand ?? (turn.packageCommand ? 'invalid' : undefined);
   // A sender's outside words go with its message into the turn it starts (DOR-4029), noted
   // before the turn runs so memory, the browser and the narrowing gate read them on its first
   // call. Only ever adds: a refused launch leaves the chat noted, the stricter reading. Under the
@@ -235,7 +238,7 @@ export function launchDispatch(
   const carriesWords = launchCarriesWords(clientId, messageId);
   // What the row kept of the turn's limits (DOR-4350): a plan rebuilt after a pause or a restart
   // carries none of its own, so the row's go with it. They only add.
-  const kept = getMessageQueueStore()?.get(messageId)?.carriedLimits ?? null;
+  const kept = row?.carriedLimits ?? null;
   const ownersClean = isOwnersCleanSend(plan);
   // The one verdict the turn seam reads to clear a held chat (DOR-4515), by the id the runtime gets.
   // Every launch decides afresh, so a verdict never outlives the attempt it was found for.
@@ -264,7 +267,23 @@ export function launchDispatch(
       // waited may have been reworded while it waited, and running what the
       // person first typed instead of what they left in the queue would make
       // the edit a lie.
-      content: getMessageQueueStore()?.get(messageId)?.content ?? plan.content,
+      content: row?.content ?? plan.content,
+      ...(packageCommand
+        ? {
+            packageCommand,
+            packageCommandStillQueued: () => {
+              const current = store?.get(messageId);
+              if (!row || !current || current.content !== row.content) return false;
+              const choice = current.packageCommand;
+              return packageCommand === 'invalid'
+                ? choice === 'invalid'
+                : choice !== undefined &&
+                    choice !== 'invalid' &&
+                    choice.name === packageCommand.name &&
+                    choice.reference === packageCommand.reference;
+            },
+          }
+        : {}),
       ...(turn.cwd !== undefined ? { cwd: turn.cwd } : {}),
       ...(turn.context ? { context: turn.context } : {}),
       ...(turn.roomContext ? { roomContext: turn.roomContext } : {}),
@@ -289,14 +308,13 @@ export function launchDispatch(
           clientId,
           messageId,
           withKeptCeiling(turn.permissionCeiling, kept?.ceiling),
-          getMessageQueueStore()?.get(messageId)?.heldToDefault === true
+          row?.heldToDefault === true
         );
         return ceiling !== undefined ? { permissionCeiling: ceiling } : {};
       })(),
       // A continuation's hold marks nothing only while its words are the system's own: once
       // somebody rewords the row (from Wi-Fi, say), its hold is theirs and marks (DOR-3203).
-      ...(turn.continuationHold &&
-      (getMessageQueueStore()?.get(messageId)?.content ?? plan.content) === plan.content
+      ...(turn.continuationHold && (row?.content ?? plan.content) === plan.content
         ? { continuationHold: true as const }
         : {}),
       // A mark the turn carries on from work it continues: it marks, and lowers nothing (DOR-3561).

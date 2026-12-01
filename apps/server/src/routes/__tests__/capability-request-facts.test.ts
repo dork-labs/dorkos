@@ -85,10 +85,12 @@ describe('context.request', () => {
       'frontDoorOwner',
       'heldWifiOwner',
       'managesNotifications',
+      'markedCrossSite',
       'notAnAgentCaller',
       'ownerOrNoAccount',
       'ownerProven',
       'personOnRestPath',
+      'trustedOrigin',
       'wifiTurnHeld',
     ]);
     const everything = JSON.stringify(seen);
@@ -158,6 +160,26 @@ describe('context.request', () => {
     expect([local, 'refused']).toContainEqual(
       await answers(atThisComputer, { ...forged, 'X-Forwarded-For': '203.0.113.7' })
     );
+  });
+
+  it('works out markedCrossSite and trustedOrigin from the request, never the input (amendment 15)', async () => {
+    const server = fixtureTarget.mount(honoGroupListener(capabilityGroup(probeDomain)));
+    const facts = async (headers: Record<string, string>) => {
+      seen = undefined;
+      expect((await request(server).get('/api/probe-echo').set(headers)).status).toBe(200);
+      const { markedCrossSite, trustedOrigin } = seen!.request!;
+      return { markedCrossSite, trustedOrigin };
+    };
+    // A tool that is not a browser says neither word, and names no Origin.
+    expect(await facts({})).toEqual({ markedCrossSite: false, trustedOrigin: true });
+    expect(await facts({ 'Sec-Fetch-Site': 'cross-site' })).toEqual({
+      markedCrossSite: true,
+      trustedOrigin: true,
+    });
+    expect(await facts({ 'Sec-Fetch-Site': 'same-origin' })).toMatchObject({
+      markedCrossSite: false,
+    });
+    expect(() => Object.assign(seen!.request!, { markedCrossSite: false })).toThrow(TypeError);
   });
 
   it('works out fromWifi and wifiTurnHeld from the gate on the REST path and /invoke, never from the input (DOR-4978)', async () => {
