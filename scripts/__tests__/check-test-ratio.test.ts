@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -18,6 +20,7 @@ import {
   ratioOf,
   readBaseline,
 } from '../test-ratio/check-test-ratio.js';
+import { testLinesAdded } from '../test-ratio/test-delta.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -88,6 +91,55 @@ describe('compare', () => {
   it('fails a package new to the baseline with more test than source', () => {
     const lines = { source: 2_000, test: 2_400 };
     expect(compare({ 'apps/new': lines }, {})).toEqual([{ kind: 'new', pkg: 'apps/new', lines }]);
+  });
+
+  // DOR-5581: apps/server rode its ratio alone (1.199 against 1.2, 57k lines past its count), so
+  // deleting source failed. With --base, past both parts fails only with test lines added.
+  it('with a base, passes a package past both parts that added no test lines', () => {
+    const lines = { source: 9_000, test: 13_500 };
+    const over = [{ kind: 'over', pkg: 'apps/server', lines, ceiling: baseline['apps/server'] }];
+    expect(compare({ 'apps/server': lines }, baseline, {})).toEqual([]);
+    expect(compare({ 'apps/server': lines }, baseline, { 'apps/server': 0 })).toEqual([]);
+    expect(compare({ 'apps/server': lines }, baseline, { 'apps/server': -640 })).toEqual([]);
+    expect(compare({ 'apps/server': lines }, baseline, { 'apps/server': 1 })).toEqual(over);
+    expect(compare({ 'apps/server': lines }, baseline, { 'apps/client': 50 })).toEqual([]);
+  });
+});
+
+describe('testLinesAdded', () => {
+  const sh = (dir: string, ...args: string[]) =>
+    execFileSync('git', ['-c', 'core.hooksPath=/dev/null', ...args], {
+      cwd: dir,
+      encoding: 'utf8',
+    });
+  const put = (dir: string, file: string, lines: number) => {
+    mkdirSync(dirname(join(dir, file)), { recursive: true });
+    writeFileSync(join(dir, file), 'x\n\n'.repeat(lines));
+  };
+
+  it('counts test lines added since the base, per package, in the working tree', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'test-delta-'));
+    try {
+      sh(dir, 'init', '-q');
+      put(dir, 'apps/server/src/a.ts', 50);
+      put(dir, 'apps/server/src/__tests__/a.test.ts', 10);
+      put(dir, 'apps/server/src/old.test.ts', 4);
+      put(dir, 'apps/client/src/b.test.tsx', 6);
+      sh(dir, 'add', '-A');
+      sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'base');
+      const base = sh(dir, 'rev-parse', 'HEAD').trim();
+      expect(testLinesAdded(dir, base)).toEqual({});
+
+      rmSync(join(dir, 'apps/server/src/a.ts')); // deleting source is not a test change
+      put(dir, 'apps/server/src/__tests__/a.test.ts', 7); // 3 removed
+      sh(dir, 'mv', 'apps/client/src/b.test.tsx', 'apps/client/src/c.test.tsx'); // a move nets 0
+      put(dir, 'apps/server/src/new.spec.ts', 2); // untracked, 2 added
+      rmSync(join(dir, 'apps/server/src/old.test.ts')); // 4 removed
+      put(dir, 'apps/server/src/types.d.ts', 9); // skipped
+      expect(testLinesAdded(dir, base)).toEqual({ 'apps/server': -5, 'apps/client': 0 });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -168,15 +220,15 @@ describe('readBaseline', () => {
   });
 });
 
-// The gate itself, as in check-own-mocks.test.ts: this test holds the budget
-// in CI through `REPO_WIDE_SUITES`, which the required `typecheck` job runs.
-// The loosened-by-hand check needs a base commit, so pre-push and `--base` do
-// that half; review is the other guard on the baseline file.
+// The gate itself, as in check-own-mocks.test.ts, run in CI through `REPO_WIDE_SUITES`.
+// Without a base it cannot tell added tests from deleted source, so `over` is judged
+// only with `--base` (pre-push and the required `typecheck` job's ratchet step,
+// DOR-5581); this holds new packages. Review guards the baseline file.
 describe('the repo', () => {
   it('keeps every package within its test budget', { timeout: SCAN_TIMEOUT_MS }, () => {
     const baseline = readBaseline(readFileSync(join(ROOT, BASELINE_PATH), 'utf8'), BASELINE_PATH);
     expect(
-      compare(measure(ROOT), baseline),
+      compare(measure(ROOT), baseline).filter((f) => f.kind !== 'over'),
       'Delete weaker tests before adding more: the rubric is in .claude/rules/testing.md, "Is this test worth keeping?". Then run `pnpm check:test-ratio -- --update --package <pkg>`.'
     ).toEqual([]);
   });

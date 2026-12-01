@@ -345,6 +345,14 @@ tracked:
       found by a person counts at the time they reported it. Read by hand from
       the release-watch issues and the release's own issues (ledger
       261125-053159); not computed by the daily collector.
+  - id: tracked.bisect-no-base
+    unit: count
+    definition: >-
+      rolling-bisect answers of `inconclusive no-green-run-before` while some
+      push run of the same workflow before the failure, among the 100 newest,
+      passed every job of one of the failing job families, in the window. Read
+      by hand from the bisect notes on the after-merge-failure issues and the
+      runs' jobs (ledger 261130-233306); not computed by the daily collector.
   - id: tracked.dead-queue-builds
     unit: ratio
     definition: >-
