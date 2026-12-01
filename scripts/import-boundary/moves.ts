@@ -119,10 +119,10 @@ export function movedEdgeOf(
 ): string | null {
   if (!specifier.startsWith('.') || isTestPath(file)) return null;
   const from = movedDomainOf(file, moves);
-  if (from === null || ROOT_PATHS.has(inServices(file))) return null;
+  if (from === null || ROOT_PATHS.has(inServices(file) ?? '')) return null;
   const target = resolve(dirname(file), specifier);
   const to = movedDomainOf(target, moves);
-  if (to === null || to === from || PORT_PATHS.has(inServices(target))) return null;
+  if (to === null || to === from || PORT_PATHS.has(inServices(target) ?? '')) return null;
   return `${from} -> ${to}`;
 }
 
