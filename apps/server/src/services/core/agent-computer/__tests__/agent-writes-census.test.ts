@@ -179,7 +179,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/workbench/sign',
       'POST /api/your-browser/profile-scans',
       'PUT /api/read-cursors/:kind/:id',
-      'POST /api/sessions/:id/stream-health',
+      'POST /api/sessions/:sessionId/stream-health',
       'POST /api/workbench/bridge',
       // A comment the person typed in a mini app, forwarded as their words,
       // and the choice of who may receive it (DOR-3325): signed-in person only.

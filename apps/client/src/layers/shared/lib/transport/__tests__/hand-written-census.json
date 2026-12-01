@@ -52,7 +52,6 @@
     "relay-methods.ts#getObservedChats": "GET /relay/adapters/*/chats",
     "relay-methods.ts#getRelayDeliveryMetrics": "GET /relay/trace/metrics",
     "relay-methods.ts#getRelayTrace": "GET /relay/messages/*/trace",
-    "relay-methods.ts#leaveUnclaimedChat": "POST /relay/unclaimed-chats/{id}/leave",
     "relay-methods.ts#listAggregatedDeadLetters": "GET /relay/dead-letters/aggregated",
     "relay-methods.ts#listRelayConversations": "GET /relay/conversations",
     "relay-methods.ts#removeRelayAdapter": "DELETE /relay/adapters/*",
