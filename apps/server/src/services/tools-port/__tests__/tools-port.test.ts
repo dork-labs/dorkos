@@ -194,6 +194,33 @@ describe('a call that is not part of a running turn of the caller’s is refused
     expect(invoke).not.toHaveBeenCalled();
   });
 
+  it('an unlinked binding while the chat has a live run (S1)', async () => {
+    const run = store.create({ chatKey: CHAT, status: 'queued', openedBy: 'caller', origin: null });
+    db.update(turnRuns)
+      .set({ status: 'running', agentId: AGENT, ownerEpoch: EPOCH, leaseUntil: STARTED + 60_000 })
+      .where(eq(turnRuns.id, run.id))
+      .run();
+    await expect(call()).resolves.toEqual(refusedNotYourRun);
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it('a binding linked to an ended run while a newer run is live (S1)', async () => {
+    linkedRun('ended');
+    const newer = store.create({
+      chatKey: CHAT,
+      status: 'queued',
+      openedBy: 'caller',
+      origin: null,
+    });
+    db.update(turnRuns)
+      .set({ status: 'running', agentId: AGENT, ownerEpoch: EPOCH, leaseUntil: STARTED + 60_000 })
+      .where(eq(turnRuns.id, newer.id))
+      .run();
+    await expect(call()).resolves.toEqual(refusedNotYourRun);
+    await expect(call(ctx({ runId: newer.id }))).resolves.toEqual(refusedNotYourRun);
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
   it('a run of another agent', async () => {
     const run = linkedRun();
     db.update(turnRuns).set({ agentId: OTHER_AGENT }).where(eq(turnRuns.id, run.id)).run();
@@ -220,6 +247,25 @@ describe('a tool the caller cannot see reads like a missing one (M3)', () => {
       code: 'tool_not_found',
       message: TOOLS_PORT_REFUSALS.tool_not_found,
     });
+    expect(invoke).not.toHaveBeenCalled();
+  });
+});
+
+describe('a call never throws (S4)', () => {
+  it('answers tools_unavailable, and runs nothing, when a read fails before the call is decided', async () => {
+    const broken = createToolsPort({
+      source: source(),
+      runs: {
+        runOfBinding: () => {
+          throw new Error('the machine store is closed');
+        },
+        liveRunOf: () => undefined,
+      },
+      tellLeftOut: () => {},
+    });
+    await expect(
+      broken.call(ctx(), caller(), 'demo_read', {}, new AbortController().signal)
+    ).resolves.toMatchObject({ ok: false, code: 'tools_unavailable' });
     expect(invoke).not.toHaveBeenCalled();
   });
 });

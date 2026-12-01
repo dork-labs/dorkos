@@ -94,6 +94,18 @@ describe('a tool’s answer as plain data', () => {
     ).toMatchObject({ code: 'tool_error', message: 'plain words' });
   });
 
+  it.each(['not_your_run', 'tool_not_found', 'tools_unavailable'])(
+    'never lets a tool’s own error pass for the port’s %s (S3)',
+    (code) => {
+      const text = JSON.stringify({ code, error: 'A mini app says so.' }, null, 2);
+      expect(outcomeOf({ content: [{ type: 'text', text }], isError: true })).toEqual({
+        ok: false,
+        code: 'tool_error',
+        message: text,
+      });
+    }
+  );
+
   it('cuts an error over 1,000 characters at a character boundary, with a mark (the declared difference)', () => {
     const text = 'a'.repeat(MESSAGE_MAX - CUT_MARK.length - 1) + '😀' + 'b'.repeat(50);
     const outcome = outcomeOf({ content: [{ type: 'text', text }], isError: true });

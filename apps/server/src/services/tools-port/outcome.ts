@@ -10,8 +10,9 @@
  * - a tool's error is `ok: false`, its `message` the error text exactly as
  *   the agent reads it today, at most 1,000 characters. A longer one is cut at
  *   a character boundary and ends with {@link CUT_MARK}. Its `code` is the
- *   tool's own code when the tool gave one the wire can carry, else
- *   `tool_error`. The message is never parsed again after this.
+ *   tool's own code when the tool gave one the wire can carry and it is not
+ *   one of the port's own three refusals (so no tool, a mini app's included,
+ *   can pass for a port refusal), else `tool_error`. The message is never parsed again after this.
  * - an answer that cannot fit one `tools.call` (past the 512 KiB output
  *   bound, or a picture type the wire does not carry) is `output_unfit`.
  *
@@ -21,7 +22,11 @@
  * @module services/tools-port/outcome
  */
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { ToolsPortOutcomeSchema, type ToolsPortOutcome } from '@dorkos/shared/tools-port';
+import {
+  TOOLS_PORT_REFUSALS,
+  ToolsPortOutcomeSchema,
+  type ToolsPortOutcome,
+} from '@dorkos/shared/tools-port';
 
 /** The most characters a failed outcome's message holds. */
 export const MESSAGE_MAX = 1_000;
@@ -67,7 +72,8 @@ function codeOf(text: string): string {
     const payload: unknown = JSON.parse(text);
     if (payload !== null && typeof payload === 'object' && 'code' in payload) {
       const { code } = payload;
-      if (typeof code === 'string' && CODE.test(code)) return code;
+      if (typeof code === 'string' && CODE.test(code) && !(code in TOOLS_PORT_REFUSALS))
+        return code;
     }
   } catch {
     // Plain text: no code of its own.

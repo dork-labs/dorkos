@@ -275,6 +275,7 @@
       "roomTurnAnswers",
       "roomTurnSpend",
       "rooms",
+      "runBackgroundWork",
       "searchSources",
       "session",
       "sessionConnectionOverrides",
