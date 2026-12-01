@@ -165,9 +165,18 @@ revert() {
 Run: $url
 
 @$author please fix forward: reopen the change in a new PR with the fix."
+  # The PR never depends on the auto-revert label: its first live run (Dec 1,
+  # #4833) stopped here because the label did not exist yet. The label is added
+  # after, creating it if missing, and a failure there only warns.
   prurl=$("$GH" pr create --repo "$REPO" --base main --head "$branch" --title "$title" \
-    --body "$body" --label skip-changelog --label auto-revert) || return 1
+    --body "$body" --label skip-changelog) || return 1
   echo "Opened $prurl"
+  if ! "$GH" pr edit "$prurl" --repo "$REPO" --add-label auto-revert >/dev/null 2>&1; then
+    "$GH" label create auto-revert --repo "$REPO" --color B60205 \
+      --description 'A revert opened by auto-revert (DOR-5122)' >/dev/null 2>&1
+    "$GH" pr edit "$prurl" --repo "$REPO" --add-label auto-revert >/dev/null 2>&1 ||
+      echo "::warning::could not label $prurl auto-revert"
+  fi
   "$GH" pr merge "$prurl" --repo "$REPO" --auto || echo "::warning::could not turn on auto-merge for $prurl"
   "$GH" api --method POST "repos/$REPO/issues/$pr/comments" \
     -f body="@$author this PR turned main red (\`$wf\`, $url) and is being reverted in $prurl. Please fix forward in a new PR." >/dev/null ||
