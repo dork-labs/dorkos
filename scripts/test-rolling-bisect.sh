@@ -384,14 +384,15 @@ echo '{"files":[]}' >"$fx/compare-main"
 
 # rolling-bisect.yml's own decide step, read from the workflow and run with gh
 # stubbed on PATH: it dispatches the failed run's workflow file, on main, with
-# the bisect inputs.
+# the bisect inputs. No wait here (0 reads); scripts/test-rolling-bisect-wait.sh
+# pins the wait.
 step=$(awk '/- name: Decide, and dispatch or re-run/ { s = 1 }
-  s && /^        run: [|]$/ { r = 1; next }
-  r && !/^          / && !/^$/ { exit }
-  r' "$repo_root/.github/workflows/rolling-bisect.yml" | sed 's/^          //')
-check 'the decide step was read from rolling-bisect.yml' yes "$(grep -q 'gh workflow run' <<<"$step" && echo yes || echo no)"
+  s && /^        run: / { sub(/^        run: /, ""); print; exit }' "$repo_root/.github/workflows/rolling-bisect.yml")
+# shellcheck disable=SC2016 # the step's literal text
+check 'the decide step was read from rolling-bisect.yml' 'bash scripts/rolling-bisect-next.sh "$RUN_ID"' "$step"
+export ROLLING_BISECT_POLLS=0
 mkdir -p "$tmp/bin" "$tmp/ws/scripts"
-cp "$SCRIPT" "$tmp/ws/scripts/rolling-bisect.sh"
+cp "$SCRIPT" "$repo_root/scripts/rolling-bisect-next.sh" "$tmp/ws/scripts/"
 cat >"$tmp/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 case "$1 $2" in
@@ -424,7 +425,7 @@ rm -f "$tmp/ws/decision.txt"
 check 'tick 2: the step exits 0' 0 "$?"
 check 'tick 2: the same finished bisect run, already decided: no dispatch, no re-run' '' "$(cat "$tmp/writes")"
 check 'tick 2: decided, which neither report nor revert acts on' 'decision=decided 603-1' "$(grep '^decision=' "$tmp/ws/out2")"
-check 'tick 2: nothing new is recorded' 'record=' "$(grep '^record=' "$tmp/ws/out2")"
+check 'tick 2: nothing new is recorded' '' "$(grep '^record=' "$tmp/ws/out2")"
 : >"$tmp/writes"
 (cd "$tmp/ws" && PATH="$tmp/bin:$PATH" GH=gh STUB="$tmp/gh" WRITES="$tmp/writes" RUN_ID=603 \
   GITHUB_OUTPUT="$tmp/ws/out3" bash -c "$step") >/dev/null 2>&1
