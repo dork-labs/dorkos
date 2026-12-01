@@ -262,6 +262,7 @@ for s in 'secrets\.' 'id-token' 'environment:' 'outputs:' '--commit' 'git-data-c
   'always\(\)' '--method' 'workflow run' 'pr (create|merge)' 'secrets: inherit' 'uses: \./' '\.ya?ml@'; do
   check "rehearse: names no $s" 0 "$(count "$s" "$rh")"
 done
+check 'rehearse: names no secret in any form' 0 "$(count '(^|[^A-Za-z0-9_-])secrets([^A-Za-z0-9_-]|$)' "$rh")"
 check 'rehearse: its own concurrency group, never cancelled' $'    concurrency:\n      group: daily-release-rehearse\n      cancel-in-progress: false' "$(key "$rh" concurrency)"
 check 'rehearse: two checkouts, both without persisted credentials' '2 2' \
   "$(count 'uses: actions/checkout@' "$rh") $(count '^          persist-credentials: false$' "$rh")"
@@ -297,11 +298,12 @@ check 'inputs.rehearse: the four skips, the rehearse job, the run group and two 
 check 'a rehearsal run has its own run group' $'concurrency:\n  group: daily-release${{ inputs.rehearse && \'-rehearsal\' || \'\' }}\n  cancel-in-progress: false' \
   "$(awk '/^concurrency:$/ {on = 1} on && /^$/ {exit} on' "$wf")"
 
-# Condition 2: every job that names a secret names `automation`. A secret is a
-# secrets. line, `secrets: inherit` or a job-level secrets: map.
+# Condition 2: every job that names a secret names `automation`. A secret is
+# any line with the word secrets: secrets.X, secrets['X'], toJSON(secrets),
+# `secrets: inherit` or a job-level secrets: map.
+SECRET='(^|[^A-Za-z0-9_-])secrets([^A-Za-z0-9_-]|$)'
 pre=$(awk '/^jobs:$/ {exit} {print}' "$wf")
-check 'no secret before the jobs (workflow env, defaults)' '1 0' "$(count '^env:$' "$pre") $(count 'secrets\.' "$pre")"
-SECRET='secrets\.|^ +secrets:'
+check 'no secret before the jobs (workflow env, defaults)' '1 0' "$(count '^env:$' "$pre") $(count "$SECRET" "$pre")"
 jobs_of() { awk '/^jobs:$/ {on = 1; next} on && /^  [A-Za-z0-9_-]+:$/ {sub(/:$/, ""); sub(/^  /, ""); print}' "$1"; }
 census() { # <workflow>: one row per job that names a secret; prints those jobs
   local j
@@ -314,8 +316,11 @@ census() { # <workflow>: one row per job that names a secret; prints those jobs
 printf '%s\n' 'jobs:' '  a-ok:' '    environment: automation' '    steps:' '      - run: echo "$T"' '        env:' \
   '          T: ${{ secrets.T }}' '  x_1:' '    steps:' '      - run: echo "$T"' '        env:' '          T: ${{ secrets.T }}' \
   '  y_2:' '    uses: ./.github/workflows/w.yml' '    secrets: inherit' '  z3:' '    uses: ./.github/workflows/w.yml' \
-  '    secrets:' '      T: ${{ vars.T }}' >"$tmp/census.yml"
-check 'the census fails x_1, y_2 and z3: a secret, an inherit and a map, no environment:' 'a-ok x_1 y_2 z3 |3' \
+  '    secrets:' '      T: ${{ vars.T }}' '  w_4:' '    steps:' '      - run: echo "$T"' '        env:' \
+  "          T: \${{ secrets['T'] }}" '  v5:' '    steps:' '      - run: echo "$S"' '        env:' \
+  '          S: ${{ toJSON(secrets) }}' >"$tmp/census.yml"
+check "the census fails x_1, y_2, z3, w_4 and v5: secrets., inherit, a map, secrets['T'], toJSON(secrets)" \
+  'a-ok x_1 y_2 z3 w_4 v5 |5' \
   "$(fail=0; census "$tmp/census.yml" 2>/dev/null; echo "|$fail")"
 census "$wf" >"$tmp/with" # in this shell, so its rows count
 check 'the jobs that name a secret: cut and advance only' 'cut advance ' "$(cat "$tmp/with")"
