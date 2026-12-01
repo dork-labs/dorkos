@@ -237,8 +237,7 @@ describe('a hand-off from a chat started with only its folder (DOR-5035)', () =>
     const notices = new HandoffTerminalNotices(
       store.handoffOutbox,
       terminalSource,
-      terminalAcceptance,
-      () => {}
+      terminalAcceptance
     );
     service.handoffs.initializeDurable(() => notices.flush());
 

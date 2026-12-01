@@ -139,10 +139,8 @@ export interface ConnectorAgentRequestAuthorityPort {
 
 /** Resume boundary shared with live holds and the restart reconciler. */
 export interface ConnectorAgentRequestResumePort {
-  /** Atomically accept the protected source and schedule its existing dispatcher path. */
+  /** Atomically accept the protected source, saving its run and start (T11b). */
   accept(ref: AgentRequestRef): void;
-  /** Nudge the bounded existing maintenance/recovery loop. */
-  nudge(sessionId: string): void;
 }
 
 /** Construction dependencies for durable agent requests. */
@@ -1112,7 +1110,6 @@ export class ConnectorAgentRequestService {
             )
           )
           .run();
-        this.options.resume?.nudge(row.request.sessionId);
       }
     }
   }
@@ -1222,7 +1219,6 @@ export class ConnectorAgentRequestService {
         sourceGeneration: row.request.sourceGeneration,
         resumeToken: row.request.resumeToken,
       });
-      this.options.resume.nudge(row.request.sessionId);
       accepted += 1;
     }
     return { expired, accepted, cancelled };

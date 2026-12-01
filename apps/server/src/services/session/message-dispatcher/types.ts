@@ -330,6 +330,13 @@ export interface DispatchMessageOpts {
   onTurnStart?(seq: number): void;
   /** Server-owned receipt for a protected automatic follow-up. */
   privateReceiptId?: string;
+  /**
+   * A protected source's start, claimed on the space side and handed over
+   * through the turn port (T11b, §4.7): its words are kept off `turn_start`, no
+   * runtime hold is offered, it is never held for a pause or parked, and it is
+   * never the owner's own send. See {@link TriggerTurnOpts.protectedTurn}.
+   */
+  protectedTurn?: TriggerTurnOpts['protectedTurn'];
   /** Host lifetime for an automatic protected delivery. */
   privateDispatchSignal?: AbortSignal;
   /**
@@ -556,6 +563,7 @@ export interface DispatchPlan {
     | 'onSettled'
     | 'onTurnStart'
     | 'privateReceiptId'
+    | 'protectedTurn'
     | 'privateDispatchSignal'
     | 'unattended'
     | 'launchWarnings'

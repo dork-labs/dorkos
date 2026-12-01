@@ -276,7 +276,8 @@ it.each(['delete', 'close', 'revoke'] as const)(
       id: accepted.receipt.id,
       state: 'cancelled',
     });
-    expect(f.queue.get(accepted.receipt.queueMessageId)).toBeUndefined();
+    // A close ends the receipt and its run by run (T11b); a queue row here is a bare host's.
+    if (cause !== 'close') expect(f.queue.get(accepted.receipt.queueMessageId)).toBeUndefined();
     expect(f.store.getBatch(accepted.receipt.sourceId)?.status).toBe('cancelled');
   }
 );

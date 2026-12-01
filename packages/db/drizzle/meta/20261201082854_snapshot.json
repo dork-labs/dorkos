@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "8946cef9-c22f-4e78-b745-70e10c45894a",
-  "prevId": "b9d10376-defc-4a1c-8cbd-5ee4cf9b2930",
+  "id": "043453f6-3ae5-4d35-a1c7-70986df9b7da",
+  "prevId": "cc7f4e67-292d-479e-a62c-ed67aad7018c",
   "tables": {
     "a2a_tasks": {
       "name": "a2a_tasks",
@@ -3356,13 +3356,6 @@
         "dispatch_claimed_at": {
           "name": "dispatch_claimed_at",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "turn_start_seq": {
-          "name": "turn_start_seq",
-          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -17735,7 +17728,7 @@
         },
         "turn_runs_wait_reason": {
           "name": "turn_runs_wait_reason",
-          "value": "\"turn_runs\".\"wait_reason\" IS NULL OR \"turn_runs\".\"wait_reason\" IN ('chat_busy', 'agent_busy', 'machine_full', 'paused', 'held_after_restart')"
+          "value": "\"turn_runs\".\"wait_reason\" IS NULL OR \"turn_runs\".\"wait_reason\" IN ('chat_busy', 'agent_busy', 'machine_full', 'paused', 'held_after_restart', 'source_deferred', 'account_out')"
         },
         "turn_runs_attempt_reason": {
           "name": "turn_runs_attempt_reason",

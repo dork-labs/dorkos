@@ -20,6 +20,8 @@ import {
   type WireOrigin,
 } from '../turn-port.js';
 import { SESSION_RELAY_MAX_MESSAGE_LENGTH } from '../session-relay.js';
+import type { JsonValue } from '../bounded-json.js';
+import { CanvasChannelJsonValueSchema } from '../canvas-channel-schemas.js';
 import {
   AGENT,
   EARLIER_RUN,
@@ -256,17 +258,21 @@ describe('every exported schema is plain data', () => {
  * in it, or a class instance (whose methods are functions), makes it false.
  */
 type PlainLeaf = string | number | boolean | null | undefined;
-type IsPlain<T> = T extends PlainLeaf
+// A JSON value (a page event's payload, T11b) is plain by its own type; checked
+// first, so its recursion is never walked.
+type IsPlain<T> = [T] extends [JsonValue]
   ? true
-  : T extends (...args: never[]) => unknown
-    ? false
-    : T extends readonly (infer E)[]
-      ? IsPlain<E>
-      : T extends object
-        ? false extends { [K in keyof T]-?: IsPlain<T[K]> }[keyof T]
-          ? false
-          : true
-        : false;
+  : T extends PlainLeaf
+    ? true
+    : T extends (...args: never[]) => unknown
+      ? false
+      : T extends readonly (infer E)[]
+        ? IsPlain<E>
+        : T extends object
+          ? false extends { [K in keyof T]-?: IsPlain<T[K]> }[keyof T]
+            ? false
+            : true
+          : false;
 type AllPlain<T> = [IsPlain<T>] extends [true] ? true : false;
 type Holds<T extends true> = T;
 type Refuses<T extends false> = T;
@@ -518,6 +524,8 @@ function walkSchema(root: z.ZodType, rootPath: string): { visited: string[]; ref
   const refused: string[] = [];
   const walk = (schema: z.ZodType, path: string): void => {
     visited.push(path);
+    // The shared bounded JSON value (a page event's payload) holds JSON values only.
+    if (schema === CanvasChannelJsonValueSchema) return;
     const def = schema._zod.def as unknown as Record<string, unknown> & { type: string };
     switch (def.type) {
       case 'string':

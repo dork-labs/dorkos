@@ -139,10 +139,11 @@ export const FRONT_DOOR_NONCE_COOKIE = '__Host-dorkos-door-n' as const;
 /**
  * The front door's two cookies. They are the front door's and nobody else's:
  * **the front door removes both before it forwards a request** to the hub.
- * As a backstop, **a hub never logs, forwards, relays or shows either one**,
- * whatever path the request was for. A hub that reads request headers for any
- * reason drops these two cookies first, and never sets a cookie with either
- * name.
+ * As a backstop, **a hub drops both from every request and every socket
+ * upgrade before anything on it reads the request**: no handler, extension or
+ * sign-in code ever sees either one, so a hub never logs, forwards, relays or
+ * shows them, whatever path the request was for. A hub never sets a cookie
+ * with either name.
  */
 export const FRONT_DOOR_COOKIE_NAMES = Object.freeze([
   FRONT_DOOR_COOKIE,

@@ -49,8 +49,6 @@ export interface AdoptQueuedMessagesOpts {
     sourceKind: import('../private-messages/acceptance.js').PrivateSessionMessageSourceRef['kind'];
     receiptIds: readonly string[];
   };
-  /** The document runner owns document recovery; shared Connections recovery excludes it. */
-  excludeDocumentMessages?: boolean;
   /** Host lifetime of this protected recovery lane. */
   privateDispatchSignal?: AbortSignal;
   /**
@@ -78,7 +76,6 @@ export function adoptMessagesForDispatch(
     Pick<DispatchMessageOpts, 'clientId' | 'whenBusy' | 'disposition' | 'turnStarter'>
 ): MessageDispatchResult | undefined {
   adoptQueuedMessages({ ...opts, onlyFromChats: isChatClientId(opts.clientId) });
-  adoptAcceptedPrivateMessages({ ...opts, excludeDocumentMessages: true });
   // A timer that refuses to wait must not jump an older peer's accepted message.
   // Adoption armed it above; let the pump deliver it before a later timer tick.
   if (
@@ -268,9 +265,11 @@ export function adoptAcceptedPrivateMessages(opts: AdoptQueuedMessagesOpts): num
   let adopted = 0;
   for (const receipt of service.listAcceptedForDispatch(
     queueKeyOf(opts.sessionId),
-    opts.privateReceiptSelection,
-    opts.excludeDocumentMessages
+    opts.privateReceiptSelection
   )) {
+    // Only a page's events still wait as queue rows (T11b): the other sources start through the
+    // turn port, and their receipts name a run, never a row.
+    if (receipt.sourceKind !== 'document_event_batch') continue;
     if (pending.has(receipt.queueMessageId) || launching.has(receipt.queueMessageId)) continue;
     const row = store.get(receipt.queueMessageId);
     if (!row) {
@@ -301,15 +300,11 @@ export function adoptAcceptedPrivateMessages(opts: AdoptQueuedMessagesOpts): num
           ? { additionalDirectories: opts.additionalDirectories }
           : {}),
         privateReceiptId: receipt.id,
-        // An outside service's event (a signed webhook, reachable over a
-        // tunnel) starts this turn, so it carries the outsider mark, never a
-        // person's (DOR-3650, Security's condition 4). So does a page's event
-        // on a canvas document: the page's text is someone else's words, as a
-        // mini app's message is (DOR-4603). The mark lowers nothing.
-        ...(receipt.sourceKind === 'connector_event' ||
-        receipt.sourceKind === 'document_event_batch'
-          ? { carriedMarks: { outsider: true as const } }
-          : {}),
+        // A page's event on a canvas document carries the outsider mark: the
+        // page's text is someone else's words, as a mini app's message is
+        // (DOR-4603). The mark lowers nothing. (A connection's event carries it
+        // through the turn port since T11b, `protected-starts.ts`.)
+        carriedMarks: { outsider: true as const },
         ...(opts.privateDispatchSignal
           ? { privateDispatchSignal: opts.privateDispatchSignal }
           : {}),

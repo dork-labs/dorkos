@@ -19,7 +19,6 @@ interface CompositionContext {
   source: HandoffTerminalSource;
   acceptance: PrivateSessionMessageAcceptanceService;
   notices: HandoffTerminalNotices;
-  nudged: string[];
 }
 async function load() {
   return {
@@ -98,12 +97,10 @@ async function open(initialize = true, runNow?: () => number): Promise<Compositi
     [source],
     'notice-boot'
   );
-  const nudged: string[] = [];
   const notices = new m.notices.HandoffTerminalNotices(
     harness.store.handoffOutbox,
     source,
-    acceptance,
-    (id) => void nudged.push(id)
+    acceptance
   );
   const ctx: CompositionContext = {
     db,
@@ -113,7 +110,6 @@ async function open(initialize = true, runNow?: () => number): Promise<Compositi
     source,
     acceptance,
     notices,
-    nudged,
   };
   if (initialize) harness.service.handoffs.initializeDurable(() => notices.flush());
   return ctx;
@@ -783,16 +779,12 @@ describe('durable public handoff full composition', () => {
         [source],
         'retention-boot'
       );
-      const nudged: string[] = [];
       const notices = new m.notices.HandoffTerminalNotices(
         harness.store.handoffOutbox,
         source,
-        acceptance,
-        (id) => {
-          nudged.push(id);
-        }
+        acceptance
       );
-      const ctx = { db, harness, registry, runner, source, acceptance, notices, nudged };
+      const ctx = { db, harness, registry, runner, source, acceptance, notices };
       harness.service.handoffs.initializeDurable(() => notices.flush());
       return ctx;
     };
