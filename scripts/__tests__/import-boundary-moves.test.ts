@@ -1,5 +1,5 @@
 /**
- * A declared folder move for the services import boundary (`scripts/import-boundary/moves.ts`,
+ * A declared folder move for the services import boundary (`scripts/import-boundary/moves.mjs`,
  * DOR-4924): the moved files count under their new domain on both sides, so a pure move passes the
  * raised test and a move that adds one real import fails it.
  */
@@ -17,7 +17,7 @@ import {
   movedEdgeOf,
   relabel,
   type Move,
-} from '../import-boundary/moves.js';
+} from '../import-boundary/moves.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const S = 'apps/server/src/services';

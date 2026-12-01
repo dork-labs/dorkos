@@ -60,7 +60,7 @@ import {
   portLeak,
 } from '../../apps/server/eslint-rules/import-boundary.js';
 import { exitOnHelp } from '../lib/gate-help.mjs';
-import { movedBase } from './moves.ts';
+import { movedBase } from './moves.mjs';
 
 /** The server package, relative to the root. */
 const SERVER = 'apps/server';
@@ -517,7 +517,7 @@ function main(argv: string[]): number {
   const base = value('--base');
   const before = base ? baselineAt(root, base) : null;
   if (base && before) {
-    // A declared move (moves.ts) relabels the base's statements before the raised test.
+    // A declared move (moves.mjs) relabels the base's statements before the raised test.
     const moved = movedBase(root, base, before, valueSpecifiers);
     findings.push(
       ...moved.problems.map((p) => ({ kind: 'move' as const, pair: p.move, detail: p.detail }))
