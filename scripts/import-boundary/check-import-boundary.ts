@@ -60,6 +60,7 @@ import {
   portLeak,
 } from '../../apps/server/eslint-rules/import-boundary.js';
 import { exitOnHelp } from '../lib/gate-help.mjs';
+import { movedBase } from './moves.ts';
 
 /** The server package, relative to the root. */
 const SERVER = 'apps/server';
@@ -81,8 +82,8 @@ export interface Baseline {
 /** One reason the check fails. */
 export interface Finding {
   /** Which rule of the ratchet was broken. */
-  kind: 'new' | 'grew' | 'stale' | 'raised' | 'port' | 'list' | 'root';
-  /** The pair, `from -> to`, or the listed path for a `list` or `root` finding. */
+  kind: 'new' | 'grew' | 'stale' | 'raised' | 'port' | 'list' | 'root' | 'move';
+  /** The pair, `from -> to`, the listed path for a `list` or `root` finding, or a `move` entry. */
   pair: string;
   /** The port file that leaks, what is wrong with a list entry, or what a root re-exports. */
   detail?: string;
@@ -96,7 +97,7 @@ export interface Finding {
 export class ImportBoundaryError extends Error {}
 
 const COMMENT =
-  'The services import boundary (apps/server/eslint-rules/import-boundary.js, DOR-4924). Each pair is one services/ domain importing another (each folder under core/ is its own domain), with the number of non-test, non-type-only import statements that make it. The lint rule refuses a pair not listed here; the counts may only fall. Run `pnpm check:import-boundary -- --update` after removing some; never add a pair or raise a number by hand. A PR that moves a folder updates this file and sides.json together.';
+  'The services import boundary (apps/server/eslint-rules/import-boundary.js, DOR-4924). Each pair is one services/ domain importing another (each folder under core/ is its own domain), with the number of non-test, non-type-only import statements that make it. The lint rule refuses a pair not listed here; the counts may only fall. Run `pnpm check:import-boundary -- --update` after removing some; never add a pair or raise a number by hand. A PR that moves a folder updates this file and sides.json together, and declares the move in import-boundary.moves.json so its relabelled pairs are not read as added.';
 
 const PAIR = /^\S+ -> \S+$/u;
 
@@ -401,6 +402,8 @@ export function describe(f: Finding, files: Record<string, string[]> = {}): stri
       return `apps/server/eslint-rules/import-boundary.js: the port or composition root ${f.pair} has ${f.detail}.`;
     case 'root':
       return `${f.pair}: re-exports ${f.detail}. A composition root re-exports no domain: import it from its own module (apps/server/eslint-rules/import-boundary.js).`;
+    case 'move':
+      return `apps/server/eslint-rules/import-boundary.moves.json: ${f.pair}: ${f.detail}.`;
     case 'raised':
       return f.baseline === undefined
         ? `${f.pair}: added to the baseline. A pair is never added by hand.`
@@ -512,9 +515,16 @@ function main(argv: string[]): number {
 
   const findings = [...problems, ...compare(edges, baseline)];
   const base = value('--base');
-  if (base) {
-    const before = baselineAt(root, base);
-    if (before) findings.push(...raisedAgainst(baseline, before));
+  const before = base ? baselineAt(root, base) : null;
+  if (base && before) {
+    // A declared move (moves.ts) relabels the base's statements before the raised test.
+    const moved = movedBase(root, base, before, valueSpecifiers);
+    findings.push(
+      ...moved.problems.map((p) => ({ kind: 'move' as const, pair: p.move, detail: p.detail }))
+    );
+    for (const w of moved.warnings)
+      console.log(`::warning::${describe({ kind: 'move', pair: w.move, detail: w.detail })}`);
+    findings.push(...raisedAgainst(baseline, moved.edges));
   }
 
   if (findings.length === 0) {
