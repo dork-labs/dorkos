@@ -3,6 +3,7 @@ covers:
   - 'feat(api): who may use your connected apps, and how DorkOS reaches apps, move onto the capability mount'
   - "feat(api): agents on an agent computer may not change the hub's connections or mini apps through invoke"
   - "refactor(server): wire the A1 train's route-backed doors from one side file"
+  - 'refactor(server): wire the profile doors from the route-door side file'
 ---
 
 ### Changed

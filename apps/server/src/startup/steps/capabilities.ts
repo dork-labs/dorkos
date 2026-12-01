@@ -88,7 +88,6 @@ import { captureClientError } from '../../services/core/error-reporter.js';
 import { probeLoopbackPort } from '../../services/workbench-serve/index.js';
 import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
 import { readStateDoorDeps } from '../../routes/read-cursors.js';
-import { profileDoorDeps } from '../../routes/profile.js';
 import { writeDefaultAgent } from '../../routes/config.js';
 import { managedCloudRefusalCode } from '../../routes/managed-cloud-error.js';
 import { extensionPersonDoorDeps } from '../../routes/extensions-approval.js';
@@ -223,8 +222,6 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // The app's crash reports and the dev-server port check, on every server (DOR-4978).
       clientErrorDeps: { capture: captureClientError },
       portCheckDeps: { probe: probeLoopbackPort, personalComputer: isPersonalComputer },
-      // The person's profile writes, on `/api/profile` beside its photo routes (DOR-4978).
-      ...(deps.profile && { profileDoorDeps: profileDoorDeps(deps.profile) }),
       // A person's read cursors, on `/api/read-cursors` (DOR-4978): the stores the hand
       // route reached, read at call time.
       readStateDoorDeps,
