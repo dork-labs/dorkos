@@ -1,0 +1,323 @@
+/**
+ * The computer records and placements, as stored (spec `space-computer-contract`
+ * §8 and §9, step W5): the only module that writes `space_computers`. It reads
+ * `space_computer_agents` and writes none of it: no placement is written before
+ * step W18's move.
+ *
+ * Every write is a whole transaction. A record is never deleted once a link
+ * stood, only marked unlinked; the one exception is a record made for a link
+ * whose row then failed to write, which never named a linked computer
+ * ({@link SpaceComputerStore.withdraw}). Two things a failed write leaves as
+ * they are: an older record of the same channel that the new one closed stays
+ * closed (the next boot's repair gives the channel a record again), and a
+ * process that stops between the record and its row leaves a record that only
+ * ever says `linked` and then, from the next boot's repair, `unlinked`, shown
+ * among the unlinked computers.
+ *
+ * @module services/space-computers/record-store
+ */
+import { monotonicFactory } from 'ulidx';
+import { and, eq, inArray, isNull, spaceComputerAgents, spaceComputers, type Db } from '@dorkos/db';
+import {
+  SPACE_COMPUTER_MAX_EVENTS,
+  SpaceComputerEventSchema,
+  SpaceComputerFeaturesSchema,
+  type SpaceComputerEvent,
+  type SpaceComputerKind,
+} from '@dorkos/shared/space-computers';
+import { z } from 'zod';
+
+/** One record as stored, its JSON read. */
+export interface SpaceComputerRecord {
+  readonly id: string;
+  readonly channelComputerId: string | null;
+  readonly name: string;
+  readonly kind: SpaceComputerKind;
+  readonly cloudComputerId: string | null;
+  readonly installHostHash: string | null;
+  readonly linkedBy: string | null;
+  readonly linkedAt: string;
+  readonly unlinkedAt: string | null;
+  readonly lastSeenAt: string | null;
+  readonly features: readonly string[] | null;
+  readonly appVersion: string | null;
+  readonly events: readonly SpaceComputerEvent[];
+}
+
+/** An agent placed on a computer. */
+export interface StoredPlacement {
+  readonly agentId: string;
+  readonly hostId: string;
+  readonly placedAt: string;
+}
+
+/** What a new record of a linked computer holds. */
+export interface NewLinkedRecord {
+  readonly channelComputerId: string;
+  readonly name: string;
+  readonly kind: Exclude<SpaceComputerKind, 'own'>;
+  readonly cloudComputerId: string | null;
+  readonly linkedBy: string | null;
+  /** How it came to be: a link from a code, or the boot's repair. */
+  readonly made: 'linked' | 'repaired';
+}
+
+/** Ids that sort in the order they were made, even within one millisecond. */
+const ulid = monotonicFactory();
+
+const EventsSchema = z.array(SpaceComputerEventSchema);
+
+/** Stored JSON, read; anything that does not parse reads as `fallback`. */
+function readJson<T>(raw: string | null, schema: z.ZodType<T>, fallback: T): T {
+  if (raw === null) return fallback;
+  try {
+    const parsed = schema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+type Row = typeof spaceComputers.$inferSelect;
+
+function recordOf(row: Row): SpaceComputerRecord {
+  return {
+    id: row.id,
+    channelComputerId: row.channelComputerId,
+    name: row.name,
+    kind: row.kind,
+    cloudComputerId: row.cloudComputerId,
+    installHostHash: row.installHostHash,
+    linkedBy: row.linkedBy,
+    linkedAt: row.linkedAt,
+    unlinkedAt: row.unlinkedAt,
+    lastSeenAt: row.lastSeenAt,
+    features: readJson<readonly string[] | null>(
+      row.featuresJson,
+      SpaceComputerFeaturesSchema,
+      null
+    ),
+    appVersion: row.appVersion,
+    events: readJson(row.eventsJson, EventsSchema, []),
+  };
+}
+
+/** The events with one more first, the oldest dropped past the cap. */
+function withEvent(
+  events: readonly SpaceComputerEvent[],
+  code: SpaceComputerEvent['code'],
+  at: string
+): string {
+  return JSON.stringify([{ code, at }, ...events].slice(0, SPACE_COMPUTER_MAX_EVENTS));
+}
+
+/** The machine store's computer records, over one database. */
+export class SpaceComputerStore {
+  /**
+   * Read and write the records over one database.
+   *
+   * @param db - The server's database.
+   * @param now - The clock; injectable for tests.
+   */
+  constructor(
+    private readonly db: Db,
+    private readonly now: () => Date = () => new Date()
+  ) {}
+
+  /** Every record, linked or not. A space holds a few dozen at most. */
+  all(): SpaceComputerRecord[] {
+    return this.db.select().from(spaceComputers).all().map(recordOf);
+  }
+
+  /**
+   * One record, or `undefined`.
+   *
+   * @param id - The record's ULID.
+   */
+  get(id: string): SpaceComputerRecord | undefined {
+    const row = this.db.select().from(spaceComputers).where(eq(spaceComputers.id, id)).get();
+    return row ? recordOf(row) : undefined;
+  }
+
+  /**
+   * The agents placed on these computers.
+   *
+   * @param hostIds - The records' ULIDs.
+   */
+  placementsOn(hostIds: readonly string[]): StoredPlacement[] {
+    if (hostIds.length === 0) return [];
+    return this.db
+      .select({
+        agentId: spaceComputerAgents.agentId,
+        hostId: spaceComputerAgents.hostId,
+        placedAt: spaceComputerAgents.placedAt,
+      })
+      .from(spaceComputerAgents)
+      .where(inArray(spaceComputerAgents.hostId, [...hostIds]))
+      .all();
+  }
+
+  /**
+   * Make the home's own record, once; later calls leave it as it is but fill
+   * in its install hash when it had none.
+   *
+   * @param own - Its name, and this install's one-way hash when known.
+   * @returns The home's record.
+   */
+  ensureOwn(own: { name: string; installHostHash: string | null }): SpaceComputerRecord {
+    return this.db.transaction((tx) => {
+      const found = tx.select().from(spaceComputers).where(eq(spaceComputers.kind, 'own')).get();
+      if (found) {
+        if (found.installHostHash === null && own.installHostHash !== null) {
+          tx.update(spaceComputers)
+            .set({ installHostHash: own.installHostHash })
+            .where(eq(spaceComputers.id, found.id))
+            .run();
+          return recordOf({ ...found, installHostHash: own.installHostHash });
+        }
+        return recordOf(found);
+      }
+      const row = tx
+        .insert(spaceComputers)
+        .values({
+          id: ulid(),
+          channelComputerId: null,
+          name: own.name,
+          kind: 'own',
+          cloudComputerId: null,
+          installHostHash: own.installHostHash,
+          linkedBy: null,
+          linkedAt: this.now().toISOString(),
+        })
+        .returning()
+        .get();
+      return recordOf(row);
+    });
+  }
+
+  /**
+   * Make a linked computer's record. A record still marked linked under the
+   * same channel id is marked unlinked first, in the same transaction: a
+   * channel has one live record.
+   *
+   * @param record - What the new record holds.
+   * @returns The new record.
+   */
+  createLinked(record: NewLinkedRecord): SpaceComputerRecord {
+    const at = this.now().toISOString();
+    return this.db.transaction((tx) => {
+      const stale = tx
+        .select()
+        .from(spaceComputers)
+        .where(
+          and(
+            eq(spaceComputers.channelComputerId, record.channelComputerId),
+            isNull(spaceComputers.unlinkedAt)
+          )
+        )
+        .all();
+      for (const old of stale) {
+        tx.update(spaceComputers)
+          .set({ unlinkedAt: at, eventsJson: withEvent(recordOf(old).events, 'unlinked', at) })
+          .where(eq(spaceComputers.id, old.id))
+          .run();
+      }
+      const row = tx
+        .insert(spaceComputers)
+        .values({
+          id: ulid(),
+          channelComputerId: record.channelComputerId,
+          name: record.name,
+          kind: record.kind,
+          cloudComputerId: record.cloudComputerId,
+          installHostHash: null,
+          linkedBy: record.linkedBy,
+          linkedAt: at,
+          eventsJson: withEvent([], record.made, at),
+        })
+        .returning()
+        .get();
+      return recordOf(row);
+    });
+  }
+
+  /**
+   * Take back a record made for a link whose row then failed to write: it
+   * never named a linked computer. Only a record with no placement and no
+   * event but its own `linked`.
+   *
+   * @param id - The record's ULID.
+   */
+  withdraw(id: string): void {
+    this.db.transaction((tx) => {
+      const row = tx.select().from(spaceComputers).where(eq(spaceComputers.id, id)).get();
+      if (!row || row.kind === 'own' || recordOf(row).events.length !== 1) return;
+      const placed = tx
+        .select()
+        .from(spaceComputerAgents)
+        .where(eq(spaceComputerAgents.hostId, id))
+        .get();
+      if (placed) return;
+      tx.delete(spaceComputers).where(eq(spaceComputers.id, id)).run();
+    });
+  }
+
+  /**
+   * Record a relink of a linked computer: same record, a new event.
+   *
+   * @param id - The record's ULID.
+   */
+  relinked(id: string): void {
+    this.appendEvent(id, 'relinked');
+  }
+
+  /**
+   * Mark a linked computer's record unlinked. The home's own is never.
+   *
+   * @param id - The record's ULID.
+   * @returns Whether a linked record was marked.
+   */
+  markUnlinked(id: string): boolean {
+    const at = this.now().toISOString();
+    return this.db.transaction((tx) => {
+      const row = tx.select().from(spaceComputers).where(eq(spaceComputers.id, id)).get();
+      if (!row || row.kind === 'own' || row.unlinkedAt !== null) return false;
+      tx.update(spaceComputers)
+        .set({ unlinkedAt: at, eventsJson: withEvent(recordOf(row).events, 'unlinked', at) })
+        .where(eq(spaceComputers.id, id))
+        .run();
+      return true;
+    });
+  }
+
+  /**
+   * Give a record a new name a person chose.
+   *
+   * @param id - The record's ULID.
+   * @param name - The new name, already checked.
+   * @returns The record as it now stands, or `undefined` when there is none.
+   */
+  rename(id: string, name: string): SpaceComputerRecord | undefined {
+    const at = this.now().toISOString();
+    return this.db.transaction((tx) => {
+      const row = tx.select().from(spaceComputers).where(eq(spaceComputers.id, id)).get();
+      if (!row) return undefined;
+      if (row.name === name) return recordOf(row);
+      const eventsJson = withEvent(recordOf(row).events, 'renamed', at);
+      tx.update(spaceComputers).set({ name, eventsJson }).where(eq(spaceComputers.id, id)).run();
+      return recordOf({ ...row, name, eventsJson });
+    });
+  }
+
+  private appendEvent(id: string, code: SpaceComputerEvent['code']): void {
+    const at = this.now().toISOString();
+    this.db.transaction((tx) => {
+      const row = tx.select().from(spaceComputers).where(eq(spaceComputers.id, id)).get();
+      if (!row) return;
+      tx.update(spaceComputers)
+        .set({ eventsJson: withEvent(recordOf(row).events, code, at) })
+        .where(eq(spaceComputers.id, id))
+        .run();
+    });
+  }
+}

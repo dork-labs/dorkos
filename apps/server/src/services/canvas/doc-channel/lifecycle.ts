@@ -19,7 +19,6 @@ import {
   canvasDocDeliveries,
   canvasDocIdentityIntents,
   sessionMessageAcceptanceReceipts,
-  sessionMessageQueue,
   sessionMetadata,
   agents,
   type Db,
@@ -28,7 +27,6 @@ import {
 } from '@dorkos/db';
 import { assertIdentityMoveTarget } from './identity/identity-target.js';
 import { DocChannelStore } from './store.js';
-import { deleteQueueRow, moveQueueRowToSession } from '../../session/message-queue-store.js';
 
 /** Source-owned canonical receipt rebinding, inside the document move's transaction. */
 export interface DocChannelReceiptRebinder {
@@ -36,6 +34,10 @@ export interface DocChannelReceiptRebinder {
   onRebindFailed?(error: unknown): undefined;
   /** Revalidate and rebind one accepted receipt without changing its source authority. */
   rebindAccepted(tx: DbTransaction, receiptId: string, fromId: string, toId: string): boolean;
+  /** End the run a receipt names (T11b): taken back short of the line, left past it. */
+  protectedEndRun?: (runId: string, why: string) => void;
+  /** Move a receipt's waiting run to the chat its page moved to (T11b). */
+  protectedMoveRun?: (runId: string, toChatKey: string) => void;
 }
 /** Lifecycle collaborators; no token authority exists until its own implementation arrives. */
 export interface DocChannelLifecycleOptions {
@@ -146,11 +148,15 @@ export class DocChannelLifecycle {
       .all();
     for (const batch of batches) {
       const receipt = this.receipt(tx, batch.admissionReceiptId);
+      if (receipt?.state === 'dispatching' && batch.status === 'dispatching') {
+        // Claimed, short of the line: its run is taken back, and the run's ending cancels the
+        // receipt and the batch. Past the line, nothing is taken back: the page's own rule ends it.
+        this.options.receipts?.protectedEndRun?.(receipt.queueMessageId, 'document_closed');
+        continue;
+      }
       if (receipt && receipt.state !== 'accepted') continue;
       if (!['pending', 'waiting', 'accepted'].includes(batch.status)) continue;
       if (receipt) {
-        // Through the queue's own delete, so the batch's run is cancelled with its row.
-        deleteQueueRow(tx, receipt.queueMessageId, 'cancelled');
         tx.update(sessionMessageAcceptanceReceipts)
           .set({ state: 'cancelled', cancellationCode: 'document_closed', settledAt: now })
           .where(
@@ -160,6 +166,8 @@ export class DocChannelLifecycle {
             )
           )
           .run();
+        // After the receipt's own write, so the run's ending finds the receipt already ended.
+        this.options.receipts?.protectedEndRun?.(receipt.queueMessageId, 'document_closed');
       }
       tx.update(canvasDocBatches)
         .set({
@@ -415,7 +423,7 @@ export class DocChannelLifecycle {
             !this.options.receipts?.rebindAccepted(tx, receipt.id, fromId, toId)
           )
             throw new DocChannelIdentityBlockedError();
-          this.moveQueue(tx, receipt, fromId, toId);
+          this.options.receipts?.protectedMoveRun?.(receipt.queueMessageId, toId);
         } else if (
           receipt &&
           ['dispatching', 'turn_started', 'outcome_unknown'].includes(receipt.state)
@@ -475,21 +483,5 @@ export class DocChannelLifecycle {
       agent.runtime === receipt.originRuntime &&
       agent.projectPath === receipt.originAgentPath
     );
-  }
-  private moveQueue(
-    tx: DbTransaction,
-    receipt: SessionMessageAcceptanceReceipt,
-    fromId: string,
-    toId: string
-  ): void {
-    const row = tx
-      .select()
-      .from(sessionMessageQueue)
-      .where(eq(sessionMessageQueue.id, receipt.queueMessageId))
-      .get();
-    if (!row || row.sessionId !== fromId || row.clientId !== `system:${receipt.sourceKind}`)
-      throw new DocChannelIdentityBlockedError();
-    // To the end of the new chat's queue, with the run that waits on it.
-    moveQueueRowToSession(tx, receipt.queueMessageId, toId);
   }
 }

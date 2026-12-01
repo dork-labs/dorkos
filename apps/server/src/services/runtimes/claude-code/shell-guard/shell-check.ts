@@ -136,6 +136,13 @@ interface RootRule {
 export interface ShellGuardRoots {
   /** The turn's working folder. */
   cwd: string;
+  /**
+   * The folder this call really starts in, which relative words are measured from: Claude Code's
+   * shell keeps a `cd` from one call to the next, and OpenCode's takes a `workdir`. Left out, the
+   * turn's folder. `null` when the runtime couldn't say: a write to a relative path then can't be
+   * read, and reads and absolute paths go on as normal.
+   */
+  start?: string | null;
   /** DorkOS's data folder. */
   dorkHome: string;
   /** The person's home folder. */
@@ -316,7 +323,7 @@ export async function commandReachesProtectedRead(
   // One allowance for the whole command, however many searches it chains.
   const deadline = Date.now() + MAX_TREE_MS;
   const rules = fixedReadRules(roots);
-  const { segments, resolve } = readCommand(command, roots);
+  const { segments, resolve } = readCommand(command, startingFolder(roots));
   const checked = new Set<string>();
   for (const { segment, cwd } of segments) {
     const { verb, args } = commandOf(segment);
@@ -373,6 +380,20 @@ function savesBrowserSession(segment: ShellSegment): boolean {
   const rest = words.slice(at + 1).filter((word) => !word.startsWith('-'));
   return rest[0] === 'browser' && (rest[1] === 'login' || rest[1] === 'forget');
 }
+
+/**
+ * The folders a command is read from: its own starting folder in place of the turn's. With no
+ * folder to start from, a write is read from {@link NO_START}, so a relative target shows.
+ */
+function startingFolder(roots: ShellGuardRoots, writes = false): ShellGuardRoots {
+  if (roots.start === null) {
+    return writes ? { ...roots, cwd: path.join(path.parse(roots.cwd).root, NO_START) } : roots;
+  }
+  return roots.start === undefined ? roots : { ...roots, cwd: roots.start };
+}
+
+/** Where a write is read from when the call's folder isn't known: no real folder is named this. */
+const NO_START = '.dorkos-call-folder-not-known';
 
 /** The setup paths below one agent home. */
 const SETUP = new RegExp(
@@ -600,7 +621,7 @@ export function shellWriteVerdict(command: string, roots: ShellGuardRoots): Shel
       return inHome(path.join(agents, owner), target, whole);
     });
   };
-  const { segments, resolve } = readCommand(command, roots);
+  const { segments, resolve } = readCommand(command, startingFolder(roots, true));
   // Below Full, a command that writes anything and names the desktop app's data folder in any
   // spelling is refused outright: nothing an agent needs lives there (DOR-4136).
   const namesDesktop = !full && namesDesktopAppData(command);
@@ -619,6 +640,10 @@ export function shellWriteVerdict(command: string, roots: ShellGuardRoots): Shel
       const options = { pieces, writingFrom: cwd, ...(whole ? {} : { keep }) };
       const targets = resolve(word, options)?.paths ?? null;
       if (targets === null) return 'unreadable';
+      // A relative target of a call whose folder isn't known names no folder this can check.
+      if (roots.start === null && targets.some((one) => one.includes(NO_START))) {
+        return 'unreadable';
+      }
       for (const target of targets) {
         if (reaches(target, whole) || reaches(realLocation(target), whole)) return 'writes';
         if (!sources || !isFolder(target)) continue;

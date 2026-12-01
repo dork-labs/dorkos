@@ -28,7 +28,7 @@
  * `queued` with it (spec `turns-survive-restarts` §4.7, transitions 14 and 15).
  *
  * Only a real queue row is held. A refusing caller's trigger and a transient one
- * have no row to keep, and a protected private message has its own receipt
+ * have no row to keep, and a protected source's start has its own receipt
  * lifecycle; those meet the pause as before.
  *
  * @module services/session/message-dispatcher/pause-hold
@@ -146,7 +146,7 @@ export function pausedAgentOfPlan(plan: DispatchPlan): PausedAgentRef | undefine
 
 /** Whether a message is the kind a pause holds: one with a real queue row. */
 function holdable(plan: DispatchPlan): boolean {
-  return plan.whenBusy === 'queue' && !plan.transient && plan.turn.privateReceiptId === undefined;
+  return plan.whenBusy === 'queue' && !plan.transient && !plan.turn.protectedTurn;
 }
 
 /** The paused agent a message is for, or `undefined`. */

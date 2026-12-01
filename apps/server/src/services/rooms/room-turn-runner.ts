@@ -354,6 +354,12 @@ export function createSessionRoomTurnRunner(
         runOn(port, fresh, null)
       );
     }
+    // A turn that never started is taken back once the room has its line, so it
+    // never starts later, with the true reason: the ceiling gave it up (a report
+    // that never came), or its launch failed (its events ended with no turn).
+    void collecting.afterDeadline
+      .then(() => port.withdraw(runId, collecting.gaveUp() ? 'expired' : 'start_failed'))
+      .catch(() => undefined);
     const canonicalId = answer.receipt?.canonicalId ?? sessionId;
     if (!request.externalAuthor && !request.outsideWords) noteRoomTurnWords(sessionId, false);
     // The runtime renamed the chat, so a late halt may ask under either name.

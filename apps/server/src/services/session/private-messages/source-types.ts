@@ -68,8 +68,6 @@ export interface PrivateSessionMessageSourceAdapter<
   dispatchNotBefore?(receipt: SessionMessageAcceptanceReceipt): string | undefined;
   /** Link source admission to the actual generated receipt in the same transaction. */
   onAccepted?(tx: DbTransaction, receipt: SessionMessageAcceptanceReceipt, now: string): undefined;
-  /** Server-stamped non-human identity for the existing private queue pump. */
-  sender?(receipt: SessionMessageAcceptanceReceipt): string;
   /** Source-owned exact authority rebind; absence refuses canonical movement. */
   rebindAccepted?(
     tx: DbTransaction,
@@ -107,6 +105,8 @@ export interface PrivateSessionMessageSourceAdapter<
     reason: string,
     now: string
   ): void;
+  /** Undo what the claim moved, when it is given back unused (T11b), in the same write. */
+  onClaimGivenBack?(tx: DbTransaction, receipt: SessionMessageAcceptanceReceipt, now: string): void;
 }
 
 /** Result of accepting a private source into the durable session queue. */

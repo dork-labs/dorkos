@@ -46,7 +46,7 @@ import { logger } from '../../../lib/logger.js';
 import { WEB_NEW_CHATS_MAX, type HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 import type { DurableStreamSink } from '../streams/durable-stream-sink.js';
 import type { SessionStreamRequest } from '../streams/session-stream-plan.js';
-import type { RelayRequestServer } from './relay-dialer.js';
+import type { RelayRequestServer } from './dialer/relay-dialer-types.js';
 import {
   relayAgentById,
   relayAgentForSession,

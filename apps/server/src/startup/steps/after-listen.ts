@@ -77,6 +77,7 @@ import {
   setRemoteComputersExperiment,
 } from '../../services/core/hub-relay/index.js';
 import { hubRelayWake } from '../../services/core/hub/hub-relay-wake.js';
+import { keepSessionRelayUp } from '../../services/core/session-relay/index.js';
 
 /** What {@link startAfterListen} reads from the startup steps before it. */
 export interface StartAfterListenInput {
@@ -187,6 +188,10 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
     // `space-computer-contract` W1); read once per connection.
     setRemoteComputersExperiment(() => configManager.get('remoteComputers')?.enabled === true);
   }
+  // An agent computer dials its home at boot and stays connected (spec
+  // `space-computer-contract` §4.3). It reads the same facts as every other
+  // dial, so a `computer` pin, no pin, a pause or a switch off dials nothing.
+  keepSessionRelayUp();
   // Start the npm update check now, in the background, so the first settings
   // read already knows the latest version without waiting on it (DOR-3226).
   void getLatestVersion();

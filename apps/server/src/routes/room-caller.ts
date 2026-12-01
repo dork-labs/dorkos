@@ -125,6 +125,21 @@ type CallerFacts = Pick<RequestFacts, 'headers' | 'agentIdentity' | 'user'>;
  *   once an owner exists.
  */
 export function resolveCaller(facts: CallerFacts, access: CallerAccess = 'write'): AuthorRecord {
+  return ladderAnswer(facts, access).author;
+}
+
+/**
+ * {@link resolveCaller}'s ladder, with whether its last rung answered: the
+ * person at the keyboard (the operator). The room author on the capability
+ * mount reads it (`routes/room-author-pass.ts`).
+ *
+ * @param facts - As for {@link resolveCaller}.
+ * @param access - As for {@link resolveCaller}.
+ */
+export function ladderAnswer(
+  facts: CallerFacts,
+  access: CallerAccess
+): { author: AuthorRecord; operatorRung: boolean } {
   // The ladder lives in the member directory (member-checks §6.3); this builds its caller
   // from the request's facts and maps the answer back to an author and today's words.
   // `!identity.inactive` keeps a revoked or expired token out of the agent rung (DOR-486):
@@ -154,6 +169,8 @@ export function resolveCaller(facts: CallerFacts, access: CallerAccess = 'write'
   // The directory only reads; the note for a write with no session is this door's.
   if ('reason' in answer && answer.reason === 'no-session-write') notePersonSessionMissing(facts);
   // The operator through the rooms barrel, as before, so this door reads the same seam.
-  if ('actsAs' in answer && 'operator' in answer.actsAs) return resolveOperatorAuthor(registry);
-  return authorOf(registry, answer, verified?.author);
+  if ('actsAs' in answer && 'operator' in answer.actsAs) {
+    return { author: resolveOperatorAuthor(registry), operatorRung: true };
+  }
+  return { author: authorOf(registry, answer, verified?.author), operatorRung: false };
 }

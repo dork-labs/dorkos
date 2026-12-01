@@ -14,8 +14,8 @@
  * DorkOS declares `destructive` in two unrelated places, and a guard reading one
  * has a blind spot exactly the size of the other:
  *
- * - `MCP_TOOL_TIERS` declares a tier per hand-registered MCP tool. `tasks_delete`
- *   and `mesh_unregister` live here.
+ * - The hand-registered MCP tools' table declared a tier per tool. `tasks_delete`
+ *   and `mesh_unregister` lived there; it went with its last tool (C9b).
  * - `defineCapability` declares a tier per registry capability. `marketplace.uninstall`
  *   lives here.
  *
@@ -109,8 +109,8 @@
  * Files are read from disk as text, so there is no stale-`dist` exposure in the
  * SCANNED prose. The imports below do resolve through the package graph
  * (`@dorkos/shared/logger` resolves to `dist`), but every constant this file
- * ASSERTS ON comes from a relative `apps/server` source import: `MCP_TOOL_TIERS`,
- * the composed registry, and the capabilities resource. The logger is an inert
+ * ASSERTS ON comes from a relative `apps/server` source import: the composed
+ * registry and the capabilities resource. The logger is an inert
  * argument. That is the reasoning; an earlier draft said "nothing is aliased",
  * which was misleading in the one file whose job is preventing that mistake.
  *
@@ -127,7 +127,6 @@ import {
   scannableText,
   PARTIAL_MARKER,
   MARKER_FILES,
-  destructiveToolNames,
   destructiveCapabilities,
   destructiveActionLabels,
   codeLabelSpellings,
@@ -225,10 +224,8 @@ function exposureGuardPages(): ProseFile[] {
 describe('destructive actions vs the docs that describe them (DOR-509)', () => {
   const labels = destructiveActionLabels();
 
-  it('reads both declaration tables (neither source is silently empty)', () => {
-    // The registry's hitting zero collapses the union, and the blind spot this file exists
-    // to close is back. The hand table names none since `mesh_unregister` moved (C9b).
-    expect(destructiveToolNames()).toEqual([]);
+  it('reads the registry, the one declaration table (C9b), and it is not empty', () => {
+    // The registry's hitting zero is the blind spot this file exists to close.
     expect(destructiveCapabilities().length).toBeGreaterThan(0);
   });
 
@@ -323,7 +320,7 @@ describe('destructive actions vs the docs that describe them (DOR-509)', () => {
           named.length,
           `${doc.rel} names ${named.length} of the ${spellings.length} destructive actions ` +
             `(${named.map((forms) => forms[0]).join(', ')}), which reads as a complete list and ` +
-            `is not one. A tier is declared in TWO tables: MCP_TOOL_TIERS and defineCapability. ` +
+            `is not one. A tier is declared with defineCapability, for every DorkOS tool. ` +
             `Name all of ${spellings.map((f) => f[0]).join(', ')}, scope the sentence ` +
             `explicitly, or mark the block "${PARTIAL_MARKER}".\n\n${block.trim()}`
         ).toBe(spellings.length);
@@ -356,8 +353,7 @@ describe('destructive actions vs the docs that describe them (DOR-509)', () => {
     expect(
       offenders,
       'Absent from the capability catalog and carrying no permission tier are two ' +
-        'different facts. All hand-registered MCP tools have carried a tier since ' +
-        'DOR-468, enforced in services/core/mcp-tool-gate.ts, and two of them are ' +
+        'different facts. Every DorkOS tool carries a tier, and some of them are ' +
         'destructive. Conflating the two tells a reader that half the product runs unasked.'
     ).toEqual([]);
   });
@@ -463,13 +459,5 @@ describe('destructive actions vs the docs that describe them (DOR-509)', () => {
 
     expect(description.length).toBeGreaterThan(0);
     expect(UNTIERED_CLAIM.test(description)).toBe(false);
-    for (const tool of destructiveToolNames()) {
-      expect(
-        description,
-        `The capabilities resource does not name "${tool}" as destructive. Its whole subject ` +
-          `is the tools that are absent from the catalog, so naming the destructive ones is ` +
-          `what stops a model reading "absent" as "ungated".`
-      ).toContain(tool);
-    }
   });
 });

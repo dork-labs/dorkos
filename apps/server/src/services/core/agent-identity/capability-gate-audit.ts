@@ -34,10 +34,6 @@
  * than a symmetry. The attribution observer is wired into
  * `composeDorkOsCapabilityRegistry`, so it only fires inside `registry.invoke`:
  *
- * - The 47 hand-registered MCP tools (DOR-468) never reach the registry. An
- *   approved `tasks_delete` produces an `approval_required` line here, a durable
- *   approval record when the person grants it, and then no line saying it ran.
- *   Closing it needs an attribution observer on `services/core/mcp-tool-gate.ts`.
  * - `authorizeCapability` callers do not either. The legacy marketplace mutation
  *   routes reach the gate and then perform the effect THEMSELVES
  *   (`routes/marketplace/package-actions.ts`), so an approved uninstall through the cockpit route

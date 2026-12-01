@@ -144,19 +144,6 @@ export function countsTowardCap(origin: TurnOrigin, unattended?: boolean): boole
 }
 
 /**
- * Whether a chat's live run is only the tail of a room's own last turn there
- * (DOR-1230): a room's chat is its (room, member) conversation, so a room's
- * run in it is that member's own, and a re-mention waits it out in the
- * dispatcher rather than meeting a busy chat.
- */
-// It stays: a room trigger's waiting run meets its own member's turn in the
-// room rule (`room-admission.ts`) first, and a room's asides and hand-off seat
-// turns still end when busy rather than wait (T10b-1, ruling Q4).
-function roomOwnTail(run: TurnRun & { origin: TurnOrigin }, live: TurnRun | undefined): boolean {
-  return run.origin.kind === 'room' && live?.origin?.kind === 'room';
-}
-
-/**
  * Decide whether a waiting run may be handed over now.
  *
  * @param run - The run, `queued`, with its origin.
@@ -166,7 +153,10 @@ function roomOwnTail(run: TurnRun & { origin: TurnOrigin }, live: TurnRun | unde
  */
 export function admit(
   run: TurnRun & { origin: TurnOrigin },
-  start: Pick<StartPayload, 'cwd' | 'accountHint' | 'unattended' | 'roomTrigger' | 'chatBox'>,
+  start: Pick<
+    StartPayload,
+    'cwd' | 'accountHint' | 'unattended' | 'roomTrigger' | 'chatBox' | 'protectedWords'
+  >,
   deps: AdmissionDeps
 ): AdmissionVerdict {
   const ownStart = personsOwnStart({ origin: run.origin, unattended: start.unattended });
@@ -175,11 +165,12 @@ export function admit(
   const opening = openingRunAhead(run, deps);
   if (opening) return { wait: opening.waitReason ?? 'chat_busy' };
   const live = deps.runs.liveRunOf(run.sessionId);
-  const chatBusy = live !== undefined && live.id !== run.id && !roomOwnTail(run, live);
+  const chatBusy = live !== undefined && live.id !== run.id;
   const composer = wordsWaitInComposer({
     origin: run.origin,
     chatBox: start.chatBox,
     notAfter: run.notAfter,
+    protectedWords: start.protectedWords,
   });
   if (!composer && chatBusy) return { wait: 'chat_busy' };
   const room = start.roomTrigger ? deps.roomRule?.(run, start) : undefined;

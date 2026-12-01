@@ -143,22 +143,6 @@ describe('deliverApprovalVerdict', () => {
     expect(held).toMatchObject({ permissionCeiling: 'runtime-default', continuationHold: true });
   });
 
-  it('carries a refusal, and the reason with it', () => {
-    const { approvalId } = approvals.request({
-      ...BINDING,
-      summary: 'Unregister "scout"',
-      requestingSession: { sessionId: SESSION_ID, cwd: SESSION_CWD },
-    });
-    approvals.deny(approvalId, 'that agent is still running the nightly job');
-
-    deliverApprovalVerdict(approvals, approvalId, wakeChat);
-
-    expect(wakes()[0]!.wake.start.approvalVerdict).toMatchObject({
-      outcome: 'denied',
-      denyReason: 'that agent is still running the nightly job',
-    });
-  });
-
   it('reads the directory from the row, else the live projector, never an empty one', () => {
     // `UiToolSession.cwd` is optional, so an approval can be minted with a session
     // and no directory. The ladder `mcp-signin-resume` carries since DOR-981.

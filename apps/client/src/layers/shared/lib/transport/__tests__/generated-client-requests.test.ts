@@ -198,7 +198,7 @@ const plain: Record<string, () => Promise<unknown>> = {
   // Cloud. The bodyless writes send no body, as they always have.
   'POST /api/cloud/link-flows': () => cloud.startCloudLink(),
   'GET /api/cloud/account-link': () => cloud.getCloudLinkStatus(),
-  'POST /api/cloud/link/cancel': () => cloud.cancelCloudLink(),
+  'DELETE /api/cloud/link-flows/current': () => cloud.cancelCloudLink(),
   'DELETE /api/cloud/account-link': () => cloud.unlinkCloud(),
   'GET /api/cloud/status': () => cloud.getCloudStatus(),
   'POST /api/cloud/account-link/checks': () => cloud.checkCloudLink(),
@@ -283,6 +283,7 @@ const plain: Record<string, () => Promise<unknown>> = {
   'GET /api/connectors/agent-requests/q%2F1/authentication-flows/f%2F1': () =>
     conn.pollConnectorAgentRequestAuthentication('q/1', 'f/1'),
   'GET /api/connectors/access-changes/x%2F1': () => conn.getAccessChange('x/1'),
+  'DELETE /api/connectors/holds/h%2F1': () => conn.cancelHeldConnectorAction('h/1'),
   // Files, diffs and system reads. A flag goes out only when it is on.
   'GET /api/directory?path=%2Fa+b&showHidden=true&limit=200': () =>
     system.browseDirectory('/a b', true),
@@ -413,6 +414,9 @@ const plain: Record<string, () => Promise<unknown>> = {
     mcp.setMcpClientCredentials('a', 's/1', { clientId: 'c', clientSecret: 'k' }),
   'POST /api/mcp-servers/s%2F1/tools': () =>
     createGlobalMcpMethods(base).checkGlobalMcpServerTools('s/1'),
+  'GET /api/mcp-servers': () => createGlobalMcpMethods(base).listGlobalMcpServers(),
+  'GET /api/mcp-servers/s%2F1/allows': () =>
+    createGlobalMcpMethods(base).listGlobalMcpStandingAllows('s/1'),
   // Marketplace. A package name with a slash in it goes out escaped; a space in a query goes out as `+`.
   'GET /api/marketplace/packages/%40org%2Fname?marketplace=mk': () =>
     market.getMarketplacePackage('@org/name', 'mk'),

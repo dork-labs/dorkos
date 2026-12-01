@@ -274,12 +274,12 @@ describe('the pack teaches the world as it actually is', () => {
     expect(bodyOf('operating-dorkos')).toContain('list_granted_operations');
   });
 
-  it('says the capability catalog is not the whole tool list', () => {
-    // The defect this pack round exists to stop repeating: an agent told the
-    // catalog is everything concludes it cannot manage tasks or message a peer.
+  it('says every built-in tool is in the capability catalog, and to invent no commands', () => {
+    // Since C9b every built-in tool is a capability: an agent told some sit outside the catalog
+    // would not look them up by id.
     const umbrella = bodyOf('operating-dorkos');
-    expect(umbrella).toContain('outside the\ncapability catalog');
-    expect(umbrella).toContain('do not assume CLI parity');
+    expect(umbrella).toContain('Every built-in DorkOS tool is in the capability catalog');
+    expect(umbrella).toContain('do not invent commands');
   });
 
   it('routes marketplace_uninstall through the approval flow, not requires_confirmation', () => {

@@ -167,12 +167,11 @@ export type ApprovalRetryChannel = 'mcp-argument' | 'http-header';
  * actually reads.
  *
  * A `CapabilityDefinition` satisfies this structurally, so the registry path is
- * unchanged. The reason it is stated separately is DOR-468: the 47
- * hand-registered MCP tools are not registry capabilities and never will be until
- * their domains migrate, but they need the same gate. Rather than build a second
- * enforcement path beside this one, each of those tools presents itself here as a
- * `GatedAction` — see `services/core/mcp-tool-tiers.ts` for the table that supplies
- * one, and `services/core/mcp-tool-gate.ts` for the choke point that calls this.
+ * unchanged. The reason it is stated separately is DOR-468: an effect that is not a
+ * registry capability still needs the same gate. Rather than build a second
+ * enforcement path beside this one, it presents itself here as a `GatedAction` (the
+ * shape-apply route does; the hand-registered MCP tools did until they became
+ * capabilities, C9b).
  *
  * This is the SMALLEST shape that works, and it is deliberately not a synthetic
  * `CapabilityDefinition`: a hand-registered tool has no Zod `input` object, no
@@ -513,8 +512,8 @@ export interface TierEnforcementRequest {
    * reach the UI tools to put the approval in front of the operator (DOR-1570).
    *
    * Only affects the WORDING of the retry instructions — never whether the gate
-   * asks, or what it binds to. Set by `mcp-tool-gate.ts`'s in-session entry
-   * point and by nothing else: the external `/mcp` server has no session, so
+   * asks, or what it binds to. Set by the in-session server's entry point and by
+   * nothing else: the external `/mcp` server has no session, so
    * `control_ui` is not registered there and naming it would be an instruction
    * that can only fail. Defaults to false, which is the surface-agnostic
    * wording.
@@ -700,10 +699,9 @@ function denied(
 /**
  * Enforce an action's permission tier for one invocation.
  *
- * Three callers, and only three, all pinned by `__tests__/gate-bypass-scan.test.ts`:
- * `registry.invoke` (every registry capability), {@link authorizeCapability} (a
- * caller that owns its own effect), and `services/core/mcp-tool-gate.ts` (the 47
- * hand-registered MCP tools, which are not registry capabilities). Each passes the
+ * Its callers are pinned by `__tests__/gate-bypass-scan.test.ts`: `registry.invoke`
+ * (every capability, every DorkOS tool among them since C9b) and
+ * {@link authorizeCapability} (a caller that owns its own effect). Each passes the
  * input that will actually execute. Proceed only on `allowed`; otherwise return
  * the decision's payload to the caller verbatim.
  *

@@ -6,11 +6,13 @@
  *
  * @module test-utils/wire-runners
  */
+import { vi } from 'vitest';
 import type { RelayCallFeature } from '@dorkos/shared/session-relay-agent-computer';
 import type { RelayError } from '@dorkos/shared/session-relay';
 import { Wire } from './relay-socket-pair.js';
 import { fakeComputer, fakeHome, type FakeHome } from './wire-fakes.js';
 import type {
+  BootEnds,
   InProcessParts,
   OverWireParts,
   UncheckedEnds,
@@ -21,6 +23,9 @@ import type {
   WireRunner,
   WireStart,
 } from './wire-conformance.js';
+
+/** The longest step {@link BootEnds.wait} takes before it delivers frames. */
+const WAIT_STEP_MS = 1_000;
 
 /** Most rounds {@link settle} runs before it says something never settles. */
 const SETTLE_MAX_ROUNDS = 200;
@@ -314,6 +319,7 @@ export function overWireRunner(parts: OverWireParts): WireRunner {
       };
       return ends;
     },
+    boot: async (options) => bootOverWire(parts, options),
     startUnchecked: async (options): Promise<UncheckedEnds> => {
       const home = fakeHome(options.home, options.hold);
       const wire = new Wire();
@@ -344,6 +350,65 @@ export function overWireRunner(parts: OverWireParts): WireRunner {
         },
         drop: () => wire.drop(),
       };
+    },
+  };
+}
+
+/**
+ * A computer started as at boot, over the wire: no `viewer_open`, every dial
+ * met by a new home connection on a new socket pair (or, while unreachable,
+ * by a socket that errors and closes, as a refused address does).
+ *
+ * @param parts - The server's real ends.
+ * @param options - What both ends are started with.
+ */
+function bootOverWire(parts: OverWireParts, options: WireStart): BootEnds {
+  const identity = wireIdentity(options);
+  const home = fakeHome(options.home, options.hold);
+  const now = options.now ?? Date.now;
+  const dials: number[] = [];
+  let wire = new Wire();
+  let homeEnd: ReturnType<OverWireParts['home']> | null = null;
+  let down = false;
+  const connect = () => {
+    dials.push(now());
+    wire = new Wire();
+    const pair = wire;
+    homeEnd = null;
+    if (down) {
+      pair.queue.push(() => {
+        pair.computer.fire('error', new Error('unreachable'));
+        pair.computer.lose();
+      });
+    } else {
+      homeEnd = parts.home(pair.hub, home, options.now, identity);
+      pair.queue.push(() => pair.computer.fire('open'));
+    }
+    // Delivered as soon as the dial returns: 1 ms later on the faked clock, which
+    // runs a timer set inside another timer no sooner than that.
+    setTimeout(() => pair.pump(), 0);
+    return pair.computer;
+  };
+  const computer = parts.computer(connect, fakeComputer(options.computer), options.now, identity);
+  computer.boot();
+  wire.pump();
+  return {
+    home: { connected: () => homeEnd?.connected === true },
+    computer: { connected: () => computer.connected },
+    dials: () => dials,
+    unreachable: (on) => {
+      down = on;
+    },
+    drop: () => wire.drop(),
+    wait: (ms) => {
+      for (let left = ms; left > 0; left -= WAIT_STEP_MS) {
+        vi.advanceTimersByTime(Math.min(left, WAIT_STEP_MS));
+        wire.pump();
+      }
+    },
+    shutdown: () => {
+      computer.close();
+      wire.drop();
     },
   };
 }

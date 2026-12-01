@@ -15,12 +15,20 @@
  *   its `__Secure-` name back before anything reads it, so the auth stack sees
  *   the name it set.
  *
- * A no-op on a person's own computer, and in a build whose sign-in cookies
- * are not `Secure` (a development build).
+ * - **The front door's own cookies never get in.** The hosted front door
+ *   removes its two cookies (`FRONT_DOOR_COOKIE_NAMES`) before it forwards a
+ *   request; as a backstop the hub drops both from every request and upgrade
+ *   before anything reads it, so no handler, extension or the auth stack ever
+ *   sees them. This holds in every build of a hub, `Secure` cookies or not.
+ *
+ * A no-op on a person's own computer. The `__Host-` renaming is also a no-op
+ * in a build whose sign-in cookies are not `Secure` (a development build).
  *
  * @module services/core/hub/hub-cookies
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
+
+import { FRONT_DOOR_COOKIE_NAMES } from '@dork-labs/cloud-api';
 
 import { rewriteResponseSetCookies } from '../../../http/set-cookie-rewrite.js';
 import { currentServerRole } from '../../../lib/server-role.js';
@@ -77,9 +85,27 @@ export function restoreFromHostOnlyCookies(header: string): string {
 }
 
 /**
- * Adapt one request and its response to `__Host-` sign-in cookies, in place,
- * on a hub. The front door calls this for every request and upgrade
- * (`http/front-door.ts`).
+ * Remove the front door's two cookies (`FRONT_DOOR_COOKIE_NAMES`) from a
+ * request's `Cookie` header. A header holding neither comes back exactly as
+ * it was.
+ *
+ * @param header - The raw `Cookie` header.
+ */
+export function dropFrontDoorCookies(header: string): string {
+  const parts = header.split(';').map((part) => part.trim());
+  const kept = parts.filter((part) => {
+    const name = part.split('=')[0]!.trim();
+    return !(FRONT_DOOR_COOKIE_NAMES as readonly string[]).includes(name);
+  });
+  if (kept.length === parts.length) return header;
+  return kept.filter((part) => part !== '').join('; ');
+}
+
+/**
+ * Adapt one request and its response, in place, on a hub: drop the front
+ * door's own cookies, and use `__Host-` sign-in cookies. The front door calls
+ * this for every request and upgrade (`http/front-door.ts`), before anything
+ * else reads the request.
  *
  * @param req - The incoming request; its `Cookie` header is rewritten.
  * @param res - The response, when there is one (an upgrade has none).
@@ -90,10 +116,14 @@ export function adaptHubCookies(
   res: ServerResponse | undefined,
   secureCookies: boolean
 ): void {
-  if (currentServerRole() !== 'hub' || !secureCookies) return;
+  if (currentServerRole() !== 'hub') return;
   const cookie = req.headers.cookie;
-  if (cookie !== undefined) replaceRequestCookie(req, restoreFromHostOnlyCookies(cookie));
-  if (res) rewriteResponseSetCookies(res, hostOnlySetCookie);
+  if (cookie !== undefined) {
+    const kept = dropFrontDoorCookies(cookie);
+    const next = secureCookies ? restoreFromHostOnlyCookies(kept) : kept;
+    if (next !== cookie) replaceRequestCookie(req, next);
+  }
+  if (res && secureCookies) rewriteResponseSetCookies(res, hostOnlySetCookie);
 }
 
 /**

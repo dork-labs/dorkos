@@ -170,8 +170,10 @@ describe('readDetachedHead', () => {
     expect(readDetachedHead(repo.dir)).toBe(P);
   });
 
-  it('refuses a symbolic ref', () => {
+  it('refuses a symbolic ref, and a short SHA', () => {
     writeFileSync(path.join(repo.dir, '.git/HEAD'), 'ref: refs/heads/main\n');
+    expect(() => readDetachedHead(repo.dir)).toThrow(/not on a detached HEAD/);
+    writeFileSync(path.join(repo.dir, '.git/HEAD'), `${P.slice(0, 12)}\n`);
     expect(() => readDetachedHead(repo.dir)).toThrow(/not on a detached HEAD/);
   });
 

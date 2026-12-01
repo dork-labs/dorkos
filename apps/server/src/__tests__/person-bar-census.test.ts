@@ -85,14 +85,15 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
   // `PATCH /api/mesh/agents/:id` moved out of routes/mesh.ts with its bar (DOR-4355).
   'routes/mesh-agent-patch-http.ts': ['clearsTheAgentBar'],
   // A server for every agent runs in every session (DOR-3213, Security's M1).
-  // Its two lists and its writes stay hand routes; the arguments check, removal, tool
-  // check and Undo are person-only capabilities (DOR-4978): the mount's person bar, then
-  // the front-door bar as a request fact the dispatcher works out.
-  'routes/mcp-servers.ts': ['refuseFrontDoorChange', 'clearsTheAgentBar'],
+  // Widening stays a hand route; the arguments check, removal, tool check and Undo are
+  // person-only capabilities (DOR-4978): the mount's person bar, then the front-door bar
+  // as a request fact the dispatcher works out. The two lists ask the agent bar's answer.
+  'routes/mcp-servers.ts': ['refuseFrontDoorChange'],
   'services/mesh/global-mcp/global-mcp-person-capabilities.ts': [
     "audience: 'person'",
     'frontDoorOwner',
   ],
+  'services/mesh/global-mcp/global-mcp-read-capabilities.ts': ['clearsAgentBar'],
   'routes/capability-dispatch.ts': ['frontDoorRefusal(facts)', 'assessPerson(facts'],
   // A person's Heartbeat page and persona move are person-only capabilities (DOR-4978); the
   // page shows held words only to the owner, a request fact the dispatcher works out.
@@ -133,12 +134,14 @@ describe('the person bar census', () => {
       'readCallerAuthority',
       'requireOperatorCookieUnderLogin',
       'refuseUnlessAccountOwner',
+      'personHereRefusal',
       'requirePersonAtThisComputer',
     ]) {
       const start = source.indexOf(`export function ${fn}(`);
       expect(start, fn).toBeGreaterThan(-1);
       const body = source.slice(start, source.indexOf('\n}\n', start));
-      expect(body, fn).toMatch(/personSessionRequired|sessionAskedOf/);
+      // `requirePersonAtThisComputer` asks through `personHereRefusal`, held to the same rule here.
+      expect(body, fn).toMatch(/personSessionRequired|sessionAskedOf|personHereRefusal\(facts\)/);
       expect(body, fn).not.toContain('credentialGated(');
     }
   });

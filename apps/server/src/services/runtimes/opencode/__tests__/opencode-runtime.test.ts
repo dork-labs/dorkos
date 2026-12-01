@@ -580,10 +580,21 @@ describe('OpenCodeRuntime', () => {
       const consumed = consume(runtime.sendMessage(sessionId, 'run it', { cwd: DIRECTORY }));
       const connection = await openTurn(harness);
       connection.push(globalEvent(DIRECTORY, statusEvent(OC_SESSION_A, { type: 'busy' })));
+      // As OpenCode does: the assistant message first, then its tool call with the call's input.
+      connection.push(
+        globalEvent(DIRECTORY, messageUpdated(assistantMessage(OC_SESSION_A, { id: 'msg_0001' })))
+      );
       connection.push(
         globalEvent(
           DIRECTORY,
-          partUpdated(toolPart(OC_SESSION_A, 'call_001', permissionType, toolStatePending()))
+          partUpdated(
+            toolPart(
+              OC_SESSION_A,
+              'call_001',
+              permissionType,
+              toolStatePending({ command: 'rm -rf dist' })
+            )
+          )
         )
       );
       connection.push(
@@ -768,7 +779,8 @@ describe('OpenCodeRuntime', () => {
       const turnB = consume(runtime.sendMessage(sessionId, 'b', { cwd: DIRECTORY }));
       await vi.waitFor(() => expect(client.session.promptAsync).toHaveBeenCalledTimes(2));
 
-      // A permission arrives; both pipelines observe it (B's registration wins).
+      // A permission arrives; both pipelines observe it (B's registration wins). Its call writes
+      // nothing, so where it runs doesn't matter here (the call's input isn't on this wire).
       connection.push(
         globalEvent(
           DIRECTORY,
@@ -777,6 +789,7 @@ describe('OpenCodeRuntime', () => {
               id: 'per_0001',
               permission: 'bash',
               callID: 'call_001',
+              metadata: { command: 'ls' },
             })
           )
         )
@@ -929,6 +942,27 @@ describe('OpenCodeRuntime', () => {
       );
       await vi.waitFor(() =>
         expect(consumed.events.some((e) => e.type === 'background_task_started')).toBe(true)
+      );
+      // The child's own message and tool call come before its ask, as on the live wire.
+      connection.push(
+        globalEvent(
+          DIRECTORY,
+          messageUpdated(assistantMessage(OC_CHILD_SESSION, { id: 'msg_child' }))
+        )
+      );
+      connection.push(
+        globalEvent(
+          DIRECTORY,
+          partUpdated(
+            toolPart(
+              OC_CHILD_SESSION,
+              'call_child',
+              'bash',
+              toolStatePending({ command: 'rm -rf dist' }),
+              { messageID: 'msg_child' }
+            )
+          )
+        )
       );
       connection.push(
         globalEvent(

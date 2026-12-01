@@ -13,7 +13,8 @@ export { browserViewerBodyRule } from './browser-viewer-body.js';
 import { mountViewerControls } from './browser-viewer-controls.js';
 import { viewerPaintSchema } from '@dorkos/shared/browser-viewer-control';
 import { LocalBrowserError } from '../services/session/local-browser/errors.js';
-import { requirePersonAtThisComputer } from '../lib/caller-authority.js';
+import { personHereRefusal } from '../lib/caller-authority.js';
+import { computerOwner } from '../services/core/computer-owner/computer-owner.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import { decideSessionGate } from '../services/core/auth/session-gate.js';
 import { browserViewerPrincipal } from '../services/session/browser-viewers/viewer-person.js';
@@ -63,7 +64,10 @@ export function createBrowserViewerRoutes(
       return problem(c, 'operator_only', { detail: 'Watch from DorkOS on this computer.' });
     if (
       !facts.user?.sessionId ||
-      !browserViewerPrincipal(facts, requirePersonAtThisComputer(facts) === undefined)
+      !browserViewerPrincipal(
+        facts,
+        personHereRefusal(facts) === undefined && (!facts.user || computerOwner().is(facts.user))
+      )
     )
       return problem(c, 'person_only', {
         detail: 'Turn on sign-in to watch the agent’s browser.',
@@ -93,7 +97,10 @@ export function createBrowserViewerRoutes(
   const principal = (c: Parameters<typeof honoRequestFacts>[0]) => {
     const facts = honoRequestFacts(c);
     if (!facts.user?.sessionId) throw new BrowserViewerError('viewer_denied');
-    const person = browserViewerPrincipal(facts, requirePersonAtThisComputer(facts) === undefined);
+    const person = browserViewerPrincipal(
+      facts,
+      personHereRefusal(facts) === undefined && (!facts.user || computerOwner().is(facts.user))
+    );
     if (!person) throw new BrowserViewerError('viewer_denied');
     return person;
   };
@@ -103,7 +110,11 @@ export function createBrowserViewerRoutes(
     const decision = await decideSessionGate('POST', c.req.path, facts);
     if (!decision.allowed) throw new BrowserViewerError('viewer_denied');
     const fresh = { ...facts, user: decision.user };
-    const person = browserViewerPrincipal(fresh, requirePersonAtThisComputer(fresh) === undefined);
+    // The re-read account, never the first read's, is the one the owner test asks about.
+    const person = browserViewerPrincipal(
+      fresh,
+      personHereRefusal(fresh) === undefined && (!fresh.user || computerOwner().is(fresh.user))
+    );
     const previous = principal(c);
     if (!person || person.ownerId !== previous.ownerId || person.sessionId !== previous.sessionId)
       throw new BrowserViewerError('viewer_denied');

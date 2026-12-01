@@ -3,11 +3,13 @@
  * T10a, DOR-5221): the run record, its outbox and the computer face over the
  * real dispatcher, with only the runtime faked.
  *
- * - A room run is handed over now and runs under the room's lock identity,
- *   reading its turn through `watchSessionEvents`.
+ * - A room run is handed over now and runs under its run's own lock identity
+ *   (T10b-2), reading its turn through `watchSessionEvents`.
  * - A busy chat does not keep it waiting: it is cancelled `refused_busy` and
- *   answered `refused` in the same call, so the room retries on its own.
- * - Its own room and member's last turn is waited out (DOR-1230).
+ *   answered `refused` in the same call, so the room retries on its own. Its
+ *   own room's live turn is no exception (T10b-2): the member's slot waits a
+ *   re-mention before it gets here (DOR-1230).
+ * - A chat held by a turn no run stands behind parks it, with no queue row.
  * - It never counts toward the launch cap, in admission or at the computer face.
  *
  * @module services/runs/tests/room-turns-through-port
@@ -20,6 +22,8 @@ import { ulid } from 'ulidx';
 import { ROOMS } from '../../../config/constants.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import type { DispatchSessionMessageOpts } from '../../session/launch/launch-session.js';
+import { getMessageQueueStore } from '../../session/message-queue-store.js';
+import { noteRuntimeTurnClosed, noteRuntimeTurnOpen } from '../../session/message-dispatcher.js';
 import { createComputerTurnPort } from '../../session/turn-port/computer-turn-port.js';
 import { roomRequestOf } from '../../rooms/__tests__/room-door.fixture.js';
 import { isAgentLaunchCapFull } from '../../session/turn-port/index.js';
@@ -105,7 +109,7 @@ async function handRoomTurn(sessionId: string, content: string) {
 }
 
 describe('a room’s turn through the turn port', () => {
-  it('is handed over now, runs under the room’s identity, and is read through its events', async () => {
+  it('is handed over now, runs under its run’s own identity, and is read through its events', async () => {
     const sessionId = chat();
     const turn = await handRoomTurn(sessionId, '@ana is the build green?');
     expect(turn.answer).toMatchObject({ kind: 'handed', runId: turn.runId });
@@ -115,7 +119,10 @@ describe('a room’s turn through the turn port', () => {
     expect((saved?.payload as { room?: object }).room).not.toHaveProperty('context');
     await settle();
     expect(answered).toEqual(['@ana is the build green?']);
-    expect(inner.acquireLock.mock.calls.map((call) => call[1])).toContain(ROOMS.CLIENT_ID);
+    // The port's own, never the room's shared one (T10b-2).
+    const holders = inner.acquireLock.mock.calls.map((call) => call[1]);
+    expect(holders).toContain(`turn-port:${turn.runId}`);
+    expect(holders).not.toContain(ROOMS.CLIENT_ID);
     releases.splice(0).forEach((release) => release());
     await settle();
     expect(turn.heard.map((event) => event.type)).toContain('text_delta');
@@ -160,22 +167,32 @@ describe('a room’s turn through the turn port', () => {
     expect(answered).toEqual(['From Scout: tidy the tests']);
   });
 
-  it('waits out its own room and member’s last turn, and runs next (DOR-1230)', async () => {
+  it('is refused `chat_busy` by its own room’s live turn, like any other (T10b-2)', async () => {
     const sessionId = chat();
     const first = await handRoomTurn(sessionId, '@ana is the build green?');
     expect(first.answer).toMatchObject({ kind: 'handed' });
     await settle();
     const again = await handRoomTurn(sessionId, '@ana and the styles?');
-    expect(again.answer).toMatchObject({ kind: 'handed' });
-    expect(rooms.store.get(again.runId)?.status).not.toBe('cancelled');
-    await settle();
-    // It waits: the runtime has seen only the first turn's words so far.
-    expect(answered).toEqual(['@ana is the build green?']);
+    expect(again.answer).toMatchObject({ kind: 'refused', reason: 'chat_busy' });
+    expect(rooms.store.get(again.runId)?.status).toBe('cancelled');
     releases.splice(0).forEach((release) => release());
     await settle();
-    await rooms.worker.runOnce();
+    expect(answered).toEqual(['@ana is the build green?']);
+  });
+
+  it('waits rowless behind a turn no run stands behind, and runs when it ends (T10b-2)', async () => {
+    const sessionId = chat();
+    // The agent reporting a helper's work holds the chat, with no run behind it.
+    noteRuntimeTurnOpen(sessionId);
+    const turn = await handRoomTurn(sessionId, '@ana is the build green?');
+    expect(turn.answer).toMatchObject({ kind: 'handed' });
     await settle();
-    expect(answered).toEqual(['@ana is the build green?', '@ana and the styles?']);
+    expect(answered).toEqual([]);
+    // Its words stay at the room: no queue row, so no composer shows them.
+    expect(getMessageQueueStore()?.list(sessionId)).toEqual([]);
+    noteRuntimeTurnClosed(sessionId);
+    await settle();
+    expect(answered).toEqual(['@ana is the build green?']);
   });
 
   it('a stop saved while its launch was starting calls no runtime at all (DOR-5562)', async () => {

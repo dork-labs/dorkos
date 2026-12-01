@@ -41,6 +41,7 @@ import {
   type Deps,
 } from './commands.ts';
 import { quarantine } from './cli-quarantine.ts';
+import { knownFailuresMain } from './known-failures-cli.ts';
 import { tokenGit } from './data-branch.ts';
 import { CONFIG_PATH, loadHandFiles } from './load.ts';
 import { isDay } from './time.ts';
@@ -126,9 +127,13 @@ quarantine (the lane for tests data has classified flaky; plan §4.9 L1):
       exits 0: an unreadable list writes an empty one, and empty means every
       test blocks as normal.
   quarantine-gate --runner <r> --suite-exit <n> --reports <path>... [--list <f>]
-                  [--title <t>]
+                  [--known <f>] [--title <t>]
       Passes only when the runner's own failure tally is exactly the set the
-      lane absorbed.
+      lane absorbed, plus main's known failures (--known) failing the same way.
+  known-failures --workflow test.yml|browser-test.yml --runner <r> --repo <o/n>
+                 --event <name> --ref <ref> --out <f>
+      Main's known failures for one merge-queue build (DOR-5579). Always writes
+      --out; any doubt writes an empty list, which excuses nothing.
 
 every command:
   --root <dir>   repo root (default: the nearest directory up holding ci/config.yaml)
@@ -369,6 +374,13 @@ export function main(
   cwd: string = process.cwd(),
   deps: Deps = {}
 ): number {
+  // Its own options and no hand files: the planner runs it from main's copy.
+  if (argv[0] === 'known-failures')
+    return knownFailuresMain(argv.slice(1), io, {
+      cwd,
+      root: findRoot(cwd) ?? undefined,
+      stepSummary: deps.stepSummary,
+    });
   let parsed;
   try {
     parsed = parseArgs({
@@ -404,6 +416,7 @@ export function main(
         reports: { type: 'string', multiple: true },
         'suite-exit': { type: 'string' },
         list: { type: 'string' },
+        known: { type: 'string' },
         offline: { type: 'boolean' },
         out: { type: 'string' },
         lines: { type: 'string' },

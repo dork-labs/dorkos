@@ -49,7 +49,7 @@ function seed(
     dispatchAttemptId: 'original-attempt',
     dispatchBootEpoch: 'previous-boot',
     dispatchClaimedAt: NOW.toISOString(),
-    ...(state === 'turn_started' ? { turnStartSeq: 42, turnStartedAt: NOW.toISOString() } : {}),
+    ...(state === 'turn_started' ? { turnStartedAt: NOW.toISOString() } : {}),
   };
   db.insert(sessionMessageAcceptanceReceipts).values(row).run();
   return db

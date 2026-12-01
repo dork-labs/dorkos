@@ -209,7 +209,7 @@ jobs:
       - name: Run the real Codex binary and protected-file controls
         timeout-minutes: 20
         run: |
-          pnpm vitest run apps/server/src/services/runtimes/codex/app-server/__tests__/app-server.binary.test.ts apps/server/src/services/runtimes/codex/app-server/__tests__/protocol-snapshot.binary.test.ts apps/server/src/services/runtimes/codex/app-server/__tests__/default-permissions.binary.test.ts apps/server/src/services/runtimes/codex/__tests__/credits-provider.binary.test.ts --reporter=default --reporter=json --outputFile=vitest-report.json
+          pnpm vitest run apps/server/src/services/runtimes/codex/app-server/__tests__/app-server.binary.test.ts apps/server/src/services/runtimes/codex/app-server/__tests__/protocol-snapshot.binary.test.ts apps/server/src/services/runtimes/codex/app-server/__tests__/default-permissions.binary.test.ts apps/server/src/services/runtimes/codex/app-server/__tests__/background-endings.binary.test.ts apps/server/src/services/runtimes/codex/__tests__/credits-provider.binary.test.ts --reporter=default --reporter=json --outputFile=vitest-report.json
       - name: Require every file to run, both protected probes, and no missing binary
         if: ${{ !cancelled() }}
         run: |
@@ -234,6 +234,7 @@ jobs:
             'app-server/__tests__/app-server.binary.test.ts',
             'app-server/__tests__/protocol-snapshot.binary.test.ts',
             'app-server/__tests__/default-permissions.binary.test.ts',
+            'app-server/__tests__/background-endings.binary.test.ts',
             '__tests__/credits-provider.binary.test.ts',
           ]) {
             assert(report.testResults.some((suite) =>

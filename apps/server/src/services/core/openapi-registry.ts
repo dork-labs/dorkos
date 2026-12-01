@@ -28,7 +28,6 @@ import { documentFrontDoorStepUps } from './auth/step-up/front-door-openapi.js';
 import { registerSessionApprovalOpenApi } from '../session/asks/session-approval-openapi.js';
 import { ChatActivityResponseSchema } from '@dorkos/shared/chat-messages';
 import { CreateAgentOptionsSchema } from '@dorkos/shared/mesh-schemas';
-import { RUNTIME_CREDITS_PROTOCOLS } from '@dorkos/shared/agent-runtime';
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { env } from '../../env.js';
 import {
@@ -56,8 +55,6 @@ import {
   SessionListResponseSchema,
   RecentSessionsQuerySchema,
   RecentSessionsResponseSchema,
-  SessionDailyCountsQuerySchema,
-  SessionDailyCountsResponseSchema,
   UpdateSessionRequestSchema,
   SendMessageRequestSchema,
   SendMessageResponseSchema,
@@ -70,8 +67,6 @@ import {
   McpAppResourceRequestSchema,
   McpAppResourceResponseSchema,
   ListSessionsQuerySchema,
-  CommandsQuerySchema,
-  CommandRegistrySchema,
   HealthResponseSchema,
   AuthRequiredBodySchema,
   HistoryReadSchema,
@@ -82,13 +77,11 @@ import {
   CreateTaskRequestSchema,
   UpdateTaskRequestSchema,
   TriggerTaskRequestSchema,
-  ModelOptionSchema,
   ForkShapeRequestSchema,
   WorkbenchSignRequestSchema,
   WorkbenchSignResponseSchema,
   WorkbenchBridgeStatusRequestSchema,
   WorkbenchBridgeStatusResponseSchema,
-  StreamHealthReportSchema,
 } from '@dorkos/shared/schemas';
 import {
   RelayEnvelopeSchema,
@@ -104,15 +97,12 @@ import {
   MoveBindingRequestSchema,
   BindingResponseSchema,
   UpdateBindingRequestSchema,
-  UnclaimedChatListResponseSchema,
   ClaimUnclaimedChatRequestSchema,
   ClaimUnclaimedChatResponseSchema,
 } from '@dorkos/shared/relay-schemas';
 import {
   HarnessAdoptBodySchema,
   HarnessAdoptResponseSchema,
-  HarnessStatusQuerySchema,
-  HarnessStatusResponseSchema,
   HarnessSyncBodySchema,
   HarnessSyncResponseSchema,
 } from '@dorkos/shared/harness-schemas';
@@ -183,19 +173,13 @@ import {
   RoomFilesQuerySchema,
 } from '@dorkos/shared/room-files';
 import { RoomMainRepairRequestSchema, RoomMainRepairResultSchema } from '@dorkos/shared/room-repo';
-import { PendingInteractionsResponseSchema } from '@dorkos/shared/interaction-events';
 import {
   ReadCursorParamsSchema,
   ReadCursorResponseSchema,
-  ReadCursorSchema,
-  SetReadCursorPositionRequestSchema,
 } from '@dorkos/shared/read-cursor-schemas';
 import {
   MemberRoomsResponseSchema,
   ProfileAvatarResponseSchema,
-  ProfileUpdateRequestSchema,
-  ProfileUpdateResponseSchema,
-  TeamRosterResponseSchema,
 } from '@dorkos/shared/team-schemas';
 import {
   SearchQuerySchema,
@@ -210,7 +194,6 @@ import {
   ApproveExtensionRequestSchema,
   ExtensionTrustOfferSchema,
   TrustedSourceRequestSchema,
-  TrustedSourceSchema,
   TrustedSourcesResponseSchema,
 } from '@dorkos/shared/extension-approval-schemas';
 import { registerCapabilitiesInOpenApi } from './capabilities/index.js';
@@ -232,15 +215,12 @@ import {
 import {
   ConnectorAuthenticationFlowCreateRequestSchema,
   ConnectorAuthenticationFlowStateSchema,
-  ConnectorProvidersResourceSchema,
   ConnectorCatalogResourcePageSchema,
   CONNECTOR_LOGO_SERVICE_ID,
   ConnectorAppActionsQuerySchema,
   ConnectorAppActionsSchema,
   ConnectorLifecycleResultSchema,
   ConnectorReconnectRequestSchema,
-  ConnectorSessionAccessUpdateSchema,
-  ConnectorSessionConnectionsSchema,
 } from '@dorkos/shared/connector-resource-schemas';
 import {
   AgentPermissionsResponseSchema,
@@ -646,21 +626,8 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/sessions/pending-interactions',
-  tags: ['Sessions'],
-  summary: 'Every prompt waiting on a person',
-  description:
-    'One envelope per prompt any live session is parked on — a tool approval, a question, or an MCP elicitation — with server-authoritative time left and expired entries already dropped. `roomId` is present only for a session bound to a room. This is the seed a window reads on mount; after that the `interaction_pending` and `interaction_resolved` events on `/api/events` keep it current, so it is never polled. Bounded to live sessions: a projector lives until its session is evicted or the server restarts, so this answers for the recent fleet and not for all history. The list is SCOPED TO THE CALLER: a prompt is only ever listed to somebody who could act on it, so a caller presenting `X-DorkOS-Agent` receives an empty array — and an empty array, never a `403`, because a refusal would itself say that prompts exist.',
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'Every pending prompt, with the room each belongs to when it has one',
-      content: { 'application/json': { schema: PendingInteractionsResponseSchema } },
-    },
-  },
-});
+// `GET /api/sessions/pending-interactions` is `sessions.list_pending_interactions`, described
+// by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'get',
@@ -683,26 +650,7 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/sessions/daily-counts',
-  tags: ['Sessions'],
-  summary: 'Count sessions started per day across all agents',
-  description:
-    'Counts the sessions started each local day across every registered agent (DOR-1039), oldest day first. Per-runtime failures degrade to `warnings[]`, which makes the counts a floor rather than a total (ADR-0310).',
-  request: {
-    query: SessionDailyCountsQuerySchema,
-  },
-  responses: {
-    200: {
-      description: 'Machine-wide daily session counts',
-      content: {
-        'application/json': { schema: SessionDailyCountsResponseSchema },
-      },
-    },
-    400: problemResponse('Validation error'),
-  },
-});
+// `GET /api/sessions/daily-counts` is `sessions.list_daily_counts`, described by the mount.
 
 registry.registerPath({
   method: 'get',
@@ -1021,28 +969,8 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'post',
-  path: '/api/sessions/{sessionId}/stream-health',
-  tags: ['Sessions'],
-  summary: 'Report a turn a window missed',
-  description:
-    'Called by the app when the fleet-wide `/api/events` stream says this session ran a ' +
-    "turn and the window's own `/api/sessions/{sessionId}/events` stream delivered none of it. " +
-    'The window reconnects on its own; the server only logs the report, beside its own ' +
-    'count of open windows and live subscribers for the session, so the miss can be found ' +
-    'later. Changes nothing.',
-  request: {
-    params: z.object({ sessionId: z.string().uuid() }),
-    body: { content: { 'application/json': { schema: StreamHealthReportSchema } } },
-  },
-  responses: {
-    204: { description: 'Logged' },
-    400: problemResponse(
-      'The id is not a session id (`invalid_request`), or the body is not a report (`invalid_request`)'
-    ),
-  },
-});
+// `POST /api/sessions/{sessionId}/stream-health` is `sessions.report_stream_health`, described
+// by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'get',
@@ -1237,45 +1165,6 @@ registry.registerPath({
   },
 });
 
-// --- Models ---
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/models',
-  tags: ['Models'],
-  summary: 'List the models a runtime offers',
-  description:
-    "Returns the models the resolved runtime offers. A session on DorkOS credits (or `account=dorkos-credits` with no session) gets only the models credits serve on the runtime's protocol, the recommended one first, once the service says which protocols its models are on. When the service cannot be read, the last list it answered stands, marked out of date.",
-  request: {
-    query: z.object({
-      runtime: z.string().optional().openapi({ description: 'The runtime whose models to list' }),
-      sessionId: z
-        .string()
-        .optional()
-        .openapi({ description: 'The session whose runtime and account decide the menu' }),
-      account: z.string().optional().openapi({
-        description:
-          'The account the person picked for a session that has not started, or `dorkos-credits` with no session to ask about credits directly',
-      }),
-      cwd: z
-        .string()
-        .optional()
-        .openapi({ description: 'The folder a session that has not started runs in' }),
-    }),
-  },
-  responses: {
-    200: {
-      description: 'List of available models',
-      content: {
-        'application/json': {
-          schema: z.object({ models: z.array(ModelOptionSchema) }),
-        },
-      },
-    },
-    400: problemResponse('`invalid_request`: no agent program by that name runs here'),
-  },
-});
-
 // --- Account usage ---
 
 registry.registerPath({
@@ -1333,156 +1222,6 @@ registry.registerPath({
     403: problemResponse(
       '`person_only`: an agent, or (with login on) a caller that is not signed in'
     ),
-  },
-});
-
-// --- Capabilities ---
-
-const PermissionModeDescriptorSchema = z.object({
-  id: z.string().openapi({ description: 'Runtime-specific permission-mode identifier.' }),
-  label: z.string().openapi({ description: 'Display label for UI pickers.' }),
-  description: z.string().optional().openapi({
-    description: 'Optional helper copy shown beneath the label in rich pickers.',
-  }),
-  stop: z.enum(['ask', 'act', 'autonomy']).openapi({
-    description:
-      'Which of the three fixed dial positions this mode belongs to: `ask` (stop before ' +
-      'changing anything), `act` (work on, stop for the risky parts), `autonomy` (never stop). ' +
-      'Clients render the position; they never invent a fourth or rename one.',
-  }),
-  promise: z.string().openapi({
-    description:
-      'One plain sentence about what happens under this mode, shown verbatim as the caption ' +
-      'beneath the picker. Product copy — the consequence, not the mechanism.',
-  }),
-  asks: z.enum(['always', 'when-risky', 'never']).openapi({
-    description:
-      'How often this mode stops to ask the person, as the runtime measures its own behavior. ' +
-      'Where it disagrees with `stop`’s canonical expectation (`ask`→always, `act`→when-risky, ' +
-      '`autonomy`→never) the surface says so out loud rather than hiding the difference.',
-  }),
-  reach: z.enum(['read', 'edit', 'workspace', 'everything']).openapi({
-    description:
-      'How far this mode’s actions can reach, whether or not it asks first: `read` (nothing ' +
-      'changes), `edit` (project files), `workspace` (files and commands inside the project), ' +
-      '`everything` (no sandbox — the whole machine and the network). With `asks`, decides how ' +
-      'loudly a client marks the mode: never-asking plus everything-reaching is the one ' +
-      'combination that earns red.',
-  }),
-  axis: z
-    .enum(['trust', 'working'])
-    .optional()
-    .openapi({
-      description:
-        'Which question this mode answers: `trust` (how much the agent may do before it checks with you — ' +
-        'the modes the three dial positions select between) or `working` (how it goes about the ' +
-        'work, whatever the trust level, e.g. Claude’s `plan`). **Absent means `trust`**, so a ' +
-        'runtime that says nothing gets the common answer and keeps its place on the dial. ' +
-        'Declare `working` only for a mode that is not a point on the trust axis at all.',
-    }),
-  native: z
-    .string()
-    .optional()
-    .openapi({
-      description:
-        'The runtime’s own name for this mode when it differs from `id` — e.g. Codex’s ' +
-        '`workspace-write`. Shown in detail views; absent when the id is the native name.',
-    }),
-});
-
-const RuntimeCapabilitiesSchema = z.object({
-  type: z.string().openapi({ description: 'Runtime identifier, e.g. claude-code' }),
-  supportsToolApproval: z.boolean(),
-  supportsCostTracking: z.boolean(),
-  supportsResume: z.boolean(),
-  supportsMcp: z.boolean(),
-  supportsManagedMcpServers: z.boolean().openapi({
-    description:
-      'Whether DorkOS can inject the agent’s own managed MCP servers into its sessions (distinct from the in-process DorkOS tool server, `supportsMcp`).',
-  }),
-  supportsQuestionPrompt: z.boolean(),
-  supportsPlugins: z.boolean().openapi({
-    description: 'Whether this runtime can load plugins.',
-  }),
-  supportsAccounts: z.boolean().openapi({
-    description:
-      'Whether this runtime can run sessions on more than one registered billing account. The account chip, dots and badge show only when this is true and two or more accounts are registered.',
-  }),
-  credits: z
-    .object({
-      protocol: z.enum(RUNTIME_CREDITS_PROTOCOLS),
-      scope: z.enum(['conversation', 'runtime']).openapi({
-        description:
-          'What a change of the credits choice reaches: `conversation` — new conversations follow it and one already going stays on what it started on; `runtime` — the whole runtime moves, so a switch is refused while it is in the middle of a reply.',
-      }),
-      caveat: z.string().optional().openapi({
-        description:
-          'What a person does not get on credits that they would on their own sign-in, as one sentence shown beside the choice. Absent when nothing is missing.',
-      }),
-    })
-    .optional()
-    .openapi({
-      description:
-        'Whether this runtime can run a turn on DorkOS credits, the request format it speaks to the credits endpoint, and what a change of the choice reaches (ADRs 261001-000811, 261002-221210). Absent means no: the server hands a credits token only to a runtime that declares this, and offers it only while the endpoint serves its format.',
-    }),
-  permissionModes: z
-    .object({
-      supported: z.boolean(),
-      default: z.string().optional().openapi({
-        description:
-          'Mode id used when a session has no stored preference. Always one of `values[].id`. Absent when the runtime declares none.',
-      }),
-      values: z.array(PermissionModeDescriptorSchema),
-    })
-    .openapi({
-      description:
-        'Structured permission-mode capability. `supported: false, values: []` means no picker is shown.',
-    }),
-  settings: z
-    .object({
-      configSection: z.string().nullable().openapi({
-        description:
-          'Key of this runtime’s section under `runtimes.*` in user config (`claudeCode`, `codex`, `opencode`). `null` when the runtime has no config section, in which case it never appears in `executionDefaults.perRuntime`.',
-      }),
-      supportsEffort: z.boolean().openapi({
-        description:
-          'Whether this runtime takes a reasoning-effort setting at all. Per-model support is a separate, catalog-level fact on `ModelOption.supportsEffort`.',
-      }),
-      sections: z.array(z.object({ kind: z.string() })).openapi({
-        description:
-          'Ordered bespoke settings sections the runtime declares, by renderer kind (`claude-accounts`, `opencode-power-source`). Unknown kinds render nothing.',
-      }),
-    })
-    .openapi({
-      description:
-        'Static settings declaration: which config section holds this runtime’s defaults, whether it takes effort, and which bespoke sections its settings card renders.',
-    }),
-  features: z.record(z.string(), z.unknown()).openapi({
-    description: 'Runtime-specific extension point; see ADR 0256.',
-  }),
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/capabilities',
-  tags: ['Capabilities'],
-  summary: 'Get runtime capabilities',
-  description:
-    'Returns capabilities for all registered runtimes, keyed by type string, ' +
-    'along with the default runtime type.',
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'Runtime capabilities',
-      content: {
-        'application/json': {
-          schema: z.object({
-            capabilities: z.record(z.string(), RuntimeCapabilitiesSchema),
-            defaultRuntime: z.string(),
-          }),
-        },
-      },
-    },
   },
 });
 
@@ -1576,39 +1315,6 @@ registry.registerPath({
       '`not_found`: no such file, a folder, or a computer that serves no previews'
     ),
     500: problemResponse('`internal_error`: the file could not be read'),
-  },
-});
-
-// --- Commands ---
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/commands',
-  tags: ['Commands'],
-  summary: 'List all slash commands',
-  description:
-    'The slash commands and skills the resolved runtime offers, in its own order, a page at a ' +
-    'time: pass `nextCursor` back as `cursor` for the next page, with the same `cwd`, ' +
-    '`sessionId` and `runtime`. Send `refresh` on the first page only. A command added or ' +
-    'removed while paging can repeat or be missed.',
-  request: {
-    query: CommandsQuerySchema.extend(PageQuerySchema.shape),
-  },
-  responses: {
-    200: {
-      description: 'One page of the command registry',
-      content: {
-        'application/json': {
-          schema: CommandRegistrySchema.extend({ nextCursor: nextCursorOutput }),
-        },
-      },
-    },
-    400: problemResponse(
-      '`invalid_request`: the query failed its checks, names no known runtime, or the cursor ' +
-        'was not given by this list'
-    ),
-    403: problemResponse('`outside_boundary`: `cwd` is outside the folders DorkOS may use'),
-    500: problemResponse('`internal_error`: the commands could not be listed'),
   },
 });
 
@@ -2941,8 +2647,9 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'post',
-  path: '/api/cloud/link/cancel',
+  method: 'delete',
+  path: '/api/cloud/link-flows/current',
+  operationId: 'cloud.cancel_link_flow',
   tags: ['Cloud'],
   summary: 'Stop a link flow in progress, or dismiss the note a finished relink left',
   description:
@@ -3191,20 +2898,6 @@ const LocalApplyShapeResultSchema = z
   })
   .openapi('ApplyShapeResult');
 
-/** Simplified documentation mirror of {@link import('../shapes/shape-services.js').InstalledShapeSummary}. */
-const LocalInstalledShapeSummarySchema = z.object({
-  name: z.string(),
-  displayName: z.string().optional(),
-  active: z.boolean(),
-  lineage: z
-    .object({
-      forkedFrom: z.string(),
-      forkedFromVersion: z.string().optional(),
-      forkedAt: z.string(),
-    })
-    .optional(),
-});
-
 /** Simplified documentation mirror of {@link import('../shapes/fork.js').ForkShapeResult}. */
 const LocalForkShapeResultSchema = z
   .object({
@@ -3215,36 +2908,6 @@ const LocalForkShapeResultSchema = z
     manifest: z.record(z.string(), z.unknown()),
   })
   .openapi('ForkShapeResult');
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/shapes',
-  tags: ['Shapes'],
-  summary: 'List installed Shapes',
-  description:
-    'Every installed Shape with its display name, active flag (`ui.shapes.active`), and fork ' +
-    'lineage, A to Z by name, a page at a time: pass `nextCursor` back as `cursor` for the ' +
-    'next page. A Shape installed or removed while paging can repeat or be missed.',
-  request: { query: PageQuerySchema },
-  responses: {
-    400: problemResponse(
-      '`invalid_request`: `limit` is out of range, the query has another field, or the cursor ' +
-        'was not given by this list'
-    ),
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'One page of installed Shapes',
-      content: {
-        'application/json': {
-          schema: z.object({
-            shapes: z.array(LocalInstalledShapeSummarySchema),
-            nextCursor: nextCursorOutput,
-          }),
-        },
-      },
-    },
-  },
-});
 
 registry.registerPath({
   method: 'post',
@@ -3304,29 +2967,6 @@ const LocalConnectorProgramExecutionRequestSchema = z
     arguments: z.record(z.string(), z.unknown()),
   })
   .strict();
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/connectors/providers',
-  tags: ['Connectors'],
-  summary: 'List connector provider setup statuses',
-  description:
-    'Reference-free setup state per credential-gated provider: configured/registered booleans, ' +
-    'the custody stance with its plain-language disclosure, and — when a configured provider ' +
-    'refused to register — the honest error text. `appConnections` lists every way set up to ' +
-    'reach apps and names the one new apps use. Never carries a secret or a credential reference.',
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'Provider setup statuses',
-      content: {
-        'application/json': {
-          schema: ConnectorProvidersResourceSchema,
-        },
-      },
-    },
-  },
-});
 
 registry.registerPath({
   method: 'put',
@@ -3506,31 +3146,6 @@ registry.registerPath({
       content: { 'application/json': { schema: ConnectorLifecycleResultSchema } },
     },
     404: problemResponse('Connection absent or owned by someone else'),
-  },
-});
-
-registry.registerPath({
-  method: 'put',
-  path: '/api/connectors/sessions/{sessionId}/connections/{connectionId}',
-  tags: ['Connectors'],
-  summary: 'Turn one app on or off for one chat',
-  description:
-    'Owner-only. Off hides the app from the chat’s agent in this chat alone. On only undoes Off: the chat gets back the access it had (its own hand-picked access, or else the agent’s account-wide access), and never more. Only apps the agent was given account-wide can be switched; switching to the state the chat is already in changes nothing.',
-  request: {
-    params: z.object({ sessionId: z.string().min(1), connectionId: z.string().min(1) }),
-    body: { content: { 'application/json': { schema: ConnectorSessionAccessUpdateSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'The chat’s connector access after the change',
-      content: { 'application/json': { schema: ConnectorSessionConnectionsSchema } },
-    },
-    400: problemResponse('Invalid request body or connection id'),
-    403: problemResponse('Refused: agents and programs cannot make account decisions'),
-    404: problemResponse('Session absent, or the agent was not given that app account-wide'),
-    409: problemResponse(
-      '`other_agent_chat`: turning it on would drop a limit the owner set on this chat for another agent.'
-    ),
   },
 });
 
@@ -3717,29 +3332,8 @@ registry.registerPath({
   },
 });
 
-// --- Unclaimed chats — the claim feed (connection-scoping spec §Part 3) ---
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/relay/unclaimed-chats',
-  tags: ['Relay'],
-  summary: 'List chats with no binding to route them (default: pending)',
-  description:
-    'Chats an adapter heard from with no binding — the durable, damped record of what used ' +
-    'to be a silent drop. Carries only sender identity metadata, never a message body.',
-  request: {
-    query: z.object({
-      status: z.enum(['pending', 'claimed', 'ignored', 'blocked']).optional(),
-    }),
-  },
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'Matching unclaimed chats',
-      content: { 'application/json': { schema: UnclaimedChatListResponseSchema } },
-    },
-  },
-});
+// --- Unclaimed chats — claiming one (connection-scoping spec §Part 3). The list and
+// Ignore, Block and Leave are capabilities (`services/relay/claim-feed/`, DOR-4978). ---
 
 registry.registerPath({
   method: 'post',
@@ -3766,36 +3360,6 @@ registry.registerPath({
     400: problemResponse('Unknown agent'),
     404: problemResponse('Unknown unclaimed chat'),
     409: problemResponse('The chat was bound by something else in the meantime'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/relay/unclaimed-chats/{id}/ignore',
-  tags: ['Relay'],
-  summary: 'Mute an unclaimed chat (idempotent)',
-  description: 'Future sightings still bump counters, silently — the chat never resurfaces.',
-  request: {
-    params: z.object({ id: z.string() }),
-  },
-  responses: {
-    204: { description: 'Muted' },
-    404: problemResponse('Unknown unclaimed chat'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/relay/unclaimed-chats/{id}/block',
-  tags: ['Relay'],
-  summary: 'Block an unclaimed chat (idempotent)',
-  description: 'Drops all future traffic from this chat recordless — no further row writes.',
-  request: {
-    params: z.object({ id: z.string() }),
-  },
-  responses: {
-    204: { description: 'Blocked' },
-    404: problemResponse('Unknown unclaimed chat'),
   },
 });
 
@@ -3858,32 +3422,8 @@ const TRUSTED_SOURCE_BAR_RESPONSES = {
   ),
 } as const;
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/extensions/trusted-sources',
-  tags: ['Extensions'],
-  summary: 'List the code sources a person trusts',
-  description:
-    'Every source a person chose to trust outright, in the order they trusted it. An extension ' +
-    'whose copy provably came from one of these (DorkOS’s own installer recorded fetching it ' +
-    'from there) runs without asking first. A copy that only claims a source never counts. ' +
-    'A page at a time: pass `nextCursor` back as `cursor` for the next; a cursor this list did ' +
-    'not give is refused with `400 invalid_request`. A source trusted or dropped while paging ' +
-    'can repeat or be missed.',
-  request: { query: PageQuerySchema },
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'One page of the trusted sources',
-      content: {
-        'application/json': {
-          schema: z.object({ sources: z.array(TrustedSourceSchema), nextCursor: nextCursorOutput }),
-        },
-      },
-    },
-    400: problemResponse('`invalid_request`: a bad `limit`, or a cursor this list did not give'),
-  },
-});
+// `GET /api/extensions/trusted-sources` is `extensions.list_trusted_sources`, described by the
+// mount (DOR-4978).
 
 registry.registerPath({
   method: 'post',
@@ -3956,23 +3496,6 @@ const PERMISSION_WRITE_REFUSALS = {
     '`precondition_failed`: permissions changed while the person was choosing; look again'
   ),
 } as const;
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/permissions',
-  tags: ['Permissions'],
-  summary: 'Read what agents may do by default',
-  description:
-    'The preset, the changes a person made on top of it, every area with its actions and the ' +
-    'state each resolves to for everyone, and the agents that are set differently.',
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'The default layer',
-      content: { 'application/json': { schema: PermissionsResponseSchema } },
-    },
-  },
-});
 
 registry.registerPath({
   method: 'put',
@@ -5662,56 +5185,7 @@ registry.registerPath({
 });
 
 // --- Read state (spec `team-room-home` §D4, ADR 260808-140956) ---
-
-registry.registerPath({
-  method: 'put',
-  path: '/api/read-cursors/{kind}/{id}',
-  tags: ['Read state'],
-  summary: "Advance the caller's read cursor in one thread",
-  description:
-    'The one write path onto read state, for every kind of thread there is: a room, an agent ' +
-    'session, or the inbox. Monotonic — a value at or below the stored one is ignored, so a stale ' +
-    'client on a second device cannot un-read a thread for the first one. The response is always ' +
-    'the cursor as it now stands, which is the higher of the stored value and the requested one, ' +
-    'so a refused write answers with what still holds rather than with an error. **Every write ' +
-    'that actually moves the cursor broadcasts `read_cursor` on `GET /api/events`**, carrying the ' +
-    "user, the kind, the thread and the new position, to the caller's own streams only and never " +
-    'to an agent; a write that changes nothing broadcasts ' +
-    "nothing. The cursor written is always the caller's own — there is no way to name a user in " +
-    "this request, and therefore no way to read or move anybody else's read state. **Only people " +
-    'have read state here** — a caller the server resolves as an agent (one presenting a valid ' +
-    '`X-DorkOS-Agent`) is refused with 403 `person_only`, and one whose token does not verify is ' +
-    'refused with 401, because what an agent has been shown is ' +
-    'the room-MEMBERSHIP cursor and not this one — advanced by the ambient participation loop as ' +
-    'entries are delivered to it, and reachable through no route at all. **A `room` cursor is ' +
-    'written through the rooms domain**, so the caller must be able to see the room (404 ' +
-    '`room_not_found` / `not_found` otherwise), and the broadcast carries the unread count ' +
-    'the room list redraws from. A `session` or `inbox` cursor names a thread this server cannot ' +
-    'check and is stored as given.',
-  request: {
-    params: ReadCursorParamsSchema,
-    body: {
-      content: { 'application/json': { schema: SetReadCursorPositionRequestSchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'The cursor as it now stands',
-      content: { 'application/json': { schema: ReadCursorSchema } },
-    },
-    400: problemResponse(
-      'Unknown `kind`, empty `id`, missing body, or a `lastReadSeq` that is not a non-negative integer'
-    ),
-    401: roomAgentUnverified,
-    403: problemResponse(
-      'The caller resolved to an agent, which has no read state here (`person_only`)'
-    ),
-    404: problemResponse(
-      'Only for `kind: room` — no such room, or the caller is not a member of it. A `session` ' +
-        'or `inbox` thread is never checked for existence, so those kinds cannot answer 404'
-    ),
-  },
-});
+// Moving a cursor is `read-cursors.advance` on the capability mount (DOR-4978).
 
 registry.registerPath({
   method: 'get',
@@ -5741,44 +5215,7 @@ registry.registerPath({
 });
 
 // --- Team (spec `identity-consistency` §W2.2, ADR 260806-222535) ---
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/team',
-  tags: ['Team'],
-  summary: 'List every identity on this install',
-  description:
-    'One read-only aggregation over the `authors` registry (people) and the mesh cache (agents). ' +
-    'It writes nothing and mints nothing: every id it returns already existed, which is why there ' +
-    'is no POST here (ADR 260806-222535). Exactly one row carries `isSelf: true` — the operator ' +
-    'reading it, under their real name rather than the room-scoped `You` — and `person.email` is ' +
-    'carried on that row and no other. `ownerId` is derived at read time: the operator on every ' +
-    'locally-registered agent, `null` on a system agent and on every person. `agent.recentlyActive` ' +
-    'restates `healthStatus === "active"`, which the mesh defines as "seen within the last hour" — ' +
-    'it is not a live-turn signal. Degradation follows ADR-0310, and covers EVERY read rather than ' +
-    'just the two registries: `authors`, `agents`, `operator` (the account lookup) and `config` each ' +
-    'contribute a `warnings[]` entry on failure while the rest still return, so a roster that cannot ' +
-    'say your name still lists your agents and this endpoint has no 500 path through its sources. ' +
-    '`warnings` is omitted entirely when every source read cleanly — never sent as `[]`. A page ' +
-    'at a time, in that order: pass `nextCursor` back as `cursor` for the next page; `warnings` ' +
-    'rides every page. A member added or removed while paging can repeat or be missed.',
-  request: { query: PageQuerySchema },
-  responses: {
-    400: problemResponse(
-      '`invalid_request`: `limit` is out of range, the query has another field, or the cursor ' +
-        'was not given by this list'
-    ),
-    200: {
-      description: 'One page of the roster: the operator first, then people, then agents',
-      content: {
-        'application/json': {
-          schema: TeamRosterResponseSchema.extend({ nextCursor: nextCursorOutput }),
-        },
-      },
-    },
-    500: problemResponse('The roster itself could not be assembled (not a per-source failure)'),
-  },
-});
+// The roster (`GET /api/team`) is `team.list`, a capability the mount serves (DOR-4978).
 
 registry.registerPath({
   method: 'get',
@@ -5865,39 +5302,8 @@ registry.registerPath({
 });
 
 // --- Profile (spec `identity-consistency` §W3.3, §W3.5, ADR 260806-222546) ---
-
-registry.registerPath({
-  method: 'patch',
-  path: '/api/profile',
-  tags: ['Profile'],
-  summary: 'Set what the operator wants to be called',
-  description:
-    'Writes the name to the two sources the roster actually reads above the author record: the ' +
-    'account record (`user.name`), when this install has an account at all, and the stored ' +
-    'profile (`config.profile.displayName`), always. It deliberately does NOT write ' +
-    '`authors.display_name`: on an install with login off that column is refreshed back to the ' +
-    'literal "You" on the next request, and on an install with an account writing it would ' +
-    'relabel every message the person has ever posted rather than label them going forward. ' +
-    'Only a person may call this; an agent presenting a valid identity token is refused (403), and ' +
-    'one whose token this machine cannot verify is refused (401). ' +
-    'Because it is the only door that refuses agents, it is also the only one that may record a ' +
-    'name as the person’s own: every save stamps `config.profile.displayNameSource` to ' +
-    '`{"kind":"operator"}`, INCLUDING a save that does not change the value. That is how somebody ' +
-    'dismisses the "Suggested by <agent>" note the roster and the account menu draw over a name an ' +
-    'agent set through `config_patch` (DOR-1022).',
-  request: {
-    body: { content: { 'application/json': { schema: ProfileUpdateRequestSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'Saved. The name the roster will now show.',
-      content: { 'application/json': { schema: ProfileUpdateResponseSchema } },
-    },
-    400: problemResponse('The name is empty or longer than 80 characters'),
-    401: roomAgentUnverified,
-    403: problemResponse('The caller is an agent — a person’s name is theirs to set'),
-  },
-});
+// The name, removing the photo and the claimed identities are `profile.*` on the capability
+// mount (DOR-4978); the photo's bytes stay here.
 
 registry.registerPath({
   method: 'post',
@@ -5941,72 +5347,6 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'delete',
-  path: '/api/profile/avatar',
-  tags: ['Profile'],
-  summary: "Remove the operator's profile photo",
-  description:
-    'Clears the stored file and both identity records. Idempotent: deleting a photo that is ' +
-    'already gone succeeds, because the caller wanted it gone either way.',
-  responses: {
-    204: { description: 'Gone' },
-    401: roomAgentUnverified,
-    403: problemResponse('The caller is an agent'),
-  },
-});
-
-const identityLinkParams = {
-  params: z.object({
-    authorId: z.string().openapi({ description: 'The roster id of the identity to claim' }),
-  }),
-};
-
-const identityLinkRefusals = {
-  400: problemResponse(
-    'That identity is not somebody on another platform, so it cannot be claimed — an ' +
-      'agent’s row, the system author, or a person on this machine'
-  ),
-  401: roomAgentUnverified,
-  403: problemResponse('The caller is an agent, or a person who does not own this install'),
-  404: problemResponse('No identity by that id'),
-};
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/profile/identities/{authorId}',
-  tags: ['Profile'],
-  summary: 'Say that an account on another platform is you',
-  description:
-    'Records that one external identity — a Telegram or Slack account, stored as ' +
-    '`platform:<platform>:<adapter>:<user id>` — is the operator themselves. What it buys is ' +
-    'silence about your own words: a message you send your own agent from your own phone ' +
-    'arrives as an ordinary person on that platform, so without this DorkOS raises a ' +
-    '`dm.received` about it, and a `mention.received` for any `@` you type that spells one of ' +
-    'your own handles. ' +
-    'It is a claim about WHOSE WORDS those are and grants that account nothing on this install: ' +
-    'every check that decides what a caller may do still keys on the local account you sign in ' +
-    'as, so a linked identity gets no whole-room export, no roster writes and no wider search. ' +
-    'Only the person who owns this install may call it — an agent is refused (403), and so is ' +
-    'any second person — and only a `platform:` row may be claimed (400 otherwise), because ' +
-    'claiming an agent would silence every message that agent sends. Idempotent.',
-  request: identityLinkParams,
-  responses: { 204: { description: 'Recorded' }, ...identityLinkRefusals },
-});
-
-registry.registerPath({
-  method: 'delete',
-  path: '/api/profile/identities/{authorId}',
-  tags: ['Profile'],
-  summary: 'Take that claim back',
-  description:
-    'The revocation half, gated identically. Idempotent: releasing an identity that was never ' +
-    'claimed succeeds, because the caller wanted it unclaimed either way. Its messages notify ' +
-    'the operator again from the very next one.',
-  request: identityLinkParams,
-  responses: { 204: { description: 'Released' }, ...identityLinkRefusals },
-});
-
-registry.registerPath({
   method: 'get',
   path: '/api/profile/avatar/{id}',
   tags: ['Profile'],
@@ -6032,63 +5372,7 @@ registry.registerPath({
 
 // --- Harness Sync status (spec `harness-sync-status` §2.1) ---
 
-// Registered as a named component rather than inlined: the envelope generates
-// 453 lines — 10.5 KB as `components.schemas` holds it, 4.0 KB minified — and
-// the sync route that lands next returns it again inside its own response. One
-// `$ref` beats two copies. `register` returns the ref-carrying schema;
-// referencing the bare one inlines it anyway.
-const HarnessStatusResponseRef = registry.register(
-  'HarnessStatusResponse',
-  HarnessStatusResponseSchema
-);
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/harness/status',
-  tags: ['Harness'],
-  summary: 'What every agent tool does with every agent file in one project',
-  description:
-    'One row per agent file, one cell per agent tool the project has turned on, and the ' +
-    'projection plan’s own sentence under each — never a paraphrase, so the terminal and the ' +
-    'screen say the same thing about the same file. ' +
-    '**It writes nothing**: no manifest is scaffolded, nothing is turned on, and no settings ' +
-    'store is opened. That is DOR-678’s rule, learned when `dorkos harness sync --check` ' +
-    'scaffolded a manifest into whatever folder a person happened to be standing in. ' +
-    '**`state` answers for the project as a whole**, and has three values. `ready` — the manifest ' +
-    'parsed and everything below is populated. `not-set-up` — there is no ' +
-    '`.agents/harness.manifest.json`, answered `200` rather than `404`, because a project with ' +
-    'no manifest is a state the app is built to draw and a `404` would say the route is not ' +
-    'there. `unreadable` — there is one and it will not parse, with `detail` saying why in words ' +
-    'a person can act on. On anything but `ready` ' +
-    'every list is empty and every count is zero. ' +
-    '**No file bytes**: the response carries artifact names, repo-relative paths and reasons, ' +
-    'and a withheld package’s hook commands are deliberately left out of it. ' +
-    '`projectPath` must be absolute — a relative one is refused rather than resolved against ' +
-    'wherever the server was started — and inside the configured directory boundary or under ' +
-    '`{dorkHome}/agents`, the subtree every DorkOS-managed agent lives in.',
-  request: { query: HarnessStatusQuerySchema },
-  responses: {
-    200: {
-      description:
-        'What this project’s agent-file sharing looks like right now, in any of the three ' +
-        'states an HTTP caller can see',
-      content: { 'application/json': { schema: HarnessStatusResponseRef } },
-    },
-    400: problemResponse(
-      '`invalid_request`: `projectPath` was missing, blank or relative. `not_a_folder`: it named ' +
-        'something that is not a directory'
-    ),
-    403: problemResponse(
-      '`outside_boundary`: `projectPath` resolves outside the directory boundary and outside ' +
-        '`{dorkHome}/agents`'
-    ),
-    404: problemResponse(
-      '`not_found`: no directory there. Separated from `not-set-up` on purpose: a typo would ' +
-        'otherwise read as a real folder that simply has nothing set up in it'
-    ),
-    500: problemResponse('`internal_error`: the read failed. The reason is logged, never echoed'),
-  },
-});
+// `GET /api/harness/status` is `harness.status`, described by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'post',

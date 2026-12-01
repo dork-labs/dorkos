@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { index, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 /**
  * Durable receipt for a private source accepted into a session's message queue.
@@ -34,7 +34,6 @@ export const sessionMessageAcceptanceReceipts = sqliteTable(
     dispatchAttemptId: text('dispatch_attempt_id'),
     dispatchBootEpoch: text('dispatch_boot_epoch'),
     dispatchClaimedAt: text('dispatch_claimed_at'),
-    turnStartSeq: integer('turn_start_seq'),
     turnStartedAt: text('turn_started_at'),
     settledAt: text('settled_at'),
     settleOutcome: text('settle_outcome', { enum: ['completed', 'failed'] }),

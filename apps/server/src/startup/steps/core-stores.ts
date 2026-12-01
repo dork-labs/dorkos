@@ -110,6 +110,8 @@ import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
 import type { ServerRefs } from '../server-refs.js';
 import { wireScheduledChatMoves } from '../space-views.js';
 import { setCallerOwnerReader } from '../../routes/capability-caller.js';
+import { startSpaceComputers } from '../space-computers.js';
+import { currentServerRole } from '../../lib/server-role.js';
 
 /** What {@link wireCoreStores} reads from the startup steps before it. */
 export interface WireCoreStoresInput {
@@ -146,6 +148,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       dir: path.join(dorkHome, 'cache', 'connectors', 'catalog'),
     }),
   });
+  // The computer records: the home's own, and a record for each agent computer (W5).
+  await startSpaceComputers({ db, dorkHome, role: currentServerRole() });
   const connectorAuthorityCleanup = new ConnectorAuthorityCleanupService({ db });
   const connectorBootEpoch = randomUUID();
   const sessionConnectorAttachmentStore = new SessionConnectorAttachmentStore(db);

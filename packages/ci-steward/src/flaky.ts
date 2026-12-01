@@ -48,7 +48,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { QuarantineConfig } from './schemas.ts';
-import { testId, type ReportedTest, type Runner } from './quarantine.ts';
+import { testId, type ReportedTest, type Runner } from './test-id.ts';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -64,6 +64,52 @@ export function walk(target: string): string[] {
   if (!existsSync(target)) return [];
   if (!statSync(target).isDirectory()) return [target];
   return readdirSync(target).flatMap((n) => walk(path.join(target, n)));
+}
+
+/** A regex source matching `text` literally. */
+const literal = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * A failure's signature (DOR-5579, S1): the first non-blank line of its
+ * message, with colour codes, absolute paths and durations taken out, then
+ * `@ <line>:<column>` where it failed in the test file itself. Two runs of the
+ * same broken assertion give the same signature; a test that fails for another
+ * reason, or at another line, does not. Empty when there is no message at all,
+ * and an empty signature never matches anything.
+ *
+ * @param message - The runner's failure text (vitest's `failureMessages[0]`,
+ *   Playwright's `error.message`).
+ * @param file - The test file's path as its id spells it; the stack frame that
+ *   ends with it gives the location.
+ * @param at - A location the runner reports directly (Playwright), used when
+ *   its file is the test file.
+ */
+export function failureSignature(
+  message: unknown,
+  file: string,
+  at?: { file?: unknown; line?: unknown; column?: unknown }
+): string {
+  if (typeof message !== 'string') return '';
+  // eslint-disable-next-line no-control-regex -- ANSI colour codes are the point
+  const text = message.replace(/\u001b\[[0-9;]*m/g, '');
+  const first = (text.split('\n').find((l) => l.trim() !== '') ?? '')
+    .trim()
+    .replace(/(?:[A-Za-z]:)?[\\/](?:[^\s'"`()\\/]+[\\/])+[^\s'"`():]*/g, '<path>')
+    .replace(/\b\d+(?:\.\d+)?\s?(?:ms|s)\b/g, '<time>');
+  if (first === '') return '';
+  let where = '';
+  if (
+    at &&
+    typeof at.file === 'string' &&
+    (at.file === file || at.file.endsWith(`/${file}`)) &&
+    typeof at.line === 'number'
+  ) {
+    where = `${at.line}:${typeof at.column === 'number' ? at.column : 0}`;
+  } else {
+    const m = new RegExp(`(?:^|[\\s(/])${literal(file)}:(\\d+):(\\d+)`).exec(text);
+    if (m) where = `${m[1]}:${m[2]}`;
+  }
+  return `${first} @ ${where}`;
 }
 
 /** Playwright's per-test statuses, mapped onto the gate's four outcomes. */
@@ -97,12 +143,24 @@ export function readPlaywrightReport(doc: unknown): ReportedTest[] {
       if (!isObj(spec) || typeof spec.file !== 'string' || typeof spec.title !== 'string') continue;
       for (const t of Array.isArray(spec.tests) ? spec.tests : []) {
         if (!isObj(t)) continue;
-        out.push({
+        const outcome = playwrightOutcome(t.status);
+        const row: ReportedTest = {
           runner: 'playwright',
           file: spec.file,
           title: spec.title,
-          outcome: playwrightOutcome(t.status),
-        });
+          outcome,
+        };
+        if (outcome === 'failed') {
+          // The final attempt's error: the one that made the test fail.
+          const last = Array.isArray(t.results) ? t.results.at(-1) : undefined;
+          const error = isObj(last) && isObj(last.error) ? last.error : undefined;
+          row.signature = failureSignature(
+            error?.message,
+            spec.file,
+            error && isObj(error.location) ? error.location : undefined
+          );
+        }
+        out.push(row);
       }
     }
     for (const child of Array.isArray(suite.suites) ? suite.suites : []) visit(child);
@@ -144,12 +202,16 @@ export function readVitestReport(doc: unknown, repoRoot?: string): ReportedTest[
         : tr.name.replace(/^.*?((?:apps|packages)\/)/, '$1');
     for (const a of Array.isArray(tr.assertionResults) ? tr.assertionResults : []) {
       if (!isObj(a) || typeof a.fullName !== 'string') continue;
-      out.push({
-        runner: 'vitest',
-        file,
-        title: a.fullName,
-        outcome: a.status === 'failed' ? 'failed' : a.status === 'passed' ? 'passed' : 'skipped',
-      });
+      const outcome =
+        a.status === 'failed' ? 'failed' : a.status === 'passed' ? 'passed' : 'skipped';
+      const row: ReportedTest = { runner: 'vitest', file, title: a.fullName, outcome };
+      if (outcome === 'failed') {
+        row.signature = failureSignature(
+          Array.isArray(a.failureMessages) ? a.failureMessages[0] : undefined,
+          file
+        );
+      }
+      out.push(row);
     }
   }
   return out;

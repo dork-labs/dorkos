@@ -188,7 +188,11 @@ import {
   isStillProducing,
   refusesOpenTurn,
 } from './message-dispatcher/turn-probes.js';
-import { forgetLaunchMemory, launchDispatch } from './message-dispatcher/launch.js';
+import {
+  forgetLaunchMemory,
+  handBackProtected,
+  launchDispatch,
+} from './message-dispatcher/launch.js';
 import {
   carriedHoldMayJoin,
   ceilingHoldsToDefault,
@@ -223,11 +227,7 @@ export {
   withDispatchMutex,
 } from './message-dispatcher/state.js';
 export { isTurnInFlight } from './message-dispatcher/turn-probes.js';
-export {
-  adoptAcceptedPrivateMessages,
-  adoptQueuedMessages,
-  type AdoptQueuedMessagesOpts,
-} from './message-dispatcher/adopt.js';
+export { adoptQueuedMessages, type AdoptQueuedMessagesOpts } from './message-dispatcher/adopt.js';
 export {
   hasPendingAgentCompaction,
   scheduleAgentCompaction,
@@ -243,7 +243,6 @@ export {
   listQueuedMessages,
   noteSessionOrphaned,
   rearmChatQueues,
-  suspendPrivateDispatches,
   sweepOrphanedMessageQueues,
 } from './message-dispatcher/queue-upkeep.js';
 export type {
@@ -663,13 +662,19 @@ export async function dispatchMessage(opts: DispatchMessageOpts): Promise<Messag
   // an idle composer (DOR-1088), and refusing the second window instead is what
   // task 2.4 retires. Turns the agent started count, even before the pump hands
   // them the slot (DOR-2829).
+  // A protected start is never parked (T11b, §4.7): where it would wait for a busy chat, its
+  // run is handed back at once and waits `chat_busy` on the space side.
+  const parkOrHandBack = (): MessageDispatchResult => {
+    plan.answered = true;
+    if (opts.protectedTurn) handBackProtected(plan);
+    else parkDispatch(plan, unwatchedSettle(plan));
+    return waiting();
+  };
   if (inFlight.has(sessionKey) || (runtimeTurns.get(sessionKey)?.open ?? 0) > 0) {
     // Told it was accepted, so it can no longer be quietly dropped — including
     // for the refusing caller that reaches here, which is a `'refuse-foreign'`
     // waiting out its own turn. See {@link DispatchPlan.answered}.
-    plan.answered = true;
-    parkDispatch(plan, unwatchedSettle(plan));
-    return waiting();
+    return parkOrHandBack();
   }
 
   // A report the runtime already owes is on its way, and it arrives as a segment
@@ -693,9 +698,7 @@ export async function dispatchMessage(opts: DispatchMessageOpts): Promise<Messag
     whenBusy === 'queue' &&
     (runtime.isSegmentPending?.(sessionKey) === true || hasHeldMessage(sessionKey))
   ) {
-    plan.answered = true;
-    parkDispatch(plan, unwatchedSettle(plan));
-    return waiting();
+    return parkOrHandBack();
   }
 
   let result: TriggerTurnResult;

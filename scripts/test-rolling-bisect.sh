@@ -197,6 +197,13 @@ reset 8
 pt "$(c 3)" bisect completed cancelled 1
 d
 check 'a cancelled bisect run' 'inconclusive bisect-run-cancelled' "$out"
+# Nov 30, run 46531454487: the push run of a merge inside the range was
+# cancelled by the next merge, as rolling runs routinely are. That says
+# nothing about the commit, so the search goes on to the midpoint.
+reset 8
+pt "$(c 3)" push completed cancelled 1
+d
+check 'a cancelled rolling push run in range: the search goes on' "dispatch $(c 3)" "$out"
 reset 8
 pt "$(c 5)" bisect completed success 1
 pt "$(c 6)" bisect completed failure 2

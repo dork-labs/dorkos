@@ -321,8 +321,6 @@ interface TriggerCall {
   unattended?: boolean;
   /** The launch-time step, which the dispatcher runs. */
   prepareLaunch?: () => Promise<unknown>;
-  /** What the room asked the dispatcher to do with a session already working. */
-  whenBusy?: string;
   /**
    * How the real dispatcher reports that an ACCEPTED dispatch settled without
    * ever running — the drop DOR-1242 added. Driving it here is the only way to
@@ -1604,21 +1602,10 @@ describe('createSessionRoomTurnRunner', () => {
     expect(result.unanswered).toBe('busy');
   });
 
-  it('asks to be refused only by a STRANGER, never by its own previous turn', async () => {
-    // The room already allows one turn per `(room, agent)` and holds a
-    // re-mention until that turn's claim releases (RP8), so the only turn it can
-    // ever race is somebody else's. Asking for a blanket refusal instead lost
-    // the beat between the previous turn ending and its slot being handed back,
-    // and the room apologised for a message it was about to answer (DOR-1230).
-    triggered.length = 0;
-    await createSessionRoomTurnRunner().run(request());
-    expect(triggered[0]?.whenBusy).toBe('refuse-foreign');
-  });
-
   it('stops waiting the moment an accepted trigger is reported as never having run', async () => {
-    // DOR-1242. A `refuse-foreign` trigger that waited out its own tail and then
-    // lost the session to a stranger is DROPPED once its original wait is spent,
-    // and `onSettled('failed')` is the dispatcher saying so. Without reading it
+    // DOR-1242. An accepted trigger the dispatcher drops or hands back before it
+    // ever starts settles `failed`, and `onSettled('failed')` is the dispatcher
+    // saying so. Without reading it
     // the room waits on a turn nothing will ever start: a late notice at `waitMs`
     // and "something went wrong" at the ceiling, long after the message — which
     // is worse than what it replaced, so the report has to be acted on.
@@ -1672,8 +1659,8 @@ describe('createSessionRoomTurnRunner', () => {
     // returning, so this is read exactly like a turn that opened at once.
     //
     // **It does not exercise `whenBusy`** — this file stubs the dispatcher, so
-    // which busy mode the room asks for is pinned by the case above and by
-    // `message-dispatcher.test.ts`. What is pinned here is only the timing.
+    // the room's lock identity and busy rule are pinned through the real port
+    // (`runs/__tests__/room-turns-through-port.test.ts`). What is pinned here is only the timing.
     turnBehaviour = (opts) => {
       setTimeout(() => {
         openTurn(opts);

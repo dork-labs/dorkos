@@ -68,9 +68,7 @@ export function dispatchOptions(
     // for an approval card and it must not hold for one (spec
     // `agent-permissions` D6). The card still reaches the inbox, and the
     // verdict wakes the session.
-    ...(opts.privateReceiptId !== undefined || opts.unattended === true
-      ? { unattendedApprovals: true }
-      : {}),
+    ...(opts.protectedTurn || opts.unattended === true ? { unattendedApprovals: true } : {}),
     ...(opts.unattended === true ? { unattended: true } : {}),
     // Where the turn happens, for its context record only: a beat's chat and
     // a to-do's run are named by the client id their launchers dispatch under.

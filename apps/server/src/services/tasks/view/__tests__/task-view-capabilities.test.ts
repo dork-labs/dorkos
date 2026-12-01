@@ -78,6 +78,15 @@ function fakeReader(): TaskViewReader & { listRuns: ReturnType<typeof vi.fn> } {
     ),
     getRun: (id) => runs.find((r) => r.id === id) ?? null,
     agentIdOfHome: (path) => (path === SCOUT_HOME ? 'scout' : undefined),
+    templates: async () => [
+      {
+        id: 'daily',
+        name: 'daily',
+        description: 'Every day',
+        prompt: 'Sum up.',
+        cron: '0 9 * * *',
+      },
+    ],
   };
 }
 
@@ -165,6 +174,23 @@ describe('tasks.view_list paging', () => {
     await expect(call('tasks.view_list', { cursor: first.nextCursor })).rejects.toMatchObject({
       payload: { code: 'INVALID_CURSOR' },
     });
+  });
+});
+
+describe('tasks.list_templates (DOR-4978)', () => {
+  it('reads the templates for any caller, in no permission area, as the hand route did', async () => {
+    setTaskViewReader(fakeReader());
+    const capability = taskViewDomain.capabilities.find((c) => c.id === 'tasks.list_templates')!;
+    expect(capability.area).toBeNull();
+    await expect(call('tasks.list_templates', {}, SCOUT)).resolves.toEqual([
+      {
+        id: 'daily',
+        name: 'daily',
+        description: 'Every day',
+        prompt: 'Sum up.',
+        cron: '0 9 * * *',
+      },
+    ]);
   });
 });
 

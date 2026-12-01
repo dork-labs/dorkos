@@ -142,7 +142,7 @@ function makeDeps(): SessionRelayRouteDeps {
     updatePin: vi.fn(),
     clearPin: vi.fn(),
     closeRelay: vi.fn(),
-    connected: () => true,
+    dial: { connected: () => true, keepUp: vi.fn(), homeProblem: () => null },
     link: vi.fn(),
     suggestedName: () => 'Studio Mac',
     checkPassword: vi.fn(async (password: string | undefined) =>
@@ -309,8 +309,7 @@ describe('POST /api/session-relay/passkeys/options', () => {
 
   it.each<[string, { user?: RequestUser; ingress?: IngressKind }]>([
     ['Wi-Fi', { user: OWNER_COOKIE, ingress: 'wifi' }],
-    // A passkey strengthens a sign-in, so it is added only at this computer,
-    // even from an encrypted connection (DOR-3172).
+    // A passkey strengthens a sign-in: added only at this computer, even when encrypted (DOR-3172).
     ['a tunnel', { user: OWNER_COOKIE, ingress: 'own-tunnel' }],
     ['managed remote access', { user: OWNER_COOKIE, ingress: 'managed' }],
     ['the relay', { user: OWNER_COOKIE, ingress: 'relay' }],

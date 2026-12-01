@@ -218,6 +218,17 @@ describe('main admission root adoption', () => {
     disposeNext(scoped.tryBlock.statements[0]);
   });
 
+  // Step W4: an agent-computer link dials again after a drop, so shutdown closes it before any drain.
+  it('closes the session relay before the first drain of shutdown', () => {
+    const statements = rootFunction('shutdownServices').body!.statements;
+    const at = (predicate: (text: string) => boolean) =>
+      statements.findIndex((statement) => predicate(statement.getText(source)));
+    const relay = at((text) => text === 'closeSessionRelay();');
+    const drain = at((text) => text.includes('refs.doeRuntime?.shutdown()'));
+    expect(relay).toBeGreaterThan(1);
+    expect(drain).toBeGreaterThan(relay);
+  });
+
   it('executes the actual root prefix without waiting for a pending listener close or later cleanup', async () => {
     const { startMainListener } = await import('../main-listener.js');
     const admission = new MainRequestAdmission();

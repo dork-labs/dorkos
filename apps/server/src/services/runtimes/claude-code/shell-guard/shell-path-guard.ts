@@ -123,6 +123,10 @@ export function createShellPathGuardHook(
       });
       return decision('deny', reason);
     };
+    // Claude Code's shell keeps a `cd` from one call to the next, so a relative path is measured
+    // from the folder this call starts in. A call that doesn't say has none: its relative writes
+    // can't be read, and never fall back to the turn's folder.
+    const start = typeof hookInput.cwd === 'string' && hookInput.cwd ? hookInput.cwd : null;
     // At Full the shell reads what it names: the stated limit of that level.
     const runsAtFull = gatePermissionMode(session) === 'bypassPermissions';
     const full = chosenFullAutonomy(session) || runsAtFull;
@@ -130,7 +134,7 @@ export function createShellPathGuardHook(
     try {
       // A browser sign-in store opens only at the level the command really runs at: a chat set to
       // Full whose turn a stranger's words started stays below Full for it (DOR-4136).
-      result = await check(command, { ...roots(), full: runsAtFull }, !full);
+      result = await check(command, { ...roots(), start, full: runsAtFull }, !full);
     } catch (err) {
       // This is the only stop at Full, so a check that can't answer refuses (Security, #3487). Only
       // the error's name in the log: its message could carry a path from the command.

@@ -132,7 +132,10 @@ export function createSessionMethods(
 
     async getSessionDailyCounts(days?: number): Promise<SessionDailyCountsResponse> {
       return SessionDailyCountsResponseSchema.parse(
-        await api.call('sessions.getDailyCounts', { query: { days } })
+        // A capability on the mount (DOR-4978): the query arrives as text.
+        await api.call('sessions.list_daily_counts', {
+          query: days === undefined ? {} : { days: String(days) },
+        })
       );
     },
 
@@ -577,7 +580,7 @@ export function createSessionMethods(
       // prompt reached the header pill, home and the sidebar as whatever shape
       // it had; now it is dropped with a warning and every other one still shows.
       return parsePendingInteractionsResponse(
-        await api.call('sessions.getPendingInteractions', {})
+        await api.call('sessions.list_pending_interactions', {})
       );
     },
 

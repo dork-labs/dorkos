@@ -52,7 +52,6 @@ import {
   createCanvasDocEventRoutes,
   type DocChannelHttp,
 } from '../routes/canvas-doc-events.js';
-import capabilitiesRoutes from '../routes/capabilities.js';
 import cloudRoutes from '../routes/cloud.js';
 import { createCapabilitiesCatalogRoutes } from '../routes/capabilities-catalog.js';
 import { createCapabilitiesInvokeRoutes } from '../routes/capabilities-invoke.js';
@@ -63,7 +62,6 @@ import {
   createCapabilityHttpRoutes,
   mountedCapabilities,
 } from '../routes/capability-http.js';
-import commandRoutes from '../routes/commands.js';
 import { createCommunityConnectionsRoutes } from '../routes/community-connections.js';
 import configRoutes from '../routes/config.js';
 import { createConfigBackupsRoutes } from '../routes/config-backups.js';
@@ -93,7 +91,6 @@ import { createMcpOAuthRoutes } from '../routes/mcp-oauth.js';
 import { createSignInLandingRoutes } from '../routes/sign-in-landings.js';
 import { createMeshRoutes, type MeshRouterDeps } from '../routes/mesh.js';
 import { createMockMcpOAuthRoutes } from '../routes/mock-mcp-oauth-server.js';
-import modelRoutes from '../routes/models.js';
 import { createOnboardingRoutes, productionOnboardingDeps } from '../routes/onboarding.js';
 import { createPermissionsRoutes, type PermissionsRouterDeps } from '../routes/permissions.js';
 import { createProfileRouter, type ProfileRouterDeps } from '../routes/profile.js';
@@ -122,7 +119,6 @@ import { createSearchRoutes, type SearchRouterDeps } from '../routes/search.js';
 import { createSessionLocationsRoutes } from '../routes/session-locations.js';
 import { createSessionRoutes, type SessionRouteDeps } from '../routes/sessions.js';
 import { createShapesRoutes, type ShapesRouterDeps } from '../routes/shapes.js';
-import subagentRoutes from '../routes/subagents.js';
 import { createTasksRoutes, type TasksRouterDeps } from '../routes/tasks.js';
 import { createSystemRoutes } from '../routes/system.js';
 import { createTeamRoutes, type TeamRouterDeps } from '../routes/team.js';
@@ -163,7 +159,7 @@ export interface ComposedGroupDeps {
    * The composed capability registry, behind the catalog
    * (`GET /api/capabilities/catalog`) and the invoke endpoint
    * (`POST /api/capabilities/:id/invoke`). The runtime matrix
-   * (`GET /api/capabilities`) needs none and is always mounted.
+   * (`GET /api/capabilities`) is `capabilities.get`, which the mount serves.
    */
   capabilities?: CapabilityRegistry;
   /** The saved chat folders and person allocations (`/api/session-locations`). */
@@ -369,9 +365,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   // The global event stream over SSE. Its WebSocket twin on the same path is an
   // upgrade, answered before any route (`routes/events-socket.ts`).
   app.route('/api/events', eventsRoutes);
-  app.route('/api/models', modelRoutes);
-  app.route('/api/commands', commandRoutes);
-  app.route('/api/subagents', subagentRoutes);
   app.route('/api/system', createSystemRoutes());
   app.route('/api/workspaces', workspaceRoutes);
   app.route('/api/projects', projectRoutes);
@@ -524,12 +517,11 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   // What the app's `/signed-in` page reads after any sign-in's callback.
   app.route('/api/sign-in-landings', createSignInLandingRoutes());
   if (deps.agents) app.route('/api/agents', createAgentsRoutes(deps.agents));
-  // Three groups share this prefix. The catalog is one segment deeper than the
-  // matrix's `/`, and is mounted first so nothing shorter can claim it.
+  // Two groups share this prefix with the runtime matrix (`capabilities.get`, a
+  // capability the mount serves, DOR-4978): the catalog, one segment deeper, and invoke.
   if (deps.capabilities) {
     app.route('/api/capabilities/catalog', createCapabilitiesCatalogRoutes(deps.capabilities));
   }
-  app.route('/api/capabilities', capabilitiesRoutes);
   if (deps.capabilities) {
     // A capability behind an owner bar never runs without its policy (DOR-4978).
     assertCallerBarWired(deps.capabilities, deps.capabilityPorts);
@@ -579,17 +571,7 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   if (deps.mcpServers) {
     app.route(
       '/api/mcp-servers',
-      createMcpServerRoutes(
-        deps.mcpServers,
-        (id) => deps.mesh?.meshCore.get(id),
-        undefined,
-        () =>
-          (deps.mesh?.meshCore.listWithPaths() ?? []).map((agent) => ({
-            id: agent.id,
-            name: agent.displayName ?? agent.name,
-            home: agent.projectPath,
-          }))
-      )
+      createMcpServerRoutes(deps.mcpServers, (id) => deps.mesh?.meshCore.get(id))
     );
   }
   mountComputerRoutes(app, deps.computers, deps.mesh?.meshCore);

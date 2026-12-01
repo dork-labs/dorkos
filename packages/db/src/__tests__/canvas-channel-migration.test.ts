@@ -171,7 +171,7 @@ describe('canvas channel production migration', () => {
     }
     const document = db.$client.prepare('SELECT * FROM canvas_documents').get();
     const receipts = db.select().from(sessionMessageAcceptanceReceipts).all();
-    const receiptSchema = schemaSql(db, 'session_message_acceptance_receipts');
+    const receiptTable = 'session_message_acceptance_receipts';
     runMigrations(db);
     // Unchanged, plus the later nullable "opened by an app" column, empty (DOR-3293).
     expect(db.$client.prepare('SELECT * FROM canvas_documents').get()).toEqual({
@@ -179,7 +179,7 @@ describe('canvas channel production migration', () => {
       opened_by_extension_id: null,
     });
     expect(db.select().from(sessionMessageAcceptanceReceipts).all()).toEqual(receipts);
-    expect(schemaSql(db, 'session_message_acceptance_receipts')).toBe(receiptSchema);
+    expect(schemaSql(db, receiptTable)).toBe(schemaSql(database(), receiptTable));
     expect(sessionMessageAcceptanceReceipts.sourceKind.enumValues).toEqual([
       'connector_agent_request',
       'connector_event',

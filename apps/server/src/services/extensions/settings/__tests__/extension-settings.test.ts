@@ -21,28 +21,17 @@ describe('ExtensionSettingsStore', () => {
     expect(await store.get('missing')).toBeNull();
   });
 
-  it('stores and retrieves a string value', async () => {
+  it.each([
+    ['stores and retrieves a string value', 'prefix', 'gh:'],
+    ['stores and retrieves a number value', 'interval', 300],
+    ['stores and retrieves a boolean value', 'enabled', true],
+    ['stores and retrieves a false boolean value', 'enabled', false],
+    ['stores zero as a number correctly', 'count', 0],
+    ['stores empty string correctly', 'prefix', ''],
+  ])('%s', async (_title, key, value) => {
     const store = new ExtensionSettingsStore(tmpDir, 'test-ext');
-    await store.set('prefix', 'gh:');
-    expect(await store.get('prefix')).toBe('gh:');
-  });
-
-  it('stores and retrieves a number value', async () => {
-    const store = new ExtensionSettingsStore(tmpDir, 'test-ext');
-    await store.set('interval', 300);
-    expect(await store.get('interval')).toBe(300);
-  });
-
-  it('stores and retrieves a boolean value', async () => {
-    const store = new ExtensionSettingsStore(tmpDir, 'test-ext');
-    await store.set('enabled', true);
-    expect(await store.get('enabled')).toBe(true);
-  });
-
-  it('stores and retrieves a false boolean value', async () => {
-    const store = new ExtensionSettingsStore(tmpDir, 'test-ext');
-    await store.set('enabled', false);
-    expect(await store.get('enabled')).toBe(false);
+    await store.set(key, value);
+    expect(await store.get(key)).toBe(value);
   });
 
   it('overwrites existing value', async () => {
@@ -100,18 +89,6 @@ describe('ExtensionSettingsStore', () => {
     const store = new ExtensionSettingsStore(nested, 'test-ext');
     await store.set('key', 'value');
     expect(await store.get('key')).toBe('value');
-  });
-
-  it('stores zero as a number correctly', async () => {
-    const store = new ExtensionSettingsStore(tmpDir, 'test-ext');
-    await store.set('count', 0);
-    expect(await store.get('count')).toBe(0);
-  });
-
-  it('stores empty string correctly', async () => {
-    const store = new ExtensionSettingsStore(tmpDir, 'test-ext');
-    await store.set('prefix', '');
-    expect(await store.get('prefix')).toBe('');
   });
 
   // DOR-697. `set` is a read-modify-write over one file, and the extension host

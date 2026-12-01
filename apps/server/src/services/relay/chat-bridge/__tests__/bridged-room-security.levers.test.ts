@@ -244,7 +244,7 @@ describe('bridged-room security suite (chats-as-channels §9): the levers and th
       const initiatePrincipal = `relay.bridge.initiate.${ADAPTER}.555`;
 
       // canInitiate omitted → false by default.
-      let binding: AdapterBinding = parseBinding({ chatId: '555' });
+      let binding: AdapterBinding = parseBinding({ chatId: '555', bridge: 'room', roomId: 'r-1' });
       expect(binding.canInitiate).toBe(false);
       const gate = createInitiateConsentGate({
         bindingStore: { resolve: () => binding },

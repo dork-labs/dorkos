@@ -9,6 +9,7 @@ import { isShellWriteVerdict } from './verdict.js';
 /** The folders a check is measured from, as plain data: what crosses to the child. */
 export interface WireRoots {
   cwd: string;
+  start?: string | null;
   dorkHome: string;
   home: string;
   accounts: readonly string[];

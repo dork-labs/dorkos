@@ -21,7 +21,7 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
   'Chat: sending, steering and answering inside a chat, at the chat’s own level': [
     'POST /api/direct-chats',
     'POST /api/sessions/:id/opened',
-    'POST /api/sessions/:id/stream-health',
+    'POST /api/sessions/:sessionId/stream-health',
     'POST /api/sessions/:id/wait',
     'POST /api/sessions/:id/fork',
     'DELETE /api/sessions/:id/continue',
@@ -114,7 +114,7 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
       'POST /api/capabilities/:id/invoke',
       'POST /api/connectors/reviews',
       'POST /api/connectors/reviews/:reviewRequestId/decision',
-      'POST /api/connectors/holds/:holdId/cancel',
+      'DELETE /api/connectors/holds/:holdId',
       'POST /api/extension-decisions/:id/action',
       'POST /api/extension-decisions/:id/offer',
       'POST /api/extensions/:id/decisions/:decisionId/action',
@@ -150,7 +150,7 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
     // person, which Wi-Fi already reaches through api.media (DOR-4321).
     'POST /api/extensions/:id/media-tickets',
     'POST /api/cloud/credits/notices/dismiss',
-    'POST /api/cloud/link/cancel',
+    'DELETE /api/cloud/link-flows/current',
     'POST /api/cloud/account-link/checks',
     'POST /api/sign-in-landings/:id/retry',
     'POST /api/errors',
@@ -203,6 +203,8 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
       // A program's claims (DOR-5463): `act`, no network mode, so the dispatcher refuses Wi-Fi.
       'POST /api/program-claims',
       'DELETE /api/program-claims',
+      // Renaming a computer (W5): `act`, no network mode, so the dispatcher refuses Wi-Fi.
+      'PATCH /api/space-computers/:hostId',
     ],
   'Work and agents at the chat level: tasks, to-dos, agent settings': [
     'DELETE /api/tasks/:id',

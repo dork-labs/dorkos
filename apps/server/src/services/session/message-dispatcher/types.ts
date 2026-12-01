@@ -49,8 +49,6 @@ export interface InFlightTurn {
 
 /** One accepted message waiting for its turn to come round. */
 export interface PendingDispatch {
-  /** An optional host lifetime, never document authority. */
-  privateDispatchSignal?: AbortSignal;
   /** The server-minted message id; the same id the queue row is keyed by. */
   messageId: string;
   /** Its run (spec `turns-survive-restarts` §4.7): what the launch gate passes for a continuation. */
@@ -101,7 +99,7 @@ export interface PendingDispatch {
    * until the turn settles is handed back as answered rather than failed.
    */
   folded: () => void;
-  /** A protected document's durable budget wait, independent of lock waiting. */
+  /** Not before this time (epoch ms): another run of its chat named when to try again. */
   notBefore?: number;
   /**
    * Set while this message is held for the agent's background work (DOR-2065):
@@ -328,10 +326,13 @@ export interface DispatchMessageOpts {
   onSettled?(outcome: 'ok' | 'failed', refusal?: string): void;
   /** Receives the `seq` of this turn's `turn_start` — its identity on the stream. */
   onTurnStart?(seq: number): void;
-  /** Server-owned receipt for a protected automatic follow-up. */
-  privateReceiptId?: string;
-  /** Host lifetime for an automatic protected delivery. */
-  privateDispatchSignal?: AbortSignal;
+  /**
+   * A protected source's start, claimed on the space side and handed over
+   * through the turn port (T11b, §4.7): its words are kept off `turn_start`, no
+   * runtime hold is offered, it is never held for a pause or parked, and it is
+   * never the owner's own send. See {@link TriggerTurnOpts.protectedTurn}.
+   */
+  protectedTurn?: TriggerTurnOpts['protectedTurn'];
   /**
    * Nobody is watching THIS turn. Passed straight through; see
    * {@link TriggerTurnOpts.unattended}.
@@ -555,8 +556,7 @@ export interface DispatchPlan {
     | 'onError'
     | 'onSettled'
     | 'onTurnStart'
-    | 'privateReceiptId'
-    | 'privateDispatchSignal'
+    | 'protectedTurn'
     | 'unattended'
     | 'launchWarnings'
   > & {

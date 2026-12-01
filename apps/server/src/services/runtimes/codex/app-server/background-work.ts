@@ -41,7 +41,9 @@
  *
  * Losing the process is not a completion either. Measured on 0.154: a
  * background command OUTLIVES a killed `codex app-server`, so a crash is
- * reported as "DorkOS lost track of it", never as "stopped".
+ * reported as "DorkOS lost track of it", never as "stopped". (A process DorkOS
+ * stops at EOF is different: measured on 0.163, it ends its commands' process
+ * groups. DorkOS still terminates them first; see `transport/command-tree.ts`.)
  *
  * @module services/runtimes/codex/app-server/background-work
  */
@@ -311,6 +313,19 @@ export class CodexBackgroundWork {
     if (this.pending.has(sessionId)) return true;
     for (const tracked of this.tasks.values()) {
       if (tracked.task.sessionId === sessionId && wakes(tracked)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Whether the session has a background task nobody asked to stop, waking or
+   * not (a task from an interrupted turn still runs).
+   *
+   * @param sessionId - The session.
+   */
+  running(sessionId: string): boolean {
+    for (const tracked of this.tasks.values()) {
+      if (tracked.task.sessionId === sessionId && tracked.stopping === undefined) return true;
     }
     return false;
   }

@@ -19,8 +19,9 @@ import { problemResponse } from '../../core/openapi/problem-openapi.js';
  */
 export function registerConnectorHoldsOpenApi(registry: OpenAPIRegistry): void {
   registry.registerPath({
-    method: 'post',
-    path: '/api/connectors/holds/{holdId}/cancel',
+    method: 'delete',
+    path: '/api/connectors/holds/{holdId}',
+    operationId: 'connectors.cancel_hold',
     tags: ['Connectors'],
     summary: "Cancel an agent's action before it runs",
     description:
@@ -36,7 +37,7 @@ export function registerConnectorHoldsOpenApi(registry: OpenAPIRegistry): void {
       },
       403: problemResponse('`forbidden`: the caller is the agent that asked for the action'),
       404: problemResponse(
-        '`not_found`: no action is waiting under that id. It already ran, was cancelled, or DorkOS restarted'
+        '`hold_not_waiting`: no action is waiting under that id. It already ran, was cancelled, or DorkOS restarted'
       ),
     },
   });

@@ -60,6 +60,10 @@ const anyExtensionFromPlugin =
     );
   };
 
+/** Whether a rescan's list (a bare array of mini apps) holds one a plugin brought, as above. */
+const anyRescannedFromPlugin: ReturnsOutsideText = (returned) =>
+  anyExtensionFromPlugin('extensions')({ extensions: returned });
+
 /**
  * Whether any kind of chat connection on a page came with a plugin, not with DorkOS: its setup
  * words (descriptions, help, guides) are the plugin author's.
@@ -219,6 +223,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // `list_extensions` does, and every waiting set is a plugin's.
   'extensions.list': anyExtensionFromPlugin('extensions'),
   'extensions.list_approval_sets': anyRow('sets'),
+  // The trusted code sources (DOR-4978): `owner/repo` names a person on this computer chose.
+  'extensions.list_trusted_sources': 'local',
+  // The rescan answers the same list, bare (DOR-4978).
+  'extensions.rescan': anyRescannedFromPlugin,
   // The kinds of chat connection on `/api/relay` (DOR-4978): one a plugin brought marks.
   'relay.list_connection_kinds': anyConnectionKindFromPlugin,
   // ── Only what DorkOS, this computer or the team wrote ──────────────────────
@@ -279,17 +287,34 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'connectors.get_connection': 'local',
   'connectors.disconnect_connection': 'local',
   'connectors.pause_connection': 'local',
+  // The owner's access doors and the provider statuses (DOR-4978): agents are refused the doors;
+  // an access change carries the agent's own reason, the rest are switches, ids and statuses.
+  'connectors.list_owner_access_changes': 'outside',
+  'connectors.get_owner_access_change': 'outside',
+  'connectors.get_writes_back': 'local',
+  'connectors.list_mini_app_access': 'local',
+  'connectors.revoke_mini_app_access': 'local',
+  'connectors.set_chat_connection': 'local',
+  'connectors.list_providers': 'local',
   // The person's extension doors (DOR-4978): agents are refused; extension records only.
   'extensions.dismiss_approval': 'local',
   'extensions.remove': 'local',
   'extensions.forget_approval': 'local',
   'extensions.restart': 'local',
+  // Which mini app ids a folder change loaded and put away (DOR-4978).
+  'extensions.follow_folder': 'local',
   // The chat-connection setup reads (DOR-4978): settings with secrets masked, statuses and
   // routes, as `relay_list_adapters` reads them.
   'relay.list_connections': 'local',
   'relay.get_connection': 'local',
   'relay.list_chat_routes': 'local',
   'relay.get_chat_route': 'local',
+  // The claim feed (DOR-4978): ids, counts and the chat's and sender's names the platform gave,
+  // never a message body.
+  'relay.list_unclaimed_chats': 'local',
+  'relay.ignore_unclaimed_chat': 'local',
+  'relay.block_unclaimed_chat': 'local',
+  'relay.leave_unclaimed_chat': 'local',
   // Where network access stands (DOR-4978): this computer's own setting and addresses.
   'lan-access.status': 'local',
   // Where remote access stands (DOR-4978): this computer's own setting and address.
@@ -305,6 +330,15 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // about a port.
   'errors.report': 'local',
   'workbench.check_port': 'local',
+  // Closing a terminal (DOR-4978): it answers nothing.
+  'terminal.close': 'local',
+  // The person's profile writes and read cursors (DOR-4978): an agent is refused each; each
+  // answers a name the person typed, nothing, or a read position.
+  'profile.update': 'local',
+  'profile.remove_photo': 'local',
+  'profile.link_identity': 'local',
+  'profile.unlink_identity': 'local',
+  'read-cursors.advance': 'local',
   'mcp.list': 'local',
   'mcp.add': 'local',
   'mcp.import': 'local',
@@ -318,6 +352,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'mcp.browser_preset': 'local',
   // A person's MCP servers for every agent: agents are refused, and all but the tool check
   // return what the person typed or the team's own settings.
+  // A person's MCP servers for every agent and who uses one without asking (DOR-4978): what
+  // the person typed, secrets by name only; the handler refuses an agent anyway.
+  'mcp.list_global_servers': 'local',
+  'mcp.list_global_allows': 'local',
   'mcp.check_global_args': 'local',
   'mcp.add_global_server': 'local',
   'mcp.replace_global_server': 'local',
@@ -407,6 +445,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'permissions.list': 'local',
   'permissions.change': 'local',
   // Settings, the same an agent reads on the permissions page (DOR-4978).
+  // The default layer on `/api/permissions` (DOR-4978): settings a person made.
+  'permissions.get': 'local',
   'permissions.view_agent': 'local',
   'permissions.view_agent_level': 'local',
   // The history: DorkOS's own summaries of each change, and who made it (DOR-4982).
@@ -418,6 +458,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // A chat's run records: statuses, ids, endings and fixed DorkOS lines. A
   // turn's words stay in its queue row and its runtime's transcript (§4.1).
   'runs.chat_runs': 'local',
+  // The computer record: names a person set and ids the home minted (W5).
+  'space-computers.list': 'local',
+  'space-computers.get': 'local',
+  'space-computers.rename': 'local',
   // The work graph's tree and work reads (DOR-4970): ids, states, relations, PR and ticket
   // references and dates, never a title or a chat's words.
   'work-graph.chat_tree': 'local',
@@ -433,6 +477,11 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'sessions.interrupt': 'outside',
   'sessions.queue': 'outside',
   'sessions.stop_task': 'local',
+  // A window's reads and report (DOR-4978): day counts, a list of prompts an agent reads empty,
+  // and an empty answer.
+  'sessions.list_daily_counts': 'local',
+  'sessions.list_pending_interactions': 'local',
+  'sessions.report_stream_health': 'local',
   // The rest of the registry's doors: ids, health, counts, folders and a person's changes.
   'mesh.status': 'local',
   'mesh.topology': 'local',
@@ -456,16 +505,25 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'workspaces.list': 'local',
   'workspaces.scan': 'local',
   'workspaces.pin': 'local',
+  // A workspace's dev ports (DOR-4978): numbers DorkOS gave it.
+  'workspaces.read_ports': 'local',
   // The default agent (DOR-4978): the name the caller sent.
   'config.set_default_agent': 'local',
   // The file browser (DOR-4978): a file's text can come from anywhere.
   'files.read_text': 'outside',
+  // A project's agent-file status (DOR-4978): file, skill and package names from its folder.
+  'harness.status': 'outside',
   'files.save': 'local',
   'files.create': 'local',
   'files.delete': 'local',
   'files.rename': 'local',
   'files.reveal': 'local',
+  // The file lists (DOR-4978): names are labels, as folder names are.
+  'files.list': 'local',
+  'files.list_tree': 'local',
   'templates.list': 'local',
+  // The installed Shapes on `/api/shapes` (DOR-4978): names and flags of what the team installed.
+  'shapes.list': 'local',
   ping: 'local',
   get_server_info: 'local',
   get_session_count: 'local',
@@ -478,6 +536,16 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   tasks_update: 'local',
   tasks_delete: 'local',
   'tasks.view_list': 'local',
+  'tasks.list_templates': 'local',
+  // The runtime menus (DOR-4978): features and models a runtime declares stay local; a slash
+  // command's or subagent's description may come with a plugin or a cloned repo.
+  'capabilities.get': 'local',
+  'models.get': 'local',
+  'commands.list': 'outside',
+  'subagents.list': 'outside',
+  // The project list and the team roster (DOR-4978): names and statuses on this install.
+  'projects.list': 'local',
+  'team.list': 'local',
   // The app's runtime setup reads (DOR-4978): settings, labels, folder names, key hints.
   'runtimes.account_usage': 'local',
   'runtimes.found_accounts': 'local',

@@ -156,9 +156,9 @@ contractSuite(
       },
     },
     {
-      name: 'POST /api/cloud/link/cancel refuses an agent',
-      method: 'POST',
-      path: '/api/cloud/link/cancel',
+      name: 'DELETE /api/cloud/link-flows/current refuses an agent',
+      method: 'DELETE',
+      path: '/api/cloud/link-flows/current',
       headers: AGENT,
       expect: {
         status: 403,
@@ -168,9 +168,9 @@ contractSuite(
       },
     },
     {
-      name: 'POST /api/cloud/link/cancel answers idle',
-      method: 'POST',
-      path: '/api/cloud/link/cancel',
+      name: 'DELETE /api/cloud/link-flows/current answers idle',
+      method: 'DELETE',
+      path: '/api/cloud/link-flows/current',
       expect: { status: 200, schema: LINK_IDLE },
     },
     {
@@ -1234,7 +1234,7 @@ describe('contract: the same groups with login on', () => {
           .refine((body) => !('pending' in body)),
       },
     });
-    await setup(server, 'POST', '/api/cloud/link/cancel', undefined, {
+    await setup(server, 'DELETE', '/api/cloud/link-flows/current', undefined, {
       ...cookie,
       origin: server!.baseUrl,
     });
