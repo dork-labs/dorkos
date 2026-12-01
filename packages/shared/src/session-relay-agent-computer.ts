@@ -123,6 +123,13 @@ export const AGENT_COMPUTER_MAX_TOOLS = 256;
 /** Most serialized UTF-8 bytes of one tool's input schema in `tools.list`. */
 export const AGENT_COMPUTER_MAX_TOOL_SCHEMA_BYTES = 16 * 1024;
 
+/**
+ * Most characters of one tool's description in `tools.list`. DorkOS's longest
+ * (`control_ui`, about 9,300) fits with room; a test pins every DorkOS
+ * description under it (spec `computer-side-starts-alone` D8, C10-4).
+ */
+export const AGENT_COMPUTER_MAX_TOOL_DESCRIPTION_CHARS = 16_000;
+
 /** Most serialized UTF-8 bytes of a `tools.call` input. Larger is refused, never cut. */
 export const AGENT_COMPUTER_MAX_TOOL_INPUT_BYTES = 256 * 1024;
 
@@ -359,7 +366,7 @@ export type RelayCall = z.infer<typeof RelayCallSchema>;
  */
 export const RelayToolSummarySchema = z.strictObject({
   name: ToolNameSchema,
-  description: z.string().max(4_000),
+  description: z.string().max(AGENT_COMPUTER_MAX_TOOL_DESCRIPTION_CHARS),
   inputSchema: boundedJsonObject(AGENT_COMPUTER_MAX_TOOL_SCHEMA_BYTES),
 });
 
