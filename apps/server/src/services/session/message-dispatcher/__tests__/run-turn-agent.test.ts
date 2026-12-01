@@ -4,7 +4,8 @@
  * carries the id of the agent at `forAgent`, the same folder as the turn's
  * `tools.agentPath`, so the run's agent and its tool binding's agent agree.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { logger } from '../../../../lib/logger.js';
 import type { RunFact } from '@dorkos/shared/turn-port';
 import { setRunAgentResolver, setTurnFactsSink } from '../../turn-port/index.js';
 import { recordTurnStart } from '../run-turn.js';
@@ -37,6 +38,18 @@ describe('a dispatched run records its agent', () => {
   it('names the agent at the folder its tools are bound to', () => {
     setRunAgentResolver((folder) => (folder === '/agents/atlas' ? AGENT : undefined));
     expect(startedFactOf('/agents/atlas')).toMatchObject({ kind: 'started', agentId: AGENT });
+  });
+
+  it('never stores a resolvable agent as none, and logs a folder it cannot resolve', () => {
+    setRunAgentResolver((folder) => (folder === '/agents/atlas' ? AGENT : undefined));
+    const warn = vi.spyOn(logger, 'warn');
+    expect(startedFactOf('/agents/atlas')).toHaveProperty('agentId', AGENT);
+    expect(warn).not.toHaveBeenCalled();
+    startedFactOf('/agents/gone');
+    expect(warn).toHaveBeenCalledWith('[runs] a dispatched run could not record its agent', {
+      runId: '01HZY8X3K7Q4M2N6P9R5T1V0WR',
+    });
+    warn.mockRestore();
   });
 
   it('names none when the turn has no agent folder, or no agent lives there', () => {

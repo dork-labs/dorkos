@@ -14,6 +14,7 @@
  *
  * @module services/session/message-dispatcher/run-turn
  */
+import { logger } from '../../../lib/logger.js';
 import { getMessageQueueStore } from '../message-queue-store.js';
 import { queueKeyOf } from '../resolution/session-key-registry.js';
 import { TURN_NO_ANSWER } from '../launch/turn-not-started.js';
@@ -45,6 +46,11 @@ export function recordTurnStart(plan: DispatchPlan, seq: number): void {
       // The same folder the turn's DorkOS tools are bound to (`tools.agentPath`), so the run's
       // agent and its tool binding's agent are always one agent.
       const agentId = runAgentOf(plan.turn.forAgent);
+      // A turn dispatched as an agent whose id no lookup resolves records no agent, and its run
+      // falls back to "agent unknown": say so, so that fallback stays rare and visible.
+      if (plan.turn.forAgent !== undefined && agentId === undefined) {
+        logger.warn('[runs] a dispatched run could not record its agent', { runId: plan.runId });
+      }
       reportRun({
         kind: 'started',
         runId: plan.runId,
