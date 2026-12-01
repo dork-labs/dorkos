@@ -335,27 +335,37 @@ function checkDocBlocks(root: string, files: HandFiles, fix: boolean, fixed: str
 
 /**
  * Main's known-failures list reaches only `test` and `browser-test` (DOR-5579,
- * Security's M4). A workflow that names `known-failures` or `--known` anywhere
- * else is a finding, so wiring the list into another gate (security-gate,
- * security-verdict, pr-gates, scripts-test, fixtures, harness) cannot happen
- * quietly.
+ * Security's M4). A workflow other than those two, or any script under
+ * `scripts/`, that names `known-failures` or `--known` is a finding, so wiring
+ * the list into another gate (security-gate, security-verdict, pr-gates,
+ * scripts-test, fixtures, harness), directly or through a script that hands
+ * `--known` to quarantine-gate, cannot happen quietly.
  *
  * @param root - Repo root.
  * @param dir - The workflows directory, repo-relative.
  */
 export function checkKnownFailuresHomes(root: string, dir: string): Finding[] {
-  const abs = path.join(root, dir);
-  if (!existsSync(abs)) return [];
-  return readdirSync(abs)
-    .sort()
-    .filter((f) => /\.ya?ml$/.test(f) && !(f in KNOWN_WORKFLOWS))
-    .filter((f) => /known-failures|--known\b/.test(readFileSync(path.join(abs, f), 'utf8')))
-    .map((f) => ({
-      code: 'known/elsewhere',
-      file: `${dir}/${f}`,
-      message: `${f} names main's known-failures list, which only ${Object.keys(KNOWN_WORKFLOWS).join(' and ')} may use (Security's M4).`,
-      fix: `Remove known-failures and --known from ${f}.`,
-    }));
+  const names = (rel: string) =>
+    /known-failures|--known\b/.test(readFileSync(path.join(root, rel), 'utf8'));
+  const only = Object.keys(KNOWN_WORKFLOWS).join(' and ');
+  const workflows = existsSync(path.join(root, dir))
+    ? readdirSync(path.join(root, dir))
+        .sort()
+        .filter((f) => /\.ya?ml$/.test(f) && !(f in KNOWN_WORKFLOWS))
+        .map((f) => `${dir}/${f}`)
+    : [];
+  const walk = (rel: string): string[] =>
+    readdirSync(path.join(root, rel), { withFileTypes: true }).flatMap((e) => {
+      if (e.isDirectory()) return e.name === 'node_modules' ? [] : walk(`${rel}/${e.name}`);
+      return e.isFile() && /\.(?:sh|bash|[cm]?[jt]s|py)$/.test(e.name) ? [`${rel}/${e.name}`] : [];
+    });
+  const scripts = existsSync(path.join(root, 'scripts')) ? walk('scripts') : [];
+  return [...workflows, ...scripts.sort()].filter(names).map((file) => ({
+    code: 'known/elsewhere',
+    file,
+    message: `${file} names main's known-failures list, which only ${only} may use (Security's M4).`,
+    fix: `Remove known-failures and --known from ${file}.`,
+  }));
 }
 
 /**

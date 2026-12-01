@@ -23,7 +23,19 @@
  *    the list's contents (M5);
  *  - the red stretch began at most four hours ago (S2), measured from the
  *    earlier of the issue's creation and main's first red run after its last
- *    green one.
+ *    green one;
+ *  - that run's report set is complete (S4): one report artifact per shard job
+ *    `(i/N)` of its latest attempt, for i = 1..N with one N, plus one per extra
+ *    report job that ran (test-binary, codex-sandbox), and no other.
+ *
+ * ENTRIES AHEAD IN THE QUEUE: this relies on the queue's ALLGREEN grouping
+ * (ruleset 19893973). M3 reads only this entry's PR and `HEAD^1..HEAD`, not
+ * the entries ahead of it in `merge_group.base_sha..HEAD`. Under ALLGREEN each
+ * entry ahead has its own queue build, with its own list under the same M3
+ * rules, and must pass for anything behind it to merge; if it fails, the queue
+ * rebuilds the entries behind it without it. Under HEADGREEN a group merges on
+ * its last entry's build alone, so switching (ledger 261031-091500) must first
+ * extend M3 to every PR in `merge_group.base_sha..HEAD`.
  *
  * WHAT IT LISTS: tests whose every result in that run is `failed`, each with
  * its failure signature (S1). It never lists a test that passed or flaked
@@ -35,7 +47,7 @@
  * No npm imports, here or below: the planner runs main's copy of this file
  * with no install (S3).
  */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { readReportsIn } from './flaky.ts';
@@ -204,6 +216,36 @@ function mainRuns(opts: KnownOptions, deps: KnownDeps): MainRun[] | string {
   return out.sort((a, b) => b.created - a.created || b.id - a.id);
 }
 
+/** S4: the report artifacts main's run must hold, read from its latest attempt's jobs, or why not. */
+function wantedReports(opts: KnownOptions, runId: number, deps: KnownDeps): string[] | string {
+  const wf = KNOWN_WORKFLOWS[opts.workflow]!;
+  const doc = deps.api(`repos/${opts.repo}/actions/runs/${runId}/jobs?filter=latest&per_page=100`);
+  const jobs = isObj(doc) ? doc.jobs : undefined;
+  if (!Array.isArray(jobs) || !isObj(doc) || doc.total_count !== jobs.length)
+    return `the jobs of main's run ${runId} could not be read in one page`;
+  const prefix = wf.artifacts.replace(/\*$/, '');
+  const want: string[] = [];
+  const shards: number[] = [];
+  const totals = new Set<string>();
+  for (const j of jobs) {
+    const name = isObj(j) && typeof j.name === 'string' ? j.name : '';
+    const m = /^(.+) \(([1-9][0-9]*)\/([1-9][0-9]*)\)$/.exec(name);
+    if (m && m[1] === wf.shardJob) {
+      shards.push(Number(m[2]));
+      totals.add(m[3]!);
+      want.push(`${prefix}${m[2]}`);
+    } else if (Object.hasOwn(wf.extraJobs, name) && isObj(j) && j.conclusion !== 'skipped')
+      want.push(`${prefix}${wf.extraJobs[name]}`);
+  }
+  if (totals.size !== 1)
+    return `main's ${wf.shardJob} jobs name ${totals.size} shard counts, not one`;
+  const n = Number([...totals][0]);
+  const seq = Array.from({ length: n }, (_, i) => i + 1).join(' ');
+  if (shards.sort((a, b) => a - b).join(' ') !== seq)
+    return `main's ${wf.shardJob} jobs are not shards 1..${n} exactly`;
+  return want.sort();
+}
+
 /**
  * Build the list. Never throws: every failure is an empty list with its reason.
  *
@@ -255,9 +297,18 @@ function build(opts: KnownOptions, deps: KnownDeps): KnownList {
     red_since: new Date(since).toISOString(),
     expires_at: new Date(expires).toISOString(),
   };
+  const want = wantedReports(opts, run.id, deps);
+  if (typeof want === 'string') return empty(opts, want, ctx);
   const dir = mkdtempSync(path.join(tmpdir(), 'known-failures-'));
   try {
     deps.download(run.id, wf.artifacts, dir);
+    const got = readdirSync(dir).sort();
+    if (got.join(' ') !== want.join(' '))
+      return empty(
+        opts,
+        `main's run ${run.id} holds reports [${got.join(' ')}], not one per job [${want.join(' ')}]`,
+        ctx
+      );
     const read = readReportsIn(dir, opts.runner);
     const failed = read.tests.filter((t) => t.outcome === 'failed');
     if (read.files === 0) return empty(opts, `main's run ${run.id} left no readable report`, ctx);
