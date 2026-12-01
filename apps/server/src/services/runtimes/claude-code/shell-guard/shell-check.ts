@@ -14,12 +14,13 @@ import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import {
   AGENT_HOME_SELF_GRANT_PATHS,
+  DESKTOP_APP_DATA_FOLDERS,
   PROTECTED_PATHS,
   type ProtectedPath,
 } from '../../../core/protected-paths/protected-paths.js';
 import { realLocation } from '../tool-gate/held-turn-reads.js';
 import { cookieStoreRules, namesCookieStore, writesCookieStore } from './cookie-store-writes.js';
-import { namesDesktopAppData } from './desktop-data.js';
+import { desktopDataTest } from './desktop-data.js';
 import { protectedWrites } from './protected-writes.js';
 import { scriptWrites } from './script-writes.js';
 import { NO_START, startingFolder } from './call-folder.js';
@@ -34,6 +35,9 @@ import {
 import type { ShellSegment } from './shell-words.js';
 import type { ShellWriteVerdict } from './verdict.js';
 import type { UnclearWhy } from './word-exactness.js';
+
+/** Whether a command's text names one of the desktop app's data folders (DOR-3613). */
+const namesDesktopAppData = desktopDataTest(DESKTOP_APP_DATA_FOLDERS);
 
 /** A command this long is not read at all, and is refused. */
 const MAX_COMMAND = 256 * 1024;
