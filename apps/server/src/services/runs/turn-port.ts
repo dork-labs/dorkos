@@ -281,6 +281,8 @@ export type RunWatchFilter = { runId: string } | { sessionId: string } | undefin
 /** What {@link SpaceTurnPort} needs. */
 export interface SpaceTurnPortDeps {
   runs: RunStore;
+  /** The run record's clock, epoch ms; the account preview reads it. Absent reads `Date.now`. */
+  now?: () => number;
   effects: EffectStore;
   /** The person's settings the account rule reads (DOR-5190); absent reads as the defaults. */
   accountSettings?: () => AccountRuleSettings;
@@ -882,7 +884,11 @@ export class SpaceTurnPort {
     const settings = this.deps.accountSettings?.() ?? { mainForAgents: false };
     const answer = newChatAccount(
       facts,
-      { pinned, ...(afterLimit !== undefined ? { afterLimit } : {}), now: Date.now() },
+      {
+        pinned,
+        ...(afterLimit !== undefined ? { afterLimit } : {}),
+        now: (this.deps.now ?? Date.now)(),
+      },
       settings
     );
     switch (answer.kind) {

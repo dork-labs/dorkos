@@ -270,6 +270,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
   const admitRun = admission?.admit ?? admit;
   const port: SpaceTurnPort = new SpaceTurnPort({
     runs: store,
+    now,
     effects,
     accountSettings: () => ({ mainForAgents: admissionSources.mainForAgents?.() === true }),
     ...(agentHome ? { agentHome } : {}),
