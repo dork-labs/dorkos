@@ -50,6 +50,7 @@ import {
   type CapabilityDeps,
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
+import type { RecordAuditInput } from '../../audit/audit-trail.js';
 import type { AccessChangeReads } from '../access/access-change-ledger.js';
 import {
   WritesBackConnectionNotFoundError,
@@ -80,6 +81,8 @@ export interface ConnectionAccessDeps {
   readonly miniAppAccess: () => Pick<MiniAppAccess, 'list' | 'revoke'> | undefined;
   /** The owner's per-chat app switch. */
   readonly sessionAccess: Pick<ConnectorSessionAccessService, 'setAccess'>;
+  /** The audit trail's writer, for the rows that name what a change touched. */
+  readonly audit: (input: RecordAuditInput) => void;
 }
 
 declare module '../../core/capabilities/capability-definition.js' {
@@ -241,9 +244,16 @@ export const revokeMiniAppAccessCapability = defineCapability({
   httpErrors: { 404: { description: '`not_found`: no live yes under that id.' } },
   invoke: async (deps, { approvalId }, context) => {
     ownerOf(context);
-    if (!accessDepsOf(deps).miniAppAccess()?.revoke(approvalId)) {
-      refuse('CONNECTION_MINI_APP_ACCESS_GONE');
-    }
+    const doors = accessDepsOf(deps);
+    if (!doors.miniAppAccess()?.revoke(approvalId)) refuse('CONNECTION_MINI_APP_ACCESS_GONE');
+    // The call's own row names only the capability; this one names the yes taken back.
+    doors.audit({
+      action: 'connectors.revoke_mini_app_access',
+      operation: 'remove',
+      target: { type: 'mini-app-access', id: approvalId },
+      outcome: 'ok',
+      summary: 'Took back a mini app’s access to a connected app',
+    });
     return { status: 'revoked' as const, approvalId };
   },
 });
@@ -281,13 +291,27 @@ export const setChatConnectionCapability = defineCapability({
     },
   },
   invoke: async (deps, { sessionId, connectionId, on }, context) => {
+    const doors = accessDepsOf(deps);
     try {
-      return await accessDepsOf(deps).sessionAccess.setAccess(
+      const switched = await doors.sessionAccess.setAccess(
         ownerOf(context),
         sessionId,
         connectionId,
         { on }
       );
+      // The call's own row names only the capability; this one names the chat, app and switch.
+      doors.audit({
+        action: 'connectors.set_chat_connection',
+        operation: 'modify',
+        target: { type: 'connection', id: connectionId },
+        outcome: 'ok',
+        change: [
+          { field: 'chat', after: sessionId },
+          { field: 'on', after: on },
+        ],
+        summary: on ? 'Turned an app on for one chat' : 'Turned an app off for one chat',
+      });
+      return switched;
     } catch (error) {
       if (error instanceof ConnectorSessionAccessError) {
         refuse('CONNECTION_SESSION_ACCESS_OTHER_AGENT');

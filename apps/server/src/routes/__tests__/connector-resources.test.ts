@@ -31,7 +31,7 @@ const fixtureTarget = swappableServer();
 /** The hand group and its account doors on the mount (DOR-4978), in the app's order. */
 type Deps = ConnectorResourcesRouterDeps &
   ConnectionOwnerDeps &
-  Pick<ConnectionAccessDeps, 'sessionAccess'>;
+  Pick<ConnectionAccessDeps, 'sessionAccess' | 'audit'>;
 const groups = (deps: Deps) => withOwnerDoors(createConnectorResourcesRoutes, deps);
 
 // The gate verifies a presented key in every posture (DOR-5313): these are live keys.
@@ -80,6 +80,7 @@ describe('connector resource routes', () => {
           .fn()
           .mockResolvedValue({ sessionId: 'session-a', agentId: 'agent-a', connections: [] }),
       },
+      audit: vi.fn(),
     } as unknown as Deps;
     app = honoGroupListener(groups(deps));
   });
@@ -460,6 +461,17 @@ describe('connector resource routes', () => {
     expect(deps.sessionAccess.setAccess).toHaveBeenCalledWith(OWNER, 'session-a', 'connection-a', {
       on: false,
     });
+    // Security: the record names the chat, the app and which way it was switched.
+    expect(deps.audit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'connectors.set_chat_connection',
+        target: { type: 'connection', id: 'connection-a' },
+        change: [
+          { field: 'chat', after: 'session-a' },
+          { field: 'on', after: false },
+        ],
+      })
+    );
 
     vi.mocked(deps.sessionAccess.setAccess).mockClear();
     const refused = await api()

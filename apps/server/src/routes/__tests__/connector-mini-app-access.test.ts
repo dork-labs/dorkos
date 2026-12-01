@@ -30,12 +30,13 @@ afterAll(() => {
 
 describe('mini app access routes', () => {
   const access = { list: vi.fn(), revoke: vi.fn() };
+  const audit = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
     access.list.mockReturnValue({ waiting: [], allowed: [] });
     access.revoke.mockReturnValue(true);
-    const doors = { miniAppAccess: () => access } as unknown as ConnectionAccessDeps;
+    const doors = { miniAppAccess: () => access, audit } as unknown as ConnectionAccessDeps;
     target.mount(
       honoGroupListener(
         capabilityGroup(
@@ -64,6 +65,13 @@ describe('mini app access routes', () => {
     expect(ok.status).toBe(200);
     expect(ok.body).toEqual({ status: 'revoked', approvalId: 'approval-a' });
     expect(access.revoke).toHaveBeenCalledWith('approval-a');
+    // Security: the record names the yes that was taken back.
+    expect(audit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'connectors.revoke_mini_app_access',
+        target: { type: 'mini-app-access', id: 'approval-a' },
+      })
+    );
     access.revoke.mockReturnValue(false);
     const gone = await request(target.server).delete('/api/connectors/mini-app-access/approval-a');
     expect(gone.status).toBe(404);

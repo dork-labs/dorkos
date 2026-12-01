@@ -30,6 +30,7 @@ import * as heartbeats from '../../services/heartbeats/index.js';
 import { handOverTurn, turnPort } from '../../services/runs/index.js';
 import { sessionListBroadcaster } from '../../services/session/catalog/session-list-broadcaster.js';
 import { wireSessionVisibility } from '../../services/audit/index.js';
+import { recordAudit } from '../../services/audit/audit-trail.js';
 import { applyTrackerItemsLive } from '../../services/session/fleet/flow-run-link.js';
 import { startProjectRegistry } from '../../services/projects/project-feeds.js';
 import { projectRegistry } from '../../services/projects/project-registry.js';
@@ -193,6 +194,7 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
       query: connectorOperatorQueries,
       overrides: sessionConnectorAttachmentStore,
     }),
+    audit: recordAudit,
   };
   const connectorRoutes: ConnectorRoutesDeps = {
     providers: { bootstrapper: connectorBootstrapper, credentialStore },
