@@ -14,6 +14,7 @@ import {
   inArray,
   roomEntries,
   roomHandoffOutbox,
+  sessionMessageAcceptanceReceipts,
   type Db,
   type DbTransaction,
 } from '@dorkos/db';
@@ -81,6 +82,39 @@ export class HandoffOutboxStore {
   constructor(private readonly db: Db) {
     this.reports = new ReportOutboxStore(db);
   }
+  /**
+   * This room's hand-offs whose ending went to the agent's own chat and is
+   * still waiting or running there (DOR-5563). A room's Stop does not reach
+   * them: that work left the room, and is stopped from that chat.
+   *
+   * @param roomId - The room.
+   * @returns Each one's agent and the chat its ending runs in.
+   */
+  endingsStillGoing(roomId: string): Array<{ authorId: string; sessionId: string }> {
+    return this.db
+      .select({
+        authorId: roomHandoffOutbox.authorId,
+        sessionId: sessionMessageAcceptanceReceipts.sessionId,
+      })
+      .from(roomHandoffOutbox)
+      .innerJoin(
+        sessionMessageAcceptanceReceipts,
+        eq(sessionMessageAcceptanceReceipts.id, roomHandoffOutbox.noticeReceiptId)
+      )
+      .where(
+        and(
+          eq(roomHandoffOutbox.roomId, roomId),
+          eq(roomHandoffOutbox.noticeState, 'accepted'),
+          inArray(sessionMessageAcceptanceReceipts.state, [
+            'accepted',
+            'dispatching',
+            'turn_started',
+          ])
+        )
+      )
+      .all();
+  }
+
   /** Retain settled history for seven days; pending work and notices have no pruning clock. */
   pruneSettled(now: number): void {
     this.db
