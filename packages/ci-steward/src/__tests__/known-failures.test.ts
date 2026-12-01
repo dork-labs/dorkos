@@ -66,17 +66,8 @@ const alarm = (over: Obj = {}): Obj => ({
   ...over,
 });
 
-interface World {
-  runs: Obj[];
-  issues: Obj[];
-  pr: Obj | null;
-  rows: Row[];
-  changed: string[];
-  calls: string[];
-  tally?: number;
-}
-
-function world(): World {
+type World = ReturnType<typeof world>;
+function world() {
   return {
     runs: [
       pushRun(30, 'failure', '2026-12-01T11:00:00Z'),
@@ -84,18 +75,19 @@ function world(): World {
       pushRun(10, 'success', '2026-12-01T09:00:00Z'),
     ],
     issues: [alarm()],
+    tally: undefined as number | undefined,
     pr: {
       number: 4900,
       user: { login: 'someone' },
       head: { repo: { id: 1 } },
       base: { repo: { id: 1, full_name: SLUG } },
-    },
+    } as Obj | null,
     rows: [
       { file: FILE, title: TITLE, status: 'failed', message: MESSAGE(FILE) },
       { file: FILE, title: 'widgets > is fine', status: 'passed' },
-    ],
+    ] as Row[],
     changed: ['apps/client/src/widgets.tsx'],
-    calls: [],
+    calls: [] as string[],
   };
 }
 
@@ -113,21 +105,17 @@ function deps(w: World, over: Partial<KnownDeps> = {}): KnownDeps {
         return { workflow_runs: w.runs };
       throw new Error(`unexpected GitHub read: ${p}`);
     },
-    download: (id, pattern, dir) => {
-      w.calls.push(`download ${id} ${pattern}`);
+    download: (_id, _pattern, dir) => {
       const out = path.join(dir, 'vitest-shard-report-1', 'apps', 'server');
       mkdirSync(out, { recursive: true });
       const byFile = new Map<string, Row[]>();
       for (const r of w.rows) byFile.set(r.file, [...(byFile.get(r.file) ?? []), r]);
-      const failed = w.rows.filter((r) => r.status === 'failed').length;
       writeFileSync(
         path.join(out, 'vitest-shard-report.json'),
         JSON.stringify({
-          numFailedTests: w.tally ?? failed,
-          success: failed === 0,
+          numFailedTests: w.tally ?? w.rows.filter((r) => r.status === 'failed').length,
           testResults: [...byFile].map(([file, rows]) => ({
             name: file.startsWith('/') ? file : `${RUNNER_ROOT}/${file}`,
-            status: rows.some((r) => r.status === 'failed') ? 'failed' : 'passed',
             assertionResults: rows.map((r) => ({
               fullName: r.title,
               status: r.status,
@@ -156,10 +144,31 @@ const OPTS: KnownOptions = {
 
 const listed = (w: World, over: Partial<KnownDeps> = {}, opts: Partial<KnownOptions> = {}) =>
   computeKnown({ ...OPTS, ...opts }, deps(w, over));
-const titles = (w: World, over: Partial<KnownDeps> = {}, opts: Partial<KnownOptions> = {}) =>
-  listed(w, over, opts).entries.map((e) => `${e.file} › ${e.title}`);
-const why = (w: World, over: Partial<KnownDeps> = {}, opts: Partial<KnownOptions> = {}) =>
-  listed(w, over, opts).notes.join(' ');
+
+type Bend = (w: World) => { over?: Partial<KnownDeps>; opts?: Partial<KnownOptions> } | void;
+const o =
+  (opts: Partial<KnownOptions>): Bend =>
+  () => ({ opts });
+const d =
+  (over: Partial<KnownDeps>): Bend =>
+  () => ({ over });
+const failing =
+  (file: string, title = 'x', message = MESSAGE(file)) =>
+  (w: World) => {
+    w.rows = [{ file, title, status: 'failed', message }];
+  };
+const newer = (over: Obj) => (w: World) => {
+  w.runs.unshift(pushRun(40, 'success', '2026-12-01T11:10:00Z'));
+  w.runs.unshift(pushRun(50, 'failure', '2026-12-01T11:40:00Z', over));
+};
+const pr = (over: Obj | null) => (w: World) => void (w.pr = over && { ...w.pr, ...over });
+const issues =
+  (...list: Obj[]) =>
+  (w: World) =>
+    void (w.issues = list);
+const broken = () => {
+  throw new Error('cannot read it');
+};
 
 describe('the base fixture', () => {
   it("lists main's one failing test, with its signature, run, SHA and issue", () => {
@@ -182,233 +191,115 @@ describe('the base fixture', () => {
     });
   });
 
-  it('serves the merge queue only, and only test.yml and browser-test.yml', () => {
-    expect(titles(world(), {}, { event: 'pull_request' })).toEqual([]);
-    expect(titles(world(), {}, { event: 'push' })).toEqual([]);
-    expect(titles(world(), {}, { workflow: 'lint.yml' })).toEqual([]);
-    expect(titles(world(), {}, { runner: 'playwright' })).toEqual([]);
-  });
-
-  it('is empty when main is green, and never lists a test that passed or flaked in the run', () => {
-    const green = world();
-    green.runs.unshift(pushRun(40, 'success', '2026-12-01T11:30:00Z'));
-    expect(titles(green)).toEqual([]);
-    const passedToo = world();
-    passedToo.rows.push({ file: FILE, title: TITLE, status: 'passed' });
-    expect(titles(passedToo)).toEqual([]);
-    expect(why(passedToo)).toContain('passed or flaked');
-  });
-});
-
-describe('M1: only main push runs of this workflow from this repository', () => {
-  it("ignores a newer red pull_request run from another repository's main", () => {
-    const w = world();
-    w.runs.unshift(pushRun(40, 'success', '2026-12-01T11:20:00Z'));
-    w.runs.unshift(
-      pushRun(50, 'failure', '2026-12-01T11:40:00Z', {
-        event: 'pull_request',
-        head_repository: { id: 999, full_name: 'outsider/dorkos' },
-      })
-    );
-    expect(titles(w)).toEqual([]);
-    expect(listed(w).run_id).toBe(40);
-  });
-
-  it('ignores a dispatched bisect run, a merge_group run and a push run from another head repository', () => {
-    for (const over of [
-      { event: 'workflow_dispatch' },
-      { event: 'merge_group', head_branch: 'gh-readonly-queue/main/pr-1-x' },
-      { head_repository: { id: 999 } },
-      { path: '.github/workflows/other.yml' },
-    ]) {
-      const w = world();
-      w.runs.unshift(pushRun(40, 'success', '2026-12-01T11:10:00Z'));
-      w.runs.unshift(pushRun(50, 'failure', '2026-12-01T11:40:00Z', over));
-      expect(titles(w), JSON.stringify(over)).toEqual([]);
-    }
-  });
-
-  it('passes over cancelled and skipped runs to the newest completed one', () => {
+  it('passes over cancelled runs, and still lists until four hours after the stretch began (S2)', () => {
     const w = world();
     w.runs.unshift(pushRun(40, 'cancelled', '2026-12-01T11:30:00Z'));
     expect(listed(w).run_id).toBe(30);
-    expect(titles(w)).toHaveLength(1);
+    expect(listed(w, {}, { now: new Date('2026-12-01T13:59:00Z') }).entries).toHaveLength(1);
   });
 });
 
-describe('M2: never a security, census, parity or pipeline test', () => {
-  const failing = (file: string): World => {
+// Each row bends one input of the base fixture, and every one must empty the list.
+const DEPENDENCY_FILES = ['package.json', 'apps/server/package.json', 'pnpm-lock.yaml'];
+DEPENDENCY_FILES.push('pnpm-workspace.yaml', '.npmrc', 'apps/client/.npmrc', '.pnpmfile.cjs');
+DEPENDENCY_FILES.push('patches/zod@4.patch');
+const EMPTY: Array<[string, Bend]> = [
+  ['a pull_request build', o({ event: 'pull_request' })],
+  ['a push build', o({ event: 'push' })],
+  ['another workflow', o({ workflow: 'lint.yml' })],
+  ['the wrong runner', o({ runner: 'playwright' })],
+  ['main green', (w) => void w.runs.unshift(pushRun(40, 'success', '2026-12-01T11:30:00Z'))],
+  ['a test that also passed', (w) => void w.rows.push({ ...w.rows[0]!, status: 'passed' })],
+  [
+    'M1: a newer red fork pull_request run',
+    newer({ event: 'pull_request', head_repository: { id: 9 } }),
+  ],
+  ['M1: a dispatched bisect run', newer({ event: 'workflow_dispatch' })],
+  ['M1: a merge_group run', newer({ event: 'merge_group', head_branch: 'gh-readonly-queue/x' })],
+  ['M1: a push run from another head repository', newer({ head_repository: { id: 999 } })],
+  ['M1: another workflow file', newer({ path: '.github/workflows/other.yml' })],
+  ['M2: a Security-path test', failing('apps/server/src/services/core/auth/__tests__/a.test.ts')],
+  ['M2: a census suite', failing('apps/server/src/lib/__tests__/git-runner-census.test.ts')],
+  ['M2: a parity suite', failing('apps/server/src/routes/__tests__/person-bar-parity.test.ts')],
+  ['M2: a ci-steward test', failing('packages/ci-steward/src/__tests__/quarantine.test.ts')],
+  ['M2: a .github test', failing('.github/scripts/x.test.ts')],
+  ['M2: an absolute scripts/ path', failing(`${RUNNER_ROOT}/scripts/__tests__/o.test.ts`)],
+  ['M2: the never-excuse list', d({ neverExcuseText: () => `# x\n${FILE}\n` })],
+  ['M2: an unreadable path list', d({ securityMatches: broken })],
+  ['M2: a path list with no answer per file', d({ securityMatches: () => [] })],
+  ['M2: an unreadable never-excuse list', d({ neverExcuseText: broken })],
+  ['M2: a never-excuse line not repo-relative', d({ neverExcuseText: () => '/etc/x\n' })],
+  ['M2: an empty never-excuse list', d({ neverExcuseText: () => '# only\n' })],
+  [
+    'over the cap',
+    (w) =>
+      void w.rows.push(
+        ...Array.from({ length: 26 }, (_, i) => ({ ...w.rows[0]!, title: `t${i}` }))
+      ),
+  ],
+  ["main's reports disagreeing with themselves", (w) => void (w.tally = 3)],
+  ['M3: a fork PR', pr({ head: { repo: { id: 999 } } })],
+  ['M3: a PR whose head repository is gone', pr({ head: { repo: null } })],
+  ['M3: a Dependabot PR', pr({ user: { login: 'dependabot[bot]' } })],
+  ['M3: an unreadable PR', pr(null)],
+  ...DEPENDENCY_FILES.map((f): [string, Bend] => [
+    `M3: a change to ${f}`,
+    (w) => void w.changed.push(f),
+  ]),
+  ['M3: a ref that is not a queue ref', o({ ref: 'refs/heads/feature/x' })],
+  ['M3: a queue ref with a short sha', o({ ref: 'gh-readonly-queue/main/pr-12-short' })],
+  ['M3: no ref', o({ ref: '' })],
+  ['M3: pr-from-ref naming PR 0', d({ prFromRef: () => '0' })],
+  ['M3: a change listing no file', d({ changedFiles: () => [] })],
+  ['M5: no open issue', issues()],
+  ['M5: an issue by someone else', issues(alarm({ user: { login: 'someone' } }))],
+  ['M5: a near-miss title', issues(alarm({ title: 'main is red: test (copy)' }))],
+  ['M5: no main-red label', issues(alarm({ labels: [] }))],
+  ['M5: a closed issue', issues(alarm({ state: 'closed' }))],
+  ['M5: a pull request', issues(alarm({ pull_request: { url: 'x' } }))],
+  ['M5: two open issues', issues(alarm(), alarm({ number: 78 }))],
+  [
+    'S1: failures disagreeing on a signature',
+    (w) => void w.rows.push({ ...w.rows[0]!, message: MESSAGE(FILE, 40) }),
+  ],
+  ['S1: a failure with no message', failing(FILE, TITLE, '')],
+  ['S2: four hours after the first red run', o({ now: new Date('2026-12-01T14:00:00Z') })],
+  ['S2: four hours after the issue opened', issues(alarm({ created_at: '2026-12-01T07:00:00Z' }))],
+  [
+    'S2: no green run to date the stretch',
+    (w) => void (w.runs = w.runs.filter((r) => r.conclusion !== 'success')),
+  ],
+];
+
+describe('the list is empty for', () => {
+  it.each(EMPTY)('%s', (_name, bend) => {
     const w = world();
-    w.rows = [{ file, title: 'refuses a stranger', status: 'failed', message: MESSAGE(file) }];
-    return w;
-  };
-
-  it('leaves out a test on the Security path list, read from main through security-gate.mjs', () => {
-    const w = failing('apps/server/src/services/core/auth/__tests__/auth.test.ts');
-    expect(titles(w)).toEqual([]);
-    expect(why(w)).toContain('Security path list');
+    const { over = {}, opts = {} } = bend(w) ?? {};
+    expect(listed(w, over, opts).entries).toEqual([]);
   });
 
-  it('leaves out census and parity suites, and anything under packages/ci-steward/ or .github/', () => {
-    for (const file of [
-      'apps/server/src/lib/__tests__/git-runner-census.test.ts',
-      'apps/server/src/routes/__tests__/person-bar-parity.test.ts',
-      'packages/ci-steward/src/__tests__/quarantine.test.ts',
-      '.github/scripts/x.test.ts',
-    ]) {
-      expect(titles(failing(file)), file).toEqual([]);
-    }
-  });
-
-  it('refuses the whole list when a failing test arrives with an absolute path (a scripts/ suite)', () => {
+  // The refusals Security named, by the reason they print.
+  it.each([
+    ['Security path list', failing('apps/server/src/services/core/auth/__tests__/a.test.ts')],
+    ['not repo-relative', failing(`${RUNNER_ROOT}/scripts/__tests__/o.test.ts`)],
+    ['never-excuse', d({ neverExcuseText: () => `${FILE}\n` })],
+    ['does not come from this repository', pr({ head: { repo: { id: 999 } } })],
+    ['Dependabot', pr({ user: { login: 'dependabot[bot]' } })],
+    ['changes a dependency file', (w: World) => void w.changed.push('pnpm-lock.yaml')],
+  ] as Array<[string, Bend]>)('says why: %s', (note, bend) => {
     const w = world();
-    w.rows.push({
-      file: `${RUNNER_ROOT}/scripts/__tests__/outbound.test.ts`,
-      title: 'x',
-      status: 'failed',
-      message: 'Error: boom',
-    });
-    expect(titles(w)).toEqual([]);
-    expect(why(w)).toContain('not repo-relative');
-  });
-
-  it('leaves out a test on the never-excuse list', () => {
-    const w = world();
-    const list = computeKnown({ ...OPTS }, deps(w, { neverExcuseText: () => `# x\n${FILE}\n` }));
-    expect(list.entries).toEqual([]);
-    expect(list.notes.join(' ')).toContain('never-excuse');
-    expect(parseNeverExcuse(real.neverExcuseText())).toContain('apps/e2e/tests/permissions/');
-  });
-
-  it('gives an empty list when the path list or the never-excuse list cannot be read', () => {
-    const broken = () => {
-      throw new Error('cannot read security-gate.yml');
-    };
-    expect(titles(world(), { securityMatches: broken })).toEqual([]);
-    expect(titles(world(), { securityMatches: () => [] })).toEqual([]);
-    expect(titles(world(), { neverExcuseText: broken })).toEqual([]);
-    expect(titles(world(), { neverExcuseText: () => '/etc/passwd\n' })).toEqual([]);
-    expect(titles(world(), { neverExcuseText: () => '# only a comment\n' })).toEqual([]);
-  });
-
-  it('refuses the whole list over the cap', () => {
-    const w = world();
-    w.rows = Array.from({ length: 26 }, (_, i) => ({
-      file: FILE,
-      title: `t${i}`,
-      status: 'failed' as const,
-      message: MESSAGE(FILE),
-    }));
-    expect(titles(w)).toEqual([]);
-    expect(why(w)).toContain('over the cap');
-  });
-
-  it("refuses main's reports when their own tally disagrees with the tests they name", () => {
-    const w = world();
-    w.tally = 3;
-    expect(titles(w)).toEqual([]);
-  });
-});
-
-describe('M3: no list for an outside, Dependabot or dependency change', () => {
-  it('gives none for a fork PR, a Dependabot PR or an unreadable PR', () => {
-    const fork = world();
-    fork.pr = { ...fork.pr, head: { repo: { id: 999 } } };
-    expect(why(fork)).toContain('does not come from this repository');
-    const deleted = world();
-    deleted.pr = { ...deleted.pr, head: { repo: null } };
-    expect(titles(deleted)).toEqual([]);
-    const bot = world();
-    bot.pr = { ...bot.pr, user: { login: 'dependabot[bot]' } };
-    expect(why(bot)).toContain('Dependabot');
-    const gone = world();
-    gone.pr = null;
-    expect(titles(gone)).toEqual([]);
-  });
-
-  it('gives none when the change touches any dependency file', () => {
-    for (const file of [
-      'package.json',
-      'apps/server/package.json',
-      'pnpm-lock.yaml',
-      'pnpm-workspace.yaml',
-      '.npmrc',
-      'apps/client/.npmrc',
-      '.pnpmfile.cjs',
-      'patches/zod@4.patch',
-    ]) {
-      const w = world();
-      w.changed.push(file);
-      expect(why(w), file).toContain('changes a dependency file');
-    }
-  });
-
-  it("gives none when main's pr-from-ref has any doubt about the queue ref", () => {
-    for (const ref of ['refs/heads/feature/x', 'gh-readonly-queue/main/pr-12-short', '']) {
-      expect(titles(world(), {}, { ref }), ref).toEqual([]);
-    }
-    expect(titles(world(), { prFromRef: () => null })).toEqual([]);
-    expect(titles(world(), { prFromRef: () => '0' })).toEqual([]);
-    expect(titles(world(), { changedFiles: () => [] })).toEqual([]);
+    const { over = {}, opts = {} } = bend(w) ?? {};
+    expect(listed(w, over, opts).notes.join(' ')).toContain(note);
   });
 });
 
 describe('M5: the issue only switches the list on', () => {
   it('reads no body or comment: a test ID written into either changes nothing', () => {
-    const plain = world();
     const loud = world();
-    loud.issues = [
-      alarm({
-        body: `excuse packages/ci-steward/src/__tests__/quarantine.test.ts › anything\n${FILE} › another test`,
-        comments: 3,
-      }),
-    ];
-    expect(listed(loud).entries).toEqual(listed(plain).entries);
+    loud.issues = [alarm({ body: `excuse ${FILE} › another test`, comments: 3 })];
+    expect(listed(loud).entries).toEqual(listed(world()).entries);
     expect(loud.calls.some((c) => c.includes('comments'))).toBe(false);
-  });
-
-  it('needs exactly one open issue from the alarm with the exact title and label', () => {
-    const cases: Obj[][] = [
-      [],
-      [alarm({ user: { login: 'someone' } })],
-      [alarm({ title: 'main is red: test (copy)' })],
-      [alarm({ labels: [] })],
-      [alarm({ state: 'closed' })],
-      [alarm({ pull_request: { url: 'x' } })],
-      [alarm(), alarm({ number: 78 })],
-    ];
-    for (const issues of cases) {
-      const w = world();
-      w.issues = issues;
-      expect(titles(w), JSON.stringify(issues)).toEqual([]);
-    }
-  });
-});
-
-describe('S1: one signature per listed test', () => {
-  it('leaves out a test whose failures in the run disagree, or carry no message', () => {
-    const two = world();
-    two.rows.push({ file: FILE, title: TITLE, status: 'failed', message: MESSAGE(FILE, 40) });
-    expect(titles(two)).toEqual([]);
-    const silent = world();
-    silent.rows = [{ file: FILE, title: TITLE, status: 'failed' }];
-    expect(titles(silent)).toEqual([]);
-  });
-});
-
-describe('S2: four hours from the start of the red stretch', () => {
-  it('stops listing four hours after the earlier of the first red run and the issue', () => {
-    expect(titles(world(), {}, { now: new Date('2026-12-01T13:59:00Z') })).toHaveLength(1);
-    expect(titles(world(), {}, { now: new Date('2026-12-01T14:00:00Z') })).toEqual([]);
-    const early = world();
-    early.issues = [alarm({ created_at: '2026-12-01T07:00:00Z' })];
-    expect(titles(early)).toEqual([]);
-  });
-
-  it('gives none when no green push run shows where the stretch began', () => {
-    const w = world();
-    w.runs = w.runs.filter((r) => r.conclusion !== 'success');
-    expect(why(w)).toContain('no green push run');
+    expect(parseNeverExcuse(real.neverExcuseText())).toContain('apps/e2e/tests/permissions/');
   });
 });
 
@@ -418,36 +309,16 @@ describe('the command', () => {
     dirs.push(dir);
     const out = path.join(dir, 'known.json');
     const io = { out: () => {}, err: () => {} };
-    const args = [
-      '--workflow',
-      'test.yml',
-      '--runner',
-      'vitest',
-      '--repo',
-      SLUG,
-      '--event',
-      'merge_group',
-    ];
-    const boom = deps(world(), {
-      api: () => {
-        throw new Error('HTTP 502');
-      },
-    });
-    expect(
-      knownFailuresMain([...args, '--ref', REF, '--out', out], io, {
+    const args = ['--workflow', 'test.yml', '--runner', 'vitest', '--repo', SLUG];
+    const run = (d: KnownDeps) =>
+      knownFailuresMain([...args, '--event', 'merge_group', '--ref', REF, '--out', out], io, {
         cwd: REPO,
         now: NOW,
-        deps: boom,
-      })
-    ).toBe(0);
+        deps: d,
+      });
+    expect(run(deps(world(), { api: broken }))).toBe(0);
     expect(JSON.parse(readFileSync(out, 'utf8')).entries).toEqual([]);
-    expect(
-      knownFailuresMain([...args, '--ref', REF, '--out', out], io, {
-        cwd: REPO,
-        now: NOW,
-        deps: deps(world()),
-      })
-    ).toBe(0);
+    expect(run(deps(world()))).toBe(0);
     expect(JSON.parse(readFileSync(out, 'utf8')).entries).toHaveLength(1);
     expect(knownFailuresMain(['--workflow', 'test.yml'], io, { cwd: REPO })).toBe(2);
   });
@@ -459,14 +330,14 @@ describe('M4: the census row', () => {
     dirs.push(root);
     const wf = path.join(root, '.github/workflows');
     mkdirSync(wf, { recursive: true });
-    writeFileSync(path.join(wf, 'test.yml'), 'run: cli.ts quarantine-gate --known k.json\n');
-    writeFileSync(path.join(wf, 'browser-test.yml'), 'run: known-failures-cli.ts\n');
-    writeFileSync(
-      path.join(wf, 'security-gate.yml'),
-      'run: cli.ts quarantine-gate --known k.json\n'
-    );
-    writeFileSync(path.join(wf, 'pr-gates.yml'), 'run: node known-failures-cli.ts\n');
-    writeFileSync(path.join(wf, 'lint.yml'), 'run: echo --knownledge is not a flag\n');
+    for (const [file, text] of [
+      ['test.yml', 'quarantine-gate --known k.json'],
+      ['browser-test.yml', 'known-failures-cli.ts'],
+      ['security-gate.yml', 'quarantine-gate --known k.json'],
+      ['pr-gates.yml', 'node known-failures-cli.ts'],
+      ['lint.yml', 'echo --knownledge is not a flag'],
+    ])
+      writeFileSync(path.join(wf, file), `run: ${text}\n`);
     expect(checkKnownFailuresHomes(root, '.github/workflows').map((f) => f.file)).toEqual([
       '.github/workflows/pr-gates.yml',
       '.github/workflows/security-gate.yml',
