@@ -205,6 +205,8 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
       'DELETE /api/program-claims',
       // Renaming a computer (W5): `act`, no network mode, so the dispatcher refuses Wi-Fi.
       'PATCH /api/space-computers/:hostId',
+      // Continuing a chat on another runtime (DOR-5552): `act`, no network mode, so refused.
+      'POST /api/sessions/:sessionId/continue-on-runtime',
     ],
   'Work and agents at the chat level: tasks, to-dos, agent settings': [
     'DELETE /api/tasks/:id',
