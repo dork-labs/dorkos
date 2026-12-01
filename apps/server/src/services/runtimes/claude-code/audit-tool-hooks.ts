@@ -21,7 +21,8 @@ import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { AuditActor } from '@dorkos/shared/audit-schemas';
 import { recordRuntimeToolCall, toolActorOf } from '../../audit/record-tool-use.js';
 import { logger } from '../../../lib/logger.js';
-import type { ShellRefusalRecorder, ShellRefusalVerdict } from './shell-guard/shell-path-guard.js';
+import type { ShellRefusalRecorder } from './shell-guard/shell-path-guard.js';
+import type { ShellRefusalVerdict } from './shell-guard/verdict.js';
 
 /** What the hooks need to know about the turn that launched the process. */
 export interface AuditToolHookOptions {
@@ -89,6 +90,7 @@ export function createAuditToolHook(options: AuditToolHookOptions): HookCallback
 const SHELL_REFUSAL_REASONS: Record<ShellRefusalVerdict, string> = {
   writes: 'Refused: It changes an agent’s setup files.',
   unreadable: 'Refused: Too long or complex to check.',
+  unclear: 'Refused: Couldn’t tell which file it writes.',
   failed: 'Refused: The check couldn’t finish reading it.',
   'no-check': 'Refused: The check couldn’t start.',
 };

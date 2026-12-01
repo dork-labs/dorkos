@@ -12,7 +12,7 @@
  *
  * @module services/runtimes/claude-code/shell-guard/word-exactness
  */
-import { closingBrace, type ShellSegment, type WordFacts } from './shell-words.js';
+import { closingBrace, KNOWN_OUTPUT, type ShellSegment, type WordFacts } from './shell-words.js';
 
 /**
  * Why a word isn't read exactly:
@@ -79,24 +79,59 @@ export function nameState(
   return { why: 'unknown-name' };
 }
 
+/** Which `$(…)` outputs the command lets this read without running them ({@link KNOWN_OUTPUT}). */
+export interface KnownOutputs {
+  /** No `date` of the command's own, and no `PATH`, `TZ` or `LC_*` set by it. */
+  date: boolean;
+  /** No `mktemp` of the command's own, and no `PATH` set by it. */
+  mktemp: boolean;
+}
+
+/** None: every `$(…)` is a substitution. */
+const NO_KNOWN_OUTPUTS: KnownOutputs = { date: false, mktemp: false };
+
+/**
+ * Which known outputs a command leaves as the real programs' own.
+ *
+ * @param command - The command line.
+ * @param assigned - Every name the command assigns.
+ */
+export function knownOutputs(command: string, assigned: ReadonlySet<string>): KnownOutputs {
+  const own = (name: string) =>
+    new RegExp(
+      String.raw`(?:^|[\s;&|(){}])(?:function\s+${name}\b|${name}\s*\(\s*\)|alias\s+${name}=)`
+    ).test(command);
+  const path = assigned.has('PATH');
+  const clock = assigned.has('TZ') || [...assigned].some((name) => name.startsWith('LC_'));
+  return { date: !own('date') && !path && !clock, mktemp: !own('mktemp') && !path };
+}
+
 /**
  * Why a word isn't read exactly, or `undefined` when it is.
  *
  * @param word - The word as parsed, quotes removed.
  * @param facts - What the parse knows about it beyond its text.
  * @param state - The state of a variable name.
+ * @param outputs - Which `$(…)` outputs are read without running them; none when left out.
  */
 export function wordUnclear(
   word: string,
   facts: WordFacts | undefined,
-  state: (name: string) => NameState
+  state: (name: string) => NameState,
+  outputs: KnownOutputs = NO_KNOWN_OUTPUTS
 ): UnclearWhy | undefined {
   if (facts?.cut) return 'substitution';
   if (facts?.undecoded) return 'unmodelled-form';
   // `~+`, `~-`, `~user` and zsh's `~name` open into a folder the reader doesn't know.
   if (/^~[^/]/.test(word)) return 'unmodelled-form';
   const literal = new Set(facts?.literal ?? []);
-  return scan(word, 0, word.length, literal, state, 0);
+  return scan(word, 0, word.length, literal, { state, outputs }, 0);
+}
+
+/** What a scan judges names and outputs by. */
+interface Judge {
+  state: (name: string) => NameState;
+  outputs: KnownOutputs;
 }
 
 /** {@link wordUnclear} over `word[from, to)`, `depth` defaults deep. */
@@ -105,9 +140,10 @@ function scan(
   from: number,
   to: number,
   literal: ReadonlySet<number>,
-  state: (name: string) => NameState,
+  judge: Judge,
   depth: number
 ): UnclearWhy | undefined {
+  const { state } = judge;
   for (let at = from; at < to; at++) {
     const char = word[at];
     if (literal.has(at)) continue;
@@ -120,10 +156,20 @@ function scan(
         at += 5;
         continue;
       }
+      KNOWN_OUTPUT.lastIndex = at;
+      const known = KNOWN_OUTPUT.exec(word);
+      // `mktemp` names a file in the temp folder, so that folder has to be known too.
+      const reads = known?.groups?.mktemp
+        ? judge.outputs.mktemp && !state('TMPDIR').why
+        : judge.outputs.date;
+      if (known && reads) {
+        at += known[0].length - 1;
+        continue;
+      }
       return 'substitution';
     }
     if (next === '{') {
-      const braced = bracedForm(word, at, literal, state, depth);
+      const braced = bracedForm(word, at, literal, judge, depth);
       if (typeof braced === 'string') return braced;
       at = braced - 1;
       continue;
@@ -154,9 +200,10 @@ function bracedForm(
   word: string,
   dollar: number,
   literal: ReadonlySet<number>,
-  state: (name: string) => NameState,
+  judge: Judge,
   depth: number
 ): number | UnclearWhy {
+  const { state } = judge;
   if (depth >= MAX_DEPTH) return 'unmodelled-form';
   const open = dollar + 2;
   NAME.lastIndex = open;
@@ -181,7 +228,7 @@ function bracedForm(
   const maybeEmpty = colon && named.empty !== 'no';
   const takesWord = op === '+' ? named.empty !== 'yes' || !colon : op === '?' ? false : maybeEmpty;
   if (takesWord) {
-    const inner = scan(word, colon ? after + 2 : after + 1, close, literal, state, depth + 1);
+    const inner = scan(word, colon ? after + 2 : after + 1, close, literal, judge, depth + 1);
     if (inner) return inner;
   }
   return close + 1;
@@ -283,7 +330,8 @@ const LOOP_LEADS = new Set(['do', 'then', 'else', 'elif', '{', '!', 'time']);
 export function forList(
   segment: ShellSegment,
   facts: ReadonlyMap<string, WordFacts | undefined>,
-  state: (name: string) => NameState
+  state: (name: string) => NameState,
+  outputs?: KnownOutputs
 ): { name: string; values: string[]; unclear: boolean } | undefined {
   const { words } = segment;
   let at = 0;
@@ -297,7 +345,7 @@ export function forList(
     values.length === 0 ||
     values.some((value, i) => {
       const own = segment.wordFacts?.[at + 3 + i] ?? facts.get(value);
-      return own?.cut === true || wordUnclear(value, own, state) !== undefined;
+      return own?.cut === true || wordUnclear(value, own, state, outputs) !== undefined;
     });
   return { name, values, unclear };
 }
