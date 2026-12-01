@@ -226,6 +226,27 @@ check 'the same finished bisect run again: decided, no write' 'decided 700-1|' "
 step 700 2
 check '... and again' 'decided 700-1|' "$(last decision)|$(writes)"
 
+# A cancelled wait (the job cancelled mid-wait; the record step still runs):
+# only the dispatch it acted on is recorded, never the bisect run it waited
+# for, so the next wake-up decides on that run once it finishes.
+fresh
+on "on-dispatch-$H" 700 "$H" in_progress null 1
+: >"$GH_LOG"
+: >"$ws/out"
+(cd "$ws" && ROLLING_BISECT_POLLS=100000 ROLLING_BISECT_INTERVAL=0.05 GITHUB_OUTPUT="$ws/out" \
+  exec bash "$NEXT" 77 >"$tmp/log" 2>&1) &
+pid=$!
+for _ in $(seq 100); do grep -q '^Waiting' "$tmp/log" 2>/dev/null && break; sleep 0.1; done
+kill -TERM "$pid" 2>/dev/null
+wait "$pid" 2>/dev/null
+check 'a cancelled wait: only the dispatch it acted on is recorded' 'rolling-bisect-decided-77-1 1' "$(last record) $(count record)"
+upload
+: >"$WRITES"
+"$SETP" 700 "$H" completed failure 1
+on "on-dispatch-$(c 0)" 701 "$(c 0)" in_progress null 1
+step 77 3
+check '... and the next wake-up decides on the bisect run it waited for' "$(d "$(c 0)")" "$(writes)"
+
 # --- a bisect run that fails, is cancelled or passes ---
 for co in cancelled:bisect-run-cancelled success:head-passed-on-re-test; do
   fresh
