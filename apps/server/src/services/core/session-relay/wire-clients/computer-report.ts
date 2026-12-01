@@ -27,6 +27,8 @@ export interface ComputerReportFacts {
   bootId(): string | undefined;
   /** The types of the runtimes registered now. */
   runtimeTypes(): readonly string[];
+  /** The run of refusals from the home's address not yet reported (W6). */
+  refusals?: ComputerReportSource['refusals'];
 }
 
 /**
@@ -41,6 +43,7 @@ export function computerReport(facts: ComputerReportFacts): ComputerReportSource
   // Held only here, in this process's memory.
   const bootKey = randomBytes(32).toString('base64url');
   return {
+    ...(facts.refusals ? { refusals: facts.refusals } : {}),
     bootId: () => bootId,
     bootKey: () => bootKey,
     runs: () => ({

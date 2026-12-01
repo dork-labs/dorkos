@@ -119,7 +119,12 @@ export const RemoteAccessConfigSchema = z
      * refuses every such request at the server, on its next request; this
      * computer is never refused. On by default, so an upgrade changes nothing:
      * each way in still needs its own setup. Operator-only: only a person may
-     * turn it on, at this computer, though an agent may turn it off.
+     * turn it on, at this computer, though an agent may turn it off. It does not
+     * cover a computer this Mac is home to through an SSH forward or its VM
+     * (spec `space-computer-contract` W6): those pipes have their own off
+     * switches (the `remoteComputers` experiment, and unlinking or pausing the
+     * computer). Of the pipes to such a computer, it covers only the one
+     * through the remote access address (W24).
      */
     enabled: z.boolean().default(true),
   })

@@ -376,6 +376,8 @@ const MOUNTS: Readonly<Record<string, string>> = {
   'ALL /api/sign-in-landings/*': 'Group middleware for sign-in landing pages.',
   'ALL /api/test/mcp-oauth/mcp': 'Test runtime only.',
   'ALL /mcp': 'Agent tools; a cookie is refused there, a key decides.',
+  'ALL /relay/computer': 'A Mac home’s dial path: 404 here, served only on its pipes (W6).',
+  'ALL /relay/link': 'A Mac home’s link path: 404 here, served only on its pipes (W6).',
 };
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);

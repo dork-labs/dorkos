@@ -63,6 +63,9 @@ import {
 import { resolveDorkHome } from '../../../lib/dork-home.js';
 import { logger } from '../../../lib/logger.js';
 import { relaySecretHash } from '../hub-relay/computer-store.js';
+
+/** The relay secret's hash, as a home keeps it: for the pipe link beside this file. */
+export { relaySecretHash };
 import { captureCloudV1Context, resolveCloudIdentity } from '../cloud/v1-client.js';
 import { signRelayLinkRequest, verifyRelayLinkResponse } from './link-signature.js';
 import {
@@ -140,7 +143,7 @@ export function defaultComputerName(): string {
 }
 
 /** A random, stable id for a computer with no Cloud instance id: `mac-` and 16 base32 characters. */
-function localComputerId(dorkHome: string): string {
+export function localComputerId(dorkHome: string): string {
   const bytes = randomBytes(16);
   const alphabet = RELAY_LINK_CODE_ALPHABET.toLowerCase();
   const minted = `mac-${Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('')}`;
@@ -262,21 +265,21 @@ function refusalFor(status: number): SessionRelayLinkRefusal {
 }
 
 /** What sending one link request came to. */
-type SentLinkRequest =
+export type SentLinkRequest =
   | { kind: 'answered'; text: string | null }
   /** A hub from before v2 could not read the request, and spent nothing. */
   | { kind: 'older-hub' }
   | { kind: 'refused'; reason: SessionRelayLinkRefusal };
 
-/** Send one link request to the hub's link path, and read its answer. */
-async function sendLinkRequest(
-  origin: string,
+/** Send one link request to a home's link URL, and read its answer. */
+export async function sendLinkRequest(
+  url: string,
   request: AnyRelayLinkRequest,
   deps: LinkToHubDeps
 ): Promise<SentLinkRequest> {
   let response: Response;
   try {
-    response = await (deps.fetch ?? fetch)(`${origin}${RELAY_LINK_PATH}`, {
+    response = await (deps.fetch ?? fetch)(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify(request),
@@ -319,7 +322,7 @@ function parseJson(text: string | null): unknown {
 }
 
 /** The hub's answer in the version of the request it answers, or `null`. */
-function readAnswer(text: string | null, version: 1 | 2): AnyRelayLinkResponse | null {
+export function readAnswer(text: string | null, version: 1 | 2): AnyRelayLinkResponse | null {
   const schema = version === 2 ? RelayLinkResponseV2Schema : RelayLinkResponseSchema;
   const checked = schema.safeParse(parseJson(text));
   return checked.success ? checked.data : null;
@@ -379,13 +382,14 @@ export async function linkToHub(
     parsed.origin,
     key
   );
-  let sent = await sendLinkRequest(parsed.origin, request, deps);
+  const linkUrl = `${parsed.origin}${RELAY_LINK_PATH}`;
+  let sent = await sendLinkRequest(linkUrl, request, deps);
   if (sent.kind === 'older-hub') {
     // Only a computer's link may fall back, and only once; an older hub
     // cannot mark an agent computer, so that link stops here.
     if (input.role !== 'computer') return refused('hub-too-old');
     request = signRelayLinkRequest<RelayLinkRequest>({ v: 1, ...fields }, parsed.origin, key);
-    sent = await sendLinkRequest(parsed.origin, request, deps);
+    sent = await sendLinkRequest(linkUrl, request, deps);
   }
   if (sent.kind === 'older-hub') return refused('hub-refused');
   if (sent.kind === 'refused') return refused(sent.reason);
@@ -397,10 +401,10 @@ export async function linkToHub(
   }
   // What the link makes this computer: the signed v2 answer's, or what a v1 answer always means.
   const made = answer.v === 2 ? answer : RELAY_HUB_COMPUTER_LINK;
-  // The hub has already stored its row and spent the code. For W6: the row is
-  // an orphan this computer holds no secret for, and a relink with a code of
-  // the right role is refused 409 until the owner removes it (as with
-  // `different-account` today).
+  // The hub has already stored its row and spent the code: the row is an
+  // orphan this computer holds no secret for, and a relink with a code of the
+  // right role is refused 409 until the owner removes it (as with
+  // `different-account`).
   if (made.role !== input.role) {
     logger.warn('[SessionRelay] The hub’s code links another kind of computer; nothing pinned');
     return refused('hub-refused');

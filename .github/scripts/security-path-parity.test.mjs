@@ -227,6 +227,15 @@ const additions = [
   // DOR-5484 (C10-1): the tools port's contract and what a computer reports.
   ['packages/shared/src/tools-port.ts', 'packages/shared/src/tools-ports.ts'],
   ['packages/shared/src/computer-records.ts', 'packages/shared/src/computer-record.ts'],
+  // DOR-5170 (W6): a Mac as the home, its pipes' listeners and key, what classes a request as
+  // this computer, and this server's role, which the agent computer's dial gate reads.
+  [
+    'apps/server/src/services/core/mac-home/pipe-listener.ts',
+    'apps/server/src/services/core/mac-homes/pipe-listener.ts',
+  ],
+  ['apps/server/src/startup/mac-home/mac-home.ts', 'apps/server/src/startup/mac-homes/mac-home.ts'],
+  ['apps/server/src/lib/request-classifier.ts', 'apps/server/src/lib/request-classifiers.ts'],
+  ['apps/server/src/lib/server-role.ts', 'apps/server/src/lib/server-roles.ts'],
 ];
 for (const [match, miss] of additions) {
   test(`new trust path and rename: ${match}`, () => {

@@ -129,6 +129,12 @@ export const SPACE_COMPUTERS_REFUSED: RefusedGroup = [
   ['PATCH /api/space-computers/:hostId'],
 ];
 
+/** A Mac home's two paths: 404 on every listener here, served only on its pipes' own (W6). */
+export const MAC_HOME_PATHS_REFUSED: RefusedGroup = [
+  'a Mac home’s two paths, refused with 404 here: served only on its pipes’ own listeners (W6)',
+  ['ALL /relay/computer', 'ALL /relay/link'],
+];
+
 /** The groups above, in the census's refused list. */
 export const MOVED_REFUSED: readonly RefusedGroup[] = [
   CONNECTIONS_REFUSED,
@@ -136,4 +142,5 @@ export const MOVED_REFUSED: readonly RefusedGroup[] = [
   PROGRAMS_REFUSED,
   PROGRAM_CLAIMS_REFUSED,
   SPACE_COMPUTERS_REFUSED,
+  MAC_HOME_PATHS_REFUSED,
 ];

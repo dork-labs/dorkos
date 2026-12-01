@@ -111,6 +111,7 @@ import { PERSON_SESSION_PATH } from '@dorkos/shared/person-session';
 import { STEP_UP_PATH } from '@dorkos/shared/step-up';
 import { createStepUpRoutes } from '../routes/step-up.js';
 import { createRelayPasskeyPageRoutes } from '../routes/relay-passkey-page.js';
+import { MAC_HOME_PATHS, createMacHomePathsRoutes } from '../routes/mac-home-paths.js';
 import { createDevicesRoutes } from '../routes/devices.js';
 import { createOwnerFactorRoutes } from '../routes/owner-factors.js';
 import { createDocLinkRoutes } from '../routes/docs-links.js';
@@ -541,6 +542,8 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   app.route('/api/hub/computers', createHubComputerRoutes());
   // A computer redeeming its owner's link code; the `/api` 404 elsewhere.
   app.route('/api/hub/link', createHubLinkRoutes());
+  // A Mac home's link and dial paths: served only on its pipes' own listeners, 404 here (W6).
+  for (const macHomePath of MAC_HOME_PATHS) app.route(macHomePath, createMacHomePathsRoutes());
   // This computer's own switch for chatting from the web; the `/api` 404 on a hub.
   app.route('/api/session-relay', createSessionRelayRoutes());
   // The owner's one password step-up at this computer (DOR-3330).

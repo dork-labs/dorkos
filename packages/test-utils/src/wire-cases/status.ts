@@ -3,7 +3,8 @@
  * W7): presence as a lease (P1), a status applied once, a held call never
  * delaying a status, the in-flight cap held per computer across a redial and a
  * home restart, protocol refusals counted apart from policy ones, calls
- * admitted in the order they arrived, and `cancel`.
+ * admitted in the order they arrived, and `cancel`; and a run of refusals a
+ * computer met, reported under its own feature (step W6).
  *
  * @module test-utils/wire-cases/status
  */
@@ -103,7 +104,11 @@ export const STATUS_CASES: readonly WireCase[] = [
       expect(state.lastHeardAt(WIRE_COMPUTER_ID)).toBe(first);
       expect(records.seen).toEqual([{ computerId: WIRE_COMPUTER_ID, at: first }]);
       expect(records.hello).toEqual([
-        expect.objectContaining({ computerId: WIRE_COMPUTER_ID, features: REPORTS.computer }),
+        // Its server's features, then the report's own (W6: the refusals too).
+        expect.objectContaining({
+          computerId: WIRE_COMPUTER_ID,
+          features: [...REPORTS.computer, 'computer.status.refusals'],
+        }),
       ]);
 
       // Heard again 30 seconds on: present, and written no more than once a minute.
@@ -442,6 +447,37 @@ export const STATUS_CASES: readonly WireCase[] = [
       }
       expect(ends.home.connected()).toBe(true);
       expect(ends.home.served).toEqual([]);
+    },
+  },
+  {
+    name: 'a run of refusals a computer reports is kept once, as one event, and only under its own feature (W6)',
+    async run(runner) {
+      const refusals = { count: 7, since: '2026-12-01T09:00:00.000Z' };
+      const runs = (status('codex') as Extract<RelayCall, { op: 'computer.status' }>).runs;
+      const withRefusals: RelayCall = { op: 'computer.status', runs, refusals };
+      const agreed = await runner.startUnchecked({
+        computer: [...REPORTS.computer, 'computer.status.refusals'],
+        home: [...REPORTS.home, 'computer.status.refusals'],
+      });
+      await expect(agreed.send(withRefusals, STATUS_1)).resolves.toMatchObject({ ok: true });
+      // The same status again after a drop: applied once, one event.
+      await agreed.send(withRefusals, STATUS_1);
+      expect(agreed.home.records.refused).toEqual([{ computerId: WIRE_COMPUTER_ID, ...refusals }]);
+
+      // Outside the agreement it is refused, counted, and kept nowhere.
+      const older = await runner.startUnchecked(REPORTS);
+      await expect(older.send(withRefusals, STATUS_1)).resolves.toMatchObject({ ok: false });
+      expect(older.home.records.refused).toEqual([]);
+      expect(older.home.connected()).toBe(true);
+
+      // Nor beside a bare status, where the runs were not agreed either.
+      const bare = await runner.startUnchecked({
+        computer: [...SESSION_RELAY_FEATURES, 'computer.status'],
+        home: ['computer.status'],
+      });
+      const bareRefusals: RelayCall = { op: 'computer.status', refusals };
+      await expect(bare.send(bareRefusals, STATUS_2)).resolves.toMatchObject({ ok: false });
+      expect(bare.home.records.refused).toEqual([]);
     },
   },
   {

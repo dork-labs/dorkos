@@ -16,6 +16,13 @@
  *   code clears it**: someone sending wrong codes can delay the owner by one
  *   click, never block linking.
  *
+ * **A Mac home's code is bound to its pipe** (spec `space-computer-contract`
+ * §4.6, step W6): it names the pipe it was minted for and the far computer's
+ * key, handed over out of band. It is redeemed only through that pipe: through
+ * any other it simply does not match, so a wrong pipe is a wrong code (counted,
+ * and nothing spent). A hub's codes name no pipe and match only where no pipe
+ * is named.
+ *
  * A code also remembers who minted it, so the link it is redeemed for is
  * recorded as theirs, and **what it makes the computer** (spec
  * `space-computer-contract` §4.2 and §8, steps W2 and W5): every minter names a
@@ -57,6 +64,14 @@ export interface MintedLinkCode {
   expiresAt: number;
 }
 
+/** The pipe a Mac home's code is bound to, and the far computer's key it expects. */
+export interface LinkCodePipe {
+  /** The pipe's id, as its listener names it; never read from a request. */
+  readonly pipeId: string;
+  /** The far computer's public key, raw 32 bytes base64url, handed over with the code. */
+  readonly farKey: string;
+}
+
 /** Marks a redemption only {@link LinkCodeBook.consume} made. */
 declare const REDEEMED: unique symbol;
 
@@ -70,6 +85,8 @@ export interface RedeemedLinkCode {
   readonly mintedBy: AuditActor | undefined;
   readonly target: LinkCodeTarget;
   readonly role: ComputerRole;
+  /** The pipe it was minted for, on a Mac home; absent on a hub. */
+  readonly pipe?: LinkCodePipe;
   readonly [REDEEMED]: true;
 }
 
@@ -86,6 +103,7 @@ interface Outstanding {
   expiresAt: number;
   mintedBy: AuditActor | undefined;
   target: LinkCodeTarget;
+  pipe: LinkCodePipe | undefined;
 }
 
 function hashOf(code: string): Buffer {
@@ -111,8 +129,9 @@ export class LinkCodeBook {
    *
    * @param target - What the computer that redeems it becomes; never the home's own record.
    * @param mintedBy - Who asked for it, to record the link as theirs.
+   * @param pipe - On a Mac home, the pipe it is bound to and the far key it expects.
    */
-  mint(target: LinkCodeTarget, mintedBy?: AuditActor): MintedLinkCode {
+  mint(target: LinkCodeTarget, mintedBy?: AuditActor, pipe?: LinkCodePipe): MintedLinkCode {
     // Checked whole, so a cast or a value from elsewhere can't name another kind.
     const checked = LinkCodeTargetSchema.parse(target);
     const now = this.now();
@@ -124,7 +143,13 @@ export class LinkCodeBook {
     this.failures = [];
     this.outstanding = [
       ...this.live(now).slice(-(HUB_LINK_MAX_OUTSTANDING - 1)),
-      { hash: hashOf(code), expiresAt, mintedBy, target: checked },
+      {
+        hash: hashOf(code),
+        expiresAt,
+        mintedBy,
+        target: checked,
+        pipe: pipe ? { pipeId: pipe.pipeId, farKey: pipe.farKey } : undefined,
+      },
     ];
     return { code, expiresAt };
   }
@@ -135,8 +160,9 @@ export class LinkCodeBook {
    * which one, or how much of one, matched.
    *
    * @param input - The code as the request carried it.
+   * @param pipeId - The pipe the request came through, from its listener; none on a hub.
    */
-  consume(input: string): LinkCodeRedemption {
+  consume(input: string, pipeId?: string): LinkCodeRedemption {
     const now = this.now();
     if (this.recentFailures(now) >= HUB_LINK_MAX_FAILURES)
       return { ok: false, reason: 'throttled' };
@@ -144,7 +170,10 @@ export class LinkCodeBook {
     const offered = hashOf(code ?? '');
     let found: Outstanding | null = null;
     for (const entry of this.live(now)) {
-      if (timingSafeEqual(entry.hash, offered) && code !== null && !found) found = entry;
+      const samePipe = entry.pipe?.pipeId === pipeId;
+      if (timingSafeEqual(entry.hash, offered) && samePipe && code !== null && !found) {
+        found = entry;
+      }
     }
     if (!found) {
       this.failures.push(now);
@@ -156,7 +185,18 @@ export class LinkCodeBook {
       mintedBy: found.mintedBy,
       target: found.target,
       role: ROLE_OF_LINK_CODE[found.target.kind],
+      ...(found.pipe ? { pipe: found.pipe } : {}),
     } as RedeemedLinkCode;
+  }
+
+  /**
+   * Whether a code minted for this pipe is outstanding: a Mac's link route
+   * answers 404 on a pipe with none.
+   *
+   * @param pipeId - The pipe, from its listener.
+   */
+  outstandingFor(pipeId: string): boolean {
+    return this.live(this.now()).some((entry) => entry.pipe?.pipeId === pipeId);
   }
 
   /** The codes that have not expired, dropping the rest. */
