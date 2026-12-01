@@ -119,6 +119,15 @@ tracked:
       way rather than as merge-to-first-red because main is usually green, and
       a metric with no value on a healthy week cannot say whether the canary is
       still running.
+  - id: tracked.unalarmed-red-stretches
+    unit: count
+    definition: >-
+      Red stretches on main over 30 minutes (a push-to-main workflow in
+      scripts/main-red-alarm.sh's WORKFLOWS whose newest completed push run is
+      red) with no main-red issue opened within one 30-minute poll of the
+      stretch's first red run finishing, in the window. Read by hand from the
+      workflows' push runs and the main-red issues (ledger 261130-231311); not
+      computed by the daily collector.
   - id: tracked.merged-to-released
     unit: hours
     definition: >-

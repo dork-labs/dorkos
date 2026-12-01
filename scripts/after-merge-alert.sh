@@ -22,7 +22,8 @@
 #   note:   the bisect of run <run-id> could not name a merge: <text> goes once
 #           on every open group of the workflow.
 #
-# The room ping comes from the red-main alarm, which reads main's runs.
+# The red-main alarm (main-red-alarm.yml) keeps one issue per red workflow,
+# assigned to Dorian.
 #
 # ROLLING=1 (DOR-5130) is for a workflow that runs once for several merges (the
 # full browser suite on main: one run in flight, the newest main next). Its

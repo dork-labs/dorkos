@@ -5,8 +5,9 @@ name: after-merge-alert
 # failures run after merge, on `push` to main; this is how their failures reach
 # a person: a comment on the merged PR, and one issue per failure group
 # (workflow + job), labelled after-merge-failure, assigned to the author. When
-# the workflow is green on main again, its groups close. The room ping comes
-# from the red-main alarm. scripts/after-merge-alert.sh has the rules.
+# the workflow is green on main again, its groups close. The red-main alarm
+# (main-red-alarm.yml) keeps one issue per red workflow, assigned to Dorian.
+# scripts/after-merge-alert.sh has the rules.
 #
 # Add a workflow to `workflows:` below when DOR-5125 moves a check after merge.
 #
