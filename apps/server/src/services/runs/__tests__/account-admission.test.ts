@@ -130,6 +130,21 @@ afterEach(() => {
   uninstallRunRecord();
 });
 
+/**
+ * How the scheduler reads a fire's turn: until it ends, or the error it ends
+ * with. Marked handled at once, since each test asserts the ending only after
+ * the run has moved, and a rejection with no handler yet is reported as an
+ * unhandled error.
+ */
+function readToEnd(stream: AsyncIterable<unknown>): Promise<void> {
+  const read = (async () => {
+    for await (const _event of stream) {
+      // The scheduler reads the turn until it ends.
+    }
+  })();
+  read.catch(() => {});
+  return read;
+}
 describe('a scheduled run’s account', () => {
   it('starts on another account when its own is out, and its run row says which and why', async () => {
     facts = {
@@ -190,11 +205,7 @@ describe('a scheduled run’s account', () => {
       others: [account('orchard')],
     };
     const run = fire({ pinned: true });
-    const read = (async () => {
-      for await (const _event of events) {
-        // The scheduler reads the turn until it ends.
-      }
-    })();
+    const read = readToEnd(events);
     await pass();
 
     expect(handed).toEqual([]);
@@ -259,14 +270,6 @@ describe('a scheduled run’s account wait is bounded', () => {
     current: account('meadow', { room: 'out', usableAgainAt }),
     others: [],
   });
-
-  /** How the scheduler reads a fire's turn: until it ends, or the error it ends with. */
-  const readToEnd = (stream: AsyncIterable<unknown>) =>
-    (async () => {
-      for await (const _event of stream) {
-        // The scheduler reads the turn until it ends.
-      }
-    })();
 
   it('ends an earlier fire still waiting when its task fires again: skipped, and the new fire waits', async () => {
     facts = allOut(RESET);
