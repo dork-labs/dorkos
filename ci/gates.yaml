@@ -319,9 +319,12 @@ gates:
     source: .github/workflows/auto-revert.yml
     purpose: Never gates a merge. Opens a revert PR with auto-merge for a merge that broke main, only while the AUTO_REVERT repo variable is on (DOR-5122).
   # --- rolling-bisect.yml ---
+  - id: wf.rolling-bisect.find
+    source: .github/workflows/rolling-bisect.yml
+    purpose: Never gates a merge. Picks the run the next decision follows - the failed push run, a manual run id (default branch only), or, every 15 minutes, a bisect run that finished with no decision recorded (a bisect run's completion wakes nothing) - and its workflow, whose concurrency group every path then takes (DOR-5122).
   - id: wf.rolling-bisect.next
     source: .github/workflows/rolling-bisect.yml
-    purpose: Never gates a merge. When a rolling main run (browser-test) still fails after its re-run, binary-searches the merges since the newest earlier run that was green or passed one of the failing job families (DOR-5579) by dispatching the workflow on each midpoint, at most ceil(log2 N) runs for N <= 16 merges (DOR-5122).
+    purpose: Never gates a merge. When a rolling main run (browser-test) still fails after its re-run, binary-searches the merges since the newest earlier run that was green or passed one of the failing job families (DOR-5579) by dispatching the workflow on each midpoint, at most ceil(log2 N) runs for N <= 16 merges, and records each decision as an artifact so no later run acts on the same bisect run twice (DOR-5122).
   - id: wf.rolling-bisect.report
     source: .github/workflows/rolling-bisect.yml
     purpose: Never gates a merge. Names the bisected merge on its PR and the failure-group issues, or says once why the bisect stopped without one (DOR-5122).

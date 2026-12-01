@@ -362,6 +362,14 @@ tracked:
       passed every job of one of the failing job families, in the window. Read
       by hand from the bisect notes on the after-merge-failure issues and the
       runs' jobs (ledger 261130-233306); not computed by the daily collector.
+  - id: tracked.bisect-stalled-probes
+    unit: count
+    definition: >-
+      Bisect runs of a rolling workflow (titled "bisect <sha> for run <id>")
+      that finished and had no rolling-bisect decision after them within 30
+      minutes, in the window. Read by hand from the bisect runs and
+      rolling-bisect's runs (ledger 261201-170000); not computed by the daily
+      collector.
   - id: tracked.dead-queue-builds
     unit: ratio
     definition: >-

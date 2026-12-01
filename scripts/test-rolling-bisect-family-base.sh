@@ -124,6 +124,10 @@ filter=.
 args=("$@")
 for ((i = 0; i < ${#args[@]}; i++)); do [ "${args[$i]}" = --jq ] && filter=${args[$((i + 1))]}; done
 case "$*" in
+  *"/actions/artifacts?name="*)
+    f=artifacts-$(sed -n 's#.*/actions/artifacts?name=\([^&]*\).*#\1#p' <<<"$*")
+    [ -f "$FX/$f" ] || f=artifacts-none
+    ;;
   *"/actions/runs/"*"/jobs"*) f=jobs-$(sed -n 's#.*/actions/runs/\([0-9]*\)/jobs.*#\1#p' <<<"$*") ;;
   *"/actions/runs/"*) f=run-$(sed -n 's#.*/actions/runs/\([0-9]*\).*#\1#p' <<<"$*") ;;
   *"event=push"*) f=pushes ;;
@@ -139,7 +143,8 @@ EOF
 chmod +x "$tmp/gh"
 fx=$tmp/fx
 mkdir -p "$fx"
-export GH="$tmp/gh" GH_LOG="$tmp/gh.log" REPO=made-up/repo FX=$fx
+export GH="$tmp/gh" GH_LOG="$tmp/gh.log" REPO=made-up/repo REPO_ID=42 FX=$fx
+echo '{"total_count":0,"artifacts":[]}' >"$fx/artifacts-none"
 H=$(c 3)
 jq -n --arg h "$H" '{id: 77, run_attempt: 1, status: "completed", conclusion: "failure", event: "push",
   head_branch: "main", head_sha: $h, workflow_id: 9, name: "test", path: ".github/workflows/test.yml",
