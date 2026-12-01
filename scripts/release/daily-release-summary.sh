@@ -1,0 +1,86 @@
+# shellcheck shell=bash
+# daily-release-summary.sh — the daily release's step summary (DOR-5123).
+# Sourced by scripts/daily-release.sh for its `summary` subcommand, never run
+# on its own: it uses that file's `err`.
+#
+#   scripts/daily-release.sh summary <state.json>
+#
+# Renders the step summary from the state the plan job assembled:
+# {live, decision, pick, plan, planExit, planError}. planExit is
+# release-commit.ts's exit (3: no fragments), or 4 when the fallback Chromium at
+# P is over the age limit and 5 when its age could not be measured
+# (scripts/release/daily-release-cut.sh `chromium`, DOR-3876).
+# Fixtures: scripts/test-daily-release-cut.sh.
+
+summary() {
+  local f=$1
+  jq -e 'type == "object"' "$f" >/dev/null 2>&1 || err "unreadable state: $f"
+  jq -r '
+    def code: "`" + . + "`";
+    . as $s
+    | ($s.decision // "REFUSE no decision") as $d
+    | ($d | split(" ")) as $w
+    | ($s.plan) as $plan
+    | (($s.pick // "") | if startswith("P ") then .[2:] else null end) as $p
+    | (if $s.live then "LIVE" else "DRY RUN: nothing was written" end) as $mode
+    | ($w[0] == "ROLLBACK") as $rb
+    | ($w[0] == "RESUME") as $resume
+    | ($w[0] == "CUT" or $resume or $rb) as $cutting
+    | (if $rb then "no rollback" else "no release today" end) as $none
+    | [ "## Daily release (\($mode))", "" ]
+      + (if $cutting and $p != null and $s.planExit == 0 and $plan != null then
+          ("v" + $plan.version) as $v
+          | [ (if $rb then "Decision: **roll back v\($w[1])**: cut \($v) at P, the commit v\($w[2]) was cut at, with the notes of v\($w[2]) under \("Rolled back \($w[1])." | code)."
+               elif $resume then "Decision: **resume \($v)**: \("release/" + $v | code) is at P with no release PR (a cut that stopped before its PR); write the release commit again and open the PR."
+               else "Decision: **cut \($v)**." end), "",
+              "| | |", "|---|---|",
+              "| Release point P | \($p | code) |",
+              "| Version | \($plan.previous) → \($plan.version) (\($plan.bump): \($plan.bumpReason)) |",
+              "| Breaking | \(if $plan.breaking then "yes, shipped as a flagged 0.x minor" else "no" end) |",
+              "| Fragments | \($plan.fragments | length) |",
+              "| Files in the release commit | \($plan.files | length) |",
+              "| feat/fix commits with no fragment | \($plan.unfragmentedCommits | length) |",
+              "",
+              (if $s.live then "### What it does now" else "### What it would do" end) ]
+            + ((if $rb then
+                 ["Open an issue labelled `release-hold` (unless one is open): no daily cut runs while it is open. Close it once the fix for v\($w[1]) is on main."]
+               else [] end)
+               + [ "Commit \($plan.subject | code) on \("release-commit/" + $v | code) through the Git Data API (signed by GitHub), in place of any \("release-commit/" + $v | code) an earlier attempt left with no open PR." ]
+               + (if $resume then [] else [ "Only then create branch \("release/" + $v | code) at P." ] end)
+               + [ "Open the release PR \("release-commit/" + $v | code) → \("release/" + $v | code), titled \($plan.subject | code), labelled `skip-changelog`, auto-merge by rebase.",
+                   "Once it merges: tag \($v | code) at the tip and dispatch `browser-native-release-artifact.yml --ref \($v)`.",
+                   "Once that run is green: dispatch `release-publish.yml` on main with `version=\($plan.version)`, `expected_sha=<the merged tip>`, `mode=routine`, `base=\($p)`.",
+                   "Once npm has it: the GitHub release from the changelog section, the other surfaces, and the back-merge PR \("release-backmerge/" + $v | code) to main." ]
+               | to_entries | map("\(.key + 1). \(.value)"))
+            + (if ($plan.unfragmentedCommits | length) > 0 then
+                ["", "Commits with no fragment (listed in the release PR body):"]
+                + [$plan.unfragmentedCommits[] | "- \(.sha[0:12] | code) \(.subject)"]
+              else [] end)
+        elif $cutting and $p == null then
+          [ "Decision: **\($none)**. \(($s.pick // "NONE no pick") | sub("^NONE "; ""))." ]
+        elif $cutting and $s.planExit == 4 then
+          [ "Decision: **\($none)**. The fallback Chromium at P \($p | code) is over its age limit (DOR-3876): \($s.planError // "")" ]
+        elif $cutting and $s.planExit == 5 then
+          [ "Decision: **\($none)**. The age of the fallback Chromium at P \($p | code) could not be measured, and a check that cannot measure never passes (DOR-3876): \($s.planError // "")" ]
+        elif $cutting and $s.planExit == 3 then
+          [ "Decision: **\($none)**. P \($p | code) has no new changelog fragments." ]
+        elif $cutting then
+          [ "Decision: **\($none)**. The release commit for P \($p | code) was refused: \($s.planError // "unknown error")" ]
+        elif $w[0] == "TAG" then
+          [ "Decision: **tag v\($w[1])** at the merged release PR tip and dispatch `browser-native-release-artifact.yml --ref v\($w[1])`." ]
+        elif $w[0] == "PUBLISH" then
+          [ "Decision: **publish v\($w[1])**: dispatch `release-publish.yml` on main with `version=\($w[1])`, `expected_sha=<release/v\($w[1]) tip>`, `mode=routine`, `base=<P>`." ]
+        elif $w[0] == "SURFACES" then
+          [ "Decision: **surfaces for v\($w[1])**: the draft GitHub release v\($w[1]) with the \("## [" + $w[1] + "]" | code) section of CHANGELOG.md at the tag (checked by `release_mentions.py`), then dispatch `desktop-release.yml` (it publishes the draft, and marks it Latest when newest) and `publish-docker.yml` on main with `tag=v\($w[1])`, each only while it has no run for the tag. Homebrew follows once the release is published with its .dmg." ]
+        elif $w[0] == "HOMEBREW" then
+          [ "Decision: **Homebrew for v\($w[1])**: the release is published with its .dmg; dispatch `update-homebrew.yml` on main with `tag=v\($w[1])`." ]
+        elif $w[0] == "REBACKMERGE" then
+          [ "Decision: **re-back-merge v\($w[1])**: the back-merge PR the app opened conflicts with main. Close it with a fixed comment and delete \("release-backmerge/v" + $w[1] | code), so the next run back-merges onto the new tip of main. When two of its back-merge PRs were already closed, open the back-merge issue instead and close nothing." ]
+        elif $w[0] == "BACKMERGE" then
+          [ "Decision: **back-merge v\($w[1])**: pick the tagged release commit onto the tip of main, stamp the agent release notes, commit through the Git Data API onto \("release-backmerge/v" + $w[1] | code), and open its PR to main (`skip-changelog`, auto-merge at that commit, through the merge queue). A conflict or a failed check writes nothing and opens one issue." ]
+        else
+          [ "Decision: **\($w[0] | ascii_downcase)**. \($w[1:] | join(" "))" ]
+        end)
+      + (if $s.live then [] else ["", "Writes are off until the repository variable `DAILY_RELEASE_LIVE` is `on` (design build order row 11)."] end)
+    | .[]' "$f" || err "could not render the summary"
+}
