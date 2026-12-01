@@ -48,7 +48,7 @@
 
 What we accept: Cloud carries the code, so a compromised Cloud could link a fake computer. Cloud already runs these computers, so this adds no new power, and the docs say so.
 
-**Staying connected.** The computer dials on boot and stays connected while it has work; it closes after the relay's idle window with nothing running and no viewers, and `viewer_open` redials it. An agent computer has no Chat or Full control level: its hub is its only controller, and `interaction.respond` from that hub needs no passkey, because the person signed in at the hub.
+**Staying connected.** The computer dials on boot, dials again after every drop with backoff, and never closes its connection for idleness (amended by `specs/space-computer-contract/02-specification.md` §4.3, step W4, signed by Security in its §14): the presence lease and the runner lease need the connection up, and an idle one costs only its 30-second heartbeat. An agent computer has no Chat or Full control level: its hub is its only controller, and `interaction.respond` from that hub needs no passkey, because the person signed in at the hub.
 
 **New operations,** each a feature name sent only when both sides advertise it (the protocol stays v1):
 
