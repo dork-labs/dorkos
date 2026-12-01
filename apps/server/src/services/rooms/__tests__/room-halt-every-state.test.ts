@@ -153,7 +153,7 @@ describe('Stop at every moment between the claim and the turn', () => {
     expect(run?.status).not.toBe('queued');
     expect(w.h.service.promoteHold(room.id, w.ana, w.h.human)).toBe(false);
     const halted = w.h.service
-      .listEntries(room.id, w.h.human, { limit: 100 })
+      .listEntries(room.id, w.h.viewer, { limit: 100 })
       .filter((entry) => entry.kind === 'notice' && entry.body.notice === 'halted');
     expect(halted).toHaveLength(1);
     await w.h.service.triggersIdle();

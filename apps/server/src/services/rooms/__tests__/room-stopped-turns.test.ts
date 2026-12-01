@@ -48,7 +48,7 @@ describe('a room says when a turn has stopped', () => {
   let authors: AuthorRegistry;
   let runner: GatedRunner;
   let room: RoomWithRoster;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let ana: string;
   /** Every `room_presence` count the global fan-out carried, in order. */
   let counts: Array<{ roomId: string; working: number }> = [];
@@ -56,7 +56,7 @@ describe('a room says when a turn has stopped', () => {
 
   /** Every entry in a room, oldest first. */
   function log(roomId = room.id): RoomEntry[] {
-    return service.listEntries(roomId, human, { limit: 200 });
+    return service.listEntries(roomId, viewer, { limit: 200 });
   }
 
   /** Just the notices — the room speaking in its own voice. */
@@ -75,7 +75,7 @@ describe('a room says when a turn has stopped', () => {
     // runtime that obeys, and every halt assertion written against it passes
     // whether or not the room does its own half of the job (DOR-1232).
     runner = gatedRunner({ interruptedTurnStillAnswers: true });
-    ({ service, authors, human } = createRoomHarness({ agents, runner }));
+    ({ service, authors, human, viewer } = createRoomHarness({ agents, runner }));
     room = service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: ['/agents/ana'] },
       human
@@ -119,7 +119,7 @@ describe('a room says when a turn has stopped', () => {
       // are file paths and commands, and a shared room is not where they go.
       expect(notices()[0].body.text).not.toContain('Bash');
       // And the agent is still working, so the room still says so.
-      expect(service.listRooms(human, {})[0].working).toBe(1);
+      expect(service.listRooms(viewer, {})[0].working).toBe(1);
     });
 
     // DOR-4610: a capability card shows in the room it belongs to, so the line
@@ -291,7 +291,7 @@ describe('a room says when a turn has stopped', () => {
         'Everything here was stopped. 2 agents were working and have been interrupted; send a message to start again.'
       );
       // The indicators go with the claims, and only this room's claims went.
-      const rooms = service.listRooms(human, {});
+      const rooms = service.listRooms(viewer, {});
       expect(rooms.find((r) => r.id === room.id)?.working).toBe(0);
       expect(rooms.find((r) => r.id === other.id)?.working).toBe(1);
       // The fan-out agrees with the map. This does NOT prove the release went
@@ -344,7 +344,7 @@ describe('a room says when a turn has stopped', () => {
           noticeWasAlreadyThere === null
         ) {
           noticeWasAlreadyThere = wired.service
-            .listEntries(stuckRoom.id, wired.human, { limit: 50 })
+            .listEntries(stuckRoom.id, wired.viewer, { limit: 50 })
             .some((entry) => entry.body.notice === 'halted');
         }
       });
@@ -355,7 +355,7 @@ describe('a room says when a turn has stopped', () => {
         await wired.service.haltRoom(stuckRoom.id, wired.human);
 
         expect(stubborn.interrupted).toHaveLength(1);
-        expect(wired.service.listRooms(wired.human, {})[0].working).toBe(0);
+        expect(wired.service.listRooms(wired.viewer, {})[0].working).toBe(0);
         expect(seen.filter((count) => count.roomId === stuckRoom.id).at(-1)).toEqual({
           roomId: stuckRoom.id,
           working: 0,
@@ -414,7 +414,7 @@ describe('a room says when a turn has stopped', () => {
       );
       const agent = anaIn(wired);
       const entries = (): RoomEntry[] =>
-        wired.service.listEntries(made.id, wired.human, { limit: 200 });
+        wired.service.listEntries(made.id, wired.viewer, { limit: 200 });
       const ask = async (text: string): Promise<void> => {
         wired.service.post(made.id, { authorId: wired.human, text });
         await settleUntil(() => runner.holdsFor(agent) > 0, `Ana to be mid-turn for "${text}"`);
@@ -455,7 +455,7 @@ describe('a room says when a turn has stopped', () => {
       expect(notices).toHaveLength(1);
       expect(notices[0].body.notice).toBe('halted');
       // The claim went with the halt and stayed gone.
-      expect(room.wired.service.listRooms(room.wired.human, {})[0].working).toBe(0);
+      expect(room.wired.service.listRooms(room.wired.viewer, {})[0].working).toBe(0);
     });
 
     it('throws it away when the answer lands in the same instant as the halt', async () => {
@@ -473,7 +473,7 @@ describe('a room says when a turn has stopped', () => {
 
       expect(room.answers()).toHaveLength(0);
       expect(room.entries().filter((entry) => entry.body.notice === 'halted')).toHaveLength(1);
-      expect(room.wired.service.listRooms(room.wired.human, {})[0].working).toBe(0);
+      expect(room.wired.service.listRooms(room.wired.viewer, {})[0].working).toBe(0);
     });
 
     it('throws away an answer the room was already waiting LATE for', async () => {
@@ -489,7 +489,7 @@ describe('a room says when a turn has stopped', () => {
 
       // The room is showing this agent as working LATE — the state the late
       // delivery path is defined by, and the one the halt has to survive.
-      expect(room.wired.service.listRooms(room.wired.human, {})[0].working).toBe(1);
+      expect(room.wired.service.listRooms(room.wired.viewer, {})[0].working).toBe(1);
       expect(await room.wired.service.haltRoom(room.roomId, room.wired.human)).toBe(1);
       // Long afterwards, the runtime finally comes back with the whole answer.
       late.release(room.agent);
@@ -498,7 +498,7 @@ describe('a room says when a turn has stopped', () => {
       expect(room.answers()).toHaveLength(0);
       expect(room.entries().filter((entry) => entry.kind === 'notice')).toHaveLength(1);
       expect(room.entries().filter((entry) => entry.body.notice === 'halted')).toHaveLength(1);
-      expect(room.wired.service.listRooms(room.wired.human, {})[0].working).toBe(0);
+      expect(room.wired.service.listRooms(room.wired.viewer, {})[0].working).toBe(0);
     });
 
     it('refuses a stopped turn its own post_to_room, however late it gets there', async () => {
@@ -872,11 +872,11 @@ describe('a room says when a turn has stopped', () => {
       stubborn.release(room.agent);
       await settleUntil(() => stubborn.turns.length === 2, 'the follow-up to become a turn');
       expect(stubborn.holdsFor(room.agent)).toBe(1);
-      expect(room.wired.service.listRooms(room.wired.human, {})[0].working).toBe(1);
+      expect(room.wired.service.listRooms(room.wired.viewer, {})[0].working).toBe(1);
 
       stubborn.release(room.agent);
       await room.wired.service.triggersIdle();
-      expect(room.wired.service.listRooms(room.wired.human, {})[0].working).toBe(0);
+      expect(room.wired.service.listRooms(room.wired.viewer, {})[0].working).toBe(0);
       expect(room.answers()).toHaveLength(1);
     });
 
@@ -914,7 +914,7 @@ describe('a room says when a turn has stopped', () => {
         // It answers rather than throwing at the person who pressed Stop, and
         // the count is the claims it dropped.
         expect(await wired.service.haltRoom(stuck.id, wired.human)).toBe(2);
-        expect(wired.service.listRooms(wired.human, {})[0].working).toBe(0);
+        expect(wired.service.listRooms(wired.viewer, {})[0].working).toBe(0);
         // Nothing was interrupted, because nothing could say where to send it —
         // and both claims went anyway, which is the whole point.
         expect(stubborn.interrupted).toHaveLength(0);

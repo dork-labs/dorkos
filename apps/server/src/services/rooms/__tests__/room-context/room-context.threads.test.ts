@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import { eq, rooms } from '@dorkos/db';
 import { formatRoomContext } from '../../../runtimes/shared/room-context-block.js';
-import { outcomeRunner } from '../room-test-harness.js';
+import { outcomeRunner, viewerOf } from '../room-test-harness.js';
 
 import {
   ana,
@@ -118,7 +118,7 @@ describe('the room context a trigger derives', () => {
         service.post(room.id, { authorId: human, text: `read-${i}` });
       }
       await service.triggersIdle();
-      service.setReadCursor(room.id, ana, service.maxSeq(room.id));
+      service.setReadCursor(room.id, viewerOf(service, ana), service.maxSeq(room.id));
       service.post(room.id, { authorId: human, text: 'unread-1' });
       service.post(room.id, { authorId: human, text: 'unread-2' });
       await service.triggersIdle();
@@ -141,7 +141,7 @@ describe('the room context a trigger derives', () => {
       service.post(room.id, { authorId: human, text: 'c1' });
       service.post(room.id, { authorId: human, text: 'c2' });
       await service.triggersIdle();
-      service.setReadCursor(room.id, ana, service.maxSeq(room.id));
+      service.setReadCursor(room.id, viewerOf(service, ana), service.maxSeq(room.id));
       runner.turns.length = 0;
 
       service.post(room.id, { authorId: human, text: '@ana still stuck?', replyTo: root.id });
@@ -193,7 +193,7 @@ describe('the room context a trigger derives', () => {
       service.post(room.id, { authorId: human, text: 'after-1' });
       await service.triggersIdle();
       // Caught up: nothing top-level is unread, so the fallback is what answers.
-      service.setReadCursor(room.id, ana, service.maxSeq(room.id));
+      service.setReadCursor(room.id, viewerOf(service, ana), service.maxSeq(room.id));
       runner.turns.length = 0;
 
       service.post(room.id, { authorId: human, text: '@ana still stuck?', replyTo: root.id });

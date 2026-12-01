@@ -137,7 +137,7 @@ describe('the rooms capability domain', () => {
   let authors: AuthorRegistry;
   let registry: CapabilityRegistry;
   let channel: RoomWithRoster;
-  let human: string;
+  let human: string, viewer: RoomHarness['viewer'];
   let ana: string;
 
   /** Call a tool the way an identified agent would. */
@@ -149,7 +149,7 @@ describe('the rooms capability domain', () => {
     installState.ownerId = null;
     installState.loginEnabled = false;
     harness = createRoomHarness({ agents, runner: scriptedRunner(() => null) });
-    ({ service, authors, human } = harness);
+    ({ service, authors, human, viewer } = harness);
     registry = composeRegistry([roomsDomain], {
       logger: { debug() {}, info() {}, warn() {}, error() {} },
       roomDeps: { rooms: service },
@@ -371,7 +371,7 @@ describe('the rooms capability domain', () => {
       // Who is asking comes from the verified identity: the tool takes no author.
       expect(enable).toHaveBeenCalledWith(channel.id, ana);
       const notices = service
-        .readHistory(channel.id, human, { limit: 50 })
+        .readHistory(channel.id, viewer, { limit: 50 })
         .filter((entry) => entry.kind === 'notice');
       expect(notices).toEqual([
         expect.objectContaining({
@@ -394,7 +394,7 @@ describe('the rooms capability domain', () => {
 
       expect(result).toEqual({ created: false, defaultBranch: 'main' });
       const notices = service
-        .readHistory(channel.id, human, { limit: 50 })
+        .readHistory(channel.id, viewer, { limit: 50 })
         .filter((entry) => entry.kind === 'notice');
       expect(notices).toEqual([]);
     });
@@ -1144,7 +1144,7 @@ describe('the rooms MANAGEMENT verbs', () => {
   let authors: AuthorRegistry;
   let registry: CapabilityRegistry;
   let channel: RoomWithRoster;
-  let human: string;
+  let human: string, viewer: RoomHarness['viewer'];
   let ana: string;
   let bo: string;
   /** Whether the agent calling has Rooms set to Allowed, flipped per test. */
@@ -1175,7 +1175,7 @@ describe('the rooms MANAGEMENT verbs', () => {
       readAgentPermissions: async () => (grantHeld ? { areas: { rooms: 'allowed' } } : undefined),
     });
     harness = createRoomHarness({ agents, runner: scriptedRunner(() => null) });
-    ({ service, authors, human } = harness);
+    ({ service, authors, human, viewer } = harness);
     registry = composeRegistry([roomsDomain], {
       logger: { debug() {}, info() {}, warn() {}, error() {} },
       roomDeps: { rooms: service },
@@ -1233,13 +1233,13 @@ describe('the rooms MANAGEMENT verbs', () => {
     });
 
     it('refuses a handle that names nobody, and opens nothing', async () => {
-      const before = service.listRooms(human).length;
+      const before = service.listRooms(viewer).length;
 
       await expect(
         call('rooms.create', { kind: 'channel', title: 'Ghosts', members: ['@nobody'] })
       ).rejects.toMatchObject({ payload: { code: 'MEMBER_NOT_FOUND' } });
 
-      expect(service.listRooms(human)).toHaveLength(before);
+      expect(service.listRooms(viewer)).toHaveLength(before);
     });
 
     it('cannot assemble a room where two agents answer each other unwatched', async () => {
@@ -1350,7 +1350,7 @@ describe('the rooms MANAGEMENT verbs', () => {
 
       expect(result.refused).toEqual([]);
       expect(result.applied).toHaveLength(1);
-      expect(service.getRoom(channel.id, human)?.members.map((m) => m.authorId)).toContain(bo);
+      expect(service.getRoom(channel.id, viewer)?.members.map((m) => m.authorId)).toContain(bo);
     });
 
     it('M-17: applies what it can and reports what it cannot, in one call', async () => {
@@ -1366,7 +1366,7 @@ describe('the rooms MANAGEMENT verbs', () => {
         expect.objectContaining({ handle: '@nobody', code: 'MEMBER_NOT_FOUND' }),
       ]);
       // The good member really landed — a refusal did not roll it back.
-      expect(service.getRoom(channel.id, human)?.members.map((m) => m.authorId)).toContain(bo);
+      expect(service.getRoom(channel.id, viewer)?.members.map((m) => m.authorId)).toContain(bo);
     });
 
     it('reports the three-way rule per member rather than failing the whole call', async () => {
@@ -1401,7 +1401,7 @@ describe('the rooms MANAGEMENT verbs', () => {
       expect(result.applied).toEqual([]);
       expect(result.refused[0]?.code).toBe('OPERATOR_ONLY');
       expect(result.refused[0]?.message).toContain('Only you');
-      expect(service.getRoom(channel.id, human)?.members.map((m) => m.authorId)).toContain(human);
+      expect(service.getRoom(channel.id, viewer)?.members.map((m) => m.authorId)).toContain(human);
     });
 
     it('removes an ordinary member it was asked to remove', async () => {
@@ -1417,7 +1417,7 @@ describe('the rooms MANAGEMENT verbs', () => {
 
       expect(result.refused).toEqual([]);
       expect(result.applied).toHaveLength(1);
-      expect(service.getRoom(channel.id, human)?.members.map((m) => m.authorId)).not.toContain(bo);
+      expect(service.getRoom(channel.id, viewer)?.members.map((m) => m.authorId)).not.toContain(bo);
     });
 
     it('counts one member however many ways the caller spelled it', async () => {
@@ -1477,7 +1477,7 @@ describe('the rooms MANAGEMENT verbs', () => {
 
       expect(result.applied).toEqual([]);
       expect(result.refused[0]?.code).toBe('TOOL_LEAVE_NOT_IN_DM');
-      expect(service.getRoom(dm.roomId, human)?.members.map((m) => m.authorId)).toContain(ana);
+      expect(service.getRoom(dm.roomId, viewer)?.members.map((m) => m.authorId)).toContain(ana);
     });
 
     it('refuses an agent removing ITSELF from the home channel', async () => {
@@ -1495,7 +1495,7 @@ describe('the rooms MANAGEMENT verbs', () => {
 
       expect(result.applied).toEqual([]);
       expect(result.refused[0]?.code).toBe('SYSTEM_ROOM');
-      expect(service.getRoom(room.id, human)?.members.map((m) => m.authorId)).toContain(ana);
+      expect(service.getRoom(room.id, viewer)?.members.map((m) => m.authorId)).toContain(ana);
     });
 
     it('still lets an agent take a COLLEAGUE out of a room of either kind', () => {
@@ -1528,7 +1528,7 @@ describe('the rooms MANAGEMENT verbs', () => {
       })) as { name: string; topic: string };
 
       expect(updated.topic).toBe('the API rewrite');
-      expect(service.getRoom(channel.id, human)?.title).toBe('Backend work');
+      expect(service.getRoom(channel.id, viewer)?.title).toBe('Backend work');
     });
 
     it('exposes no way to archive a room or change what it may spend', () => {
@@ -1561,7 +1561,7 @@ describe('the rooms MANAGEMENT verbs', () => {
       expect(refusal).toContain('already taken');
       expect(refusal).not.toContain('payroll');
       // And the room kept the name it had, so the refusal was not half-applied.
-      expect(service.getRoom(channel.id, human)?.title).toBe('Backend');
+      expect(service.getRoom(channel.id, viewer)?.title).toBe('Backend');
     });
 
     it('still names the holder to the owner when SHE renames onto a taken name', () => {
@@ -1573,7 +1573,7 @@ describe('the rooms MANAGEMENT verbs', () => {
       );
 
       expect(() => service.updateRoom(channel.id, human, { title: 'Payroll' })).toThrow('#payroll');
-      expect(service.getRoom(mine.id, human)?.title).toBe('Payroll');
+      expect(service.getRoom(mine.id, viewer)?.title).toBe('Payroll');
     });
 
     it('refuses renaming a direct message, and still writes its topic', async () => {
@@ -1612,7 +1612,9 @@ describe('the rooms MANAGEMENT verbs', () => {
       await expect(call('rooms.leave', { roomId: channel.id })).resolves.toMatchObject({
         left: true,
       });
-      expect(service.getRoom(channel.id, human)?.members.map((m) => m.authorId)).not.toContain(ana);
+      expect(service.getRoom(channel.id, viewer)?.members.map((m) => m.authorId)).not.toContain(
+        ana
+      );
     });
 
     it('refuses a direct message, which cannot be re-entered', async () => {
@@ -1642,13 +1644,13 @@ describe('the rooms MANAGEMENT verbs', () => {
       );
 
       await expect(call('rooms.leave', { roomId: own.id })).resolves.toMatchObject({ left: true });
-      expect(service.getRoom(own.id, human)?.members).toEqual([]);
+      expect(service.getRoom(own.id, viewer)?.members).toEqual([]);
     });
   });
 
   describe('archive_room', () => {
     it('puts a channel away: archived, gone from lists, with a notice saying who', async () => {
-      const before = service.listRooms(human).map((room) => room.id);
+      const before = service.listRooms(viewer).map((room) => room.id);
       expect(before).toContain(channel.id);
 
       await expect(call('rooms.archive', { roomId: channel.id })).resolves.toMatchObject({
@@ -1656,8 +1658,8 @@ describe('the rooms MANAGEMENT verbs', () => {
         roomId: channel.id,
       });
 
-      expect(service.listRooms(human).map((room) => room.id)).not.toContain(channel.id);
-      expect(service.getRoom(channel.id, human)?.archived).toBe(true);
+      expect(service.listRooms(viewer).map((room) => room.id)).not.toContain(channel.id);
+      expect(service.getRoom(channel.id, viewer)?.archived).toBe(true);
       // The last line the room ever gains, written once the archive landed.
       const entries = harness.db
         .select()
@@ -1683,7 +1685,7 @@ describe('the rooms MANAGEMENT verbs', () => {
         updateRoom.mockRestore();
       }
 
-      expect(service.getRoom(channel.id, human)?.archived).toBe(false);
+      expect(service.getRoom(channel.id, viewer)?.archived).toBe(false);
       expect(count()).toBe(before);
     });
 
@@ -1693,7 +1695,7 @@ describe('the rooms MANAGEMENT verbs', () => {
       const restored = service.updateRoom(channel.id, human, { archived: false });
 
       expect(restored.archived).toBe(false);
-      expect(service.listRooms(human).map((room) => room.id)).toContain(channel.id);
+      expect(service.listRooms(viewer).map((room) => room.id)).toContain(channel.id);
     });
 
     it('refuses a channel the caller is not in, as if it did not exist', async () => {
@@ -1705,7 +1707,7 @@ describe('the rooms MANAGEMENT verbs', () => {
       await expect(call('rooms.archive', { roomId: elsewhere.id })).rejects.toMatchObject({
         payload: { code: 'ROOM_NOT_FOUND' },
       });
-      expect(service.getRoom(elsewhere.id, human)?.archived).toBe(false);
+      expect(service.getRoom(elsewhere.id, viewer)?.archived).toBe(false);
     });
 
     it('refuses a direct message, with the leave_room sentence', async () => {
@@ -1726,7 +1728,7 @@ describe('the rooms MANAGEMENT verbs', () => {
       await expect(call('rooms.archive', { roomId: room.id })).rejects.toMatchObject({
         payload: { code: 'SYSTEM_ROOM' },
       });
-      expect(service.getRoom(room.id, human)?.archived).toBe(false);
+      expect(service.getRoom(room.id, viewer)?.archived).toBe(false);
     });
 
     it('is refused like the other Rooms verbs while Rooms is Blocked', async () => {
@@ -1735,7 +1737,7 @@ describe('the rooms MANAGEMENT verbs', () => {
       await expect(call('rooms.archive', { roomId: channel.id })).rejects.toMatchObject({
         decision: { payload: { reason: 'permission_blocked' } },
       });
-      expect(service.getRoom(channel.id, human)?.archived).toBe(false);
+      expect(service.getRoom(channel.id, viewer)?.archived).toBe(false);
     });
   });
 
@@ -1758,7 +1760,7 @@ describe('the rooms MANAGEMENT verbs', () => {
         });
       }
       // Nothing ran: the room is exactly as it was.
-      expect(service.getRoom(channel.id, human)?.members.map((m) => m.authorId)).toContain(ana);
+      expect(service.getRoom(channel.id, viewer)?.members.map((m) => m.authorId)).toContain(ana);
     });
 
     it('leaves the CONVERSATION verbs reachable without it', async () => {
@@ -1953,7 +1955,7 @@ describe('what an armed agent can spend by making rooms', () => {
     // DOR-621 note; `room-silence.test.ts` pins both sides of that narrowness).
     expect(
       install.service
-        .listEntries(room.roomId, install.human, { limit: 50 })
+        .listEntries(room.roomId, install.viewer, { limit: 50 })
         .map((entry) => entry.kind)
     ).toEqual(['post']);
   });

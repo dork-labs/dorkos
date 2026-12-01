@@ -36,7 +36,7 @@ async function reachedWithin(reached: () => boolean, ms: number): Promise<void> 
 /** The room's notice kinds about Ana. */
 function noticesAboutAna(w: World, roomId: string): string[] {
   return w.h.service
-    .listEntries(roomId, w.h.human, { limit: 100 })
+    .listEntries(roomId, w.h.viewer, { limit: 100 })
     .filter((entry) => entry.kind === 'notice' && entry.body.subjectAuthorId === w.ana)
     .map((entry) => entry.body.notice ?? 'unknown');
 }

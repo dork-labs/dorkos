@@ -20,7 +20,12 @@ import type { AuthorRegistry } from '../author-registry.js';
 import type { AttachmentRowStore } from '../attachments/attachment-row-store.js';
 import type { RoomService } from '../room-service.js';
 import type { RoomStore } from '../room-store.js';
-import { agentLookupFor, createRoomHarness, scriptedRunner } from './room-test-harness.js';
+import {
+  agentLookupFor,
+  createRoomHarness,
+  scriptedRunner,
+  viewerOf,
+} from './room-test-harness.js';
 
 const agents = agentLookupFor({
   '/agents/ana': { name: 'ana', displayName: 'Ana', responseMode: 'always' },
@@ -55,7 +60,7 @@ describe('exporting a room', () => {
   let store: RoomStore;
   let authors: AuthorRegistry;
   let attachments: AttachmentRowStore;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let ana: string;
   let bo: string;
   let channelId: string;
@@ -69,7 +74,7 @@ describe('exporting a room', () => {
     // then author id) is correct and deliberate; this only removes the id
     // collision the fixture was handing it.
     vi.useFakeTimers();
-    ({ service, store, authors, attachments, human } = createRoomHarness({
+    ({ service, store, authors, attachments, human, viewer } = createRoomHarness({
       agents,
       // Nobody answers, so the log holds exactly what the test puts in it.
       runner: scriptedRunner(() => null),
@@ -100,7 +105,7 @@ describe('exporting a room', () => {
         service.post(channelId, { authorId: n % 2 === 0 ? ana : human, text: `line ${n}` });
       }
 
-      const { header, entries, summary } = readExport(service.exportRoom(channelId, human));
+      const { header, entries, summary } = readExport(service.exportRoom(channelId, viewer));
 
       expect(header.format).toBe(ROOM_EXPORT_FORMAT);
       // Compared against the store's own read of the same room, so this fails if
@@ -143,7 +148,7 @@ describe('exporting a room', () => {
         });
       }
 
-      const { entries, summary } = readExport(service.exportRoom(channelId, human));
+      const { entries, summary } = readExport(service.exportRoom(channelId, viewer));
 
       expect(summary.entryCount).toBe(1_100);
       expect(new Set(entries.map((entry) => entry.seq)).size).toBe(1_100);
@@ -152,7 +157,7 @@ describe('exporting a room', () => {
     });
 
     it('says an empty room is empty rather than saying nothing', () => {
-      const { entries, summary } = readExport(service.exportRoom(channelId, human));
+      const { entries, summary } = readExport(service.exportRoom(channelId, viewer));
 
       expect(entries).toEqual([]);
       expect(summary).toEqual({ type: 'summary', entryCount: 0, firstSeq: null, lastSeq: null });
@@ -161,7 +166,7 @@ describe('exporting a room', () => {
     it('describes the room and its roster on the header line', () => {
       service.updateMembership(channelId, human, bo, 'mention-only');
 
-      const { header } = readExport(service.exportRoom(channelId, human));
+      const { header } = readExport(service.exportRoom(channelId, viewer));
 
       expect(header.room).toMatchObject({ id: channelId, kind: 'channel', slug: 'backend' });
       expect(header.exportedBy.id).toBe(human);
@@ -187,7 +192,7 @@ describe('exporting a room', () => {
       // Let Ana's turn end, so the room's 👀 receipt is off the ping (DOR-2823).
       await service.triggersIdle();
 
-      const { entries } = readExport(service.exportRoom(channelId, human));
+      const { entries } = readExport(service.exportRoom(channelId, viewer));
 
       expect(entries[0].author).toMatchObject({ id: human, kind: 'human', handle: 'dorian' });
       expect(entries[0].mentions).toEqual([
@@ -224,7 +229,7 @@ describe('exporting a room', () => {
       });
       const after = service.post(channelId, { authorId: human, text: 'back in the channel' });
 
-      const { entries } = readExport(service.exportRoom(channelId, human));
+      const { entries } = readExport(service.exportRoom(channelId, viewer));
 
       // The reply is IN the file — a timeline read would have dropped it — and
       // it sits in seq order between the two top-level messages.
@@ -253,7 +258,7 @@ describe('exporting a room', () => {
       );
       service.post(channelId, { authorId: human, text: 'here it is', attachmentIds: ['att-1'] });
 
-      const { entries } = readExport(service.exportRoom(channelId, human));
+      const { entries } = readExport(service.exportRoom(channelId, viewer));
 
       expect(entries[0].attachments).toEqual([
         {
@@ -274,7 +279,7 @@ describe('exporting a room', () => {
         subjectAuthorId: ana,
       });
 
-      const { entries } = readExport(service.exportRoom(channelId, human));
+      const { entries } = readExport(service.exportRoom(channelId, viewer));
 
       expect(entries[0].kind).toBe('notice');
       expect(entries[0].notice).toBe('budget_reached');
@@ -290,8 +295,8 @@ describe('exporting a room', () => {
       );
       service.removeMember(theirs.id, human, human);
 
-      const outsider = (): unknown => [...service.exportRoom(theirs.id, ana)];
-      const missing = (): unknown => [...service.exportRoom('room_nope', ana)];
+      const outsider = (): unknown => [...service.exportRoom(theirs.id, viewerOf(service, ana))];
+      const missing = (): unknown => [...service.exportRoom('room_nope', viewerOf(service, ana))];
 
       expect(outsider).toThrow('No such room');
       expect(missing).toThrow('No such room');
@@ -306,7 +311,7 @@ describe('exporting a room', () => {
       service.addMember(late.id, human, { agentPath: '/agents/ana' });
       const after = service.post(late.id, { authorId: human, text: 'said after ana arrived' });
 
-      const { header, entries } = readExport(service.exportRoom(late.id, ana));
+      const { header, entries } = readExport(service.exportRoom(late.id, viewerOf(service, ana)));
 
       expect(header.scope).toEqual({ fromSeq: before.seq, joinFloorApplied: true });
       expect(entries.map((entry) => entry.id)).toEqual([after.id]);
@@ -326,7 +331,7 @@ describe('exporting a room', () => {
 
       expect(store.getMember(anas.id, human)?.joinedSeq).toBe(first.seq);
 
-      const { header, entries } = readExport(service.exportRoom(anas.id, human));
+      const { header, entries } = readExport(service.exportRoom(anas.id, viewer));
 
       // The exit path: an owner handed a copy of their own room with the first
       // months missing has not been given their data.
@@ -346,8 +351,8 @@ describe('exporting a room', () => {
       owned.service.addMember(room.id, owner, { authorId: guest });
       const after = owned.service.post(room.id, { authorId: owner, text: 'after the guest' });
 
-      const theirs = readExport(owned.service.exportRoom(room.id, guest));
-      const mine = readExport(owned.service.exportRoom(room.id, owner));
+      const theirs = readExport(owned.service.exportRoom(room.id, viewerOf(owned.service, guest)));
+      const mine = readExport(owned.service.exportRoom(room.id, viewerOf(owned.service, owner)));
 
       expect(theirs.header.scope.joinFloorApplied).toBe(true);
       expect(theirs.entries.map((entry) => entry.id)).toEqual([after.id]);

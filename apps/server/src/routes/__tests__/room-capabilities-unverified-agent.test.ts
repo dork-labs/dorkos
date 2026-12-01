@@ -120,6 +120,7 @@ import {
   createRoomHarness,
   scriptedRunner,
   type RoomHarness,
+  viewerOf,
 } from '../../services/rooms/__tests__/room-test-harness.js';
 import {
   ANA_PATH,
@@ -183,7 +184,9 @@ describe('an unverifiable agent token on the rooms capability surfaces', () => {
 
   /** How many entries the room holds — what a refused post must not change. */
   function entryCount(): number {
-    return harness.service.readHistory(roomId, ownerAuthorId, { limit: 50 }).length;
+    return harness.service.readHistory(roomId, viewerOf(harness.service, ownerAuthorId), {
+      limit: 50,
+    }).length;
   }
 
   describe('POST /api/capabilities/:id/invoke', () => {
@@ -306,7 +309,9 @@ describe('an unverifiable agent token on the rooms capability surfaces', () => {
       // Posted, not held: a held post is not an error either.
       expect(JSON.parse(jsonRpc(res).result!.content![0]!.text!)).toMatchObject({ posted: true });
       const anaAuthorId = harness.authors.resolveAgent(ANA_PATH, 'Ana').id;
-      const posted = harness.service.readHistory(roomId, ownerAuthorId, { limit: 5 });
+      const posted = harness.service.readHistory(roomId, viewerOf(harness.service, ownerAuthorId), {
+        limit: 5,
+      });
       expect(posted.find((entry) => entry.body.text === 'on it')?.authorId).toBe(anaAuthorId);
     });
   });

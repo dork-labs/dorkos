@@ -53,7 +53,7 @@ function channelWith(harness: RoomHarness, agentPaths: string[]): RoomWithRoster
     { kind: 'channel', slug: 'general', title: '#general', members: [], agentPaths },
     harness.human
   );
-  return harness.service.getRoom(room.id, harness.human)!;
+  return harness.service.getRoom(room.id, harness.viewer)!;
 }
 
 /**
@@ -98,7 +98,7 @@ function memberById(room: RoomWithRoster, authorId: string): AuthorRef {
 /** Every notice code the room has written, oldest first. */
 function noticeCodes(harness: RoomHarness, roomId: string): string[] {
   return harness.service
-    .listEntries(roomId, harness.human, { limit: 100 })
+    .listEntries(roomId, harness.viewer, { limit: 100 })
     .filter((entry) => entry.kind === 'notice')
     .map((entry) => entry.body.notice ?? '')
     .reverse();
@@ -128,7 +128,7 @@ describe('a ghost author claims nothing', () => {
     harness.db.delete(agents).where(eq(agents.projectPath, ANA_PATH)).run();
     putFirst(harness, seeded.id, anaAuthor.id);
 
-    const room = harness.service.getRoom(seeded.id, harness.human)!;
+    const room = harness.service.getRoom(seeded.id, harness.viewer)!;
     // The ghost is still IN the roster — membership is a fact about the room —
     // and is offered no handle at all, even though its ROW still carries one. A
     // surface reading the column instead of the roster would offer a mention
@@ -185,7 +185,7 @@ describe('a ghost author claims nothing', () => {
     // name mid-conversation because a machine went to sleep is the failure this
     // narrowness prevents.
     expect(
-      memberById(harness.service.getRoom(seeded.id, harness.human)!, anaAuthor.id).handle
+      memberById(harness.service.getRoom(seeded.id, harness.viewer)!, anaAuthor.id).handle
     ).toBe('ana');
     const entry = harness.service.post(seeded.id, { authorId: harness.human, text: '@ana hi' });
     expect(entry.mentions).toEqual([anaAuthor.id]);
@@ -390,7 +390,7 @@ describe('how often the room says an agent is gone', () => {
     // While it is live, the list carries the address, so the assertion below is
     // about the ghost and not about the path being empty.
     const live = harness.service
-      .listRooms(harness.human)
+      .listRooms(harness.viewer)
       .find((room) => room.id === dm.id)!
       .participants!.find((author) => author.id === ana.id)!;
     expect(live.handle).toBe('ana');
@@ -398,7 +398,7 @@ describe('how often the room says an agent is gone', () => {
     harness.db.delete(agents).where(eq(agents.projectPath, ANA_PATH)).run();
 
     const gone = harness.service
-      .listRooms(harness.human)
+      .listRooms(harness.viewer)
       .find((room) => room.id === dm.id)!
       .participants!.find((author) => author.id === ana.id)!;
     expect(gone.handle).toBeNull();
@@ -430,7 +430,7 @@ describe('an author minted for a previous occupant is not the agent living there
     harness.db.delete(agents).where(eq(agents.projectPath, ANA_PATH)).run();
     registerAgent(harness.db, { id: 'ULID_BO', projectPath: ANA_PATH, name: 'ana' });
 
-    const stale = harness.service.getRoom(seeded.id, harness.human)!;
+    const stale = harness.service.getRoom(seeded.id, harness.viewer)!;
     expect(memberById(stale, anaAuthor.id).handle).toBeNull();
     expect(
       harness.service.post(stale.id, { authorId: harness.human, text: '@ana hello' }).mentions
@@ -446,7 +446,7 @@ describe('an author minted for a previous occupant is not the agent living there
     const bo = harness.service.addMember(seeded.id, harness.human, { agentPath: ANA_PATH });
     expect(bo.author.id).not.toBe(anaAuthor.id);
 
-    const settled = harness.service.getRoom(seeded.id, harness.human)!;
+    const settled = harness.service.getRoom(seeded.id, harness.viewer)!;
     expect(memberById(settled, anaAuthor.id).handle).toBeNull();
     expect(memberById(settled, bo.author.id).handle).toBe('ana');
     expect(

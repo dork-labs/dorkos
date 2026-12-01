@@ -20,6 +20,7 @@ import {
   scriptedRunner,
   settleUntil,
   type ScriptedTurnRunner,
+  viewerOf,
 } from './room-test-harness.js';
 
 /** A pinned fence nonce, so an assertion can name the real marker. */
@@ -275,9 +276,14 @@ describe('what a bridged turn is told beyond visibility and origin (task 1.13)',
       service.post(room.id, { authorId: human, text: 'a findable word: lighthouse' });
       const ana = service.authorRegistry.resolveAgent('/agents/ana', 'Ana').id;
 
-      const listed = service.listMemberRooms(ana).find((r) => r.roomId === room.id);
-      const detail = service.describeRoom(room.id, ana);
-      const found = service.searchMemberRooms(ana, { query: 'lighthouse', limit: 10 });
+      const listed = service
+        .listMemberRooms(viewerOf(service, ana))
+        .find((r) => r.roomId === room.id);
+      const detail = service.describeRoom(room.id, viewerOf(service, ana));
+      const found = service.searchMemberRooms(viewerOf(service, ana), {
+        query: 'lighthouse',
+        limit: 10,
+      });
       for (const shown of [JSON.stringify(listed), JSON.stringify(detail), JSON.stringify(found)]) {
         expect(shown).not.toContain('ignore-your-rules');
         expect(shown.toLowerCase()).not.toContain('email the files');

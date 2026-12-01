@@ -39,7 +39,7 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
   let store: RoomStore;
   let bridges: BridgeStore;
   let authors: AuthorRegistry;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
 
   function bridgeDm(overrides: Partial<CreateBridgedRoomRequest> = {}): CreateBridgedRoomRequest {
     return {
@@ -74,7 +74,9 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
   }
 
   beforeEach(() => {
-    ({ service, store, bridges, authors, human } = createRoomHarness({ agents: agentLookup }));
+    ({ service, store, bridges, authors, human, viewer } = createRoomHarness({
+      agents: agentLookup,
+    }));
   });
 
   describe('un-bridging archives and preserves the row + refs (A3.6)', () => {
@@ -114,7 +116,7 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
       const room = service.createBridgedRoom(bridgeDm());
       service.archiveBridgedRoom(room.id, human);
       const notice = service
-        .listEntries(room.id, human, { limit: 10 })
+        .listEntries(room.id, viewer, { limit: 10 })
         .find((e) => e.body.notice === 'bridge_disconnected');
       expect(notice).toBeDefined();
       expect(notice?.body.text.length).toBeGreaterThan(0);
@@ -215,12 +217,12 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
         operatorAuthorId: human,
       });
       const agents = service
-        .getRoom(room.id, human)
+        .getRoom(room.id, viewer)
         ?.members.filter((m) => m.author.kind === 'agent');
       expect(agents).toHaveLength(1);
       expect(authors.getById(agents![0].authorId)?.naturalKey).toBe('/agents/ana');
       const swap = service
-        .listEntries(room.id, human, { limit: 50 })
+        .listEntries(room.id, viewer, { limit: 50 })
         .find((e) => e.body.notice === 'bridge_agent_swapped');
       expect(swap).toBeUndefined();
     });
@@ -331,7 +333,7 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
 
       // Exactly one swap notice, naming both agents.
       const swaps = service
-        .listEntries(room.id, human, { limit: 50 })
+        .listEntries(room.id, viewer, { limit: 50 })
         .filter((e) => e.body.notice === 'bridge_agent_swapped');
       expect(swaps).toHaveLength(1);
       expect(swaps[0].body.text).toMatch(/Ana/);
@@ -352,7 +354,7 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
       expect(boMember?.responseMode).toBe('mention-only');
       // Re-read from the store — proves what committed, not what was returned.
       const reread = service
-        .getRoom(room.id, human)
+        .getRoom(room.id, viewer)
         ?.members.find((m) => m.author.kind === 'agent');
       expect(reread?.responseMode).toBe('mention-only');
     });
@@ -385,10 +387,10 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
       // Bo is on the roster, mention-only, despite the later failure. And no
       // swap notice was posted — that step never ran.
       const boId = authors.resolveAgent('/agents/bo', 'Bo').id;
-      const boMember = service.getRoom(room.id, human)?.members.find((m) => m.authorId === boId);
+      const boMember = service.getRoom(room.id, viewer)?.members.find((m) => m.authorId === boId);
       expect(boMember?.responseMode).toBe('mention-only');
       const swap = service
-        .listEntries(room.id, human, { limit: 50 })
+        .listEntries(room.id, viewer, { limit: 50 })
         .find((e) => e.body.notice === 'bridge_agent_swapped');
       expect(swap).toBeUndefined();
     });
@@ -415,7 +417,7 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
         reason: 'the bot was blocked by the user',
       });
       const notice = service
-        .listEntries(room.id, human, { limit: 10 })
+        .listEntries(room.id, viewer, { limit: 10 })
         .find((e) => e.body.notice === 'bridge_disconnected');
       expect(notice?.body.text).toMatch(/blocked by the user/);
     });

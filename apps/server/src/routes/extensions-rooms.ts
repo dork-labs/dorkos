@@ -59,7 +59,8 @@ import { readQuery } from '../http/request-query.js';
 import { streamToNodeResponse } from '../http/raw-node-stream.js';
 import { logger } from '../lib/logger.js';
 import { callerAccessOf } from './caller-access.js';
-import { resolveCaller } from './room-caller.js';
+import type { RoomViewer } from '../services/core/member-checks/member-gate.js';
+import { resolveCallerViewer } from './room-caller.js';
 import { ROOM_WRITE_REFUSAL_MESSAGE, refuseRoomWrite } from './extensions-rooms-bar.js';
 import { refusedNotAPerson } from './extensions-person-bar.js';
 import type { PersonBarCopy } from '../lib/http/person-bar.js';
@@ -118,7 +119,7 @@ export function registerExtensionRoomRoutes(
    */
   const callerFor = (
     c: Context<ApiEnv>
-  ): { viewer: AuthorRecord; extensionId: string; extensionName: string } | Response => {
+  ): { viewer: RoomViewer; extensionId: string; extensionName: string } | Response => {
     const extensionId = c.req.param('id') ?? '';
     if (!safeExtId.test(extensionId))
       return sdkRefusal(c, 'invalid_input', 'Use a valid mini app ID.');
@@ -136,16 +137,16 @@ export function registerExtensionRoomRoutes(
       );
     }
     if (!asksForRooms(record)) return sdkRefusal(c, 'room_not_allowed', NO_ROOMS_DECLARED);
-    let viewer: AuthorRecord;
+    let resolved: ReturnType<typeof resolveCallerViewer>;
     try {
-      viewer = resolveCaller(facts, callerAccessOf(c.req.method));
+      resolved = resolveCallerViewer(facts, callerAccessOf(c.req.method));
     } catch {
       return sdkRefusal(c, 'person_required', 'Only the person can use a mini app’s rooms.');
     }
-    if (viewer.kind !== 'human') {
+    if (resolved.author.kind !== 'human') {
       return sdkRefusal(c, 'person_required', 'Only the person can use a mini app’s rooms.');
     }
-    return { viewer, extensionId, extensionName: record.manifest.name };
+    return { viewer: resolved.viewer(), extensionId, extensionName: record.manifest.name };
   };
 
   /** Run one call, answering an {@link ExtensionRoomError} as its refusal. */
@@ -331,11 +332,11 @@ export function registerExtensionRoomRoutes(
     }
     // Only rooms the person is in: a mini app reads with the person's own
     // membership, so a room they cannot read would grant nothing but noise.
-    const viewer = resolveCaller(honoRequestFacts(c));
+    const viewer = resolveCallerViewer(honoRequestFacts(c)).viewer();
     const service = getRoomService();
     const unknown = body.data.roomIds.filter((roomId) => {
       try {
-        service.requireMembership(roomId, viewer.id);
+        service.requireMembership(roomId, viewer);
         return false;
       } catch {
         return true;
@@ -348,7 +349,7 @@ export function registerExtensionRoomRoutes(
     const run = () => {
       for (const roomId of body.data.roomIds) {
         try {
-          service.requireMembership(roomId, viewer.id);
+          service.requireMembership(roomId, viewer);
         } catch {
           return sdkRefusal(c, 'invalid_input', 'Pick only rooms you are in.');
         }
@@ -412,7 +413,7 @@ function auditReply(
  */
 async function streamThread(
   sink: SseStreamSink,
-  caller: { viewer: AuthorRecord; extensionId: string; stillOn: () => boolean },
+  caller: { viewer: RoomViewer; extensionId: string; stillOn: () => boolean },
   roomId: string,
   rootEntryId: string,
   resumeAfter: number
@@ -425,7 +426,7 @@ async function streamThread(
   const send = async (entry: Parameters<ExtensionRoomThreads['liveReply']>[0]) => {
     if (entry.seq <= highestSent) return true;
     highestSent = entry.seq;
-    const view = threads.liveReply(entry, rootEntryId, caller.viewer.id);
+    const view = threads.liveReply(entry, rootEntryId, caller.viewer.authorId);
     if (!view) return true;
     // Checked again per reply, not just at connect: a room taken away from the
     // mini app, or one the person left, ends the stream before it says more.

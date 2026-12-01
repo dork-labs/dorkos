@@ -28,6 +28,7 @@ import {
   outcomeRunner,
   scriptedRunner,
   type ScriptedTurnRunner,
+  viewerOf,
 } from './room-test-harness.js';
 
 const AGENTS = agentLookupFor({
@@ -82,7 +83,7 @@ function open(
 /** The lines the room wrote about Ana, as notice kinds; a busy line names its variant. */
 function linesAboutAna(w: Wired): string[] {
   return w.service
-    .listEntries(w.room.id, w.human, { limit: 200 })
+    .listEntries(w.room.id, viewerOf(w.service, w.human), { limit: 200 })
     .filter((entry) => entry.kind === 'notice' && entry.body.subjectAuthorId === w.ana)
     .map((entry) => {
       const kind = entry.body.notice ?? 'unknown';
@@ -95,7 +96,7 @@ function linesAboutAna(w: Wired): string[] {
 /** Every notice the room wrote, about anyone, as notice kinds. */
 function allLines(w: Wired): string[] {
   return w.service
-    .listEntries(w.room.id, w.human, { limit: 200 })
+    .listEntries(w.room.id, viewerOf(w.service, w.human), { limit: 200 })
     .filter((entry) => entry.kind === 'notice')
     .map((entry) => entry.body.notice ?? 'unknown');
 }
@@ -380,7 +381,7 @@ const ROWS: Row[] = [
       runner.releaseAll();
       await w.service.triggersIdle();
       return w.service
-        .listEntries(other.id, w.human, { limit: 200 })
+        .listEntries(other.id, viewerOf(w.service, w.human), { limit: 200 })
         .filter((entry) => entry.kind === 'notice')
         .map((entry) => entry.body.notice ?? 'unknown');
     },

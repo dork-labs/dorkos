@@ -47,7 +47,7 @@ import {
   type RoomHarness,
 } from '../../../rooms/__tests__/room-test-harness.js';
 import { LocalCommunityAdapter } from '../local-community-adapter.js';
-import { localCommunityIdentity } from '../register-local-community.js';
+import { localCommunityIdentity, localCommunityViewer } from '../register-local-community.js';
 
 /**
  * The agent directory this install knows about — and the string U12 hunts for.
@@ -90,6 +90,7 @@ function makeAdapter(): CommunityAdapter {
     service: harness.service,
     store,
     resolveIdentity: localCommunityIdentity(harness.authors),
+    resolveViewer: localCommunityViewer(harness.authors),
   });
   fixtures.set(adapter, { harness, store });
   return adapter;

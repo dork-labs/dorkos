@@ -991,7 +991,9 @@ export {
   type RoomAgentLookup,
 } from './room-errors.js';
 export { isOwnerRecord, toAuthorRef, type AuthorRecord } from './author-registry.js';
-export { resolveOperatorAuthor } from './operator-author.js';
-export { agentCaller, authorOf } from './service/room-caller-author.js';
+export { operatorRoomViewer, resolveOperatorAuthor } from './operator-author.js';
+export { agentCaller, authorOf, callerViewer } from './service/room-caller-author.js';
+export { roomAuthorFactsById, roomWorkSpace } from './service/room-author-facts.js';
+export { shareRoomCanvasMedia } from './canvas/room-canvas-media.js';
 export type { RoomTurnRunner } from './room-trigger.js';
 export { RoomTurnBudget } from './limits/turn-budget.js';

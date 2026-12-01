@@ -39,6 +39,7 @@ import {
   scriptedRunner,
   settleUntil,
   type ScriptedTurnRunner,
+  viewerOf,
 } from './room-test-harness.js';
 
 /** A pinned fence nonce, so an assertion can name the real marker. */
@@ -614,11 +615,11 @@ describe('external authors in a bridged room', () => {
 describe('claiming an external identity as the operator (DOR-1778)', () => {
   let authors: AuthorRegistry;
   let service: RoomService;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let setOwner: ReturnType<typeof createRoomHarness>['setOwner'];
 
   beforeEach(() => {
-    ({ authors, service, human, setOwner } = createRoomHarness({
+    ({ authors, service, human, setOwner, viewer } = createRoomHarness({
       agents: agentLookup,
       runner: scriptedRunner(() => null),
     }));
@@ -749,17 +750,19 @@ describe('claiming an external identity as the operator (DOR-1778)', () => {
     it('does not see every room on the machine (seesEveryRoom)', () => {
       const { ownersOwn, phone } = seated();
 
-      expect(service.listRooms(phone).map((room) => room.id)).not.toContain(ownersOwn);
+      expect(service.listRooms(viewerOf(service, phone)).map((room) => room.id)).not.toContain(
+        ownersOwn
+      );
       // …and the owner's own predicate is unaffected, so this is a claim about
       // the linked row and not about the grant having gone missing.
-      expect(service.listRooms(human).map((room) => room.id)).toContain(ownersOwn);
+      expect(service.listRooms(viewer).map((room) => room.id)).toContain(ownersOwn);
     });
 
     it('cannot open a room it is not in, however the operator reads it (canSee)', () => {
       const { ownersOwn, phone } = seated();
 
-      expect(service.getRoom(ownersOwn, phone)).toBeNull();
-      expect(service.getRoom(ownersOwn, human)).not.toBeNull();
+      expect(service.getRoom(ownersOwn, viewerOf(service, phone))).toBeNull();
+      expect(service.getRoom(ownersOwn, viewer)).not.toBeNull();
     });
 
     it('cannot rename a room it IS in (requireOperator)', () => {
@@ -784,8 +787,8 @@ describe('claiming an external identity as the operator (DOR-1778)', () => {
       // much of a conversation leaves the machine in a file.
       const { bridged, phone } = seated();
 
-      const [asPhone] = [...service.exportRoom(bridged, phone)];
-      const [asOwner] = [...service.exportRoom(bridged, human)];
+      const [asPhone] = [...service.exportRoom(bridged, viewerOf(service, phone))];
+      const [asOwner] = [...service.exportRoom(bridged, viewer)];
 
       expect(asPhone).toMatchObject({ scope: { joinFloorApplied: true } });
       expect(asOwner).toMatchObject({ scope: { joinFloorApplied: false } });

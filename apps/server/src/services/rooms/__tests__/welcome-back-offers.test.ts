@@ -196,7 +196,7 @@ describe('offers in #team', () => {
   let authors: AuthorRegistry;
   let runner: ScriptedTurnRunner;
   let room: RoomWithRoster;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let ana: string;
   let tangerines: string;
   let settings: WelcomeBackSettings;
@@ -217,7 +217,7 @@ describe('offers in #team', () => {
     turnLimitsEnabled?: boolean | (() => boolean);
     offers?: WelcomeBackOfferSource;
   }): WelcomeBackGreeter {
-    ({ service, authors, runner, human } = createRoomHarness({
+    ({ service, authors, runner, human, viewer } = createRoomHarness({
       agents,
       runner: opts.runner,
       ...(opts.maxAutomaticTurnsPerRoomPerHour !== undefined && {
@@ -271,7 +271,7 @@ describe('offers in #team', () => {
 
   /** Every entry in the room, oldest first. */
   function log(): RoomEntry[] {
-    return service.listEntries(room.id, human, { limit: 200 });
+    return service.listEntries(room.id, viewer, { limit: 200 });
   }
 
   /** The text of every entry, so an assertion can name what is missing. */
@@ -584,7 +584,7 @@ describe('asking one agent aside', () => {
   let service: RoomService;
   let runner: ScriptedTurnRunner;
   let room: RoomWithRoster;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let tangerines: string;
   let entry: RoomEntry;
   let db: Db;
@@ -601,7 +601,7 @@ describe('asking one agent aside', () => {
         maxAutomaticTurnsPerRoomPerHour: opts.maxAutomaticTurnsPerRoomPerHour,
       }),
     });
-    ({ db, service, runner, human } = harness);
+    ({ db, service, runner, human, viewer } = harness);
     room = service.createRoom(
       { kind: 'channel', title: 'Team', members: [], agentPaths: [TANGERINES] },
       human
@@ -671,7 +671,7 @@ describe('asking one agent aside', () => {
     ).resolves.toBeUndefined();
 
     expect(
-      service.listEntries(room.id, human, { limit: 200 }).map((line) => line.body.text)
+      service.listEntries(room.id, viewer, { limit: 200 }).map((line) => line.body.text)
     ).toEqual(['Worked on two sessions.', 'Want me to open the PR?']);
   });
 
@@ -690,7 +690,7 @@ describe('asking one agent aside', () => {
     await service.triggersIdle();
 
     const offer = service
-      .listEntries(room.id, human, { limit: 200 })
+      .listEntries(room.id, viewer, { limit: 200 })
       .find((line) => line.body.text === 'Want me to open the PR?');
     expect(offer?.cascadeRoot).toBe(offer?.id);
     expect(offer?.cascadeDepth).toBe(3);
@@ -703,7 +703,7 @@ describe('asking one agent aside', () => {
       runner: scriptedRunner(() => 'Want me to open the PR?'),
       maxAutomaticTurnsPerRoomPerHour: 0,
     });
-    const before = service.listEntries(room.id, human, { limit: 200 }).length;
+    const before = service.listEntries(room.id, viewer, { limit: 200 }).length;
 
     await service.askAside({
       roomId: room.id,
@@ -715,7 +715,7 @@ describe('asking one agent aside', () => {
     expect(runner.turns).toEqual([]);
     // Not even a notice: nobody asked for this, so a refusal announcement would
     // be the over-participation the whole feature is gated on avoiding.
-    expect(service.listEntries(room.id, human, { limit: 200 })).toHaveLength(before);
+    expect(service.listEntries(room.id, viewer, { limit: 200 })).toHaveLength(before);
   });
 
   it('says nothing when the agent is already mid-turn', async () => {
@@ -728,7 +728,7 @@ describe('asking one agent aside', () => {
     // after the message that asked for it, because the room gathers a burst
     // before answering it (RP8, `room-collect.ts`).
     await settleUntil(() => runner.turns.length === 1, 'the first turn to be handed out');
-    const before = service.listEntries(room.id, human, { limit: 200 }).length;
+    const before = service.listEntries(room.id, viewer, { limit: 200 }).length;
     const turnsBefore = runner.turns.length;
 
     await service.askAside({
@@ -739,7 +739,7 @@ describe('asking one agent aside', () => {
     });
 
     expect(runner.turns).toHaveLength(turnsBefore);
-    expect(service.listEntries(room.id, human, { limit: 200 })).toHaveLength(before);
+    expect(service.listEntries(room.id, viewer, { limit: 200 })).toHaveLength(before);
   });
 
   it('is late, never lost, when the answer outruns the room’s wait', async () => {
@@ -776,7 +776,7 @@ describe('asking one agent aside', () => {
     // The claim is still held while the post lands, which is what makes a late
     // offer a turn's writing rather than something beside one.
     expect(
-      service.listEntries(room.id, human, { limit: 200 }).map((line) => line.body.text)
+      service.listEntries(room.id, viewer, { limit: 200 }).map((line) => line.body.text)
     ).toContain('Want me to open the PR?');
     expect(service.listActiveClaims()).toEqual([]);
   });
@@ -791,7 +791,7 @@ describe('asking one agent aside', () => {
         }),
       })),
     });
-    const before = service.listEntries(room.id, human, { limit: 200 }).length;
+    const before = service.listEntries(room.id, viewer, { limit: 200 }).length;
 
     const asking = service.askAside({
       roomId: room.id,
@@ -807,7 +807,7 @@ describe('asking one agent aside', () => {
     land({ text: null, waitedMs: 45 * 60_000 });
 
     await expect(asking).resolves.toBeUndefined();
-    expect(service.listEntries(room.id, human, { limit: 200 })).toHaveLength(before);
+    expect(service.listEntries(room.id, viewer, { limit: 200 })).toHaveLength(before);
     expect(service.listActiveClaims()).toEqual([]);
   });
 

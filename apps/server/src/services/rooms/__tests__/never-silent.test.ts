@@ -34,6 +34,7 @@ import {
   scriptedRunner,
   settleUntil,
   type ScriptedTurnRunner,
+  viewerOf,
 } from './room-test-harness.js';
 import type { HarnessComputer } from './room-test-record.js';
 import type { TurnRun } from '../../runs/index.js';
@@ -104,7 +105,7 @@ function receiptsOn(w: Wired, entry: RoomEntry): string[] {
 
 function notices(w: Wired): string[] {
   return w.service
-    .listEntries(w.room.id, w.human, { limit: 200 })
+    .listEntries(w.room.id, viewerOf(w.service, w.human), { limit: 200 })
     .filter((e) => e.kind === 'notice')
     .map((e) => e.body.text);
 }
@@ -213,10 +214,11 @@ describe('when nobody can answer', () => {
 
     // A stored line would bump unread counts in people-only channels, so the
     // app shows the hint instead and the log carries the reason.
-    expect(w.service.listEntries(w.room.id, w.human, { limit: 50 }).map((e) => e.kind)).toEqual([
-      'post',
-      'post',
-    ]);
+    expect(
+      w.service
+        .listEntries(w.room.id, viewerOf(w.service, w.human), { limit: 50 })
+        .map((e) => e.kind)
+    ).toEqual(['post', 'post']);
     expect(reported).toHaveBeenCalledWith('[rooms] nobody was picked to answer a person', {
       roomId: w.room.id,
       entryId: first.id,

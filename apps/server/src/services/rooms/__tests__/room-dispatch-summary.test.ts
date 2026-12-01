@@ -90,7 +90,7 @@ function openRoom(opts: Parameters<typeof createRoomHarness>[0] = { agents: twoA
 /** Every notice the room has written, oldest first. */
 function notices(harness: RoomHarness, roomId: string): RoomEntry[] {
   return harness.service
-    .listEntries(roomId, harness.human, { limit: 100 })
+    .listEntries(roomId, harness.viewer, { limit: 100 })
     .filter((entry) => entry.kind === 'notice');
 }
 
@@ -154,7 +154,7 @@ describe('what a post says about who it reached', () => {
     // And the message itself landed. Losing the replies to a post is bad and
     // visible in the room; losing the post is worse and looks broken.
     expect(
-      harness.service.listEntries(roomId, harness.human, { limit: 10 }).at(-1)?.body.text
+      harness.service.listEntries(roomId, harness.viewer, { limit: 10 }).at(-1)?.body.text
     ).toBe('still here');
   });
 
@@ -174,7 +174,7 @@ describe('what a post says about who it reached', () => {
     await settleUntil(
       () =>
         harness.service
-          .listEntries(roomId, harness.human, { limit: 50 })
+          .listEntries(roomId, harness.viewer, { limit: 50 })
           .some((entry) => entry.authorId === ana && entry.kind === 'post'),
       'Ana answered'
     );

@@ -13,6 +13,7 @@ import {
   testServer,
   useRoomsApp,
 } from './rooms.fixtures.js';
+import { viewerOf } from '../../../services/rooms/__tests__/room-viewers.js';
 
 const db = useRoomsApp();
 
@@ -146,7 +147,7 @@ describe('/api/rooms', () => {
       await request(testServer).post(`/api/rooms/${last.id}/entries`).send({ text: 'hi' });
 
       const viewer = (await request(testServer).get(`/api/rooms/${first.id}`)).body.viewerAuthorId;
-      const direct = getRoomService().listRooms(viewer, {});
+      const direct = getRoomService().listRooms(viewerOf(getRoomService(), viewer), {});
 
       const res = await request(testServer).get('/api/rooms');
       expect(res.status).toBe(200);

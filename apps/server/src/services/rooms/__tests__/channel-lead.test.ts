@@ -17,6 +17,7 @@ import {
   createRoomHarness,
   scriptedRunner,
   type ScriptedTurnRunner,
+  viewerOf,
 } from './room-test-harness.js';
 
 const AGENTS = agentLookupFor({
@@ -81,7 +82,7 @@ function turnsFor(w: Wired, authorId: string): number {
 }
 
 function leadOf(w: Wired): string | null | undefined {
-  return w.service.getRoom(w.room.id, w.human)?.leadAuthorId;
+  return w.service.getRoom(w.room.id, viewerOf(w.service, w.human))?.leadAuthorId;
 }
 
 function refusal(fn: () => unknown): string | undefined {
@@ -139,7 +140,7 @@ describe('who leads a channel', () => {
     );
     expect(room.leadAuthorId ?? null).toBeNull();
     harness.service.addMember(room.id, harness.human, { agentPath: '/agents/bo' });
-    expect(harness.service.getRoom(room.id, harness.human)?.leadAuthorId).toBe(
+    expect(harness.service.getRoom(room.id, harness.viewer)?.leadAuthorId).toBe(
       harness.authors.resolveAgent('/agents/bo', 'bo').id
     );
   });

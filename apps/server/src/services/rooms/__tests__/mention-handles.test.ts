@@ -55,7 +55,7 @@ function channelWith(harness: RoomHarness, slug: string, agentPaths: string[]) {
     { kind: 'channel', slug, title: `#${slug}`, members: [], agentPaths },
     harness.human
   );
-  return harness.service.getRoom(room.id, harness.human)!;
+  return harness.service.getRoom(room.id, harness.viewer)!;
 }
 
 /** The roster row for the member whose display name is `displayName`. */
@@ -122,7 +122,7 @@ describe('the roster tells a picker what to insert', () => {
 
     harness.authors.setHandle(harness.human, 'dorian');
 
-    const asked = harness.service.getRoom(room.id, harness.human)!;
+    const asked = harness.service.getRoom(room.id, harness.viewer)!;
     expect(memberNamed(asked, 'You').handle).toBe('dorian');
     const entry = harness.service.post(room.id, {
       authorId: harness.human,
@@ -263,7 +263,7 @@ describe('resolution happens once, at write time', () => {
     rename('/agents/ana', 'ana-the-second');
 
     // The message sent today still addresses exactly who it addressed today.
-    const [reread] = harness.service.listEntries(room.id, harness.human, { limit: 10 });
+    const [reread] = harness.service.listEntries(room.id, harness.viewer, { limit: 10 });
     expect(reread!.id).toBe(sentToday.id);
     expect(reread!.mentions).toEqual([ana.id]);
     expect(reread!.body.text).toBe('@ana please look');
@@ -287,7 +287,7 @@ describe('resolution happens once, at write time', () => {
     // path that used to refresh every cached field on the row.
     harness.authors.resolveAgent('/agents/ana', 'Ana The Second');
 
-    const after = harness.service.getRoom(room.id, harness.human)!;
+    const after = harness.service.getRoom(room.id, harness.viewer)!;
     const anaAfter = after.members.find((m) => m.author.id === ana.id)!.author;
     expect(anaAfter.handle).toBe('ana');
     expect(anaAfter.displayName).toBe('Ana The Second');

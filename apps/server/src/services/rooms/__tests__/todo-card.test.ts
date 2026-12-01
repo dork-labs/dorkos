@@ -20,13 +20,13 @@ function directChat() {
 
 describe('the to-do card', () => {
   it("is written in the room's own voice, addresses nobody, and starts no turn", async () => {
-    const { service, runner, room, human } = directChat();
+    const { service, runner, room, human, viewer } = directChat();
     const card = service.postTodoCard(room.id, { text: 'New to-do', todoId: 'todo-1' });
     await service.triggersIdle();
     expect(card.body).toEqual({ text: 'New to-do', todo: { todoId: 'todo-1' } });
     expect(card.mentions).toEqual([]);
     expect(runner.turns).toEqual([]);
-    const stored = service.listEntries(room.id, human, { limit: 10 }).at(-1);
+    const stored = service.listEntries(room.id, viewer, { limit: 10 }).at(-1);
     expect(stored?.body.todo).toEqual({ todoId: 'todo-1' });
   });
 

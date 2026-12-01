@@ -49,10 +49,10 @@ describe('file-change entries', () => {
   let authors: AuthorRegistry;
   let runner: ScriptedTurnRunner;
   let room: RoomWithRoster;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
 
   beforeEach(() => {
-    ({ service, authors, runner, human } = createRoomHarness({
+    ({ service, authors, runner, human, viewer } = createRoomHarness({
       agents,
       runner: scriptedRunner(() => 'on it'),
       maxAgentDepth: MAX_AGENT_DEPTH,
@@ -84,7 +84,7 @@ describe('file-change entries', () => {
     expect(entry.body.text).toBe('Dorian edited ROOM.md');
     expect(entry.body.subjectAuthorId).toBe(human);
     expect(entry.body.fileChange).toEqual(CHANGE);
-    const log = service.listEntries(room.id, human, { limit: 200 });
+    const log = service.listEntries(room.id, viewer, { limit: 200 });
     expect(log.at(-1)?.id).toBe(entry.id);
   });
 

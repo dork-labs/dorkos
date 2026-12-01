@@ -62,10 +62,10 @@ describe('cascade guard, wired', () => {
   let room: RoomWithRoster;
   let ana: string;
   let bo: string;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
 
   beforeEach(() => {
-    ({ service, authors, runner, human } = createRoomHarness({
+    ({ service, authors, runner, human, viewer } = createRoomHarness({
       agents: alwaysAgents,
       runner: scriptedRunner(() => 'on it'),
       maxAgentDepth: MAX_AGENT_DEPTH,
@@ -97,7 +97,7 @@ describe('cascade guard, wired', () => {
 
   /** Every entry in the room, oldest first. */
   function log(): RoomEntry[] {
-    return service.listEntries(room.id, human, { limit: 200 });
+    return service.listEntries(room.id, viewer, { limit: 200 });
   }
 
   it('A-07: terminates a two-agent ping-pong instead of running forever', async () => {
@@ -272,7 +272,7 @@ describe('cascade guard, wired', () => {
     const seed = harness.service.post(loud.id, { authorId: harness.human, text: 'kick off' });
     await harness.service.triggersIdle();
 
-    const log = harness.service.listEntries(loud.id, harness.human, { limit: 500 });
+    const log = harness.service.listEntries(loud.id, harness.viewer, { limit: 500 });
     // The tripwire was never reached: the guard stopped this, not the cap.
     expect(selfPosts).toBeLessThan(SELF_POST_CAP);
     // One human message, one cascade — an agent's own writes join the turn they
@@ -381,7 +381,7 @@ describe('cascade guard, wired', () => {
     const seed = harness.service.post(quiet.id, { authorId: harness.human, text: 'what broke?' });
     await harness.service.triggersIdle();
 
-    const log = harness.service.listEntries(quiet.id, harness.human, { limit: 100 });
+    const log = harness.service.listEntries(quiet.id, harness.viewer, { limit: 100 });
     const mine = log.filter((entry) => entry.authorId === anaId);
     // Four entries — the count is not being made true by writing less.
     expect(mine.map((entry) => entry.body.text)).toEqual([
@@ -479,7 +479,7 @@ describe('cascade guard, wired', () => {
 
     // In the other room: unstamped, and one message of its own allowance. If the
     // lookup were author-keyed this would carry the id asserted above.
-    const [aside] = harness.service.listEntries(elsewhere.id, harness.human, { limit: 10 });
+    const [aside] = harness.service.listEntries(elsewhere.id, harness.viewer, { limit: 10 });
     expect(dispatchIdsIn(harness.db, elsewhere.id, anaId)).toEqual([null]);
     expect(harness.service.turnsByAuthorInCascade(elsewhere.id, aside.cascadeRoot).get(anaId)).toBe(
       1
@@ -567,7 +567,7 @@ describe('cascade guard, wired', () => {
     // is the agent whose notice the bug loses, and naming Bo is what makes this
     // test fail when the set is marked before the write rather than after.
     const subjects = harness.service
-      .listEntries(loud.id, harness.human, { limit: 200 })
+      .listEntries(loud.id, harness.viewer, { limit: 200 })
       .filter((entry) => entry.kind === 'notice')
       .map((entry) => entry.body.subjectAuthorId);
     expect(subjects).toContain(boId);
@@ -630,7 +630,7 @@ describe('cascade guard, wired', () => {
     // every message would be noise about a setting the person chose, and the
     // refusal is against a stamp rather than an exchange that ran.
     const notices = zero.service
-      .listEntries(quiet.id, zero.human, { limit: 20 })
+      .listEntries(quiet.id, zero.viewer, { limit: 20 })
       .filter((entry) => entry.kind === 'notice');
     expect(notices).toEqual([]);
   });
@@ -686,7 +686,7 @@ describe('triggering', () => {
     await silent.service.triggersIdle();
 
     expect(silent.runner.turns).toHaveLength(1);
-    const log = silent.service.listEntries(room.id, silent.human, { limit: 20 });
+    const log = silent.service.listEntries(room.id, silent.viewer, { limit: 20 });
     expect(log.map((entry) => entry.kind)).toEqual(['post', 'notice']);
     expect(log[1]?.body.notice).toBe('agent_declined');
   });
@@ -714,7 +714,7 @@ describe('triggering', () => {
     // as a stack trace. The FACT belongs here: a turn that threw and said
     // nothing used to be indistinguishable from an agent ignoring you
     // (DOR-621), so the room holds the message and one plain-language notice.
-    const log = broken.service.listEntries(room.id, broken.human, { limit: 20 });
+    const log = broken.service.listEntries(room.id, broken.viewer, { limit: 20 });
     expect(log).toHaveLength(2);
     expect(log[1].kind).toBe('notice');
     expect(log[1].body.notice).toBe('turn_failed');
@@ -773,7 +773,7 @@ describe('the counter, wired', () => {
     expect(harness.runner.turns.filter((t) => t.authorId === anaId)).toHaveLength(3);
     expect(harness.runner.turns.filter((t) => t.authorId === boId)).toHaveLength(3);
     const notices = harness.service
-      .listEntries(room.id, harness.human, { limit: 200 })
+      .listEntries(room.id, harness.viewer, { limit: 200 })
       .filter((entry) => entry.kind === 'notice');
     expect(notices.map((entry) => entry.body.notice)).toContain('cascade_stopped');
   });
@@ -837,7 +837,7 @@ describe('limits off', () => {
     // is deliberately not asserted — a turn also runs for a trigger the runner
     // answers with silence, and which agent is holding a claim when the last
     // answer lands decides whether there is one such turn or two.
-    const entries = harness.service.listEntries(room.id, harness.human, { limit: 200 });
+    const entries = harness.service.listEntries(room.id, harness.viewer, { limit: 200 });
     const agentPosts = entries.filter(
       (entry) => entry.kind === 'post' && entry.authorId !== harness.human
     );

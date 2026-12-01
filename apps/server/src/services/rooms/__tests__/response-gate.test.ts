@@ -34,6 +34,7 @@ import {
   gatedRunner,
   scriptedRunner,
   type ScriptedTurnRunner,
+  viewerOf,
 } from './room-test-harness.js';
 import { routeAmbient } from '../response-gate/routing-rules.js';
 import type { RoomTurnRequest } from '../room-turn-port.js';
@@ -174,9 +175,11 @@ describe('a message that named somebody else', () => {
   it('T2 — writes nothing into the room', async () => {
     const w = open();
     await engageAna(w);
-    const before = w.service.listEntries(w.room.id, w.human, { limit: 200 }).length;
+    const before = w.service.listEntries(w.room.id, viewerOf(w.service, w.human), {
+      limit: 200,
+    }).length;
     await say(w, '@nova can you ship the release?');
-    const after = w.service.listEntries(w.room.id, w.human, { limit: 200 });
+    const after = w.service.listEntries(w.room.id, viewerOf(w.service, w.human), { limit: 200 });
     // The person's message and Nova's reply. No notice about Ana: nobody asked
     // her, so there is no obligation to discharge, and a line per overheard
     // message is the over-participation the whole domain damps.
@@ -347,7 +350,7 @@ describe('T12 — the audit trail', () => {
       authorId: w.ana,
     });
     const novaAnswer = w.service
-      .listEntries(w.room.id, w.human, { limit: 50 })
+      .listEntries(w.room.id, viewerOf(w.service, w.human), { limit: 50 })
       .find((entry) => entry.authorId === w.nova);
     expect(asked.id).not.toBe(novaAnswer?.id);
     expect(skips[0]!.entryId).toBe(novaAnswer!.id);
@@ -606,7 +609,9 @@ describe('what the 202 promised when the gate later chose silence (DOR-786)', ()
     await w.service.triggersIdle();
     expect(turnsFor(w, w.ana)).toBe(0);
     expect(
-      w.service.listEntries(w.room.id, w.human, { limit: 200 }).some((e) => e.kind === 'notice')
+      w.service
+        .listEntries(w.room.id, viewerOf(w.service, w.human), { limit: 200 })
+        .some((e) => e.kind === 'notice')
     ).toBe(false);
   });
 

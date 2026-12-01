@@ -86,7 +86,7 @@ describe('pausing an agent in the middle of its room turn (DOR-3178)', () => {
   let pauses: AgentPauseService;
   let service: RoomService;
   let room: RoomWithRoster;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let ana: string;
 
   beforeEach(() => {
@@ -125,7 +125,7 @@ describe('pausing an agent in the middle of its room turn (DOR-3178)', () => {
 
   function open(runner: ScriptedTurnRunner): void {
     const harness = createRoomHarness({ agents: lookup, runner });
-    ({ service, human } = harness);
+    ({ service, human, viewer } = harness);
     room = service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA.home] },
       human
@@ -136,7 +136,7 @@ describe('pausing an agent in the middle of its room turn (DOR-3178)', () => {
 
   function noticesAboutAna(): RoomEntry[] {
     return service
-      .listEntries(room.id, human, { limit: 200 })
+      .listEntries(room.id, viewer, { limit: 200 })
       .filter((entry) => entry.kind === 'notice' && entry.body.subjectAuthorId === ana);
   }
 
