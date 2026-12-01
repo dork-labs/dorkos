@@ -8,7 +8,8 @@ name: release-window-refresh
 # When the window is open (no freeze, main's VERSION on npm; see
 # scripts/release-window-check.sh `open`), it re-runs the latest
 # `release-window` run of each open PR's head when that run failed
-# (`rerun-list`). When the window is closed it does nothing.
+# (`rerun-list`), for each copy of the workflow that ran there. When the
+# window is closed it does nothing.
 #
 # Triggers: after a release publish finishes (it then waits up to five
 # minutes for npm to show the version), after every push to main, after a PR's
@@ -61,7 +62,9 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
-          sparse-checkout: scripts/release-window-check.sh
+          sparse-checkout: |
+            scripts/release-window-check.sh
+            .github/scripts/required-workflow-runs.jq
           sparse-checkout-cone-mode: false
 
       - name: Re-run release-window checks that failed while the window was closed
@@ -84,13 +87,21 @@ jobs:
             exit 0
           fi
           work=$(mktemp -d)
-          gh run list --repo "$REPO" --workflow release-window.yml --event pull_request --limit 200 \
-            --json databaseId,headSha,conclusion,createdAt > "$work/runs.json"
           gh pr list --repo "$REPO" --state open --limit 200 \
             --json headRefOid --jq '.[].headRefOid' > "$work/heads.txt"
+          # Every pull_request run on each open head. While organization ruleset
+          # 28474099 is on, release-window runs there as the ruleset's copy, under
+          # another workflow id, so a list by workflow file would miss it;
+          # rerun-list keeps both copies by id (required-workflow-runs.jq).
+          while read -r head; do
+            gh api --paginate "repos/$REPO/actions/runs?head_sha=$head&event=pull_request&per_page=100" \
+              --jq '.workflow_runs[] | {id, workflow_id, head_sha, conclusion, created_at}'
+          done < "$work/heads.txt" > "$work/runs.json"
           ids=$(bash scripts/release-window-check.sh rerun-list "$work/runs.json" "$work/heads.txt")
           n=0
           for id in $ids; do
-            gh run rerun "$id" --repo "$REPO" && n=$((n + 1)) || echo "::warning::could not re-run $id"
+            # The REST call, not `gh run rerun`, which 404s on a ruleset's copy.
+            gh api --method POST "repos/$REPO/actions/runs/$id/rerun" >/dev/null && n=$((n + 1)) ||
+              echo "::warning::could not re-run $id"
           done
           echo "Re-ran $n release-window run(s)."

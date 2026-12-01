@@ -4,8 +4,10 @@
  * R1 (spec `space-computer-contract` §15.4, W5), through the real link route
  * handler: an agent computer that links gets a record with a home-minted
  * `dork:host` id and the channel id as a field, and its row names it. The kind
- * and `linkedBy` come from the code alone; a relink keeps the record; a relink
- * with another kind's code is refused 409; a Mac linked for its chats gets no
+ * and `linkedBy` come from the code alone, never the body (a body that names
+ * them is refused 400 and the code still redeems as its own kind); a relink
+ * keeps the record and takes `linkedBy` from the new code; a relink with
+ * another kind's code is refused 409; a Mac linked for its chats gets no
  * record. Real codes, real Ed25519 signatures, the relay's real file and a real
  * SQLite store. An agent caller's write to the record is refused in
  * `services/space-computers/__tests__/space-computer-doors.test.ts`.
@@ -159,6 +161,45 @@ describe('R1: linking an agent computer makes its record', () => {
     expect(readLinkedComputers(home)).toEqual(rows);
     expect(store.all()).toHaveLength(1);
   });
+
+  it('takes `linkedBy` on a relink from the new code’s minter, null when not a person', async () => {
+    const key = generateKeyPairSync('ed25519').privateKey;
+    const relinkBy = async (by: AuditActor) => {
+      expect((await post(request(mint({ kind: 'added' }, by), key))).status).toBe(200);
+      return store.all();
+    };
+    const [first] = await relinkBy(OWNER);
+    expect(first).toMatchObject({ linkedBy: 'acct_owner' });
+    const byOther = await relinkBy({ accountId: 'acct_other', kind: 'person', name: 'Bo' });
+    expect(byOther).toEqual([expect.objectContaining({ id: first!.id, linkedBy: 'acct_other' })]);
+    const byAgent = await relinkBy({ ...OWNER, kind: 'agent' });
+    expect(byAgent).toEqual([expect.objectContaining({ id: first!.id, linkedBy: null })]);
+  });
+
+  it.each([
+    ['kind', 'cloud'],
+    ['linkedBy', 'acct_intruder'],
+    ['hostId', 'dork:host:01JZZZZZZZZZZZZZZZZZZZZZZZ'],
+    ['role', 'computer'],
+  ])(
+    'refuses a body that also names `%s` with 400, and the code then redeems as its own kind',
+    async (field, value) => {
+      const body = request(mint({ kind: 'local-sealed' }, { ...OWNER, kind: 'agent' }));
+      const res = await post({ ...body, [field]: value });
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { code: string }).code).toBe('invalid_request');
+      expect(readLinkedComputers(home)).toEqual([]);
+      expect(store.all()).toEqual([]);
+      expect((await post(body)).status).toBe(200);
+      expect(store.all()).toEqual([
+        expect.objectContaining({ kind: 'local-sealed', linkedBy: null, cloudComputerId: null }),
+      ]);
+      expect(readLinkedComputers(home)[0]).toMatchObject({
+        role: 'agent-computer',
+        hostId: `dork:host:${store.all()[0]!.id}`,
+      });
+    }
+  );
 
   it('answers 500, writing no row, when the records cannot be written', async () => {
     db.$client.close();

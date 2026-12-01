@@ -23,6 +23,7 @@ import {
 import {
   isPersonChatWriteRefusal,
   observePersonChat,
+  personChatCallerOf,
   preparePersonChat,
   personChatMissing,
 } from './session-person-birth.js';
@@ -83,7 +84,7 @@ export function mountSessionSettingsPatch(
         ? await preparePersonChat(
             store,
             sessionId,
-            honoRequestFacts(c),
+            personChatCallerOf(honoRequestFacts(c)),
             source,
             deps.meshCore,
             requestedCwd

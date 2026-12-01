@@ -21,6 +21,7 @@ import { and, eq, inArray, isNull, spaceComputerAgents, spaceComputers, type Db 
 import {
   SPACE_COMPUTER_MAX_EVENTS,
   SpaceComputerEventSchema,
+  SpaceComputerAppVersionSchema,
   SpaceComputerFeaturesSchema,
   type SpaceComputerEvent,
   type SpaceComputerKind,
@@ -60,6 +61,14 @@ export interface NewLinkedRecord {
   readonly linkedBy: string | null;
   /** How it came to be: a link from a code, or the boot's repair. */
   readonly made: 'linked' | 'repaired';
+}
+
+/** What a relink changed, so a row that then fails to write can take it back. */
+export interface RelinkUndo {
+  /** `linkedBy` before the relink. */
+  readonly linkedBy: string | null;
+  /** The event the relink added. */
+  readonly event: SpaceComputerEvent;
 }
 
 /** Ids that sort in the order they were made, even within one millisecond. */
@@ -263,12 +272,57 @@ export class SpaceComputerStore {
   }
 
   /**
-   * Record a relink of a linked computer: same record, a new event.
+   * Record a relink of a linked computer, before its row is written: the same
+   * record, a new event, and `linkedBy` from the new code, replacing the first
+   * link's. The id and the first `linkedAt` stay.
    *
    * @param id - The record's ULID.
+   * @param linkedBy - The new code's minter when a person, otherwise null.
+   * @returns The record as it now stands and what {@link undoRelink} needs, or
+   *   `undefined` when there is no such record.
    */
-  relinked(id: string): void {
-    this.appendEvent(id, 'relinked');
+  relinked(
+    id: string,
+    linkedBy: string | null
+  ): { readonly record: SpaceComputerRecord; readonly undo: RelinkUndo } | undefined {
+    const at = this.now().toISOString();
+    return this.db.transaction((tx) => {
+      const row = tx.select().from(spaceComputers).where(eq(spaceComputers.id, id)).get();
+      if (!row) return undefined;
+      const eventsJson = withEvent(recordOf(row).events, 'relinked', at);
+      tx.update(spaceComputers)
+        .set({ linkedBy, eventsJson })
+        .where(eq(spaceComputers.id, id))
+        .run();
+      return {
+        record: recordOf({ ...row, linkedBy, eventsJson }),
+        undo: { linkedBy: row.linkedBy, event: { code: 'relinked', at } },
+      };
+    });
+  }
+
+  /**
+   * Take back a relink whose row then failed to write: the old `linkedBy`
+   * again, and the relink's own event gone. Only that event is taken out, so
+   * a rename that landed between the two keeps its event.
+   *
+   * @param id - The record's ULID.
+   * @param undo - What {@link relinked} handed back.
+   */
+  undoRelink(id: string, undo: RelinkUndo): void {
+    this.db.transaction((tx) => {
+      const row = tx.select().from(spaceComputers).where(eq(spaceComputers.id, id)).get();
+      if (!row) return;
+      const events = [...recordOf(row).events];
+      const ours = events.findIndex(
+        (event) => event.code === undo.event.code && event.at === undo.event.at
+      );
+      if (ours !== -1) events.splice(ours, 1);
+      tx.update(spaceComputers)
+        .set({ linkedBy: undo.linkedBy, eventsJson: JSON.stringify(events) })
+        .where(eq(spaceComputers.id, id))
+        .run();
+    });
   }
 
   /**
@@ -307,6 +361,56 @@ export class SpaceComputerStore {
       tx.update(spaceComputers).set({ name, eventsJson }).where(eq(spaceComputers.id, id)).run();
       return recordOf({ ...row, name, eventsJson });
     });
+  }
+
+  /**
+   * Record when a linked computer was last present (spec §4.5). Never moves it
+   * back, and never touches an unlinked record or the home's own.
+   *
+   * @param id - The record's ULID.
+   * @param at - When it was last heard, ISO 8601.
+   */
+  seen(id: string, at: string): void {
+    this.db.transaction((tx) => {
+      const row = tx.select().from(spaceComputers).where(eq(spaceComputers.id, id)).get();
+      if (!row || row.kind === 'own' || row.unlinkedAt !== null) return;
+      if (row.lastSeenAt !== null && row.lastSeenAt >= at) return;
+      tx.update(spaceComputers).set({ lastSeenAt: at }).where(eq(spaceComputers.id, id)).run();
+    });
+  }
+
+  /**
+   * Record what a linked computer's hello named, when its connection became
+   * live: its features and its DorkOS version. A list or version that does
+   * not read is left out, never trimmed.
+   *
+   * @param id - The record's ULID.
+   * @param hello - Its features and version.
+   */
+  heard(id: string, hello: { features: readonly string[]; appVersion: string }): void {
+    const features = SpaceComputerFeaturesSchema.safeParse(hello.features);
+    const version = SpaceComputerAppVersionSchema.safeParse(hello.appVersion);
+    this.db.transaction((tx) => {
+      const row = tx.select().from(spaceComputers).where(eq(spaceComputers.id, id)).get();
+      if (!row || row.kind === 'own' || row.unlinkedAt !== null) return;
+      tx.update(spaceComputers)
+        .set({
+          featuresJson: features.success ? JSON.stringify(features.data) : row.featuresJson,
+          appVersion: version.success ? version.data : row.appVersion,
+        })
+        .where(eq(spaceComputers.id, id))
+        .run();
+    });
+  }
+
+  /**
+   * Record that a second copy of a linked computer dialled while the first
+   * was heard (spec §4.4): one event per run of refusals.
+   *
+   * @param id - The record's ULID.
+   */
+  duplicateRefused(id: string): void {
+    this.appendEvent(id, 'duplicate');
   }
 
   private appendEvent(id: string, code: SpaceComputerEvent['code']): void {

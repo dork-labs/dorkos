@@ -2,9 +2,18 @@
 import { randomUUID } from 'node:crypto';
 import type { AdditionalContext } from '@dorkos/shared/additional-context';
 import { holdStagedContext, takeStagedContext } from '../staged-context-store.js';
+import type { TriggerTurnOpts } from '../trigger-turn.js';
+import { takeContextWarningForTurn } from '../agent-compaction/context-warning-for-turn.js';
+import { agentPathOfTurn } from '../agent-compaction/compaction-permission.js';
+import { turnAgentOf } from '@dorkos/shared/agent-facts';
+import { takeNewSinceForTurn } from '../new-since/turn-note.js';
 import { restoreContextWarning } from '../agent-compaction/context-warning.js';
-import { restoreTurnCutoff, type takeTurnCutoff } from '../turn-cutoff/turn-cutoff.js';
-import { restoreTimersStopped, type takeTimersStopped } from '../turn-cutoff/timers-stopped.js';
+import { restoreTurnCutoff, takeTurnCutoff } from '../turn-cutoff/turn-cutoff.js';
+import {
+  restoreTimersStopped,
+  type takeTimersStopped,
+  takeTimersStoppedForTurn,
+} from '../turn-cutoff/timers-stopped.js';
 import { uiTurnFacts } from '../browser-seat/ui-turn-facts.js';
 
 interface CleanupOwner {
@@ -25,6 +34,23 @@ export class DispatchContextCleanup {
   private cleaned = false;
 
   constructor(private readonly owner: CleanupOwner) {}
+
+  /** Keep warning, cutoff, timers and catch-up notes until the attempt is handed off. */
+  async takeNotes(bag: AdditionalContext, opts: TriggerTurnOpts): Promise<void> {
+    const key = this.owner.turnKey();
+    const { cwd } = opts;
+    this.owedWarning = await takeContextWarningForTurn(
+      bag,
+      key,
+      opts.deps.getCapabilities(),
+      agentPathOfTurn(cwd, turnAgentOf(opts))
+    );
+    this.owedCutoff = takeTurnCutoff(key);
+    if (this.owedCutoff !== null)
+      bag.push({ kind: 'turn_cutoff', scope: 'per-turn', data: this.owedCutoff });
+    this.owedTimers = takeTimersStoppedForTurn(bag, key);
+    this.settleNewSince = await takeNewSinceForTurn(bag, cwd, opts);
+  }
 
   /**
    * Destructively take the real staged notes into this dispatch's context.

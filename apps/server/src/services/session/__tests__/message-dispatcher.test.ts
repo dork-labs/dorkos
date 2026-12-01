@@ -421,7 +421,9 @@ describe('dispatchMessage — a busy session is a queue, not a refusal (task 2.4
   });
 
   it('drops a refusing caller’s waiting trigger when the lock refuses it, rather than saving it for a later turn', async () => {
-    // A machine-generated trigger has no later moment worth running at. Put back,
+    // The mirror of the refuse-foreign case above, and deliberately the opposite
+    // answer. A room's message is a person's words, so it goes back in line; a
+    // machine-generated trigger has no later moment worth running at. Put back,
     // it would sit in the pending set with nothing to show for it — no row, so
     // nobody can see it or take it back — until some LATER turn's boundary
     // pumped it into work it has nothing to do with.
@@ -458,6 +460,69 @@ describe('dispatchMessage — a busy session is a queue, not a refusal (task 2.4
     ]);
   });
 
+  it("waits out the caller's OWN turn rather than refusing it (whenBusy: refuse-foreign)", async () => {
+    // DOR-1230. A room holds a re-mention until its agent's turn here ends and
+    // then dispatches it — so what it meets is its own tail: the turn ahead has
+    // closed on the projector and hands its slot back a beat later. Refusing
+    // that beat is what made the room post "didn't pick this up, send it again"
+    // over a message it was about to answer. The trigger waits and then runs.
+    const first = gate();
+    runtime.withScenarios([heldTurn(first.wait), quickTurn()]);
+
+    await send('the turn the room is already running');
+    const held = await send('re-mentioned mid-turn', { whenBusy: 'refuse-foreign' });
+
+    expect(held.accepted).toBe(true);
+    expect(held.queued).toBe(true);
+    first.open();
+    await settle();
+    // Both ran, and nothing is left waiting to run a third time.
+    expect(runtime.sendMessage).toHaveBeenCalledTimes(2);
+    expect(store.list(session)).toEqual([]);
+  });
+
+  it('drops a refuse-foreign trigger ONCE when the stranger outlasts its whole budget', async () => {
+    // DOR-1242, the other end of the wait above. Every re-park used to arm a
+    // FRESH budget while `startedWaitingAt` stayed put, so a holder that never
+    // let go kept the cycle turning for the life of the process — a trigger
+    // whose whole point was not to run late, retrying forever. What is re-parked
+    // is now what is LEFT of the original wait, and when nothing is left the
+    // plan is dropped once and reported.
+    const settled: string[] = [];
+    const first = gate();
+    runtime.withScenarios([heldTurn(first.wait), quickTurn()]);
+
+    await send('the turn the room is already running');
+    const held = await send('re-mentioned mid-turn', {
+      whenBusy: 'refuse-foreign',
+      queueWaitMs: 60,
+      onSettled: (outcome: string) => settled.push(outcome),
+    });
+    expect(held.accepted).toBe(true);
+
+    // A stranger takes the session and keeps it.
+    runtime.acquireLock.mockReturnValue(false);
+    first.open();
+
+    // The budget runs out while the holder is still there. One `failed`, not a
+    // stream of them: this is the assertion that the retry stopped.
+    await vi.waitFor(() => expect(settled).toEqual(['failed']), { timeout: 2_000 });
+    expect(runtime.sendMessage).toHaveBeenCalledTimes(1);
+    expect(store.list(session)).toEqual([]);
+
+    // And it is GONE, not merely quiet. Were it still parked, the freed lock and
+    // these boundaries would start its turn — which is exactly what the
+    // unbounded requeue did, days later, into a conversation that had ended.
+    runtime.acquireLock.mockReturnValue(true);
+    noteTurnBoundary(session);
+    await settle();
+    noteTurnBoundary(session);
+    await settle();
+
+    expect(runtime.sendMessage).toHaveBeenCalledTimes(1);
+    expect(settled).toEqual(['failed']);
+  });
+
   it('writes no queue row for a refusing trigger, so a restart cannot adopt one', async () => {
     // The restart half of DOR-1242. A row outlives the process, and
     // `adoptQueuedMessages` re-arms whatever it finds as an ordinary
@@ -475,9 +540,8 @@ describe('dispatchMessage — a busy session is a queue, not a refusal (task 2.4
     // On no queue at all, so there is no position to report (DOR-1242).
     expect(ran.queuePosition).toBe(0);
 
-    // ...and one that WAITS with its words at their source (a room's, since T10b-2),
-    // which is the plan that used to survive a restart.
-    const held = await send('re-mentioned mid-turn', { wordsAtSource: true });
+    // ...and one that WAITS, which is the plan that used to survive a restart.
+    const held = await send('re-mentioned mid-turn', { whenBusy: 'refuse-foreign' });
     expect(held.accepted).toBe(true);
     expect(held.queued).toBe(true);
     expect(store.list(session)).toEqual([]);
@@ -549,6 +613,25 @@ describe('dispatchMessage — a busy session is a queue, not a refusal (task 2.4
     );
   });
 
+  it('still refuses a turn another client opened (whenBusy: refuse-foreign)', async () => {
+    // The other half, and the one the busy notice was written for: somebody
+    // typing into the very agent a room addressed. Nothing the room does will
+    // finish that turn, so the trigger is dropped with its row exactly as a
+    // blanket refusal drops it.
+    const first = gate();
+    runtime.withScenarios([heldTurn(first.wait), quickTurn()]);
+
+    await send('somebody typing in the cockpit', { clientId: 'window-b' });
+    const refused = await send('a room turn', { whenBusy: 'refuse-foreign' });
+
+    expect(refused.accepted).toBe(false);
+    expect(refused.queued).toBe(false);
+    expect(store.list(session)).toEqual([]);
+    first.open();
+    await settle();
+    expect(runtime.sendMessage).toHaveBeenCalledTimes(1);
+  });
+
   it('leaves nothing behind when the write-lock refuses a whenBusy: refuse caller', async () => {
     // The other way a refuse-caller can fail: the session looks free, so the
     // message is written, and the lock turns it down at the launch. Its row has
@@ -590,7 +673,7 @@ describe('editing and removing what is waiting', () => {
     const edited = editQueuedMessage(session, queued.outcome.messageId, {
       content: 'first draft, spelled properly',
     });
-    expect(edited !== 'not-yours' && edited?.content).toBe('first draft, spelled properly');
+    expect(typeof edited === 'object' && edited?.content).toBe('first draft, spelled properly');
 
     first.open();
     await settle();
@@ -815,9 +898,8 @@ describe('dispatchMessage — a room trigger behind an unanswered approval', () 
 
     // The parked turn holds the session, as it does in production.
     runtime.acquireLock.mockReturnValue(false);
-    // A room's turn: its words at the room, under the port's default rule (T10b-2).
     const held = await send('re-mentioned while it waits', {
-      wordsAtSource: true,
+      whenBusy: 'refuse-foreign',
       queueWaitMs: 60,
       onSettled: (outcome: string) => settled.push(outcome),
     });
@@ -1938,7 +2020,7 @@ describe('prepareLaunch runs at LAUNCH and its result reaches the runtime (spec 
     const queued = await send('a room turn that waits', {
       roomContext: accepted,
       prepareLaunch,
-      wordsAtSource: true,
+      whenBusy: 'refuse-foreign',
     });
     expect(queued.queued).toBe(true);
     await settle();
@@ -2052,7 +2134,7 @@ describe('a queued room turn across a restart (spec `agent-home-desk` §5.10)', 
 
     await send('the turn already running');
     const queued = await send('a room turn that waits', {
-      wordsAtSource: true,
+      whenBusy: 'refuse-foreign',
       forAgent: '/agents/ana',
       additionalDirectories: [{ path: '/rooms/r1/worktrees/ana', access: 'write' }],
       prepareLaunch,

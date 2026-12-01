@@ -23,16 +23,25 @@
  * @module test-utils/wire-conformance
  */
 import { describe, expect, it } from 'vitest';
-import type { RelayCall, RelayCallFeature } from '@dorkos/shared/session-relay-agent-computer';
+import type { RelayCall } from '@dorkos/shared/session-relay-agent-computer';
 import type { RelayError } from '@dorkos/shared/session-relay';
+import type { AgentComputerFeature } from '@dorkos/shared/wire/features';
 import type { WireSocket } from './relay-socket-pair.js';
-import type { FakeComputer, FakeHome } from './wire-fakes.js';
+import type { FakeComputer, FakeHome, WireAdmit } from './wire-fakes.js';
 import { HELLO_CASES } from './wire-cases/hello.js';
 import { DIAL_CASES } from './wire-cases/dial.js';
 import { IDENTITY_CASES } from './wire-cases/identity.js';
+import { STATUS_CASES } from './wire-cases/status.js';
+import { INSTANCE_CASES } from './wire-cases/instance.js';
 import { inProcessRunner, overWireRunner } from './wire-runners.js';
 
-export { fakeComputer, fakeHome, type FakeComputer, type FakeHome } from './wire-fakes.js';
+export {
+  fakeComputer,
+  fakeHome,
+  type FakeComputer,
+  type FakeHome,
+  type WireAdmit,
+} from './wire-fakes.js';
 export { inProcessRunner, overWireRunner } from './wire-runners.js';
 
 /** A call's outcome as the computer sees it: the answer body, or why there is none. */
@@ -65,12 +74,44 @@ export interface WireIdentity {
 export interface WireStart extends Partial<WireIdentity> {
   /** What the computer names in its `hello`. */
   computer: readonly string[];
-  /** The calls the home serves. */
-  home: readonly RelayCallFeature[];
+  /** The features the home serves. */
+  home: readonly AgentComputerFeature[];
   /** Calls the home takes and never answers, so a drop can land mid-call. */
-  hold?: readonly RelayCallFeature[];
-  /** The clock both ends read; `Date.now` when not given. */
+  hold?: readonly RelayCall['op'][];
+  /** The home's own policy for each call, run in arrival order (step W7). */
+  admit?: WireAdmit;
+  /** The boot the computer reports (step W7); `WIRE_BOOT` when not given. */
+  bootId?: string;
+  /** The boot key it reports; {@link wireBootKey} of its boot when not given. */
+  bootKey?: string;
+  /** Whether the computer is a build that reports itself (W7 on); `true` when not given. */
+  reports?: boolean;
+  /** The clock both ends read, steady and wall alike; the live clocks when not given. */
   now?: () => number;
+}
+
+export { WIRE_BOOT, WIRE_COMPUTER_ID } from './wire-fakes.js';
+
+/** What the home wrote to its computer record, in order (step W7). */
+export interface WireRecordLog {
+  readonly seen: { computerId: string; at: string }[];
+  readonly hello: { computerId: string; features: readonly string[]; appVersion: string }[];
+  readonly duplicate: string[];
+}
+
+/**
+ * The home's view of its computers beyond each connection, as the server
+ * builds it (step W7): one per home, shared by every connection to it.
+ */
+export interface WireHomeState {
+  /** Whether the computer is present now. */
+  present(computerId: string): boolean;
+  /** When the home last heard it, or `null`. */
+  lastHeardAt(computerId: string): string | null;
+  /** Its latest applied report, or `null`. */
+  latest(computerId: string): { bootId: string; statusId: string; runtimes: string[] } | null;
+  /** Stop the home's timers. */
+  stop(): void;
 }
 
 /** The home's end, as a case reads it. */
@@ -81,6 +122,28 @@ export interface WireHomeView {
   connected(): boolean;
   /** Every call the home served. */
   readonly served: readonly RelayCall[];
+  /** The home's view of its computers. */
+  readonly state: WireHomeState;
+  /** What it wrote to the computer record. */
+  readonly records: WireRecordLog;
+  /** Answer every call the home holds. */
+  release(): void;
+  /** How many served calls a `cancel` aborted. */
+  cancelled(): number;
+}
+
+/** A computer's end of one connection. */
+export interface WireComputerView {
+  /** The agent-computer features this computer agreed to. */
+  agreed(): readonly string[];
+  /** Whether the connection is up on the computer's side. */
+  connected(): boolean;
+  /** Make one call through the computer's own check; settle to deliver it. */
+  call(call: RelayCall, signal?: AbortSignal): Promise<WireCallOutcome>;
+  /** How many frames the computer has sent since the hello. */
+  sent(): number;
+  /** Whether its home refused its status: another copy is live. */
+  duplicate(): boolean;
 }
 
 /** Both ends of one connection. */
@@ -88,16 +151,13 @@ export interface WireEnds {
   /** The home's end. */
   readonly home: WireHomeView;
   /** The computer's end. */
-  readonly computer: {
-    /** The agent-computer features this computer agreed to. */
-    agreed(): readonly string[];
-    /** Whether the connection is up on the computer's side. */
-    connected(): boolean;
-    /** Make one call through the computer's own check; settle to deliver it. */
-    call(call: RelayCall): Promise<WireCallOutcome>;
-    /** How many frames the computer has sent since the hello. */
-    sent(): number;
-  };
+  readonly computer: WireComputerView;
+  /**
+   * Start a second process of the same computer, with the same pin, dialling
+   * the same home (step W7). It names `bootId`, and `bootKey` (the boot's own
+   * by default) and `features` (the first's by default). The first stays.
+   */
+  copy(copy: WireCopy): Promise<WireComputerView>;
   /** Deliver everything in flight, and let served calls answer. */
   settle(): Promise<void>;
   /** Cut the link with whatever was in flight. */
@@ -107,7 +167,15 @@ export interface WireEnds {
    * The agreed set is worked out afresh from the new hellos. Returns these
    * same ends, now on the new connection.
    */
-  restart(side: 'home' | 'computer', features: readonly string[]): Promise<WireEnds>;
+  restart(
+    side: 'home' | 'computer',
+    features: readonly string[],
+    extra?: Partial<WireStart>
+  ): Promise<WireEnds>;
+  /** Cut the computer's connection and dial the same home again, as the same process. */
+  redial(): Promise<void>;
+  /** Stop the home's timers. */
+  stop(): void;
 }
 
 /** A home faced by a computer that skips its own checks. */
@@ -116,10 +184,22 @@ export interface UncheckedEnds {
   readonly home: WireHomeView;
   /** Every frame the home sent this computer, in order. */
   received(): readonly WireInnerFrame[];
-  /** Send one call as is, and return the home's answer to it. */
-  send(call: RelayCall): Promise<WireCallOutcome>;
+  /** Send one call as is, with `id` if given, and return the home's answer once it comes. */
+  send(call: RelayCall, id?: string): Promise<WireCallOutcome>;
+  /** Send one call as is, and do not wait for its answer. */
+  post(call: RelayCall, id: string): void;
+  /** Send `cancel` for a call id. */
+  cancel(id: string): Promise<void>;
+  /** Send a heartbeat, as a computer does to show it is there. */
+  heartbeat(): Promise<void>;
+  /** Dial the same home again as the same computer, keeping this connection open; naming `computer` if given. */
+  another(computer?: readonly string[]): Promise<UncheckedEnds>;
+  /** Deliver what is in flight. */
+  settle(): Promise<void>;
   /** Cut the link. */
   drop(): void;
+  /** Dial the same home again, on a new connection, as the same computer. */
+  redial(): Promise<UncheckedEnds>;
 }
 
 /**
@@ -165,43 +245,101 @@ export interface WireCase {
   channelOnly?: string;
 }
 
+/** What a computer reports, as a case sets it up (step W7). */
+export interface WireReport {
+  /** Its boot. */
+  bootId: string;
+  /** Its boot key; {@link wireBootKey} of its boot when not given. */
+  bootKey?: string;
+}
+
+/** A second process of the same computer (step W7). */
+export interface WireCopy {
+  /** Its boot. */
+  bootId: string;
+  /** Its boot key; {@link wireBootKey} of its boot when not given. */
+  bootKey?: string;
+  /** What it names in its `hello`; the first process's list when not given. */
+  features?: readonly string[];
+  /** `false` for a build from before computers reported themselves. */
+  reports?: boolean;
+}
+
+/**
+ * The boot key a case's computer names for a boot when the case names none:
+ * the same for every process of one boot, as one boot's reconnects are.
+ *
+ * @param bootId - The boot.
+ */
+export const wireBootKey = (bootId: string): string => `${bootId}${'K'.repeat(17)}`;
+
+/** The home's own pieces, built once per home process (step W7). */
+export interface HomeParts {
+  /** A new home's view of its computers, on `now` (both clocks), writing to `records`. */
+  homeState(now: (() => number) | undefined, records: WireRecordLog): WireHomeState;
+}
+
+/** One end of a home's connection, in process: what the home's registry closes. */
+export interface InProcessEnd {
+  readonly computerId: string;
+  readonly connected: boolean;
+  close(code?: number): void;
+}
+
 /** The home's link and the computer's link, as the server builds them. */
-export interface InProcessParts {
+export interface InProcessParts extends HomeParts {
   /**
-   * The home's link for a computer that proved itself with `hello`, or `null`
-   * when the home's record keeps the connection on the chat operations alone.
+   * The home's link for a computer that proved itself with `hello`, made
+   * known to the home's registry as proved, or `null` when the home's record
+   * keeps the connection on the chat operations alone.
    */
   homeLink(
     hello: readonly string[],
     home: FakeHome,
     send: (text: string) => boolean,
-    now: (() => number) | undefined,
-    role: WireRole
+    role: WireRole,
+    state: WireHomeState,
+    end: InProcessEnd
   ): {
     readonly agreed: readonly string[];
     readonly featuresFrame: object | null;
     read(inner: string): { kind: string };
   } | null;
+  /** The home's connection `end` ended. */
+  homeClosed(state: WireHomeState, end: InProcessEnd): void;
+  /** What a computer whose server serves `served` names in its `hello`, as the real dialer does. */
+  computerHello(
+    served: readonly string[],
+    role: WireRole,
+    report: WireReport | null
+  ): readonly string[];
   /** The computer's link, for a connection whose `hello` named `named` under a pin of `role`. */
   computerLink(
     named: readonly string[],
-    role: WireRole
+    role: WireRole,
+    send: (text: string) => boolean,
+    report: WireReport | null
   ): {
     readonly agreed: readonly string[];
+    readonly duplicate: boolean;
     read(inner: string): { kind: string };
-    call(call: RelayCall, send: (text: string) => boolean): Promise<WireCallOutcome>;
+    call(
+      call: RelayCall,
+      send?: (text: string) => boolean,
+      signal?: AbortSignal
+    ): Promise<WireCallOutcome>;
     closeAll(): void;
   };
 }
 
 /** The real ends, as the server builds them on a socket. */
-export interface OverWireParts {
+export interface OverWireParts extends HomeParts {
   /** The home's connection on `socket`, experiment on, for the computer `identity` names. */
   home(
     socket: WireSocket,
     home: FakeHome,
-    now: (() => number) | undefined,
-    identity: WireIdentity
+    identity: WireIdentity,
+    state: WireHomeState
   ): {
     readonly connected: boolean;
     readonly agreedFeatures: readonly string[];
@@ -211,11 +349,13 @@ export interface OverWireParts {
     connect: () => WireSocket,
     server: FakeComputer,
     now: (() => number) | undefined,
-    identity: WireIdentity
+    identity: WireIdentity,
+    report: WireReport | null
   ): {
     readonly connected: boolean;
     readonly agreedFeatures: readonly string[];
-    call(call: RelayCall): Promise<WireCallOutcome>;
+    readonly duplicate: boolean;
+    call(call: RelayCall, signal?: AbortSignal): Promise<WireCallOutcome>;
     /** Dial, as a `viewer_open` would. */
     open(): void;
     /** Start as at boot: keep the pin connected, with no `viewer_open`. */
@@ -238,7 +378,13 @@ export interface WireParts {
 }
 
 /** The cases every step has added. */
-export const WIRE_CASES: readonly WireCase[] = [...HELLO_CASES, ...IDENTITY_CASES, ...DIAL_CASES];
+export const WIRE_CASES: readonly WireCase[] = [
+  ...HELLO_CASES,
+  ...IDENTITY_CASES,
+  ...DIAL_CASES,
+  ...STATUS_CASES,
+  ...INSTANCE_CASES,
+];
 
 /**
  * Register every case, each run in process and over the wire.
@@ -274,7 +420,7 @@ export async function runWireCase(
   runners: readonly WireRunner[]
 ): Promise<void> {
   for (const runner of runners) {
-    const opened: { drop(): void }[] = [];
+    const opened: { drop(): void; stop?(): void }[] = [];
     const watched: WireRunner = {
       name: runner.name,
       start: async (options) => {
@@ -287,7 +433,10 @@ export async function runWireCase(
         const slot = { drop: () => undefined as void };
         opened.push(slot);
         const ends = await runner.startUnchecked(options);
-        slot.drop = () => ends.drop();
+        slot.drop = () => {
+          ends.drop();
+          ends.home.state.stop();
+        };
         return ends;
       },
       ...(runner.boot
@@ -306,7 +455,10 @@ export async function runWireCase(
     } catch (error) {
       throw new Error(`${runner.name}: ${(error as Error).message}`, { cause: error });
     } finally {
-      for (const ends of opened) ends.drop();
+      for (const ends of opened) {
+        ends.drop();
+        ends.stop?.();
+      }
     }
     if (opened.length === 0) {
       throw new Error(`${runner.name}: ${wireCase.name}: the run never started its ends`);

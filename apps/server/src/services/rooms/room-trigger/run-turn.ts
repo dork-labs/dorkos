@@ -165,7 +165,7 @@ export async function runOneInDispatch(
       ...teammateOf(self.deps.authors, target.answers ?? [entry], inSpaceRoom, room.id),
       // The message, unchanged. A trigger asks the agent exactly what was
       // said; only the welcome-back offer below asks something else.
-      prompt: target.continues?.words ?? entry.body.text,
+      prompt: entry.body.text,
       // Derived HERE rather than in the runner, and after every target of this
       // entry has been claimed: `working` is read off the live claim map, so a
       // second agent addressed by the same message is already in it. Assembling

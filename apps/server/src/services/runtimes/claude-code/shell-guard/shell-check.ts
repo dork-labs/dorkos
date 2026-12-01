@@ -21,6 +21,7 @@ import {
 import { realLocation } from '../tool-gate/held-turn-reads.js';
 import { cookieStoreRules, namesCookieStore, writesCookieStore } from './cookie-store-writes.js';
 import { protectedWrites } from './protected-writes.js';
+import { NO_START, startingFolder } from './call-folder.js';
 import {
   commandOf,
   INTERPRETERS,
@@ -135,6 +136,13 @@ interface RootRule {
 export interface ShellGuardRoots {
   /** The turn's working folder. */
   cwd: string;
+  /**
+   * The folder this call really starts in, which relative words are measured from: Claude Code's
+   * shell keeps a `cd` from one call to the next, and OpenCode's takes a `workdir`. Left out, the
+   * turn's folder. `null` when the runtime couldn't say: a write to a relative path then can't be
+   * read, and reads and absolute paths go on as normal.
+   */
+  start?: string | null;
   /** DorkOS's data folder. */
   dorkHome: string;
   /** The person's home folder. */
@@ -315,7 +323,7 @@ export async function commandReachesProtectedRead(
   // One allowance for the whole command, however many searches it chains.
   const deadline = Date.now() + MAX_TREE_MS;
   const rules = fixedReadRules(roots);
-  const { segments, resolve } = readCommand(command, roots);
+  const { segments, resolve } = readCommand(command, startingFolder(roots));
   const checked = new Set<string>();
   for (const { segment, cwd } of segments) {
     const { verb, args } = commandOf(segment);
@@ -597,7 +605,7 @@ export function shellWriteVerdict(
       return inHome(path.join(agents, owner), target, whole);
     });
   };
-  const { segments, resolve } = readCommand(command, roots);
+  const { segments, resolve } = readCommand(command, startingFolder(roots, true));
   // Below Full, a command that writes anything and names the desktop app's data folder in any
   // spelling is refused outright: nothing an agent needs lives there (DOR-4136).
   const namesDesktop = !full && namesDesktopAppData(command);
@@ -616,6 +624,10 @@ export function shellWriteVerdict(
       const options = { pieces, writingFrom: cwd, ...(whole ? {} : { keep }) };
       const targets = resolve(word, options)?.paths ?? null;
       if (targets === null) return 'unreadable';
+      // A relative target of a call whose folder isn't known names no folder this can check.
+      if (roots.start === null && targets.some((one) => one.includes(NO_START))) {
+        return 'unreadable';
+      }
       for (const target of targets) {
         if (reaches(target, whole) || reaches(realLocation(target), whole)) return 'writes';
         if (!sources || !isFolder(target)) continue;

@@ -145,7 +145,9 @@ describe('K3: killed after turn_start, before the runtime read the words', () =>
   });
 });
 
-describe('K4, K5, K6: killed while running', () => {
+// K6, killed while waiting on the person, runs through the real dispatcher in
+// `restart-matrix-person-wait.test.ts` (DOR-5602).
+describe('K4, K5: killed while running', () => {
   it('K4: continued once, attempt 2, same chain, told the fixed words; the person sees the line', async () => {
     const dying = deadBoot();
     const run = runningRun(dying.store);
@@ -249,18 +251,6 @@ describe('K4, K5, K6: killed while running', () => {
     expect(rows('turn.restarted')[0]).toMatchObject({
       title: 'A reply stopped when DorkOS restarted',
     });
-  });
-
-  it('K6: waiting on the person: nothing continues, and the "waited on you" line', async () => {
-    const dying = deadBoot();
-    const run = runningRun(dying.store);
-    dying.store.annotate(run.id, { waitingOnPerson: true });
-    kill();
-    boot();
-    await pass();
-    expect(h.record!.store.get(run.id)?.endingDetail.restart).toBe('waited_on_you');
-    expect(continuationsOf(run.id)).toEqual([]);
-    expect(lineOf(h.sessionId)).toBe('restart_waited_on_you');
   });
 
   it('F6, the kill half: a stop asked before the kill continues nothing', async () => {
