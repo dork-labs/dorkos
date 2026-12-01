@@ -236,11 +236,7 @@ describe('reactions', () => {
       }
 
       expect(reactions.listForEntry(room.id, entry.id)).toEqual([
-        {
-          emoji: '👍',
-          authorIds: [priya, human],
-          firstAt: '2026-07-30T09:00:00.000Z',
-        },
+        { emoji: '👍', authorIds: [priya, human], firstAt: '2026-07-30T09:00:00.000Z' },
       ]);
     });
 

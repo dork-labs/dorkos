@@ -72,12 +72,7 @@ describe('cascade guard, wired', () => {
     }));
 
     room = service.createRoom(
-      {
-        kind: 'channel',
-        title: 'Backend',
-        members: [],
-        agentPaths: ['/agents/ana', '/agents/bo'],
-      },
+      { kind: 'channel', title: 'Backend', members: [], agentPaths: ['/agents/ana', '/agents/bo'] },
       human
     );
     // A channel seeds `engaged`; both agents answer everything here on purpose,

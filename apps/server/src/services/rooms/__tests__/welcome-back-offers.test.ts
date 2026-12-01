@@ -64,13 +64,7 @@ const NOW = Date.parse('2026-08-10T09:00:00.000Z');
 
 /** The shipped defaults with offers switched ON, which is never the default. */
 function settingsWith(over: Partial<WelcomeBackSettings> = {}): WelcomeBackSettings {
-  return {
-    enabled: true,
-    absenceThresholdMinutes: 240,
-    maxPosts: 3,
-    offersEnabled: true,
-    ...over,
-  };
+  return { enabled: true, absenceThresholdMinutes: 240, maxPosts: 3, offersEnabled: true, ...over };
 }
 
 /** One agent's work, with everything a test does not care about filled in. */

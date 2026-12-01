@@ -16,7 +16,7 @@ import { DocChannelService } from '../../../../canvas/doc-channel/service.js';
 import { DocChannelLiveBuffer } from '../../../../canvas/doc-channel/streams/live-buffer.js';
 import { DocScopeStream } from '../../../../canvas/doc-channel/streams/scope-stream.js';
 import { setDocScopeNotificationsFactory } from '../../../../canvas/doc-channel/streams/registry.js';
-import { resolveCaller } from '../../../../../routes/room-caller.js';
+import { resolveCaller, resolveCallerViewer } from '../../../../../routes/room-caller.js';
 import { roomEventsHandler } from '../../../../../routes/room-events-handler.js';
 import { roomEventsRoute } from '../../../../../routes/room-events-socket.js';
 import { deliverRoomStream } from '../room-stream-delivery.js';
@@ -24,7 +24,10 @@ import type { DurableStreamSink } from '../../durable-stream-sink.js';
 
 // Credential gates have their own route tests. Only caller identity is fixed here;
 // the room, its membership, document read checks, broadcaster, and sinks are real.
-vi.mock('../../../../../routes/room-caller.js', () => ({ resolveCaller: vi.fn() }));
+vi.mock('../../../../../routes/room-caller.js', () => ({
+  resolveCaller: vi.fn(),
+  resolveCallerViewer: vi.fn(),
+}));
 const databases: Db[] = [];
 const sinks: { end(): void }[] = [];
 afterEach(() => {
@@ -81,6 +84,8 @@ function fixture() {
   const documents = new DocScopeStream(f.canvasDocuments, channel, live, ports);
   const notifications = (signal: AbortSignal) => documents.subscribe(scope, actor, signal);
   vi.mocked(resolveCaller).mockReturnValue(f.authors.getById(f.human)!);
+  const author = f.authors.getById(f.human)!;
+  vi.mocked(resolveCallerViewer).mockReturnValue({ author, viewer: () => f.viewer });
   const append = () => {
     const event = store.appendEvent({
       documentId: doc.id,
@@ -318,7 +323,7 @@ describe('common room document notifications', () => {
       }
       const running = deliverRoomStream(sink, {
         roomId: f.room.id,
-        viewerAuthorId: f.human,
+        viewer: f.viewer,
         sinceCursor,
         documentNotifications: f.notifications,
       });
@@ -368,7 +373,7 @@ describe('common room document notifications', () => {
     });
     const running = deliverRoomStream(sink, {
       roomId: f.room.id,
-      viewerAuthorId: f.human,
+      viewer: f.viewer,
       sinceCursor: undefined,
       documentNotifications: f.notifications,
     });
@@ -399,7 +404,7 @@ describe('common room document notifications', () => {
     sinks.push(sink);
     const running = deliverRoomStream(sink, {
       roomId: f.room.id,
-      viewerAuthorId: f.human,
+      viewer: f.viewer,
       sinceCursor: undefined,
       documentNotifications: f.notifications,
     });

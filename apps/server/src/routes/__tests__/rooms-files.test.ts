@@ -177,8 +177,7 @@ describe('room files routes', () => {
       mutex,
       queueWaitMs: () => 5000,
       enabled: () => filesOn,
-      getRoom: (roomId, viewerAuthorId) =>
-        rooms.service.getRoom(roomId, viewerOf(rooms.service, viewerAuthorId)),
+      getRoom: (roomId, id) => rooms.service.getRoom(roomId, viewerOf(rooms.service, id)),
       isOwnerAuthor: (authorId) => rooms.authors.isOwner(authorId, readOwnerAccount()?.id ?? null),
       operatorGitName: () => 'Dorian',
       getAuthor: () => null,
@@ -199,8 +198,7 @@ describe('room files routes', () => {
         mutex,
         enabled: () => true,
         queueWaitMs: () => 5000,
-        assertCanWriteFiles: (roomId, authorId) =>
-          rooms.service.assertCanWriteFiles(roomId, authorId),
+        assertCanWriteFiles: (id, author) => rooms.service.assertCanWriteFiles(id, author),
         operatorGitName: () => 'Dorian',
         personName: () => null,
         announce: (roomId, input) => rooms.service.postFileChangeEvent(roomId, input),

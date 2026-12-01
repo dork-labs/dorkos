@@ -198,12 +198,7 @@ describe('a message for an agent working elsewhere', () => {
     const rooms: RoomWithRoster[] = [];
     for (let index = 0; index < count; index += 1) {
       const room = service.createRoom(
-        {
-          kind: 'channel',
-          title: `Room ${index + 1}`,
-          members: [],
-          agentPaths: ['/agents/ana'],
-        },
+        { kind: 'channel', title: `Room ${index + 1}`, members: [], agentPaths: ['/agents/ana'] },
         human
       );
       // `mention-only` everywhere, so who runs is a property of the message

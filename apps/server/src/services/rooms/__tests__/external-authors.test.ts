@@ -52,8 +52,7 @@ const agentLookup = agentLookupFor({
 describe('external authors in a bridged room', () => {
   let service: RoomService;
   let store: RoomStore;
-  let authors: AuthorRegistry;
-  let runner: ScriptedTurnRunner;
+  let authors: AuthorRegistry, runner: ScriptedTurnRunner;
   let human: string;
   let db: ReturnType<typeof createRoomHarness>['db'];
   let setOwner: ReturnType<typeof createRoomHarness>['setOwner'];
@@ -750,9 +749,7 @@ describe('claiming an external identity as the operator (DOR-1778)', () => {
     it('does not see every room on the machine (seesEveryRoom)', () => {
       const { ownersOwn, phone } = seated();
 
-      expect(service.listRooms(viewerOf(service, phone)).map((room) => room.id)).not.toContain(
-        ownersOwn
-      );
+      expect(service.listRooms(viewerOf(service, phone)).map((r) => r.id)).not.toContain(ownersOwn);
       // …and the owner's own predicate is unaffected, so this is a claim about
       // the linked row and not about the grant having gone missing.
       expect(service.listRooms(viewer).map((room) => room.id)).toContain(ownersOwn);

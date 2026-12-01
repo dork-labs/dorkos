@@ -114,11 +114,8 @@ function registerAgent(name: string, projectPath: string): void {
 }
 
 /** Every reply in the thread, as stored. */
-function storedReplies(thread = rootId, room = roomId) {
-  return service.readHistory(room, viewerOf(service, personId), {
-    limit: 200,
-    threadRootEntryId: thread,
-  });
+function storedReplies(thread = rootId, room = roomId, viewer = viewerOf(service, personId)) {
+  return service.readHistory(room, viewer, { limit: 200, threadRootEntryId: thread });
 }
 
 /** Let the mini app use these rooms. */

@@ -133,7 +133,7 @@ const { registerCapabilitiesAsMcpTools } =
   await import('../../external-mcp/capability-mcp-tools.js');
 const { readOnlyMcpToolNamesOf } = await import('../../external-mcp/tool-security.js');
 const { createDorkLinkLookups } = await import('../../links/link-lookups.js');
-const { callerAuthor } = await import('../../../rooms/service/room-caller-author.js');
+const { callerViewer } = await import('../../../rooms/service/room-caller-author.js');
 import type { CapabilityDeps } from '../capability-definition.js';
 import type { MarketplaceMcpDeps } from '../../../marketplace-mcp/marketplace-mcp-tools.js';
 import { AgentRegistry } from '@dorkos/mesh';
@@ -441,7 +441,7 @@ const registry = composeDorkOsCapabilityRegistry({
     lookups: createDorkLinkLookups({
       db: roomHarness.db,
       rooms: roomHarness.service,
-      roomCaller: (context) => callerAuthor(roomHarness.service, context),
+      roomCaller: (context) => callerViewer(roomHarness.service, context),
       chatExists: async () => false,
     }),
   },
@@ -647,10 +647,7 @@ const requesterDecideProbe = async () => {
 capabilityConformance(registry, {
   name: 'DorkOS capability registry — conformance (real registry)',
   requesterDecideProbe,
-  registeredMcpToolNames: {
-    'in-session': inSessionToolNames,
-    external: externalToolNames,
-  },
+  registeredMcpToolNames: { 'in-session': inSessionToolNames, external: externalToolNames },
   cliVerbs: CLI_VERBS,
   readOnlyToolNames: readOnlyMcpToolNamesOf(registry),
   docsRegistry: composeCapabilityRegistryForDocs(),

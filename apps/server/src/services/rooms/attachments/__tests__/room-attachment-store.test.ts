@@ -24,6 +24,7 @@ import path from 'path';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { RoomAttachmentStore } from '../room-attachment-store.js';
 import type { AuthorRecord } from '../../author-registry.js';
+import { viewerOfAuthor } from '../../__tests__/room-viewers.js';
 
 const fixtureTarget = swappableServer();
 const fixtureServer = fixtureTarget.server;
@@ -63,6 +64,7 @@ let caller: AuthorRecord;
 
 vi.mock('../../../../routes/room-caller.js', () => ({
   resolveCaller: () => caller,
+  resolveCallerViewer: () => ({ author: caller, viewer: () => viewerOfAuthor(caller) }),
 }));
 
 vi.mock('../../../core/config-manager.js', () => ({
