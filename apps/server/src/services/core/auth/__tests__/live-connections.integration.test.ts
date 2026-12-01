@@ -369,7 +369,7 @@ describe('signing out ends what that sign-in had open', () => {
     const refused = await devices('delete', `/sessions/${tabletId}`, 'wifi', phone);
     expect(refused.status).toBe(403);
     expect(refused.body.code).toBe('operator_only');
-    expect((await devices('post', '/sign-out-all', 'wifi', phone)).status).toBe(403);
+    expect((await devices('delete', '/sessions', 'wifi', phone)).status).toBe(403);
     expect(tabletStream.closed()).toBe(false);
 
     // Your own, from Wi-Fi.
@@ -405,7 +405,7 @@ describe('signing out ends what that sign-in had open', () => {
     const hereStream = await openStream('direct', here);
     const awayStream = await openStream('wifi', away);
     const res = await confirmAuthFixture(
-      devices('post', '/sign-out-all', 'direct', here),
+      devices('delete', '/sessions', 'direct', here),
       target.server,
       { Host: LOCAL, Origin: ORIGIN, Cookie: here },
       PASSWORD
@@ -472,7 +472,7 @@ describe('signing out ends what that sign-in had open', () => {
     const { key } = await getAuth()!.api.createApiKey({ body: { userId: ownerId, name: 'k' } });
     for (const [method, url] of [
       ['get', '/sessions'],
-      ['post', '/sign-out-all'],
+      ['delete', '/sessions'],
     ] as const) {
       const res = await request(target.server)
         [method](`/api/devices${url}`)

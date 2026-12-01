@@ -432,7 +432,7 @@ export type SessionRelayDeviceList = z.infer<typeof SessionRelayDeviceListSchema
  * single-use enrol statement it carries is the credential (see
  * `routes/session-relay-passkeys.ts` in the server).
  */
-export const SESSION_RELAY_PASSKEY_FINISH_PATH = '/api/session-relay/passkeys/finish';
+export const SESSION_RELAY_PASSKEY_REGISTRATION_PATH = '/api/session-relay/passkeys/registrations';
 
 /** What the owner calls an approvals passkey, as Settings lists it. No control characters. */
 export const SessionRelayPasskeyLabelSchema = z
@@ -506,7 +506,7 @@ export const SessionRelayPasskeyAttestationSchema = z.object({
  */
 export const SESSION_RELAY_PASSKEY_STATEMENT_MAX_CHARS = 8_192;
 
-/** `POST /api/session-relay/passkeys/finish`: the statement `/start` issued, and the new passkey. */
+/** `POST /api/session-relay/passkeys/registrations`: the statement `/options` issued, and the new passkey. */
 export const SessionRelayPasskeyFinishBodySchema = z.object({
   statement: base64urlText(SESSION_RELAY_PASSKEY_STATEMENT_MAX_CHARS),
   attestation: SessionRelayPasskeyAttestationSchema,

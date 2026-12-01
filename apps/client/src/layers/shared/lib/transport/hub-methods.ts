@@ -19,6 +19,9 @@ import type {
   SessionRelayStatus,
 } from '@dorkos/shared/session-relay-link';
 import { createTransportApiClient } from './api-client';
+import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
+
+const COMPUTERS = '/hub/computers';
 
 /**
  * Create the hub methods bound to a base URL.
@@ -30,8 +33,13 @@ export function createHubMethods(baseUrl: string) {
   // The document also lists the capability mount's 202 approval answer for the
   // relay reads, which a person's own call never gets; the casts keep today's types.
   return {
+    // The list comes in pages (DOR-4982); the settings screen shows it whole.
     async listHubComputers(): Promise<HubComputerList> {
-      return (await api.call('hub.listComputers', {})) as HubComputerList;
+      const read = (cursor?: string) =>
+        api.call('hub.listComputers', {
+          query: { limit: LIST_PAGE_LIMIT, ...(cursor && { cursor }) },
+        });
+      return { computers: (await readAllPages(read, (page) => page.computers, COMPUTERS)).rows };
     },
     async createHubLinkCode(): Promise<HubLinkCode> {
       return (await api.call('hub.createComputersLinkCode', {})) as HubLinkCode;

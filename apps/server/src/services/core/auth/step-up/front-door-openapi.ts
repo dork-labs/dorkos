@@ -65,7 +65,7 @@ export const HELD_WRITES = new Set([
   'post /api/cloud/communities/{communityId}/keep',
   'post /api/cloud/communities/{communityId}/restorations',
   'delete /api/devices/sessions/{id}',
-  'post /api/devices/sign-out-all',
+  'delete /api/devices/sessions',
   // Adding or removing a sign-in check (DOR-3647).
   'post /api/owner-factors/passkeys/options',
   'post /api/owner-factors/authenticator-setups',

@@ -179,8 +179,8 @@ describe('hand route census', () => {
     ).map((entry) => `${entry.method} ${entry.path}`);
     expect(steps.sort()).toEqual([
       'POST /api/owner-factors/passkeys/options',
-      'POST /api/session-relay/passkeys/finish',
       'POST /api/session-relay/passkeys/options',
+      'POST /api/session-relay/passkeys/registrations',
       'POST /api/session-relay/resume',
     ]);
     expect(steps.filter((step) => /[*:]/.test(step))).toEqual([]);

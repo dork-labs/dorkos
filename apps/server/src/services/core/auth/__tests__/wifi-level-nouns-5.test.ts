@@ -54,8 +54,8 @@ describe('the Wi-Fi level after batch 5', () => {
       ['GET /api/owner-factors', 'front-door'],
       ['POST /api/owner-factors/passkeys/options', 'front-door'],
       ['GET /api/session-relay/passkeys', undefined],
-      ['POST /api/session-relay/passkeys/finish', 'front-door'],
-      ['POST /api/devices/sign-out-all', 'sign-out-all'],
+      ['POST /api/session-relay/passkeys/registrations', 'front-door'],
+      ['DELETE /api/devices/sessions', 'sign-out-all'],
       ['POST /api/hub/link', undefined],
     ] as const) {
       expect(answer(line)).toBe(surface);

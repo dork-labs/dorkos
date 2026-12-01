@@ -7530,7 +7530,7 @@
         "x-stability": "internal"
       }
     },
-    "/api/session-relay/passkeys/finish": {
+    "/api/session-relay/passkeys/registrations": {
       "post": {
         "tags": [
           "Session relay"
@@ -7738,7 +7738,7 @@
             }
           }
         },
-        "operationId": "sessionRelay.finishPasskeys",
+        "operationId": "sessionRelay.createPasskeysRegistrations",
         "security": [],
         "x-stability": "internal"
       }
@@ -8182,10 +8182,37 @@
           "Devices"
         ],
         "summary": "Your signed-in devices",
-        "description": "The signed-in person's own live sign-ins: how each came in, when it was made and last used, and which one is asking. Each is named by an opaque id, never its token. A person at this computer whose gate asks for no password sees the owner's.",
+        "description": "The signed-in person's own live sign-ins: how each came in, when it was made and last used, and which one is asking. Each is named by an opaque id, never its token. A person at this computer whose gate asks for no password sees the owner's. A page at a time, the asking one first, then the most recently used: pass `nextCursor` back as `cursor` for the next page; null on the last one.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
         "responses": {
           "200": {
-            "description": "The sign-ins, the asking one first",
+            "description": "One page of sign-ins, the asking one first",
             "content": {
               "application/json": {
                 "schema": {
@@ -8238,12 +8265,30 @@
                     },
                     "canSignOutOthers": {
                       "type": "boolean"
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as `cursor` for the next page; null on the last one."
                     }
                   },
                   "required": [
                     "sessions",
-                    "canSignOutOthers"
+                    "canSignOutOthers",
+                    "nextCursor"
                   ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: `limit` is out of range, the query has another field, or the cursor was not given by this list",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -8270,6 +8315,77 @@
           }
         },
         "operationId": "devices.listSessions",
+        "x-stability": "internal"
+      },
+      "delete": {
+        "operationId": "devices.deleteOtherSessions",
+        "tags": [
+          "Devices"
+        ],
+        "summary": "Sign out everywhere else",
+        "description": "Ends every sign-in but the asking one (all of them when the asker has none) and closes what each had open. Only from the owner at the computer DorkOS runs on or signed in over https, never from a plain-http network sign-in.",
+        "responses": {
+          "200": {
+            "description": "How many sign-ins ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "signedOut": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "signedOut"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (`unauthenticated`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "An agent, a per-user API key or the relay (`person_only`); for a write, not from the app’s own page (`origin_not_allowed`), or not the owner at the computer DorkOS runs on or signed in over https (`operator_only`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          }
+        },
         "x-stability": "internal"
       }
     },
@@ -8347,79 +8463,6 @@
           }
         },
         "operationId": "devices.deleteSessions",
-        "x-stability": "internal"
-      }
-    },
-    "/api/devices/sign-out-all": {
-      "post": {
-        "tags": [
-          "Devices"
-        ],
-        "summary": "Sign out everywhere else",
-        "description": "Ends every sign-in but the asking one (all of them when the asker has none) and closes what each had open. Only from the owner at the computer DorkOS runs on or signed in over https, never from a plain-http network sign-in.",
-        "responses": {
-          "200": {
-            "description": "How many sign-ins ended",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "signedOut": {
-                      "type": "integer",
-                      "minimum": 0
-                    }
-                  },
-                  "required": [
-                    "signedOut"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in (`unauthenticated`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "An agent, a per-user API key or the relay (`person_only`); for a write, not from the app’s own page (`origin_not_allowed`), or not the owner at the computer DorkOS runs on or signed in over https (`operator_only`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "428": {
-            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
-            "headers": {
-              "Cache-Control": {
-                "description": "Always `no-store`: the held action is for this request only.",
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepUpRequired"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "devices.signOutAll",
         "x-stability": "internal"
       }
     },

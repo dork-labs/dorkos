@@ -16,7 +16,7 @@
  *
  * Its own script (`GET /relay-passkey.js`, same origin, no inline script and
  * nothing from anywhere else) reads the fragment, clears it from the address
- * bar, posts the two to `POST /api/session-relay/passkeys/finish`, and shows
+ * bar, posts the two to `POST /api/session-relay/passkeys/registrations`, and shows
  * what happened. Served only to a request at this computer, only on a
  * computer (never a hub) and only while the experiment is on.
  *
@@ -78,7 +78,7 @@ const SCRIPT = `'use strict';
     say('That passkey couldn\\u2019t be read. Start again in Settings.');
     return;
   }
-  fetch('/api/session-relay/passkeys/finish', {
+  fetch('/api/session-relay/passkeys/registrations', {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
