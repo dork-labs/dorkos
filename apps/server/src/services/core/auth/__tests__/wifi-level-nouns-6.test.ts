@@ -84,7 +84,7 @@ describe('the Wi-Fi level after batch 6', () => {
 
   it('refuses nothing new after the batch 6 edit', () => {
     for (const line of [
-      'POST /api/cloud/link/cancel',
+      'DELETE /api/cloud/link-flows/current',
       'GET /api/cloud/status',
       'POST /api/cloud/account/deletion',
       'GET /api/local-browser/handoff/state',

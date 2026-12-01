@@ -76,8 +76,10 @@ export function HeldActionRow({ notification, ended, agent, focused, index }: He
       await transport.cancelHeldConnectorAction(notification.subject.id);
       setState('cancelled');
     } catch (err) {
-      const status = (err as { status?: number }).status;
-      setState(status === 404 ? 'too-late' : 'failed');
+      // Only the hold's own code says it stopped waiting; a bare 404 is a
+      // missing route, and the action may still run.
+      const code = (err as { code?: unknown }).code;
+      setState(code === 'hold_not_waiting' ? 'too-late' : 'failed');
     }
   };
 

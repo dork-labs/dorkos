@@ -20,10 +20,6 @@ import {
 } from '../../core/turn-power/held-chat-mark.js';
 import { isExtensionClientId } from '@dorkos/shared/extension-id';
 import {
-  getPrivateSessionMessageAcceptanceService,
-  PrivateSessionMessageRefusalError,
-} from '../private-messages/acceptance.js';
-import {
   emitLifecycle,
   inFlight,
   launchCarriesHold,
@@ -31,21 +27,13 @@ import {
   launchCeiling,
   launching,
   pending,
-  privateLaunches,
   releases,
   runtimeTurns,
   steering,
   sweptWhileLaunching,
   buildTurnDeps,
 } from './state.js';
-import {
-  endStoppedLaunch,
-  holdInQueue,
-  parkDispatch,
-  reparkBehindLiveRun,
-  returnToQueue,
-  unwatchedSettle,
-} from './park.js';
+import { endStoppedLaunch, holdInQueue, reparkBehindLiveRun, returnToQueue } from './park.js';
 import { rearmLockWaiters, schedulePump } from './pump.js';
 import {
   forgetRecordedHolds,
@@ -62,7 +50,9 @@ import { joinWaitingChatRows } from './join-chat-rows.js';
 import { withRunTurn } from './turn-deps.js';
 import { isOwnersCleanSend } from './owner-send.js';
 import { withKeptCeiling } from './carried-limits.js';
-import { feedRun, launchVerdictOf, runStopAsked } from './run-feed.js';
+import { feedRun, handBackRun, launchVerdictOf, runStopAsked } from './run-feed.js';
+import { forgetLine, lineCrossed, markLaunchDead } from '../turn-port/protected-line.js';
+import type { DispatcherRunFeed } from '../turn-port/facts.js';
 import { forgetHeldRuns, holdRun, releaseRun } from '../turn-port/facts.js';
 import {
   putBackForPause,
@@ -155,32 +145,6 @@ export function launchDispatch(
   plan: DispatchPlan,
   opts: { budgetExhausted: boolean }
 ): Promise<TriggerTurnResult> {
-  const signal = plan.turn.privateDispatchSignal;
-  const started = launchDispatchInner(plan, opts);
-  if (!signal) return started;
-  const launches = privateLaunches.get(signal) ?? new Set<Promise<TriggerTurnResult>>();
-  privateLaunches.set(signal, launches);
-  const completion = started.finally(() => {
-    launches.delete(completion);
-    if (launches.size === 0) privateLaunches.delete(signal);
-  });
-  launches.add(completion);
-  return completion;
-}
-
-/**
- * The launch itself, for {@link launchDispatch}, which only tracks it against a
- * protected host lifetime.
- *
- * @param plan - The message, its session, and the turn's passthroughs
- * @param opts.budgetExhausted - See {@link launchDispatch}
- */
-export function launchDispatchInner(
-  plan: DispatchPlan,
-  opts: { budgetExhausted: boolean }
-): Promise<TriggerTurnResult> {
-  if (plan.turn.privateDispatchSignal?.aborted)
-    return Promise.resolve({ accepted: false, suspended: true });
   if (giveUpIfSpent(plan)) return Promise.resolve({ accepted: false });
   // Its agent is paused: keep the row and start nothing, rather than feed it to
   // a turn the pause refuses and lose it at that turn's start (DOR-4327). Only
@@ -212,6 +176,12 @@ export function launchDispatchInner(
     plan.turn.onSettled?.('failed');
     // The messages behind it are not held up by a launch that never happened.
     schedulePump(plan.sessionKey);
+    return Promise.resolve({ accepted: false });
+  }
+  // A protected start never re-parks (T11b, §4.7): where it would wait, it hands
+  // its run back, and the space side gives its claim back.
+  if (plan.turn.protectedTurn && verdict.kind !== 'starting') {
+    handBackProtected(plan);
     return Promise.resolve({ accepted: false });
   }
   if (verdict.kind === 'busy') {
@@ -246,7 +216,9 @@ export function launchDispatchInner(
   const clearIfOurs = (opts?: { keepHold?: true }): void => {
     // A launch that started no turn: its words go back in line (transition 8),
     // unless something on the way out already cancelled its run.
-    if (!turnStarted) feedRun(plan, 'back in line', (feed, runId) => feed.backInLine(runId));
+    if (!turnStarted)
+      feedRun(plan, 'back in line', (feed, runId) => endUnstartedLaunch(plan, feed, runId));
+    if (plan.runId !== undefined && plan.turn.protectedTurn) forgetLine(plan.runId);
     if (plan.runId !== undefined && opts?.keepHold !== true) releaseRun(plan.runId);
     launching.delete(messageId);
     if (inFlight.get(sessionKey)?.token === token) inFlight.delete(sessionKey);
@@ -354,8 +326,7 @@ export function launchDispatchInner(
         ? { carriedMarks: { outsider: true as const } }
         : {}),
       ...(turn.stallTimeoutMs !== undefined ? { stallTimeoutMs: turn.stallTimeoutMs } : {}),
-      ...(turn.privateReceiptId !== undefined ? { privateReceiptId: turn.privateReceiptId } : {}),
-      ...(turn.privateDispatchSignal ? { privateDispatchSignal: turn.privateDispatchSignal } : {}),
+      ...(turn.protectedTurn ? { protectedTurn: turn.protectedTurn } : {}),
       ...(turn.unattended || kept?.unattended === true ? { unattended: true } : {}),
       // The turn is running: THIS is the instant the message stops waiting, and
       // every window is told so in the same beat — a queue chip that outlives
@@ -371,15 +342,11 @@ export function launchDispatchInner(
         heldByPause = pausedAgentOfPlan(plan);
         if (heldByPause) return;
         recoveryFailures.delete(messageId);
-        if (turn.privateReceiptId !== undefined) {
-          emitQueueUpdate(sessionKey);
-        } else {
-          // Kept, so a pause that cuts the turn before the agent reads it can
-          // put the row back (DOR-4353), even once delivery deleted it.
-          startedRow = getMessageQueueStore()?.get(messageId);
-          forgetRuntimeMessageId(messageId);
-          if (startedRow) emitQueueUpdate(sessionKey);
-        }
+        // Kept, so a pause that cuts the turn before the agent reads it can
+        // put the row back (DOR-4353), even once delivery deleted it.
+        startedRow = getMessageQueueStore()?.get(messageId);
+        forgetRuntimeMessageId(messageId);
+        if (startedRow) emitQueueUpdate(sessionKey);
         // A launch the wait bound forced claimed no slot, so it met the lock as
         // a stranger would. Running now, it IS the session's turn, and claims
         // the slot: otherwise the next message reads the session as idle and
@@ -440,18 +407,12 @@ export function launchDispatchInner(
           clearIfOurs();
           return;
         }
-        // Held until its run has ended, so a receipt settle that throws can
-        // never leave a live run nobody in this process holds.
+        // Held until its run has ended, so no live run is left that nobody in
+        // this process holds.
         clearIfOurs({ keepHold: true });
-        try {
-          if (turn.privateReceiptId !== undefined) {
-            getPrivateSessionMessageAcceptanceService()?.settle(turn.privateReceiptId, turnOutcome);
-          }
-        } finally {
-          // The status moves now, at settle, never at `turn_end` (§4.7).
-          if (turnStarted) recordTurnSettled(plan, turnOutcome, reason);
-          if (plan.runId !== undefined) releaseRun(plan.runId);
-        }
+        // The status moves now, at settle, never at `turn_end` (§4.7).
+        if (turnStarted) recordTurnSettled(plan, turnOutcome, reason);
+        if (plan.runId !== undefined) releaseRun(plan.runId);
         emitLifecycle({
           phase: 'settled',
           messageId,
@@ -467,7 +428,7 @@ export function launchDispatchInner(
   } catch (err) {
     // What becomes of the words is decided before the slot goes back, so a
     // cancel writes 9 and only a run going back in line writes 8.
-    endFailedStart(plan, err);
+    endFailedStart(plan);
     clearIfOurs();
     // Rejected with what was thrown, unchanged: `triggerTurn` throws typed
     // errors its callers narrow on, and re-wrapping would cost them that.
@@ -492,41 +453,9 @@ export function launchDispatchInner(
       }
       // Whatever happens now, it is no longer waiting on background work.
       if (setQueuedWaitingOn(messageId, undefined)) emitQueueUpdate(sessionKey);
-      if (result.suspended) {
-        clearIfOurs();
-        return result;
-      }
       if (result.stopped) {
         endStoppedLaunch(plan);
         clearIfOurs();
-        return result;
-      }
-      if (result.deferred) {
-        // Install the deadline before releasing the slot schedules another pump.
-        try {
-          parkDispatch(plan, unwatchedSettle(plan), {
-            notBefore: result.deferred.nextEligibleAt,
-          });
-        } catch (error) {
-          const service = getPrivateSessionMessageAcceptanceService();
-          if (turn.privateReceiptId && service?.isPreclaimRefusal(turn.privateReceiptId, error)) {
-            service.cancel(
-              turn.privateReceiptId,
-              error instanceof PrivateSessionMessageRefusalError
-                ? error.code
-                : 'authority_changed_before_dispatch'
-            );
-            emitQueueUpdate(sessionKey);
-          } else if (turn.privateReceiptId) {
-            parkDispatch(plan, unwatchedSettle(plan), {
-              notBefore: result.deferred.nextEligibleAt,
-              schedulingRetry: true,
-            });
-          }
-          throw error;
-        } finally {
-          clearIfOurs();
-        }
         return result;
       }
       // A refused turn never settles, so nothing else will hand the slot back.
@@ -537,7 +466,7 @@ export function launchDispatchInner(
       return result;
     },
     (err: unknown) => {
-      endFailedStart(plan, err);
+      endFailedStart(plan);
       clearIfOurs();
       throw err;
     }
@@ -545,25 +474,48 @@ export function launchDispatchInner(
 }
 
 /**
- * A launch threw before any turn started: a protected message its final check
- * refused is cancelled, anything else counts as a failed start and goes back
- * in line, or is given up once a recovered row has failed enough.
+ * A launch threw before any turn started: it counts as a failed start and goes
+ * back in line, or is given up once a recovered row has failed enough.
  *
  * @param plan - The message whose launch threw
  * @param err - What was thrown
  */
-function endFailedStart(plan: DispatchPlan, err: unknown): void {
-  const receiptId = plan.turn.privateReceiptId;
-  const service = getPrivateSessionMessageAcceptanceService();
-  if (
-    receiptId !== undefined &&
-    err instanceof PrivateSessionMessageRefusalError &&
-    service?.isPreclaimRefusal(receiptId, err)
-  ) {
-    service.cancel(receiptId, err.code);
-    emitQueueUpdate(plan.sessionKey);
-    return;
-  }
+function endFailedStart(plan: DispatchPlan): void {
   countRecoveredFailure(plan);
   if (!giveUpIfSpent(plan)) returnToQueue(plan);
+}
+
+/**
+ * A launch that started no turn, on its way out: a protected start's run is
+ * handed back before the line (the space side gives its claim back), or
+ * cancelled `outcome_unknown` once the runtime was given its words (T11b,
+ * §4.7). Any other run's words go back in line (transition 8).
+ *
+ * @param plan - The launching message.
+ * @param feed - The run record's feed.
+ * @param runId - Its run.
+ */
+export function endUnstartedLaunch(
+  plan: Pick<DispatchPlan, 'turn'>,
+  feed: DispatcherRunFeed,
+  runId: string
+): void {
+  if (!plan.turn.protectedTurn) return feed.backInLine(runId);
+  markLaunchDead(runId);
+  if (lineCrossed(runId)) feed.cancel(runId, 'outcome_unknown');
+  else feed.handBack(runId);
+}
+
+/**
+ * A protected start that cannot launch now hands its run back at once rather
+ * than wait in this process (T11b, §4.7 "Never parked").
+ *
+ * @param plan - The protected message.
+ */
+export function handBackProtected(plan: DispatchPlan): void {
+  pending.delete(plan.messageId);
+  if (plan.runId !== undefined) markLaunchDead(plan.runId);
+  handBackRun(plan);
+  plan.turn.onSettled?.('failed');
+  schedulePump(plan.sessionKey);
 }

@@ -1,10 +1,10 @@
 /** Private file resolution and verification for the prepared Windows custody helper. */
-import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
-import { lstat, open, readdir, realpath } from 'node:fs/promises';
+import { lstat, readdir, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { TextDecoder } from 'node:util';
 import { fileURLToPath, URL } from 'node:url';
+import { checkedBytes, sameEntry } from './artifact-files.mjs';
 
 const SOURCE_ORIGIN = 'packages/test-utils/native/windows-run-custody';
 const artifactName = 'windows-run-custody.exe';
@@ -106,16 +106,6 @@ function isRelativeSource(name) {
   return parts[0].toLowerCase() !== 'dist' && parts.every((part) => part && !/[. ]$/.test(part));
 }
 
-function sameEntry(first, second) {
-  return (
-    first.dev === second.dev &&
-    first.ino === second.ino &&
-    first.size === second.size &&
-    first.mtimeNs === second.mtimeNs &&
-    first.ctimeNs === second.ctimeNs
-  );
-}
-
 async function checkedLeaf(path) {
   const stat = await lstat(path, { bigint: true });
   if (!stat.isDirectory() || (await realpath(path)) !== path)
@@ -124,46 +114,6 @@ async function checkedLeaf(path) {
   if (names.length !== 2 || !names.includes(artifactName) || !names.includes(manifestName))
     throw new Error('Windows custody artifact directory needs exactly its binary and manifest');
   return stat;
-}
-
-async function checkedBytes(path, limit) {
-  const listed = await lstat(path, { bigint: true });
-  if (!listed.isFile() || listed.nlink !== 1n || (await realpath(path)) !== path)
-    throw new Error('Windows custody artifact input is not a canonical regular file');
-  const file = await open(path, 'r');
-  try {
-    const before = await file.stat({ bigint: true });
-    if (
-      !before.isFile() ||
-      before.nlink !== 1n ||
-      !sameEntry(listed, before) ||
-      before.size < 1n ||
-      before.size > BigInt(limit)
-    )
-      throw new Error('Windows custody artifact input has an unexpected identity or size');
-
-    const bytes = Buffer.alloc(Number(before.size) + 1);
-    let offset = 0;
-    while (offset < bytes.length) {
-      const { bytesRead } = await file.read(bytes, offset, bytes.length - offset, offset);
-      if (!bytesRead) break;
-      offset += bytesRead;
-    }
-    const after = await file.stat({ bigint: true });
-    const current = await lstat(path, { bigint: true });
-    if (
-      offset !== Number(before.size) ||
-      !sameEntry(before, after) ||
-      !sameEntry(before, current) ||
-      !current.isFile() ||
-      after.nlink !== 1n ||
-      current.nlink !== 1n
-    )
-      throw new Error('Windows custody artifact input changed while reading');
-    return bytes.subarray(0, offset);
-  } finally {
-    await file.close();
-  }
 }
 
 /** Locate and verify the prepared helper for the selected architecture. Performs no setup. */

@@ -3,8 +3,6 @@
  * §Detailed Design 1) — the write path that makes the credential-gated
  * providers reachable without a restart.
  *
- * - `GET    /api/connectors/providers` — setup status per provider, plus every
- *   way set up to reach apps and the one new apps use.
  * - `PUT    /api/connectors/providers/:provider/credential` — store the vendor
  *   key (body `{ secret }`), reload the provider live, return the fresh status.
  * - `DELETE /api/connectors/providers/:provider/credential` — remove the key
@@ -13,7 +11,10 @@
  * Saving or removing a key is the owner's alone: never an agent, and with
  * login on never another signed-in account (DOR-2678). Once an owner exists,
  * saving one also waits for them to confirm it's them; removing one stays
- * immediate (DOR-4355). Reading the statuses stays open; they carry no secret.
+ * immediate (DOR-4355). Reading the statuses stays open, as
+ * `connectors.list_providers` on the capability mount
+ * (`services/connectors/provider-keys/provider-key-capabilities.ts`, DOR-4978);
+ * they carry no secret.
  *
  * SECURITY: mirrors `storeRuntimeCredential` (`services/runtimes/connect/
  * credentials.ts`, DOR-280): the secret goes straight into the encrypted
@@ -85,14 +86,6 @@ export function createConnectorProvidersRoutes(deps: ConnectorProvidersRouterDep
   const { bootstrapper, credentialStore } = deps;
 
   router.use(migrationHealthGate(bootstrapper));
-
-  router.get('/', async (c) => {
-    const [providers, appConnections] = await Promise.all([
-      bootstrapper.listStatuses(),
-      bootstrapper.appConnections(),
-    ]);
-    return c.json({ providers, appConnections });
-  });
 
   router.put('/:provider/credential', async (c) => {
     const refused = keyChangeRefusal(c);

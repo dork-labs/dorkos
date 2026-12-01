@@ -161,7 +161,12 @@ export interface DispatchSessionMessageOpts {
    */
   turnOptions?: Pick<
     DispatchMessageOpts,
-    'systemPromptAppend' | 'settings' | 'taskTurn' | 'relayTurn' | 'approvalVerdict'
+    | 'systemPromptAppend'
+    | 'settings'
+    | 'taskTurn'
+    | 'relayTurn'
+    | 'approvalVerdict'
+    | 'protectedTurn'
   >;
 }
 

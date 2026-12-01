@@ -61,8 +61,12 @@ export const GLOBAL_MCP_STORE = {
 /** The sentence for a server name that names nothing. */
 export const NO_SUCH_SERVER = 'There is no MCP server by that name.';
 
+/** What an agent or a program holding a key is told by the two lists (DOR-4978). */
+export const GLOBAL_MCP_READ_PERSON_ONLY = 'Only a person can see these servers, in the app.';
+
 /** Every refusal these doors answer with, by tool code. */
 export const GLOBAL_MCP_TOOL_REFUSALS: Readonly<Record<string, GlobalMcpToolRefusal>> = {
+  GLOBAL_MCP_READ_PERSON_ONLY: { code: 'person_only', detail: GLOBAL_MCP_READ_PERSON_ONLY },
   GLOBAL_MCP_NOT_FOUND: {
     code: 'not_found',
     detail: NO_SUCH_SERVER,

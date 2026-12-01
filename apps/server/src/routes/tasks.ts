@@ -61,7 +61,6 @@ import { mountTaskModeUndo } from './task-mode-undo.js';
 import type { TasksRouterDeps } from './tasks-deps.js';
 import { createTaskHttp } from './tasks-create-http.js';
 import { updateTaskHttp } from './tasks-update-http.js';
-import { loadTemplates } from '../services/tasks/task-templates.js';
 import { presentTasks } from './task-view-reader.js';
 import { logger } from '../lib/logger.js';
 import type { UnconfirmedStop } from '../services/tasks/run-cancel.js';
@@ -86,7 +85,7 @@ const UNCONFIRMED_STOP: Readonly<Record<UnconfirmedStop, string>> = {
  * @returns The routes, to mount at `/api/tasks`.
  */
 export function createTasksRoutes(deps: TasksRouterDeps): Hono<ApiEnv> {
-  const { store, scheduler, registrar, dorkHome, meshCore, activity: activityService } = deps;
+  const { store, scheduler, registrar, meshCore, activity: activityService } = deps;
   const router = new Hono<ApiEnv>();
 
   /** One task, ready to send: run times attached, its proposer named, its project stamped. */
@@ -95,10 +94,8 @@ export function createTasksRoutes(deps: TasksRouterDeps): Hono<ApiEnv> {
     return presented as Task;
   }
 
-  // The list and the runs are capabilities the mount serves (DOR-4978,
+  // The list, the runs and the templates are capabilities the mount serves (DOR-4978,
   // `services/tasks/view/task-view-capabilities.ts`).
-
-  router.get('/templates', async (c) => c.json(await loadTemplates(dorkHome)));
 
   router.post('/', (c) => createTaskHttp(c, deps, present));
 

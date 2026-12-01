@@ -6,6 +6,7 @@
  *
  * A fixture directory answers levels a Mac never has, only to show the gate refuses.
  */
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Member, SpaceInCall } from '@dorkos/shared/permissions';
 import {
@@ -216,12 +217,38 @@ describe('memberMay', () => {
   });
 });
 
+/** A site's file (`at` is `file:line`, relative to `apps/server/src`). */
+const serverFile = (at: string) => new URL(`../../../../${at.split(':')[0]}`, import.meta.url);
+
 describe('the named-action table (§8.5)', () => {
-  it('holds all 54 sites once each, and each name agrees on its area, tier, person and rule', () => {
+  it('lists, per file, as many rooms.see_error_detail sites as the file makes checks for it', () => {
+    // Purpose: fails if a listed site's check was removed, or a site is listed that no call
+    // backs. Both kinds count, so G7's swap of an owner check for the named action keeps it.
+    const action = 'rooms.see_error_detail';
+    const listed = new Map<string, number>();
+    for (const row of NAMED_ACTIONS.filter((r) => r.name === action)) {
+      for (const site of row.sites.filter((s) => s.role === 'check')) {
+        const file = site.at.split(':')[0]!;
+        listed.set(file, (listed.get(file) ?? 0) + (site.checks ?? 1));
+      }
+    }
+    const calls = new RegExp(
+      `\\b(?:isOwnerCaller|isInstallOwner)\\(|\\bmemberMay(?:AtRoute)?\\([^)]*'${action}'`,
+      'g'
+    );
+    for (const [file, n] of listed) {
+      const found = readFileSync(serverFile(file), 'utf8').match(calls)?.length ?? 0;
+      expect(found, file).toBe(n);
+    }
+  });
+
+  it('holds all 51 sites once each, and each name agrees on its area, tier, person and rule', () => {
     // Purpose: fails if a site were dropped, listed twice, or one name asked at two levels.
     const sites = NAMED_ACTIONS.flatMap((row) => row.sites);
     const count = sites.reduce((sum, site) => sum + (site.checks ?? 1), 0);
-    expect(count).toBe(54);
+    expect(count).toBe(51);
+    // Each site's file exists; its line moves as the G steps land, so only the file is held.
+    for (const { at } of sites) expect(existsSync(serverFile(at)), at).toBe(true);
     expect(new Set(sites.map((site) => site.at)).size).toBe(sites.length);
     const byName = new Map<string, string>();
     for (const row of NAMED_ACTIONS) {

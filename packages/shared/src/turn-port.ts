@@ -56,6 +56,7 @@ import {
 import type { DirectoryGrant, TurnPermissionCeiling, TurnStarter } from './agent-runtime.js';
 import { RunEndingSchema, RunStatusSchema, type RunStatus } from './run-schemas.js';
 import { ChatBoxSchema, type ChatBox } from './turn-chat-box.js';
+import { protectedStartFields } from './turn-start-carries.js';
 import type { ApprovalVerdictData } from './additional-context.js';
 
 // The record's words live in `run-schemas.ts`, which the session stream reads too.
@@ -349,18 +350,20 @@ export function wireOriginOf(origin: TurnOrigin): WireOrigin {
  * A run with a deadline (`notAfter`) never waits as a row, whatever its
  * origin: a row never expires by the clock (ADR `260811-184735`), so a
  * caller that asked not to run late (a widget click, T7) waits at its source.
+ * A protected source's start (`protectedWords`, T11b) never does either.
  *
- * @param start - The start: what is starting the turn, its chat box details
- *   and its deadline, when its caller set one.
+ * @param start - The start: what is starting the turn, its chat box details,
+ *   its deadline when its caller set one, and whether its words are protected.
  * @returns True when the words wait in the composer.
  */
 export function wordsWaitInComposer(start: {
   origin: TurnOrigin;
   chatBox?: ChatBox | undefined;
   notAfter?: number | null | undefined;
+  protectedWords?: true | undefined;
 }): boolean {
   const { origin, notAfter } = start;
-  if (notAfter !== undefined && notAfter !== null) return false;
+  if ((notAfter !== undefined && notAfter !== null) || start.protectedWords) return false;
   return (
     origin.kind === 'interactive' ||
     origin.kind === 'session-relay' ||
@@ -815,6 +818,8 @@ const callerTurnFields = {
   room: RoomTurnSchema.optional(),
   /** The chat box's launch details (T6c). See {@link ChatBoxSchema}. */
   chatBox: ChatBoxSchema.optional(),
+  /** A protected source's start (T11b). See `turn-start-carries.ts`. */
+  ...protectedStartFields(TurnPermissionCeilingSchema),
 };
 
 // === Space face ===

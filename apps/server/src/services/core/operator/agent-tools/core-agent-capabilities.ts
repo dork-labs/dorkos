@@ -12,7 +12,7 @@
  * - **The gate.** Each is gated by its old tool name (`gateActionId`), so a
  *   stored setting, the settings row and the audit name keep that id. All four
  *   read, with no area a person can switch off (`always on`), as their hand
- *   rows said (`mcp-tool-tiers.ts`, where they were).
+ *   rows said (the hand table, gone since C9b).
  * - **Tokenless access.** `ping`, `get_server_info` and `get_session_count`
  *   keep the tokenless access they had on the login-off `/mcp` server, now by
  *   their own declaration (`readOnlyCarveOut`) rather than the hand list in

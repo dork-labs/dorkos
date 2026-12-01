@@ -35,10 +35,16 @@ import { SESSION_READ_TOOL_REFUSALS } from '../services/session/reads/session-re
 import { CONNECTION_OWNER_TOOL_REFUSALS } from '../services/connectors/resources/owner-refusals.js';
 import { EXTENSION_DOOR_TOOL_REFUSALS } from '../services/extensions/http-capabilities/extension-door-words.js';
 import { CLOUD_READ_TOOL_REFUSALS } from '../services/core/cloud/cloud-read-refusals.js';
+import { CONNECTION_ACCESS_TOOL_REFUSALS } from '../services/connectors/owner-access/owner-access-capabilities.js';
 import { NOTIFICATION_DOOR_TOOL_REFUSALS } from '../services/notifications/doors/notification-door-refusals.js';
 import { PORT_CHECK_TOOL_REFUSALS } from '../services/core/runtime-doors/port-check-capability.js';
+import { PERSON_DOOR_TOOL_REFUSALS } from '../services/identity/doors/person-door-refusals.js';
 import { DEFAULT_AGENT_TOOL_REFUSALS } from '../services/core/config/default-agent/default-agent-capability.js';
 import { RELAY_SETUP_TOOL_REFUSALS } from '../services/relay/setup-reads/relay-setup-words.js';
+import { HARNESS_TOOL_REFUSALS } from '../services/core/runtime-doors/harness-status-capability.js';
+import { CLAIM_FEED_TOOL_REFUSALS } from '../services/relay/claim-feed/claim-feed-words.js';
+import { PROJECT_TOOL_REFUSALS } from '../services/projects/project-capabilities.js';
+import { TEAM_TOOL_REFUSALS } from '../services/identity/team-capabilities.js';
 import {
   CAPABILITY_SERVICES,
   serviceOffSentence,
@@ -269,6 +275,11 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   },
   DIFF_WRITE_NOT_ALLOWED: { code: 'forbidden', detail: 'DorkOS isn’t allowed to write this file.' },
   WORKSPACE_NOT_FOUND: { code: 'not_found', detail: 'No workspace with that id.' },
+  // A workspace's dev ports (DOR-4978): the hand route's sentence.
+  WORKSPACE_NOT_MANAGED: {
+    code: 'not_found',
+    detail: 'That path isn’t inside a managed workspace.',
+  },
   // A person's work queue doors kept the hand routes' sentences when they moved
   // onto the mount (`services/work-queue/work-queue-person-capabilities.ts`).
   WORK_QUEUE_AGENT_NOT_FOUND: { code: 'not_found', detail: 'No agent on the team has that id.' },
@@ -347,12 +358,22 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   ...EXTENSION_DOOR_TOOL_REFUSALS,
   // The DorkOS account reads kept the hand routes' codes and sentences (DOR-4978).
   ...CLOUD_READ_TOOL_REFUSALS,
+  // The owner's access doors over connected apps kept theirs too (DOR-4978).
+  ...CONNECTION_ACCESS_TOOL_REFUSALS,
   // The Inbox's read state and the push devices kept the hand routes' code and sentences.
   ...NOTIFICATION_DOOR_TOOL_REFUSALS,
   // The port check kept its own too (DOR-4978).
   ...PORT_CHECK_TOOL_REFUSALS,
+  ...PERSON_DOOR_TOOL_REFUSALS,
   // The chat-connection setup reads kept the hand routes' codes and sentences (DOR-4978).
   ...RELAY_SETUP_TOOL_REFUSALS,
+  // A project's agent-file status kept its hand route's codes and sentences (DOR-4978).
+  ...HARNESS_TOOL_REFUSALS,
+  // The claim feed kept its hand routes' codes and sentences (DOR-4978).
+  ...CLAIM_FEED_TOOL_REFUSALS,
+  // The project list and the team roster kept the hand routes' codes and sentences (DOR-4978).
+  ...PROJECT_TOOL_REFUSALS,
+  ...TEAM_TOOL_REFUSALS,
   // The default agent kept its hand route's code and sentence (DOR-4978).
   ...DEFAULT_AGENT_TOOL_REFUSALS,
 };

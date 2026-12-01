@@ -10,7 +10,6 @@
  * | Edge                                    | Actor                                   | Surface |
  * | --------------------------------------- | --------------------------------------- | ------- |
  * | Every HTTP request (`middleware/audit-actor.ts`) | the agent, program or person calling | `http` / `app` / `mcp` |
- * | A hand-registered MCP tool call (`core/mcp-tool-gate.ts`) | the calling agent, or unidentified | `mcp` |
  * | A capability invocation with an identity (`core/capabilities/registry.ts`) | that agent | `mcp` |
  *
  * ## The scope that must not leak

@@ -21,7 +21,11 @@
  * @module server/services/rooms/notices/notice-copy
  */
 import { runtimeDisplayName } from '@dorkos/shared/agent-runtime';
-import type { RoomEntryBody, RoomWaitingKind } from '@dorkos/shared/room-schemas';
+import {
+  sessionPointerPhrase,
+  type RoomEntryBody,
+  type RoomWaitingKind,
+} from '@dorkos/shared/room-schemas';
 import { MENTION_PATTERN } from '../mentions.js';
 import type { BudgetRefusalScope } from '../limits/turn-budget.js';
 
@@ -322,17 +326,51 @@ export function buildSlotWaitNotice(agentName: string, subjectAuthorId: string):
  * @param stopped - How many in-flight turns were actually interrupted. Zero is a
  *   real and useful answer: it says the room was already idle, which is what a
  *   second press means.
+ * @param handedOff - Work this room handed to an agent's own chat that is still
+ *   going there (DOR-5563). Then the line no longer opens "Everything here was
+ *   stopped", which reads as if that work stopped too: it says the turns in the
+ *   room were stopped, and that the handed-off work goes on. One chat is named
+ *   and linked; several are counted.
  */
-export function buildHaltedNotice(stopped: number): RoomEntryBody {
+export function buildHaltedNotice(stopped: number, handedOff: HandedOffWork[] = []): RoomEntryBody {
+  const here =
+    stopped === 0
+      ? 'Everything here was stopped. Nothing was running at the time.'
+      : stopped === 1
+        ? 'Everything here was stopped. One agent was working and has been interrupted; send a message to start again.'
+        : `Everything here was stopped. ${stopped} agents were working and have been interrupted; send a message to start again.`;
+  if (handedOff.length === 0) return { text: here, notice: 'halted' };
+  // Work this room handed to an agent's own chat left the room, and Stop here
+  // does not reach it (DOR-5563). The line must not say it stopped: it says the
+  // work goes on, and where to stop it.
+  const turns = here.replace(
+    'Everything here was stopped.',
+    'The turns in this room were stopped.'
+  );
+  const [only] = handedOff as [HandedOffWork];
+  if (handedOff.length > 1 || only.name === null) {
+    const where = handedOff.length === 1 ? 'one chat' : `${handedOff.length} chats`;
+    return { text: `${turns} Handed-off work is still going in ${where}.`, notice: 'halted' };
+  }
   return {
-    text:
-      stopped === 0
-        ? 'Everything here was stopped. Nothing was running at the time.'
-        : stopped === 1
-          ? 'Everything here was stopped. One agent was working and has been interrupted; send a message to start again.'
-          : `Everything here was stopped. ${stopped} agents were working and have been interrupted; send a message to start again.`,
+    text: `${turns} ${only.name} is still working in its own chat. ${sessionPointerPhrase(only.name)} to stop it.`,
     notice: 'halted',
+    subjectAuthorId: only.authorId,
+    handedOff: { sessionId: only.sessionId },
   };
+}
+
+/**
+ * Work a room handed off to an agent's own chat that is still going there: a
+ * hand-off's ending, which a room's Stop does not reach (DOR-5563).
+ */
+export interface HandedOffWork {
+  /** The agent's author id in the room. */
+  authorId: string;
+  /** Its display name, as the line names it; `null` when the room no longer knows it. */
+  name: string | null;
+  /** The agent's own chat, where the work runs and is stopped. */
+  sessionId: string;
 }
 
 /** What a per-agent stop found when it arrived. */

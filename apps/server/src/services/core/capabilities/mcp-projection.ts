@@ -133,13 +133,11 @@ export function capabilityMcpInputObject(capability: CapabilityDefinition): z.Zo
 }
 
 /**
- * The retry argument shared by approval-eligible ordinary capabilities and
- * gated hand tools, as a one-key field map.
+ * The retry argument of an approval-eligible capability, as a one-key field map.
  *
- * Both {@link capabilityMcpInputObject} and `services/core/mcp-tool-gate.ts`
- * advertise this field under their existing `canRaiseApproval` rule. A full
- * ordinary object rejects an unadvertised token; a hand tool's raw SDK shape
- * may strip it. Either would prevent a retry from presenting the approval.
+ * {@link capabilityMcpInputObject} advertises this field under the
+ * `canRaiseApproval` rule. A full object rejects an unadvertised token, which
+ * would prevent a retry from presenting the approval.
  * Keeping one definition makes the advertised field match
  * {@link splitApprovalToken}, which removes it before registry parsing and
  * input-hash binding.

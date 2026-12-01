@@ -38,6 +38,8 @@ import {
   BridgeCatchUp,
   BridgedAskDelivery,
   ChatBridgePresence,
+  signalSubjectWhileBound,
+  subjectWhileBound,
   type BridgeStore,
   type BridgeRoomOps,
   type IngestRoomOps,
@@ -495,10 +497,11 @@ export class BindingSubsystem {
           chatNotice,
         });
 
-        // The outbound half (chats-as-channels §6), when the extra rooms reads
-        // are wired. Built here so it shares the lifecycle and the one
-        // `bindingStore`/`relayCore` the whole subsystem already holds.
-        if (deps.roomStore && deps.roomAuthors && deps.resolveBridgeSubject) {
+        // The outbound half (chats-as-channels §6). Every sender below reaches a chat only
+        // through this resolver: delivery requires the chat's binding to point at the room.
+        const resolveSubject =
+          deps.resolveBridgeSubject && subjectWhileBound(deps.resolveBridgeSubject, bindingStore);
+        if (deps.roomStore && deps.roomAuthors && resolveSubject) {
           // The Approve/Deny card for a room-bound Ask (spec `ask-entitlement`
           // §5.2), built BEFORE outbound delivery because delivery asks it
           // whether a card is already standing before sending the waiting
@@ -513,7 +516,7 @@ export class BindingSubsystem {
                   members: deps.roomMembers,
                   authors: deps.roomAuthors,
                   approverAllowlistFor: deps.approverAllowlistFor,
-                  resolveSubject: deps.resolveBridgeSubject,
+                  resolveSubject,
                   publisher: deps.relayCore,
                 })
               : undefined;
@@ -526,7 +529,7 @@ export class BindingSubsystem {
             authors: deps.roomAuthors,
             publisher: deps.relayCore,
             lifecycle: bridgeLifecycle,
-            resolveSubject: deps.resolveBridgeSubject,
+            resolveSubject,
             operatorAuthorId: deps.operatorAuthorId,
             operatorDisplayName: deps.operatorDisplayName,
             ...(asks ? { asks } : {}),
@@ -564,14 +567,11 @@ export class BindingSubsystem {
           });
         }
 
-        // The presence forwarder (chats-as-channels §6.8), independent of the
-        // outbound entry-delivery block above: it needs only the bridge store,
-        // the subject resolver, and a way to emit a live relay signal — never
-        // `roomStore`/`roomAuthors`, which are entry-delivery-specific.
+        // The presence forwarder (§6.8): the same rule plus a pause (a signal skips the gate).
         if (deps.resolveBridgeSubject && deps.relaySignal) {
           const presence = new ChatBridgePresence({
             bridges: deps.roomBridges,
-            resolveSubject: deps.resolveBridgeSubject,
+            resolveSubject: signalSubjectWhileBound(deps.resolveBridgeSubject, bindingStore),
             publisher: { signal: deps.relaySignal },
           });
           deps.registerSignalListener?.((roomId, signal, authorId, payload) => {

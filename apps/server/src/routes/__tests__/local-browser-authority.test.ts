@@ -26,6 +26,7 @@ vi.mock('../../services/core/auth/index.js', async (importOriginal) => ({
   readOwnerAccount: () => ({ id: 'user_owner', name: 'Owner' }),
 }));
 
+import '../../__tests__/wire-computer-owner.js';
 import { createLocalBrowserRoutes } from '../local-browser.js';
 import type { LocalBrowserService } from '../../services/session/local-browser/service.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';

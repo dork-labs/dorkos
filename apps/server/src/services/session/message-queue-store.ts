@@ -26,10 +26,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   sessionMessageQueue,
-  sessionMessageAcceptanceReceipts,
-  canvasDocBatches,
   and,
-  notInArray,
   eq,
   inArray,
   max,
@@ -716,21 +713,7 @@ export class MessageQueueStore {
       const moving = tx
         .select()
         .from(sessionMessageQueue)
-        .where(
-          and(
-            eq(sessionMessageQueue.sessionId, fromId),
-            notInArray(
-              sessionMessageQueue.id,
-              tx
-                .select({ id: sessionMessageAcceptanceReceipts.queueMessageId })
-                .from(sessionMessageAcceptanceReceipts)
-                .innerJoin(
-                  canvasDocBatches,
-                  eq(canvasDocBatches.admissionReceiptId, sessionMessageAcceptanceReceipts.id)
-                )
-            )
-          )
-        )
+        .where(eq(sessionMessageQueue.sessionId, fromId))
         .orderBy(sessionMessageQueue.position)
         .all();
       if (moving.length === 0) return;

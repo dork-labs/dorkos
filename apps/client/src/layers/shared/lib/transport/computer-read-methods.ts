@@ -55,14 +55,16 @@ export function createComputerReadMethods(baseUrl: string) {
         runtime: opts?.runtime,
         limit: LIST_PAGE_LIMIT,
       };
-      const read = (cursor?: string) =>
-        api.call('commands.list', {
+      type Page = CommandRegistry & { nextCursor: string | null };
+      // A capability's answer types a person's-yes wait beside the page; a read never waits.
+      const read = async (cursor?: string) =>
+        (await api.call('commands.list', {
           query: {
             refresh: refresh && !cursor ? ('true' as const) : undefined,
             ...query,
             ...(cursor && { cursor }),
           },
-        });
+        })) as Page;
       const { first, rows } = await readAllPages(read, (page) => page.commands, '/commands');
       return { commands: rows, lastScanned: first.lastScanned };
     },

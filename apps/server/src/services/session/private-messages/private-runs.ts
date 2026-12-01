@@ -17,6 +17,7 @@ import type { DbTransaction } from '@dorkos/db';
 import type { TurnOrigin } from '@dorkos/shared/turn-port';
 import { logger } from '../../../lib/logger.js';
 import type { MessageQueueStore } from '../message-queue-store.js';
+import { privateSourceRowId } from '../message-dispatcher/private-source-row.js';
 import { turnFacts } from '../turn-port/facts.js';
 import type { PrivateSessionMessageSourceRef } from './source-types.js';
 
@@ -80,7 +81,7 @@ export function privateQueueRowOf(source: Parameters<typeof privateSourceRefOf>[
   sourceRef: string;
 } {
   return {
-    clientId: `system:${source.sourceKind}`,
+    clientId: privateSourceRowId(source.sourceKind),
     origin: privateSourceOrigin(source.sourceKind),
     sourceRef: privateSourceRefOf(source),
   };

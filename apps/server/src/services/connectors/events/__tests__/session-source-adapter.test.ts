@@ -16,24 +16,14 @@ import {
 } from '@dorkos/db';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { ConnectorEventPayloadProtector } from '@dork-labs/connector-providers';
-import type { StreamEvent } from '@dorkos/shared/types';
 import type { ConnectorEventDefinition } from '@dorkos/shared/connector-event-schemas';
 import type { ConnectorEventCapability } from '@dorkos/shared/connector-events';
 import type { ConnectorProvider } from '@dorkos/shared/connector-provider';
 import { RuntimeRegistry } from '../../../core/runtime-registry.js';
 import { MessageQueueStore, setMessageQueueStore } from '../../../session/message-queue-store.js';
-import {
-  PrivateSessionMessageAcceptanceService,
-  setPrivateSessionMessageAcceptanceService,
-} from '../../../session/private-messages/acceptance.js';
-import {
-  adoptAcceptedPrivateMessages,
-  resetMessageDispatcher,
-} from '../../../session/message-dispatcher.js';
-import {
-  disposeProjector,
-  getOrCreateProjector,
-} from '../../../session/session-state-projector.js';
+import { PrivateSessionMessageAcceptanceService } from '../../../session/private-messages/acceptance.js';
+import { resetMessageDispatcher } from '../../../session/message-dispatcher.js';
+import { disposeProjector } from '../../../session/session-state-projector.js';
 import { ConnectorSubscriptionStore } from '../subscription-store.js';
 import { ConnectorSubscriptionService } from '../subscription-service.js';
 import { ConnectorEventGrantService } from '../grant-service.js';
@@ -59,17 +49,11 @@ const disposers: Array<() => void> = [];
 const projectorIds = new Set<string>();
 afterEach(() => {
   resetMessageDispatcher();
-  setPrivateSessionMessageAcceptanceService(undefined);
   setMessageQueueStore(undefined);
   for (const id of projectorIds) disposeProjector(id);
   projectorIds.clear();
   for (const dispose of disposers.splice(0)) dispose();
 });
-
-async function settleDispatch(): Promise<void> {
-  for (let index = 0; index < 8; index += 1) await Promise.resolve();
-  await new Promise((resolve) => setTimeout(resolve, 20));
-}
 
 async function fixture() {
   const dir = mkdtempSync(join(tmpdir(), 'dork-event-session-'));
@@ -547,79 +531,6 @@ describe('event source through real durable private acceptance', () => {
       'private message body'
     );
     expect(f.runtime.ensureSession).not.toHaveBeenCalled();
-  });
-
-  it('restarts an accepted event through the shared dispatcher after claiming its receipt', async () => {
-    const f = await fixture();
-    await f.adapter.prepareTarget(f.ref);
-    const accepted = f.adapter.acceptPrepared(f.acceptance, f.ref);
-    f.db.$client.close();
-
-    const reopened = createDb(f.path);
-    disposers.push(() => reopened.$client.close());
-    const reboot = f.compose(reopened, 'boot-two');
-    setMessageQueueStore(reboot.queue);
-    setPrivateSessionMessageAcceptanceService(reboot.acceptance);
-    projectorIds.add(accepted.receipt.sessionId);
-    f.runtime.getInternalSessionId.mockReturnValue(undefined);
-    let firstEffectState: string | undefined;
-    f.runtime.sendMessage.mockImplementation(() => {
-      firstEffectState = reopened
-        .select({ state: sessionMessageAcceptanceReceipts.state })
-        .from(sessionMessageAcceptanceReceipts)
-        .where(eq(sessionMessageAcceptanceReceipts.id, accepted.receipt.id))
-        .get()?.state;
-      return (async function* (): AsyncGenerator<StreamEvent> {
-        yield { type: 'done', data: {} } as StreamEvent;
-      })();
-    });
-
-    expect(f.runtime.ensureSession).not.toHaveBeenCalled();
-    const runtime = await reboot.registry.resolveForSession(accepted.receipt.sessionId);
-    const agentPath = await reboot.registry.getSessionAgentPath(accepted.receipt.sessionId);
-    expect(agentPath).toBe(f.path.replace(/\/events\.sqlite$/, ''));
-    expect(
-      adoptAcceptedPrivateMessages({
-        sessionId: accepted.receipt.sessionId,
-        cwd: agentPath ?? undefined,
-        projector: getOrCreateProjector(accepted.receipt.sessionId, agentPath ?? undefined),
-        runtime,
-      })
-    ).toBe(1);
-    await settleDispatch();
-
-    // Claimed before the runtime is reached. The registry's seam reads the
-    // agent's level before it calls the runtime (DOR-3175), so the call may land
-    // after `turn_start` was recorded: either claimed state, never `accepted`.
-    expect(['dispatching', 'turn_started']).toContain(firstEffectState);
-    expect(f.runtime.sendMessage).toHaveBeenCalledTimes(1);
-    expect(f.runtime.sendMessage).toHaveBeenCalledWith(
-      accepted.receipt.sessionId,
-      expect.stringContaining('private message body'),
-      expect.objectContaining({ cwd: agentPath })
-    );
-    // An outside service's event starts the turn, so it carries the outsider
-    // mark, never a person's (DOR-3650, Security's condition 4).
-    expect(f.runtime.sendMessage).toHaveBeenCalledWith(
-      accepted.receipt.sessionId,
-      expect.anything(),
-      expect.objectContaining({ carriedMarks: { outsider: true } })
-    );
-    expect(
-      reopened
-        .select()
-        .from(sessionMessageAcceptanceReceipts)
-        .where(eq(sessionMessageAcceptanceReceipts.id, accepted.receipt.id))
-        .get()
-    ).toMatchObject({
-      state: 'settled',
-      settleOutcome: 'completed',
-      dispatchBootEpoch: 'boot-two',
-    });
-    expect(reopened.select().from(connectorEventInbox).get()).toMatchObject({
-      state: 'completed',
-      normalizedPayload: '',
-    });
   });
 
   it('quarantines crash-after-claim without replay and retains only original-expiry protected content', async () => {

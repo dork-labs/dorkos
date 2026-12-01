@@ -439,15 +439,21 @@ describe('to-do tools mark a turn only when a row carries outside words (DOR-466
     });
   });
 
-  it('the promise tools, on by default for everyone, leave a clean turn clean (add, list, then a send)', async () => {
+  it('the promise tools, on by default for everyone, leave a clean turn clean (add, keep, add, list, then a send; DOR-5071)', async () => {
     const chat = fresh();
     await ranAtFull(chat);
+    const first = await call('todo_promises.add', { what: 'Send the made-up invoice' }, chat);
+    expect(first).toMatchObject({ ok: true });
+    const id = (first as { todoPromise: { id: string } }).todoPromise.id;
     expect(
-      await call('todo_promises.add', { what: 'Send the made-up invoice' }, chat)
-    ).toMatchObject({
-      ok: true,
+      await call('todo_promises.update', { id, state: 'kept', note: 'Sent.' }, chat)
+    ).toMatchObject({ ok: true });
+    expect(
+      await call('todo_promises.add', { what: 'Draft the made-up brief' }, chat)
+    ).toMatchObject({ ok: true });
+    expect(await call('todo_promises.list', {}, chat)).toMatchObject({
+      todoPromises: expect.arrayContaining([expect.objectContaining({ state: 'open' })]),
     });
-    await call('todo_promises.list', {}, chat);
     expect(marked(chat)).toBe(false);
     expect(await call('connectors.execute_write', { to: 'pat@example.invalid' }, chat)).toEqual({
       sent: true,

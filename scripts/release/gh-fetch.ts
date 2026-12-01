@@ -4,7 +4,8 @@
  *
  * Every call's URL is parsed first and the parsed URL is what is checked, so a
  * `%2e%2e` segment or a backslash, which `fetch` would normalise out of the
- * prefix, is refused rather than followed. Only `GET` and `POST` go out, no
+ * prefix, is refused rather than followed. A raw path holding `%` is refused
+ * before parsing, and the only query allowed is `?recursive=1`. Only `GET` and `POST` go out, no
  * redirect is followed, every call has a deadline, and the token travels only
  * in the `Authorization` header: no message this module writes names it.
  *
@@ -29,11 +30,20 @@ export interface GhFetchOptions {
   fetchImpl?: typeof fetch;
 }
 
+/** The one query a release call sends: a whole tree in one read. */
+const ALLOWED_QUERIES = new Set(['', '?recursive=1']);
+
 /**
  * Parse `path` against the API host and refuse anything but
- * `https://api.github.com/repos/<repo>/git/...`, judged on the parsed URL.
+ * `https://api.github.com/repos/<repo>/git/...`, judged on the parsed URL. No
+ * path the release tools build holds `%` or a query other than `?recursive=1`,
+ * so either is refused.
  */
 export function gitDataUrl(path: string, repo: string): URL {
+  if (path.includes('%'))
+    throw new ReleaseCommitError(
+      `Refused a call outside /repos/${repo}/git/: ${JSON.stringify(path)} holds %`
+    );
   let url: URL;
   try {
     url = new URL(path, `https://${GITHUB_API_HOST}`);
@@ -47,6 +57,7 @@ export function gitDataUrl(path: string, repo: string): URL {
     url.username !== '' ||
     url.password !== '' ||
     url.hash !== '' ||
+    !ALLOWED_QUERIES.has(url.search) ||
     !url.pathname.startsWith(prefix)
   )
     throw new ReleaseCommitError(

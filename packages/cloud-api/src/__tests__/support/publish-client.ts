@@ -58,6 +58,8 @@ export function publishClient(options: Partial<PublishTestServiceOptions> = {}) 
       expect(api.ProblemSchema.safeParse(data).success, text).toBe(true);
       for (const secret of secrets) expect(text).not.toContain(secret);
     }
+    if (data?.page || data?.password || data?.items)
+      expect(res.headers.get('cache-control')).toBe('no-store');
     if (data?.page) secrets.push(data.page.link, data.page.linkKey);
     if (typeof data?.password === 'string') secrets.push(data.password);
     return { status: res.status, data, text, headers: res.headers } as Answer;

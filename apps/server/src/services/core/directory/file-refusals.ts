@@ -42,6 +42,11 @@ export const FILE_SENTENCES = {
   moveFailed: 'Couldn’t move that. Try again.',
   saveFailed: 'Couldn’t save that file. Try again.',
   revealFailed: 'Couldn’t open the file manager.',
+  // The two lists (`file-list-capabilities.ts`).
+  fileNotFolder: 'That path is a file, not a folder.',
+  folderMissing: 'That folder doesn’t exist.',
+  listFailed: 'Couldn’t list the files here. Try again.',
+  treeFailed: 'Couldn’t list that folder. Try again.',
 } as const;
 
 /** Every sentence making a folder (`directory.create`) refuses with, as the hand route said it. */
@@ -80,6 +85,9 @@ export const FILE_TOOL_REFUSALS: Readonly<Record<string, FileToolRefusal>> = {
   FILE_MISSING: { code: 'not_found', detail: S.fileMissing },
   FILE_GONE: { code: 'not_found', detail: S.gone, alsoSays: [S.goneToMove] },
   FILE_PATH_IS_FOLDER: { code: 'not_a_file', detail: S.folderNotFile },
+  FILE_PATH_IS_FILE: { code: 'not_a_folder', detail: S.fileNotFolder },
+  FILE_FOLDER_MISSING: { code: 'not_found', detail: S.folderMissing },
+  FILE_LIST_FAILED: { code: 'internal_error', detail: S.listFailed, alsoSays: [S.treeFailed] },
   FILE_TOO_LARGE_FOR_TEXT: { code: 'too_large', detail: S.tooLargeForText },
   FILE_NOT_TEXT: { code: 'binary_file', detail: S.notText },
   FILE_NAME_TAKEN: { code: 'already_exists', detail: S.nameTaken },

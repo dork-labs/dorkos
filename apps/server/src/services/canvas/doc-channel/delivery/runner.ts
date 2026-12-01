@@ -6,9 +6,14 @@ const RETRY_MS = 60_000;
 const YIELD_MS = 100;
 /** Boot composition installs real gates before starting the runner. */
 export interface DocDeliveryRunnerOptions {
-  pump: Pick<DocBatchDeliveryPump, 'resumeAcceptedPage' | 'run'>;
+  pump: Pick<DocBatchDeliveryPump, 'inspectAcceptedPage' | 'run'>;
   now: () => Date;
   onError(error: unknown): void;
+  /**
+   * Told once when the runner starts: a page's run that waited for its delivery
+   * to run is handed over now (T11b), not at its backstop time.
+   */
+  onStart?(): void;
 }
 /** Retain one timer, one active pass, and dirty requests arriving while preparation awaits. */
 export class DocDeliveryRunner {
@@ -19,11 +24,10 @@ export class DocDeliveryRunner {
   private stopped = false;
   private dirty = false;
   private nextDelay = RETRY_MS;
-  private cursor?: DocRecoveryCursor;
   private integrityCursor?: DocRecoveryCursor;
   private warningCursor?: DocWarningCursor;
   constructor(private readonly options: DocDeliveryRunnerOptions) {}
-  /** Whether a post-await scheduling hint may still notify the existing dispatcher. */
+  /** Whether the runner runs: started and not stopped. A page's run starts only then. */
   get active(): boolean {
     return this.started && !this.stopped;
   }
@@ -32,6 +36,11 @@ export class DocDeliveryRunner {
     if (this.stopped) throw new Error('Document delivery runner has stopped.');
     if (this.started) return;
     this.started = true;
+    try {
+      this.options.onStart?.();
+    } catch (error) {
+      this.options.onError(error);
+    }
     this.wake();
   }
   /** Coalesce committed hints; an active pass always gets a later bounded rerun. */
@@ -73,14 +82,12 @@ export class DocDeliveryRunner {
     this.dirty = false;
     this.nextDelay = RETRY_MS;
     try {
-      const recovered = await this.options.pump.resumeAcceptedPage(
-        this.cursor,
+      const recovered = await this.options.pump.inspectAcceptedPage(
         this.integrityCursor,
         () => this.active,
         this.warningCursor
       );
       if (!this.active) return;
-      this.cursor = recovered.hasMore ? recovered.cursor : undefined;
       this.integrityCursor = recovered.hasIntegrityMore ? recovered.integrityCursor : undefined;
       this.warningCursor = recovered.hasWarningMore ? recovered.warningCursor : undefined;
       const pending = this.options.pump.run(100);
@@ -89,8 +96,7 @@ export class DocDeliveryRunner {
         .map((at) => Date.parse(at));
       if (deadlines.some((at) => !Number.isFinite(at)))
         throw new Error('Invalid document delivery wake time.');
-      if (recovered.hasMore || recovered.hasIntegrityMore || recovered.hasWarningMore)
-        this.nextDelay = YIELD_MS;
+      if (recovered.hasIntegrityMore || recovered.hasWarningMore) this.nextDelay = YIELD_MS;
       else if (
         recovered.retryableFailures &&
         !pending.admitted &&

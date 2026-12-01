@@ -37,7 +37,8 @@ describe('ChatBridgeDelivery notices (chats-as-channels §6.2)', () => {
       t.harness.bridges.setDeliverNotices(room.id, opts.deliverNotices);
     }
     t.binding = makeBinding({ canReply: true, canInitiate: true });
-    return { room, delivery: makeDelivery(bindingRow(room.id, chatId)) };
+    const row = { ...bindingRow(room.id, chatId), id: `binding-${chatId}` };
+    return { room, delivery: makeDelivery(row) };
   }
 
   /** The content of publish call `i`. */

@@ -27,6 +27,7 @@ import { keepAwakeService } from '../../services/core/keep-awake/index.js';
 import { wireComputerAsks } from '../computer-asks.js';
 import { wireAgentFacts } from '../agent-facts.js';
 import { wirePersonGate } from '../person-gate.js';
+import { wireComputerOwner } from './computer-owner.js';
 import path from 'path';
 import { initObservability, isOtlpExporting } from '../../services/observability/index.js';
 import { env } from '../../env.js';
@@ -74,8 +75,10 @@ export async function openConfigAndDatabase(
   wireAgentFacts();
   // The computer side's checks about a person (the socket gate, the Wi-Fi
   // level, sign-out closing what a sign-in held open) are the front door's,
-  // handed in before anything is served (§7.5).
+  // handed in before anything is served (§7.5). So is who owns this computer,
+  // for this computer's own things (spec `member-checks` §9.1).
   wirePersonGate();
+  wireComputerOwner();
   // The Claude sign-ins this computer already uses are kept, once, before any
   // turn can launch, so an upgrade pauses nothing (DOR-3245).
   seedAccountSigninPolicy();

@@ -386,6 +386,36 @@ export function presentsProgram(facts: Pick<RequestFacts, 'headers' | 'agentIden
 }
 
 /**
+ * The place, person and session halves of {@link requirePersonAtThisComputer},
+ * unchanged and in its order, without its owner test (spec `member-checks`
+ * §9.2, G10). With a proved identity it asks only that it be a browser
+ * session. A site guarding this computer's own things pairs it with
+ * `computerOwner().is(facts.user)` when the request carries a signed-in user,
+ * and refuses that as `not-a-person`; `requirePersonAtThisComputer` pairs it
+ * with `isInstallOwner`.
+ *
+ * @param facts - The request's facts.
+ * @returns `undefined` when those halves pass, otherwise why not.
+ */
+export function personHereRefusal(
+  facts: Pick<RequestFacts, 'headers' | 'user' | 'agentIdentity'> & GatedFacts
+): PersonAtThisComputerRefusal | undefined {
+  const here = isAtThisComputer(facts);
+  if (!here && !isOnEncryptedConnection(facts)) return 'not-at-this-computer';
+  if (presentsAgentIdentity(facts)) return 'not-a-person';
+  if (facts.headers[APPROVAL_TOKEN_HEADER] !== undefined) return 'not-a-person';
+  if (facts.user) return facts.user.credential === 'cookie' ? undefined : 'not-a-person';
+  // No proved identity: only the open gate at this computer, with no owner who
+  // could prove themselves, stands for a person (DOR-3330).
+  if (!here) return 'not-a-person';
+  if (personSessionRequired(facts)) {
+    notePersonSessionMissing(facts);
+    return 'not-a-person';
+  }
+  return presentsProgramCredential(facts) ? 'not-a-person' : undefined;
+}
+
+/**
  * The strictest person bar: the owner, using the app, at this computer or on
  * an encrypted connection. For the switches that decide how this computer is
  * reached and who may sign in (the front door, the session relay's link,
@@ -424,23 +454,10 @@ export function presentsProgram(facts: Pick<RequestFacts, 'headers' | 'agentIden
 export function requirePersonAtThisComputer(
   facts: Pick<RequestFacts, 'headers' | 'user' | 'agentIdentity'> & GatedFacts
 ): PersonAtThisComputerRefusal | undefined {
-  const here = isAtThisComputer(facts);
-  if (!here && !isOnEncryptedConnection(facts)) return 'not-at-this-computer';
-  if (presentsAgentIdentity(facts)) return 'not-a-person';
-  if (facts.headers[APPROVAL_TOKEN_HEADER] !== undefined) return 'not-a-person';
-  if (facts.user) {
-    return facts.user.credential === 'cookie' && isInstallOwner(facts.user)
-      ? undefined
-      : 'not-a-person';
-  }
-  // No proved identity: only the open gate at this computer, with no owner who
-  // could prove themselves, stands for a person (DOR-3330).
-  if (!here) return 'not-a-person';
-  if (personSessionRequired(facts)) {
-    notePersonSessionMissing(facts);
-    return 'not-a-person';
-  }
-  return presentsProgramCredential(facts) ? 'not-a-person' : undefined;
+  const refusal = personHereRefusal(facts);
+  if (refusal !== undefined) return refusal;
+  // The front door (class (b)) keeps its own owner read (spec `member-checks` §9.2).
+  return facts.user && !isInstallOwner(facts.user) ? 'not-a-person' : undefined;
 }
 
 /** Refusal code when only the owner, at this computer, may make a change. */

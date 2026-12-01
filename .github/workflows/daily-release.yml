@@ -13,7 +13,23 @@ name: daily-release
 #              and open the release PR;
 #   tag        release PR merged: tag the tip and start the native artifact;
 #   publish    artifact green, not on npm: dispatch release-publish.yml;
-#   surfaces / backmerge: not wired yet (build order rows 10 to 12);
+#   surfaces   on npm, desktop-release.yml or publish-docker.yml has no run
+#              for the tag: the draft GitHub release from the tag's changelog
+#              section, then those two dispatches (DOR-5574);
+#   homebrew   the release published with its .dmg: dispatch
+#              update-homebrew.yml;
+#   backmerge  no back-merge PR: pick the tagged release commit onto main,
+#              stamp the agent release notes, commit them through the Git
+#              Data API onto release-backmerge/vX.Y.Z and open its PR to main
+#              with auto-merge, through the merge queue like any other PR.
+#              A refused surfaces or back-merge step writes nothing and opens
+#              one issue;
+#   rebackmerge  the app's back-merge PR conflicts with main (DOR-5574):
+#              close it with a fixed comment and delete its
+#              release-backmerge/vX.Y.Z, so the next run back-merges onto
+#              main's new tip. After two closed back-merge PRs for the version
+#              it closes nothing and opens the back-merge issue instead
+#              (scripts/release/daily-release-rebackmerge.sh);
 #   rollback   by hand only, `-f action=rollback -f bad_version=X.Y.Z`
 #              (design §6). npm's OIDC cannot move dist-tags and tokens are
 #              off, so it rolls forward: when X.Y.Z is the newest version on
@@ -32,6 +48,13 @@ name: daily-release
 # exactly what it would do, and stops. The release commit is wired
 # (release-commit.ts --commit, DOR-5574); `plan` still probes for it and fails
 # if it is not, rather than cut a branch it cannot finish.
+#
+# THE REHEARSAL (DOR-5574). `-f action=cut -f rehearse=true` runs the `plan`
+# job as above (CUT, a dry run of the next version), then the `rehearse` job: a
+# read-only job that replays the steps after npm for the newest version on npm
+# and prints each one (scripts/daily-release.sh rehearse). It names no secret;
+# read-only permissions. `hold`, `cut` and `advance` skip on a rehearsal: each
+# checks `!inputs.rehearse`, and the plan step sets live=false.
 #
 # Writes use the dorkos-merge-tail app token (Dorian, Nov 24: reuse it), so the
 # release PR's checks and the tag's workflows run. Dispatches use GITHUB_TOKEN.
@@ -70,11 +93,18 @@ on:
         description: 'rollback only: the bad version, X.Y.Z; it must be the newest on npm'
         required: false
         type: string
+      rehearse:
+        description: 'rehearsal: with action=cut, plan the cut and replay the steps after npm, print only'
+        required: false
+        default: false
+        type: boolean
 
 permissions: {}
 
+# A rehearsal run has a group of its own, so it never waits behind, or
+# replaces a pending, live run.
 concurrency:
-  group: daily-release
+  group: daily-release${{ inputs.rehearse && '-rehearsal' || '' }}
   cancel-in-progress: false
 
 env:
@@ -166,8 +196,14 @@ jobs:
           ACTION: ${{ inputs.action || 'cut' }}
           BAD_VERSION: ${{ inputs.bad_version }}
           DAILY_RELEASE_HOLD: ${{ vars.DAILY_RELEASE_HOLD }}
+          REHEARSE: ${{ inputs.rehearse }}
         run: |
           set -euo pipefail
+          # A rehearsal plans the daily cut: action=cut, no bad_version.
+          if [ "${REHEARSE:-}" = true ] && { [ "$ACTION" != cut ] || [ -n "$BAD_VERSION" ]; }; then
+            echo "::error::daily-release: a rehearsal uses action=cut, with no bad_version. Nothing was read."
+            exit 1
+          fi
           # bad_version is checked before anything reads it, and never echoed back.
           if [ "$ACTION" = rollback ]; then
             if ! [[ "$BAD_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
@@ -267,6 +303,7 @@ jobs:
           PREVIOUS: ${{ steps.version.outputs.previous || steps.decide.outputs.previous }}
           ROLLBACK: ${{ steps.version.outputs.rollback }}
           LIVE_VAR: ${{ vars.DAILY_RELEASE_LIVE }}
+          REHEARSE: ${{ inputs.rehearse }}
         run: |
           set -euo pipefail
           live=false
@@ -279,6 +316,8 @@ jobs:
             fi
             live=true
           fi
+          # A rehearsal never goes live, whatever DAILY_RELEASE_LIVE says.
+          [ "${REHEARSE:-}" != true ] || live=false
           plan=null
           [ "${PLAN_EXIT:-}" = 0 ] && plan=$(cat "$RUNNER_TEMP/plan.json")
           err=''
@@ -296,7 +335,7 @@ jobs:
             version=${VERSION:-}
           fi
           [ "$step" = rollback ] && [ -n "${ROLLBACK:-}" ] || ROLLBACK=''
-          case "$step" in cut | rollback | tag | publish | surfaces | backmerge) ;; *) step=none version='' ;; esac
+          case "$step" in cut | rollback | tag | publish | surfaces | homebrew | backmerge | rebackmerge) ;; *) step=none version='' ;; esac
           {
             echo "step=$step"
             echo "version=$version"
@@ -313,7 +352,13 @@ jobs:
     # it, once the fix is on main, lets the cuts resume. GITHUB_TOKEN, issues
     # only: no workflow starts on it, and no secret or environment is read.
     needs: plan
-    if: needs.plan.outputs.live == 'true' && needs.plan.outputs.step == 'rollback'
+    # `!cancelled() && needs.plan.result == 'success'`, as in `cut`: with no
+    # status function GitHub adds `success()`, which is false when any ancestor
+    # was skipped, and `due` is skipped on every dispatch, so a dispatched
+    # rollback would never set its hold.
+    if: >-
+      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.live == 'true' &&
+      !inputs.rehearse && needs.plan.outputs.step == 'rollback'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -349,7 +394,7 @@ jobs:
     # A daily cut, or a rollback once its hold is set.
     if: >-
       !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.live == 'true' &&
-      (needs.plan.outputs.step == 'cut' ||
+      !inputs.rehearse && (needs.plan.outputs.step == 'cut' ||
       (needs.plan.outputs.step == 'rollback' && needs.hold.result == 'success'))
     runs-on: ubuntu-latest
     # The merge-tail App key lives only in `automation`, which deploys main
@@ -431,58 +476,225 @@ jobs:
 
   advance:
     needs: plan
+    # The same guard as `hold`: a dispatched `action=advance` skips `due`.
     if: >-
-      needs.plan.outputs.live == 'true' &&
-      contains(fromJSON('["tag","publish","surfaces","backmerge"]'), needs.plan.outputs.step)
+      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.live == 'true' &&
+      !inputs.rehearse &&
+      contains(fromJSON('["tag","publish","surfaces","homebrew","backmerge","rebackmerge"]'), needs.plan.outputs.step)
     runs-on: ubuntu-latest
     # The merge-tail App key lives only in `automation`, which deploys main
     # only (DOR-4030). A schedule, workflow_run or dispatch run on main is main's copy.
     environment: automation
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: read
-      # Dispatches only: the native artifact build and Release Publish.
+      # Dispatches only: the native artifact build, Release Publish, the
+      # desktop release, the Docker images and the Homebrew tap.
       actions: write
+      # The one issue a refused surfaces or back-merge step opens.
+      issues: write
     env:
       REPO: ${{ github.repository }}
       STEP: ${{ needs.plan.outputs.step }}
       VERSION: ${{ needs.plan.outputs.version }}
     steps:
-      - name: Mint the merge-tail app token
-        id: app-token
+      # Main's tools; the tag, the release branch and main's tip are only data.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: contains(fromJSON('["surfaces","homebrew","backmerge","rebackmerge"]'), needs.plan.outputs.step)
+        with:
+          ref: ${{ github.sha }}
+          path: tools
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/daily-release.sh
+            scripts/release
+            packages/cli/scripts/release-branch
+            .claude/scripts/release_mentions.py
+          sparse-checkout-cone-mode: false
+
+      # One token per step, with only what that step writes.
+      - name: Mint the merge-tail app token (tag)
+        id: tag-token
         if: needs.plan.outputs.step == 'tag'
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ secrets.MERGE_TAIL_APP_CLIENT_ID }}
           private-key: ${{ secrets.MERGE_TAIL_APP_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+
+      - name: Mint the merge-tail app token for the draft release (surfaces)
+        id: surfaces-token
+        if: needs.plan.outputs.step == 'surfaces'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.MERGE_TAIL_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MERGE_TAIL_APP_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+
+      - name: Mint the merge-tail app token for the back-merge branch and PR
+        id: backmerge-token
+        if: needs.plan.outputs.step == 'backmerge'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.MERGE_TAIL_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MERGE_TAIL_APP_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # Closes the conflicting back-merge PR (pull requests) and deletes its
+      # release-backmerge/vX.Y.Z ref (contents); nothing else.
+      - name: Mint the merge-tail app token to close a conflicting back-merge (rebackmerge)
+        id: rebackmerge-token
+        if: needs.plan.outputs.step == 'rebackmerge'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.MERGE_TAIL_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MERGE_TAIL_APP_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Read main's tip B
+        id: base
+        if: needs.plan.outputs.step == 'backmerge'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          b=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
+          [[ "$b" =~ ^[0-9a-f]{40}$ ]]
+          echo "b=$b" >>"$GITHUB_OUTPUT"
+
+      # B by SHA, as data: the back-merge picks onto it and commits on it. The
+      # full history holds the tag's commit and main's ancestry.
+      - name: Check out main at B
+        if: needs.plan.outputs.step == 'backmerge'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.base.outputs.b }}
+          path: main
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: needs.plan.outputs.step == 'backmerge'
+        with:
+          node-version: '24'
 
       - name: Take the step
         env:
-          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+          TAG_TOKEN: ${{ steps.tag-token.outputs.token }}
+          SURFACES_TOKEN: ${{ steps.surfaces-token.outputs.token }}
+          BACKMERGE_TOKEN: ${{ steps.backmerge-token.outputs.token }}
+          REBACKMERGE_TOKEN: ${{ steps.rebackmerge-token.outputs.token }}
+          B: ${{ steps.base.outputs.b }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
-          tip=$(gh api "repos/$REPO/git/ref/heads/release/v$VERSION" --jq .object.sha)
-          [[ "$tip" =~ ^[0-9a-f]{40}$ ]]
           case "$STEP" in
-            tag)
-              # The app token, so the tag's own workflows start.
-              GH_TOKEN=$APP_TOKEN gh api --method POST "repos/$REPO/git/refs" \
-                -f ref="refs/tags/v$VERSION" -f sha="$tip" >/dev/null
-              gh workflow run browser-native-release-artifact.yml --repo "$REPO" --ref "v$VERSION"
+            tag | publish)
+              tip=$(gh api "repos/$REPO/git/ref/heads/release/v$VERSION" --jq .object.sha)
+              [[ "$tip" =~ ^[0-9a-f]{40}$ ]]
+              if [ "$STEP" = tag ]; then
+                # The app token, so the tag's own workflows start.
+                GH_TOKEN=$TAG_TOKEN gh api --method POST "repos/$REPO/git/refs" \
+                  -f ref="refs/tags/v$VERSION" -f sha="$tip" >/dev/null
+                gh workflow run browser-native-release-artifact.yml --repo "$REPO" --ref "v$VERSION"
+              else
+                base=$(gh api "repos/$REPO/compare/main...$tip" --jq .merge_base_commit.sha)
+                [[ "$base" =~ ^[0-9a-f]{40}$ ]]
+                gh workflow run release-publish.yml --repo "$REPO" --ref main -f version="$VERSION" \
+                  -f expected_sha="$tip" -f mode=routine -f base="$base"
+              fi
               ;;
-            publish)
-              base=$(gh api "repos/$REPO/compare/main...$tip" --jq .merge_base_commit.sha)
-              [[ "$base" =~ ^[0-9a-f]{40}$ ]]
-              gh workflow run release-publish.yml --repo "$REPO" --ref main -f version="$VERSION" \
-                -f expected_sha="$tip" -f mode=routine -f base="$base"
+            surfaces)
+              APP_TOKEN=$SURFACES_TOKEN bash tools/scripts/daily-release.sh surfaces "$VERSION"
+              ;;
+            homebrew)
+              bash tools/scripts/daily-release.sh homebrew "$VERSION"
+              ;;
+            backmerge)
+              APP_TOKEN=$BACKMERGE_TOKEN bash tools/scripts/daily-release.sh backmerge "$VERSION" main "$B"
+              ;;
+            rebackmerge)
+              APP_TOKEN=$REBACKMERGE_TOKEN bash tools/scripts/daily-release.sh rebackmerge "$VERSION"
               ;;
             *)
-              echo "::error::$STEP is not wired yet (design build order rows 10 to 12)."
+              echo "::error::$STEP is not a step this job takes."
               exit 1
               ;;
           esac
+
+  rehearse:
+    # `-f rehearse=true` only, after the plan, on main's copy. Replays the steps
+    # after npm for the newest version on npm, X.Y.Z, and prints what each
+    # would do (scripts/release/daily-release-rehearse.sh). It names no
+    # secret; read-only permissions: the workflow token reads the runs, the
+    # releases and the refs. backmerge.ts runs with --dry-run and no token in
+    # its env. A refusal fails this job only, and nothing needs it.
+    # `!cancelled()` with the plan's own result: `due` is skipped on a dispatch.
+    needs: plan
+    if: >-
+      !cancelled() && needs.plan.result == 'success' && inputs.rehearse &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: daily-release-rehearse
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+    env:
+      REPO: ${{ github.repository }}
+    steps:
+      # Main's tools; main's tip and the tag are only data.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: tools
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/daily-release.sh
+            scripts/release
+            scripts/ci/tag-is-on-main.sh
+            packages/cli/scripts/release-branch
+            .claude/scripts/release_mentions.py
+          sparse-checkout-cone-mode: false
+
+      - name: Read main's tip B
+        id: base
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          b=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
+          [[ "$b" =~ ^[0-9a-f]{40}$ ]]
+          echo "b=$b" >>"$GITHUB_OUTPUT"
+
+      - name: Check out main at B
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.base.outputs.b }}
+          path: main
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+
+      - name: Rehearse SURFACES, HOMEBREW and BACKMERGE (print only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          B: ${{ steps.base.outputs.b }}
+        run: bash tools/scripts/daily-release.sh rehearse main "$B"
 
   slot-done:
     # Records today's slot as done, so no later cron or backstop run repeats
@@ -490,9 +702,11 @@ jobs:
     # the plan finished and no step it chose failed; otherwise the next push
     # tries again, up to timed-slot.sh's MAX_FAILED failed runs a day.
     needs: [due, plan, cut, advance]
+    # Never on a rehearsal, whatever `due` says (t1g): a rehearsal must not mark
+    # the day's slot done and so skip the real cut.
     if: >-
-      !cancelled() && needs.due.outputs.due == 'true' && needs.plan.result == 'success' &&
-      needs.cut.result != 'failure' && needs.advance.result != 'failure'
+      !cancelled() && !inputs.rehearse && needs.due.outputs.due == 'true' &&
+      needs.plan.result == 'success' && needs.cut.result != 'failure' && needs.advance.result != 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

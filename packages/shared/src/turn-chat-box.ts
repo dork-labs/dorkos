@@ -43,6 +43,7 @@ export const DORKOS_WINDOW_ID_PREFIXES: readonly string[] = [
 /** Every fixed lock identity a DorkOS caller of its own uses. */
 export const DORKOS_WINDOW_IDS: readonly string[] = [
   'todos',
+  // Rooms' turns before T10b-2; queue rows earlier builds wrote still carry it.
   'dorkos-room',
   'local-browser-hand-back',
   'background-work-wake',

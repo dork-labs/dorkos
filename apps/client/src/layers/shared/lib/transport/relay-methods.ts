@@ -22,7 +22,7 @@ import type {
 } from '@dorkos/shared/relay-schemas';
 import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
 import { createTransportApiClient } from './api-client';
-import { fetchJSON, fetchNoContent, buildQueryString } from './http-client';
+import { fetchJSON, buildQueryString } from './http-client';
 import { responseError } from '../response-error';
 
 /** Create all Relay methods bound to a base URL. */
@@ -300,7 +300,7 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
     // --- The claim feed (connection-scoping spec §Part 3) ---
 
     async listUnclaimedChats(status?: UnclaimedChatStatus): Promise<UnclaimedChat[]> {
-      const r = (await api.call('relay.getUnclaimedChats', { query: { status } })) as {
+      const r = (await api.call('relay.list_unclaimed_chats', { query: { status } })) as {
         chats: UnclaimedChat[];
       };
       return r.chats;
@@ -317,18 +317,15 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
     },
 
     async ignoreUnclaimedChat(id: string): Promise<void> {
-      await api.call('relay.createUnclaimedChatsIgnore', { path: { id } });
+      await api.call('relay.ignore_unclaimed_chat', { path: { id } });
     },
 
     async blockUnclaimedChat(id: string): Promise<void> {
-      await api.call('relay.createUnclaimedChatsBlock', { path: { id } });
+      await api.call('relay.block_unclaimed_chat', { path: { id } });
     },
 
-    // Stays hand-written: `POST /api/relay/unclaimed-chats/{id}/leave` has no operationId (DOR-5473).
-    leaveUnclaimedChat(id: string): Promise<void> {
-      return fetchNoContent(baseUrl, `/relay/unclaimed-chats/${encodeURIComponent(id)}/leave`, {
-        method: 'POST',
-      });
+    async leaveUnclaimedChat(id: string): Promise<void> {
+      await api.call('relay.leave_unclaimed_chat', { path: { id } });
     },
   };
 }

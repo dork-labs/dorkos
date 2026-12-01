@@ -14,10 +14,6 @@ export interface TriggerTurnResult {
   canonicalId?: string;
   /** Its run was asked to stop before the runtime was called: nothing ran (DOR-5562). */
   stopped?: true;
-  /** The host stopped before protected claim; leave durable work for another boot. */
-  suspended?: true;
-  /** A durable protected-source budget wait; no runtime effect has been claimed. */
-  deferred?: { reason: string; nextEligibleAt: string };
   /**
    * Starting the turn would have ended the agent's background work, so no turn
    * was started and the lock is free again (DOR-2065). The message stays

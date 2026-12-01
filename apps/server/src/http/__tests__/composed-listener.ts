@@ -10,10 +10,18 @@ import { composeFrontDoor, type HonoApiDeps } from '../hono-api.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { turnControlDomain } from '../../services/core/runtime-doors/turn-control-capabilities.js';
+import { chatWindowDomain } from '../../services/core/runtime-doors/chat-window-capabilities.js';
+import {
+  runtimeMenuDomains,
+  setRuntimeMenuReader,
+} from '../../services/core/runtime-doors/runtime-menu-capabilities.js';
+import { runtimeMenuReader } from '../../startup/steps/capability-wiring/runtime-menu-reader.js';
 import {
   clientErrorDomain,
   type ClientErrorDeps,
 } from '../../services/core/telemetry/client-error-capability.js';
+import { readStateDoorDomain } from '../../services/identity/doors/read-state-capability.js';
+import { readStateDoorDeps } from '../../routes/read-cursors.js';
 // The composed app launches turns, which read agent facts through the port; wired as boot does.
 import '../../services/core/agent-identity/__tests__/wire-test-facts.js';
 import '../../__tests__/wire-member-directory.js';
@@ -34,14 +42,19 @@ export function composedListener(
 }
 
 /**
- * Route-group deps with a registry holding the turn controls (stop, stop a
- * task, read the queue), which the capability mount serves (DOR-4978).
+ * Route-group deps with a registry holding the session routes' doors on the
+ * capability mount (DOR-4978): the turn controls (stop, stop a task, read the
+ * queue) and a window's own (the day counts, the prompts waiting on a person,
+ * the missed-turn report). The session routes wire both when they are built.
  *
  * @param deps - The rest of what the route groups read.
  * @returns The deps, with `capabilities` set.
  */
 export function withTurnControls(deps: HonoApiDeps = {}): HonoApiDeps {
-  return { ...deps, capabilities: composeRegistry([turnControlDomain], { logger: noopLogger }) };
+  return {
+    ...deps,
+    capabilities: composeRegistry([turnControlDomain, chatWindowDomain], { logger: noopLogger }),
+  };
 }
 
 /**
@@ -62,5 +75,35 @@ export function withCrashReports(
       logger: noopLogger,
       clientErrorDeps: { capture },
     }),
+  };
+}
+
+/**
+ * The app's deps with the runtime menus (`GET /api/capabilities`, `/models`,
+ * `/commands`, `/subagents`) on the capability mount, reading the runtime
+ * registry as boot wires them (DOR-4978).
+ *
+ * @param deps - The rest of the app's deps.
+ */
+export function withRuntimeMenus(deps: HonoApiDeps = {}): HonoApiDeps {
+  setRuntimeMenuReader(runtimeMenuReader());
+  return {
+    ...deps,
+    capabilities: composeRegistry([...runtimeMenuDomains], { logger: noopLogger }),
+  };
+}
+
+/**
+ * Route-group deps with a registry holding `read-cursors.advance`, which the
+ * capability mount serves on `PUT /api/read-cursors/{kind}/{id}` (DOR-4978),
+ * over the stores the server's singletons hold.
+ *
+ * @param deps - The rest of what the route groups read.
+ * @returns The deps, with `capabilities` set.
+ */
+export function withReadState(deps: HonoApiDeps = {}): HonoApiDeps {
+  return {
+    ...deps,
+    capabilities: composeRegistry([readStateDoorDomain], { logger: noopLogger, readStateDoorDeps }),
   };
 }

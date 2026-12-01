@@ -10,6 +10,7 @@
 import { LOOPBACK_HIDDEN_TOOL_NAMES } from '../agent-tool-reach/loopback-hidden-tools.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
 import { mcpCapabilityDepsOf } from './capability-wiring/mcp-capability-deps.js';
+import { routeDoorDeps } from './capability-wiring/route-door-deps.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { composeDorkOsCapabilityRegistry } from '../../services/core/self-description/dorkos-registry.js';
 import { logger } from '../../lib/logger.js';
@@ -30,6 +31,7 @@ import { eventFanOut } from '../../services/core/event-fan-out.js';
 import { bindReadOnlyMcpToolRegistry } from '../../services/core/external-mcp/tool-security.js';
 import { movedToolTierOf } from '../../services/core/capabilities/declarations/gate-action.js';
 import { bindMovedToolTiers } from '../../services/runtimes/claude-code/messaging/classifier-context.js';
+import { bindDorkosToolNames } from '../../services/audit/record-tool-use.js';
 import { initApprovalSubjectResolvers } from '../../services/core/approvals/index.js';
 import { initCapabilityTierGate } from '../../services/core/capabilities/index.js';
 import { onTrustStopChange } from '../../services/core/operator/config-write.js';
@@ -86,6 +88,7 @@ import { sessionRelayDoorDeps } from '../../routes/session-relay.js';
 import { captureClientError } from '../../services/core/error-reporter.js';
 import { probeLoopbackPort } from '../../services/workbench-serve/index.js';
 import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
+import { readStateDoorDeps } from '../../routes/read-cursors.js';
 import { writeDefaultAgent } from '../../routes/config.js';
 import { managedCloudRefusalCode } from '../../routes/managed-cloud-error.js';
 import { extensionPersonDoorDeps } from '../../routes/extensions-approval.js';
@@ -127,6 +130,7 @@ export interface ComposeCapabilitiesInput extends ConnectionOwnerServices {
   connectorOwner: WireCoreStoresResult['connectorOwner'];
   deps: WireMcpTasksAndSkillsResult['deps'];
   connectorRoutes: MountCoreRoutesResult['connectorRoutes'];
+  connectionAccessDeps: MountCoreRoutesResult['connectionAccessDeps'];
   connectorProgramPrincipals: WireConnectorServicesResult['connectorProgramPrincipals'];
   connectorEventSubscriptions: WireConnectorEventsAndApprovalsResult['connectorEventSubscriptions'];
   connectorOwnsAgent: WireConnectorServicesResult['connectorOwnsAgent'];
@@ -218,6 +222,9 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // The app's crash reports and the dev-server port check, on every server (DOR-4978).
       clientErrorDeps: { capture: captureClientError },
       portCheckDeps: { probe: probeLoopbackPort, personalComputer: isPersonalComputer },
+      // A person's read cursors, on `/api/read-cursors` (DOR-4978): the stores the hand
+      // route reached, read at call time.
+      readStateDoorDeps,
       // `templates.list` reads the data directory the template routes write.
       ...(deps.templates && { templateDeps: { dorkHome: deps.templates.dorkHome } }),
       // The default agent's writer, on `/api/config/agents/defaultAgent` on every server (DOR-4978).
@@ -268,9 +275,14 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         refs.connectorAgentRequests,
         managedCloudRefusalCode
       ),
+      // The owner's access doors and the app keys, on the hand routes' instances (DOR-4978).
+      connectionAccessDeps: built.connectionAccessDeps,
+      providerKeyDeps: connectorRoutes.providers,
       ...extensionPersonDoorDeps(refs.extensionManager, activityService), // DOR-4978
       sessionRelayDeps: sessionRelayDoorDeps(), // chat from the web's doors (DOR-4978)
       ...relaySetupReadDepsFrom(deps.relay), // the chat-connection setup reads (DOR-4978)
+      // Terminal close, agent-file status, Shapes and the claim feed (DOR-4978).
+      ...routeDoorDeps(deps),
       // The rooms domain (room-participation spec §10.2, §10.3): the verbs an
       // agent has in the rooms it belongs to. The SAME service instances the
       // REST routes and the trigger dispatcher hold — one set of membership
@@ -348,13 +360,12 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   // A running extension's tools join and leave the registry (DOR-2685); every
   // open window re-fetches the catalog and the permissions page when they do.
   wireCapabilitiesChangedBroadcast(refs.capabilityRegistry, eventFanOut);
-  // The login-off `/mcp` carve-out reads each capability's own `readOnlyCarveOut` from this
-  // registry; until here nothing is tokenless (C9b).
-  bindReadOnlyMcpToolRegistry(refs.capabilityRegistry);
-  // Auto mode's notes keep covering the hand tools that moved onto the registry: a capability
-  // gated by its old tool name answers with its own tier, and nothing else does (C9b).
+  // From here (C9b): the login-off carve-out reads each capability's own flag, Auto mode's notes
+  // read a moved tool's own tier, and Doe's DorkOS tools are the names capabilities list.
   const composed = refs.capabilityRegistry;
+  bindReadOnlyMcpToolRegistry(composed);
   bindMovedToolTiers((name) => movedToolTierOf(composed, name));
+  bindDorkosToolNames(composed);
   // Extensions started at boot, before the registry existed: hand every
   // running one's tools over now, and every later start hands its own over
   // as it starts. An uninstall clears the removed extension's per-tool

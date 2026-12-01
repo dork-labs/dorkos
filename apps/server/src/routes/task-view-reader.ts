@@ -8,6 +8,7 @@
  *
  * @module routes/task-view-reader
  */
+import { loadTemplates } from '../services/tasks/task-templates.js';
 import type { Task } from '@dorkos/shared/schemas';
 import * as personReview from '../services/tasks/approvals/person-review.js';
 import { withTaskRunPlace } from '../services/tasks/execution/run-place-preview.js';
@@ -72,5 +73,6 @@ export function taskViewReader(deps: TasksRouterDeps): TaskViewReader {
     listRuns: (filter) => store.listRuns(filter),
     getRun: (id) => store.getRun(id),
     agentIdOfHome: (agentPath) => agentIdOfHome(meshCore, agentPath),
+    templates: () => loadTemplates(deps.dorkHome),
   };
 }

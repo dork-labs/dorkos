@@ -24,6 +24,7 @@
  * @module services/relay/notify-target
  */
 import type { AdapterBinding } from '@dorkos/shared/relay-schemas';
+import { bindingStillBridges } from './chat-bridge/bound-subject.js';
 import { bindingAllowsInitiate } from './initiate-consent.js';
 
 /** Minimal binding-store surface the resolver reads. */
@@ -65,6 +66,10 @@ export interface NotifyTargetBridgeStore {
   listLiveBridges(): Array<{
     /** The binding this bridge is attached to. */
     bindingId: string;
+    /** The room this bridge projects. */
+    roomId: string;
+    /** The connection the chat is on. */
+    adapterId: string;
     /** The platform chat id the room projects to. */
     chatId: string;
     /** ISO 8601 timestamp of the bridge's last inbound or delivered activity; `null` if never. */
@@ -192,6 +197,8 @@ function pickMostRecentChat(
     for (const bridge of bridgeStore.listLiveBridges()) {
       const binding = bindingById.get(bridge.bindingId);
       if (!binding) continue; // not one of this agent's eligible bindings
+      // A live row whose binding is off, moved or re-pointed is no longer this chat's room.
+      if (!bindingStillBridges(binding, bridge)) continue;
       // The sole writer (`BridgeStore.stampActivity`) always writes a valid
       // ISO string, so this can't happen today — but that invariant lives in
       // a different file (deliver.ts) than this comparison, and `Date.parse`

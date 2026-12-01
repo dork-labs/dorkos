@@ -1,82 +1,6 @@
 {
   "$comment": "The owner-checks ratchet (apps/server/eslint-rules/owner-checks.js, scripts/owner-checks/check-owner-checks.ts; spec member-checks §11, DOR-5331). Every owner test in apps/server/src, per file and name, by resolved binding. `counted`: classes a (a member check, moved to memberMay) and d (this computer's own things, moved to the computer-owner check), each with the step that moves it; only falls, empty after G12. `allowed`: classes b (front door), c (place), e (who is calling) and definition; they stay, and only fall. Run `pnpm check:owner-checks -- --update` after removing owner tests; never raise or add an entry by hand. Security reads every change to this file.",
   "counted": {
-    "routes/browser-viewers.ts": {
-      "requirePersonAtThisComputer": [
-        {
-          "class": "d",
-          "n": 3,
-          "step": "G10",
-          "reason": "this computer's own things: view the local browser"
-        }
-      ]
-    },
-    "routes/local-browser-profile-removal.ts": {
-      "requirePersonAtThisComputer": [
-        {
-          "class": "d",
-          "n": 1,
-          "step": "G10",
-          "reason": "this computer's own things: remove a local browser profile"
-        }
-      ]
-    },
-    "routes/local-browser-profiles.ts": {
-      "refuseUnlessAccountOwner": [
-        {
-          "class": "d",
-          "n": 1,
-          "step": "G10",
-          "reason": "this computer's own things: manage local browser profiles"
-        }
-      ],
-      "requirePersonAtThisComputer": [
-        {
-          "class": "d",
-          "n": 3,
-          "step": "G10",
-          "reason": "this computer's own things: manage local browser profiles"
-        }
-      ]
-    },
-    "routes/local-browser.ts": {
-      "refuseUnlessAccountOwner": [
-        {
-          "class": "d",
-          "n": 1,
-          "step": "G10",
-          "reason": "this computer's own things: drive the local browser"
-        }
-      ],
-      "requirePersonAtThisComputer": [
-        {
-          "class": "d",
-          "n": 3,
-          "step": "G10",
-          "reason": "this computer's own things: drive the local browser"
-        }
-      ]
-    },
-    "routes/profile.ts": {
-      "isOwnerCaller": [
-        {
-          "class": "a",
-          "n": 2,
-          "step": "G8b",
-          "reason": "a member check of space data: the owner's own profile and linked identities; the error detail the owner sees (229, 248)"
-        }
-      ]
-    },
-    "routes/read-cursors.ts": {
-      "isOwnerCaller": [
-        {
-          "class": "a",
-          "n": 1,
-          "step": "G8b",
-          "reason": "a member check of space data: a room read cursor: the error detail the owner sees"
-        }
-      ]
-    },
     "routes/relay-adapter-http.ts": {
       "problemRefusalUnlessOwner": [
         {
@@ -122,16 +46,6 @@
           "n": 1,
           "step": "G8b",
           "reason": "a member check of space data: a chat's canvas: the error detail the owner sees"
-        }
-      ]
-    },
-    "routes/your-browser.ts": {
-      "requirePersonAtThisComputer": [
-        {
-          "class": "d",
-          "n": 1,
-          "step": "G10",
-          "reason": "this computer's own things: your browser"
         }
       ]
     },
@@ -809,7 +723,7 @@
       "ownerAccount": [
         {
           "class": "e",
-          "n": 4,
+          "n": 2,
           "reason": "who is calling, or names the owner: the owner's own profile and linked identities; the error detail the owner sees (229, 248)"
         }
       ]

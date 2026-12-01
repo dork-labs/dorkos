@@ -1,9 +1,10 @@
 /**
  * The file browser's doors on `/api/files`, as one capability domain (DOR-4978):
  * reading a text file (`file-read-capabilities.ts`), the save
- * (`file-save-capability.ts`) and the changes to a folder
- * (`file-entry-capabilities.ts`). The media bytes, the two lists and the copy
- * stay hand routes in `routes/files.ts` and `routes/file-entries.ts`.
+ * (`file-save-capability.ts`), the changes to a folder
+ * (`file-entry-capabilities.ts`) and the two lists (`file-list-capabilities.ts`).
+ * The media bytes and the copy stay hand routes in `routes/files.ts` and
+ * `routes/file-entries.ts`.
  *
  * @module services/core/directory/file-capabilities
  */
@@ -14,6 +15,7 @@ import {
   filesRenameCapability,
   filesRevealCapability,
 } from './file-entry-capabilities.js';
+import { filesListCapability, filesListTreeCapability } from './file-list-capabilities.js';
 import { filesReadTextCapability } from './file-read-capabilities.js';
 import { filesSaveCapability } from './file-save-capability.js';
 
@@ -21,6 +23,8 @@ import { filesSaveCapability } from './file-save-capability.js';
 export const filesDomain: CapabilityDomain = {
   name: 'files',
   capabilities: [
+    filesListCapability,
+    filesListTreeCapability,
     filesReadTextCapability,
     filesSaveCapability,
     filesCreateCapability,

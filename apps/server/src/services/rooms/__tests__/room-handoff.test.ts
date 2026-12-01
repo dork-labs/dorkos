@@ -261,8 +261,7 @@ describe('one seat per agent per room, and the hand-off', () => {
     const terminalNotices = new HandoffTerminalNotices(
       store.handoffOutbox,
       terminalSource,
-      terminalAcceptance,
-      () => {}
+      terminalAcceptance
     );
     service.handoffs.initializeDurable(() => terminalNotices.flush());
     runtimeRegistry.setDb(db);

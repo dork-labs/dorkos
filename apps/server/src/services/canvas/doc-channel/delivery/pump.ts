@@ -1,4 +1,7 @@
-/** Durable document scheduling uses the existing protected queue and no runtime slot. */
+/**
+ * Durable document scheduling: an admitted batch's receipt saves its run and
+ * start, and the turn port hands the run over (T11b). The pump takes no runtime slot.
+ */
 import {
   and,
   asc,
@@ -25,7 +28,11 @@ import { DocChannelStore, type DocBatchRow } from '../store.js';
 import type { DocChannelGrants } from '../grants.js';
 import { appendDocStatus } from '../status.js';
 import { DocBatchAdmission } from './batch-admission.js';
-import { consumeAcceptedDocWakes, type DocRecoveryCursor, type DocRecoveryPage } from './resume.js';
+import {
+  inspectAcceptedDocIntegrity,
+  type DocRecoveryCursor,
+  type DocRecoveryPage,
+} from './resume.js';
 
 import {
   DOC_WAIT_WARNING,
@@ -53,8 +60,6 @@ export interface DocBatchPumpOptions {
   markWaitingWarning(batchId: string, generation: string, now: string, tx: DbTransaction): boolean;
   capacity(batch: Readonly<DocBatchRow>, tx: DbTransaction): DocPumpGate;
   budget(batch: Readonly<DocBatchRow>, tx: DbTransaction): DocPumpGate;
-  /** Notify the existing dispatcher only after committed acceptance; never dispatch inside SQLite. */
-  nudge(sessionId: string, receiptIds: readonly string[]): undefined;
   observe?(event: DocPumpObservation): undefined;
 }
 /** Observations contain durable correlation and outcomes, never page payloads. */
@@ -117,7 +122,6 @@ export class DocBatchDeliveryPump {
         leaseUntil: new Date(Date.parse(now) + LEASE).toISOString(),
       });
       if (!leased) continue;
-      let notification: { sessionId: string; receiptId: string } | undefined;
       const observations: DocPumpObservation[] = [];
       const before = { ...result };
       try {
@@ -222,20 +226,19 @@ export class DocBatchDeliveryPump {
             }
             return;
           }
-          // Final source authority, immutable slice and shared receipt are in this same transaction.
-          const accepted = this.options.admission.admitPrepared(batch.batchId, batch.generation);
+          // Final source authority, immutable slice, shared receipt and its run are in this
+          // same transaction; the turn port hands the run over.
+          this.options.admission.admitPrepared(batch.batchId, batch.generation);
           tx.update(canvasDocBatches)
             .set({ leaseUntil: null, errorCode: null })
             .where(eq(canvasDocBatches.batchId, batch.batchId))
             .run();
-          notification = { sessionId: accepted.receipt.sessionId, receiptId: accepted.receipt.id };
           result.admitted++;
           observations.push(this.event(batch, 'routed'));
         });
       } catch (error) {
         Object.assign(result, before);
         observations.length = 0;
-        notification = undefined;
         // Refresh raced manifest authority outside the rolled-back movement/admission transaction.
         try {
           this.options.admission.source.refresh({
@@ -269,8 +272,6 @@ export class DocBatchDeliveryPump {
         });
       }
       // Observers cannot roll back acceptance or cause duplicate admission.
-      if (notification)
-        this.notify(() => this.options.nudge(notification!.sessionId, [notification!.receiptId]));
       for (const observation of observations)
         this.notify(() => this.options.observe?.(observation));
     }
@@ -282,31 +283,25 @@ export class DocBatchDeliveryPump {
           THEN ${canvasDocBatches.leaseUntil} ELSE ${canvasDocBatches.dueAt} END)`,
       })
       .from(canvasDocBatches)
-      .where(
-        or(
-          inArray(canvasDocBatches.status, ['pending', 'waiting']),
-          eq(canvasDocBatches.status, 'accepted')
-        )
-      )
+      .where(inArray(canvasDocBatches.status, ['pending', 'waiting']))
       .get();
     result.nextEligibleAt = pending?.next ?? null;
     return result;
   }
-  /** Boot recovery must finish first; only unclaimed receipts may resume through the existing pump. */
-  async resumeAccepted(): Promise<number> {
-    return (await this.resumeAcceptedPage()).notifications.size;
-  }
-  /** Recover one bounded page; the runner retains keysets and can stop notifications after shutdown. */
-  async resumeAcceptedPage(
-    cursor?: DocRecoveryCursor,
+  /**
+   * One bounded inspection page of accepted work: its long-wait warnings and
+   * the integrity of its receipts. Starts nothing: the turn port hands a page's
+   * run over (T11b). The runner keeps the keysets.
+   */
+  async inspectAcceptedPage(
     integrityCursor?: DocRecoveryCursor,
-    shouldNotify: () => boolean = () => true,
+    shouldContinue: () => boolean = () => true,
     warningCursor?: DocWarningCursor
   ): Promise<DocRecoveryPage> {
     const warnings: DocWarningPage = await this.inspectAcceptedWaitWarnings(
       warningCursor,
       100,
-      shouldNotify
+      shouldContinue
     ).catch(() => ({
       warned: 0,
       selected: 0,
@@ -314,7 +309,7 @@ export class DocBatchDeliveryPump {
       retryableFailures: 1,
       nextEligibleAt: new Date(this.options.now().getTime() + RETRY).toISOString(),
     }));
-    const page = await consumeAcceptedDocWakes(this.options, cursor, 100, integrityCursor);
+    const page = await inspectAcceptedDocIntegrity(this.options, integrityCursor, 100);
     page.warningCursor = warnings.cursor;
     page.hasWarningMore = warnings.hasMore;
     page.retryableFailures += warnings.retryableFailures;
@@ -323,13 +318,9 @@ export class DocBatchDeliveryPump {
       (!page.nextEligibleAt || warnings.nextEligibleAt < page.nextEligibleAt)
     )
       page.nextEligibleAt = warnings.nextEligibleAt;
-    for (const [session, receiptIds] of page.notifications) {
-      if (!shouldNotify()) break;
-      this.notify(() => this.options.nudge(session, receiptIds));
-    }
     return page;
   }
-  /** Inspect one warning-only page; this operation never nudges or admits a runtime turn. */
+  /** Inspect one warning-only page; this operation never admits a runtime turn. */
   inspectAcceptedWaitWarnings(
     cursor?: DocWarningCursor,
     limit = 100,
