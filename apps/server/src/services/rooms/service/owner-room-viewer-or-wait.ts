@@ -109,7 +109,7 @@ export function ownerRoomViewerOrRefuse(registry: AuthorRegistry): RoomViewer {
 export function ownerAccountUnreadableRefusal(): RoomError {
   return new RoomError(
     'OWNER_ACCOUNT_UNREADABLE',
-    'The owner account can’t be read right now. Try again in a minute.'
+    'DorkOS can’t read your account right now. Try again in a moment.'
   );
 }
 
