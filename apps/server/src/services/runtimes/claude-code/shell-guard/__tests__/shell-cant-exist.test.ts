@@ -51,6 +51,20 @@ const roots: ShellGuardRoots = {
   protectedWrites: true,
 };
 
+/** Whether the disk under the test folder can hold a file with this name. */
+function holdsName(name: string): boolean {
+  const probe = path.join(root, 'name-probe');
+  mkdirSync(probe, { recursive: true });
+  try {
+    writeFileSync(path.join(probe, name), '');
+    return true;
+  } catch {
+    return false;
+  } finally {
+    rmSync(probe, { recursive: true, force: true });
+  }
+}
+
 afterAll(() => {
   chmodSync(path.join(work, 'locked'), 0o755);
   rmSync(root, { recursive: true, force: true });
@@ -62,14 +76,26 @@ describe('L1: a name too long to exist', () => {
     expect(shellWriteVerdict(command, roots)).toBe('none');
   });
 
-  it('still follows a long-named link that APFS holds: 255 `é` is 510 bytes, and real', () => {
-    const name = 'é'.repeat(255);
-    symlinkSync(data, path.join(work, name));
-    expect(shellWriteVerdict(`echo x > '${name}/config.json'`, roots)).toBe('writes');
-    // A file tool has only this check: it must follow the link too.
-    const listRoots = { cwd: work, data, home, accounts: [], agentFolders: [work], agentHomes: [] };
-    expect(isProtectedPath(path.join(work, name, 'config.json'), 'write', listRoots)).toBe(true);
-  });
+  // 255 `é` is 255 UTF-16 units but 510 UTF-8 bytes: APFS holds it, ext4 doesn't. The row runs
+  // only where the disk under the test can make it; the unit rule is what keeps it from being cut.
+  it.runIf(holdsName('é'.repeat(255)))(
+    'still follows a long-named link the disk holds: 255 `é` is 510 bytes, and real',
+    () => {
+      const name = 'é'.repeat(255);
+      symlinkSync(data, path.join(work, name));
+      expect(shellWriteVerdict(`echo x > '${name}/config.json'`, roots)).toBe('writes');
+      // A file tool has only this check: it must follow the link too.
+      const listRoots = {
+        cwd: work,
+        data,
+        home,
+        accounts: [],
+        agentFolders: [work],
+        agentHomes: [],
+      };
+      expect(isProtectedPath(path.join(work, name, 'config.json'), 'write', listRoots)).toBe(true);
+    }
+  );
 
   it('still refuses a long name below a protected folder, checked as written', () => {
     const inside = `${path.join(data, listed.path.split('*')[0]!)}-not-it`;
