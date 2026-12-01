@@ -316,6 +316,13 @@ export const SessionRelayStatusSchema = z.object({
   paused: z.boolean(),
   /** Whether the relay connection is open right now. */
   connected: z.boolean(),
+  /**
+   * Why the last dial failed, while linked; absent once a connection proved
+   * itself. `unreachable` (no answer that says more), `unrecognised` (the home
+   * does not know this computer's secret) or `unproved` (the server at the
+   * home's address could not prove it is the home).
+   */
+  homeProblem: z.enum(['unreachable', 'unrecognised', 'unproved']).optional(),
   /** When it was linked (ISO 8601); `null` when not linked. */
   pinnedAt: z.string().nullable(),
   /** The name to offer when linking: this computer's own host name. */
