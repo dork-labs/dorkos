@@ -38,10 +38,10 @@
 #
 # `open` exits 0 when the window is open for an ordinary PR (no freeze, main's
 # VERSION on npm), 1 when not. `rerun-list` prints the ids of failed
-# release-window runs worth re-running: the latest run for a head that is still
-# some open PR's head, when that run failed. release-window-refresh.yml uses
-# both, because nothing else re-runs the check when a freeze lifts or a publish
-# lands.
+# release-window runs worth re-running: the latest run of each copy of the
+# workflow for a head that is still some open PR's head, when that run failed.
+# release-window-refresh.yml uses both, because nothing else re-runs the check
+# when a freeze lifts or a publish lands.
 #
 # Reads only, through `gh api` (GH overrides the binary) and the public npm
 # registry (CURL overrides). REPO defaults to $GITHUB_REPOSITORY, then
@@ -176,14 +176,19 @@ case "$mode" in
     ;;
   rerun-list)
     [ $# -eq 3 ] || usage
-    # runs.json: [{databaseId, headSha, conclusion, createdAt}] from gh run list.
-    # open-heads.txt: one head SHA per line, of the open PRs.
-    jq -r --rawfile heads "$3" '
+    # runs.json: the open heads' runs, one REST run object per line, each with
+    # {id, workflow_id, head_sha, conclusion, created_at}. open-heads.txt: one
+    # head SHA per line, of the open PRs. Only release-window's two copies
+    # count, by workflow id (the repository's own and organization ruleset
+    # 28474099's, in .github/scripts/required-workflow-runs.jq), each on its own.
+    lib=${REQUIRED_WORKFLOW_RUNS_LIB:-$(dirname "${BASH_SOURCE[0]}")/../.github/scripts}
+    jq -rs -L "$lib" --rawfile heads "$3" 'include "required-workflow-runs";
       ($heads | split("\n") | map(select(length > 0))) as $open
-      | group_by(.headSha)[]
-      | max_by(.createdAt)
-      | select(.conclusion == "failure" and (.headSha as $h | $open | index($h)))
-      | .databaseId' "$2" || err "could not read $2"
+      | runs_of("release-window")
+      | group_by([.head_sha, .workflow_id])[]
+      | max_by(.created_at)
+      | select(.conclusion == "failure" and (.head_sha as $h | $open | index($h)))
+      | .id' "$2" || err "could not read $2"
     ;;
   *) usage ;;
 esac
