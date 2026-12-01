@@ -29,6 +29,8 @@ import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
 
+import { isInstallSiblingName } from '@dorkos/shared/marketplace-schemas';
+
 /** Every `node:fs` call that could change the disk, by name. */
 const WRITERS = [
   'writeFile',
@@ -155,7 +157,7 @@ async function main(): Promise<void> {
   try {
     agentFolders = fs
       .readdirSync(path.join(dorkHome, 'agents'), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
+      .filter((entry) => entry.isDirectory() && !isInstallSiblingName(entry.name))
       .map((entry) => path.join(dorkHome, 'agents', entry.name));
   } catch {
     // No agents folder: only the homes passed by hand.
@@ -166,7 +168,8 @@ async function main(): Promise<void> {
     dorkHome,
     home,
     accounts,
-    env: { ...process.env },
+    // Read only, never handed to a child.
+    env: process.env,
     agentHomes: () => agentHomes,
   };
 
