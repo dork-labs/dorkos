@@ -50,8 +50,6 @@ export class RoomSlots implements RoomSlotSeat {
       taken?: (holder: RoomSlotHolder) => void;
       /** A trigger's run was made to wait on a slot. */
       waiting?: (run: TurnRun, hold: RoomHold, reason: 'chat_busy' | 'agent_busy') => void;
-      /** The slots were made again after a restart: what the room shows can be restored. */
-      rebuilt?: () => void;
       now?: () => number;
     }
   ) {}
@@ -92,14 +90,6 @@ export class RoomSlots implements RoomSlotSeat {
   }
 
   /** @inheritdoc */
-  handOn(from: string, to: string): void {
-    const slot = this.slots.get(from);
-    if (!slot || from === to) return;
-    this.slots.delete(from);
-    this.slots.set(to, slot);
-  }
-
-  /** @inheritdoc */
   release(id: string): void {
     const slot = this.slots.get(id);
     if (!slot) return;
@@ -110,7 +100,6 @@ export class RoomSlots implements RoomSlotSeat {
   /** @inheritdoc */
   rebuild(holders: ReadonlyArray<RoomSlotHolder & { runId: string }>): void {
     for (const { runId, ...holder } of holders) this.take(runId, holder);
-    this.opts.rebuilt?.();
   }
 
   /** @inheritdoc */

@@ -66,7 +66,6 @@ import { continueAfterRestartEffect } from './continue-after-restart.js';
 import { decideRestart, pastAgeBound } from './decide-restart.js';
 import { lostWorkKey, lostWorkWakeEffect, type LostWorkRecord } from './lost-work.js';
 import { RUNS } from '../../../config/constants.js';
-import { ROOM_TRIGGER_SOURCE } from '../room-hold.js';
 
 /** The two restart capabilities a runtime declares (§7.2). */
 export type RestartCapabilities = Pick<
@@ -156,14 +155,11 @@ const NOTICE: Partial<Record<RestartDecision, RestartNoticeCase>> = {
 const LIVE: ReadonlySet<TurnRun['status']> = new Set(['starting', 'started', 'running']);
 
 /**
- * By default, a schedule's run is never continued (its task run is settled with
- * its end), nor a room's run that is not a trigger's: an aside or a hand-off seat
- * turn has no room build to carry it on, so it would run with no frame. A room
- * trigger's run is continued like any other (T10b-2), and its room builds it.
+ * By default, a room's or a schedule's run is never continued: a room's is its
+ * own domain's to recover, and a schedule's task run is settled with its end.
  */
-const settledElsewhereByDefault = (run: TurnRun): boolean =>
-  run.origin?.kind === 'schedule' ||
-  (run.origin?.kind === 'room' && !run.sourceRef?.startsWith(`${ROOM_TRIGGER_SOURCE}:`));
+const roomOrSchedule = (run: TurnRun): boolean =>
+  run.origin?.kind === 'room' || run.origin?.kind === 'schedule';
 
 /** Recovery, as one boot holds it. See the module documentation. */
 export class RunRecovery {
@@ -350,7 +346,7 @@ export class RunRecovery {
       epoch: store.epoch,
       continues: (runtime) => this.capabilities(runtime)?.continuesInterruptedTurn === true,
       continuationsInChain: (chainId) => store.continuationsInChain(chainId),
-      settledElsewhere: this.deps.settledElsewhere ?? settledElsewhereByDefault,
+      settledElsewhere: this.deps.settledElsewhere ?? roomOrSchedule,
     });
     const fromStarted = run.endingDetail.delivery === 'unknown';
     const lost = fromStarted ? [] : this.lostWith(run);
