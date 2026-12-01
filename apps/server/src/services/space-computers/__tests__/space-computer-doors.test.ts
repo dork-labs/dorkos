@@ -3,8 +3,10 @@
  *
  * The computer record's doors on the real mount (spec `space-computer-contract`
  * §8, W5): who reads which fields is decided from `context.caller` alone, by
- * an allow-list; the rename is a person's only, on every door; and the list
- * pages and leaves unlinked computers out unless asked.
+ * an allow-list (a caller the server names as no person, or as a peer, reads
+ * the narrow view); the rename is a person's only, on every door and
+ * in-process; and the list pages and leaves unlinked computers out unless
+ * asked.
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,6 +18,7 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { spaceComputerAgents, type Db } from '@dorkos/db';
 import { noopLogger } from '@dorkos/shared/logger';
+import { PERSON_ONLY_CODE } from '@dorkos/shared/capabilities';
 import {
   SPACE_COMPUTER_PERSON_FIELDS,
   SPACE_COMPUTER_SHARED_FIELDS,
@@ -29,6 +32,7 @@ import {
   type CapabilityDeps,
 } from '../../core/capabilities/index.js';
 import { ApprovalService } from '../../core/approvals/index.js';
+import { APPROVAL_TOKEN_HEADER } from '../../core/capabilities/approval-wording.js';
 import { initAuth } from '../../core/auth/index.js';
 import { initConfigManager } from '../../core/config-manager.js';
 import type { AgentIdentity } from '../../core/agent-identity/index.js';
@@ -142,6 +146,29 @@ const asProgram: MiddlewareHandler<ApiEnv> = async (c, next) => {
   await next();
 };
 
+/** An agent token whose folder no registered agent holds: the door names no caller. */
+const asUnknownAgent: MiddlewareHandler<ApiEnv> = async (c, next) => {
+  c.set('agentIdentity', {
+    agentPath: '/projects/nobody',
+    displayName: 'Nobody',
+    createdAt: new Date().toISOString(),
+  });
+  await next();
+};
+
+/** A peer: the seeded legacy MCP key the gate verified. */
+const asPeer: MiddlewareHandler<ApiEnv> = async (c, next) => {
+  c.set('user', {
+    userId: 'acct_owner',
+    credential: 'api-key',
+    credentialId: 'legacy-1',
+    legacyMcpKey: true,
+    sessionId: 's',
+    route: 'local',
+  } as never);
+  await next();
+};
+
 /** A linked computer with one agent placed on it. */
 function seed() {
   const own = store.ensureOwn({ name: 'Home', installHostHash: null });
@@ -240,6 +267,48 @@ describe('who reads which fields', () => {
     const res = await request(serve()).get(`/api/space-computers/${own.id}`).expect(200);
     expect(res.body).not.toHaveProperty('channelComputerId');
     expect(res.body).toMatchObject({ kind: 'own', linkedBy: null, agents: [] });
+  });
+});
+
+describe('callers the server names as no person', () => {
+  /** Each door's caller, and the headers its request carries. */
+  const CALLERS = [
+    ['an agent token that does not resolve', asUnknownAgent, {}, 'none'],
+    // A retry of a held call: the approval binds to the call, not to who carries it.
+    ['an approval token', undefined, { [APPROVAL_TOKEN_HEADER]: 'made-up-approval' }, 'none'],
+    ['a peer credential', asPeer, {}, 'peer'],
+  ] as const;
+
+  it.each(CALLERS)('reads %s the shared fields only', async (_label, before, headers, kind) => {
+    const { box } = seed();
+    const listener = serve(before);
+    const probe = await request(listener).get('/api/probe-caller').set(headers).expect(200);
+    expect(probe.body.kind).toBe(kind);
+    const res = await request(listener)
+      .get(`/api/space-computers/${box.id}`)
+      .set(headers)
+      .expect(200);
+    expect(Object.keys(res.body).sort()).toEqual([...SPACE_COMPUTER_SHARED_FIELDS].sort());
+    expect(store.get(box.id)).toEqual(box);
+  });
+
+  it.each(CALLERS)('refuses %s a rename, writing nothing', async (_label, before, headers) => {
+    const { box } = seed();
+    const res = await request(serve(before))
+      .patch(`/api/space-computers/${box.id}`)
+      .set(headers)
+      .send({ name: 'Mine' });
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('person_only');
+    expect(store.get(box.id)).toEqual(box);
+  });
+
+  it('refuses an in-process rename with no person pass, writing nothing', async () => {
+    const { box } = seed();
+    await expect(
+      compose().invoke('space-computers.rename', { hostId: box.id, name: 'Mine' })
+    ).rejects.toMatchObject({ payload: { code: PERSON_ONLY_CODE } });
+    expect(store.get(box.id)).toEqual(box);
   });
 });
 

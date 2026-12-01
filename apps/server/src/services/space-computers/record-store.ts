@@ -62,6 +62,14 @@ export interface NewLinkedRecord {
   readonly made: 'linked' | 'repaired';
 }
 
+/** What a relink changed, so a row that then fails to write can take it back. */
+export interface RelinkUndo {
+  /** `linkedBy` before the relink. */
+  readonly linkedBy: string | null;
+  /** The event the relink added. */
+  readonly event: SpaceComputerEvent;
+}
+
 /** Ids that sort in the order they were made, even within one millisecond. */
 const ulid = monotonicFactory();
 
@@ -263,12 +271,57 @@ export class SpaceComputerStore {
   }
 
   /**
-   * Record a relink of a linked computer: same record, a new event.
+   * Record a relink of a linked computer, before its row is written: the same
+   * record, a new event, and `linkedBy` from the new code, replacing the first
+   * link's. The id and the first `linkedAt` stay.
    *
    * @param id - The record's ULID.
+   * @param linkedBy - The new code's minter when a person, otherwise null.
+   * @returns The record as it now stands and what {@link undoRelink} needs, or
+   *   `undefined` when there is no such record.
    */
-  relinked(id: string): void {
-    this.appendEvent(id, 'relinked');
+  relinked(
+    id: string,
+    linkedBy: string | null
+  ): { readonly record: SpaceComputerRecord; readonly undo: RelinkUndo } | undefined {
+    const at = this.now().toISOString();
+    return this.db.transaction((tx) => {
+      const row = tx.select().from(spaceComputers).where(eq(spaceComputers.id, id)).get();
+      if (!row) return undefined;
+      const eventsJson = withEvent(recordOf(row).events, 'relinked', at);
+      tx.update(spaceComputers)
+        .set({ linkedBy, eventsJson })
+        .where(eq(spaceComputers.id, id))
+        .run();
+      return {
+        record: recordOf({ ...row, linkedBy, eventsJson }),
+        undo: { linkedBy: row.linkedBy, event: { code: 'relinked', at } },
+      };
+    });
+  }
+
+  /**
+   * Take back a relink whose row then failed to write: the old `linkedBy`
+   * again, and the relink's own event gone. Only that event is taken out, so
+   * a rename that landed between the two keeps its event.
+   *
+   * @param id - The record's ULID.
+   * @param undo - What {@link relinked} handed back.
+   */
+  undoRelink(id: string, undo: RelinkUndo): void {
+    this.db.transaction((tx) => {
+      const row = tx.select().from(spaceComputers).where(eq(spaceComputers.id, id)).get();
+      if (!row) return;
+      const events = [...recordOf(row).events];
+      const ours = events.findIndex(
+        (event) => event.code === undo.event.code && event.at === undo.event.at
+      );
+      if (ours !== -1) events.splice(ours, 1);
+      tx.update(spaceComputers)
+        .set({ linkedBy: undo.linkedBy, eventsJson: JSON.stringify(events) })
+        .where(eq(spaceComputers.id, id))
+        .run();
+    });
   }
 
   /**
@@ -306,18 +359,6 @@ export class SpaceComputerStore {
       const eventsJson = withEvent(recordOf(row).events, 'renamed', at);
       tx.update(spaceComputers).set({ name, eventsJson }).where(eq(spaceComputers.id, id)).run();
       return recordOf({ ...row, name, eventsJson });
-    });
-  }
-
-  private appendEvent(id: string, code: SpaceComputerEvent['code']): void {
-    const at = this.now().toISOString();
-    this.db.transaction((tx) => {
-      const row = tx.select().from(spaceComputers).where(eq(spaceComputers.id, id)).get();
-      if (!row) return;
-      tx.update(spaceComputers)
-        .set({ eventsJson: withEvent(recordOf(row).events, code, at) })
-        .where(eq(spaceComputers.id, id))
-        .run();
     });
   }
 }
