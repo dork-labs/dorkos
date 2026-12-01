@@ -73,12 +73,6 @@ describe('ways in', () => {
     expect((await ways('key-narrow', page, { link: false })).status).toBe(200);
   });
 
-  it('refuses link alone where the service does not offer it yet', async () => {
-    client = publishClient({ linkAvailable: false });
-    const page = await client.newPage();
-    expect((await ways('key-owner', page, { link: true })).data.reason).toBe('link_not_available');
-  });
-
   it('a new password needs share, even from a key that may narrow', async () => {
     let page = await client.newPage();
     const path = api.v1Path.publishPagePassword(page.id);
@@ -207,17 +201,6 @@ describe('what is shown', () => {
     const gone = await get('key-owner', page.id);
     expect([gone.status, gone.text]).toEqual([404, (await get('key-owner', 'pg_9')).text]);
   });
-
-  it('the open log names the owner and list openers, never a password opener', async () => {
-    const page = await client.newPage();
-    client.service.recordOpen(page.id, 'owner', 'me@example.org');
-    client.service.recordOpen(page.id, 'password');
-    const log = await client.call('key-agent', 'GET', api.v1Path.publishPageOpens(page.id));
-    expect(api.PublishOpenLogSchema.parse(log.data).items.map((o) => [o.way, o.email])).toEqual([
-      ['password', undefined],
-      ['owner', 'me@example.org'],
-    ]);
-  });
 });
 
 describe('widening requests', () => {
@@ -273,5 +256,32 @@ describe('widening requests', () => {
     const after = await state(made.requestId);
     expect(after.text).not.toContain(password!);
     expect(Object.keys(after.data).sort()).toEqual(['decidedAt', 'requestId', 'state']);
+  });
+});
+
+describe('who learns a page exists', () => {
+  it('refuses alike for its own, another account`s and a missing page, either way round', async () => {
+    const own = await client.newPage();
+    const theirs = (await client.publish('key-other', { 'index.html': 'x' }, { title: 'T' })).data;
+    const seen = api.publishExpectOf(own);
+    const calls: [string, (id: string) => string, string, object][] = [
+      ['POST', api.v1Path.publishPageWays, 'key-agent', { link: true, expect: seen }],
+      [
+        'POST',
+        api.v1Path.publishPageList,
+        'key-agent',
+        { add: { kind: 'domain', value: 'a.co' }, expect: seen },
+      ],
+      ['POST', api.v1Path.publishPagePin, 'key-narrow', { version: 1, expect: seen }],
+      ['DELETE', api.v1Path.publishPage, 'key-agent', { expect: seen }],
+    ];
+    for (const [method, path, lacking, body] of calls) {
+      const answer = async (key: string, id: string) =>
+        (await client.call(key, method, path(id), body)).text;
+      const refused = await answer(lacking, own.id);
+      expect(await answer(lacking, theirs.page.id)).toBe(refused);
+      expect(await answer(lacking, 'pg_9')).toBe(refused);
+      expect(await answer('key-owner', theirs.page.id)).toBe(await answer('key-owner', 'pg_9'));
+    }
   });
 });

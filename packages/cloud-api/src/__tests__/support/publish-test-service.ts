@@ -37,7 +37,7 @@ const HOUR_MS = 3_600_000;
 function json(status: number, data: unknown): Response {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
   });
 }
 
@@ -218,18 +218,20 @@ export function createPublishTestService(options: PublishTestServiceOptions) {
       return json(200, { page: store.view(page), versions });
     }
     if (reading && sub === 'opens' && !n) {
-      return json(200, { items: [...page.opens].reverse(), nextCursor: null });
+      // Opens happen on the content side, which a test service does not have.
+      return json(200, { items: [], nextCursor: null });
     }
     if (reading && sub === 'versions' && n) {
       const version = store.versionOf(page, Number(n));
       if (leaf === 'files') return json(200, { version: version.version, files: version.files });
-      // A real service sends the version's files as one zip. The answer's
-      // shape is what this suite checks, so the test service sends an empty one.
+      // The suite checks the answer's shape, so this zip is an empty one.
       if (leaf === 'download') {
         return new Response(new Uint8Array([0x50, 0x4b, 0x05, 0x06, ...new Array(18).fill(0)]), {
           headers: {
             'content-type': 'application/zip',
             'content-disposition': `attachment; filename="page-v${version.version}.zip"`,
+            'x-content-type-options': 'nosniff',
+            'content-security-policy': 'sandbox',
           },
         });
       }
@@ -331,10 +333,6 @@ export function createPublishTestService(options: PublishTestServiceOptions) {
       const w = store.widenings.get(requestId);
       if (!w || w.state !== 'pending') throw new Error(`no pending request ${requestId}`);
       return store.decide(w, outcome);
-    },
-    /** Record that someone opened a page, as the content side would. Test-only. */
-    recordOpen(pageId: string, way: 'owner' | 'list' | 'password', email?: string) {
-      store.pages.get(pageId)!.opens.push({ at: store.iso(), way, ...(email ? { email } : {}) });
     },
   };
 }

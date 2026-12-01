@@ -62,7 +62,6 @@ export interface Page {
   createdAt: string;
   lastChangedAt: string;
   lastChangedBy: string;
-  opens: { at: string; way: 'owner' | 'list' | 'password'; email?: string }[];
 }
 
 export interface Upload {
@@ -198,8 +197,7 @@ export class PublishStore {
     return page.password;
   }
 
-  // -- The effects of each widening call, shared by the direct call and an
-  //    approved widening request. Each runs after expect was checked.
+  // -- Each widening call's effect, for the call and an approved request alike.
 
   setWays(page: Page, body: { password?: boolean; link?: boolean }) {
     if (body.link === true) {
@@ -254,8 +252,6 @@ export class PublishStore {
     return still ? { stillLetInBy: still } : {};
   }
 
-  // -- Publishing.
-
   /** Commit an upload whose blobs are all present and whose digest matched. */
   commit(upload: Upload, digest: string, by: string, page: Page | undefined) {
     const own = [...this.pages.values()].filter((p) => p.accountId === upload.accountId);
@@ -280,7 +276,6 @@ export class PublishStore {
       createdAt: this.iso(),
       lastChangedAt: this.iso(),
       lastChangedBy: by,
-      opens: [],
     };
     this.pages.set(target.id, target);
     const version: Version = {
