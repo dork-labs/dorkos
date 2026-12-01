@@ -65,7 +65,7 @@ Decided with Security (t2d) and the architect (t1m) on DOR-4978.
 
 ## Amendment (2026-11-30, the A1 train): three more request answers
 
-Decided with Security and the architect on DOR-4978. Each is enforced by code and a pinned test.
+Decided with Security and the architect on DOR-4978. None of the three exists yet. Each lands in the same change as the first door that asks it (the device sign-out door, the project lookup door, and the other doors moved under the A1 rulings). It lands in `CapabilityRequestFacts`, with a row in the pinned key list in `capability-request-facts.test.ts`. Until it lands, no handler can ask it.
 
 14. **Two more request facts and one request question.** They extend amendment 5's pinned list, and each is still a yes/no answer. The mount works each one out from the gate's facts, freezes it, and never reads it from the input or a header. All three are absent on MCP, in-session and in-process calls, where every answer counts as no.
     - `notAnAgentCaller`: yes when the caller is a person or a program, from `readCallerPrincipal`. It differs from `clearsAgentBar`, which a program does not clear.
