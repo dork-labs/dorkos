@@ -23,6 +23,7 @@ import { useSessionListStore } from './session-list-store';
 // Same-slice import via the sibling module (not the entities/session barrel) to
 // avoid a self-referential barrel import within this slice.
 import { sessionKeys } from '../../api/query-keys';
+import { forgetSessionListChanges, noteSessionListChanges } from '../../api/session-list-receipts';
 import { syncSessionDetailCache } from '../../lib/sync-session-detail-cache';
 
 /**
@@ -127,13 +128,6 @@ function upsertSessionInCache(queryClient: QueryClient, session: Session): void 
   });
 }
 
-/** Remove a session by id from its (last-known) cwd-keyed cache. */
-function removeSessionFromCache(queryClient: QueryClient, id: string, cwd: string | null): void {
-  queryClient.setQueryData<Session[]>(sessionKeys.list(cwd), (old) =>
-    old ? old.filter((s) => s.id !== id) : old
-  );
-}
-
 /**
  * Resolve newly-retired request UUIDs in EVERY session-list cache. The
  * placeholder row a first message optimistically inserts under the client UUID
@@ -166,6 +160,7 @@ export function reconcileRetiredSessions(
 ): void {
   const retired = new Set(Object.keys(next).filter((id) => !(id in prev)));
   if (retired.size === 0) return;
+  noteSessionListChanges(queryClient, new Map(), retired, next);
   queryClient.setQueriesData<Session[]>({ queryKey: sessionKeys.listRoot }, (old) => {
     if (!old?.some((s) => retired.has(s.id))) return old;
     return old.flatMap((row) => {
@@ -191,28 +186,52 @@ export function reconcileRetiredSessions(
  * @param queryClient - The TanStack Query client whose caches to patch.
  * @param next - The new `sessions` map from the list store.
  * @param prev - The previously reconciled `sessions` map.
+ * @returns The new working directories of sessions that appeared or moved.
  * @internal Exported for testing.
  */
 export function reconcileSessionsCache(
   queryClient: QueryClient,
   next: Record<string, Session>,
   prev: Record<string, Session>
-): void {
+): Set<string | null> {
   // The store notifies its subscribers synchronously, so this is the instant the
   // frame arrived — the earliest moment about this answer the client can
   // observe. See the sync's own note on the hop it therefore cannot account for.
   const observedAt = Date.now();
-  const changed: Session[] = [];
+  const changed = new Map<string, Session>();
+  const newDirectories = new Set<string | null>();
   for (const [id, session] of Object.entries(next)) {
     if (prev[id] === session) continue; // unchanged reference → skip
+    changed.set(id, session);
+    if (!prev[id] || prev[id].cwd !== session.cwd) newDirectories.add(session.cwd ?? null);
+  }
+  const removed = new Set(Object.keys(prev).filter((id) => !next[id]));
+  if (changed.size === 0 && removed.size === 0) return newDirectories;
+  for (const session of changed.values()) {
     upsertSessionInCache(queryClient, session);
-    changed.push(session);
   }
-  syncSessionDetailCache(queryClient, changed, observedAt);
-  for (const [id, session] of Object.entries(prev)) {
-    if (next[id]) continue;
-    removeSessionFromCache(queryClient, id, session.cwd ?? null);
-  }
+  noteSessionListChanges(queryClient, changed, removed);
+
+  // A list fetched through an alias or parent directory may already contain
+  // this row. Update that known member, but only add new rows to the exact cwd
+  // cache. The server decides membership for other lists.
+  queryClient.setQueriesData<Session[]>({ queryKey: sessionKeys.listRoot }, (old) => {
+    if (
+      !old?.some(
+        (row) => removed.has(row.id) || (changed.has(row.id) && changed.get(row.id) !== row)
+      )
+    )
+      return old;
+    return old
+      .flatMap((row) => {
+        if (removed.has(row.id)) return [];
+        const update = changed.get(row.id);
+        return [update && update.cwd === row.cwd ? update : row];
+      })
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  });
+  syncSessionDetailCache(queryClient, [...changed.values()], observedAt);
+  return newDirectories;
 }
 
 /**
@@ -233,9 +252,27 @@ export function useGlobalSessionStream(): void {
     let prev: Record<string, Session> = {};
     let prevRekeys: Record<string, string> = {};
     const recentRefresh = createThrottledRefresh(() => invalidateRecentSessions(queryClient));
+    const pendingDirectories = new Set<string | null>();
+    const projectRefresh = createThrottledRefresh(() => {
+      // The stream already put each row in its exact cwd. Only a different
+      // directory needs the server to decide whether it also contains the row.
+      const [exactCwd] = pendingDirectories;
+      const oneDirectory = pendingDirectories.size === 1;
+      pendingDirectories.clear();
+      void queryClient.invalidateQueries({
+        queryKey: sessionKeys.listRoot,
+        predicate: (query) => !oneDirectory || query.queryKey[1] !== exactCwd,
+      });
+    });
+    function reconcile(sessions: Record<string, Session>) {
+      const newDirectories = reconcileSessionsCache(queryClient, sessions, prev);
+      if (newDirectories.size === 0) return;
+      for (const cwd of newDirectories) pendingDirectories.add(cwd);
+      projectRefresh.request();
+    }
     const unsubscribe = useSessionListStore.subscribe((state) => {
       if (state.sessions !== prev) {
-        reconcileSessionsCache(queryClient, state.sessions, prev);
+        reconcile(state.sessions);
         // Keep the cross-agent Recent section (DOR-329) live on lifecycle
         // events, at most once per gap (see RECENT_REFRESH_MIN_GAP_MS).
         recentRefresh.request();
@@ -255,7 +292,11 @@ export function useGlobalSessionStream(): void {
     // from the roots it now watches and never announces the ones it stopped
     // watching as removed: only dropping what we hold and asking again converges.
     const unsubscribeInvalidated = streamManager.subscribeEvent('session_list_invalidated', () => {
+      projectRefresh.dispose();
+      pendingDirectories.clear();
+      void queryClient.cancelQueries({ queryKey: sessionKeys.listRoot }, { revert: false });
       useSessionListStore.getState().dropSessions();
+      forgetSessionListChanges(queryClient);
       void queryClient.invalidateQueries({ queryKey: sessionKeys.listRoot });
       invalidateRecentSessions(queryClient);
       // The whole list is being re-read, so the count derived from it is stale too.
@@ -267,7 +308,7 @@ export function useGlobalSessionStream(): void {
     // cache reflects both pre-existing and subsequent sessions.
     const initial = useSessionListStore.getState();
     if (Object.keys(initial.sessions).length > 0) {
-      reconcileSessionsCache(queryClient, initial.sessions, prev);
+      reconcile(initial.sessions);
       prev = initial.sessions;
     }
     if (Object.keys(initial.rekeys).length > 0) {
@@ -280,6 +321,7 @@ export function useGlobalSessionStream(): void {
       unsubscribe();
       unsubscribeInvalidated();
       recentRefresh.dispose();
+      projectRefresh.dispose();
     };
   }, [queryClient]);
 }
