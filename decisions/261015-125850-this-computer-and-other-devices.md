@@ -10,6 +10,8 @@ amends: [0320]
 
 # 261015-125850. This computer is trusted by default and other devices always sign in; sessions are bound to the route that made them
 
+Terminology (2026-12-01): the product now says "network" for this access, since it covers wired and VPN (Tailscale) devices too (DOR-5135). The decision is unchanged.
+
 ## Status
 
 Accepted (operator decision, direct chat, 2026-10-15). Dorian approved the accounts-and-devices plan and its schedule option A: "Let's go with A for the slip". The login groundwork lands before launch, and launch moves from late January 2027 to early February 2027 (about 2 weeks, range 1 to 3). The plan was agreed after two adversarial review rounds on each of two drafts. Build plan: [`plans/2026-10-accounts-and-devices.md`](../plans/2026-10-accounts-and-devices.md). Tickets: DOR-2964 to DOR-2971, children of DOR-2932.

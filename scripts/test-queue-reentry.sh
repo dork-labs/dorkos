@@ -42,11 +42,14 @@ has() { grep -qF -- "$2" <<<"$1" && echo yes || echo no; }
 # The required checks, from the real file so a renamed check is caught here.
 REQ=$(jq -c '[.contexts[]]' "$repo_root/ci/required-checks.json")
 HEAD=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+# pr-gates, not-held and release-window by workflow id: the repository's own
+# copy (.repo) and organization ruleset 28474099's (.ruleset).
+RW=$(jq -nc -L "$repo_root/.github/scripts" 'include "required-workflow-runs"; required_workflows')
 
 # A pull request the queue took out at 12:00 for a failed check, whose head
 # (pushed 10:00) is green on every required check and merges cleanly.
 base() {
-  jq -n --argjson req "$REQ" --arg head "$HEAD" '{
+  jq -n --argjson req "$REQ" --arg head "$HEAD" --argjson rw "$RW" '{
     id: "PR_node", number: 7, state: "OPEN", isDraft: false, isCrossRepository: false, baseRefName: "main",
     mergeable: "MERGEABLE", headRefOid: $head,
     autoMergeRequest: null, mergeQueueEntry: null,
@@ -62,13 +65,14 @@ base() {
     commits: {nodes: [{commit: {oid: $head,
       checkSuites: {nodes: [{createdAt: "2026-11-24T10:00:00Z"}, {createdAt: "2026-11-24T10:05:00Z"}]},
       statusCheckRollup: {contexts: {totalCount: ($req | length + 1), nodes: (
-        [$req[] | {__typename: "CheckRun", name: ., status: "COMPLETED", conclusion: "SUCCESS", startedAt: "2026-11-24T10:01:00Z"}]
+        [$req[] | {__typename: "CheckRun", name: ., status: "COMPLETED", conclusion: "SUCCESS", startedAt: "2026-11-24T10:01:00Z"}
+          + (if $rw[.] then {checkSuite: {workflowRun: {workflow: {databaseId: $rw[.].repo}}}} else {} end)]
         + [{__typename: "StatusContext", context: "security-review", state: "PENDING", createdAt: "2026-11-24T10:01:00Z"}])}}}}]}
   }'
 }
 
 verdict_of() { # jq filter applied to base(), then the verdict
-  base | jq "$1" >"$tmp/pr.json"
+  base | jq --argjson rw "$RW" 'def wf($id): {checkSuite: {workflowRun: {workflow: {databaseId: $id}}}};'"$1" >"$tmp/pr.json"
   out=$(bash "$SCRIPT" verdict "$tmp/pr.json" 2>&1)
   rc=$?
 }
@@ -123,12 +127,30 @@ verdict_of '(.commits.nodes[0].commit.statusCheckRollup.contexts.nodes[] | selec
 check 'skipped and neutral count as green, as GitHub counts them' ENABLE "$out"
 
 verdict_of '.commits.nodes[0].commit.statusCheckRollup.contexts.nodes += [
-              {__typename: "CheckRun", name: "not-held", status: "COMPLETED", conclusion: "FAILURE", startedAt: "2026-11-24T09:00:00Z"}]'
+              {__typename: "CheckRun", name: "not-held", status: "COMPLETED", conclusion: "FAILURE", startedAt: "2026-11-24T09:00:00Z"} + wf($rw["not-held"].repo)]'
 check 'an older failed run of a check that later passed: green' ENABLE "$out"
 
 verdict_of '.commits.nodes[0].commit.statusCheckRollup.contexts.nodes += [
-              {__typename: "CheckRun", name: "not-held", status: "COMPLETED", conclusion: "FAILURE", startedAt: "2026-11-24T11:00:00Z"}]'
+              {__typename: "CheckRun", name: "not-held", status: "COMPLETED", conclusion: "FAILURE", startedAt: "2026-11-24T11:00:00Z"} + wf($rw["not-held"].repo)]'
 check 'a newer failed run of a check that passed before: failing' 'SKIP failing-checks' "$out"
+
+# pr-gates counts by workflow id: the ruleset's copy when it ran, else the
+# repository's own, never another workflow's run of that name or a status.
+PG='(.commits.nodes[0].commit.statusCheckRollup.contexts.nodes[] | select(.name == "pr-gates"))'
+verdict_of "$PG |= . + wf(\$rw[\"pr-gates\"].ruleset)"
+check "pr-gates: the ruleset's copy counts" ENABLE "$out"
+verdict_of "$PG |= . + wf(999)"
+check 'pr-gates: a run of that name from another workflow does not count' 'SKIP checks-pending' "$out"
+verdict_of "$PG |= . + wf(999) | .commits.nodes[0].commit.statusCheckRollup.contexts.nodes += [{__typename: \"StatusContext\", context: \"pr-gates\", state: \"SUCCESS\", createdAt: \"2026-11-24T10:02:00Z\"}]"
+check 'pr-gates: a commit status of that name does not count' 'SKIP checks-pending' "$out"
+verdict_of ".commits.nodes[0].commit.statusCheckRollup.contexts.nodes += [$PG | .conclusion = \"FAILURE\" | .startedAt = \"2026-11-24T11:00:00Z\" | . + wf(999)]"
+check "pr-gates: another workflow's newer red run is not this check" ENABLE "$out"
+verdict_of ".commits.nodes[0].commit.statusCheckRollup.contexts.nodes += [$PG | .conclusion = \"FAILURE\" | .startedAt = \"2026-11-24T09:00:00Z\" | . + wf(\$rw[\"pr-gates\"].ruleset)]"
+check "pr-gates: with both copies, the ruleset's decides, even when older (red)" 'SKIP failing-checks' "$out"
+verdict_of "$PG |= (.conclusion = \"FAILURE\") | .commits.nodes[0].commit.statusCheckRollup.contexts.nodes += [$PG | .conclusion = \"SUCCESS\" | . + wf(\$rw[\"pr-gates\"].ruleset)]"
+check "pr-gates: with both copies, the ruleset's decides (green)" ENABLE "$out"
+REQUIRED_WORKFLOW_RUNS_LIB=$tmp/none verdict_of '.'
+check 'no required-workflow ids to read: left alone' 'SKIP required-workflows-unknown' "$out"
 
 verdict_of '.commits.nodes[0].commit.statusCheckRollup.contexts.totalCount = 500'
 check 'more check rows than were read: unknown' 'SKIP checks-unreadable' "$out"
@@ -313,6 +335,7 @@ case "$1 $2" in
       echo '{"data":{}}'
     elif [[ -n "$number" ]]; then
       echo "DETAIL $number" >>"$GH_LOG"
+      [[ "$args" == *"... on CheckRun{"*"checkSuite{ workflowRun{ workflow{ databaseId } } }"* ]] && echo "DETAIL-WORKFLOW-IDS" >>"$GH_LOG"
       jq '{data: {repository: {pullRequest: .}}}' "$FIX/pr-$number.json"
     else
       echo "LIST" >>"$GH_LOG"
@@ -376,6 +399,7 @@ sweep() {
 sweep --dry-run
 check 'dry run: exit 0' 0 "$rc"
 check 'dry run: #1 would come back' yes "$(has "$out" 'PR #1 -> ENABLE (dry run')"
+check "dry run: each check run's workflow id is read" yes "$(has "$log" DETAIL-WORKFLOW-IDS)"
 check 'dry run: #2 would be asked' yes "$(has "$out" 'PR #2 -> COMMENT ejected (dry run')"
 check 'dry run: #4 would be told nothing runs' yes "$(has "$out" 'PR #4 -> COMMENT conflicting (dry run')"
 check 'dry run: nothing enabled' no "$(has "$log" ENABLE)"

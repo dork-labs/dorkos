@@ -60,8 +60,6 @@
   "mcp.enable POST /api/agents/{agentId}/mcp-servers/{name}/enable (act)",
   "mcp.import POST /api/agents/{agentId}/mcp-servers/{name}/import (destructive)",
   "mcp.list GET /api/agents/{agentId}/mcp-servers (observe)",
-  "mcp.list_global_allows GET /api/mcp-servers/{name}/allows (observe)",
-  "mcp.list_global_servers GET /api/mcp-servers (observe)",
   "mcp.remove DELETE /api/agents/{agentId}/mcp-servers/{name} (act)",
   "mcp.set_client PUT /api/agents/{agentId}/mcp-servers/{name}/client (act)",
   "mcp.test POST /api/agents/{agentId}/mcp-servers/{name}/test (act)",

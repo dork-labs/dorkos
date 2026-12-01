@@ -1,5 +1,5 @@
 {
-  "$comment": "The services import boundary (apps/server/eslint-rules/import-boundary.js, DOR-4924). Each pair is one services/ domain importing another (each folder under core/ is its own domain), with the number of non-test, non-type-only import statements that make it. The lint rule refuses a pair not listed here; the counts may only fall. Run `pnpm check:import-boundary -- --update` after removing some; never add a pair or raise a number by hand. A PR that moves a folder updates this file and sides.json together.",
+  "$comment": "The services import boundary (apps/server/eslint-rules/import-boundary.js, DOR-4924). Each pair is one services/ domain importing another (each folder under core/ is its own domain), with the number of non-test, non-type-only import statements that make it. The lint rule refuses a pair not listed here; the counts may only fall. Run `pnpm check:import-boundary -- --update` after removing some; never add a pair or raise a number by hand. A PR that moves a folder updates this file and sides.json together, and declares the move in import-boundary.moves.json so its relabelled pairs are not read as added.",
   "edges": {
     "audit -> activity": 1,
     "audit -> core/agent-identity": 2,

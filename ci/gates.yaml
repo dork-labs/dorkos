@@ -285,6 +285,9 @@ gates:
   - id: wf.release-publish.publish
     source: .github/workflows/release-publish.yml
     purpose: Publishes the packed tarballs to npm by trusted publishing only after the gate shipped P, the named approver, not the dispatcher, approved npm-release, and the tip is unchanged.
+  - id: wf.release-publish.record
+    source: .github/workflows/release-publish.yml
+    purpose: Never gates a merge. After a successful publish, opens one public issue "Released vX.Y.Z" labelled release-record (version, release point P, run link, rollback command), assigns it to doriancollier, and closes it; a re-run opens no second one. Main's release-record.sh, issues write only, no secret (DOR-5574, Security R4).
 
   # --- queue-repeat-guard.yml ---
   - id: wf.queue-repeat-guard.door
@@ -319,9 +322,12 @@ gates:
     source: .github/workflows/auto-revert.yml
     purpose: Never gates a merge. Opens a revert PR with auto-merge for a merge that broke main, only while the AUTO_REVERT repo variable is on (DOR-5122).
   # --- rolling-bisect.yml ---
+  - id: wf.rolling-bisect.find
+    source: .github/workflows/rolling-bisect.yml
+    purpose: Never gates a merge. Picks the run the next decision follows - the failed push run, a manual run id (default branch only), or, every 15 minutes, a bisect run that finished with no decision recorded (a bisect run's completion wakes nothing) - and its workflow, whose concurrency group every path then takes (DOR-5122).
   - id: wf.rolling-bisect.next
     source: .github/workflows/rolling-bisect.yml
-    purpose: Never gates a merge. When a rolling main run (browser-test) still fails after its re-run, binary-searches the merges since the newest earlier run that was green or passed one of the failing job families (DOR-5579) by dispatching the workflow on each midpoint, at most ceil(log2 N) runs for N <= 16 merges (DOR-5122).
+    purpose: Never gates a merge. When a rolling main run (browser-test) still fails after its re-run, binary-searches the merges since the newest earlier run that was green or passed one of the failing job families (DOR-5579) by dispatching the workflow on each midpoint, at most ceil(log2 N) runs for N <= 16 merges, and records each decision as an artifact so no later run acts on the same bisect run twice (DOR-5122).
   - id: wf.rolling-bisect.report
     source: .github/workflows/rolling-bisect.yml
     purpose: Never gates a merge. Names the bisected merge on its PR and the failure-group issues, or says once why the bisect stopped without one (DOR-5122).
@@ -362,7 +368,7 @@ gates:
     purpose: Never gates a merge. Cuts release/vX.Y.Z at P and opens the release PR with the merge-tail app token, only while DAILY_RELEASE_LIVE is on; a rollback cuts release/vX.Y.(Z+1) at P_prev the same way, after its hold (DOR-5123).
   - id: wf.daily-release.advance
     source: .github/workflows/daily-release.yml
-    purpose: Never gates a merge. Tags a merged release PR and dispatches the native artifact, or dispatches release-publish.yml once that is green; once npm has the version, makes the draft GitHub release and dispatches desktop-release.yml and publish-docker.yml, then update-homebrew.yml once it is published, and commits the back-merge through the Git Data API and opens its PR to main (a refused step opens one issue); only while DAILY_RELEASE_LIVE is on (DOR-5123, DOR-5574).
+    purpose: Never gates a merge. Tags a merged release PR and dispatches the native artifact, or dispatches release-publish.yml once that is green; once npm has the version, makes the draft GitHub release and dispatches desktop-release.yml and publish-docker.yml, then update-homebrew.yml once it is published, and commits the back-merge through the Git Data API and opens its PR to main, or closes that PR and deletes its branch when it conflicts with main so the next run back-merges again (after two such closes it opens the issue instead; a refused step opens one issue); only while DAILY_RELEASE_LIVE is on (DOR-5123, DOR-5574).
   - id: wf.daily-release.rehearse
     source: .github/workflows/daily-release.yml
     purpose: Never gates a merge. On a dispatch with rehearse=true only, replays SURFACES, HOMEBREW and BACKMERGE for the newest version on npm, print only, with read-only permissions and no secret, and fails on any refusal the live step would give (DOR-5574).

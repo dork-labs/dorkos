@@ -291,6 +291,7 @@
       "todoTurns",
       "todos",
       "turnEffects",
+      "turnRunBindings",
       "turnRuns",
       "unclaimedChats",
       "user",

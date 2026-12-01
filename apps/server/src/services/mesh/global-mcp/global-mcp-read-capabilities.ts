@@ -11,9 +11,11 @@
  * ## Who may read them: the hand routes' readers
  *
  * A person, never an agent and never a program holding a key, as on the hand
- * routes: the handler asks the mount's one answer, `context.request.clearsAgentBar`
- * (the same `clearsTheAgentBar` the hand routes ran), before it reads anything,
- * and refuses with the hand routes' code and sentence. No permission area and no
+ * routes. Both declare it (`http.audience: 'person'`), so the mount refuses an
+ * agent before the handler runs and no agent is offered them. The handler still
+ * asks the mount's one answer, `context.request.clearsAgentBar` (the same
+ * `clearsTheAgentBar` the hand routes ran), before it reads anything, and
+ * refuses with the hand routes' code and sentence. No permission area and no
  * MCP surface. Secret values never come back out: every server is a view that
  * carries a secret's name and nothing else.
  *
@@ -69,7 +71,7 @@ export const listGlobalServersCapability = defineCapability({
   input: z.object({}),
   output: GlobalMcpServerListSchema,
   httpErrors: PERSON_ONLY,
-  surfaces: { http: { method: 'get', path: '/api/mcp-servers' } },
+  surfaces: { http: { method: 'get', path: '/api/mcp-servers', audience: 'person' } },
   invoke: async (deps, _input, context) => {
     refuseUnlessPerson(context);
     return { servers: globalMcpDepsOf(deps).store.list() };
@@ -93,7 +95,9 @@ export const listGlobalAllowsCapability = defineCapability({
     ...PERSON_ONLY,
     404: { description: '`not_found`: no server has that name.' },
   },
-  surfaces: { http: { method: 'get', path: '/api/mcp-servers/{name}/allows' } },
+  surfaces: {
+    http: { method: 'get', path: '/api/mcp-servers/{name}/allows', audience: 'person' },
+  },
   invoke: async (deps, { name }, context) => {
     refuseUnlessPerson(context);
     const { store, agents } = globalMcpDepsOf(deps);

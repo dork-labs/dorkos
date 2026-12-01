@@ -3,8 +3,9 @@
  * {@link module:startup/steps/capabilities} from the route deps the hand routes
  * held, each only where its hand routes were mounted: closing a terminal, a
  * project's agent-file status, the installed Shapes, the claim feed (Relay on
- * and the claim feed's store up), the person's profile writes, and the Activity
- * row a removed chat connection leaves.
+ * and the claim feed's store up), the person's profile writes, the push
+ * devices and their key, where a chat that ran out of usage could continue, and
+ * the Activity row a removed chat connection leaves.
  *
  * @module startup/steps/capability-wiring/route-door-deps
  */
@@ -15,6 +16,26 @@ import { shapeListDepsFrom } from '../../../services/shapes/shape-list-capabilit
 import type { HonoApiDeps } from '../../../http/hono-api.js';
 import { profileDoorDeps } from '../../../routes/profile.js';
 import { connectionRemovedRecorder } from '../../../routes/relay-adapters.js';
+import {
+  ContinueError,
+  continueOptions,
+} from '../../../services/session/fleet/continue-service.js';
+import type { ContinueOptionsDeps } from '../../../services/core/runtime-doors/continue-options-capability.js';
+
+/**
+ * Where a chat that ran out of usage could continue, read through the continue
+ * service: `no-limit` for a chat that never ran out, its only refusal there.
+ */
+export const continueOptionsDeps: ContinueOptionsDeps = {
+  read: async (sessionId) => {
+    try {
+      return await continueOptions(sessionId);
+    } catch (err) {
+      if (err instanceof ContinueError && err.code === 'NO_LIMIT') return 'no-limit';
+      throw err;
+    }
+  },
+};
 
 /**
  * The route-backed doors' deps, from the route deps the hand routes held.
@@ -24,7 +45,7 @@ import { connectionRemovedRecorder } from '../../../routes/relay-adapters.js';
 export function routeDoorDeps(
   deps: Pick<
     HonoApiDeps,
-    'terminal' | 'harness' | 'shapes' | 'relay' | 'unclaimedChats' | 'profile'
+    'terminal' | 'harness' | 'shapes' | 'relay' | 'unclaimedChats' | 'profile' | 'push'
   >
 ): Pick<
   CapabilityDeps,
@@ -34,8 +55,12 @@ export function routeDoorDeps(
   | 'claimFeedDeps'
   | 'profileDoorDeps'
   | 'recordConnectionRemoved'
+  | 'pushDoorDeps'
+  | 'continueOptionsDeps'
 > {
   return {
+    // Where a chat that ran out could continue, on every server (DOR-4978).
+    continueOptionsDeps,
     // Closing a terminal, wherever one runs.
     ...(deps.terminal && {
       terminalCloseDeps: { destroy: deps.terminal.destroy.bind(deps.terminal) },
@@ -53,5 +78,7 @@ export function routeDoorDeps(
     ...(deps.relay?.activity && {
       recordConnectionRemoved: connectionRemovedRecorder(deps.relay.activity),
     }),
+    // The push devices and their key, on `/api/push` (DOR-4978).
+    ...(deps.push && { pushDoorDeps: deps.push }),
   };
 }

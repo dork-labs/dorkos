@@ -9,6 +9,7 @@
 #   scripts/daily-release.sh summary <state.json>
 #   scripts/daily-release.sh surfaces|homebrew <version>
 #   scripts/daily-release.sh backmerge <version> <checkout of main at B> <B>
+#   scripts/daily-release.sh rebackmerge <version>
 #   scripts/daily-release.sh rehearse <checkout of main at B> <B>
 #
 # DOR-5123 (design §1, §2). daily-release.yml runs it as a state machine: each
@@ -22,7 +23,8 @@
 #   ACTION (cut|advance|rollback), BAD_VERSION and DAILY_RELEASE_HOLD come
 #   from the env. The release PR counts only from this repository's
 #   release-commit/vX.Y.Z branch, and the back-merge PR only from its
-#   release-backmerge/vX.Y.Z. The surfaces are read from their runs:
+#   release-backmerge/vX.Y.Z into main (backmerge_prs). REHEARSE=true marks a
+#   rehearsal's facts. The surfaces are read from their runs:
 #   desktop-release.yml and publish-docker.yml find theirs by run title
 #   (`Desktop Release vX.Y.Z`, `Publish Docker Image vX.Y.Z`; a draft release
 #   alone is not "surfaces done"), and update-homebrew.yml has run once a
@@ -35,6 +37,10 @@
 #                          flight. HOMEBREW also finishes the latest release
 #                          after its back-merge, when its desktop release was
 #                          published later than the back-merge landed.
+#   REBACKMERGE <X.Y.Z>    the app's open back-merge PR for the release in
+#                          flight conflicts with main (GitHub's mergeable is
+#                          CONFLICTING; MERGEABLE or UNKNOWN waits). Never on a
+#                          rehearsal.
 #   WAIT <why>             something is running or a person must act
 #   NONE <why>             nothing to do
 #   REFUSE <why>           a read failed, or the request is not built yet
@@ -70,6 +76,11 @@
 #   release notes, check every changed path, commit through the Git Data API
 #   onto release-backmerge/vX.Y.Z with APP_TOKEN); then opens that branch's PR
 #   to main, labelled skip-changelog, and arms auto-merge at that commit.
+# `rebackmerge` (DOR-5574) closes the app's back-merge PR for <version> when it
+#   still conflicts with main, with a fixed comment, and deletes
+#   release-backmerge/v<version>, so the next run back-merges onto main's new
+#   tip; scripts/release/daily-release-rebackmerge.sh says how, and when it
+#   opens the back-merge issue instead.
 #
 # THE REHEARSAL. `rehearse` replays those three steps, print only, for the
 # newest version on npm; scripts/release/daily-release-rehearse.sh says how.
@@ -102,13 +113,17 @@ TOOLS=${TOOLS:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 PACKAGE=dorkos
 SEMVER='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
 SHA_RE='^[0-9a-f]{40}$'
+# The back-merge branch, and the app that opens its PR (backmerge, with the
+# merge-tail app token): only that author's PRs are ever closed or counted.
+BACKMERGE_REF='^release-backmerge/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+BACKMERGE_AUTHOR='dorkos-merge-tail[bot]'
 ISO_RE='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
 # The surface runs' titles (each workflow's run-name), followed by " vX.Y.Z".
 DESKTOP_RUN='Desktop Release'
 DOCKER_RUN='Publish Docker Image'
 
 usage() {
-  sed -n '4,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '4,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 err() {
@@ -165,6 +180,10 @@ decide() {
           elif ($i.desktop // "none") == "none" or ($i.docker // "none") == "none" then "SURFACES \($i.version)"
           elif $i.release == "published" and $i.dmg == true and $i.homebrew == "none" then "HOMEBREW \($i.version)"
           elif $i.backmerge == "none" then "BACKMERGE \($i.version)"
+          elif $i.backmerge == "open" and ($i.backmergeMergeable // "") == "CONFLICTING"
+            and (($i.backmergePr // 0) | type == "number" and . > 0) then
+            if $f.rehearse == true then "WAIT the \($v) back-merge PR #\($i.backmergePr) conflicts with main (a rehearsal closes nothing)"
+            else "REBACKMERGE \($i.version)" end
           elif $i.backmerge == "open" then "WAIT the \($v) back-merge PR is open"
           else "WAIT \($v) is back-merged but main VERSION reads \($f.mainVersion)" end
       elif ($f.homebrewOwed | semver) then "HOMEBREW \($f.homebrewOwed)"
@@ -250,9 +269,27 @@ facts() {
     if [ "$release" = published ]; then
       if raw=$(homebrew_since "$publishedAt"); then homebrew=$raw; else mark 'Homebrew runs'; fi
     fi
-    if raw=$("$GH" api "repos/$REPO/pulls?state=all&head=${REPO%%/*}:release-backmerge/v$version" \
-      --jq "[.[] | select(.head.repo.full_name == \"$REPO\") | if .state == \"open\" then \"open\" elif .merged_at != null then \"merged\" else empty end] | if index(\"open\") then \"open\" elif index(\"merged\") then \"merged\" else \"none\" end"); then
-      backmerge=$raw
+    # backmerge: open, merged or none, whoever opened it. Only an open PR the
+    # app opened is read for mergeable, and only it can become REBACKMERGE.
+    local bmPr=0 bmMergeable='' bmClosed=0 bmOpen=0 n s app
+    if raw=$(backmerge_prs "$version"); then
+      while read -r n s app; do
+        [ -n "${n:-}" ] || continue
+        if ! [[ "$n" =~ ^[1-9][0-9]*$ ]] || ! [[ "$s" =~ ^(open|merged|closed)$ ]] || ! [[ "$app" =~ ^(true|false)$ ]]; then
+          mark 'back-merge PRs'
+          break
+        fi
+        if [ "$s" = open ]; then
+          backmerge=open
+          [ "$app" = true ] && bmOpen=$((bmOpen + 1)) bmPr=$n
+        elif [ "$s" = merged ]; then
+          [ "$backmerge" = open ] || backmerge=merged
+        elif [ "$app" = true ]; then bmClosed=$((bmClosed + 1)); fi
+      done <<<"$raw"
+      [ "$bmOpen" -eq 1 ] || bmPr=0
+      if [ "$bmPr" -gt 0 ]; then
+        bmMergeable=$(backmerge_mergeable "$bmPr" "$version") || mark 'back-merge PR mergeable'
+      fi
     else mark 'back-merge PRs'; fi
     if raw=$("$GH" api "repos/$REPO/actions/workflows/release-publish.yml/runs?per_page=10" \
       --jq 'any(.workflow_runs[]; .status != "completed")') && [[ "$raw" =~ ^(true|false)$ ]]; then
@@ -262,9 +299,11 @@ facts() {
       --argjson prNumber "$prNumber" --argjson tag "$tag" --arg artifact "$artifact" --argjson onNpm "$onNpm" \
       --arg release "$release" --argjson dmg "$dmg" --arg desktop "$desktop" --arg docker "$docker" \
       --arg homebrew "$homebrew" --arg backmerge "$backmerge" --argjson publish "$inflightPublish" \
+      --argjson bmPr "$bmPr" --arg bmMergeable "$bmMergeable" --argjson bmClosed "$bmClosed" \
       '{version: $version, branchSha: $sha, base: $base, pr: $pr, prNumber: $prNumber, tag: $tag,
         artifact: $artifact, onNpm: $onNpm, release: $release, dmg: ($dmg > 0), desktop: $desktop,
-        docker: $docker, homebrew: $homebrew, backmerge: $backmerge, publishInFlight: $publish}')
+        docker: $docker, homebrew: $homebrew, backmerge: $backmerge, publishInFlight: $publish,
+        backmergePr: $bmPr, backmergeMergeable: $bmMergeable, backmergeClosed: $bmClosed}')
   fi
 
   # The latest release, back-merged (main VERSION reads it) and published with
@@ -295,11 +334,38 @@ facts() {
   fi
 
   jq -n --arg now "$(now_iso)" --arg action "${ACTION:-cut}" --arg hold "${DAILY_RELEASE_HOLD:-}" \
+    --argjson rehearse "$([ "${REHEARSE:-}" = true ] && echo true || echo false)" \
     --arg main "$main" --arg previous "$previous" --argjson inflight "$inflight" \
     --argjson holdIssue "$holdIssue" --argjson rollback "$rollback" --arg homebrewOwed "$homebrewOwed" --args \
-    '{now: $now, action: $action, hold: $hold, holdIssue: $holdIssue, mainVersion: $main, previous: $previous,
+    '{now: $now, action: $action, rehearse: $rehearse, hold: $hold, holdIssue: $holdIssue, mainVersion: $main, previous: $previous,
       unreadable: $ARGS.positional, inflight: $inflight, rollback: $rollback,
       homebrewOwed: (if $homebrewOwed == "" then null else $homebrewOwed end)}' ${unreadable[@]+"${unreadable[@]}"}
+}
+
+# backmerge_prs <version>: the PRs into main from this repository's
+# release-backmerge/v<version>, one line each: `<number> <open|merged|closed>
+# <opened by the app: true|false>`. A PR counts only when its head ref is
+# exactly that branch (the version is the caller's, never read from a PR) and
+# its head repository is this repository (head repo id == base repo id).
+backmerge_prs() {
+  local v=$1 branch="release-backmerge/v$1"
+  [[ "$branch" =~ $BACKMERGE_REF ]] || return 1
+  "$GH" api "repos/$REPO/pulls?state=all&head=${REPO%%/*}:$branch&base=main&per_page=100" \
+    --jq ".[] | select(.head.ref == \"$branch\" and .base.ref == \"main\" and .head.repo.id != null and .head.repo.id == .base.repo.id) | \"\\(.number) \\(if .state == \"open\" then \"open\" elif .merged_at != null then \"merged\" else \"closed\" end) \\(.user.login == \"$BACKMERGE_AUTHOR\" and .user.type == \"Bot\")\""
+}
+
+# backmerge_mergeable <number> <version>: GitHub's mergeable for that PR
+# (MERGEABLE, CONFLICTING or UNKNOWN), only while it is open, from this
+# repository, with head ref exactly release-backmerge/v<version>; else fail.
+backmerge_mergeable() {
+  local n=$1 v=$2 raw m state cross ref
+  [[ "$n" =~ ^[1-9][0-9]*$ ]] && [[ "$v" =~ $SEMVER ]] || return 1
+  raw=$("$GH" pr view "$n" --repo "$REPO" --json mergeable,state,isCrossRepository,headRefName \
+    --jq '"\(.mergeable) \(.state) \(.isCrossRepository) \(.headRefName)"') || return 1
+  read -r m state cross ref <<<"$raw"
+  [[ "$m" =~ ^(MERGEABLE|CONFLICTING|UNKNOWN)$ ]] && [ "$state" = OPEN ] && [ "$cross" = false ] &&
+    [[ "$ref" =~ $BACKMERGE_REF ]] && [ "$ref" = "release-backmerge/v$v" ] || return 1
+  echo "$m"
 }
 
 # surface_run <workflow> <title> <version>: the newest dispatch on main of a
@@ -479,6 +545,8 @@ summary() {
           [ "Decision: **surfaces for v\($w[1])**: the draft GitHub release v\($w[1]) with the \("## [" + $w[1] + "]" | code) section of CHANGELOG.md at the tag (checked by `release_mentions.py`), then dispatch `desktop-release.yml` (it publishes the draft, and marks it Latest when newest) and `publish-docker.yml` on main with `tag=v\($w[1])`, each only while it has no run for the tag. Homebrew follows once the release is published with its .dmg." ]
         elif $w[0] == "HOMEBREW" then
           [ "Decision: **Homebrew for v\($w[1])**: the release is published with its .dmg; dispatch `update-homebrew.yml` on main with `tag=v\($w[1])`." ]
+        elif $w[0] == "REBACKMERGE" then
+          [ "Decision: **re-back-merge v\($w[1])**: the back-merge PR the app opened conflicts with main. Close it with a fixed comment and delete \("release-backmerge/v" + $w[1] | code), so the next run back-merges onto the new tip of main. When two of its back-merge PRs were already closed, open the back-merge issue instead and close nothing." ]
         elif $w[0] == "BACKMERGE" then
           [ "Decision: **back-merge v\($w[1])**: pick the tagged release commit onto the tip of main, stamp the agent release notes, commit through the Git Data API onto \("release-backmerge/v" + $w[1] | code), and open its PR to main (`skip-changelog`, auto-merge at that commit, through the merge queue). A conflict or a failed check writes nothing and opens one issue." ]
         else
@@ -692,6 +760,12 @@ case "${1:-}" in
   surfaces) [ $# -eq 2 ] && [[ "$2" =~ $SEMVER ]] || usage; surfaces "$2" ;;
   homebrew) [ $# -eq 2 ] && [[ "$2" =~ $SEMVER ]] || usage; homebrew "$2" ;;
   backmerge) [ $# -eq 4 ] && [[ "$2" =~ $SEMVER ]] && [ -d "$3" ] && [[ "$4" =~ $SHA_RE ]] || usage; backmerge "$2" "$3" "$4" ;;
+  rebackmerge)
+    [ $# -eq 2 ] && [[ "$2" =~ $SEMVER ]] || usage
+    # shellcheck source=release/daily-release-rebackmerge.sh
+    . "$(dirname "${BASH_SOURCE[0]}")/release/daily-release-rebackmerge.sh"
+    rebackmerge "$2"
+    ;;
   rehearse)
     [ $# -eq 3 ] && [ -d "$2" ] && [[ "$3" =~ $SHA_RE ]] || usage
     # shellcheck source=release/daily-release-rehearse.sh
