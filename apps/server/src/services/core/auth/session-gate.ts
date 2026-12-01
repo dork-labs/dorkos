@@ -43,7 +43,7 @@
  *   redeeming the one-time link code its owner minted (`routes/hub-link.ts`,
  *   step B3). The computer never signs in to the hub; the code is its
  *   credential. A trailing slash or any sibling under `/api/hub/` stays gated.
- * - **`/api/session-relay/passkeys/finish`, on a computer only, and only that
+ * - **`/api/session-relay/passkeys/registrations`, on a computer only, and only that
  *   exact path** — a new approvals passkey posted by the loopback return page
  *   (`routes/session-relay-passkeys.ts`, B4c). The system browser that page
  *   opens in may not be signed in here. The route requires instead a direct

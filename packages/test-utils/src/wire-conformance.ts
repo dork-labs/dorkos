@@ -97,6 +97,8 @@ export interface WireRecordLog {
   readonly seen: { computerId: string; at: string }[];
   readonly hello: { computerId: string; features: readonly string[]; appVersion: string }[];
   readonly duplicate: string[];
+  /** Each run of refusals a computer reported, kept as one event (step W6). */
+  readonly refused: { computerId: string; count: number; since: string }[];
 }
 
 /**

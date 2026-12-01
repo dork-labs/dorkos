@@ -8,6 +8,8 @@
  * @module services/core/turn-power/seat-marks
  */
 import { carryTurnLevel } from './turn-levels.js';
+import { chatHoldsOutsideText } from './chat-outside-words.js';
+import { writeMovedChatHold } from './continuation-hold.js';
 
 /**
  * Give `to` every mark `from` carries: its recorded level, merged stricter.
@@ -17,4 +19,18 @@ import { carryTurnLevel } from './turn-levels.js';
  */
 export function carrySessionMarks(from: string, to: string): void {
   carryTurnLevel(from, to);
+}
+
+/**
+ * Give a chat that continues another on another runtime (ADR 261130-135004) every mark the old one
+ * carries, and write its saved hold to match, so a restart keeps the marks. Called inside the
+ * transaction that writes the move's link: if the hold cannot be written, it throws and nothing
+ * of the move is kept.
+ *
+ * @param from - The chat it continues.
+ * @param to - The new chat.
+ */
+export function carryMovedChatMarks(from: string, to: string): void {
+  carryTurnLevel(from, to);
+  writeMovedChatHold(from, to, chatHoldsOutsideText(from));
 }

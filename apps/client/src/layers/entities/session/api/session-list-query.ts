@@ -18,6 +18,7 @@ import { seedAccountUsage } from '@/layers/shared/model';
 // Same-slice imports via sibling modules (not the entities/session barrel) to
 // avoid a self-referential barrel import within this slice.
 import { sessionKeys } from './query-keys';
+import { reconcileSessionListRead } from './session-list-receipts';
 import { syncSessionDetailCache } from '../lib/sync-session-detail-cache';
 
 /** What the session-list query needs to run: somewhere to ask, somewhere to write. */
@@ -42,13 +43,16 @@ export interface SessionListQueryDeps {
 export function sessionListQueryOptions(deps: SessionListQueryDeps, cwd: string | null) {
   return {
     queryKey: sessionKeys.list(cwd),
-    queryFn: async (): Promise<Session[]> => {
+    queryFn: async ({ signal }: { signal?: AbortSignal } = {}): Promise<Session[]> => {
       // Taken BEFORE the request: these rows describe the server as it was when
       // it answered, which is no later than now and no earlier than this. The
       // detail-cache sync needs that lower bound to tell an answer that predates
       // a settings PATCH from one that supersedes it (DOR-496).
       const observedAt = Date.now();
-      const { sessions, accountUsage } = await deps.transport.listSessions(cwd ?? undefined);
+      const answer = await deps.transport.listSessions(cwd ?? undefined);
+      // A superseded request must not consume the live rows for its replacement.
+      signal?.throwIfAborted();
+      const sessions = reconcileSessionListRead(deps.queryClient, cwd, answer.sessions);
       // These rows are the same answer the detail endpoint gives, so any detail
       // entry they cover is refreshed too. A refetch triggered from elsewhere —
       // a Claude account switch, a rename from a profile — would otherwise leave a
@@ -57,7 +61,7 @@ export function sessionListQueryOptions(deps: SessionListQueryDeps, cwd: string 
       // The envelope also carries the usage of every account these sessions run
       // on. It is already here, so it seeds the per-runtime usage cache and no
       // row has to ask for its own account's usage (spec `claude-account-ui` §6.0).
-      if (accountUsage) seedAccountUsage(deps.queryClient, accountUsage);
+      if (answer.accountUsage) seedAccountUsage(deps.queryClient, answer.accountUsage);
       return sessions;
     },
     // **Dropped wifi is not a reason to stop asking localhost.** TanStack's

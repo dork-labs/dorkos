@@ -6,7 +6,7 @@ describe('deriveOperationId', () => {
     // A command word at the end is the verb, and leaves the Resource.
     ['post', '/api/agents/{id}/pause', false, 'agents.pause'],
     ['post', '/api/local-browser/handoff/stop', false, 'localBrowser.stopHandoff'],
-    ['post', '/api/devices/sign-out-all', false, 'devices.signOutAll'],
+    ['post', '/api/things/clear-all', false, 'things.clearAll'],
     ['post', '/api/remote-access/close', false, 'remoteAccess.close'],
     ['post', '/api/local-browser/sign-in', false, 'localBrowser.signIn'],
     ['post', '/api/workbench/sign', false, 'workbench.sign'],

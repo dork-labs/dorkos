@@ -244,7 +244,7 @@ const pageOrigin = () => `http://127.0.0.1:${port}`;
 
 function finish(statement: string, attestation: SoftAttestation) {
   return request(app())
-    .post('/api/session-relay/passkeys/finish')
+    .post('/api/session-relay/passkeys/registrations')
     .set('Origin', pageOrigin())
     .send({ statement, attestation: registration(attestation) });
 }
@@ -415,7 +415,7 @@ describe('POST /api/session-relay/passkeys/options', () => {
   });
 });
 
-describe('POST /api/session-relay/passkeys/finish', () => {
+describe('POST /api/session-relay/passkeys/registrations', () => {
   it.each(['ES256', 'Ed25519'] as const)(
     'pins a %s passkey under the statement’s relying party',
     async (alg) => {
@@ -600,7 +600,7 @@ describe('POST /api/session-relay/passkeys/finish', () => {
   it('uses up the statement on a body it cannot read', async () => {
     const { encoded, statement, res: started } = await start();
     const junk = await request(app())
-      .post('/api/session-relay/passkeys/finish')
+      .post('/api/session-relay/passkeys/registrations')
       .set('Origin', pageOrigin())
       .send({ statement: encoded, attestation: { nope: true } });
     expect(junk.status).toBe(400);
@@ -614,7 +614,7 @@ describe('POST /api/session-relay/passkeys/finish', () => {
   it('refuses from anywhere but this computer', async () => {
     const { encoded, statement, res: started } = await start();
     const res = await request(app({ user: OWNER_COOKIE, ingress: 'own-tunnel' }))
-      .post('/api/session-relay/passkeys/finish')
+      .post('/api/session-relay/passkeys/registrations')
       .send({
         statement: encoded,
         attestation: registration(
@@ -703,7 +703,7 @@ describe('finishing with no session, while this computer asks for a password', (
   it('pins the passkey from the return page: loopback, its own Origin, the live statement', async () => {
     const { body } = await ready();
     const res = await request(app())
-      .post('/api/session-relay/passkeys/finish')
+      .post('/api/session-relay/passkeys/registrations')
       .set('Origin', pageOrigin())
       .send(body);
     expect(res.status).toBe(200);
@@ -713,7 +713,7 @@ describe('finishing with no session, while this computer asks for a password', (
   it('refuses a request carrying a proxy forwarding header, and keeps the statement', async () => {
     const { body } = await ready();
     const res = await request(app())
-      .post('/api/session-relay/passkeys/finish')
+      .post('/api/session-relay/passkeys/registrations')
       .set('Origin', pageOrigin())
       .set('X-Forwarded-For', '203.0.113.9')
       .send(body);
@@ -726,7 +726,7 @@ describe('finishing with no session, while this computer asks for a password', (
     const { body } = await ready();
     state.remotePeer = true;
     const res = await request(app())
-      .post('/api/session-relay/passkeys/finish')
+      .post('/api/session-relay/passkeys/registrations')
       .set('Origin', pageOrigin())
       .send(body);
     expect(res.status).toBe(403);
@@ -735,7 +735,7 @@ describe('finishing with no session, while this computer asks for a password', (
 
   it('refuses a request with no Origin, and uses the statement up', async () => {
     const { body } = await ready();
-    const res = await request(app()).post('/api/session-relay/passkeys/finish').send(body);
+    const res = await request(app()).post('/api/session-relay/passkeys/registrations').send(body);
     expect(res.status).toBe(403);
     expect(readApprovalKeys(home)).toBeNull();
     expect(deps.passkeys.enrolment.open).toBe(false);
@@ -748,7 +748,7 @@ describe('finishing with no session, while this computer asks for a password', (
   ])('refuses an Origin on %s', async (_, origin) => {
     const { body } = await ready();
     const res = await request(app())
-      .post('/api/session-relay/passkeys/finish')
+      .post('/api/session-relay/passkeys/registrations')
       .set('Origin', origin.replace('PORT', String(port)))
       .send(body);
     // The chain's CORS check refuses a cross-origin write before the route:
@@ -761,7 +761,7 @@ describe('finishing with no session, while this computer asks for a password', (
   it('refuses a body that is not JSON', async () => {
     const { body } = await ready();
     const res = await request(app())
-      .post('/api/session-relay/passkeys/finish')
+      .post('/api/session-relay/passkeys/registrations')
       .set('Origin', pageOrigin())
       .set('Content-Type', 'text/plain')
       .send(JSON.stringify(body));
@@ -804,11 +804,11 @@ describe('GET /relay-passkey', () => {
     expect(html).not.toMatch(/https?:\/\//);
   });
 
-  it('serves its own script, which posts to finish and clears the fragment', async () => {
+  it('serves its own script, which posts the registration and clears the fragment', async () => {
     const res = await request(app()).get('/relay-passkey.js');
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/^text\/javascript/);
-    expect(res.text).toContain('/api/session-relay/passkeys/finish');
+    expect(res.text).toContain('/api/session-relay/passkeys/registrations');
     expect(res.text).toContain('history.replaceState');
     expect(res.text).not.toMatch(/https?:\/\//);
   });
@@ -820,7 +820,7 @@ describe('GET /relay-passkey', () => {
     for (const pathname of ['/relay-passkey', '/relay-passkey.js']) {
       const res = await request(app({ user: OWNER_COOKIE, ingress })).get(pathname);
       expect(res.status).toBe(403);
-      expect(res.text).not.toContain('passkeys/finish');
+      expect(res.text).not.toContain('passkeys/registrations');
     }
   });
 
@@ -1077,7 +1077,7 @@ describe('a server listening on ::1, as a default install on macOS does', () => 
         server,
         {
           method: 'POST',
-          pathname: '/api/session-relay/passkeys/finish',
+          pathname: '/api/session-relay/passkeys/registrations',
           host: '[::1]',
           body: { statement: body.statement, attestation: registration(attestation) },
         },

@@ -156,16 +156,25 @@ export function recordedConnection(
 
 /**
  * What this home serves an agent computer (spec `space-computer-contract`
- * §5): its status, which the connection takes itself, and giving up a call.
+ * §5): its status, which the connection takes itself (with a run of refusals
+ * it met, W6), and giving up a call.
  * No other call is served yet; each later step adds its own here.
  */
 export const HOME_CALLS: HomeCallServer = {
-  features: ['computer.status', 'computer.status.runs', 'call.cancel'],
+  features: ['computer.status', 'computer.status.runs', 'computer.status.refusals', 'call.cancel'],
   serve: () => Promise.reject(new Error('No call is served yet')),
 };
 
-/** Start a connection and register it, live. */
-function acceptLive(
+/**
+ * Start a connection and register it, live: the hub's endpoint, and a Mac
+ * home's on each of its pipes (`services/core/mac-home/`, step W6), take a
+ * proved computer the same way.
+ *
+ * @param socket - The accepted WebSocket.
+ * @param computer - The record its secret matched.
+ * @param signer - The home's key and the origin the computer pinned.
+ */
+export function acceptLive(
   socket: HubRelaySocket,
   computer: LinkedComputer,
   signer: HubRelaySigner
@@ -207,6 +216,46 @@ function fromBrowser(headers: IncomingHttpHeaders): boolean {
 }
 
 /**
+ * The WebSocket server a computer's dial is completed on: one sealed frame at
+ * most, never `ws`'s 100 MB default, and no compression. One per route.
+ */
+export function computerRelaySocketServer(): WebSocketServer {
+  return new WebSocketServer({
+    noServer: true,
+    maxPayload: SESSION_RELAY_MAX_FRAME_LENGTH + 4096,
+    perMessageDeflate: false,
+  });
+}
+
+/**
+ * Decide one computer's dial, from its headers alone: the hub's endpoint, and
+ * a Mac home's on each pipe (step W6), run these same checks in this order,
+ * the relay secret before anything the computer sends is read.
+ *
+ * @param headers - The upgrade request's headers.
+ * @param deps - What this home reads.
+ */
+export function authorizeComputerDial(
+  headers: IncomingHttpHeaders,
+  deps: HubRelayEndpointDeps
+): UpgradeDecision {
+  if (!deps.isHub()) return refuse(404);
+  const origin = deps.servingOrigin();
+  if (!origin) return refuse(503);
+  if (fromBrowser(headers)) return refuse(403);
+  // Before the secret: with no key, a right and a wrong secret read the same.
+  const sign = deps.sign();
+  if (!sign) return refuse(503);
+  const secret = SECRET_PATTERN.exec(headers.authorization ?? '')?.[1];
+  const computer = secret ? deps.findComputer(secret) : null;
+  if (!computer) return refuse(401);
+  return {
+    ok: true,
+    open: (ws) => deps.accept(ws as unknown as HubRelaySocket, computer, { sign, origin }),
+  };
+}
+
+/**
  * The upgrade route for `/api/relay/computer`.
  *
  * @param deps - Override for tests; defaults to the live store, role and key.
@@ -218,27 +267,7 @@ export function hubRelayComputerRoute(deps: HubRelayEndpointDeps = liveDeps): Up
     // The relay secret is the bearer, checked in `authorize`; the sign-in gate
     // has nothing to say about a computer, which is never a signed-in user.
     credential: 'bearer-of-id',
-    // One sealed frame at most, never `ws`'s 100 MB default, and no compression.
-    webSocketServer: new WebSocketServer({
-      noServer: true,
-      maxPayload: SESSION_RELAY_MAX_FRAME_LENGTH + 4096,
-      perMessageDeflate: false,
-    }),
-    authorize({ headers }): UpgradeDecision {
-      if (!deps.isHub()) return refuse(404);
-      const origin = deps.servingOrigin();
-      if (!origin) return refuse(503);
-      if (fromBrowser(headers)) return refuse(403);
-      // Before the secret: with no key, a right and a wrong secret read the same.
-      const sign = deps.sign();
-      if (!sign) return refuse(503);
-      const secret = SECRET_PATTERN.exec(headers.authorization ?? '')?.[1];
-      const computer = secret ? deps.findComputer(secret) : null;
-      if (!computer) return refuse(401);
-      return {
-        ok: true,
-        open: (ws) => deps.accept(ws as unknown as HubRelaySocket, computer, { sign, origin }),
-      };
-    },
+    webSocketServer: computerRelaySocketServer(),
+    authorize: ({ headers }) => authorizeComputerDial(headers, deps),
   };
 }

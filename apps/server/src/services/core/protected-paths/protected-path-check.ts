@@ -30,7 +30,20 @@ function expression(entry: ProtectedPath, nested: boolean): RegExp {
   );
 }
 
-/** Resolve links before parent segments, including destinations not created yet. */
+/**
+ * A name longer than this, in UTF-16 code units, can't exist on any file system DorkOS runs on.
+ * APFS allows 255 UTF-16 code units, which can be 510 or more UTF-8 bytes (255 `é` is a real
+ * name), and ext4 allows 255 UTF-8 bytes; a name's UTF-8 bytes are never fewer than its UTF-16
+ * units, so past 255 units neither holds it. A shorter name too long for the disk at hand is
+ * that disk's to say, and its error refuses.
+ */
+const MAX_NAME_UNITS = 255;
+
+/**
+ * Resolve links before parent segments, including destinations not created yet. A name longer
+ * than {@link MAX_NAME_UNITS} can't exist, so the rest of the path is taken as written, with no
+ * disk read. Every other error but a missing name throws, so the caller refuses.
+ */
 function canonical(input: string, cwd: string, hops = 0): string {
   if (!input || input.includes('\0') || hops > 40)
     throw new Error('This file path cannot be checked. Choose another path.');
@@ -44,6 +57,11 @@ function canonical(input: string, cwd: string, hops = 0): string {
     if (segment === '..') {
       current = path.dirname(current);
       continue;
+    }
+    // Assumes no mounted file system takes names past 255 units; a rare network mount that does
+    // would hold a real name here, and its links would go unread.
+    if (segment.length > MAX_NAME_UNITS) {
+      return path.join(current, ...segments.slice(index));
     }
     const next = path.join(current, segment);
     try {
@@ -69,10 +87,14 @@ function spellings(file: string, cwd: string): string[] {
   return [...new Set([path.resolve(cwd, file), canonical(file, cwd)])];
 }
 
-/** Compile root spellings once per check or tree scan, never across turns. */
+/**
+ * Compile root spellings once per check or tree scan, never across turns. `asWritten` tests each
+ * path only as written, with no link in it followed: for a path the disk can't resolve.
+ */
 function checker(
   roots: ProtectedPathRoots,
-  operation: ProtectedPath['deny']
+  operation: ProtectedPath['deny'],
+  asWritten = false
 ): (input: string) => boolean {
   const cache = new Map<string, string[]>();
   const expanded = (base: string): string[] => {
@@ -111,7 +133,7 @@ function checker(
       return rules;
     });
   return (input) => {
-    const targets = spellings(input, roots.cwd);
+    const targets = asWritten ? [path.resolve(roots.cwd, input)] : spellings(input, roots.cwd);
     return rules.some(({ base, regex }) =>
       targets.some((target) => {
         const relative = path.relative(base, target);
@@ -149,6 +171,21 @@ export function protectedPathTest(
   operation: ProtectedPath['deny']
 ): (input: string) => boolean {
   return checker(roots, operation);
+}
+
+/**
+ * {@link protectedPathTest}, with each path taken only as written: no link in it is followed, so
+ * it never reads the disk for the path itself. For a path the disk can't resolve, such as one
+ * through a file: a path that names a protected place still counts.
+ *
+ * @param roots - The turn's roots.
+ * @param operation - Which entries refuse: `read` or `write`.
+ */
+export function protectedPathAsWritten(
+  roots: ProtectedPathRoots,
+  operation: ProtectedPath['deny']
+): (input: string) => boolean {
+  return checker(roots, operation, true);
 }
 
 /** The most entries a folder walk looks at before it counts as protected. */

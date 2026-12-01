@@ -789,7 +789,7 @@ export interface paths {
          * List linked computers
          * @description **Preview.** This operation may change in any release.
          *
-         *     On a hub: each computer it serves, the name it linked with, whether it is connected now, and the relay features it advertised. Elsewhere this path is not found.
+         *     On a hub: each computer it serves, the name it linked with, whether it is connected now, and the relay features it advertised, in the order they were linked. Elsewhere this path is not found. A page at a time: pass `nextCursor` back as `cursor` for the next page; null on the last one.
          */
         get: operations["hub.listComputers"];
         put?: never;
@@ -810,8 +810,10 @@ export interface paths {
         /**
          * List an agent's chats on a linked computer
          * @description **Preview.** This operation may change in any release.
+         *
+         *     Newest first, as the computer sends them (at most 200). Each page asks the computer again. A page at a time: pass `nextCursor` back as `cursor` for the next page; null on the last one.
          */
-        get: operations["hub.getComputersAgentsChats"];
+        get: operations["hub.listComputersAgentsChats"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5587,6 +5589,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{sessionId}/continue-on-runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the runtimes a chat could continue on
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Every other runtime on this computer, and whether this started chat can continue there. Unavailable when DorkOS cannot yet build a summary from this chat’s runtime (`history_unreadable`), or when that runtime has no permission level at or below this chat’s (`no_mode`).
+         */
+        get: operations["sessions.runtime_move_targets"];
+        put?: never;
+        /**
+         * Continue a chat on another runtime
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     A chat never changes runtime. This makes a new chat on the runtime named, in the same folder, with a summary of this chat saved for its first message (built from its history and the folder’s git, with no model call) and a link back. It starts no turn. The new chat starts at this chat’s permission level in the new runtime’s words, or the nearest one below, never higher. This chat still takes messages.
+         */
+        post: operations["sessions.continue_on_runtime"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read where a chat came from and where it went
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The chat this one continues (`continuedFrom`, with `gone` when that chat is no longer here), and the newest chat that continues this one (`continuedOn`, with `more` counting the others). Either is absent when there is none.
+         */
+        get: operations["sessions.links"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/space-computers": {
         parameters: {
             query?: never;
@@ -7795,7 +7847,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/session-relay/passkeys/finish": {
+    "/api/session-relay/passkeys/registrations": {
         parameters: {
             query?: never;
             header?: never;
@@ -7808,7 +7860,7 @@ export interface paths {
          * Pin the approvals passkey just made
          * @description Takes the live enrol statement whether it passes or not. Accepts only the same bytes `/passkeys/options` issued, unexpired, and a registration over `SHA-256` of them from the statement's origin and relying party, with the person verified, signing with ES256, EdDSA or RS256, and not already pinned. Sent by the loopback page `GET /relay-passkey`. Needs no session even when this computer asks for a password; instead a direct loopback caller with no forwarding header, an `Origin` that is exactly the return page's, and a JSON body. The single-use statement is the credential. Open like this only on a computer: on a hub this path needs a sign-in like any other.
          */
-        post: operations["sessionRelay.finishPasskeys"];
+        post: operations["sessionRelay.createPasskeysRegistrations"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7868,12 +7920,16 @@ export interface paths {
         };
         /**
          * Your signed-in devices
-         * @description The signed-in person's own live sign-ins: how each came in, when it was made and last used, and which one is asking. Each is named by an opaque id, never its token. A person at this computer whose gate asks for no password sees the owner's.
+         * @description The signed-in person's own live sign-ins: how each came in, when it was made and last used, and which one is asking. Each is named by an opaque id, never its token. A person at this computer whose gate asks for no password sees the owner's. A page at a time, the asking one first, then the most recently used: pass `nextCursor` back as `cursor` for the next page; null on the last one.
          */
         get: operations["devices.listSessions"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Sign out everywhere else
+         * @description Ends every sign-in but the asking one (all of them when the asker has none) and closes what each had open. Only from the owner at the computer DorkOS runs on or signed in over https, never from a plain-http network sign-in.
+         */
+        delete: operations["devices.deleteOtherSessions"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7894,26 +7950,6 @@ export interface paths {
          * @description Ends one sign-in, closes every stream, socket and terminal it had open, and stops the chats it started. Your own current sign-in from anywhere; any other only from the owner at the computer DorkOS runs on or signed in over https, never from a plain-http network sign-in.
          */
         delete: operations["devices.deleteSessions"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/devices/sign-out-all": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Sign out everywhere else
-         * @description Ends every sign-in but the asking one (all of them when the asker has none) and closes what each had open. Only from the owner at the computer DorkOS runs on or signed in over https, never from a plain-http network sign-in.
-         */
-        post: operations["devices.signOutAll"];
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -15594,6 +15630,35 @@ export interface components {
             runs: components["schemas"]["ChatRun"][];
             nextCursor: string | null;
         };
+        RuntimeMoveTargetsResponse: {
+            targets: components["schemas"]["RuntimeMoveTarget"][];
+        };
+        RuntimeMoveTarget: {
+            runtime: string;
+            available: boolean;
+            /** @enum {string} */
+            why?: "not_ready" | "history_unreadable" | "no_mode";
+        };
+        ContinueOnRuntimeResponse: {
+            sessionId: string;
+            runtime: string;
+            cwd: string;
+        };
+        /** @description Bounded, never a list: at most the one chat this one continues, and the newest chat that continues it with a count of the others. */
+        ChatLinksResponse: {
+            continuedFrom?: {
+                sessionId: string;
+                runtime: string;
+                at: string;
+                gone: boolean;
+            };
+            continuedOn?: {
+                sessionId: string;
+                runtime: string;
+                at: string;
+                more: number;
+            };
+        };
         SpaceComputer: {
             /** @description The computer’s id: a ULID its home made when it linked. */
             hostId: string;
@@ -15632,9 +15697,10 @@ export interface components {
             /** @description Notable events, newest first, at most 50. Only for a person caller. */
             events?: {
                 /** @enum {string} */
-                code: "linked" | "relinked" | "unlinked" | "renamed" | "repaired" | "duplicate";
+                code: "linked" | "relinked" | "unlinked" | "renamed" | "repaired" | "duplicate" | "home-key-lost" | "home-refused";
                 /** Format: date-time */
                 at: string;
+                count?: number;
             }[];
         };
         TaskRunPage: {
@@ -20567,14 +20633,19 @@ export interface operations {
     };
     "hub.listComputers": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The linked computers */
+            /** @description One page of the linked computers */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -20588,7 +20659,18 @@ export interface operations {
                             connected: boolean;
                             features: string[];
                         }[];
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
                     };
+                };
+            };
+            /** @description `invalid_request`: `limit` is out of range, the query has another field, or the cursor was not given by this list */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description Not the person's own browser sign-in (`person_only`): an agent or an API key never reaches these routes. Or the computer refused it (`forbidden`) */
@@ -20611,9 +20693,14 @@ export interface operations {
             };
         };
     };
-    "hub.getComputersAgentsChats": {
+    "hub.listComputersAgentsChats": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
             header?: never;
             path: {
                 computerId: string;
@@ -20624,7 +20711,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The chats */
+            /** @description One page of the chats */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -20638,10 +20725,12 @@ export interface operations {
                             updatedAt: string;
                             lastMessagePreview?: string;
                         }[];
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
                     };
                 };
             };
-            /** @description Not a request the relay carries (`invalid_request`) */
+            /** @description `invalid_request`: `limit` is out of range, the query has another field, or the cursor was not given by this list; or not a request the relay carries */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -53413,6 +53502,351 @@ export interface operations {
             };
         };
     };
+    "sessions.runtime_move_targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The chat, by its session id. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List the runtimes a chat could continue on result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeMoveTargetsResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.continue_on_runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The chat, by its session id. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    runtime: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Continue a chat on another runtime result */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContinueOnRuntimeResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The chat, by its session id. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read where a chat came from and where it went result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatLinksResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "space-computers.list": {
         parameters: {
             query?: {
@@ -64604,7 +65038,7 @@ export interface operations {
             };
         };
     };
-    "sessionRelay.finishPasskeys": {
+    "sessionRelay.createPasskeysRegistrations": {
         parameters: {
             query?: never;
             header?: never;
@@ -64971,14 +65405,19 @@ export interface operations {
     };
     "devices.listSessions": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The sign-ins, the asking one first */
+            /** @description One page of sign-ins, the asking one first */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -64996,6 +65435,57 @@ export interface operations {
                             runsAgents?: boolean;
                         }[];
                         canSignOutOthers: boolean;
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description `invalid_request`: `limit` is out of range, the query has another field, or the cursor was not given by this list */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (`unauthenticated`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An agent, a per-user API key or the relay (`person_only`); for a write, not from the app’s own page (`origin_not_allowed`), or not the owner at the computer DorkOS runs on or signed in over https (`operator_only`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "devices.deleteOtherSessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How many sign-ins ended */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        signedOut: number;
                     };
                 };
             };
@@ -65015,6 +65505,17 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
                 };
             };
         };
@@ -65057,57 +65558,6 @@ export interface operations {
             };
             /** @description No live sign-in of yours has that id (`not_found`) */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "devices.signOutAll": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description How many sign-ins ended */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        signedOut: number;
-                    };
-                };
-            };
-            /** @description Not signed in (`unauthenticated`) */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description An agent, a per-user API key or the relay (`person_only`); for a write, not from the app’s own page (`origin_not_allowed`), or not the owner at the computer DorkOS runs on or signed in over https (`operator_only`) */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };

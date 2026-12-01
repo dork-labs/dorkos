@@ -31,6 +31,7 @@ import {
   SHELLS,
 } from './shell-command.js';
 import type { ShellSegment } from './shell-words.js';
+import type { ShellWriteVerdict } from './verdict.js';
 
 /**
  * The desktop app's data folders as a command's text names them, from the app-data folder down
@@ -396,7 +397,7 @@ export function namesSetup(name: string): boolean {
 const OPEN_HOME_KEEPS = /^\.dork\/agent\.json$/i;
 
 /** A word a command writes to. */
-interface WrittenWord {
+export interface WrittenWord {
   word: string;
   /** Whether it removes the whole folder it names, and so every home inside it. */
   whole: boolean;
@@ -458,8 +459,13 @@ function moveSources(args: readonly string[]): string[] {
   return into === undefined ? operands.slice(0, -1) : operands;
 }
 
-/** The words of a command that it would write to. */
-function writtenWords(segment: ShellSegment, previous?: ShellSegment): WrittenWord[] {
+/**
+ * The words of a command that it would write to.
+ *
+ * @param segment - One command.
+ * @param previous - The command before it, which feeds an `xargs`.
+ */
+export function writtenWords(segment: ShellSegment, previous?: ShellSegment): WrittenWord[] {
   const { verb, args, viaXargs } = commandOf(segment);
   const plain = (word: string, whole = false): WrittenWord => ({ word, whole, pieces: false });
   const operands = args.filter((arg) => !arg.startsWith('-'));
@@ -575,10 +581,7 @@ function namesLanding(source: string, word: string): string[] {
  * @param command - The command line.
  * @param roots - This launch's folders.
  */
-export function shellWriteVerdict(
-  command: string,
-  roots: ShellGuardRoots
-): 'writes' | 'unreadable' | 'none' {
+export function shellWriteVerdict(command: string, roots: ShellGuardRoots): ShellWriteVerdict {
   if (command.length > MAX_COMMAND) return 'unreadable';
   const full = roots.full === true;
   const cookieStores = cookieStoreRules(roots, spellings, full);
@@ -593,11 +596,13 @@ export function shellWriteVerdict(
     const relative = path.relative(home, target).split(path.sep).join('/');
     return (open.includes(home) ? OPEN_HOME_KEEPS : SETUP).test(relative);
   };
+  // What the command's earlier steps changed, for a path the disk can't resolve yet.
+  const earlier = { changed: [] as string[], folderMoved: false };
   const reaches = (target: string, whole: boolean): boolean => {
     if (homes.some((home) => inHome(home, target, whole))) return true;
     // A browser sign-in store: a planted cookie starts every later agent browser signed in.
     if (writesCookieStore(target, whole, cookieStores)) return true;
-    if (listed?.reaches(target, whole)) return true;
+    if (listed?.reachesAfter(target, whole, earlier)) return true;
     // A home the registry hasn't noticed yet is still a home.
     return agentsFolders.some((agents) => {
       if (!within(agents, target) || target === agents) return whole && within(target, agents);
@@ -612,6 +617,7 @@ export function shellWriteVerdict(
   const guarded = (name: string): boolean => namesSetup(name) || namesCookieStore(name);
   for (const [index, { segment, cwd }] of segments.entries()) {
     const written = writtenWords(segment, segments[index - 1]?.segment);
+    earlier.folderMoved ||= ['cd', 'pushd', 'popd'].includes(commandOf(segment).verb);
     if (namesDesktop && written.length > 0) return 'writes';
     // `dorkos browser login` saves the session every agent browser starts from, and `forget`
     // rewrites it: a person's commands, and a Full agent's, never one below Full (DOR-4136).
@@ -630,6 +636,7 @@ export function shellWriteVerdict(
       }
       for (const target of targets) {
         if (reaches(target, whole) || reaches(realLocation(target), whole)) return 'writes';
+        earlier.changed.push(target);
         if (!sources || !isFolder(target)) continue;
         for (const source of sources) {
           const from = resolve(source, { pieces: false, writingFrom: cwd })?.paths ?? null;
@@ -658,7 +665,7 @@ export function commandWritesAgentSetup(command: string, roots: ShellGuardRoots)
 
 /** What the check found: whether the command writes setup files, and whether it reaches a secret. */
 export interface ShellCheckAnswer {
-  write: 'writes' | 'unreadable' | 'none';
+  write: ShellWriteVerdict;
   /** Always `false` when the read side was not asked for. */
   reaches: boolean;
 }

@@ -8,9 +8,9 @@
  *
  * Once per run of refusals per computer, as the home's relay registry decides:
  * a copy that keeps dialling never adds a row, and a boot id a copy invents
- * cannot either. A row names the computer by the name a person gave it, and
- * says to link it again if the person made no copy: linking again gives it a
- * new secret.
+ * cannot either. A row names the computer by the name a person gave it, names
+ * the harmless causes first (an upgrade, a change of network), and says to link
+ * it again otherwise: linking again gives it a new secret.
  *
  * @module services/notifications/emitters/computer-notices
  */
@@ -39,7 +39,8 @@ export const COMPUTER_NOTICE_ENTRIES: {
     subjectType: 'system',
     locate: (p) => ({ subjectId: p.hostId }),
     title: (p) => `Another copy of ${p.name} tried to connect`,
-    body: () => 'It was turned away. If you made no copy, link this computer again.',
+    // Name the harmless causes first, so the notice does not alarm (Security, W7 review).
+    body: () => 'If you just upgraded it or changed networks, ignore this. If not, link it again.',
     dedupeKey: (p) => `computer-duplicate:${p.hostId}`,
     relay: 'never',
   },

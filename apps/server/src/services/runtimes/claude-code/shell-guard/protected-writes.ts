@@ -19,10 +19,17 @@
 import path from 'node:path';
 import { protectedPathsAt } from '../../../core/protected-paths/protected-paths.js';
 import {
+  protectedPathAsWritten,
   protectedPathTest,
   wholeTakesProtectedWrite,
 } from '../../../core/protected-paths/protected-path-check.js';
 import type { ShellGuardRoots } from './shell-check.js';
+
+/** What a command's earlier steps changed: the paths they wrote, and whether one ran `cd`. */
+export interface EarlierSteps {
+  readonly changed: readonly string[];
+  readonly folderMoved: boolean;
+}
 
 /** What a command's writes may not reach. */
 interface ProtectedWrites {
@@ -31,6 +38,14 @@ interface ProtectedWrites {
    * takes one with it.
    */
   reaches(target: string, whole: boolean): boolean;
+  /**
+   * {@link reaches}, for a target an earlier step of the same command may have changed the way to.
+   * A path through a file (ENOTDIR) can't exist now, but an earlier step can make it exist: it
+   * counts when it names a protected place as written, no link followed; it throws when an earlier
+   * step changed a folder on its way or moved the working folder; and otherwise it names nothing.
+   * Every other error throws, so the command is refused.
+   */
+  reachesAfter(target: string, whole: boolean, earlier: EarlierSteps): boolean;
   /**
    * Whether a word written from `cwd` could name a protected path: the cut a padded script's words
    * are kept to, so the cut never drops one that does.
@@ -84,18 +99,17 @@ export function protectedWrites(
   if (!roots.protectedWrites) return null;
   const full = roots.full === true;
   const agentHomes = roots.agentHomes();
-  const test = protectedPathTest(
-    {
-      cwd: roots.cwd,
-      data: roots.dorkHome,
-      home: roots.home,
-      accounts: roots.accounts,
-      agentFolders: [roots.cwd],
-      agentHomes,
-      full,
-    },
-    'write'
-  );
+  const listRoots = {
+    cwd: roots.cwd,
+    data: roots.dorkHome,
+    home: roots.home,
+    accounts: roots.accounts,
+    agentFolders: [roots.cwd],
+    agentHomes,
+    full,
+  };
+  const test = protectedPathTest(listRoots, 'write');
+  const asWritten = protectedPathAsWritten(listRoots, 'write');
   const entries = protectedPathsAt(full).filter((entry) => entry.deny === 'write');
   // Where each entry starts, before any wildcard: removing a folder above one removes it too.
   const fixed = entries.flatMap((entry) => {
@@ -127,6 +141,16 @@ export function protectedWrites(
     test(target) || (whole && (fixed.some((one) => within(target, one)) || takes(target)));
   return {
     reaches,
+    reachesAfter: (target, whole, earlier) => {
+      try {
+        return reaches(target, whole);
+      } catch (err) {
+        if ((err as { code?: unknown } | null)?.code !== 'ENOTDIR') throw err;
+        if (asWritten(target) || (whole && fixed.some((one) => within(target, one)))) return true;
+        if (earlier.folderMoved || earlier.changed.some((one) => within(one, target))) throw err;
+        return false;
+      }
+    },
     mayName: (word, cwd) => {
       const lower = word.toLowerCase();
       if (names.some((name) => lower.includes(name))) return true;

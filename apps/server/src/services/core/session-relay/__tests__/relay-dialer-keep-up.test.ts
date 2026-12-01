@@ -294,6 +294,22 @@ describe('a refusal after the secret was sent', () => {
     expect(r.refusals).toEqual(['unrecognised', 'unrecognised', 'unrecognised']);
   });
 
+  it('counts every dial the home’s address refused, for its home to hear of, and nothing else', () => {
+    const r = rig();
+    r.home = 401;
+    r.dialer.keepUp();
+    r.wait(4 * SECOND);
+    expect(r.refusedDials.count).toBeGreaterThanOrEqual(2);
+    expect(r.refusedDials.count).toBe(r.dials.length);
+    const down = rig();
+    down.home = 'down';
+    down.dialer.keepUp();
+    down.wait(4 * SECOND);
+    expect(down.refusedDials.count).toBe(0);
+    r.dialer.close();
+    down.dialer.close();
+  });
+
   it('a version refusal the home signed is named apart, and is no refusal of the secret', () => {
     const r = rig();
     r.home = 'refused-version';

@@ -58,23 +58,31 @@ export {
   type ComputerRecordPort,
 } from './computer-status/home-computers.js';
 export {
+  acceptLive,
+  authorizeComputerDial,
+  computerRelaySocketServer,
   hubLinkSigner,
   hubRelayComputerRoute,
   liveServingOrigin,
   setHubRelaySigner,
   setRemoteComputersExperiment,
   type HubLinkSigner,
+  type HubRelayEndpointDeps,
 } from './relay-endpoint.js';
+export type { LinkAnswer, LinkAnswerDeps } from './link-answer-types.js';
+export { PipeTakenError } from './link-answer-types.js';
 export {
   HUB_LINK_FAILURE_WINDOW_MS,
   HUB_LINK_MAX_FAILURES,
   HUB_LINK_MAX_OUTSTANDING,
   LinkCodeBook,
   hubLinkCodes,
+  type LinkCodePipe,
   type LinkCodeRedemption,
   type MintedLinkCode,
   type RedeemedLinkCode,
 } from './link-codes.js';
+
 export {
   ComputerWaker,
   HUB_RELAY_WAKE_DEBOUNCE_MS,

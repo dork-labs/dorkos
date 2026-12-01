@@ -9,8 +9,11 @@ name: daily-release
 #              48 h whose full browser run on main is green and that
 #              scripts/release-gate.sh ships: on main, not reverted, every
 #              required check green in the merge queue), compute the version
-#              with scripts/release/release-commit.ts, cut release/vX.Y.Z at P
-#              and open the release PR;
+#              with scripts/release/release-commit.ts, check the fallback
+#              Chromium at P (DOR-3876), write the release commit, only then
+#              cut release/vX.Y.Z at P, and open the release PR
+#              (scripts/release/daily-release-cut.sh). A cut that stopped
+#              after the branch resumes: the gate must still ship P;
 #   tag        release PR merged: tag the tip and start the native artifact;
 #   publish    artifact green, not on npm: dispatch release-publish.yml;
 #   surfaces   on npm, desktop-release.yml or publish-docker.yml has no run
@@ -181,6 +184,7 @@ jobs:
             scripts/daily-release.sh
             scripts/release-gate.sh
             scripts/release
+            scripts/release-checks/chromium-age.ts
             packages/cli/scripts/release-branch
           sparse-checkout-cone-mode: false
 
@@ -224,7 +228,9 @@ jobs:
 
       - name: Pick the release point P
         id: pick
-        if: steps.decide.outputs.decision == 'CUT' || startsWith(steps.decide.outputs.decision, 'ROLLBACK ')
+        if: >-
+          steps.decide.outputs.decision == 'CUT' || startsWith(steps.decide.outputs.decision, 'ROLLBACK ') ||
+          startsWith(steps.decide.outputs.decision, 'RESUME ')
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -236,6 +242,9 @@ jobs:
             # A rollback names P_prev; the gate must still ship it, as it is now.
             next="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
             pick=$(bash tools/scripts/daily-release.sh pin "$next" "${BASH_REMATCH[4]}")
+          elif [[ "$DECISION" =~ ^RESUME\ ([0-9.]+)\ ([0-9a-f]{40})$ ]]; then
+            # release/vX.Y.Z is at P already; the gate must still ship P.
+            pick=$(bash tools/scripts/daily-release.sh pin "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}")
           else
             pick=$(bash tools/scripts/daily-release.sh pick "$PREVIOUS")
           fi
@@ -255,7 +264,10 @@ jobs:
           fetch-depth: 0
           filter: blob:none
 
-      - name: Plan the release commit (dry run)
+      # Main's tools, P's files as data: nothing from P is installed or run.
+      # The plan, then main's chromium-age.ts on P's pin (DOR-3876): over the
+      # limit (exit 4) or not measured (exit 5) refuses the cut.
+      - name: Plan the release commit and check the fallback Chromium (dry run)
         id: version
         if: steps.pick.outputs.p != ''
         env:
@@ -264,32 +276,7 @@ jobs:
           DECISION: ${{ steps.decide.outputs.decision }}
         run: |
           set -uo pipefail
-          rollback=()
-          if [[ "$DECISION" =~ ^ROLLBACK\ ([0-9]+\.[0-9]+\.[0-9]+)\  ]]; then
-            # P_prev's VERSION is the release before the one rolled back to:
-            # the release commit moves the version files on from there.
-            rollback=(--rollback "${BASH_REMATCH[1]}")
-            PREVIOUS=$(tr -d '[:space:]' <p/VERSION)
-            echo "rollback=${BASH_REMATCH[1]}" >>"$GITHUB_OUTPUT"
-          fi
-          echo "previous=$PREVIOUS" >>"$GITHUB_OUTPUT"
-          # Main's tools, P's files as data: nothing from P is installed or run.
-          if ! [[ "$PREVIOUS" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "The release point's VERSION is not X.Y.Z." >"$RUNNER_TEMP/plan.err"
-            rc=2
-          elif bash tools/scripts/daily-release.sh commits p "$PREVIOUS" "$P" \
-            >"$RUNNER_TEMP/commits.txt" 2>"$RUNNER_TEMP/plan.err"; then
-            node tools/scripts/release/release-commit.ts --repo p --previous "$PREVIOUS" \
-              --date "$(date -u +%F)" --commits "$RUNNER_TEMP/commits.txt" --json ${rollback[@]+"${rollback[@]}"} \
-              >"$RUNNER_TEMP/plan.json" 2>"$RUNNER_TEMP/plan.err"
-            rc=$?
-          else
-            rc=2
-          fi
-          cat "$RUNNER_TEMP/plan.err"
-          echo "exit=$rc" >>"$GITHUB_OUTPUT"
-          [ "$rc" -eq 0 ] && echo "version=$(jq -r .version "$RUNNER_TEMP/plan.json")" >>"$GITHUB_OUTPUT"
-          exit 0
+          bash tools/scripts/daily-release.sh plan p "$P" "$RUNNER_TEMP" >>"$GITHUB_OUTPUT"
 
       - name: Write the step summary
         id: plan
@@ -328,7 +315,7 @@ jobs:
               planExit: (if $exit == "" then null else ($exit | tonumber) end), planError: $err}' \
             >"$RUNNER_TEMP/state.json"
           bash tools/scripts/daily-release.sh summary "$RUNNER_TEMP/state.json" | tee -a "$GITHUB_STEP_SUMMARY"
-          step=$(tr '[:upper:]' '[:lower:]' <<<"${DECISION%% *}")
+          step=$(tr '[:upper:]' '[:lower:]' <<<"${DECISION%% *}" | sed 's/^resume$/cut/')
           version=${DECISION#* }
           if [ "$step" = cut ] || [ "$step" = rollback ]; then
             [ "${PLAN_EXIT:-}" = 0 ] && [ -n "$P" ] || step=none
@@ -445,34 +432,16 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
-      - name: Cut release/vX.Y.Z at P
+      # The release commit first, then release/vX.Y.Z at P, then the PR: a run
+      # that stops part way leaves nothing the next run cannot redo
+      # (scripts/release/daily-release-cut.sh; ruleset 28473753 forbids
+      # deleting release/*).
+      - name: Commit the release commit, cut release/vX.Y.Z at P, open the release PR
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           set -euo pipefail
-          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] && [[ "$P" =~ ^[0-9a-f]{40}$ ]]
-          gh api --method POST "repos/$REPO/git/refs" -f ref="refs/heads/release/v$VERSION" -f sha="$P" >/dev/null
-
-      - name: Commit the release commit and open the release PR
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: |
-          set -euo pipefail
-          bash tools/scripts/daily-release.sh commits p "$PREVIOUS" "$P" >"$RUNNER_TEMP/commits.txt"
-          out="$RUNNER_TEMP/release"
-          rollback=()
-          [ -z "$ROLLBACK" ] || rollback=(--rollback "$ROLLBACK")
-          # Commits through the Git Data API onto release-commit/vX.Y.Z, with P (the
-          # checkout's detached HEAD) as its only parent; prints only the commit.
-          commit=$(GITHUB_REPOSITORY="$REPO" node tools/scripts/release/release-commit.ts --repo p \
-            --previous "$PREVIOUS" --date "$(date -u +%F)" --commits "$RUNNER_TEMP/commits.txt" \
-            --out "$out" --target "release-commit/v$VERSION" --parent "$P" --commit ${rollback[@]+"${rollback[@]}"})
-          [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
-          url=$(gh pr create --repo "$REPO" --base "release/v$VERSION" --head "release-commit/v$VERSION" \
-            --title "chore(release): v$VERSION" --body-file "$out/pr-body.md" --label skip-changelog)
-          echo "Opened $url"
-          # Only the commit made here merges: a push to the branch after it disarms this.
-          gh pr merge "$url" --repo "$REPO" --auto --rebase --match-head-commit "$commit"
+          bash tools/scripts/daily-release.sh cut "$VERSION" "$P" "$PREVIOUS" p ${ROLLBACK:+"$ROLLBACK"}
 
   advance:
     needs: plan

@@ -88,6 +88,7 @@ export function mcpResultOf(outcome: ToolsPortOutcome, structured: boolean): Cal
  * @param identity - Active agent identity resolved from the principal's path.
  * @param hiddenToolNames - Tools this caller is not shown: blocked by permission
  *   (spec `agent-permissions` D15) or not yet shown to its runtime (C12).
+ *   Required, so leaving it out can never show every tool (security S1).
  * @returns MCP server whose handlers retain the authenticated turn context.
  */
 export async function createAgentRuntimeMcpServer(
@@ -95,7 +96,7 @@ export async function createAgentRuntimeMcpServer(
   shapes: ToolShapes,
   principal: ServerPrincipalProof,
   identity: AgentIdentity,
-  hiddenToolNames: ReadonlySet<string> = new Set()
+  hiddenToolNames: ReadonlySet<string>
 ): Promise<McpServer> {
   const claims = principal.claims;
   if (claims.kind !== 'runtime') {

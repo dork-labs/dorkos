@@ -317,7 +317,11 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
       ],
       ['POST', '/api/owner-sign-in/passkey/finish', "Sets the owner's passkey sign-in cookie."],
       ['POST', '/api/session-relay/passkeys/options', "An approvals passkey's challenge."],
-      ['POST', '/api/session-relay/passkeys/finish', 'Its answer, with no session by design.'],
+      [
+        'POST',
+        '/api/session-relay/passkeys/registrations',
+        'Its answer, with no session by design.',
+      ],
       ['POST', '/api/owner-factors/passkeys/options', "The owner's passkey challenge (R15)."],
       ['POST', '/api/session-relay/resume', "Held for the owner's password (R15)."],
       ['POST', '/api/person-session', "The owner's password step-up; sets its cookie."],

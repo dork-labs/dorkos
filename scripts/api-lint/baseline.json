@@ -39,10 +39,7 @@
       "apps/server/src/services/session/local-browser/openapi.ts": 20,
       "apps/server/src/services/session/resolution/session-locations-openapi.ts": 4
     },
-    "list-paging": {
-      "devices": 1,
-      "hub": 2
-    },
+    "list-paging": {},
     "operation-id": {},
     "param-name": {},
     "undocumented-route": {
@@ -86,11 +83,6 @@
     "unserved-operation": {
       "computers": 10
     },
-    "verb-path": {
-      "auth": 2,
-      "devices": 1,
-      "hub": 1,
-      "session-relay": 1
-    }
+    "verb-path": {}
   }
 }

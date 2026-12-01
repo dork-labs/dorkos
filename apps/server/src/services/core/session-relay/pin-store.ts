@@ -44,6 +44,7 @@ import {
   LinkedViaSchema,
   RELAY_HUB_DIAL_PATH,
   RelayDialPathSchema,
+  homeOriginAllowed,
 } from '@dorkos/shared/wire/link';
 import { resolveDorkHome } from '../../../lib/dork-home.js';
 import { logger } from '../../../lib/logger.js';
@@ -132,10 +133,22 @@ export const RelayPinSchema = RelayPinV2Schema.extend({
    * answer. Only a `computer` ever links over v1.
    */
   linkedOver: z.literal('v1').optional(),
-}).refine((pin) => pin.linkedOver === undefined || pin.role === 'computer', {
-  message: 'only a computer links over v1',
-  path: ['linkedOver'],
-});
+  /**
+   * The home's origin. As format 2's (a bare https origin), or, only as the
+   * signed answer's pipe allows (`homeOriginAllowed`, step W6), plain http to
+   * this computer's own loopback for an SSH forward or to the VM's host
+   * address: checked on the whole pin below.
+   */
+  hubOrigin: z.string().max(256),
+})
+  .refine((pin) => pin.linkedOver === undefined || pin.role === 'computer', {
+    message: 'only a computer links over v1',
+    path: ['linkedOver'],
+  })
+  .refine((pin) => homeOriginAllowed(pin.hubOrigin, pin), {
+    message: 'the home origin is not one this pin’s signed pipe allows',
+    path: ['hubOrigin'],
+  });
 
 /** See {@link RelayPinSchema}. */
 export type RelayPin = z.infer<typeof RelayPinSchema>;

@@ -68,7 +68,11 @@ function fakeComputer() {
   const computer = {
     connected: true,
     features: [...SESSION_RELAY_FEATURES] as readonly string[],
-    request: vi.fn(async (req: RelayRequest) => ({ ok: true, body: { echoed: req.op } })),
+    // `chats.list` answers as a computer does; every other request is echoed.
+    request: vi.fn(async (req: RelayRequest) => ({
+      ok: true,
+      body: req.op === 'chats.list' ? { chats: [] } : { echoed: req.op },
+    })),
     openStream: vi.fn(
       (
         sessionId: string,
@@ -228,34 +232,6 @@ describe('only the person`s own browser sign-in', () => {
   it.each(PATHS)('lets a cookie sign-in through to %s %s', async (method, path) => {
     const res = await request(server)[method](path);
     expect(res.status).toBe(200);
-  });
-});
-
-describe('GET /api/hub/computers', () => {
-  it('lists linked computers with whether they are connected, and nothing secret', async () => {
-    deps.linkedComputerIds.mockReturnValue([COMPUTER, 'computer-2']);
-    deps.connection.mockImplementation(((id: string) =>
-      id === COMPUTER ? fake.computer : null) as never);
-    const res = await request(server).get('/api/hub/computers');
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({
-      computers: [
-        {
-          computerId: COMPUTER,
-          computerName: 'Studio Mac',
-          linkedAt: '2026-10-16T12:00:00.000Z',
-          connected: true,
-          features: [...SESSION_RELAY_FEATURES],
-        },
-        {
-          computerId: 'computer-2',
-          computerName: null,
-          linkedAt: null,
-          connected: false,
-          features: [],
-        },
-      ],
-    });
   });
 });
 
