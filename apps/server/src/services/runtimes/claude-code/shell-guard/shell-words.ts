@@ -36,6 +36,11 @@ export interface WordFacts {
   cut?: true;
   /** It holds `$'…'` with an escape, or `$"…"`, which this parse doesn't decode. */
   undecoded?: true;
+  /**
+   * The text of a zsh glob qualifier, `*(…)`, that followed the word outside quotes. Bash reads
+   * that `(` as a syntax error; zsh as a filter on the glob's matches.
+   */
+  qualifier?: string;
 }
 
 /**
@@ -267,6 +272,16 @@ export function parseShell(command: string): ShellSegment[] {
         i += known[0].length - 1;
         continue;
       }
+      // A `(` straight after an unquoted wildcard is a zsh glob qualifier: kept with the word.
+      // Its text is the qualifier's, never a command of its own.
+      if (char === '(' && inWord && /[*?\]]$/.test(word) && !inBackticks) {
+        const close = command.indexOf(')', i + 1);
+        if (close !== -1) {
+          facts.qualifier = command.slice(i + 1, close);
+          i = close + 1;
+          continue;
+        }
+      }
       const opens = (char === '(' && word.endsWith('$')) || (char === '`' && !inBackticks);
       if (char === '`') inBackticks = !inBackticks;
       if (opens) {
@@ -286,7 +301,8 @@ export function parseShell(command: string): ShellSegment[] {
       i += 1;
     } else if (char === '<' || char === '>') {
       endWord();
-      nextIsRedirect = char === '>';
+      // `>` writes, and so does `<>`, which opens the file to read and write.
+      nextIsRedirect = char === '>' || (char === '<' && command[i + 1] === '>');
       // `<<<` is a here-string: its word is text, and it never opens a heredoc.
       while (char === '<' && command[i + 1] === '<') i += 1;
       // `>>` appends, and `>|` and zsh's `>!` overwrite: the next word is the target either way.

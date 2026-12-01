@@ -11,6 +11,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import type { ShellGuardRoots } from '../../services/runtimes/claude-code/shell-guard/shell-check.js';
 import {
   callsInLine,
+  oldPatternContext,
   summarise,
   tallyCall,
   type DryRunTally,
@@ -116,6 +117,40 @@ describe('tallying calls', () => {
     const tally = tallied(line(`echo ${secret} > "$NOPE/${secret}"`));
     expect(JSON.stringify(tally)).not.toContain(secret);
     expect(JSON.stringify(tally)).not.toContain(work);
+  });
+});
+
+describe('the counts that explain a reason', () => {
+  it('counts what set a run-time name', () => {
+    const day = tallied(
+      line('read f <<< x; echo y > $f'),
+      line('X=$(echo a); echo y > $X'),
+      line('ls | xargs rm')
+    )['2026-11-30']!;
+    expect(day.setAtRunTime).toEqual({ read: 1, 'from-substitution': 1, 'piped-feed': 1 });
+  });
+
+  it('says where the first version’s qualifier pattern matched, by context only', () => {
+    expect(oldPatternContext('gh pr comment 1 --body "see [notes](https://x)"')).toBe(
+      'double-quoted/]'
+    );
+    expect(oldPatternContext("node -e '/a*(b)/'")).toBe('single-quoted/*');
+    expect(oldPatternContext("cat > f <<'EOF'\n[a](b)\nEOF")).toBe('heredoc-body/]');
+    expect(oldPatternContext('rm *(.)')).toBe('unquoted/*');
+    expect(oldPatternContext('echo x > out.txt')).toBeUndefined();
+  });
+
+  it('counts a list write by entry and work, and as newly refused when nothing refuses it today', () => {
+    const day = tallied(line(`sqlite3 ${roots.dorkHome}/dork.db 'select 1'`))['2026-11-30']!;
+    expect(day.listNewlyRefused).toBe(day.listWrites);
+    for (const work of Object.values(day.listByEntryWork)) expect(work).toEqual({ sqlite: 1 });
+  });
+
+  it('counts a check that throws by its error code, never its message', () => {
+    const long = 'A'.repeat(300);
+    const day = tallied(line(`python3 -c "open('o','w'); x='${long}'"`))['2026-11-30']!;
+    expect(day.checkFailed).toEqual({ 'list-check/ENAMETOOLONG': 1 });
+    expect(JSON.stringify(day)).not.toContain(long);
   });
 });
 
