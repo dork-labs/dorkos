@@ -54,9 +54,6 @@ export const HubWakeCauseSchema = z
         'A request from a computer of its own (`POST /v1/instances/hub-wake`): a person`s own computer, or a cloud agent computer it works with.'
       ),
     z
-      .object({ kind: z.literal('content_host') })
-      .describe('A request for a page it published, on its content host.'),
-    z
       .object({
         kind: z.literal('wake_pass'),
         passId: IdSchema.describe('The pass that woke it, as minted. Not a credential.'),
@@ -93,7 +90,7 @@ const HubWakeCauseReadSchema = z.union([
  * `GET /v1/hubs/self/last-wake`: why the hub was last woken. The hub's own
  * instance key only; any other caller is `not_found`. Answered `200`.
  *
- * `lastWake` is `null` until the service has woken the hub once.
+ * `lastWake` is `null` when the service has no wake on record for the hub.
  */
 export const HubLastWakeResponseSchema = z
   .object({
@@ -108,7 +105,9 @@ export const HubLastWakeResponseSchema = z
         cause: HubWakeCauseReadSchema,
       })
       .nullable()
-      .describe('The last time the service started the hub from asleep, or null if never.'),
+      .describe(
+        'The last time the service started the hub from asleep, or null when no wake is on record.'
+      ),
   })
   .describe(
     'Why the hub was last woken, so it can audit the wake. Hub instance key only; never a pass, an address or anything about a request that woke nothing.'

@@ -31,8 +31,7 @@ import { PublishProblemFieldsSchema } from './publish.js';
  * `malformed_request` from an older service cannot rule out the first fact.
  *
  * Three codes are the front door's answers for a person's DorkOS in the cloud
- * (a hub), sent on the hub's own address or its content host rather than
- * under `/v1`:
+ * (a hub), sent on the hub's own address rather than under `/v1`:
  *
  *   - `sign_in_required` (`401`): the request needs the owner's sign-in and
  *     carries none the front door accepts. `actionUrl` says where to go to
