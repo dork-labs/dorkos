@@ -10,11 +10,8 @@
  *
  * ## Where the line comes from, and why that placement matters
  *
- * It is written by the GATE's observer, not the registry's attribution observer.
- * The gate has three callers and the attribution observer only sees one of them:
- * the 47 hand-registered MCP tools never reach `registry.invoke`, so an attribution
- * observer would have missed every one of them. Putting the line at the gate covers
- * all three surfaces by construction.
+ * It is written by the GATE's observer, not the registry's attribution observer,
+ * so a caller that reaches the gate without `registry.invoke` is covered too.
  *
  * The cost of that choice is stated here rather than left to be discovered: on a
  * registry-borne surface an auto-approved destructive call produces TWO rows, and

@@ -173,6 +173,10 @@
       "types": "./src/program-schemas.ts",
       "default": "./dist/program-schemas.js"
     },
+    "./space-computers": {
+      "types": "./src/space-computers.ts",
+      "default": "./dist/space-computers.js"
+    },
     "./work-graph-reads": {
       "types": "./src/work-graph-reads.ts",
       "default": "./dist/work-graph-reads.js"
@@ -505,6 +509,14 @@
       "types": "./src/wire/features.ts",
       "default": "./dist/wire/features.js"
     },
+    "./wire/link": {
+      "types": "./src/wire/link.ts",
+      "default": "./dist/wire/link.js"
+    },
+    "./wire/limits": {
+      "types": "./src/wire/limits.ts",
+      "default": "./dist/wire/limits.js"
+    },
     "./session-relay-link": {
       "types": "./src/session-relay-link.ts",
       "default": "./dist/session-relay-link.js"
@@ -520,6 +532,10 @@
     "./turn-chat-box": {
       "types": "./src/turn-chat-box.ts",
       "default": "./dist/turn-chat-box.js"
+    },
+    "./turn-start-carries": {
+      "types": "./src/turn-start-carries.ts",
+      "default": "./dist/turn-start-carries.js"
     },
     "./turn-hand-over": {
       "types": "./src/turn-hand-over.ts",

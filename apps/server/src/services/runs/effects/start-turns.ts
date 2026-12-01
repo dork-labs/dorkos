@@ -81,6 +81,8 @@ export class StartTurns implements HandedStarts {
    */
   onRunMoved(run: TurnRun, from: RunStatus): void {
     const to = run.status;
+    // Only a run that really left the line may be woken again; `starting` and back is a refusal.
+    if (to !== 'queued' && to !== 'starting') this.woken.delete(run.id);
     // A moved chat's seed goes back before the start that held it ends.
     if (to === 'cancelled') this.port()?.cancelledBeforeTurn(run);
     if (to === 'started' || to === 'superseded' || to === 'cancelled') {
@@ -181,6 +183,39 @@ export class StartTurns implements HandedStarts {
       this.now() + (delayMs ?? retryDelayMs(busyRetriesOf(open) + 1))
     );
   }
+
+  /**
+   * A `queued` run the computer handed back before the line: its protected
+   * source gives its claim back (T11b), inside the hand-back's transaction.
+   *
+   * @param run - The run, `queued`.
+   */
+  handedBack(run: TurnRun): void {
+    this.port()?.backInLine(run, 'hand_back');
+  }
+
+  /**
+   * A chat's busy state may have ended: each protected run of it waiting
+   * `chat_busy` is handed over again now, not at its backoff (T11b).
+   *
+   * @param chatKey - The chat.
+   */
+  chatMayBeFree(chatKey: string): void {
+    const port = this.port();
+    if (!port) return;
+    for (const run of this.runs.listForChat(chatKey)) {
+      if (run.status !== 'queued' || run.waitReason !== 'chat_busy') continue;
+      // Once while it stays in line: a launch refused after this wake waits on the normal
+      // path, with its backoff, and is woken again only after it starts or ends. So a
+      // refusal never re-wakes at once.
+      if (!port.isProtected(run) || this.woken.has(run.id)) continue;
+      this.woken.add(run.id);
+      this.reopen(run, 0);
+    }
+  }
+
+  /** Protected runs a wake has handed over again since they last left the line (T11b). */
+  private readonly woken = new Set<string>();
 
   /**
    * A run without a queue row that had started is back in line (a pause cut

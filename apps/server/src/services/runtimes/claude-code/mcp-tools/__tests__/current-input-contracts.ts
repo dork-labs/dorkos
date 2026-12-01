@@ -68,10 +68,11 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
         // app builder tools (C9b-7); none has a default.
         // +6 relevant/ordinary/inSession and +4 external for the relay messaging and chat route
         // tools (C9b-8), two of them in session only; none has a default.
-        relevant: 175,
-        ordinary: 163,
-        inSession: 162,
-        external: 128,
+        // +1 each for `session_start` (C9b-9); it has no default.
+        relevant: 176,
+        ordinary: 164,
+        inSession: 163,
+        external: 129,
         private: 12,
         defaultNodes: 38,
         topDefaultFields: 24,

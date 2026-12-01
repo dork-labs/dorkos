@@ -498,8 +498,10 @@ export interface OperatingSkill {
  * - 75: `mesh_list` pages (DOR-5480). `managing-agents`, `answering-dorkos-questions`
  *   and `operating-dorkos` say to follow `nextCursor`; an agent seeded at 74 would
  *   read the first fifty agents as the whole roster.
+ * - 76: every built-in tool is in the capability catalog (DOR-5483). `operating-dorkos`
+ *   said some sat outside it; an agent seeded at 75 would not look them up by id.
  */
-export const OPERATING_SKILLS_VERSION = 75;
+export const OPERATING_SKILLS_VERSION = 76;
 
 /**
  * The canonical pack, umbrella skill first. Every entry is validated against the

@@ -46,7 +46,7 @@
  * repeat, so a per-call approval card would fire once per compile error. That is
  * the routine-card harm this repo already refused on DOR-504 and DOR-506: a card a
  * person learns to dismiss makes every other card weaker. Tiers are also
- * per-capability and never argument-dependent (`mcp-tool-tiers.ts`), and the tier
+ * per-capability and never argument-dependent (the hand table, gone since C9b), and the tier
  * table names the sanctioned alternative outright — a policy on the ARGUMENT,
  * `tasks/task-write-policy.ts` being the model.
  *

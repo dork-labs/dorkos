@@ -18,8 +18,18 @@ import type { GateMember } from '../../member-checks/member-gate.js';
 import type { ServerPrincipalProof } from '../../connections-lease/index.js';
 import type { CapabilityAuthorityBindingProof } from '../../../connectors/principal/capability-authority-binding.js';
 
-/** One session turn's live facts, frozen when the in-session server reads them for a call. */
-export type SessionTurnFacts = Readonly<{ chosenFull: boolean; ceilinged: boolean }>;
+/**
+ * One session turn's live facts, frozen when the in-session server reads them for a call:
+ * whether its chat is set to Full and held to a ceiling, and, for `session_start`, the runtime
+ * the chat runs on, the mode its turn really runs at, and whether the chat is set to never ask.
+ */
+export type SessionTurnFacts = Readonly<{
+  chosenFull: boolean;
+  ceilinged: boolean;
+  runtime?: string;
+  runningMode?: string;
+  neverAsks?: boolean;
+}>;
 
 /**
  * What a transport adapter supplies to {@link CapabilityRegistry.invoke}.
@@ -208,11 +218,6 @@ export interface CapabilityInvocationContext {
   connectorAgentId?: string;
   /** Server-known connector entry surface used only for immutable usage attribution. */
   connectorSurface?: 'mcp' | 'rest' | 'cli';
-  /**
-   * The hand-registered tools the calling MCP server built, handed on only to a
-   * `forwardsApproval` capability (the request tool). See {@link HandToolReach}.
-   */
-  handTools?: HandToolReach;
 }
 
 /** Live domain authorization resolved between parsing and tier approval. */
@@ -238,37 +243,6 @@ export interface CapabilityPreflightResult {
    * card at every level, `run` changes nothing.
    */
   readonly spend?: SpendPreflight;
-}
-
-/**
- * The hand-registered MCP tools one MCP server built, reachable by the request
- * tool (`permissions.request_access`) even when a Blocked permission left them
- * out of the list the agent sees (spec `agent-permissions` D8).
- *
- * Built by the two servers that register hand tools (claude-code's in-session
- * server and the external `/mcp` server) and handed only to the request tool.
- * `request` runs the tool through the same tier gate a direct call does, marked
- * as a deliberate request past Blocked, so the person is asked about exactly
- * this tool and these arguments.
- */
-export interface HandToolReach {
-  /** Whether this server built a hand-registered tool by this bare name. */
-  has(name: string): boolean;
-  /**
-   * Run one hand-registered tool as a request past Blocked.
-   *
-   * @param name - The bare tool name.
-   * @param args - The exact arguments the agent would call it with.
-   * @param options - Who is asking, why, and the token a retry presents.
-   * @returns The tool's own result.
-   * @throws {CapabilityGateRefusal} When the gate did not let it run (a card was
-   *   raised, or it was refused), so the in-session hold can wait on it.
-   */
-  request(
-    name: string,
-    args: Record<string, unknown>,
-    options: { identity: AgentIdentity; reason: string; approvalToken?: string }
-  ): Promise<unknown>;
 }
 
 /**
@@ -305,6 +279,12 @@ export interface CapabilityHandlerContext {
    * invocation, so the operator answers one card instead of two.
    */
   approval?: GrantedApproval;
+  /**
+   * Set by the registry, never by a caller: the permission the gate decided this call on was not
+   * Allowed (an Ask, or a turn's hold), so the call came through a card, or would have. The gate's
+   * own view, read where a handler must know it (`session_start`'s unnamed Full, Security S2).
+   */
+  permissionAsked?: true;
   /**
    * For a capability with `describeApprovalChange`: the description the gate
    * computed and let through, which is exactly the text the person approved
@@ -386,6 +366,4 @@ export interface CapabilityHandlerContext {
   connectorAgentId?: string;
   /** Server-known connector entry surface used only for immutable usage attribution. */
   connectorSurface?: 'mcp' | 'rest' | 'cli';
-  /** The calling server's hand-registered tools; only the request tool receives it. */
-  handTools?: HandToolReach;
 }

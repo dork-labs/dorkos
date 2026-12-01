@@ -70,7 +70,7 @@ const EXCEPTIONS: Record<string, string> = {
   'remote-access POST /withdraw': 'Withdraws access.',
   'tunnel DELETE /': 'Only closes access.',
   'extensions-trusted-sources DELETE /trusted-sources': 'Removes trust.',
-  'cloud POST /link/cancel': 'Cancels a link.',
+  'cloud DELETE /link-flows/current': 'Cancels a link.',
   'cloud DELETE /account-link': 'Removes the account link.',
   'cloud POST /account-link/checks': 'Checks an existing link; can only remove it.',
   'cloud POST /seats/:seatId/release': 'Releases a seat.',
@@ -78,18 +78,17 @@ const EXCEPTIONS: Record<string, string> = {
   'cloud POST /credits/notices/dismiss': 'Dismisses a notice.',
   'cloud-communities POST /moves/:moveId/cancel': 'Cancels a move.',
   'session-relay-passkeys POST /finish':
-    'Consumes the one-use enrol statement from confirmed /start.',
+    'Consumes the one-use enrol statement from confirmed /options.',
   'session-relay-passkeys DELETE /': 'Existing password check removes a damaged passkey file.',
   'session-relay-passkeys DELETE /:credentialId': 'Existing password check removes a passkey.',
-  'config PUT /agents/defaultAgent': 'Changes a preference.',
   'devices POST /sign-in-requests/:id/decision':
     'Approve is held by a fresh passkey check here instead of a password (DOR-4744); decline grants nothing.',
   'devices PUT /sessions/:id/runs-agents':
     'Held by a fresh passkey check at this computer instead of a password (DOR-4744).',
-  'owner-factors POST /passkeys/finish':
+  'owner-factors POST /passkeys':
     'Consumes the one-use challenge from the confirmed /passkeys/options.',
-  'owner-factors POST /authenticator/confirm':
-    'Confirms the secret the confirmed /authenticator/start made; needs its code.',
+  'owner-factors POST /authenticators':
+    'Confirms the secret the confirmed /authenticator-setups made; needs its code.',
   // DOR-4355 M3, route by route: each of these only narrows, reads or answers once.
   'connector-management POST /reviews': 'Asks the owner to review an agent; grants nothing.',
   'connector-management POST /reconciliation/previews':
@@ -101,15 +100,11 @@ const EXCEPTIONS: Record<string, string> = {
   'connector-providers DELETE /:provider/credential': 'Removes a saved provider key.',
   'marketplace/package-actions POST /packages/:name/preview':
     'Shows what an install would do; installs nothing.',
-  'marketplace/package-actions POST /packages/:name/check-files':
-    'Checks installed files against the record; changes nothing.',
   'marketplace/package-actions POST /packages/:name/uninstall': 'Removes a package.',
   'marketplace/package-actions POST /packages/:name/update-checks':
     'Checks for a newer version; applying one is held in updates.ts.',
   'marketplace/dev-links POST /dev-links/previews': 'Shows what a link would run; links nothing.',
   'marketplace/dev-links DELETE /dev-links/:name': 'Removes a linked folder.',
-  'marketplace/held-back POST /held-back/:name/review':
-    'Asks the person about a held-back package on a card; allows nothing.',
   'marketplace/sources DELETE /sources': 'Removes a package source.',
   'marketplace/sources POST /sources/refreshes':
     'Re-reads a source a person already added; adds none.',

@@ -19,7 +19,15 @@ type Json = Record<string, unknown>;
 export interface FixtureSpec {
   config: Json;
   requiredChecks: { ruleset: number; contexts: string[] };
-  gates: { gates: { id: string; source: string; purpose: string }[] };
+  gates: {
+    gates: {
+      id: string;
+      source: string;
+      purpose: string;
+      outside_account?: string;
+      second_path?: string;
+    }[];
+  };
   slos: Json;
   metrics: Json;
   ratchets: Json;

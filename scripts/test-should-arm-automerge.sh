@@ -228,6 +228,13 @@ check "failed checks not a list"     "SKIP queue-history-unknown" ".queueRemoval
 check "no time, no failure is fine"  "ARM"                        '.queueRemovals = [{"at": null, "failedChecks": []}]'
 check "hold outranks repeat"         "SKIP held-by-label"         ".queueRemovals = [$E1, $E2] | .labels = [\"hold\"]"
 check "red PR check outranks repeat" "SKIP failing-checks"        ".queueRemovals = [$E1, $E2] | .checks[0].bucket = \"fail\""
+# A freeze fails release-window for every entry, whatever its code: two such
+# ejections are not a repeat. A code check beside it still is.
+FREEZE1='{"at": "2026-11-30T19:07:05Z", "reason": "failed_checks", "failedChecks": ["release-window"]}'
+FREEZE2='{"at": "2026-11-30T19:08:13Z", "reason": "failed_checks", "failedChecks": ["release-window"]}'
+check "freeze ejections, 2x"         "ARM"                        ".queueRemovals = [$FREEZE1, $FREEZE2]"
+check "hold ejections, 2x"           "ARM"                        ".queueRemovals = [$FREEZE1, $FREEZE2] | .queueRemovals[].failedChecks = [\"not-held\"]"
+check "code check beside the freeze" "SKIP repeat-queue-failure"  ".queueRemovals = [$FREEZE1, $FREEZE2] | .queueRemovals[].failedChecks += [\"test\"]"
 
 # merge-tail names the repeated checks in its comment from --repeat-failure,
 # which must agree with the verdict: the same names on a repeat, nothing on a
@@ -242,6 +249,8 @@ expect_names() {
 expect_names "names on a repeat"           "browser-shard (2/3),browser-test" ".queueRemovals = [$E1, $E2]"
 expect_names "no names on a first eject"   ""                                 ".queueRemovals = [$E1]"
 expect_names "no names after a new commit" ""                                 ".queueRemovals = [$E1, $E2] | .headSince = \"2026-09-21T18:00:00Z\""
+expect_names "no names for a freeze"       ""                                 ".queueRemovals = [$FREEZE1, $FREEZE2]"
+expect_names "code check, not the freeze"  "test"                             ".queueRemovals = [$FREEZE1, $FREEZE2] | .queueRemovals[].failedChecks += [\"test\"]"
 
 # Missing fields must never read as permission. An empty object has no state, so
 # it is not open.

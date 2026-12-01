@@ -119,6 +119,24 @@ tracked:
       way rather than as merge-to-first-red because main is usually green, and
       a metric with no value on a healthy week cannot say whether the canary is
       still running.
+  - id: tracked.unalarmed-red-stretches
+    unit: count
+    definition: >-
+      Red stretches on main over 30 minutes (a push-to-main workflow in
+      scripts/main-red-alarm.sh's WORKFLOWS whose newest completed push run is
+      red) with no main-red issue opened within one 30-minute poll of the
+      stretch's first red run finishing, in the window. Read by hand from the
+      workflows' push runs and the main-red issues (ledger 261130-231311); not
+      computed by the daily collector.
+  - id: tracked.unflagged-red-budget-breaches
+    unit: count
+    definition: >-
+      Trailing 24-hour windows in which main spent its red budget (red more
+      than 25% of the window, more than 6 red stretches begun, or one stretch
+      over 4 hours, measured from the main-red issues as
+      scripts/red-budget.sh does) with no open red-budget issue within one
+      30-minute poll. Read by hand from the main-red and red-budget issues
+      (ledger 261201-015520); not computed by the daily collector.
   - id: tracked.merged-to-released
     unit: hours
     definition: >-
@@ -336,6 +354,23 @@ tracked:
       found by a person counts at the time they reported it. Read by hand from
       the release-watch issues and the release's own issues (ledger
       261125-053159); not computed by the daily collector.
+  - id: tracked.bisect-no-base
+    unit: count
+    definition: >-
+      rolling-bisect answers of `inconclusive no-green-run-before` while some
+      push run of the same workflow before the failure, among the 100 newest,
+      passed every job of one of the failing job families, in the window. Read
+      by hand from the bisect notes on the after-merge-failure issues and the
+      runs' jobs (ledger 261130-233306); not computed by the daily collector.
+  - id: tracked.dead-queue-builds
+    unit: ratio
+    definition: >-
+      Share of merge-queue builds (one per test.yml merge_group run) that
+      kept running for more than 5 minutes after GitHub had thrown the build
+      away (a newer build of the same PR started, or the build neither merged
+      nor was the PR's last build), among all queue builds in the window.
+      Read by hand from the Actions runs API (ledger 261130-212813); not
+      computed by the daily collector.
 
 slo_metrics:
   - headroom

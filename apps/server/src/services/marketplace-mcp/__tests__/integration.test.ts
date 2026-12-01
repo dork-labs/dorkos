@@ -485,6 +485,12 @@ describe('marketplace-mcp integration', () => {
 
   // ── Scenario 4 ───────────────────────────────────────────────────────────
   it('install → token round-trip: pending → approve → installed', async () => {
+    // The preview names a host the package will reach: the agent must be told before approval.
+    installer.preview.mockResolvedValueOnce({
+      preview: { ...emptyPreview(), externalHosts: ['sentry.io'] },
+      manifest: buildManifest('sentry-monitor'),
+      packagePath: STAGED_DIR,
+    });
     // First call: no token. Should issue a fresh confirmation token and NOT
     // touch the install path.
     const first = await callTool(server, 'marketplace_install', {
@@ -501,7 +507,8 @@ describe('marketplace-mcp integration', () => {
     }>(first);
     expect(firstPayload.status).toBe('requires_confirmation');
     expect(firstPayload.confirmationToken).toMatch(/^[0-9a-f]{32}$/);
-    expect(firstPayload.preview).toBeDefined();
+    expect(firstPayload.preview.externalHosts).toEqual(['sentry.io']);
+    expect(firstPayload.message).toContain('confirmationToken');
     expect(installer.install).not.toHaveBeenCalled();
 
     // Out-of-band approval — simulates the DorkOS UI clicking Approve.
@@ -556,7 +563,7 @@ describe('marketplace-mcp integration', () => {
     // Trusted by default is for our own agents (ADR 261006-225605). This
     // server resolves no agent identity, so a destructive call keeps its card;
     // an identified agent running it with no card is pinned in
-    // `mcp-tool-gate.test.ts`.
+    // `dorkos-tool-gate.test.ts`.
     permissions = { preset: 'trusted', defaults: { areas: {}, actions: {} } };
     const result = await callTool(server, 'marketplace_uninstall', { name: 'sentry-monitor' });
     expect(parsePayload<{ status: string }>(result).status).toBe('approval_required');

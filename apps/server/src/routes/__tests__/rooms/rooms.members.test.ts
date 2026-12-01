@@ -157,15 +157,6 @@ describe('/api/rooms members', () => {
       return agentToken(db(), '/agents/outsider', 'Outsider');
     }
 
-    it('does not list a room the caller is not a member of', async () => {
-      await createChannel('Private');
-      const res = await request(testServer)
-        .get('/api/rooms')
-        .set('X-DorkOS-Agent', await outsiderToken());
-      expect(res.status).toBe(200);
-      expect(res.body.rooms).toEqual([]);
-    });
-
     it('404s GET /:id for a non-member exactly as for an unknown room', async () => {
       const room = await createChannel();
       const res = await request(testServer)

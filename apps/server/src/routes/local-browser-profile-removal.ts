@@ -5,7 +5,8 @@ import { LocalBrowserProfileIdSchema } from '@dorkos/shared/local-browser';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { problem, readJsonBody } from '@dorkos/http-kit';
-import { requirePersonAtThisComputer } from '../lib/caller-authority.js';
+import { personHereRefusal } from '../lib/caller-authority.js';
+import { computerOwner } from '../services/core/computer-owner/computer-owner.js';
 import { recordAudit } from '../services/audit/audit-trail.js';
 import type { LocalBrowserService } from '../services/session/local-browser/service.js';
 import type { LocalBrowserProfileRouteDeps } from './local-browser-profiles.js';
@@ -16,8 +17,11 @@ export function mountLocalBrowserProfileRemoval(
   service: LocalBrowserService,
   deps?: LocalBrowserProfileRouteDeps
 ): void {
-  const person = (c: Context<ApiEnv>) =>
-    requirePersonAtThisComputer(honoRequestFacts(c)) === undefined;
+  const person = (c: Context<ApiEnv>) => {
+    const facts = honoRequestFacts(c);
+    if (personHereRefusal(facts) !== undefined) return false;
+    return !facts.user || computerOwner().is(facts.user);
+  };
   const refused = (c: Context<ApiEnv>) =>
     problem(c, 'person_only', { detail: 'Only you can do this, from DorkOS.' });
   const missing = (c: Context<ApiEnv>) =>

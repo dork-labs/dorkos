@@ -128,13 +128,14 @@ SHA/state transition, recording that observation's status author and ID. Replaci
 a status with the same state adds no comment. It never renders `target_url`.
 After Security approves, rerun the PR verifier. While a PR is only waiting (no
 Security label yet, or `hold` on and no Security label on it is wrong), the PR
-run of `security-gate` succeeds with a "Waiting for Security" annotation instead
+run of `security-gate` succeeds with a "security-review is waiting" annotation instead
 of failing, and main's `security-review` status says `pending` rather than `failure`
 (a P0 path still lacking `security-deep-reviewed` is waiting too; a workflow or
 judge-file edit lacking it stays `failure`). `security-review` is a record, not a required check:
 **`pr-gates` decides**, and it passes on the cloud Security lens's passing `security-verdict` or on
-Security's signed review (DOR-5119). No PR waits for a label or a local review; the bot comment
-that records each `security-review` change says so first (Dorian, Nov 30).
+Security's signed review (DOR-5119). No PR waits for a label. Only PRs the cloud lens can't settle
+wait for Security's signed review: Dependabot and fork PRs, outside PRs changing workflows, scripts, manifests or lockfiles, edits to the review's own workflow, lens outages, and a lens false alarm Security confirms. The bot comment that records each
+`security-review` change says `pr-gates` decides, first (Dorian, Nov 30).
 A stale label with no `hold`, or a label a bot added, still fails. A fully classified nonsensitive
 PR with no security-review status can pass read-only as "no security paths
 (computed)". The queue can do the same using `base...queuedHead`, never the current
@@ -349,6 +350,8 @@ The canary closes it. `test.yml`, `browser-test.yml`, `typecheck.yml` and `lint.
 `pr-gates` prints QA's `qa-real-data` and the designer's `design-ok` as notes only: no local agent reviews an open PR, and QA and the designer sweep each day's merges instead. A pull request from another repository that changes workflows, scripts, package manifests or lockfiles (`OUTSIDE_REVIEW_PATHS` in `scripts/pr-gates-check.sh`) needs Security's signed review; the cloud verdict alone does not count for it (`outside-contribution-needs-signed-review`, ledger `261125-010123`). The cloud Security lens runs inside the Claude review on every push; `security-verdict.yml` posts its verdict as a status and re-runs `pr-gates` after a pass. Nothing re-runs a check when a freeze lifts or a publish lands, so `release-window-refresh.yml` re-runs failed `release-window` checks once the window is open again. It runs after every push to `main`, after Release Publish (waiting up to five minutes for npm to show the version), after a PR's first `release-window` attempt fails, and on a 15-minute cron that GitHub mostly drops, so the events do the work (ledger `261124-161126`).
 
 **Only Security's `label-pr.sh` adds or removes `security-*` labels and posts its signed review marker; no agent touches them by hand.** A `security-reviewed` label by itself is not a sign-off; `pr-gates` notes it and keeps waiting for the signed marker or the cloud verdict. If you think a PR needs a review, ask Security. Fork PRs get no automatic review (no secrets), so they wait for Security's signed review.
+
+**A second credential for the cloud review (DOR-5189, decision `261130-131206`).** The cloud verdict leans on one outside account, the Claude subscription behind `CLAUDE_CODE_OAUTH_TOKEN`, and `ci/gates.yaml` says so (`outside_account` and `second_path` on the review's and `pr-gates`' entries; the census fails an entry with the first and not the second). When the first run ends on a usage limit, `claude-code-review.yml` runs the same review once more, in the same job, on `CLAUDE_CODE_OAUTH_TOKEN_FALLBACK` (a sign-in from a different account) or, if that is not set, `CLAUDE_REVIEW_API_KEY` (a metered key only this review reads; never `ANTHROPIC_API_KEY`, which the evals use). Main's `scripts/classify-review-failure.sh` decides (`fallback` mode), so only a real usage limit starts it. The second attempt reuses the first's environment, prompt, allowed bots and tool flags by YAML alias, and `scripts/test-review-classifier.sh` pins its whole text. The verdict and the check read whichever attempt ran last. With neither secret set, nothing changes. When both are out, the check stays red and the PR's comment names when the limit resets (`resets` mode) and says Security can sign the head; the signed marker stays an exception path, never the plan. A usage limit hit after real work and reported only in the model's own text is not detected, by design, so that case still waits for the retries below.
 
 **The door.** `queue-repeat-guard.yml` reads every merge-queue entry and takes out a head that already failed the same required check in two queue builds (see the queue section above). It fails open.
 

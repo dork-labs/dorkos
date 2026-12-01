@@ -1,7 +1,7 @@
 /**
- * The permission decision inside the tier gate, driven at all three of its
- * choke points (spec `agent-permissions` D6): `registry.invoke`,
- * `authorizeCapability`, and the hand-registered MCP tool gate.
+ * The permission decision inside the tier gate, driven at both of its choke
+ * points (spec `agent-permissions` D6): `registry.invoke` and
+ * `authorizeCapability`. The hand-registered tool gate went with its last tool (C9b).
  *
  * The resolver is never mocked: every row runs the real `resolvePermission`
  * over the real preset tables, with only the two SOURCES (the config section
@@ -14,25 +14,6 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import type { Db } from '@dorkos/db';
 import type { AgentPermissions, PermissionPreset } from '@dorkos/shared/permissions';
 
-vi.mock('../../mcp-tool-tiers.js', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../../mcp-tool-tiers.js')>();
-  return {
-    ...real,
-    // One hand-registered probe tool in the Rooms area. No real hand-registered
-    // tool has an area in phase 1, so the third choke point needs a probe.
-    gatedActionForMcpTool: (name: string) =>
-      name === 'probe_rooms_tool'
-        ? {
-            id: 'probe_rooms_tool',
-            title: 'Probe a room',
-            tier: 'act' as const,
-            area: 'rooms' as const,
-            approvalDisplayFields: ['name'],
-          }
-        : real.gatedActionForMcpTool(name),
-  };
-});
-
 import { defineCapability } from '../capability-definition.js';
 import { composeRegistry, type CapabilityRegistry } from '../registry.js';
 import {
@@ -43,7 +24,6 @@ import {
 } from '../tier-enforcement.js';
 import { initPermissionGate, resetPermissionGate } from '../permission-enforcement.js';
 import { trustedCaller } from '../trusted-caller.js';
-import { gateHandRegisteredMcpTools, type SdkMcpTool } from '../../mcp-tool-gate.js';
 import { ApprovalService } from '../../approvals/index.js';
 import { eventFanOut } from '../../event-fan-out.js';
 import type { AgentIdentity } from '../../agent-identity/agent-identity-service.js';
@@ -208,26 +188,6 @@ describe('the permission decision at the tier gate', () => {
     });
   }
 
-  /** Call the probe hand-registered tool through the MCP tool gate. */
-  async function viaToolGate(identity: AgentIdentity | null = dorkbot()) {
-    const probe: SdkMcpTool = {
-      name: 'probe_rooms_tool',
-      description: 'probe',
-      inputSchema: { name: z.string() },
-      handler: async () => {
-        ran.push('probe_rooms_tool');
-        return { content: [{ type: 'text' as const, text: '{"ok":true}' }] };
-      },
-    };
-    const [tool] = gateHandRegisteredMcpTools(
-      [probe],
-      identity ? async () => ({ identity }) : undefined
-    );
-    const result = await tool!.handler(INPUT, {});
-    const text = result.content[0]!.type === 'text' ? result.content[0]!.text : '';
-    return ran.includes('probe_rooms_tool') ? ('ran' as const) : JSON.parse(text);
-  }
-
   const pendingCount = () => approvals.listPending().length;
 
   describe('the phase-1 outcome', () => {
@@ -237,7 +197,6 @@ describe('the permission decision at the tier gate', () => {
 
       expect(await viaRegistry('rooms.create')).toBe('ran');
       expect((await viaAuthorize('rooms.create')).outcome).toBe('allowed');
-      expect(await viaToolGate()).toBe('ran');
     });
 
     it('resolves an undecided install as Trusted: create and merge both run', async () => {
@@ -270,7 +229,6 @@ describe('the permission decision at the tier gate', () => {
         outcome: 'denied',
         payload: { reason: 'permission_blocked' },
       });
-      expect(await viaToolGate()).toMatchObject({ reason: 'permission_blocked' });
       expect(ran).toEqual([]);
       expect(pendingCount()).toBe(0);
     });
@@ -337,7 +295,7 @@ describe('the permission decision at the tier gate', () => {
       preset = 'full';
     });
 
-    it('mints exactly one approval for an act call, at every choke point', async () => {
+    it('mints exactly one approval for an act call, at each choke point', async () => {
       expect(await viaRegistry('rooms.create')).toMatchObject({
         status: 'approval_required',
         reason: 'no_approval',
@@ -347,9 +305,6 @@ describe('the permission decision at the tier gate', () => {
 
       expect((await viaAuthorize('rooms.create')).outcome).toBe('approval_required');
       expect(pendingCount()).toBe(2);
-
-      expect(await viaToolGate()).toMatchObject({ status: 'approval_required' });
-      expect(pendingCount()).toBe(3);
       expect(ran).toEqual([]);
     });
 
@@ -403,7 +358,6 @@ describe('the permission decision at the tier gate', () => {
     it('runs', async () => {
       agent = { areas: { rooms: 'allowed' } };
       expect(await viaRegistry('rooms.create')).toBe('ran');
-      expect(await viaToolGate()).toBe('ran');
     });
 
     it('runs a destructive action allowed at the area level, and says so in the audit', async () => {
@@ -460,7 +414,6 @@ describe('the permission decision at the tier gate', () => {
         reason: 'permission_blocked',
         approvable: false,
       });
-      expect(await viaToolGate()).toMatchObject({ reason: 'permission_blocked' });
       expect(ran).toEqual([]);
     });
 

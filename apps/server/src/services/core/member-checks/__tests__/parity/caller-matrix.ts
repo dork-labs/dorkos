@@ -53,7 +53,7 @@ export interface ParityCell {
 }
 
 /** A cell: by default an owner exists, login is off, at this computer, reaching `/api`. */
-const cell = <const Id extends string>(
+export const cell = <const Id extends string>(
   id: Id,
   credential: ParityCredential,
   posture: Partial<Omit<ParityCell, 'id' | 'credential'>> = {}
@@ -104,6 +104,37 @@ export const PARITY_CELLS = [
 /** A cell's id. */
 export type ParityCellId = (typeof PARITY_CELLS)[number]['id'];
 
+/**
+ * The cells V18 and V19 add for G10, kept apart so G7's table needs no new rows: the owner on
+ * Wi-Fi and on another device with login on too; a program at this computer before any owner
+ * exists, login off and on (no key can verify then, so the gate answers 401 first and its row is
+ * "if reached"); a second account signed in at this computer with login off, where a read
+ * asks for no session and only the identity test tells it from the owner; and a second account
+ * on another device over an encrypted connection, login off and on (Security, t2d).
+ */
+export const G10_EXTRA_CELLS = [
+  cell('owner-session-wifi-login-on', OWNER_SESSION, { place: 'wifi', loginOn: true }),
+  cell('owner-session-another-device-login-on', OWNER_SESSION, {
+    place: 'another-device',
+    loginOn: true,
+  }),
+  cell('program-no-owner-login-off', { kind: 'key' }, { ownerExists: false, reachesApi: false }),
+  cell(
+    'program-no-owner-login-on',
+    { kind: 'key' },
+    { ownerExists: false, loginOn: true, reachesApi: false }
+  ),
+  cell('other-account-here-login-off', OTHER_SESSION),
+  cell('other-account-another-device-login-off', OTHER_SESSION, { place: 'another-device' }),
+  cell('other-account-another-device-login-on', OTHER_SESSION, {
+    place: 'another-device',
+    loginOn: true,
+  }),
+] as const;
+
+/** A cell id of G10's table: the matrix and its extra cells. */
+export type G10CellId = ParityCellId | (typeof G10_EXTRA_CELLS)[number]['id'];
+
 /** The transport facts of each place, as the gate matrix's callers carry them. */
 const PLACES: Readonly<Record<ParityPlace, Partial<RequestFacts> & { host: string }>> = {
   'this-computer': { host: 'localhost:4242', peerAddress: '127.0.0.1', ingress: 'direct' },
@@ -130,7 +161,7 @@ export function requestFactsOf(target: ParityCell, method: string): RequestFacts
   const user: RequestFacts['user'] =
     c.kind === 'session'
       ? { userId, credential: 'cookie', sessionId: `sign-in-${c.account}` }
-      : c.kind === 'key'
+      : c.kind === 'key' && target.ownerExists // with no owner, no key verifies
         ? { userId, credential: 'api-key', credentialId: 'key-owner' }
         : undefined;
   const revoked =

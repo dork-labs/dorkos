@@ -41,6 +41,8 @@ import {
   type SeatMove,
 } from '../reseat/seat-mover.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
+import type { SilenceContext } from '../notices/notice-log.js';
+import { outcomeKeyOf } from './outcome.js';
 
 /** What a turn launches with after a move: the account to start on and the summary. */
 export type SeatLaunch = Pick<PendingLaunch, 'accountHint' | 'seedContext'>;
@@ -102,13 +104,15 @@ function hideAccountsIn(self: RoomTriggerDispatcher, roomId: string): boolean {
  * @param entry - The message the move answers, or `null` for a move by hand.
  * @param agent - The agent whose seat moved.
  * @param move - The move.
+ * @param keyed - The chain's key, when the move is a turn's line.
  */
 export function announceMove(
   self: RoomTriggerDispatcher,
   room: Room,
   entry: RoomEntry | null,
   agent: { authorId: string; displayName: string },
-  move: SeatMove
+  move: SeatMove,
+  keyed?: Pick<SilenceContext, 'sourceKey' | 'failed'>
 ): void {
   self.notices.reportReseat(
     room,
@@ -118,7 +122,8 @@ export function announceMove(
       agent.authorId,
       move.reason,
       hideAccountsIn(self, room.id)
-    )
+    ),
+    keyed
   );
 }
 
@@ -287,13 +292,15 @@ export async function reseatAfterLimit(
   }
   if (result.kind === 'cannot-move' || result.kind === 'already-moved') return false;
   if (result.kind === 'none') {
+    // The turn's line, under its chain's key, as any other (T10b-2).
     self.notices.reportSilence(room, entry, target, 'failed', target.dispatchId, {
       outOfUsageUntil: result.earliestResetAt ?? limit.resetsAt,
       noOtherAccount: true,
+      ...outcomeKeyOf(self, target),
     });
     return true;
   }
-  announceMove(self, room, entry, target, result.move);
+  announceMove(self, room, entry, target, result.move, outcomeKeyOf(self, target));
   // Somebody pressed Stop while the seat moved: the move stands and is said,
   // and nothing answers.
   if (self.wasHalted(target.dispatchId)) return true;

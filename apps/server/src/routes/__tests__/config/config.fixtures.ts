@@ -97,13 +97,25 @@ export function asBrowser(
 export const asPerson = (ask: Test): Promise<TestResponse> =>
   confirmFixtureRequest(ask, server, OWNER_PASSWORD);
 
-/** The config routes behind the `/api` chain, with the caller this file set. */
+/**
+ * The config routes behind the `/api` chain, with the caller this file set, and
+ * the default agent, which the capability mount serves (DOR-4978).
+ */
 export async function configApp(configRouter: Hono<ApiEnv>) {
   const { honoGroupListener } = await import('../../../http/__tests__/hono-group-listener.js');
+  const { capabilityGroup } = await import('../../../http/__tests__/capability-group.js');
+  const { defaultAgentDomain } =
+    await import('../../../services/core/config/default-agent/default-agent-capability.js');
   caller.signedInUser = { userId: 'user_cockpit', credential: 'cookie' };
   caller.agentHeader = undefined;
   caller.arrivedVia = undefined;
-  return honoGroupListener([{ path: '/api/config', routes: configRouter }, await stepUpGroup()], {
+  const { writeDefaultAgent } = await import('../../config.js');
+  const groups = [
+    capabilityGroup(defaultAgentDomain, { defaultAgentDeps: { write: writeDefaultAgent } }),
+    { path: '/api/config', routes: configRouter },
+    await stepUpGroup(),
+  ];
+  return honoGroupListener(groups, {
     before: async (c, next) => {
       if (caller.signedInUser)
         c.set('user', asBrowser(caller.signedInUser, c.req.header(FIXTURE_BROWSER_HEADER)));

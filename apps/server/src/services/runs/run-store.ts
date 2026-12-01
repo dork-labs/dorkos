@@ -50,6 +50,7 @@ import {
   type NewRun,
   type RunEndingDetail,
   type RunPatch,
+  type RequeueCause,
   type RunStoreOptions,
   type TurnRun,
 } from './run-types.js';
@@ -471,6 +472,15 @@ export class RunStore {
   }
 
   /**
+   * Every run of a chain, its first and each continuation.
+   *
+   * @param chainId - The chain: its first run's id.
+   */
+  runsInChain(chainId: string): TurnRun[] {
+    return this.db.select().from(turnRuns).where(eq(turnRuns.chainId, chainId)).all().map(toRun);
+  }
+
+  /**
    * How many continuations a chain already has (§7.1, "in a row").
    *
    * @param chainId - The chain: its first run's id.
@@ -570,10 +580,11 @@ export class RunStore {
    * @param run - The run, as just read.
    * @param to - The status to move it to.
    * @param patch - Columns to set in the same write.
+   * @param cause - Why a run goes back in line, when it does (T11b; see {@link RequeueCause}).
    * @returns The run as stored after the move.
    * @throws {IllegalRunTransitionError} When the pair is not one of the fifteen.
    */
-  move(run: TurnRun, to: RunStatus, patch: RunPatch = {}): TurnRun {
+  move(run: TurnRun, to: RunStatus, patch: RunPatch = {}, cause?: RequeueCause): TurnRun {
     if (!canTransition(run.status, to)) throw new IllegalRunTransitionError(run.id, run.status, to);
     return this.transaction(() => {
       const changed = this.db
@@ -585,7 +596,7 @@ export class RunStore {
       if (to !== 'queued' && this.heldWords.delete(run.id)) this.dropFrames.at(-1)?.push(run.id);
       const moved = this.get(run.id)!;
       if (to === 'ended') this.opts.onEnded?.(moved);
-      this.opts.onMoved?.(moved, run.status);
+      this.opts.onMoved?.(moved, run.status, cause);
       return moved;
     });
   }

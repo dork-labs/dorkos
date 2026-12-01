@@ -12,7 +12,7 @@
  * 4. **Connections resources** (the catalog, accounts, sign-in flows).
  * 5. **Program execution and usage**, added once the capability registry
  *    exists.
- * 6. **Held actions** (`/holds/:id/cancel`): cancelling an agent's action in
+ * 6. **Held actions** (`DELETE /holds/:id`): cancelling an agent's action in
  *    a connected app while it waits out its cancel window.
  * 7. **Access changes** (`/access-changes`): the person's list of what agents
  *    took away, and Undo.

@@ -336,6 +336,8 @@ const registry = composeDorkOsCapabilityRegistry({
   logger: noopLogger,
   // A data directory with no user templates, so the list is the built-in ones.
   templateDeps: { dorkHome: '/conformance-no-such-dork-home' },
+  // The default agent's door (DOR-4978): a writer that keeps nothing, so no probe moves a setting.
+  defaultAgentDeps: { write: () => {} },
   // The to-do and promise reads and a person's "add a promise" serve REST paths
   // (DOR-4978), so the boot registry carries them for the docs/boot parity check.
   // Empty lists, no agents and nobody the owner: every call answers on its own.
@@ -425,7 +427,6 @@ const registry = composeDorkOsCapabilityRegistry({
   workQueuePersonDeps: {
     service: {} as NonNullable<CapabilityDeps['workQueuePersonDeps']>['service'],
     agentExists: () => false,
-    isOwner: () => true,
   },
   // The agent registry's doors on `/api/mesh/*` (DOR-4978), over an empty registry.
   meshDeps: conformanceMeshDeps,

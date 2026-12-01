@@ -94,7 +94,7 @@ function registryAgentLookup(db: Db): RoomAgentLookup {
  * place the moment an owner account exists, so it is a starting state rather
  * than a permanent identity.
  */
-const LOCAL_HUMAN_NATURAL_KEY = 'local';
+export const LOCAL_HUMAN_NATURAL_KEY = 'local';
 
 /**
  * The natural key a human author bound to a local account carries.
@@ -107,7 +107,7 @@ const LOCAL_HUMAN_NATURAL_KEY = 'local';
  *
  * @param userId - The Better Auth user id.
  */
-function accountNaturalKey(userId: string): string {
+export function accountNaturalKey(userId: string): string {
   return `user:${userId}`;
 }
 

@@ -28,6 +28,7 @@ interface QuarantineValues {
   reports?: string[];
   'suite-exit'?: string;
   list?: string;
+  known?: string;
   offline?: boolean;
   out?: string;
   lines?: string;
@@ -144,6 +145,7 @@ export function quarantine(
       reports: values.reports,
       suiteExit: exit,
       list: values.list,
+      known: values.known,
       title: values.title,
     });
   }

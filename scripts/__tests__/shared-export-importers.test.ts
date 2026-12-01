@@ -50,6 +50,12 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
   'browser-schemas': "Shared's own browser-frame-wire (read by the client) imports its schemas.",
   'wire/features':
     'A contract, so it stays in shared for good: the feature ids both ends of the computer wire agree on (spec space-computer-contract §4.1, DOR-5164). Both ends live in the server today; the contract is what lets them run on two machines.',
+  'wire/link':
+    "A contract, so it stays in shared for good: the link messages and the bytes both ends sign, which name a linked computer's role, pipe and dial path (spec space-computer-contract §4.2 and §4.7, DOR-5286). The home and the computer both live in the server today; the contract is what lets them run on two machines.",
+  'space-computers':
+    "The computer record's public shapes (spec space-computer-contract §8, DOR-5168): the views `/api/space-computers` answers with, which the app's sidebar grouped by computer reads (item 13), and the closed list of what a link code makes a computer. Only the server reads them until item 13 lands.",
+  'wire/limits':
+    'A contract, so it stays in shared for good: the channel limits both ends of the computer wire hold to (spec space-computer-contract §4.8, DOR-5286). Both ends live in the server today; the contract is what lets them run on two machines.',
   'room-session-copy':
     "A shared home between the space side and the computer side of the computer wall (T10a, DOR-5221): the room's place rule (rooms/repo) and a room turn's launch (session/turn-port) ask the same question of a chat's folder. Both sides live in the server today.",
   'session-activity':
@@ -58,6 +64,8 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
     "A contract, so it stays in shared for good: the turn port's hand-over answer (a receipt, a wait or a refusal) between the space side and the computer side (DOR-5214). Both live in the server today; the contract is what lets them part.",
   'turn-chat-box':
     "Part of the turn port's contract (spec turns-survive-restarts §3.8, DOR-5510): the chat box's launch details cross from the space side to the computer side inside a start, and turn-port's StartTurnInput names them. Both live in the server today; the contract is what lets them part.",
+  'turn-start-carries':
+    "Part of the turn port's contract (spec turns-survive-restarts §4.7, T11b, DOR-5500): what a protected source's start carries beside its words, spread into turn-port's caller fields. Both sides live in the server today; the contract is what lets them part.",
   'turn-port':
     'A contract, so it stays in shared for good: the one between the space side and the computer side (ADR 261124-150516). Both live in the server today; the contract is what lets them part.',
   'entity-ref':

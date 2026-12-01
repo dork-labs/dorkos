@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DorkOS API",
-    "version": "0.143.0",
+    "version": "0.144.1",
     "description": "The DorkOS server's HTTP and SSE API: sessions, agents, rooms, connections and the rest of the app, served on this computer. From this computer, an operation that takes the sign-in cookie or a personal API key needs neither while \"Ask for a password on this computer too\" is off, which is how DorkOS installs (`dorkos auth enable` turns it on). A request from another device needs one, with one exception for now: a browser reaching a Docker container through its published port, while the container runs with `DORKOS_ALLOW_INSECURE_BIND` and has no owner account yet. A call that another computer relays here is refused, and on a hub the owner signs in with their DorkOS account."
   },
   "servers": [
@@ -293,6 +293,7 @@
           "file_too_large",
           "repo_cap_exceeded",
           "merge_in_flight",
+          "hold_not_waiting",
           "chat_token_required",
           "chat_message_not_found",
           "reports_to_cycle",
@@ -10604,6 +10605,8 @@
           "machine_full",
           "paused",
           "held_after_restart",
+          "source_deferred",
+          "account_out",
           null
         ]
       },
@@ -15590,6 +15593,26 @@
           "waitingKind": {
             "$ref": "#/components/schemas/RoomWaitingKind"
           },
+          "turnCut": {
+            "type": "string",
+            "enum": [
+              "restart",
+              "stopped"
+            ],
+            "description": "Set on a `turn_failed` line for a turn that was cut before it finished, from the turn's saved record: `restart` when DorkOS restarted under it, `stopped` otherwise. Such a line points at no chat, since the chat holds nothing to see."
+          },
+          "handedOff": {
+            "type": "object",
+            "properties": {
+              "sessionId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "sessionId"
+            ],
+            "description": "Set on a `halted` line when one agent is still working, in its own chat, on work this room handed off (DOR-5563). A room's Stop does not reach that work, so the line says it goes on and links the chat where it is stopped. The chat is the agent's own, not its room seat, so its id stays good."
+          },
           "greeting": {
             "type": "string",
             "enum": [
@@ -17519,8 +17542,22 @@
           "entry"
         ]
       },
-      "ReadCursor": {
+      "ReadCursorResponse": {
         "type": "object",
+        "properties": {
+          "cursor": {
+            "$ref": "#/components/schemas/ReadCursor"
+          }
+        },
+        "required": [
+          "cursor"
+        ]
+      },
+      "ReadCursor": {
+        "type": [
+          "object",
+          "null"
+        ],
         "properties": {
           "userId": {
             "type": "string"
@@ -17554,36 +17591,6 @@
           "session",
           "inbox",
           "room-thread"
-        ]
-      },
-      "SetReadCursorPositionRequest": {
-        "type": "object",
-        "properties": {
-          "lastReadSeq": {
-            "type": "integer",
-            "minimum": 0
-          }
-        },
-        "required": [
-          "lastReadSeq"
-        ]
-      },
-      "ReadCursorResponse": {
-        "type": "object",
-        "properties": {
-          "cursor": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ReadCursor"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "cursor"
         ]
       },
       "AgentHealthStatus": {
@@ -21384,6 +21391,144 @@
           }
         },
         "description": "Bounded, never a list: at most the one chat this one continues, and the newest chat that continues it with a count of the others."
+      },
+      "SpaceComputer": {
+        "type": "object",
+        "properties": {
+          "hostId": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+            "description": "The computer’s id: a ULID its home made when it linked."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name a person sees."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "own",
+              "added",
+              "local-sealed",
+              "cloud"
+            ],
+            "description": "`own`: the home itself. `added`: a machine a person added. `local-sealed`: the sealed computer on this Mac. `cloud`: a cloud agent computer."
+          },
+          "cloudComputerId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For a cloud computer, its id in DorkOS Cloud; otherwise null."
+          },
+          "linkedAt": {
+            "type": "string",
+            "description": "When it was linked (the home: when its record was made)."
+          },
+          "unlinkedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When it was unlinked; null while linked."
+          },
+          "lastSeenAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When it was last present; null before then."
+          },
+          "features": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The features its last hello named; null before one."
+          },
+          "appVersion": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The DorkOS version its last hello named."
+          },
+          "agents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "agentId": {
+                  "type": "string",
+                  "description": "The agent’s id."
+                },
+                "placedAt": {
+                  "type": "string",
+                  "description": "When a person placed it there. ISO 8601."
+                }
+              },
+              "required": [
+                "agentId",
+                "placedAt"
+              ]
+            },
+            "description": "The agents placed on it. An agent placed nowhere runs on the home."
+          },
+          "channelComputerId": {
+            "type": "string",
+            "description": "The id the computer linked with, as `/api/hub/computers` names it. Only for a person caller."
+          },
+          "linkedBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The account that made the link code; null when none did. Only for a person caller."
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "linked",
+                    "relinked",
+                    "unlinked",
+                    "renamed",
+                    "repaired"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "code",
+                "at"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Notable events, newest first, at most 50. Only for a person caller."
+          }
+        },
+        "required": [
+          "hostId",
+          "name",
+          "kind",
+          "cloudComputerId",
+          "linkedAt",
+          "unlinkedAt",
+          "lastSeenAt",
+          "features",
+          "appVersion",
+          "agents"
+        ]
       },
       "TaskRunPage": {
         "type": "object",
@@ -29263,8 +29408,9 @@
         "x-stability": "preview"
       }
     },
-    "/api/connectors/holds/{holdId}/cancel": {
-      "post": {
+    "/api/connectors/holds/{holdId}": {
+      "delete": {
+        "operationId": "connectors.cancel_hold",
         "tags": [
           "Connectors"
         ],
@@ -29303,7 +29449,7 @@
             }
           },
           "404": {
-            "description": "`not_found`: no action is waiting under that id. It already ran, was cancelled, or DorkOS restarted",
+            "description": "`hold_not_waiting`: no action is waiting under that id. It already ran, was cancelled, or DorkOS restarted",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -29313,7 +29459,6 @@
             }
           }
         },
-        "operationId": "connectors.cancelHolds",
         "x-stability": "stable"
       }
     },
@@ -31239,65 +31384,125 @@
           "Hub"
         ],
         "summary": "Link a computer with a code",
-        "description": "**Preview.** This operation may change in any release.\n\nOpen only on a hub; on a computer it asks for a sign-in like anywhere else. Sent by DorkOS on the computer, never a browser, with no sign-in: the link code is the credential. The request is signed with the computer's own key; the answer carries the hub's key and is signed with it. A wrong, expired or used code and a bad signature get the same 401.",
+        "description": "**Preview.** This operation may change in any release.\n\nOpen only on a hub; on a computer it asks for a sign-in like anywhere else. Sent by DorkOS on the computer, never a browser, with no sign-in: the link code is the credential. The request is signed with the computer's own key; the answer carries the hub's key and is signed with it. A wrong, expired or used code and a bad signature get the same 401. A v2 request gets a v2 answer, which also signs what the code linked the computer as, the pipe it linked over and the path it dials; a v1 request gets v1.",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "v": {
-                    "type": "number",
-                    "enum": [
-                      1
-                    ]
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "v": {
+                        "type": "number",
+                        "enum": [
+                          1
+                        ]
+                      },
+                      "code": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "computerId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "pattern": "^[\\w.:-]+$"
+                      },
+                      "computerKey": {
+                        "type": "string",
+                        "minLength": 43,
+                        "maxLength": 43,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      },
+                      "secretHash": {
+                        "type": "string",
+                        "minLength": 43,
+                        "maxLength": 43,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      },
+                      "computerName": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
+                      },
+                      "signature": {
+                        "type": "string",
+                        "minLength": 86,
+                        "maxLength": 86,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      }
+                    },
+                    "required": [
+                      "v",
+                      "code",
+                      "computerId",
+                      "computerKey",
+                      "secretHash",
+                      "computerName",
+                      "signature"
+                    ],
+                    "additionalProperties": false
                   },
-                  "code": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 64
-                  },
-                  "computerId": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 64,
-                    "pattern": "^[\\w.:-]+$"
-                  },
-                  "computerKey": {
-                    "type": "string",
-                    "minLength": 43,
-                    "maxLength": 43,
-                    "pattern": "^[A-Za-z0-9_-]+$"
-                  },
-                  "secretHash": {
-                    "type": "string",
-                    "minLength": 43,
-                    "maxLength": 43,
-                    "pattern": "^[A-Za-z0-9_-]+$"
-                  },
-                  "computerName": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 64,
-                    "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
-                  },
-                  "signature": {
-                    "type": "string",
-                    "minLength": 86,
-                    "maxLength": 86,
-                    "pattern": "^[A-Za-z0-9_-]+$"
+                  {
+                    "type": "object",
+                    "properties": {
+                      "v": {
+                        "type": "number",
+                        "enum": [
+                          2
+                        ]
+                      },
+                      "code": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "computerId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "pattern": "^[\\w.:-]+$"
+                      },
+                      "computerKey": {
+                        "type": "string",
+                        "minLength": 43,
+                        "maxLength": 43,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      },
+                      "secretHash": {
+                        "type": "string",
+                        "minLength": 43,
+                        "maxLength": 43,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      },
+                      "computerName": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
+                      },
+                      "signature": {
+                        "type": "string",
+                        "minLength": 86,
+                        "maxLength": 86,
+                        "pattern": "^[A-Za-z0-9_-]+$"
+                      }
+                    },
+                    "required": [
+                      "v",
+                      "code",
+                      "computerId",
+                      "computerKey",
+                      "secretHash",
+                      "computerName",
+                      "signature"
+                    ],
+                    "additionalProperties": false
                   }
-                },
-                "required": [
-                  "v",
-                  "code",
-                  "computerId",
-                  "computerKey",
-                  "secretHash",
-                  "computerName",
-                  "signature"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }
@@ -31308,45 +31513,115 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "v": {
-                      "type": "number",
-                      "enum": [
-                        1
-                      ]
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "v": {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        },
+                        "hubKey": {
+                          "type": "string",
+                          "minLength": 43,
+                          "maxLength": 43,
+                          "pattern": "^[A-Za-z0-9_-]+$"
+                        },
+                        "ownerAccountId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
+                        },
+                        "issuer": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 512,
+                          "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
+                        },
+                        "signature": {
+                          "type": "string",
+                          "minLength": 86,
+                          "maxLength": 86,
+                          "pattern": "^[A-Za-z0-9_-]+$"
+                        }
+                      },
+                      "required": [
+                        "v",
+                        "hubKey",
+                        "signature"
+                      ],
+                      "additionalProperties": false
                     },
-                    "hubKey": {
-                      "type": "string",
-                      "minLength": 43,
-                      "maxLength": 43,
-                      "pattern": "^[A-Za-z0-9_-]+$"
-                    },
-                    "ownerAccountId": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 128,
-                      "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
-                    },
-                    "issuer": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 512,
-                      "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
-                    },
-                    "signature": {
-                      "type": "string",
-                      "minLength": 86,
-                      "maxLength": 86,
-                      "pattern": "^[A-Za-z0-9_-]+$"
+                    {
+                      "type": "object",
+                      "properties": {
+                        "v": {
+                          "type": "number",
+                          "enum": [
+                            2
+                          ]
+                        },
+                        "hubKey": {
+                          "type": "string",
+                          "minLength": 43,
+                          "maxLength": 43,
+                          "pattern": "^[A-Za-z0-9_-]+$"
+                        },
+                        "ownerAccountId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
+                        },
+                        "issuer": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 512,
+                          "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
+                        },
+                        "signature": {
+                          "type": "string",
+                          "minLength": 86,
+                          "maxLength": 86,
+                          "pattern": "^[A-Za-z0-9_-]+$"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "computer",
+                            "agent-computer"
+                          ]
+                        },
+                        "linkedVia": {
+                          "type": "string",
+                          "enum": [
+                            "https",
+                            "ssh-forward",
+                            "local-vm"
+                          ]
+                        },
+                        "dialPath": {
+                          "type": "string",
+                          "enum": [
+                            "/api/relay/computer",
+                            "/relay/computer"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "v",
+                        "hubKey",
+                        "signature",
+                        "role",
+                        "linkedVia",
+                        "dialPath"
+                      ],
+                      "additionalProperties": false
                     }
-                  },
-                  "required": [
-                    "v",
-                    "hubKey",
-                    "signature"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -31392,7 +31667,7 @@
             }
           },
           "409": {
-            "description": "That computer id is already linked under another key (`already_linked`), or the hub cannot link another (`computer_limit_reached`)",
+            "description": "That computer id is already linked under another key or as another role (`already_linked`), or the hub cannot link another (`computer_limit_reached`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -31403,6 +31678,16 @@
           },
           "413": {
             "description": "The body is over 4 KB (`request_too_large`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "A v1 request redeemed a code minted for an agent computer; the code is spent (`needs_update`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -38339,271 +38624,6 @@
         "x-stability": "stable"
       }
     },
-    "/api/marketplace/cache": {
-      "delete": {
-        "tags": [
-          "Marketplace"
-        ],
-        "summary": "Clear the marketplace cache",
-        "responses": {
-          "204": {
-            "description": "Cache cleared"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalErrorProblem"
-          }
-        },
-        "operationId": "marketplace.deleteCache",
-        "x-stability": "stable"
-      },
-      "get": {
-        "operationId": "marketplace.cache_status",
-        "tags": [
-          "Marketplace"
-        ],
-        "summary": "Read the package cache",
-        "description": "**Preview.** This operation may change in any release.\n\nHow many listings and packages the cache holds, its total size, and whether its automatic cleanup is paused.",
-        "responses": {
-          "200": {
-            "description": "Read the package cache result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "marketplaces": {
-                      "type": "integer",
-                      "minimum": 0
-                    },
-                    "packages": {
-                      "type": "integer",
-                      "minimum": 0
-                    },
-                    "totalSizeBytes": {
-                      "type": "integer",
-                      "minimum": 0
-                    },
-                    "cleanup": {
-                      "type": "object",
-                      "properties": {
-                        "paused": {
-                          "type": "boolean"
-                        },
-                        "reason": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "since": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "paused",
-                        "reason",
-                        "since"
-                      ],
-                      "description": "Automatic cleanup of cached packages. Paused while the server cannot read every install, in which case nothing is removed; `reason` says what it could not read."
-                    }
-                  },
-                  "required": [
-                    "marketplaces",
-                    "packages",
-                    "totalSizeBytes",
-                    "cleanup"
-                  ]
-                }
-              }
-            }
-          },
-          "202": {
-            "description": "A person must allow the call first; nothing ran",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The capability refused because of the state it met, such as `conflict`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`precondition_failed`: something changed since the caller looked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: something went wrong running it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`signin_unreachable`: the remote server did not answer",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "preview"
-      }
-    },
-    "/api/marketplace/cache/prune": {
-      "post": {
-        "tags": [
-          "Marketplace"
-        ],
-        "summary": "Remove cached packages no install needs",
-        "description": "Runs the same sweep the server runs after every fetch and at startup. Keeps every tree an installation records, the most recently used tree of each installed package, and anything used in the last 15 minutes. Takes no options.",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Prune result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "removed": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "packageName": {
-                            "type": "string"
-                          },
-                          "commitSha": {
-                            "type": "string"
-                          },
-                          "path": {
-                            "type": "string"
-                          },
-                          "lastUsedAt": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "packageName",
-                          "commitSha",
-                          "path",
-                          "lastUsedAt"
-                        ]
-                      }
-                    },
-                    "freedBytes": {
-                      "type": "integer",
-                      "minimum": 0
-                    }
-                  },
-                  "required": [
-                    "removed",
-                    "freedBytes"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: validation error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "marketplace.createCachePrune",
-        "x-stability": "stable"
-      }
-    },
     "/api/marketplace/packages/{name}": {
       "get": {
         "tags": [
@@ -41524,97 +41544,6 @@
         "x-stability": "stable"
       }
     },
-    "/api/marketplace/packages/{name}/check-files": {
-      "post": {
-        "tags": [
-          "Marketplace"
-        ],
-        "summary": "Check the files of a package an older DorkOS installed",
-        "description": "Give an install made before DorkOS recorded a package's files its installed-files record, from the exact commit it was installed at, only when that commit matches the installed files byte for byte. Otherwise nothing is written and the answer says why (DOR-2320).",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "name",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "projectPath": {
-                    "type": "string"
-                  },
-                  "installRoot": {
-                    "type": "string",
-                    "description": "One installation the caller already sees; narrows, never widens, the lookup."
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "What the check did, and one sentence saying so",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "outcome": {
-                      "type": "string",
-                      "enum": [
-                        "rebuilt",
-                        "sorted",
-                        "not-needed",
-                        "no-source",
-                        "fetch-failed",
-                        "mismatch"
-                      ]
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "outcome",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: validation error or an invalid package name",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: package not installed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "marketplace.checkFilesPackages",
-        "x-stability": "stable"
-      }
-    },
     "/api/marketplace/packages/{name}/keep-files": {
       "post": {
         "tags": [
@@ -44252,59 +44181,6 @@
         "x-stability": "preview"
       }
     },
-    "/api/marketplace/held-back/{name}/review": {
-      "post": {
-        "tags": [
-          "Marketplace"
-        ],
-        "summary": "Raise the approval card for a held-back package again",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "name",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "202": {
-            "description": "The card is raised; a person decides on it",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "asked"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "status"
-                  ]
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`conflict`: not held back, or cannot be shown on a card (`detail` says what to do)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "marketplace.createHeldBackReview",
-        "x-stability": "stable"
-      }
-    },
     "/api/marketplace/held-back/{name}/decision": {
       "post": {
         "tags": [
@@ -45832,8 +45708,9 @@
         "description": "**Preview.** This operation may change in any release."
       }
     },
-    "/api/cloud/link/cancel": {
-      "post": {
+    "/api/cloud/link-flows/current": {
+      "delete": {
+        "operationId": "cloud.cancel_link_flow",
         "tags": [
           "Cloud"
         ],
@@ -45933,7 +45810,6 @@
             }
           }
         },
-        "operationId": "cloud.cancelLink",
         "x-stability": "preview"
       }
     },
@@ -76894,95 +76770,6 @@
       }
     },
     "/api/read-cursors/{kind}/{id}": {
-      "put": {
-        "tags": [
-          "Read state"
-        ],
-        "summary": "Advance the caller's read cursor in one thread",
-        "description": "**Preview.** This operation may change in any release.\n\nThe one write path onto read state, for every kind of thread there is: a room, an agent session, or the inbox. Monotonic — a value at or below the stored one is ignored, so a stale client on a second device cannot un-read a thread for the first one. The response is always the cursor as it now stands, which is the higher of the stored value and the requested one, so a refused write answers with what still holds rather than with an error. **Every write that actually moves the cursor broadcasts `read_cursor` on `GET /api/events`**, carrying the user, the kind, the thread and the new position, to the caller's own streams only and never to an agent; a write that changes nothing broadcasts nothing. The cursor written is always the caller's own — there is no way to name a user in this request, and therefore no way to read or move anybody else's read state. **Only people have read state here** — a caller the server resolves as an agent (one presenting a valid `X-DorkOS-Agent`) is refused with 403 `person_only`, and one whose token does not verify is refused with 401, because what an agent has been shown is the room-MEMBERSHIP cursor and not this one — advanced by the ambient participation loop as entries are delivered to it, and reachable through no route at all. **A `room` cursor is written through the rooms domain**, so the caller must be able to see the room (404 `room_not_found` / `not_found` otherwise), and the broadcast carries the unread count the room list redraws from. A `session` or `inbox` cursor names a thread this server cannot check and is stored as given.",
-        "parameters": [
-          {
-            "schema": {
-              "$ref": "#/components/schemas/ReadCursorThreadKind"
-            },
-            "required": true,
-            "name": "kind",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetReadCursorPositionRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The cursor as it now stands",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReadCursor"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Unknown `kind`, empty `id`, missing body, or a `lastReadSeq` that is not a non-negative integer",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller resolved to an agent, which has no read state here (`person_only`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Only for `kind: room` — no such room, or the caller is not a member of it. A `session` or `inbox` thread is never checked for existence, so those kinds cannot answer 404",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "readCursors.update",
-        "x-stability": "preview"
-      },
       "get": {
         "tags": [
           "Read state"
@@ -77051,6 +76838,169 @@
           }
         },
         "operationId": "readCursors.get",
+        "x-stability": "preview"
+      },
+      "put": {
+        "operationId": "read-cursors.advance",
+        "tags": [
+          "Read-cursors"
+        ],
+        "summary": "Mark a thread read",
+        "description": "**Preview.** This operation may change in any release.\n\nMove the person’s read position in one thread (a room, a chat or an Inbox item) to `lastReadSeq`. It only moves forward: a lower value changes nothing, so a stale second device cannot un-read a thread. Answers the cursor as it now stands. A write that moves it broadcasts `read_cursor` on `GET /api/events` to the person’s own streams. A `room` cursor goes through the room, so the person must be able to see it and be a member. The cursor is always the caller’s own. Only people have read state: an agent is refused.",
+        "parameters": [
+          {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/ReadCursorThreadKind"
+                },
+                {
+                  "description": "What kind of thread `id` is."
+                }
+              ]
+            },
+            "required": true,
+            "description": "What kind of thread `id` is.",
+            "name": "kind",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The thread’s id within its kind."
+            },
+            "required": true,
+            "description": "The thread’s id within its kind.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "lastReadSeq": {
+                    "description": "The position read up to: a whole number, 0 or more."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Mark a thread read result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadCursor"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the path or `lastReadSeq` is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: only people have read state.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`room_not_found` or `not_found`: no such room, or not a member.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
         "x-stability": "preview"
       }
     },
@@ -77215,6 +77165,289 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/marketplace/cache": {
+      "get": {
+        "operationId": "marketplace.cache_status",
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "Read the package cache",
+        "description": "**Preview.** This operation may change in any release.\n\nHow many listings and packages the cache holds, its total size, and whether its automatic cleanup is paused.",
+        "responses": {
+          "200": {
+            "description": "Read the package cache result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "marketplaces": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "packages": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "totalSizeBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "cleanup": {
+                      "type": "object",
+                      "properties": {
+                        "paused": {
+                          "type": "boolean"
+                        },
+                        "reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "since": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "paused",
+                        "reason",
+                        "since"
+                      ],
+                      "description": "Automatic cleanup of cached packages. Paused while the server cannot read every install, in which case nothing is removed; `reason` says what it could not read."
+                    }
+                  },
+                  "required": [
+                    "marketplaces",
+                    "packages",
+                    "totalSizeBytes",
+                    "cleanup"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      },
+      "delete": {
+        "operationId": "marketplace.clear_cache",
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "Clear the package cache",
+        "description": "**Preview.** This operation may change in any release.\n\nRemove every listing and package the marketplace cache holds. The next browse or install fetches them again. Answers 204.",
+        "responses": {
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Clear the package cache result"
           },
           "400": {
             "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
@@ -78789,6 +79022,470 @@
           },
           "404": {
             "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/marketplace/cache/prune": {
+      "post": {
+        "operationId": "marketplace.prune_cache",
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "Clean up the package cache",
+        "description": "**Preview.** This operation may change in any release.\n\nRuns the same sweep the server runs after every fetch and at startup. Keeps every tree an installation records, the most recently used tree of each installed package, and anything used in the last 15 minutes. Takes no options. When some installs can’t be read, nothing is removed (503).",
+        "responses": {
+          "200": {
+            "description": "Clean up the package cache result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "removed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "packageName": {
+                            "type": "string"
+                          },
+                          "commitSha": {
+                            "type": "string"
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "lastUsedAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "packageName",
+                          "commitSha",
+                          "path",
+                          "lastUsedAt"
+                        ]
+                      }
+                    },
+                    "freedBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "removed",
+                    "freedBytes"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/marketplace/held-back/{name}/review": {
+      "post": {
+        "operationId": "marketplace.review_held_back",
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "Ask about a held-back package again",
+        "description": "**Preview.** This operation may change in any release.\n\nRaise the approval card for a global package held back from chats, because a person asked. Answers 202 once the card is raised; a person decides on it. 409 when it is not held back, or runs too much to show on a card.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "name",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Ask about a held-back package again result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "asked"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: not held back, or it can’t be shown on a card.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/marketplace/packages/{name}/check-files": {
+      "post": {
+        "operationId": "marketplace.check_files",
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "Check an installed package’s files",
+        "description": "**Preview.** This operation may change in any release.\n\nGive an install made before DorkOS recorded a package's files its installed-files record, from the exact commit it was installed at, only when that commit matches the installed files byte for byte. Otherwise nothing is written and the answer says why (DOR-2320). Also sorts the files an update kept unproven. 502 when its git remote can’t be reached.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "name",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "projectPath": {
+                    "type": "string"
+                  },
+                  "installRoot": {
+                    "type": "string",
+                    "description": "One installation the caller already sees; narrows, never widens, the lookup."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Check an installed package’s files result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "rebuilt",
+                        "sorted",
+                        "not-needed",
+                        "no-source",
+                        "fetch-failed",
+                        "mismatch"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "outcome",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: the package isn’t installed here.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -107192,6 +107889,487 @@
         "x-stability": "preview"
       }
     },
+    "/api/space-computers": {
+      "get": {
+        "operationId": "space-computers.list",
+        "tags": [
+          "Space-computers"
+        ],
+        "summary": "See the space’s computers",
+        "description": "**Preview.** This operation may change in any release.\n\nThe computers this space’s agents may run on: the home itself and each one linked to it, with the agents placed on each. An agent placed nowhere runs on the home. Newest linked first, a page at a time: pass `nextCursor` back as `cursor`. Unlinked ones only with `includeUnlinked`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "true",
+                    "false"
+                  ]
+                }
+              ],
+              "description": "Include computers that were unlinked (`true`), or not (`false`, the default)."
+            },
+            "required": false,
+            "description": "Include computers that were unlinked (`true`), or not (`false`, the default).",
+            "name": "includeUnlinked",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "See the space’s computers result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "computers": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SpaceComputer"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as `cursor` for the next page; null on the last one."
+                    }
+                  },
+                  "required": [
+                    "computers",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/space-computers/{hostId}": {
+      "get": {
+        "operationId": "space-computers.get",
+        "tags": [
+          "Space-computers"
+        ],
+        "summary": "See one computer",
+        "description": "**Preview.** This operation may change in any release.\n\nOne computer of this space by its id, linked or not, with the agents placed on it.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+              "description": "The computer’s id: a ULID its home made when it linked."
+            },
+            "required": true,
+            "description": "The computer’s id: a ULID its home made when it linked.",
+            "name": "hostId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "See one computer result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceComputer"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      },
+      "patch": {
+        "operationId": "space-computers.rename",
+        "tags": [
+          "Space-computers"
+        ],
+        "summary": "Rename a computer",
+        "description": "**Preview.** This operation may change in any release.\n\nGive one of this space’s computers a new name. Only a person may: agents can’t change the computer record.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+              "description": "The computer’s id: a ULID its home made when it linked."
+            },
+            "required": true,
+            "description": "The computer’s id: a ULID its home made when it linked.",
+            "name": "hostId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[^\\u0000-\\u001f\\u007f]*$",
+                    "description": "The name a person sees: 1 to 64 characters, no control or invisible character, no leading or trailing space."
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Rename a computer result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceComputer"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
     "/api/tasks/runs": {
       "get": {
         "operationId": "tasks.view_runs",
@@ -111815,6 +112993,158 @@
           },
           "204": {
             "description": "Show a file in Finder result"
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/config/agents/defaultAgent": {
+      "put": {
+        "operationId": "config.set_default_agent",
+        "tags": [
+          "Config"
+        ],
+        "summary": "Set the default agent",
+        "description": "**Preview.** This operation may change in any release.\n\nSet the agent a new chat starts with, by name (`value`, trimmed). Writes only `agents.defaultAgent`. A missing or empty name is refused (400).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "description": "The agent’s name: a non-empty string."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Set the default agent result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "defaultAgent": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "defaultAgent"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
           },
           "400": {
             "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",

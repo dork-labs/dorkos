@@ -206,6 +206,9 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // A failed fetch's `reason` can carry git's stderr or a remote's `remote:` lines.
   'marketplace.list_sources': anySourceFetchReason,
   'marketplace.list_marketplaces': anySourceFetchReason,
+  // A check whose fetch failed says why in git's or the remote's own words (DOR-4978).
+  'marketplace.check_files': (returned) =>
+    (returned as { outcome?: unknown } | null)?.outcome === 'fetch-failed',
   mesh_list: anyFromPackage('agents'),
   mesh_inspect: anyFromPackage('agent'),
   // The registry's doors on `/api/mesh/*` (DOR-4978): an agent a package brought marks, as
@@ -238,6 +241,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'marketplace.link': 'local',
   'marketplace.cache_status': 'local',
   'marketplace.list_dev_links': 'local',
+  // The cache, and raising a held-back card again (DOR-4978): counts, paths and `asked`.
+  'marketplace.clear_cache': 'local',
+  'marketplace.prune_cache': 'local',
+  'marketplace.review_held_back': 'local',
   'connectors.list_granted_connections': 'local',
   'connectors.request_connection': 'local',
   'connectors.get_connection_request': 'local',
@@ -298,6 +305,13 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // about a port.
   'errors.report': 'local',
   'workbench.check_port': 'local',
+  // The person's profile writes and read cursors (DOR-4978): an agent is refused each; each
+  // answers a name the person typed, nothing, or a read position.
+  'profile.update': 'local',
+  'profile.remove_photo': 'local',
+  'profile.link_identity': 'local',
+  'profile.unlink_identity': 'local',
+  'read-cursors.advance': 'local',
   'mcp.list': 'local',
   'mcp.add': 'local',
   'mcp.import': 'local',
@@ -411,6 +425,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // A chat's run records: statuses, ids, endings and fixed DorkOS lines. A
   // turn's words stay in its queue row and its runtime's transcript (§4.1).
   'runs.chat_runs': 'local',
+  // The computer record: names a person set and ids the home minted (W5).
+  'space-computers.list': 'local',
+  'space-computers.get': 'local',
+  'space-computers.rename': 'local',
   // The work graph's tree and work reads (DOR-4970): ids, states, relations, PR and ticket
   // references and dates, never a title or a chat's words.
   'work-graph.chat_tree': 'local',
@@ -449,6 +467,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'workspaces.list': 'local',
   'workspaces.scan': 'local',
   'workspaces.pin': 'local',
+  // The default agent (DOR-4978): the name the caller sent.
+  'config.set_default_agent': 'local',
   // The file browser (DOR-4978): a file's text can come from anywhere.
   'files.read_text': 'outside',
   'files.save': 'local',

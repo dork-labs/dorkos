@@ -94,6 +94,8 @@ export interface CodexPoolTiming {
   readonly normalShutdownStepMs: number;
   /** Bound on `initialize`. */
   readonly initializeMs: number;
+  /** Bound on the before-shutdown stops (background commands), so none holds the exit. */
+  readonly commandsStopMs: number;
 }
 
 /** The defaults the spec names. */
@@ -106,6 +108,7 @@ export const CODEX_POOL_TIMING: CodexPoolTiming = {
   shutdownStepMs: 3_000,
   normalShutdownStepMs: 30_000,
   initializeMs: 15_000,
+  commandsStopMs: 5_000,
 };
 
 /**
@@ -427,6 +430,7 @@ export class CodexAppServerPool {
   private readonly crashes = new Map<string, number[]>();
   private readonly cooldownUntil = new Map<string, number>();
   private reaper: ReturnType<typeof setInterval> | undefined;
+  private readonly beforeShutdown = new Set<() => Promise<void>>();
   /** Set by {@link shutdown} and never cleared: a stopped pool spawns nothing. */
   private shutDown = false;
   /** The last version a process reported, for the status card's note. */
@@ -599,12 +603,38 @@ export class CodexAppServerPool {
     return stop;
   }
 
-  /** Stop every process (server shutdown and admin restart). */
+  /**
+   * Run `stop` at {@link shutdown}, before any process stops (the transport
+   * ends its background commands there while Codex can still be asked).
+   *
+   * @param stop - The stop; bounded by `commandsStopMs`.
+   * @returns A function that removes it.
+   */
+  onBeforeShutdown(stop: () => Promise<void>): () => void {
+    this.beforeShutdown.add(stop);
+    return () => this.beforeShutdown.delete(stop);
+  }
+
+  /**
+   * Stop every process (server shutdown and admin restart): first the
+   * before-shutdown stops, for at most `commandsStopMs` (an authority removal
+   * at most one short step), so a stuck one cannot hold the exit.
+   */
   async shutdown(reason: 'authority' | 'shutdown' = 'shutdown'): Promise<void> {
     this.shutDown = true;
     if (this.reaper) clearInterval(this.reaper);
     this.reaper = undefined;
     await Promise.allSettled([...this.booting.values()]);
+    const limitMs =
+      reason === 'authority'
+        ? Math.min(this.timing.commandsStopMs, this.timing.shutdownStepMs)
+        : this.timing.commandsStopMs;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      Promise.allSettled([...this.beforeShutdown].map((stop) => stop())),
+      new Promise((resolve) => (timer = setTimeout(resolve, limitMs))),
+    ]);
+    clearTimeout(timer);
     await Promise.all(this.list().map((proc) => this.close(proc, reason)));
   }
 

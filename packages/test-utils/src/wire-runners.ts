@@ -6,20 +6,26 @@
  *
  * @module test-utils/wire-runners
  */
+import { vi } from 'vitest';
 import type { RelayCallFeature } from '@dorkos/shared/session-relay-agent-computer';
 import type { RelayError } from '@dorkos/shared/session-relay';
 import { Wire } from './relay-socket-pair.js';
 import { fakeComputer, fakeHome, type FakeHome } from './wire-fakes.js';
 import type {
+  BootEnds,
   InProcessParts,
   OverWireParts,
   UncheckedEnds,
   WireCallOutcome,
   WireEnds,
+  WireIdentity,
   WireInnerFrame,
   WireRunner,
   WireStart,
 } from './wire-conformance.js';
+
+/** The longest step {@link BootEnds.wait} takes before it delivers frames. */
+const WAIT_STEP_MS = 1_000;
 
 /** Most rounds {@link settle} runs before it says something never settles. */
 const SETTLE_MAX_ROUNDS = 200;
@@ -51,6 +57,31 @@ function outcomeOf(frame: Partial<WireInnerFrame>): WireCallOutcome {
     : { ok: false, error: frame.error as RelayError };
 }
 
+/**
+ * Who each end is, with the defaults filled in: an agent computer on both
+ * records, with nobody forging a key.
+ *
+ * @param options - What the case started its ends with.
+ */
+function wireIdentity(options: WireStart): WireIdentity {
+  return {
+    homeRole: options.homeRole ?? 'agent-computer',
+    pinRole: options.pinRole ?? 'agent-computer',
+    ...(options.forged ? { forged: options.forged } : {}),
+  };
+}
+
+/**
+ * The home's end of a connection its record keeps on the chat operations: it
+ * names no features, agrees to nothing, and closes on any agent-computer frame,
+ * as the real connection does with the chat operations' strict schema.
+ */
+const CHAT_ONLY_HOME: NonNullable<ReturnType<InProcessParts['homeLink']>> = {
+  agreed: [],
+  featuresFrame: null,
+  read: () => ({ kind: 'close' }),
+};
+
 /** The ends' options after one side restarted naming `features`. */
 function restarted(
   options: WireStart,
@@ -73,15 +104,18 @@ class InProcessConnection {
   sent = 0;
   readonly queue: (() => void)[] = [];
   readonly computer: ReturnType<InProcessParts['computerLink']>;
-  readonly link: ReturnType<InProcessParts['homeLink']>;
+  readonly link: NonNullable<ReturnType<InProcessParts['homeLink']>>;
 
   constructor(
     parts: InProcessParts,
     options: WireStart,
     readonly home: FakeHome
   ) {
-    this.computer = parts.computerLink(options.computer);
-    this.link = parts.homeLink(options.computer, home, this.toComputer, options.now);
+    const { homeRole, pinRole } = wireIdentity(options);
+    this.computer = parts.computerLink(options.computer, pinRole);
+    this.link =
+      parts.homeLink(options.computer, home, this.toComputer, options.now, homeRole) ??
+      CHAT_ONLY_HOME;
     // The home's connection sends the features frame first, then nothing else.
     if (this.link.featuresFrame) this.toComputer(JSON.stringify(this.link.featuresFrame));
     this.pump();
@@ -183,16 +217,18 @@ export function inProcessRunner(parts: InProcessParts): WireRunner {
       const home = fakeHome(options.home, options.hold);
       const received: WireInnerFrame[] = [];
       let up = true;
-      const link = parts.homeLink(
-        options.computer,
-        home,
-        (text) => {
-          if (!up) return false;
-          received.push(JSON.parse(text));
-          return true;
-        },
-        options.now
-      );
+      const link =
+        parts.homeLink(
+          options.computer,
+          home,
+          (text) => {
+            if (!up) return false;
+            received.push(JSON.parse(text));
+            return true;
+          },
+          options.now,
+          wireIdentity(options).homeRole
+        ) ?? CHAT_ONLY_HOME;
       if (link.featuresFrame) received.push(JSON.parse(JSON.stringify(link.featuresFrame)));
       let nextId = 0;
       return {
@@ -234,10 +270,11 @@ export function overWireRunner(parts: OverWireParts): WireRunner {
       let homeEnd: ReturnType<OverWireParts['home']> | null = null;
       // Each dial meets a new home connection, as the real endpoint makes one.
       const connect = () => {
-        homeEnd = parts.home(wire.hub, home, opts.now);
+        homeEnd = parts.home(wire.hub, home, opts.now, wireIdentity(opts));
         return wire.computer;
       };
-      let computer = parts.computer(connect, fakeComputer(options.computer), options.now);
+      const identity = wireIdentity(options);
+      let computer = parts.computer(connect, fakeComputer(options.computer), options.now, identity);
       let handshake = 0;
       const dial = () => {
         computer.open();
@@ -273,18 +310,22 @@ export function overWireRunner(parts: OverWireParts): WireRunner {
           // A restarted home is a new home process; the computer dials it again.
           if (side === 'home') home = fakeHome(opts.home, opts.hold);
           // A restarted computer is a new process with a new dialer.
-          else computer = parts.computer(connect, fakeComputer(opts.computer), opts.now);
+          else {
+            computer = parts.computer(connect, fakeComputer(opts.computer), opts.now, identity);
+          }
           dial();
           return ends;
         },
       };
       return ends;
     },
+    boot: async (options) => bootOverWire(parts, options),
     startUnchecked: async (options): Promise<UncheckedEnds> => {
       const home = fakeHome(options.home, options.hold);
       const wire = new Wire();
-      const homeEnd = parts.home(wire.hub, home, options.now);
-      const raw = parts.rawComputer(wire.computer, options.computer);
+      const identity = wireIdentity(options);
+      const homeEnd = parts.home(wire.hub, home, options.now, identity);
+      const raw = parts.rawComputer(wire.computer, options.computer, identity);
       wire.pump();
       let nextId = 0;
       return {
@@ -309,6 +350,65 @@ export function overWireRunner(parts: OverWireParts): WireRunner {
         },
         drop: () => wire.drop(),
       };
+    },
+  };
+}
+
+/**
+ * A computer started as at boot, over the wire: no `viewer_open`, every dial
+ * met by a new home connection on a new socket pair (or, while unreachable,
+ * by a socket that errors and closes, as a refused address does).
+ *
+ * @param parts - The server's real ends.
+ * @param options - What both ends are started with.
+ */
+function bootOverWire(parts: OverWireParts, options: WireStart): BootEnds {
+  const identity = wireIdentity(options);
+  const home = fakeHome(options.home, options.hold);
+  const now = options.now ?? Date.now;
+  const dials: number[] = [];
+  let wire = new Wire();
+  let homeEnd: ReturnType<OverWireParts['home']> | null = null;
+  let down = false;
+  const connect = () => {
+    dials.push(now());
+    wire = new Wire();
+    const pair = wire;
+    homeEnd = null;
+    if (down) {
+      pair.queue.push(() => {
+        pair.computer.fire('error', new Error('unreachable'));
+        pair.computer.lose();
+      });
+    } else {
+      homeEnd = parts.home(pair.hub, home, options.now, identity);
+      pair.queue.push(() => pair.computer.fire('open'));
+    }
+    // Delivered as soon as the dial returns: 1 ms later on the faked clock, which
+    // runs a timer set inside another timer no sooner than that.
+    setTimeout(() => pair.pump(), 0);
+    return pair.computer;
+  };
+  const computer = parts.computer(connect, fakeComputer(options.computer), options.now, identity);
+  computer.boot();
+  wire.pump();
+  return {
+    home: { connected: () => homeEnd?.connected === true },
+    computer: { connected: () => computer.connected },
+    dials: () => dials,
+    unreachable: (on) => {
+      down = on;
+    },
+    drop: () => wire.drop(),
+    wait: (ms) => {
+      for (let left = ms; left > 0; left -= WAIT_STEP_MS) {
+        vi.advanceTimersByTime(Math.min(left, WAIT_STEP_MS));
+        wire.pump();
+      }
+    },
+    shutdown: () => {
+      computer.close();
+      wire.drop();
     },
   };
 }

@@ -121,7 +121,6 @@ describe('extension layer — the handler sees a narrowed call (DOR-2685 review)
       approval: { via: 'approval' },
       preflight: { authorityBinding: {} },
       approvalToken: 'secret-token',
-      handTools: { has: () => true },
       userId: 'u-1',
     };
     await definition!.invoke(deps, { to: 'a' }, full as never);
@@ -176,7 +175,7 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
     );
   });
 
-  it('pins the exact set of surfaces with any network mode: the pause, the two chat stops, a person’s four to-do writes, the credits answer and six handler-rules doors', () => {
+  it('pins the exact set of surfaces with any network mode: the pause, the two chat stops, a person’s four to-do writes, the credits answer, the six Wi-Fi batch 1 doors, the five Wi-Fi batch 2 doors, and a person’s four profile writes and read cursor', () => {
     const declaring = composeCapabilityRegistryForDocs()
       .capabilities.filter((capability) => capability.wifi !== undefined)
       .map((capability) => [
@@ -189,6 +188,13 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
       .sort(([a], [b]) => String(a).localeCompare(String(b)));
     expect(declaring).toEqual([
       ['agent.pause', 'lowers-power', 'post', '/api/agents/{agentId}/pause', undefined],
+      [
+        'config.set_default_agent',
+        'handler-rules',
+        'put',
+        '/api/config/agents/defaultAgent',
+        undefined,
+      ],
       ['errors.report', 'handler-rules', 'post', '/api/errors', undefined],
       [
         'heartbeat.choose_triage_credits',
@@ -197,8 +203,46 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
         '/api/heartbeats/triage-credits',
         'person',
       ],
+      [
+        'marketplace.check_files',
+        'handler-rules',
+        'post',
+        '/api/marketplace/packages/{name}/check-files',
+        undefined,
+      ],
+      ['marketplace.clear_cache', 'handler-rules', 'delete', '/api/marketplace/cache', undefined],
+      [
+        'marketplace.prune_cache',
+        'handler-rules',
+        'post',
+        '/api/marketplace/cache/prune',
+        undefined,
+      ],
+      [
+        'marketplace.review_held_back',
+        'handler-rules',
+        'post',
+        '/api/marketplace/held-back/{name}/review',
+        undefined,
+      ],
       ['notifications.mark_all_read', 'handler-rules', 'patch', '/api/notifications', undefined],
       ['notifications.mark_read', 'handler-rules', 'patch', '/api/notifications/{id}', undefined],
+      [
+        'profile.link_identity',
+        'handler-rules',
+        'post',
+        '/api/profile/identities/{authorId}',
+        undefined,
+      ],
+      ['profile.remove_photo', 'handler-rules', 'delete', '/api/profile/avatar', undefined],
+      [
+        'profile.unlink_identity',
+        'handler-rules',
+        'delete',
+        '/api/profile/identities/{authorId}',
+        undefined,
+      ],
+      ['profile.update', 'handler-rules', 'patch', '/api/profile', undefined],
       [
         'push.remove_subscription',
         'handler-rules',
@@ -207,6 +251,7 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
         undefined,
       ],
       ['push.save_subscription', 'handler-rules', 'post', '/api/push/subscriptions', undefined],
+      ['read-cursors.advance', 'handler-rules', 'put', '/api/read-cursors/{kind}/{id}', undefined],
       [
         'sessions.interrupt',
         'lowers-power',

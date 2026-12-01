@@ -224,6 +224,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'operator.sidebar_',
       // The agent templates a person added ride here with no words of their own (DOR-4978).
       'templates.',
+      // The computers this space's agents run on ride here with no words of their own (W5):
+      // agents read them through `dorkos call`; only a person renames one.
+      'space-computers.',
     ],
     areas: ['agents', 'safety'],
   },
@@ -298,6 +301,10 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'operator.feedback_draft',
       // The app's crash reports (DOR-4978) ride here with no words of their own.
       'errors.report',
+      // The person's profile writes and read cursors (DOR-4978) ride here with no words of their
+      // own: each refuses every agent.
+      'profile.',
+      'read-cursors.',
       // The app's runtime setup reads (DOR-4978) ride here with no words of their own: each is
       // person-only, so no agent can call one.
       'runtimes.account_usage',
@@ -318,6 +325,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // The DorkOS account's reads (link, plan, usage, offers, DOR-4978) ride here with no
       // words of their own: no MCP tool, reached through `dorkos call`.
       'cloud.',
+      // The default agent (DOR-4978) rides here too, with no words of its own: no MCP tool,
+      // reached through `dorkos call`.
+      'config.set_default_agent',
     ],
     areas: ['settings', 'permissions'],
   },

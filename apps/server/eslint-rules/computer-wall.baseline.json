@@ -207,12 +207,12 @@
       "tables": 0
     },
     "src/services/runtimes/claude-code/mcp-tools/index.ts": {
-      "space": 8,
+      "space": 7,
       "frontDoor": 0,
       "tables": 0
     },
     "src/services/runtimes/claude-code/mcp-tools/session-start-facts.ts": {
-      "space": 6,
+      "space": 4,
       "frontDoor": 0,
       "tables": 0
     },
@@ -227,7 +227,7 @@
       "tables": 0
     },
     "src/services/runtimes/claude-code/mcp-tools/session-start/input.ts": {
-      "space": 2,
+      "space": 1,
       "frontDoor": 0,
       "tables": 0
     },
@@ -243,11 +243,6 @@
     },
     "src/services/runtimes/claude-code/mcp-tools/tool-timeout.ts": {
       "space": 2,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/claude-code/messaging/classifier-context.ts": {
-      "space": 1,
       "frontDoor": 0,
       "tables": 0
     },
@@ -586,11 +581,6 @@
       "frontDoor": 1,
       "tables": 0
     },
-    "src/services/session/index.ts": {
-      "space": 2,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/session/launch/dispatch-options.ts": {
       "space": 2,
       "frontDoor": 0,
@@ -651,23 +641,13 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/session/message-dispatcher/adopt.ts": {
-      "space": 2,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/session/message-dispatcher/held-to-default.ts": {
       "space": 1,
       "frontDoor": 0,
       "tables": 0
     },
     "src/services/session/message-dispatcher/launch.ts": {
-      "space": 4,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/session/message-dispatcher/park.ts": {
-      "space": 1,
+      "space": 3,
       "frontDoor": 0,
       "tables": 0
     },
@@ -675,21 +655,6 @@
       "space": 1,
       "frontDoor": 0,
       "tables": 0
-    },
-    "src/services/session/message-dispatcher/run-turn.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/session/message-dispatcher/turn-deps.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/session/message-queue-store.ts": {
-      "space": 0,
-      "frontDoor": 0,
-      "tables": 1
     },
     "src/services/session/origin/active-turn-starter.ts": {
       "space": 1,
@@ -732,7 +697,7 @@
       "tables": 0
     },
     "src/services/session/trigger-turn.ts": {
-      "space": 4,
+      "space": 3,
       "frontDoor": 0,
       "tables": 0
     },

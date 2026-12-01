@@ -63,7 +63,7 @@ function piecePaths(line: LineReading, piece: string): string[] | null {
   const out: string[] = [];
   for (const cwd of line.cwds) {
     // Opened as a write is, against one folder and with its wildcards left in place.
-    const found = line.read.resolve(piece, { pieces: true, writingFrom: cwd });
+    const found = line.read.resolve(piece, { pieces: true, writingFrom: cwd })?.paths ?? null;
     if (found === null) return null;
     out.push(...found);
   }
@@ -90,7 +90,7 @@ function namesOutsideFile(segment: ShellSegment, line: LineReading): boolean {
 
 /** The one path a word names where its command stands; `null` when it names no one path. */
 function onePath(read: ReadCommand, word: string, cwd: string): string | null {
-  return read.resolve(word, { pieces: true, writingFrom: cwd })?.[0] ?? null;
+  return read.resolve(word, { pieces: true, writingFrom: cwd })?.paths[0] ?? null;
 }
 
 /** Programs that write the file they are given, and the heredoc they are handed. */

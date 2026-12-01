@@ -24,15 +24,17 @@ export function createReadCursorMethods(baseUrl: string) {
       return cursor;
     },
 
-    setReadCursor(
+    // A capability on the mount (DOR-4978) with no permission area, so it never waits on an
+    // approval: the answer is the cursor as it now stands.
+    async setReadCursor(
       threadKind: ReadCursorThreadKind,
       threadId: string,
       lastReadSeq: number
     ): Promise<ReadCursor> {
-      return api.call('readCursors.update', {
+      return (await api.call('read-cursors.advance', {
         path: { kind: threadKind, id: threadId },
         body: { lastReadSeq },
-      });
+      })) as ReadCursor;
     },
   };
 }

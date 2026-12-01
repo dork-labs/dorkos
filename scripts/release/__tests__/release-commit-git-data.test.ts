@@ -106,7 +106,11 @@ describe('commitViaGitData', () => {
     const tree = calls.find((call) => call.path.endsWith('/git/trees'))?.body;
     expect(tree?.base_tree).toBe(BASE_TREE);
     const entries = tree?.tree as { path: string; sha: string | null }[];
-    expect(entries.map((entry) => entry.path)).toEqual(plan.changes.map((change) => change.path));
+    // Writes first, then deletes, each in the plan's order.
+    expect(entries.map((entry) => entry.path)).toEqual([
+      ...written.map((change) => change.path),
+      ...plan.changes.filter((change) => change.status === 'D').map((change) => change.path),
+    ]);
     for (const change of plan.changes.filter((entry) => entry.status === 'D'))
       expect(entries.find((entry) => entry.path === change.path)?.sha).toBeNull();
 

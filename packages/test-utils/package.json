@@ -33,6 +33,7 @@
   },
   "scripts": {
     "build:run-custody:windows": "node src/run-custody/windows/build.mjs",
+    "build:run-custody:windows:inbox": "node src/run-custody/windows/inbox-build.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

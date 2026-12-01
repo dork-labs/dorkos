@@ -34,6 +34,8 @@ import { operatorDomain } from '../operator/operator-capabilities.js';
 import { operatorActivityDomain } from '../../activity/activity-capability.js';
 import { marketplaceDomain } from '../../marketplace-mcp/marketplace-capabilities.js';
 import { marketplaceReadsDomain } from '../../marketplace/doors/marketplace-read-capabilities.js';
+import { marketplaceDoorsDomain } from '../../marketplace/doors/marketplace-door-capabilities.js';
+import { defaultAgentDomain } from '../config/default-agent/default-agent-capability.js';
 import { connectorDomain } from '../../connectors/connector-capabilities.js';
 import { connectorExecutionDomain } from '../../connectors/execution/execution-capabilities.js';
 import { connectorHoldDomain } from '../../connectors/execution/hold-capabilities.js';
@@ -62,6 +64,8 @@ import { notificationReadDomain } from '../../notifications/reads/notification-r
 import { pushDoorDomain } from '../../notifications/doors/push-door-capabilities.js';
 import { clientErrorDomain } from '../telemetry/client-error-capability.js';
 import { workbenchPortCheckDomain } from '../runtime-doors/port-check-capability.js';
+import { profileDoorDomain } from '../../identity/doors/profile-capabilities.js';
+import { readStateDoorDomain } from '../../identity/doors/read-state-capability.js';
 import { workClaimDomain } from '../../session/claims/work-claim-capabilities.js';
 import { programClaimDomain } from '../../session/claims/program-claim-capabilities.js';
 import { programClaimNotes } from '../../session/claims/program-claim-service.js';
@@ -70,6 +74,7 @@ import { workGraphDomain } from '../../work-graph/work-graph-capabilities.js';
 import { heartbeatDomain } from '../../heartbeats/heartbeat-capabilities.js';
 import { runsDomain } from '../../runs/run-capabilities.js';
 import { runtimeMoveDomain } from '../runtime-doors/runtime-move-capabilities.js';
+import { spaceComputersDomain } from '../../space-computers/space-computer-capabilities.js';
 import { taskViewDomain } from '../../tasks/view/task-view-capabilities.js';
 import { tasksAgentToolsDomain } from '../../tasks/agent-tools/task-agent-capabilities.js';
 import { coreAgentToolsDomain } from '../operator/agent-tools/core-agent-capabilities.js';
@@ -79,6 +84,7 @@ import { relaySetupReadDomain } from '../../relay/setup-reads/relay-setup-read-c
 import { meshAgentToolsDomain } from '../../mesh/agent-tools/mesh-agent-capabilities.js';
 import { extensionBuilderToolsDomain } from '../../extensions/builder-tools/builder-tool-capabilities.js';
 import { relayMessageAgentToolsDomain } from '../../relay/agent-tools/relay-message-capabilities.js';
+import { chatStartSpinOffToolsDomain } from '../operator/agent-tools/start-spin-off-capability.js';
 import {
   agentsCreateAgentToolsDomain,
   runtimesAccountToolsDomain,
@@ -216,8 +222,11 @@ export function composeDorkOsCapabilityRegistry(
   // The feed is on every server; `operatorDomain` carries it when it starts.
   if (deps.operatorDeps) domains.push(operatorDomain);
   else if (deps.activityDeps) domains.push(operatorActivityDomain);
-  // The tools, and the reads on `/api/marketplace/*` over the same services (DOR-4978).
-  if (deps.marketplaceDeps) domains.push(marketplaceDomain, marketplaceReadsDomain);
+  // The tools, and the reads and bookkeeping doors on `/api/marketplace/*` over the same
+  // services (DOR-4978).
+  if (deps.marketplaceDeps) {
+    domains.push(marketplaceDomain, marketplaceReadsDomain, marketplaceDoorsDomain);
+  }
   if (deps.connectorDeps) domains.push(connectorDomain);
   if (deps.connectorExecutionDeps) domains.push(connectorExecutionDomain, connectorHoldDomain);
   if (deps.mcpDeps) domains.push(mcpDomain);
@@ -241,6 +250,9 @@ export function composeDorkOsCapabilityRegistry(
   // one, and the push devices beside it (DOR-4978).
   if (deps.notificationReadDeps) domains.push(notificationReadDomain);
   if (deps.pushDoorDeps) domains.push(pushDoorDomain);
+  // The person's profile writes and read cursors, each on the caller's room author (DOR-4978).
+  if (deps.profileDoorDeps) domains.push(profileDoorDomain);
+  if (deps.readStateDoorDeps) domains.push(readStateDoorDomain);
   // Chat from the web, on `/api/session-relay` (DOR-4978).
   if (deps.sessionRelayDeps) domains.push(sessionRelayDomain);
   // The chat-connection setup reads on `/api/relay`, while chat connections run (DOR-4978).
@@ -297,6 +309,9 @@ export function composeDorkOsCapabilityRegistry(
   // keeps, and before startup wires it the read says DorkOS is still starting.
   // A person continues a started chat on another runtime (ADR 261130-135004).
   domains.push(runsDomain, runtimeMoveDomain);
+  // Unconditional too: the computer record's doors say DorkOS is still starting until boot
+  // installs the store (spec `space-computer-contract` §8, W5).
+  domains.push(spaceComputersDomain);
   // The app's task reads (DOR-4978); they say so themselves when Tasks is not running.
   domains.push(taskViewDomain);
   // Unconditional, as their hand rows were (C9a): the settings list them, and with no tool
@@ -320,6 +335,8 @@ export function composeDorkOsCapabilityRegistry(
   // Unconditional too (C9b): the relay messaging and chat route tools, each listed and run
   // only while the service it needs runs (`requires`).
   domains.push(relayMessageAgentToolsDomain);
+  // Unconditional too (C9b): `session_start`, which refuses with nothing wired.
+  domains.push(chatStartSpinOffToolsDomain);
   // The app's simplest chat reads (DOR-4978); each folds in the session read guard.
   domains.push(sessionReadsDomain);
   // The app's runtime setup reads and this computer's own reads (DOR-4978); they say so
@@ -342,6 +359,8 @@ export function composeDorkOsCapabilityRegistry(
   // The crash-report intake and the dev-server port check (DOR-4978).
   if (deps.clientErrorDeps) domains.push(clientErrorDomain);
   if (deps.portCheckDeps) domains.push(workbenchPortCheckDomain);
+  // The default agent, on every server as its hand route was (DOR-4978).
+  if (deps.defaultAgentDeps) domains.push(defaultAgentDomain);
   // The template list reads the data directory the template routes write.
   if (deps.templateDeps) domains.push(templatesDomain);
 
@@ -374,7 +393,7 @@ export function composeDorkOsCapabilityRegistry(
  * has one caller — `core/openapi-registry.ts`, which projects this registry into
  * the document — and the rest are guards that assert against it:
  * `routes/__tests__/shapes.test.ts` proves no capability has claimed the
- * `shapes.apply` id `routes/shapes.ts` reserves, `core/__tests__/mcp-tool-gate.test.ts`
+ * `shapes.apply` id `routes/shapes.ts` reserves, `core/__tests__/dorkos-tool-gate.test.ts`
  * builds its tool-tier lookup from it, and the in-session tool-exposure and
  * context-tool-names suites build their probe sessions from it. A domain missing
  * from this list is a domain none of them can see. `connectorExecutionDomain` was
@@ -399,8 +418,10 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     agentsCreateAgentToolsDomain,
     extensionBuilderToolsDomain,
     relayMessageAgentToolsDomain,
+    chatStartSpinOffToolsDomain,
     marketplaceDomain,
     marketplaceReadsDomain,
+    marketplaceDoorsDomain,
     connectorDomain,
     connectorExecutionDomain,
     connectorHoldDomain,
@@ -415,6 +436,8 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     extensionListDomain,
     notificationReadDomain,
     pushDoorDomain,
+    profileDoorDomain,
+    readStateDoorDomain,
     sessionRelayDomain,
     relaySetupReadDomain,
     roomsDomain,
@@ -447,6 +470,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     heartbeatDomain,
     runsDomain,
     runtimeMoveDomain,
+    spaceComputersDomain,
     taskViewDomain,
     sessionReadsDomain,
     runtimeReadsDomain,
@@ -459,6 +483,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     diffDomain,
     workspacesDomain,
     filesDomain,
+    defaultAgentDomain,
     templatesDomain,
     clientErrorDomain,
     workbenchPortCheckDomain,
@@ -467,6 +492,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     logger: noopLogger,
     operatorDeps: {} as CapabilityDeps['operatorDeps'],
     marketplaceDeps: {} as CapabilityDeps['marketplaceDeps'],
+    defaultAgentDeps: {} as CapabilityDeps['defaultAgentDeps'],
     connectorDeps: {} as CapabilityDeps['connectorDeps'],
     connectorExecutionDeps: {} as CapabilityDeps['connectorExecutionDeps'],
     mcpDeps: {} as CapabilityDeps['mcpDeps'],
@@ -478,6 +504,8 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     pushDoorDeps: {} as CapabilityDeps['pushDoorDeps'],
     clientErrorDeps: {} as CapabilityDeps['clientErrorDeps'],
     portCheckDeps: {} as CapabilityDeps['portCheckDeps'],
+    profileDoorDeps: {} as CapabilityDeps['profileDoorDeps'],
+    readStateDoorDeps: {} as CapabilityDeps['readStateDoorDeps'],
     sessionRelayDeps: {} as CapabilityDeps['sessionRelayDeps'],
     relaySetupReadDeps: {} as CapabilityDeps['relaySetupReadDeps'],
     roomDeps: {} as CapabilityDeps['roomDeps'],

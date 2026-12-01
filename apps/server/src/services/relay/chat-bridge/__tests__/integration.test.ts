@@ -72,7 +72,7 @@ describe('chat bridge — full inbound → room → turn → outbound (chats-as-
       agents: agentLookup,
       runner: scriptedRunner(() => 'the answer'),
     });
-    binding = makeBinding({ canInitiate: false });
+    binding = makeBinding({ canInitiate: false, bridge: 'room', roomId: 'room-under-test' });
 
     // The one fake: a publish that runs the REAL consent gate and returns the
     // pipeline's PublishResult shape, so a send is observable.
@@ -188,7 +188,7 @@ describe('chat bridge — full inbound → room → turn → outbound (chats-as-
 
   it('post_to_room cannot send an agent post outside when the bridge cannot initiate', async () => {
     const room = harness.service.createBridgedRoom(bridgeRequest());
-    binding = makeBinding({ canInitiate: false });
+    binding = makeBinding({ canInitiate: false, bridge: 'room', roomId: 'room-under-test' });
     const author = harness.authors.resolveAgent(AGENT_PATH, 'Ana');
     const sessionId = 'bridge-seat-post-fixture';
     harness.store.bindRoomSession(room.id, author.id, sessionId, new Date().toISOString());

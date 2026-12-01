@@ -33,6 +33,7 @@ import { logger } from './lib/logger.js';
 import { registerClaudeCodeFacts } from './startup/register-claude-code-facts.js';
 import { wireComputerAsks } from './startup/computer-asks.js';
 import { wirePersonGate } from './startup/person-gate.js';
+import { wireComputerOwner } from './startup/steps/computer-owner.js';
 import { wireAgentFacts } from './startup/agent-facts.js';
 import { initConfigManager } from './services/core/config-manager.js';
 import { initAgentIdentityService } from './services/core/agent-identity/index.js';
@@ -107,10 +108,12 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
   // protected-path policy refuses every path and turn code honours no agent file's runtime.
   registerClaudeCodeFacts();
   // The computer side asks and records consent, and reads agent facts, through
-  // the space side, and checks a person through the front door, as in `start()`.
+  // the space side, and checks a person and this computer's owner through the
+  // front door, as in `start()`.
   wireComputerAsks();
   wireAgentFacts();
   wirePersonGate();
+  wireComputerOwner();
 
   // Config store first — the session gate reads it on every request; without
   // it every request 500s (spec eval-harness Errata, in-process boot recipe).

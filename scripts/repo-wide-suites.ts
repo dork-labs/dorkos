@@ -130,7 +130,12 @@ export const REPO_WIDE_SUITES = [
   'release-checks/__tests__/chromium-age.test.ts',
   // Import packages/cli/scripts/release-branch/rules.ts: the release commit must
   // pass the release-branch-contents rule, so a change there can turn these red.
+  'release/__tests__/backmerge-checks.test.ts',
+  'release/__tests__/backmerge-pick.test.ts',
+  'release/__tests__/backmerge.test.ts',
+  'release/__tests__/git-data-files.test.ts',
   'release/__tests__/release-commit-cli.test.ts',
+  'release/__tests__/release-commit-commit.test.ts',
   'release/__tests__/release-commit-git-data.test.ts',
   'release/__tests__/release-commit.test.ts',
   // Reads the server's agent-release-notes.ts: a change to its shape can turn it red.
@@ -184,5 +189,6 @@ export const HERMETIC_SUITES = [
   'q3-contention/__tests__/provision.test.ts',
   'q3-contention/__tests__/sampler.test.ts',
   'q3-contention/__tests__/turns.test.ts',
+  'release/__tests__/gh-fetch.test.ts',
   'sharding/__tests__/sequencer.test.ts',
 ] as const;

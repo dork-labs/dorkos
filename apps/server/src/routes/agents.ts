@@ -12,8 +12,8 @@
  *
  * ## Who the Activity feed says registered an agent
  *
- * Creating is open to agents on purpose — `create_agent` is tier `act` in
- * `MCP_TOOL_TIERS`, and `dorkos agent create` reaches `POST /` over HTTP
+ * Creating is open to agents on purpose — `create_agent` is tier `act` (the
+ * `agents.create_agent` capability), and `dorkos agent create` reaches `POST /` over HTTP
  * carrying the caller's `X-DorkOS-Agent` token whenever DorkOS spawned it. So
  * it reads WHO asked (`readActivityActor`) rather than asserting the person did
  * it; before DOR-1829 it hardcoded `user` / `'You'`, and an agent

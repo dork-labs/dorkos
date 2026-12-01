@@ -8,8 +8,9 @@ import { LocalBrowserProfileBindSchema } from '@dorkos/shared/local-browser';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, problemBody, readJsonBody, sendProblem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { refuseUnlessAccountOwner, requirePersonAtThisComputer } from '../lib/caller-authority.js';
-import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
+import { clearsTheAgentBar, personHereRefusal } from '../lib/caller-authority.js';
+import { isAtThisComputer, personSessionRequired } from '../services/core/auth/gate-policy.js';
+import { computerOwner } from '../services/core/computer-owner/computer-owner.js';
 import { holdForStepUp } from './step-up-guard.js';
 import { answerPage } from '../lib/paging/hand-route-page.js';
 import { oldestFirstKey } from '../lib/paging/keyset-page.js';
@@ -62,7 +63,8 @@ export function mountLocalBrowserProfileRoutes(
     problem(c, 'forbidden', { detail: 'New browser profiles aren’t available.' })
   );
   router.post('/profiles/:id/agents', async (c) => {
-    if (requirePersonAtThisComputer(honoRequestFacts(c)) !== undefined)
+    const facts = honoRequestFacts(c);
+    if (personHereRefusal(facts) !== undefined || (facts.user && !computerOwner().is(facts.user)))
       return problem(c, 'person_only', { detail: 'Only you can share a browser.' });
     const profileId = c.req.param('id');
     const sessionId = z.string().min(1).max(256).optional().parse(c.req.query('sessionId'));
@@ -84,8 +86,10 @@ export function mountLocalBrowserProfileRoutes(
       commit: async (confirming) => {
         if (
           !isAtThisComputer(confirming) ||
-          refuseUnlessAccountOwner(confirming) !== undefined ||
-          requirePersonAtThisComputer(confirming) !== undefined
+          !clearsTheAgentBar(confirming) ||
+          (personSessionRequired(confirming) && !computerOwner().is(confirming.user)) ||
+          personHereRefusal(confirming) !== undefined ||
+          (confirming.user && !computerOwner().is(confirming.user))
         )
           return { status: 403, body: OWNER_ONLY };
         if (!profiles.get(profileId)) return { status: 404, body: NOT_FOUND };
@@ -103,7 +107,8 @@ export function mountLocalBrowserProfileRoutes(
   // The path explicitly names both targets. Narrowing access stays available even
   // during a marked turn, with no share-admission check or step-up.
   router.delete('/profiles/:id/agents/:agentId', async (c) => {
-    if (requirePersonAtThisComputer(honoRequestFacts(c)) !== undefined)
+    const facts = honoRequestFacts(c);
+    if (personHereRefusal(facts) !== undefined || (facts.user && !computerOwner().is(facts.user)))
       return problem(c, 'person_only', { detail: 'Only you can change browser sharing.' });
     const profileId = c.req.param('id');
     if (!profiles.get(profileId)) return sendProblem(c, NOT_FOUND);

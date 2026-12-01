@@ -43,7 +43,7 @@ vi.mock('../../../../../lib/logger.js', () => ({
 }));
 vi.mock('@dorkos/shared/manifest', () => ({ readManifest: vi.fn().mockResolvedValue(null) }));
 
-import { createDorkOsToolServer, handRegisteredInSessionTools } from '../index.js';
+import { createDorkOsToolServer } from '../index.js';
 import {
   ALWAYS_LOADED_TOOLS,
   AGENT_TO_AGENT_TOOLS,
@@ -231,10 +231,6 @@ describe('the extension namespace (DOR-2685)', () => {
       ...(c.surfaces.mcp ? [c.surfaces.mcp.toolName] : []),
     ]);
     expect(capabilityNames.filter((name) => name.startsWith('ext_'))).toEqual([]);
-    const handNames = handRegisteredInSessionTools(createFullDeps()).map((tool) => tool.name);
-    // The floor falls as groups become capabilities (C9b); `session_start` stays until its own.
-    expect(handNames.length).toBeGreaterThan(0);
-    expect(handNames.filter((name) => name.startsWith('ext_') || name.includes('__'))).toEqual([]);
   });
 
   it('is empty in the docs registry, which is why the count guards never move', () => {

@@ -20,6 +20,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
+import { noopLogger } from '@dorkos/shared/logger';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { ApprovalService } from '../approvals/index.js';
 import {
@@ -30,7 +31,6 @@ import {
   type CapabilityRegistry,
 } from '../capabilities/index.js';
 import { askFor } from '../capabilities/__tests__/permission-gate-fixtures.js';
-import { gateHandRegisteredMcpTools, type SdkMcpTool } from '../mcp-tool-gate.js';
 import {
   CanvasDocumentStore,
   CanvasService,
@@ -47,8 +47,11 @@ import {
   type RoomHarness,
 } from '../../rooms/__tests__/room-test-harness.js';
 import { createProtectedFileHook } from '../../runtimes/claude-code/tool-gate/protected-file-hook.js';
+import { registerSessionStartPreGate } from '../../session/launch/session-start-pre-gate.js';
+import { chatStartSpinOffToolsDomain } from '../operator/agent-tools/start-spin-off-capability.js';
+import { invokeCapabilityAsMcpResult } from '../capabilities/mcp-projection.js';
 // Registers the `session_start` early check, as the server's boot does.
-import '../../runtimes/claude-code/mcp-tools/session-tools.js';
+registerSessionStartPreGate();
 import { registerClaudeCodeFacts } from '../../../startup/register-claude-code-facts.js';
 
 // What the server's startup registers (DOR-4928): unregistered, the protected-path policy
@@ -304,22 +307,25 @@ describe('read_canvas for a room the caller is not in', () => {
   });
 });
 
-describe('session_start through the hand-registered gate, at Ask', () => {
+describe('session_start through the registry gate, at Ask (C9b)', () => {
   let ran: number;
-  const startTool = (): SdkMcpTool => ({
-    name: 'session_start',
-    description: 'Start a chat.',
-    inputSchema: {},
-    async handler() {
+  const start = async (cwd: string): Promise<Record<string, unknown>> => {
+    const startSpinOff = async () => {
       ran += 1;
       return { content: [{ type: 'text' as const, text: '{}' }] };
-    },
-  });
-  const start = async (cwd: string): Promise<Record<string, unknown>> => {
-    const [gated] = gateHandRegisteredMcpTools([startTool()], async () => ({
-      identity: { agentPath: agent, displayName: 'Ana', createdAt: '2026-11-09T00:00:00.000Z' },
-    }));
-    const result = (await gated!.handler({ cwd, prompt: 'x' }, undefined)) as CallToolResult;
+    };
+    const spinOff = composeRegistry([chatStartSpinOffToolsDomain], {
+      logger: noopLogger,
+      operatorDeps: { coreReach: { startSpinOff } } as never,
+    });
+    const result = (await invokeCapabilityAsMcpResult(
+      spinOff,
+      'chat.start_spin_off',
+      { cwd, prompt: 'x' },
+      {
+        identity: { agentPath: agent, displayName: 'Ana', createdAt: '2026-11-09T00:00:00.000Z' },
+      }
+    )) as CallToolResult;
     return JSON.parse((result.content[0] as { text: string }).text) as Record<string, unknown>;
   };
   beforeEach(() => {

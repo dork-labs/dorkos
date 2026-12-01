@@ -187,14 +187,10 @@ import { PendingInteractionsResponseSchema } from '@dorkos/shared/interaction-ev
 import {
   ReadCursorParamsSchema,
   ReadCursorResponseSchema,
-  ReadCursorSchema,
-  SetReadCursorPositionRequestSchema,
 } from '@dorkos/shared/read-cursor-schemas';
 import {
   MemberRoomsResponseSchema,
   ProfileAvatarResponseSchema,
-  ProfileUpdateRequestSchema,
-  ProfileUpdateResponseSchema,
   TeamRosterResponseSchema,
 } from '@dorkos/shared/team-schemas';
 import {
@@ -2215,20 +2211,6 @@ const AddMarketplaceSourceBodySchema = z.object({
   enabled: z.boolean().optional(),
 });
 
-const PruneMarketplaceCacheBodySchema = z.object({}).strict();
-
-const PrunedCachedPackageSchema = z.object({
-  packageName: z.string(),
-  commitSha: z.string(),
-  path: z.string(),
-  lastUsedAt: z.string(),
-});
-
-const PruneMarketplaceCacheResponseSchema = z.object({
-  removed: z.array(PrunedCachedPackageSchema),
-  freedBytes: z.number().int().nonnegative(),
-});
-
 registry.registerPath({
   method: 'post',
   path: '/api/marketplace/sources',
@@ -2331,37 +2313,8 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'delete',
-  path: '/api/marketplace/cache',
-  tags: ['Marketplace'],
-  summary: 'Clear the marketplace cache',
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    204: { description: 'Cache cleared' },
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/cache/prune',
-  tags: ['Marketplace'],
-  summary: 'Remove cached packages no install needs',
-  description:
-    'Runs the same sweep the server runs after every fetch and at startup. Keeps every tree an installation records, the most recently used tree of each installed package, and anything used in the last 15 minutes. Takes no options.',
-  request: {
-    body: {
-      content: { 'application/json': { schema: PruneMarketplaceCacheBodySchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'Prune result',
-      content: { 'application/json': { schema: PruneMarketplaceCacheResponseSchema } },
-    },
-    400: problemResponse('`invalid_request`: validation error'),
-  },
-});
+// `DELETE /api/marketplace/cache` and `POST /api/marketplace/cache/prune` are
+// `marketplace.clear_cache` and `marketplace.prune_cache`, described by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'get',
@@ -2485,56 +2438,8 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/packages/{name}/check-files',
-  tags: ['Marketplace'],
-  summary: 'Check the files of a package an older DorkOS installed',
-  description:
-    "Give an install made before DorkOS recorded a package's files its installed-files record, " +
-    'from the exact commit it was installed at, only when that commit matches the installed ' +
-    'files byte for byte. Otherwise nothing is written and the answer says why (DOR-2320).',
-  request: {
-    params: z.object({ name: z.string() }),
-    body: {
-      content: {
-        'application/json': {
-          schema: z.object({
-            projectPath: z.string().optional(),
-            installRoot: z
-              .string()
-              .optional()
-              .describe(
-                'One installation the caller already sees; narrows, never widens, the lookup.'
-              ),
-          }),
-        },
-      },
-    },
-  },
-  responses: {
-    200: {
-      description: 'What the check did, and one sentence saying so',
-      content: {
-        'application/json': {
-          schema: z.object({
-            outcome: z.enum([
-              'rebuilt',
-              'sorted',
-              'not-needed',
-              'no-source',
-              'fetch-failed',
-              'mismatch',
-            ]),
-            message: z.string(),
-          }),
-        },
-      },
-    },
-    400: problemResponse('`invalid_request`: validation error or an invalid package name'),
-    404: problemResponse('`not_found`: package not installed'),
-  },
-});
+// `POST /api/marketplace/packages/{name}/check-files` is `marketplace.check_files`, described
+// by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'post',
@@ -2734,22 +2639,8 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/held-back/{name}/review',
-  tags: ['Marketplace'],
-  summary: 'Raise the approval card for a held-back package again',
-  request: { params: z.object({ name: z.string() }) },
-  responses: {
-    202: {
-      description: 'The card is raised; a person decides on it',
-      content: { 'application/json': { schema: z.object({ status: z.literal('asked') }) } },
-    },
-    409: problemResponse(
-      '`conflict`: not held back, or cannot be shown on a card (`detail` says what to do)'
-    ),
-  },
-});
+// `POST /api/marketplace/held-back/{name}/review` is `marketplace.review_held_back`, described
+// by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'post',
@@ -3046,8 +2937,9 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'post',
-  path: '/api/cloud/link/cancel',
+  method: 'delete',
+  path: '/api/cloud/link-flows/current',
+  operationId: 'cloud.cancel_link_flow',
   tags: ['Cloud'],
   summary: 'Stop a link flow in progress, or dismiss the note a finished relink left',
   description:
@@ -5767,56 +5659,7 @@ registry.registerPath({
 });
 
 // --- Read state (spec `team-room-home` §D4, ADR 260808-140956) ---
-
-registry.registerPath({
-  method: 'put',
-  path: '/api/read-cursors/{kind}/{id}',
-  tags: ['Read state'],
-  summary: "Advance the caller's read cursor in one thread",
-  description:
-    'The one write path onto read state, for every kind of thread there is: a room, an agent ' +
-    'session, or the inbox. Monotonic — a value at or below the stored one is ignored, so a stale ' +
-    'client on a second device cannot un-read a thread for the first one. The response is always ' +
-    'the cursor as it now stands, which is the higher of the stored value and the requested one, ' +
-    'so a refused write answers with what still holds rather than with an error. **Every write ' +
-    'that actually moves the cursor broadcasts `read_cursor` on `GET /api/events`**, carrying the ' +
-    "user, the kind, the thread and the new position, to the caller's own streams only and never " +
-    'to an agent; a write that changes nothing broadcasts ' +
-    "nothing. The cursor written is always the caller's own — there is no way to name a user in " +
-    "this request, and therefore no way to read or move anybody else's read state. **Only people " +
-    'have read state here** — a caller the server resolves as an agent (one presenting a valid ' +
-    '`X-DorkOS-Agent`) is refused with 403 `person_only`, and one whose token does not verify is ' +
-    'refused with 401, because what an agent has been shown is ' +
-    'the room-MEMBERSHIP cursor and not this one — advanced by the ambient participation loop as ' +
-    'entries are delivered to it, and reachable through no route at all. **A `room` cursor is ' +
-    'written through the rooms domain**, so the caller must be able to see the room (404 ' +
-    '`room_not_found` / `not_found` otherwise), and the broadcast carries the unread count ' +
-    'the room list redraws from. A `session` or `inbox` cursor names a thread this server cannot ' +
-    'check and is stored as given.',
-  request: {
-    params: ReadCursorParamsSchema,
-    body: {
-      content: { 'application/json': { schema: SetReadCursorPositionRequestSchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'The cursor as it now stands',
-      content: { 'application/json': { schema: ReadCursorSchema } },
-    },
-    400: problemResponse(
-      'Unknown `kind`, empty `id`, missing body, or a `lastReadSeq` that is not a non-negative integer'
-    ),
-    401: roomAgentUnverified,
-    403: problemResponse(
-      'The caller resolved to an agent, which has no read state here (`person_only`)'
-    ),
-    404: problemResponse(
-      'Only for `kind: room` — no such room, or the caller is not a member of it. A `session` ' +
-        'or `inbox` thread is never checked for existence, so those kinds cannot answer 404'
-    ),
-  },
-});
+// Moving a cursor is `read-cursors.advance` on the capability mount (DOR-4978).
 
 registry.registerPath({
   method: 'get',
@@ -5970,39 +5813,8 @@ registry.registerPath({
 });
 
 // --- Profile (spec `identity-consistency` §W3.3, §W3.5, ADR 260806-222546) ---
-
-registry.registerPath({
-  method: 'patch',
-  path: '/api/profile',
-  tags: ['Profile'],
-  summary: 'Set what the operator wants to be called',
-  description:
-    'Writes the name to the two sources the roster actually reads above the author record: the ' +
-    'account record (`user.name`), when this install has an account at all, and the stored ' +
-    'profile (`config.profile.displayName`), always. It deliberately does NOT write ' +
-    '`authors.display_name`: on an install with login off that column is refreshed back to the ' +
-    'literal "You" on the next request, and on an install with an account writing it would ' +
-    'relabel every message the person has ever posted rather than label them going forward. ' +
-    'Only a person may call this; an agent presenting a valid identity token is refused (403), and ' +
-    'one whose token this machine cannot verify is refused (401). ' +
-    'Because it is the only door that refuses agents, it is also the only one that may record a ' +
-    'name as the person’s own: every save stamps `config.profile.displayNameSource` to ' +
-    '`{"kind":"operator"}`, INCLUDING a save that does not change the value. That is how somebody ' +
-    'dismisses the "Suggested by <agent>" note the roster and the account menu draw over a name an ' +
-    'agent set through `config_patch` (DOR-1022).',
-  request: {
-    body: { content: { 'application/json': { schema: ProfileUpdateRequestSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'Saved. The name the roster will now show.',
-      content: { 'application/json': { schema: ProfileUpdateResponseSchema } },
-    },
-    400: problemResponse('The name is empty or longer than 80 characters'),
-    401: roomAgentUnverified,
-    403: problemResponse('The caller is an agent — a person’s name is theirs to set'),
-  },
-});
+// The name, removing the photo and the claimed identities are `profile.*` on the capability
+// mount (DOR-4978); the photo's bytes stay here.
 
 registry.registerPath({
   method: 'post',
@@ -6043,72 +5855,6 @@ registry.registerPath({
     413: problemResponse('Larger than 2 MB, refused while still being read'),
     415: problemResponse('The bytes are not a PNG, JPEG or WebP'),
   },
-});
-
-registry.registerPath({
-  method: 'delete',
-  path: '/api/profile/avatar',
-  tags: ['Profile'],
-  summary: "Remove the operator's profile photo",
-  description:
-    'Clears the stored file and both identity records. Idempotent: deleting a photo that is ' +
-    'already gone succeeds, because the caller wanted it gone either way.',
-  responses: {
-    204: { description: 'Gone' },
-    401: roomAgentUnverified,
-    403: problemResponse('The caller is an agent'),
-  },
-});
-
-const identityLinkParams = {
-  params: z.object({
-    authorId: z.string().openapi({ description: 'The roster id of the identity to claim' }),
-  }),
-};
-
-const identityLinkRefusals = {
-  400: problemResponse(
-    'That identity is not somebody on another platform, so it cannot be claimed — an ' +
-      'agent’s row, the system author, or a person on this machine'
-  ),
-  401: roomAgentUnverified,
-  403: problemResponse('The caller is an agent, or a person who does not own this install'),
-  404: problemResponse('No identity by that id'),
-};
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/profile/identities/{authorId}',
-  tags: ['Profile'],
-  summary: 'Say that an account on another platform is you',
-  description:
-    'Records that one external identity — a Telegram or Slack account, stored as ' +
-    '`platform:<platform>:<adapter>:<user id>` — is the operator themselves. What it buys is ' +
-    'silence about your own words: a message you send your own agent from your own phone ' +
-    'arrives as an ordinary person on that platform, so without this DorkOS raises a ' +
-    '`dm.received` about it, and a `mention.received` for any `@` you type that spells one of ' +
-    'your own handles. ' +
-    'It is a claim about WHOSE WORDS those are and grants that account nothing on this install: ' +
-    'every check that decides what a caller may do still keys on the local account you sign in ' +
-    'as, so a linked identity gets no whole-room export, no roster writes and no wider search. ' +
-    'Only the person who owns this install may call it — an agent is refused (403), and so is ' +
-    'any second person — and only a `platform:` row may be claimed (400 otherwise), because ' +
-    'claiming an agent would silence every message that agent sends. Idempotent.',
-  request: identityLinkParams,
-  responses: { 204: { description: 'Recorded' }, ...identityLinkRefusals },
-});
-
-registry.registerPath({
-  method: 'delete',
-  path: '/api/profile/identities/{authorId}',
-  tags: ['Profile'],
-  summary: 'Take that claim back',
-  description:
-    'The revocation half, gated identically. Idempotent: releasing an identity that was never ' +
-    'claimed succeeds, because the caller wanted it unclaimed either way. Its messages notify ' +
-    'the operator again from the very next one.',
-  request: identityLinkParams,
-  responses: { 204: { description: 'Released' }, ...identityLinkRefusals },
 });
 
 registry.registerPath({
