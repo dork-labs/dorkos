@@ -3,6 +3,9 @@
  * `turns-survive-restarts` §7.3): raised by every kind of wait the projector
  * folds, and cleared on every way a wait ends, its cap included.
  */
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RunFact } from '@dorkos/shared/turn-port';
 import { PERSON_WAIT_RECHECK_MS, watchPersonWaits } from '../message-dispatcher/person-wait.js';
@@ -46,7 +49,7 @@ afterEach(() => {
 
 describe('a turn waiting on a person', () => {
   it('a tool approval raises it, and answering it clears it', () => {
-    const stop = watchPersonWaits(RUN, projector);
+    const stop = watchPersonWaits(RUN, sessionId);
     expect(told).toEqual([]);
     say({
       type: 'approval_required',
@@ -65,7 +68,7 @@ describe('a turn waiting on a person', () => {
   });
 
   it('a question raises it, and a cancelled one clears it', () => {
-    const stop = watchPersonWaits(RUN, projector);
+    const stop = watchPersonWaits(RUN, sessionId);
     say({
       type: 'question_prompt',
       id: 'tc-question',
@@ -80,7 +83,7 @@ describe('a turn waiting on a person', () => {
   });
 
   it('a capability hold raises it, and its decision clears it', () => {
-    const stop = watchPersonWaits(RUN, projector);
+    const stop = watchPersonWaits(RUN, sessionId);
     say({
       type: 'capability_approval_required',
       startedAt: Date.now(),
@@ -96,7 +99,7 @@ describe('a turn waiting on a person', () => {
   it('a capability hold past its cap clears it with nothing new said', () => {
     vi.useFakeTimers();
     const capMs = 60_000;
-    const stop = watchPersonWaits(RUN, projector);
+    const stop = watchPersonWaits(RUN, sessionId);
     say({
       type: 'capability_approval_required',
       startedAt: Date.now(),
@@ -111,7 +114,7 @@ describe('a turn waiting on a person', () => {
   });
 
   it('the turn ending while it waits clears it, through the stop', () => {
-    const stop = watchPersonWaits(RUN, projector);
+    const stop = watchPersonWaits(RUN, sessionId);
     say({
       type: 'approval_required',
       id: 'tc-rm',
@@ -126,7 +129,7 @@ describe('a turn waiting on a person', () => {
   });
 
   it('a turn that never waits tells the run nothing', () => {
-    const stop = watchPersonWaits(RUN, projector);
+    const stop = watchPersonWaits(RUN, sessionId);
     say({ type: 'text_delta', text: 'done' });
     say({ type: 'turn_end' });
     stop();
@@ -134,7 +137,7 @@ describe('a turn waiting on a person', () => {
   });
 
   it("another chat's wait is not this turn's", () => {
-    const stop = watchPersonWaits(RUN, projector);
+    const stop = watchPersonWaits(RUN, sessionId);
     const otherId = crypto.randomUUID();
     const other = getOrCreateProjector(otherId, CWD);
     other.ingest({ type: 'turn_start', userMessage: 'elsewhere' } as unknown as RawSessionEvent);
@@ -150,5 +153,67 @@ describe('a turn waiting on a person', () => {
     expect(told).toEqual([]);
     stop();
     disposeProjector(otherId);
+  });
+  it('a projector dropped and built again mid-turn is read as it is now', () => {
+    const stop = watchPersonWaits(RUN, sessionId);
+    say({
+      type: 'approval_required',
+      id: 'tc-before-drop',
+      toolName: 'Bash',
+      input: '{}',
+      startedAt: Date.now(),
+      remainingMs: 600_000,
+      hasSuggestions: false,
+    });
+    expect(told).toEqual(['waiting_on_person']);
+    disposeProjector(sessionId);
+    projector = getOrCreateProjector(sessionId, CWD);
+    say({ type: 'turn_start', userMessage: 'tidy the inbox' });
+    say({ type: 'text_delta', text: 'carrying on' });
+    expect(told).toEqual(['waiting_on_person', 'resumed_from_person']);
+    stop();
+  });
+});
+
+/** Every non-test source file under `services/`, relative to it. */
+function serviceSources(): string[] {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const out: string[] = [];
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name !== '__tests__') walk(path);
+      } else if (/\.ts$/u.test(entry.name) && !entry.name.endsWith('.test.ts')) {
+        out.push(relative(root, path));
+      }
+    }
+  };
+  walk(root);
+  return out.map((file) => file.split('\\').join('/'));
+}
+
+describe('every start of a turn that has a run starts the watcher (census)', () => {
+  // Where a run's `started` fact is sent, and the file whose start of that turn starts the watcher.
+  const STARTS: Record<string, string> = {
+    'session/message-dispatcher/run-turn.ts': 'session/message-dispatcher/launch.ts',
+    'session/runtime-turns/runtime-turn.ts': 'session/runtime-turns/runtime-turn.ts',
+  };
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const read = (file: string): string => readFileSync(join(root, file), 'utf8');
+
+  it('names every file that sends a started fact, and each starts the watcher', () => {
+    const senders = serviceSources().filter((file) =>
+      /reportRun\(\{\s*kind: 'started'/u.test(read(file))
+    );
+    expect(senders.sort()).toEqual(Object.keys(STARTS).sort());
+    for (const watcher of Object.values(STARTS)) {
+      expect(read(watcher), watcher).toMatch(/watchPersonWaits\(/u);
+    }
+  });
+
+  it("the dispatcher's started fact is sent only from its launch", () => {
+    const callers = serviceSources().filter((file) => /\brecordTurnStart\(plan,/u.test(read(file)));
+    expect(callers).toEqual(['session/message-dispatcher/launch.ts']);
   });
 });

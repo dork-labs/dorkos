@@ -326,7 +326,8 @@ export function launchDispatch(
         // the row is kept and nobody is told it started.
         heldByPause = pausedAgentOfPlan(plan);
         if (heldByPause) return;
-        if (plan.runId !== undefined) stopWaits = watchPersonWaits(plan.runId, plan.projector);
+        if (plan.runId !== undefined)
+          stopWaits = watchPersonWaits(plan.runId, plan.projector.sessionId);
         recoveryFailures.delete(messageId);
         // Kept, so a pause that cuts the turn before the agent reads it can
         // put the row back (DOR-4353), even once delivery deleted it.

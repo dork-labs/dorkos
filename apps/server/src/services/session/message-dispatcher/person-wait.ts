@@ -19,7 +19,7 @@
  * @module services/session/message-dispatcher/person-wait
  */
 import { onProjectorStatusChange } from '../projector/status-change.js';
-import type { SessionStateProjector } from '../session-state-projector.js';
+import { peekProjector } from '../session-state-projector.js';
 import { reportRun } from './run-feed.js';
 
 /**
@@ -34,18 +34,25 @@ export const PERSON_WAIT_RECHECK_MS = 15_000;
  *
  * Starts at `turn_start` and must be stopped before the turn's run ends: the
  * stop tells the run the wait is over if it still was, so only a turn the
- * process lost mid-wait is left marked as waiting.
+ * process lost mid-wait is left marked as waiting. Every start of a turn that
+ * has a run starts one: the dispatcher's launch and a turn the runtime opened
+ * (`person-wait.test.ts` holds the list).
+ *
+ * The chat's projector is looked up at each look, never kept: one dropped and
+ * built again while the turn runs is read as it is now. Its id is followed
+ * through a rekey.
  *
  * @param runId - The turn's run.
- * @param projector - The chat's projector, which folds every wait.
+ * @param sessionId - The chat, by the id its projector is under now.
  * @param now - The clock, for tests.
  * @returns The stop.
  */
 export function watchPersonWaits(
   runId: string,
-  projector: Pick<SessionStateProjector, 'sessionId' | 'getStatus' | 'hasPendingInteractions'>,
+  sessionId: string,
   now: () => number = Date.now
 ): () => void {
+  let chat = sessionId;
   let waiting = false;
   let recheck: ReturnType<typeof setInterval> | undefined;
   const tell = (next: boolean): void => {
@@ -60,11 +67,15 @@ export function watchPersonWaits(
       recheck = undefined;
     }
   };
-  const look = (): void =>
+  const look = (): void => {
+    const projector = peekProjector(chat);
+    // No projector in memory: nothing new is known, so the run keeps what it was told.
+    if (!projector) return;
     tell(projector.getStatus().lifecycle === 'blocked' && projector.hasPendingInteractions(now()));
-  // The projector's id moves with a rekey, so it is read at each change, never kept.
+  };
   const off = onProjectorStatusChange((update) => {
-    if (update.sessionId === projector.sessionId) look();
+    if (update.retiredSessionId === chat) chat = update.sessionId;
+    if (update.sessionId === chat) look();
   });
   look();
   return () => {
