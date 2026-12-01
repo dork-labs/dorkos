@@ -90,13 +90,14 @@
  * Then remove the seed and confirm all five go green again.
  *
  * {@link roomsRementionAfterTurnStartCase} owes a second, narrower drill, because
- * the seed above cannot distinguish it from the other addressed cases. Its seam
- * was the room launch's `whenBusy: 'refuse-foreign'` (measured on 2026-08-16:
- * reverting it to `'refuse'` turned only this case red, on its notice oracle,
- * `expected 0 "agent_busy" notice(s), observed 1`, which is DOR-1230 itself).
- * Since T10b-2 the seam is the member's slot in admission's room rule
- * (`apps/server/src/services/runs/room-admission.ts`, `roomTriggerVerdict`'s
- * hold check); the drill against it has not been measured again.
+ * the seed above cannot distinguish it from the other addressed cases: revert
+ * `whenBusy: 'refuse-foreign'` to `'refuse'` in
+ * `apps/server/src/services/rooms/room-turn-runner.ts` and run the same command.
+ * It is the ONLY case that goes red, on its notice oracle —
+ * `expected 0 "agent_busy" notice(s), observed 1` — which is DOR-1230 itself,
+ * reproduced end to end from the room's own stream. The other four stay green,
+ * which is the half that says this case is measuring the seam rather than
+ * addressing. Measured on 2026-08-16, not predicted.
  *
  * @module evals/suite/rooms
  */

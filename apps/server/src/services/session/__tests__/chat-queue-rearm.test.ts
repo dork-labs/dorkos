@@ -159,7 +159,7 @@ describe('a restart leaves another chat’s message queued for an idle chat', ()
         clientId: 'own-timer',
         content: 'check the work again',
         turnStarter: 'agent',
-        whenBusy: 'refuse',
+        whenBusy: 'refuse-foreign',
       });
 
     await timer();
