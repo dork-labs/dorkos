@@ -88,6 +88,8 @@ export const WIFI_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityWifiMode> =
  *
  * - `heartbeat.choose_triage_credits` (`account-owner`): using DorkOS credits
  *   for heartbeat checks.
+ * - The DorkOS account's held writes (`account-owner`, `cloud-account-capabilities.ts`):
+ *   linking, a seat, billing, an export, a deletion and the hosted-space writes.
  * - `mcp.add_global_server`, `mcp.replace_global_server` (`front-door`): what
  *   an MCP server every agent gets runs (DOR-4978).
  * - `connectors.let_agent_back_in`, `connectors.answer_agent_request` (a yes
@@ -105,6 +107,18 @@ export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> 
   // Making a program, and giving one more (DOR-5313, Security t1j round 2).
   ['program.create', 'front-door'],
   ['program.update', 'front-door'],
+  // The DorkOS account's held writes (DOR-4978, Security t2d R1): `runAccountWrite`'s hold.
+  ...[
+    'cloud.start_link_flow',
+    'cloud.assign_seat',
+    'cloud.open_billing_page',
+    'cloud.request_account_export',
+    'cloud.request_account_deletion',
+    'cloud.start_community',
+    'cloud.take_community_claim_link',
+    'cloud.keep_community',
+    'cloud.restore_community',
+  ].map((id): [string, ConfirmFirstBar] => [id, 'account-owner']),
 ]);
 
 /**

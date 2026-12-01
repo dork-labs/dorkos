@@ -102,6 +102,8 @@ import { computerReadsDomains } from '../runtime-doors/computer-read-capabilitie
 import { projectsDomain } from '../../projects/project-capabilities.js';
 import { teamDomain } from '../../identity/team-capabilities.js';
 import { CLOUD_FOLDER_READS, createCloudReadDomain } from '../cloud/cloud-read-capabilities.js';
+import { createCloudAccountDomain } from '../cloud/cloud-account-capabilities.js';
+import { spendingReadDomain } from '../../connectors/spending/spending-read-capability.js';
 import { getCloudLinkManager } from '../auth/cloud-link.js';
 import { connectionAccessDomain } from '../../connectors/owner-access/owner-access-capabilities.js';
 import { providerKeyDomain } from '../../connectors/provider-keys/provider-key-capabilities.js';
@@ -161,6 +163,11 @@ const cloudReadDomain = createCloudReadDomain({
   ...CLOUD_FOLDER_READS,
   linkSummary: () => getCloudLinkManager().getSummary(),
   spacesEnabled,
+});
+
+/** The DorkOS account's held writes (DOR-4978), handed the link manager's start here. */
+const cloudAccountDomain = createCloudAccountDomain({
+  startLink: () => getCloudLinkManager().startLink(),
 });
 
 /**
@@ -363,8 +370,8 @@ export function composeDorkOsCapabilityRegistry(
   // A person stops a chat or one of its tasks, and reads its queue, and a window's own reads
   // and report (DOR-4978); still starting until the session routes wire them.
   domains.push(turnControlDomain, chatWindowDomain);
-  // The DorkOS account's reads, on every server as the hand routes were (DOR-4978).
-  domains.push(cloudReadDomain);
+  // The DorkOS account's reads and doors, on every server as the hand routes were (DOR-4978).
+  domains.push(cloudReadDomain, cloudAccountDomain, spendingReadDomain);
   // Unconditional too: the folder picker, the diff review and the workspace
   // reads read the filesystem and process-wide stores every server has, so
   // their paths answer wherever the hand routes used to. The file browser too
@@ -502,6 +509,8 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     turnControlDomain,
     chatWindowDomain,
     cloudReadDomain,
+    cloudAccountDomain,
+    spendingReadDomain,
     connectionAccessDomain,
     providerKeyDomain,
     directoryDomain,

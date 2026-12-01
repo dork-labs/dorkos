@@ -149,7 +149,7 @@ vi.mock('../../services/core/auth/index.js', async (importOriginal) => ({
   readOwnerAccount: () => owner.account,
 }));
 
-import cloudRouter from '../cloud.js';
+import { cloudGroups, HELD_ACCOUNT_WRITES as HELD } from './cloud-account-doors.js';
 // After the route: the chain imports the auth module, which must load after
 // the mocks above have replaced who owns this install.
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
@@ -178,15 +178,12 @@ function stagingDir(): string {
 let signedInUser: import('../../services/core/auth/session-gate.js').RequestUser | undefined;
 
 const server = listeningServer(
-  honoGroupListener(
-    { path: '/api/cloud', routes: cloudRouter },
-    {
-      before: async (c, next) => {
-        if (signedInUser) c.set('user', signedInUser);
-        await next();
-      },
-    }
-  )
+  honoGroupListener(cloudGroups(), {
+    before: async (c, next) => {
+      if (signedInUser) c.set('user', signedInUser);
+      await next();
+    },
+  })
 );
 
 /** One account write: how to call it, and the spy it reaches when allowed. */
@@ -377,8 +374,9 @@ describe('the DorkOS account owner bar', () => {
       expect(write.effect).not.toHaveBeenCalled();
     });
 
-    it('with login on, refuses the owner’s API key without a browser session', async () => {
-      posture.authEnabled = true;
+    // A program key is refused with login off too, on the hand routes and the mount alike.
+    it.each([true, false])('with login %s, refuses the owner’s API key alone', async (on) => {
+      posture.authEnabled = on;
       signedInUser = { userId: OWNER_ID, credential: 'api-key', credentialId: 'key-1' };
       const res = await send(write).expect(403);
       expect(refusalOf(res.body).code).toBe('person_only');
@@ -400,22 +398,7 @@ describe('the DorkOS account owner bar', () => {
       posture.authEnabled = true;
       signedInUser = { userId: OWNER_ID, credential: 'cookie', sessionId: 'owner-browser' };
       const res = await send(write);
-      if (
-        [
-          'start a link',
-          'assign a seat',
-          'open the portal page',
-          'open the topup page',
-          'open the checkout page',
-          'request an export',
-          'request deletion',
-          'start a space',
-          'take a claim link',
-          'keep a space',
-          'reopen a space',
-          'resend a move',
-        ].includes(write.name)
-      ) {
+      if (HELD.has(write.name)) {
         expect(res.status).toBe(428);
         expect(write.effect).not.toHaveBeenCalled();
       } else {
@@ -513,11 +496,12 @@ describe('the DorkOS account owner bar', () => {
 describe('DorkOS account confirmation', () => {
   let via: 'direct' | 'own-tunnel' | 'managed' | 'wifi' = 'direct';
   let browser = 'owner-browser';
+  let confirmer = OWNER_ID;
   const origin = 'http://localhost:4242';
   const confirmedServer = listeningServer(
     honoGroupListener(
       [
-        { path: '/api/cloud', routes: cloudRouter },
+        ...cloudGroups(),
         {
           path: '/api/step-up',
           routes: createStepUpRoutes({
@@ -531,7 +515,7 @@ describe('DorkOS account confirmation', () => {
       ],
       {
         before: async (c, next) => {
-          c.set('user', { userId: OWNER_ID, credential: 'cookie', sessionId: browser });
+          c.set('user', { userId: confirmer, credential: 'cookie', sessionId: browser });
           if (via !== 'direct') markIngress(c.env.incoming, via);
           await next();
         },
@@ -544,25 +528,12 @@ describe('DorkOS account confirmation', () => {
     resetHeldStepUpsForTests();
     posture.authEnabled = false;
     browser = 'owner-browser';
+    via = 'direct';
+    confirmer = OWNER_ID;
     owner.account = { id: OWNER_ID, name: 'Owner' };
   });
   const heldWrites: Write[] = [
-    ...WRITES.filter((write) =>
-      [
-        'start a link',
-        'assign a seat',
-        'open the portal page',
-        'open the topup page',
-        'open the checkout page',
-        'request an export',
-        'request deletion',
-        'start a space',
-        'resend a move',
-        'take a claim link',
-        'keep a space',
-        'reopen a space',
-      ].includes(write.name)
-    ),
+    ...WRITES.filter((write) => HELD.has(write.name)),
     {
       name: 'choose DorkOS credits',
       method: 'put',
@@ -605,9 +576,37 @@ describe('DorkOS account confirmation', () => {
     );
     it('keeps the Wi-Fi refusal', async () => {
       via = 'wifi';
-      expect((await sendConfirmed(write)).status).toBe(403);
+      // The mount refuses the network before the hold; a hand route's front-door half refused it there.
+      const code = HELD.get(write.name) ? 'not_from_wifi' : 'operator_only';
+      expect((await sendConfirmed(write)).body).toMatchObject({ status: 403, code });
       expect(write.effect).not.toHaveBeenCalled();
     });
+    it.runIf(HELD.get(write.name))(
+      'holds its hand route’s statement, confirmed only by the owner',
+      async () => {
+        posture.authEnabled = true;
+        const held = await sendConfirmed(write);
+        expect([held.status, held.headers['cache-control'], Object.keys(held.body).sort()]).toEqual(
+          [428, 'no-store', ['code', 'error', 'expiresAt', 'heldActionId', 'requestCode']]
+        );
+        const view = await request(confirmedServer).get(`/api/step-up/${held.body.heldActionId}`);
+        expect([view.body.kind, view.body.reason]).toEqual(HELD.get(write.name));
+        // Another signed-in account in the asking browser: `runAccountWrite`'s front-door bar runs again.
+        confirmer = 'user_member';
+        const refused = (await confirm(held.body.heldActionId)).body;
+        expect([refused.status, refused.result?.code]).toEqual([403, 'operator_only']);
+        expect(write.effect).not.toHaveBeenCalled();
+      }
+    );
+  });
+  it('runs a held seat change with exactly the input it was asked with', async () => {
+    const seat = WRITES.find((write) => write.name === 'assign a seat')!;
+    const first = await sendConfirmed(seat);
+    expect(
+      (await sendConfirmed({ ...seat, body: { subject: { kind: 'agent', id: 'a1' } } })).status
+    ).toBe(428);
+    expect((await confirm(first.body.heldActionId)).body.status).toBe(200);
+    expect(plan.assignSeat.mock.calls).toEqual([['seat_1', { kind: 'user', id: 'acct_1' }]]);
   });
   it.each(['direct', 'own-tunnel', 'managed'] as const)(
     'holds a staged move from %s before any outgoing upload',

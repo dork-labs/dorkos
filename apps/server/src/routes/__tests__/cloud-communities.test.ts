@@ -67,6 +67,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 const { createCloudCommunitiesRoutes } = await import('../cloud-communities.js');
 const { gateCloudCommunities } = await import('../../middleware/spaces-enabled.js');
 const { honoGroupListener } = await import('../../http/__tests__/hono-group-listener.js');
+const { cloudGroups } = await import('./cloud-account-doors.js');
 const { CommunityMoveUploads, initMoveStaging, moveStagingRoot, MOVE_STAGING_HEADROOM_BYTES } =
   await import('../../services/core/cloud/community-move-upload.js');
 
@@ -282,10 +283,9 @@ let uploads: InstanceType<typeof CommunityMoveUploads>;
 // Built per request, over the upload registry the running test made, behind
 // the real `/api` chain.
 const server = listeningServer((req, res) =>
-  honoGroupListener({
-    path: '/api/cloud/communities',
-    routes: createCloudCommunitiesRoutes(uploads),
-  })(req, res)
+  honoGroupListener(
+    cloudGroups(createCloudCommunitiesRoutes(uploads), '/api/cloud/communities', {})
+  )(req, res)
 );
 
 /**
@@ -305,7 +305,7 @@ const gatedServer = listeningServer((req, res) => {
     }))
   );
   routes.route('/', createCloudCommunitiesRoutes(uploads));
-  return honoGroupListener({ path: '/api/cloud/communities', routes })(req, res);
+  return honoGroupListener(cloudGroups(routes, '/api/cloud/communities'))(req, res);
 });
 
 /** The loopback origin the fake listens on. */

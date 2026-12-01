@@ -138,6 +138,7 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   'PUT /api/connectors/connections/:connectionId/exclusions/:agentId skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
   'GET /api/connectors/usage/operator skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
+  'GET /api/connectors/spending skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
   'DELETE /api/connectors/connections/:connectionId/exclusions/:agentId skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
   'POST /api/connectors/agent-requests/:requestId/decision skips ALL /api/connectors/*':
@@ -176,6 +177,18 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   // The hosted-space gate and the no-store header are folded in (`cloud-read-capabilities.ts`).
   'GET /api/cloud/communities/name-check skips ALL /api/cloud/communities/*':
     '`cloud.check_community_name` answers `spaces_disabled` while spaces are off, and `noStore`.',
+  // The hosted-space account doors fold the same gate in as their `hosted-spaces` precheck.
+  ...Object.fromEntries(
+    [
+      'POST /api/cloud/communities',
+      'POST /api/cloud/communities/:communityId/claim-link',
+      'POST /api/cloud/communities/:communityId/keep',
+      'POST /api/cloud/communities/:communityId/restorations',
+    ].map((door) => [
+      `${door} skips ALL /api/cloud/communities/*`,
+      'Its `hosted-spaces` precheck answers `spaces_disabled` first while spaces are off, and `noStore`.',
+    ])
+  ),
   'GET /api/tasks skips ALL /api/tasks': TASK_STEP_UP_WRITES_ONLY,
   'GET /api/tasks skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
   'GET /api/tasks/runs skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,

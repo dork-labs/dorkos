@@ -74,7 +74,27 @@
       "bar": "account-decision",
       "reason": "The account, behind its owner bar, as the hand route ran it."
     },
+    "POST /api/cloud/account/deletion": {
+      "reach": "refused",
+      "reason": "An account-owner hold, whose front-door half refuses the network."
+    },
     "POST /api/cloud/account/exports": {
+      "reach": "refused",
+      "reason": "An account-owner hold, whose front-door half refuses the network."
+    },
+    "POST /api/cloud/billing/:page": {
+      "reach": "refused",
+      "reason": "An account-owner hold, whose front-door half refuses the network."
+    },
+    "POST /api/cloud/communities": {
+      "reach": "refused",
+      "reason": "An account-owner hold, whose front-door half refuses the network."
+    },
+    "POST /api/cloud/communities/:communityId/claim-link": {
+      "reach": "refused",
+      "reason": "An account-owner hold, whose front-door half refuses the network."
+    },
+    "POST /api/cloud/communities/:communityId/keep": {
       "reach": "refused",
       "reason": "An account-owner hold, whose front-door half refuses the network."
     },
@@ -105,6 +125,10 @@
       "rules": ["none"],
       "bar": "account-decision",
       "reason": "The account, behind its owner bar, as the hand route ran it."
+    },
+    "POST /api/cloud/seats/:seatId/assign": {
+      "reach": "refused",
+      "reason": "An account-owner hold, whose front-door half refuses the network."
     },
     "POST /api/cloud/seats/:seatId/release": {
       "reach": "handler-rules",

@@ -15,8 +15,8 @@ import { createTransportApiClient } from './api-client';
 export function createConnectorSpendingMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   return {
-    getConnectorSpending(): Promise<SpendingSummary> {
-      return api.call('connectors.getSpending', {});
+    async getConnectorSpending(): Promise<SpendingSummary> {
+      return (await api.call('connectors.get_spending', {})) as SpendingSummary;
     },
 
     setConnectorSpendingLimit(limitMicro: string | null): Promise<SpendingSummary> {

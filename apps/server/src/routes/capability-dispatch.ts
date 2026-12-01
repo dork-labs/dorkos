@@ -14,7 +14,7 @@
  * | --- | --- |
  * | The capability ran | the route's success status (`200` unless declared) |
  * | A person must approve first | `202`, the approval payload (not an error) |
- * | A declared precheck found its part of DorkOS not started (`http.precheck`) | `503` problem, first |
+ * | A declared precheck refused (`http.precheck`): a part of DorkOS not started, spaces off, a hub | its problem (`503`, `404`, `409`), first |
  * | A caller that is not a person called a person-only capability (`http.audience: 'person'`) | `403` problem, `person_only` (from `registry.invoke`) |
  * | The account-decision bar refused (`http.callerBar: 'account-decision'`) | its `403`/`401` problem, before the input is read |
  * | The person bar refused (`http.callerBar: 'person'`) | its `403` problem, before the input is read |
@@ -159,7 +159,7 @@ export interface CapabilityDoorPorts {
    * registry refuses such a capability `person_only`.
    */
   accountDecision?: AccountDecisionPolicy;
-  /** Each declared precheck (`http.precheck`): its `503` problem, or `undefined` to go on. */
+  /** Each declared precheck (`http.precheck`): its problem, or `undefined` to go on. */
   prechecks?: Partial<Record<HttpPrecheck, () => Problem | undefined>>;
 }
 

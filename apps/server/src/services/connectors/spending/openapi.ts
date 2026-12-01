@@ -22,7 +22,7 @@ const invalid = problemResponse(
 );
 
 /**
- * Register the spending routes.
+ * Register the spending writes.
  *
  * @param registry - The OpenAPI registry.
  */
@@ -31,16 +31,7 @@ export function registerConnectorSpendingOpenApi(registry: OpenAPIRegistry): voi
     description: 'This month’s limit, prices and spending.',
     content: { 'application/json': { schema: SpendingSummarySchema } },
   };
-  registry.registerPath({
-    method: 'get',
-    path: '/api/connectors/spending',
-    tags: ['Connections'],
-    summary: 'Read the monthly spend limit and what agents spent this month',
-    responses: {
-      500: INTERNAL_ERROR_RESPONSE,
-      200: ok,
-    },
-  });
+  // `GET /api/connectors/spending` is `connectors.get_spending`, described by the mount.
   registry.registerPath({
     method: 'put',
     path: '/api/connectors/spending/limit',
