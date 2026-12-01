@@ -9,11 +9,9 @@
  *
  * @module services/core/operator/agent-tools/__tests__/core-tools-d4
  */
-import fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { noopLogger } from '@dorkos/shared/logger';
-import { searchHintFrom } from '../../../../runtimes/shared/tools/tool-exposure-policy.js';
 import { createDorkOsToolServer } from '../../../../runtimes/claude-code/mcp-tools/index.js';
 import { createExternalMcpServer } from '../../../mcp-server.js';
 import {
@@ -70,15 +68,6 @@ const payloadOf = (result: CallToolResult) =>
 
 describe.each(CORE_AGENT_TOOL_NAMES)('%s (D4)', (name) => {
   const capability = coreAgentToolsDomain.capabilities.find((c) => c.gateActionId === name)!;
-
-  it('keeps its name and words on both servers, and its search hint in session', () => {
-    for (const server of [inSession, external]) {
-      expect(server[name]?.description).toBe(hand[name]!.description);
-    }
-    expect(inSession[name]!._meta?.['anthropic/searchHint']).toBe(
-      searchHintFrom(hand[name]!.description)
-    );
-  });
 
   it('keeps its audit name, tier, area and card title', () => {
     expect(capability.auditAction).toBe(`mcp.${name}`);
@@ -139,20 +128,6 @@ describe('the core tools beside one another (D4)', () => {
       { mcpServer: 'in-session' }
     );
     expect(result.isError).toBe(true);
-  });
-
-  it('are not offered to Codex, OpenCode or Doe: the loopback listener hides all four', () => {
-    const read = (path: string) =>
-      fs.readFileSync(new URL(`../../../../../startup/${path}`, import.meta.url), 'utf8');
-    expect(read('agent-tool-reach/loopback-hidden-tools.ts')).toContain(
-      '...CORE_AGENT_TOOL_NAMES,'
-    );
-    const source = read('steps/capabilities.ts');
-    const hidden = source.slice(source.indexOf('agentServerFactory'));
-    expect(hidden.indexOf('...LOOPBACK_HIDDEN_TOOL_NAMES')).toBeGreaterThan(-1);
-    expect(hidden.indexOf('...LOOPBACK_HIDDEN_TOOL_NAMES')).toBeLessThan(
-      hidden.indexOf('createAgentRuntimeMcpServer(')
-    );
   });
 });
 

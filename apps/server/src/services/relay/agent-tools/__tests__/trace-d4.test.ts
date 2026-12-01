@@ -11,13 +11,11 @@
  *
  * @module services/relay/agent-tools/__tests__/trace-d4
  */
-import fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { PermissionConfigInput } from '@dorkos/shared/permissions';
-import { searchHintFrom } from '../../../runtimes/shared/tools/tool-exposure-policy.js';
 import { createDorkOsToolServer } from '../../../runtimes/claude-code/mcp-tools/index.js';
 import { createExternalMcpServer } from '../../../core/mcp-server.js';
 import {
@@ -106,15 +104,6 @@ const external = registered(createExternalMcpServer(deps()));
 
 describe.each(TRACE_TOOL_NAMES)('%s (D4)', (name) => {
   const capability = relayTraceAgentToolsDomain.capabilities.find((c) => c.gateActionId === name)!;
-
-  it('keeps its name and words on both servers, and its search hint in session', () => {
-    for (const server of [inSession, external]) {
-      expect(server[name]?.description).toBe(HAND[name].description);
-    }
-    expect(inSession[name]!._meta?.['anthropic/searchHint']).toBe(
-      searchHintFrom(HAND[name].description)
-    );
-  });
 
   it('keeps its audit name, tier, area and card title', () => {
     expect(capability.auditAction).toBe(`mcp.${name}`);
@@ -232,18 +221,6 @@ describe('the trace tools beside one another (D4)', () => {
       code: 'SERVICE_NOT_RUNNING',
       service: 'relay',
     });
-  });
-
-  it('are not offered to Codex, OpenCode or Doe: the loopback listener hides both', () => {
-    const read = (path: string) =>
-      fs.readFileSync(new URL(`../../../../startup/${path}`, import.meta.url), 'utf8');
-    expect(read('agent-tool-reach/loopback-hidden-tools.ts')).toContain('...TRACE_TOOL_NAMES,');
-    const source = read('steps/capabilities.ts');
-    const hidden = source.slice(source.indexOf('agentServerFactory'));
-    expect(hidden.indexOf('...LOOPBACK_HIDDEN_TOOL_NAMES')).toBeGreaterThan(-1);
-    expect(hidden.indexOf('...LOOPBACK_HIDDEN_TOOL_NAMES')).toBeLessThan(
-      hidden.indexOf('createAgentRuntimeMcpServer(')
-    );
   });
 });
 

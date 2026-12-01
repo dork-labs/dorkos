@@ -1,14 +1,13 @@
 /**
  * The permission-area census (spec `agent-permissions` D2): every action an
- * agent can reach — every registry capability, every hand-registered MCP tool —
- * either declares the area a person switches it with, or says in writing why it
- * has none.
+ * agent can reach, every registry capability, either declares the area a person
+ * switches it with, or says in writing why it has none.
  *
- * Walks the WHOLE docs registry (every domain, composed unconditionally) and the
- * hand-registered tool table, so an action added anywhere is counted the day it
- * lands. Every area's membership is pinned by name: an action that silently
+ * Walks the WHOLE docs registry (every domain, composed unconditionally), so an
+ * action added anywhere is counted the day it lands. Which area each action is
+ * in is pinned by id in `capability-pin-census.json`: an action that silently
  * lost its area would move from "what the person set for that area" to
- * "reachable by every agent", and nothing else would notice.
+ * "reachable by every agent", and that census turns red.
  *
  * Flag-gated domains are counted too: the census turns their flags on, so a tool hidden behind
  * one cannot land without an area and ship that way when the flag flips (DOR-3953).
@@ -43,128 +42,6 @@ function everyAction(): CensusEntry[] {
   return capabilities;
 }
 
-/**
- * Every area's members, by id, as spec `agent-permissions` D2 assigns them.
- * Reach & secrets has no static member on purpose: it is reached by input, when
- * a config patch touches a setting like the tunnel (asserted separately below).
- */
-const EXPECTED_MEMBERS: Record<string, readonly string[]> = {
-  rooms: [
-    'rooms.add_members',
-    'rooms.archive',
-    'rooms.create',
-    'rooms.leave',
-    'rooms.merge',
-    'rooms.remove_members',
-    'rooms.reseat',
-    'rooms.set_up_files',
-    'rooms.update',
-  ],
-  tasks: [
-    'tasks_create',
-    'tasks_delete',
-    'tasks_get_run_history',
-    'tasks_list',
-    'tasks_update',
-    // The app's task and run reads, on their REST paths (DOR-4978).
-    'tasks.view_list',
-    'tasks.view_runs',
-    'tasks.view_run',
-  ],
-  agents: [
-    'create_agent',
-    'mesh_deny',
-    'mesh_discover',
-    'mesh_inspect',
-    'mesh_list',
-    'mesh_query_topology',
-    'mesh_register',
-    'mesh_status',
-    'mesh_unregister',
-    'operator.sidebar_add_to_group',
-    'operator.sidebar_remove_from_group',
-    'operator.update_agent',
-    'operator.update_agent_config',
-    'operator.update_agent_execution',
-    'session_start',
-    'work-queue.add',
-    'work-queue.configure',
-    'work-queue.read_agent',
-    'work-queue.reorder',
-    'work-queue.requeue',
-    'work-queue.remove',
-  ],
-  // One action, an agent summarizing its own conversation (DOR-2732).
-  own_chat: ['session.compact'],
-  // An agent's to-do promises (DOR-3936), and the flag-gated to-dos that start another agent's
-  // turn (DOR-3953); before, each had no area.
-  todos: [
-    'todo_promises.add',
-    'todo_promises.list',
-    'todo_promises.update',
-    'todos.add',
-    'todos.list',
-    'todos.update',
-    // The app's reads, on their REST paths (DOR-4978).
-    'todos.view_promises',
-    'todos.view_list',
-    'todos.view_card',
-  ],
-  // Chats messaging chats (spec `spin-off-chats`); the relay send, inbox and
-  // endpoint tools retired for them.
-  messages: [
-    'chat.read',
-    'chat.send',
-    'chat.stop',
-    'chat.view_received_message',
-    'relay_get_metrics',
-    'relay_get_trace',
-    'relay_list_endpoints',
-    'relay_notify_user',
-  ],
-  connections: [
-    'binding_create',
-    'binding_delete',
-    'binding_list',
-    'binding_list_sessions',
-    'relay_disable_adapter',
-    'relay_enable_adapter',
-    'relay_list_adapters',
-    'relay_reload_adapters',
-  ],
-  packages: [
-    'create_extension',
-    'marketplace.create_package',
-    'marketplace.install',
-    'marketplace.uninstall',
-    'marketplace.update',
-    'mcp.add',
-    'mcp.disable',
-    'mcp.enable',
-    'mcp.import',
-    'mcp.remove',
-    'mcp.set_client',
-    'mcp.signin',
-    'mcp.test',
-    'mcp.update',
-    'reload_extensions',
-    'test_extension',
-  ],
-  // Extension tools (DOR-2685) have no static member on purpose: every action
-  // in this area is contributed to the live registry by a running extension,
-  // and the docs registry composes no extension.
-  extensions: [],
-  settings: ['operator.config_patch'],
-  safety: ['operator.update_agent_boundaries'],
-  permissions: [
-    'connectors.approve_request',
-    'connectors.narrow_agent_access',
-    'connectors.undo_access_change',
-    'permissions.change',
-  ],
-  reach: [],
-};
-
 /** Flag-gated domains on, before `everyAction()` composes the registry at collection time. */
 const flags = env as { DORKOS_TODOS_ENABLED: boolean };
 const AMBIENT_TODOS = flags.DORKOS_TODOS_ENABLED;
@@ -186,11 +63,6 @@ describe('permission-area census', () => {
       .filter((a) => a.area === null && (!a.areaNote || a.areaNote.trim() === ''))
       .map((a) => a.id);
     expect(unexplained).toEqual([]);
-  });
-
-  it('counts the flag-gated to-do tools', () => {
-    const ids = actions.map((a) => a.id);
-    expect(ids).toEqual(expect.arrayContaining(['todos.add', 'todos.list', 'todos.update']));
   });
 
   /**
@@ -260,16 +132,6 @@ describe('permission-area census', () => {
     const create = composeCapabilityRegistryForDocs().get('rooms.create');
     expect(create).toBeDefined();
     expect(serializeCapability(create!).area).toBe('rooms');
-  });
-
-  it('pins every area to exactly the actions the spec puts in it', () => {
-    for (const area of PERMISSION_AREA_IDS) {
-      const members = actions
-        .filter((a) => a.area === area)
-        .map((a) => a.id)
-        .sort();
-      expect(members, area).toEqual([...EXPECTED_MEMBERS[area]!].sort());
-    }
   });
 
   it('gives every static area something to switch, Reach & secrets by input', () => {

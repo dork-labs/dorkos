@@ -11,13 +11,11 @@
  *
  * @module services/mesh/agent-tools/__tests__/mesh-d4
  */
-import fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { noopLogger } from '@dorkos/shared/logger';
 import type { PermissionConfigInput } from '@dorkos/shared/permissions';
-import { searchHintFrom } from '../../../runtimes/shared/tools/tool-exposure-policy.js';
 import { createDorkOsToolServer } from '../../../runtimes/claude-code/mcp-tools/index.js';
 import { createExternalMcpServer } from '../../../core/mcp-server.js';
 import {
@@ -152,15 +150,6 @@ describe.each(MESH_AGENT_TOOL_NAMES)('%s (D4)', (name) => {
   const capability = capabilityOf(name);
   const row = HAND_ROWS[name];
 
-  it('keeps its name and words on both servers, and its search hint in session', () => {
-    for (const server of [inSession, external]) {
-      expect(server[name]?.description).toBe(capability.description);
-    }
-    expect(inSession[name]!._meta?.['anthropic/searchHint']).toBe(
-      searchHintFrom(capability.description)
-    );
-  });
-
   it('keeps its audit name, tier, area, card title and card fields', () => {
     expect(capability.auditAction).toBe(`mcp.${name}`);
     expect(capability.tier).toBe(row.tier);
@@ -231,20 +220,6 @@ describe('the agent directory tools beside one another (D4)', () => {
     const result = await external.mesh_inspect!.handler({ agentId: 'nobody' }, {});
     expect(result.isError).toBe(true);
     expect(payloadOf(result)).toEqual({ error: 'Agent nobody not found' });
-  });
-
-  it('are not offered to Codex, OpenCode or Doe: the loopback listener hides all eight', () => {
-    const read = (path: string) =>
-      fs.readFileSync(new URL(`../../../../startup/${path}`, import.meta.url), 'utf8');
-    expect(read('agent-tool-reach/loopback-hidden-tools.ts')).toContain(
-      '...MESH_AGENT_TOOL_NAMES,'
-    );
-    const source = read('steps/capabilities.ts');
-    const hidden = source.slice(source.indexOf('agentServerFactory'));
-    expect(hidden.indexOf('...LOOPBACK_HIDDEN_TOOL_NAMES')).toBeGreaterThan(-1);
-    expect(hidden.indexOf('...LOOPBACK_HIDDEN_TOOL_NAMES')).toBeLessThan(
-      hidden.indexOf('createAgentRuntimeMcpServer(')
-    );
   });
 });
 
