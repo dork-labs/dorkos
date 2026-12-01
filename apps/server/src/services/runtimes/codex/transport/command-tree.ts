@@ -31,6 +31,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { logger } from '../../../../lib/logger.js';
 import type { CodexJsonRpcClient } from '../app-server/json-rpc-client.js';
+import { childEnvironment } from '../../shared/runtime-environment-config.js';
 
 const run = promisify(execFile);
 
@@ -62,7 +63,10 @@ export interface ProcessTable {
 export const systemProcessTable: ProcessTable = {
   async childrenOf(pid) {
     try {
-      const { stdout } = await run('pgrep', ['-P', String(pid)], { timeout: 2_000 });
+      const { stdout } = await run('pgrep', ['-P', String(pid)], {
+        timeout: 2_000,
+        env: childEnvironment('codex', 'process-inspection', { LC_ALL: 'C' }),
+      });
       return stdout.split('\n').filter(Boolean).map(Number);
     } catch {
       return []; // pgrep exits 1 when there are none.
@@ -70,7 +74,11 @@ export const systemProcessTable: ProcessTable = {
   },
   async startedAt(pid) {
     try {
-      const { stdout } = await run('ps', ['-o', 'lstart=', '-p', String(pid)], { timeout: 2_000 });
+      // The C locale keeps two readings of one process's `lstart` comparable.
+      const { stdout } = await run('ps', ['-o', 'lstart=', '-p', String(pid)], {
+        timeout: 2_000,
+        env: childEnvironment('codex', 'process-inspection', { LC_ALL: 'C' }),
+      });
       return stdout.trim() || undefined;
     } catch {
       return undefined; // ps exits 1 when the pid is gone.
