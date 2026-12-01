@@ -357,7 +357,7 @@ gates:
     purpose: Never gates a merge. Cuts release/vX.Y.Z at P and opens the release PR with the merge-tail app token, only while DAILY_RELEASE_LIVE is on; a rollback cuts release/vX.Y.(Z+1) at P_prev the same way, after its hold (DOR-5123).
   - id: wf.daily-release.advance
     source: .github/workflows/daily-release.yml
-    purpose: Never gates a merge. Tags a merged release PR and dispatches the native artifact, or dispatches release-publish.yml once that is green, only while DAILY_RELEASE_LIVE is on (DOR-5123).
+    purpose: Never gates a merge. Tags a merged release PR and dispatches the native artifact, or dispatches release-publish.yml once that is green; once npm has the version, makes the draft GitHub release and dispatches desktop-release.yml and publish-docker.yml, then update-homebrew.yml once it is published, and commits the back-merge through the Git Data API and opens its PR to main (a refused step opens one issue); only while DAILY_RELEASE_LIVE is on (DOR-5123, DOR-5574).
   - id: wf.daily-release.slot-done
     source: .github/workflows/daily-release.yml
     purpose: Never gates a merge. Uploads the day's timed-slot artifact once a slot run's plan and chosen step finished, so no later cron or backstop run repeats the day's slot.

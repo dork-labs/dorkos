@@ -130,6 +130,9 @@ export const REPO_WIDE_SUITES = [
   'release-checks/__tests__/chromium-age.test.ts',
   // Import packages/cli/scripts/release-branch/rules.ts: the release commit must
   // pass the release-branch-contents rule, so a change there can turn these red.
+  'release/__tests__/backmerge-checks.test.ts',
+  'release/__tests__/backmerge-pick.test.ts',
+  'release/__tests__/backmerge.test.ts',
   'release/__tests__/git-data-commit.test.ts',
   'release/__tests__/release-commit-cli.test.ts',
   'release/__tests__/release-commit-commit.test.ts',
