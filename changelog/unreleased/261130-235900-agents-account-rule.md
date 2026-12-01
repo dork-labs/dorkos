@@ -5,6 +5,7 @@ covers:
   - 'fix(runs): an automatic account move never lands on anything that bills'
   - 'refactor(runs): the account preview is read-only, and one filter decides who may be picked'
   - 'fix(runs): an automatic account move never lands on anything that bills'
+  - 'fix(runs): the account filter judges the main sign-in and credits by folder'
 ---
 
 ### Changed

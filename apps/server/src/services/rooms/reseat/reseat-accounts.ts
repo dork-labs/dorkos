@@ -92,6 +92,7 @@ export function reseatCandidates(
     (row) =>
       row.runtime === runtime &&
       row.id !== CREDITS_ACCOUNT_ID &&
+      row.creditsFolder !== true &&
       (runtime !== 'claude-code' ||
         (row.usage.path !== null &&
           (opts.signinHealthy?.(row.usage.path) ?? mayAutoPickClaudeRoot(row.usage.path)))) &&
@@ -101,14 +102,17 @@ export function reseatCandidates(
 }
 
 /**
- * Whether an account is the runtime's main one, which no automatic pick for
- * agent work lands on: an agent's own seat move (DOR-3145) or a scheduled run
+ * Whether an account is the runtime's main one, judged by its folder (the main
+ * row, its alias, or any row on Main's folder; DOR-3591 M1), which no automatic
+ * pick for agent work lands on: an agent's own seat move (DOR-3145) or a scheduled run
  * moving off a spent account (DOR-5097).
  *
  * @param row - The ranked account.
  */
-export function isMainAccount(row: Pick<RankedAccount, 'id' | 'isDefault'>): boolean {
-  return row.isDefault === true || row.id === IMPLICIT_ACCOUNT_ID;
+export function isMainAccount(
+  row: Pick<RankedAccount, 'id' | 'isDefault' | 'mainSignIn'>
+): boolean {
+  return row.isDefault === true || row.mainSignIn === true || row.id === IMPLICIT_ACCOUNT_ID;
 }
 
 /**
