@@ -5,6 +5,9 @@
  * credits, never one that is out or nearly out. None left: the earliest time
  * any of them is usable again, so the room can say when.
  */
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CREDITS_ACCOUNT_ID, type AccountUsage } from '@dorkos/shared/account-usage';
 import type { RankedAccount } from '../../../core/usage/account-ranking.js';
@@ -225,6 +228,35 @@ describe('the turn account rule’s facts (DOR-5190)', () => {
         () => 0
       ).map((f) => f.id)
     ).toEqual(['quarry']);
+  });
+
+  // DOR-3248: an account folder whose own settings name a key bills per token.
+  it('never offers or picks a folder whose settings bill per token on its own', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'keyed-'));
+    writeFileSync(
+      join(dir, 'settings.json'),
+      JSON.stringify({ env: { ANTHROPIC_API_KEY: 'edge-test-only' } })
+    );
+    const keyed = row('keyed');
+    keyed.usage = { ...keyed.usage, path: dir };
+    const ranking = [row('meadow'), keyed, row('quarry')];
+    expect(moveTargetFacts(ranking, 'claude-code', 'meadow', () => 0).map((f) => f.id)).toEqual([
+      'quarry',
+    ]);
+    expect(
+      pickReseatAccount([row('meadow'), keyed], {
+        runtime: 'claude-code',
+        currentAccountId: 'meadow',
+      })
+    ).toMatchObject({ kind: 'none' });
+    // A person naming it still may: the guard is on automatic moves.
+    expect(
+      pickReseatAccount(
+        [keyed],
+        { runtime: 'claude-code', currentAccountId: 'meadow' },
+        { keptOut: true }
+      )
+    ).toMatchObject({ kind: 'move', account: { id: 'keyed' } });
   });
 
   it('offers the accounts a run could move to, keeping out ones for their reset time', () => {

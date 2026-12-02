@@ -12,7 +12,16 @@ const NOW = Date.parse('2026-11-30T12:00:00Z');
 const OUT = { room: 'out', usableAgainAt: '2026-11-30T14:00:00Z' } as const;
 
 function account(id: string, extra: Partial<AccountFact> = {}): AccountFact {
-  return { id, label: id, main: false, room: 'ok', usableAgainAt: null, liveRuns: 0, ...extra };
+  return {
+    id,
+    label: id,
+    main: false,
+    room: 'ok',
+    usableAgainAt: null,
+    liveRuns: 0,
+    subscription: true,
+    ...extra,
+  };
 }
 
 function facts(

@@ -11,6 +11,7 @@ import {
   type LoginIdentityView,
 } from '../../../health/account-signin-policy.js';
 import { claudeConfigDirEnv } from '../claude-config-dir.js';
+import { launchBillsOwnPlan } from '../messaging/launch/launch-billing.js';
 
 const MetadataSchema = z.object({
   oauthAccount: z.object({
@@ -77,6 +78,19 @@ export function accountLoginIdentity(root: string): LoginIdentityView {
  */
 export function mayAutoPickClaudeRoot(root: string): boolean {
   return mayAutoPick(accountLoginIdentity(root).state);
+}
+
+/**
+ * Whether a launch on this folder is proved to bill the folder's own plan: its
+ * `settings.json` names no API key, gateway token, key helper, other endpoint
+ * or other provider. DorkOS picks a folder on its own only when this holds as
+ * well as {@link mayAutoPickClaudeRoot} (DOR-3248: an automatic move never
+ * lands on anything that bills). Unreadable settings count as not proved.
+ *
+ * @param root - A Claude account folder.
+ */
+export function claudeRootBillsOwnPlan(root: string): boolean {
+  return launchBillsOwnPlan({ root });
 }
 
 /** One sign-in a person should look at: new, or no longer what it was. */
