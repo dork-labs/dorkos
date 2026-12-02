@@ -120,14 +120,14 @@ describe('AddMcpServerForm', () => {
     const transport = createMockTransport({
       addAgentMcpServer: vi
         .fn()
-        .mockRejectedValue(Object.assign(new Error(sentence), { code: 'not_from_wifi' })),
+        .mockRejectedValue(Object.assign(new Error(sentence), { code: 'not_from_network' })),
     });
     renderForm(transport, TRANSPORTS);
     addHttpServer();
     const shown = await screen.findByText(sentence);
     expect(shown.getAttribute('data-tone')).toBe('info');
     expect(shown.className).not.toContain('text-destructive');
-    expect(screen.queryByText(/not_from_wifi/)).toBeNull();
+    expect(screen.queryByText(/not_from_network/)).toBeNull();
   });
 
   it('on the network says no up front and never sends the add (DOR-2969)', async () => {

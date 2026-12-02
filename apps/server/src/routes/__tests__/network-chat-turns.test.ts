@@ -284,7 +284,7 @@ describe("the owner's own sign-in on the network (DOR-3242)", () => {
       .set('x-test-signed-in', 'owner')
       .send({ permissionMode: 'bypassPermissions' });
     expect(res.status).toBe(403);
-    expect(res.body).toMatchObject({ detail: NETWORK_RAISE_REFUSAL, code: 'not_from_wifi' });
+    expect(res.body).toMatchObject({ detail: NETWORK_RAISE_REFUSAL, code: 'not_from_network' });
   });
 });
 
@@ -477,7 +477,7 @@ describe("a chat's permission mode from the network", () => {
       .set('x-test-via', 'wifi')
       .send({ permissionMode: 'bypassPermissions' });
     expect(res.status).toBe(403);
-    expect(res.body).toMatchObject({ detail: NETWORK_RAISE_REFUSAL, code: 'not_from_wifi' });
+    expect(res.body).toMatchObject({ detail: NETWORK_RAISE_REFUSAL, code: 'not_from_network' });
     expect(fakeRuntime.updateSession).not.toHaveBeenCalled();
   });
 

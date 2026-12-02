@@ -1,7 +1,7 @@
 /**
  * From the network an approval may only be denied (DOR-3648; earlier DOR-2969
  * part 3): a tool prompt's always-allow and an extension's "next time, on its
- * own" are refused with `NOT_FROM_WIFI`, while a denial still lands. The capability approvals' `answer: 'always'` is covered beside the
+ * own" are refused with `NOT_FROM_NETWORK`, while a denial still lands. The capability approvals' `answer: 'always'` is covered beside the
  * other network approval cases in `capabilities-invoke.test.ts`.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -31,7 +31,7 @@ import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { markIngress, type IngressKind } from '../../services/core/remote/ingress-mark.js';
-import { NOT_FROM_WIFI } from '../../services/core/auth/sessions/network-level.js';
+import { NOT_FROM_NETWORK } from '../../services/core/auth/sessions/network-level.js';
 import {
   getOrCreateProjector,
   disposeProjector,
@@ -78,7 +78,7 @@ describe('a tool prompt in a chat', () => {
     expect(res.status).toBe(403);
     expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
     expect(res.body).toMatchObject({
-      code: 'not_from_wifi',
+      code: 'not_from_network',
       detail: 'Answer at your computer or over Remote Access.',
     });
     expect(fakeRuntime.approveTool).not.toHaveBeenCalled();
@@ -90,7 +90,7 @@ describe('a tool prompt in a chat', () => {
       .send({ kind: 'approve', toolCallId: 'tc-1' });
     expect(once.status).toBe(403);
     expect(once.body).toMatchObject({
-      code: 'not_from_wifi',
+      code: 'not_from_network',
       detail: 'Answer at your computer or over Remote Access.',
     });
     expect(once.body.heldActionId).toBeUndefined();
@@ -132,7 +132,7 @@ describe("an extension's next-time offer", () => {
       .post(`/api/extension-decisions/${DECISION_ID}/offer`)
       .send({ accept: true });
     expect(yes.status).toBe(403);
-    expect(yes.body.code).toBe('not_from_wifi');
+    expect(yes.body.code).toBe('not_from_network');
     expect(inbox.answerOffer).not.toHaveBeenCalled();
     const no = await request(app('wifi'))
       .post(`/api/extension-decisions/${DECISION_ID}/offer`)

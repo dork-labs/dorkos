@@ -64,7 +64,7 @@ describe('NetworkSignInScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     await waitFor(() => expect(getAuthRequired()).toBe(false));
     const finish = fetchMock.mock.calls[1]!;
-    expect(finish[0]).toBe('/api/wifi-sign-in/finish');
+    expect(finish[0]).toBe('/api/network-sign-in/finish');
     expect(JSON.parse(String(finish[1]!.body))).toEqual({
       requestId: 'secret-id',
       code: 'abcd2345',

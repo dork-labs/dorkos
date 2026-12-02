@@ -630,7 +630,7 @@ export function createApprovalsRoutes(
         if (!('facts' in person)) return person;
         // The same network rule as the request: a confirmation finished on the network allows nothing.
         const network = refuseApprovalYesFromNetwork(confirming);
-        if (network) return refused(problemBody('not_from_wifi', { detail: network.error }));
+        if (network) return refused(problemBody('not_from_network', { detail: network.error }));
         const spendAtConfirm = refuseSpend(confirming);
         if (spendAtConfirm) return refused(spendAtConfirm);
         return apply({ ...person, answeringFrom: from, confirmedWith: 'password' }, hash);
@@ -692,7 +692,7 @@ export function createApprovalsRoutes(
     // may run at its own level (DOR-3037). A bare Deny still lands, and so does
     // the owner's own reason (DOR-3242).
     if (reason?.trim() && networkTurnHeld(honoRequestFacts(c))) {
-      return problem(c, 'not_from_wifi', { detail: NETWORK_DENY_REASON_REFUSAL });
+      return problem(c, 'not_from_network', { detail: NETWORK_DENY_REASON_REFUSAL });
     }
     const id = c.req.param('id');
     const scope = approvals.answerScope(id);
@@ -723,7 +723,7 @@ export function createApprovalsRoutes(
       // destructive (DOR-2969), raising what agents may do (DOR-3037) and a
       // paid run (DOR-4204 PR 2, Security Must 2).
       const network = refuseApprovalYesFromNetwork(honoRequestFacts(c));
-      if (network) return problem(c, 'not_from_wifi', { detail: network.error });
+      if (network) return problem(c, 'not_from_network', { detail: network.error });
     }
     const parsed = ApprovalDecisionBodySchema.safeParse(raw);
     if (!parsed.success) return validationProblem(c, parsed.error);

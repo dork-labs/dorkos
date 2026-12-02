@@ -72,7 +72,7 @@ const ANSWERS: Record<string, Record<Caller, string>> = {
     person: '428 step_up_required',
     agent: '403 person_only',
     program: '403 person_only',
-    wifi: '403 not_from_wifi',
+    wifi: '403 not_from_network',
     'no session': '401 AUTH_REQUIRED',
     'person, by tunnel': '401 AUTH_REQUIRED',
   },
@@ -83,7 +83,7 @@ const ANSWERS: Record<string, Record<Caller, string>> = {
     person: '400 invalid_request',
     agent: '403 operator_only',
     program: '400 invalid_request',
-    wifi: '403 not_from_wifi',
+    wifi: '403 not_from_network',
     'no session': '400 invalid_request',
     'person, by tunnel': '403 operator_only',
   },
@@ -223,7 +223,7 @@ describe('the old paths are gone on every listener', () => {
     }
     // From the network the central list refuses the whole relay group first.
     expect(await answerOf(old, 'wifi')).toBe(
-      old.includes('/session-relay/') ? '403 not_from_wifi' : '404 not_found'
+      old.includes('/session-relay/') ? '403 not_from_network' : '404 not_found'
     );
     // With no sign-in here the gate refuses first: the old path is no exemption now.
     expect(await answerOf(old, 'no session')).toBe('401 AUTH_REQUIRED');

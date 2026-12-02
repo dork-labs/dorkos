@@ -92,7 +92,7 @@ describe('a sign-in the browser would drop', () => {
     try {
       const res = await signIn(LAN);
       expect(res.status).toBe(403);
-      expect(res.body.code).toBe('not_from_wifi');
+      expect(res.body.code).toBe('not_from_network');
     } finally {
       viaIngress = null;
     }

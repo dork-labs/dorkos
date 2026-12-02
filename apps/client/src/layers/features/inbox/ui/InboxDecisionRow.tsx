@@ -320,7 +320,7 @@ export function InboxDecisionRow({
   const reducedMotion = useReducedMotion();
   const busy = pending !== null;
   const history = actions === undefined;
-  const networkGrant = answerContext?.onWifi === true && requestCode !== undefined;
+  const networkGrant = answerContext?.onNetwork === true && requestCode !== undefined;
 
   const titleText = onOpen ? (
     <button

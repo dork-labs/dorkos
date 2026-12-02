@@ -157,7 +157,7 @@ describe('Security’s four conditions for the front-door bar (DOR-4978, t1j)', 
     const res = await owner.call('post', PATH, 'wifi').send(body);
     // Refused before any route, as the hand route was: this path acts only at this computer.
     expect(res.status).toBe(403);
-    expect(res.body.code).toBe('not_from_wifi');
+    expect(res.body.code).toBe('not_from_network');
     expect(res.body.heldActionId).toBeUndefined();
     expect(confirmFirstRows()).toEqual([]);
     expect(store.has(body.name)).toBe(false);

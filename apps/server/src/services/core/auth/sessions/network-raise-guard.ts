@@ -31,7 +31,7 @@ import {
   type PermissionsResponse,
 } from '@dorkos/shared/permissions';
 import { STATE_RANK, STOP_RANK } from '../../permissions/arrival-narrowing.js';
-import { NOT_FROM_WIFI } from './network-level.js';
+import { NOT_FROM_NETWORK } from './network-level.js';
 
 /** What a network sign-in reads when a write would raise permissions. */
 export const NETWORK_RAISE_REFUSAL = 'Raising permissions works only at this computer.';
@@ -40,8 +40,8 @@ export const NETWORK_RAISE_REFUSAL = 'Raising permissions works only at this com
 export const NETWORK_UNDO_REFUSAL = 'Undo permission changes at this computer.';
 
 /** The refusal body for a raise from the network. */
-export function networkRaiseRefusal(): { error: string; code: typeof NOT_FROM_WIFI } {
-  return { error: NETWORK_RAISE_REFUSAL, code: NOT_FROM_WIFI };
+export function networkRaiseRefusal(): { error: string; code: typeof NOT_FROM_NETWORK } {
+  return { error: NETWORK_RAISE_REFUSAL, code: NOT_FROM_NETWORK };
 }
 
 /**

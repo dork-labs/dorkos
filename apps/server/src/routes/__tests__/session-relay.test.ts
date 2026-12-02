@@ -328,7 +328,7 @@ describe.each(WRITES)('%s, the owner at this computer only', (label, send) => {
       expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
       // The mount refuses a network sign-in's change before the bar (DOR-4978): no network mode.
       const mounted = ingress === 'wifi' && ON_THE_MOUNT.includes(label);
-      expect(res.body.code).toBe(mounted ? 'not_from_wifi' : NEEDS_THIS_COMPUTER);
+      expect(res.body.code).toBe(mounted ? 'not_from_network' : NEEDS_THIS_COMPUTER);
       expect(res.body.detail).toBe(
         mounted ? 'Do this at this computer.' : 'Change this on the computer DorkOS runs on.'
       );

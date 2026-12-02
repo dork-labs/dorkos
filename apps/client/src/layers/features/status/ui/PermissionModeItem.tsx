@@ -165,7 +165,7 @@ export function PermissionModeItem({
   // §6). Read unconditionally, before the early returns below.
   const setControlCenterOpen = useAppStore((s) => s.setControlCenterOpen);
   // From the network a turn runs at the runtime's default at most (DOR-3037).
-  const onWifi = useOnNetwork();
+  const onNetwork = useOnNetwork();
 
   // The picker's panel state lives in a store so a surface that is not the
   // status line can ask for it — see `permission-picker-store`. Read here, above
@@ -220,7 +220,7 @@ export function PermissionModeItem({
   // From the network the line shows the level a turn sent from here really runs at:
   // the runtime's default, when the chat's own mode is looser (DOR-3037). The
   // dial below still shows, and changes, the chat's own mode.
-  const networkDescriptor = onWifi
+  const networkDescriptor = onNetwork
     ? allDescriptors.find((d) => d.id === caps?.permissionModes.default)
     : undefined;
   const networkCapped =

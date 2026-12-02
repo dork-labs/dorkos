@@ -8,7 +8,7 @@
  * (`isOnEncryptedConnection` in `../gate-policy.ts`). So a network sign-in gets
  * a lower level: it can chat, read, and answer
  * approvals that are not front-door settings, and is refused (403,
- * {@link NOT_FROM_WIFI}) on everything in {@link NETWORK_REFUSED_ROUTES}:
+ * {@link NOT_FROM_NETWORK}) on everything in {@link NETWORK_REFUSED_ROUTES}:
  *
  * - **the terminal**, over HTTP and its WebSocket;
  * - **file writes**: the file editor's saves, creating, moving and deleting
@@ -56,7 +56,7 @@ import { upgradeFacts } from '../../streams/stream-upgrade-auth.js';
 import { mayCarrySessionCookie } from './session-route.js';
 
 /** Refusal code for an action a network sign-in may not take. */
-export const NOT_FROM_WIFI = 'NOT_FROM_WIFI';
+export const NOT_FROM_NETWORK = 'NOT_FROM_NETWORK';
 
 /**
  * What a network sign-in reads when an action's tier is beyond its level: a
@@ -84,9 +84,9 @@ export const NETWORK_STANDING_YES_REFUSAL = 'Always allow is only available at t
 export function refuseStandingYesFromNetwork(
   facts: ClassifierFacts,
   standing: boolean
-): { error: string; code: typeof NOT_FROM_WIFI } | undefined {
+): { error: string; code: typeof NOT_FROM_NETWORK } | undefined {
   if (!standing || !isFromNetwork(facts)) return undefined;
-  return { error: NETWORK_STANDING_YES_REFUSAL, code: NOT_FROM_WIFI };
+  return { error: NETWORK_STANDING_YES_REFUSAL, code: NOT_FROM_NETWORK };
 }
 
 /** What kind of action a refused route is, for tests and the audit of the list. */
@@ -386,8 +386,8 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 export interface NetworkLevelRefusal {
   /** Always 403. */
   readonly status: 403;
-  /** Always {@link NOT_FROM_WIFI}. */
-  readonly code: typeof NOT_FROM_WIFI;
+  /** Always {@link NOT_FROM_NETWORK}. */
+  readonly code: typeof NOT_FROM_NETWORK;
   /** The plain sentence the person reads. */
   readonly error: string;
   /** Which refused route matched. */
@@ -466,7 +466,7 @@ export function networkLevelRefusal(request: NetworkLevelRequest): NetworkLevelR
   const keyOnly = authorization !== undefined && !mayCarrySessionCookie(cookie ?? '');
   const route = matchNetworkRefusedRoute(request.method, request.paths, keyOnly);
   if (!route) return undefined;
-  return { status: 403, code: NOT_FROM_WIFI, error: route.reason, surface: route.surface };
+  return { status: 403, code: NOT_FROM_NETWORK, error: route.reason, surface: route.surface };
 }
 
 /** Both spellings of a path: as sent, and decoded where it decodes. */
@@ -496,7 +496,7 @@ export function networkLevelMiddleware(): MiddlewareHandler<ApiEnv> {
       facts: honoRequestFacts(c),
     });
     // The problem code; `refusal.code` keeps the spelling its other senders share.
-    if (refusal) return problem(c, 'not_from_wifi', { detail: refusal.error });
+    if (refusal) return problem(c, 'not_from_network', { detail: refusal.error });
     await next();
   };
 }

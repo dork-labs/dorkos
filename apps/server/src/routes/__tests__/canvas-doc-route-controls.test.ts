@@ -398,7 +398,7 @@ describe('document route controls over the mounted app', () => {
       .set('Cookie', network)
       .send({ expiresAt: reviewed.body.expiresAt, reviewHash: reviewed.body.reviewHash });
     expect(refused.status).toBe(403);
-    expect(refused.body.code).toBe('not_from_wifi');
+    expect(refused.body.code).toBe('not_from_network');
     expect(grantRows()).toHaveLength(0);
     expect(db.select().from(approvalRows).all()).toHaveLength(approvalsBefore);
     await allow('helper');

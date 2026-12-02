@@ -280,8 +280,8 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
   ],
   // DOR-4744: a network device asks for a code and types it, with no password.
   'Signing in on Wi-Fi: a device by a code from this computer': [
-    'POST /api/wifi-sign-in/start',
-    'POST /api/wifi-sign-in/finish',
+    'POST /api/network-sign-in/start',
+    'POST /api/network-sign-in/finish',
   ],
   // DOR-3647: answers 404 on the network itself, before any check.
   'Passkey sign-in: refused on Wi-Fi by the route itself, before the gate': [

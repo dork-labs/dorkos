@@ -171,14 +171,14 @@ function PasskeyControls() {
  * over the network.
  */
 export function ApprovalPasskeys({ atThisComputer }: { atThisComputer: boolean }) {
-  const onWifi = useOnNetwork();
+  const onNetwork = useOnNetwork();
   return (
     <div className="space-y-1.5" data-testid="approval-passkeys-section">
       <p className="text-muted-foreground text-xs font-medium">Approvals from the web</p>
       <p className="text-muted-foreground text-xs">
         Approve tool calls from your hub with a passkey made for this computer.
       </p>
-      {onWifi || !atThisComputer ? (
+      {onNetwork || !atThisComputer ? (
         <p className="text-muted-foreground text-xs">Manage passkeys at this computer.</p>
       ) : (
         <PasskeyControls />

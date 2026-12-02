@@ -5790,7 +5790,7 @@ export const AuthRequiredBodySchema = z
   .object({
     error: z.string(),
     code: z.literal('AUTH_REQUIRED'),
-    signInWith: z.enum(['dorkos', 'wifi-code']).optional(),
+    signInWith: z.enum(['dorkos', 'network-code']).optional(),
   })
   .openapi('AuthRequired');
 

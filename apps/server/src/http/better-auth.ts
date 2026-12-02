@@ -91,7 +91,7 @@ export function mountBetterAuth(app: Hono<ApiEnv>, options: BetterAuthOptions): 
     // Over the network a device signs in with a code from this computer, never a
     // password (`sessions/network-auth-paths.ts`, DOR-4744). The listener's own mark decides.
     if (ingressOf(c.env.incoming) === 'wifi' && !networkAuthPathAllowed(authPath)) {
-      return problem(c, 'not_from_wifi', {
+      return problem(c, 'not_from_network', {
         detail: 'On your network, sign in with a code from the computer DorkOS runs on.',
       });
     }

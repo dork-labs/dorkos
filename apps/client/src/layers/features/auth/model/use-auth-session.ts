@@ -216,7 +216,7 @@ export function useNetworkCodeSignIn(): NetworkCodeSignIn {
   const ask = useCallback(async () => {
     setStep('asking');
     setError(null);
-    const res = await postSignIn('/wifi-sign-in/start', {}).catch(() => null);
+    const res = await postSignIn('/network-sign-in/start', {}).catch(() => null);
     if (!res?.ok || typeof res.body.requestId !== 'string') {
       setStep('idle');
       setError(
@@ -238,7 +238,9 @@ export function useNetworkCodeSignIn(): NetworkCodeSignIn {
       setStep('signing-in');
       setError(null);
       invalidateProtectedCommunityState(queryClient);
-      const res = await postSignIn('/wifi-sign-in/finish', { requestId, code }).catch(() => null);
+      const res = await postSignIn('/network-sign-in/finish', { requestId, code }).catch(
+        () => null
+      );
       if (!res?.ok) {
         const tooMany = res?.status === 429;
         setStep(tooMany ? 'idle' : 'waiting');

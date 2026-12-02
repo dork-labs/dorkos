@@ -55,7 +55,7 @@ export const NETWORK_AGENT_FILES_REFUSAL = "Change an agent's instructions at th
 export const refuseAgentSelfFilesFromNetwork: MiddlewareHandler<ApiEnv> = async (c, next) => {
   const named = namedInstructionFields(readJsonBody(c)).length > 0;
   if (named && isFromNetwork(honoRequestFacts(c))) {
-    return problem(c, 'not_from_wifi', { detail: NETWORK_AGENT_FILES_REFUSAL });
+    return problem(c, 'not_from_network', { detail: NETWORK_AGENT_FILES_REFUSAL });
   }
   await next();
 };

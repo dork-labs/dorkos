@@ -72,7 +72,7 @@ describe('device trust census', () => {
     const offenders = files
       .filter(({ rel }) => /(^|\/)(mcp|capabilities|mcp-tools|marketplace-mcp)\//.test(rel))
       .filter(({ text }) =>
-        /sign-in-requests|runs-agents|owner-factors|wifi-sign-in|owner-sign-in/.test(text)
+        /sign-in-requests|runs-agents|owner-factors|network-sign-in|owner-sign-in/.test(text)
       )
       .map(({ rel }) => rel);
     expect(offenders).toEqual([]);

@@ -291,8 +291,8 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
   const floor = approval.area !== null && isFloorArea(approval.area);
   // From the network an answer is Allow once or Deny (DOR-2969): Always allow is
   // neither offered nor suggested, and one line says where it lives.
-  const onWifi = useOnNetwork();
-  const offersAlways = approval.alwaysOffered && !onWifi && !approval.cannotAllow && !spend;
+  const onNetwork = useOnNetwork();
+  const offersAlways = approval.alwaysOffered && !onNetwork && !approval.cannotAllow && !spend;
   const suggest =
     offersAlways && approval.suggestAlways === true && !suggestionDismissed && !decision;
 
@@ -564,7 +564,7 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
               <ApprovalStepUpNote approval={approval} />
               <AskCard.Actions className="w-full flex-col items-stretch gap-2 md:w-auto md:flex-row md:items-center">
                 {/* A device on the network may only deny: the detail above stays, so the person sees what they refuse. */}
-                {!approval.cannotAllow && !onWifi && (
+                {!approval.cannotAllow && !onNetwork && (
                   <Button
                     size="sm"
                     data-slot="approval-allow"
@@ -640,7 +640,7 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
                 >
                   {approval.cannotAllow && !approval.serviceAction
                     ? 'Decline'
-                    : onWifi
+                    : onNetwork
                       ? 'Deny'
                       : 'Don’t allow'}
                 </Button>
@@ -649,7 +649,7 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
           )}
           {/* Why Always allow is missing, said once, and only where a setting
               could never change it. */}
-          {onWifi && approval.answerNeedsStepUp !== true && !decision && (
+          {onNetwork && approval.answerNeedsStepUp !== true && !decision && (
             <p
               data-slot="approval-network-line"
               className="text-muted-foreground text-2xs flex items-center gap-1"
@@ -657,7 +657,7 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
               <Lock className="size-3" aria-hidden /> {NETWORK_ALWAYS_ALLOW_LINE}
             </p>
           )}
-          {floor && !decision && !onWifi && (
+          {floor && !decision && !onNetwork && (
             <p
               data-slot="approval-floor-line"
               className="text-muted-foreground text-2xs max-w-xs @[34rem]/approval:text-right"

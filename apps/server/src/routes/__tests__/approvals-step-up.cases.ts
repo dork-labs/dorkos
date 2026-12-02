@@ -449,7 +449,7 @@ export function registerApprovalStepUpCases(): void {
         .set('Origin', ORIGIN)
         .send({ answer: 'always' });
       expect(always.status).toBe(403);
-      expect(always.body.code).toBe('not_from_wifi');
+      expect(always.body.code).toBe('not_from_network');
       db.update(approvalRows)
         .set({ tier: 'destructive' })
         .where(eq(approvalRows.id, once.approvalId))
@@ -464,7 +464,7 @@ export function registerApprovalStepUpCases(): void {
       // Refused by the sheet (no password over plain network) or by the commit's own network rule.
       const finished = await confirm(held.body.heldActionId, 'wifi');
       expect(finished.body.ok === true ? finished.body.result.code : finished.body.code).toMatch(
-        /^(not_from_wifi|insecure_connection)$/
+        /^(not_from_network|insecure_connection)$/
       );
       expect(approvals.answerScope(ticket.approvalId)?.state).toBe('pending');
     });
@@ -474,7 +474,7 @@ export function registerApprovalStepUpCases(): void {
       const refused = await grant(ticket.approvalId, 'wifi');
       expect(refused.status).toBe(403);
       expect(refused.body).toMatchObject({
-        code: 'not_from_wifi',
+        code: 'not_from_network',
         detail: 'Answer at your computer or over Remote Access.',
       });
       expect(refused.body.heldActionId).toBeUndefined();

@@ -50,7 +50,7 @@ export function holdRemoteToolApproval(
 ): Response | undefined {
   const facts = honoRequestFacts(c);
   const network = refuseApprovalYesFromNetwork(facts);
-  if (network) return problem(c, 'not_from_wifi', { detail: network.error });
+  if (network) return problem(c, 'not_from_network', { detail: network.error });
   if (!grantsPower({ kind: action.always ? 'runtime-tool-always' : 'runtime-tool-once' }))
     return undefined;
   if (deskGoesOnWithoutSheet(facts)) return undefined;

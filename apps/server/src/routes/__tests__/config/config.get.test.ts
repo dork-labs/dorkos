@@ -40,11 +40,11 @@ describe('GET /api/config', () => {
     ['Wi-Fi', 'wifi', true, true],
   ] as const)(
     'describes approval confirmation from %s with server-owned facts',
-    async (_name, via, needsStepUp, onWifi) => {
+    async (_name, via, needsStepUp, onNetwork) => {
       caller.arrivedVia = via;
       expect((await getConfig()).approvalAnswerContext).toEqual({
         answerNeedsStepUp: needsStepUp,
-        onWifi,
+        onNetwork,
       });
     }
   );

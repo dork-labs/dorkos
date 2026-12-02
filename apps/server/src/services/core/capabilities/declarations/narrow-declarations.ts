@@ -267,7 +267,7 @@ function assertChatTurnBar(
  * verified key, read from `context.caller`, so it takes nothing that would let
  * anyone else in or put a second bar beside it: no person-only audience or
  * hint (a person's bar), no MCP surface (the outside MCP server names no
- * program yet), no network mode (the mount's `not_from_wifi` holds), and no
+ * program yet), no network mode (the mount's `not_from_network` holds), and no
  * confirm-first hold, which carries a person's bar of its own. Another bar's
  * own words are refused by {@link assertCallerBar} before this runs.
  *

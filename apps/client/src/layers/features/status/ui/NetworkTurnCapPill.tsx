@@ -51,9 +51,9 @@ interface NetworkTurnCapPillProps {
  * Esc.
  */
 export function NetworkTurnCapPill({ compact }: NetworkTurnCapPillProps) {
-  const onWifi = useOnNetwork();
+  const onNetwork = useOnNetwork();
   const touchOnly = useIsTouchOnly();
-  if (!onWifi) return null;
+  if (!onNetwork) return null;
 
   const pill = (
     <button

@@ -384,8 +384,12 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   ...(
     [
       ['POST', '/api/desktop/sign-in', "The desktop app's sign-in, which sets the cookie."],
-      ['POST', '/api/wifi-sign-in/start', 'Signing in from your network, before the session gate.'],
-      ['POST', '/api/wifi-sign-in/finish', 'Sets the cookie of a sign-in from your network.'],
+      [
+        'POST',
+        '/api/network-sign-in/start',
+        'Signing in from your network, before the session gate.',
+      ],
+      ['POST', '/api/network-sign-in/finish', 'Sets the cookie of a sign-in from your network.'],
       [
         'POST',
         '/api/owner-sign-in/passkey/options',

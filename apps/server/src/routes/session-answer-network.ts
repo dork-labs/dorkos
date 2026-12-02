@@ -17,7 +17,7 @@ import type { PendingInteractionDTO } from '@dorkos/shared/schemas';
 import type { AgentRuntime, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { isNoLooserThan, resolveCeilingLevel } from '@dorkos/shared/permission-semantics';
 import type { RequestFacts } from '../http/request-facts.js';
-import { NOT_FROM_WIFI } from '../services/core/auth/sessions/network-level.js';
+import { NOT_FROM_NETWORK } from '../services/core/auth/sessions/network-level.js';
 import { networkTurnHeld } from '../services/core/auth/sessions/network-turn-ceiling.js';
 import { lastTurnLevelOf } from '../services/core/turn-power/turn-levels.js';
 import { peekProjector } from '../services/session/session-state-projector.js';
@@ -31,7 +31,7 @@ export const NETWORK_DENY_REASON_REFUSAL =
   'From your network, deny without a reason. Add one at this computer.';
 
 /** The refusal body. */
-type Refusal = { error: string; code: typeof NOT_FROM_WIFI };
+type Refusal = { error: string; code: typeof NOT_FROM_NETWORK };
 
 /**
  * Whether the session's running turn runs above the runtime's default, read
@@ -95,7 +95,7 @@ export function refuseTypedAnswers(
       const picked = question.multiSelect ? value.split(', ') : [value];
       return picked.every((label) => labels.has(label));
     });
-  return picksOnly ? undefined : { error: NETWORK_FREE_TEXT_REFUSAL, code: NOT_FROM_WIFI };
+  return picksOnly ? undefined : { error: NETWORK_FREE_TEXT_REFUSAL, code: NOT_FROM_NETWORK };
 }
 
 /** A field's offered values: its `enum`, or the `const` of each `oneOf` / `anyOf` option. */
@@ -151,7 +151,7 @@ export function refuseTypedElicitation(
   const picksOnly =
     properties !== undefined &&
     Object.entries(content).every(([key, value]) => isPick(value, properties[key]));
-  return picksOnly ? undefined : { error: NETWORK_FREE_TEXT_REFUSAL, code: NOT_FROM_WIFI };
+  return picksOnly ? undefined : { error: NETWORK_FREE_TEXT_REFUSAL, code: NOT_FROM_NETWORK };
 }
 
 /**
@@ -170,5 +170,5 @@ export function refuseDenyReason(
   denyReason: string | undefined
 ): Refusal | undefined {
   if (!denyReason?.trim() || !gated(facts, runtime, sessionId)) return undefined;
-  return { error: NETWORK_FREE_TEXT_REFUSAL, code: NOT_FROM_WIFI };
+  return { error: NETWORK_FREE_TEXT_REFUSAL, code: NOT_FROM_NETWORK };
 }

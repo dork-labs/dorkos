@@ -361,16 +361,14 @@ describe('replying as the person', () => {
     const member = service.authorRegistry.human('acct-network').id;
     service.addMember(roomId, viewerOf(service, personId), { authorId: member });
     const thread = postAs(service, roomId, { authorId: anaId, text: 'Wed post' }).id;
-    const network = await request(server)
+    const sent = await request(server)
       .post(`${base(roomId, thread)}/replies`)
       .set(APP)
       .set('x-test-via', 'wifi')
       .send({ text: 'from the phone' });
-    expect(network.status).toBe(201);
-    expect(heldOf(network.body.id)).toBe(true);
-    expect(createEntryMarksStore(db).read(roomId, network.body.id)).toMatchObject({
-      outsider: true,
-    });
+    expect(sent.status).toBe(201);
+    expect(heldOf(sent.body.id)).toBe(true);
+    expect(createEntryMarksStore(db).read(roomId, sent.body.id)).toMatchObject({ outsider: true });
 
     const here = await request(server)
       .post(`${base(roomId, thread)}/replies`)

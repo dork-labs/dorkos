@@ -7,7 +7,7 @@
 import { createStepUpRoutes } from '../../../../routes/step-up.js';
 import { confirmAuthFixture } from './confirm-write.js';
 import { networkSignInCookie } from './network-test-sign-in.js';
-import { NOT_FROM_WIFI } from '../sessions/network-level.js';
+import { NOT_FROM_NETWORK } from '../sessions/network-level.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -302,7 +302,7 @@ describe('a sign-in works only on the route it was made on', () => {
         });
         if (ingress === 'wifi') {
           expect(refused.status).toBe(403);
-          expect(refused.body.code).toBe('not_from_wifi');
+          expect(refused.body.code).toBe('not_from_network');
         } else {
           expect(refused.status).toBe(428);
           expect(refused.body.code).toBe('step_up_required');

@@ -454,12 +454,10 @@ describe('document work review over the mounted app', () => {
     allowTasks();
     const expired = await work('expired');
     // The network takes no password; a device signs in by code (DOR-4744).
-    const network = (await networkSignInCookie(getAuth()!, 'localhost')).split('; ');
+    const jar = (await networkSignInCookie(getAuth()!, 'localhost')).split('; ');
     // A replay asks an agent to run, so the device must be one the owner let run agents.
     db.update(session).set({ wifiAgentTurnsAt: new Date() }).where(eq(session.route, 'wifi')).run();
-    const replayed = await act(expired, 'replay')
-      .set('x-test-ingress', 'wifi')
-      .set('Cookie', network);
+    const replayed = await act(expired, 'replay').set('x-test-ingress', 'wifi').set('Cookie', jar);
     expect(replayed.status).toBe(200);
     const pending = replayed.body.nextBatchId as string;
     // The replayed work becomes in-doubt work in its turn, and the network can clear it.
@@ -467,9 +465,7 @@ describe('document work review over the mounted app', () => {
       .set({ status: 'in_doubt' })
       .where(eq(canvasDocBatches.batchId, pending))
       .run();
-    const cleared = await act(pending, 'clear')
-      .set('x-test-ingress', 'wifi')
-      .set('Cookie', network);
+    const cleared = await act(pending, 'clear').set('x-test-ingress', 'wifi').set('Cookie', jar);
     expect(cleared.status).toBe(200);
   });
 
@@ -477,19 +473,19 @@ describe('document work review over the mounted app', () => {
     allowTasks();
     const uncertain = await work('in_doubt');
     // The network takes no password; a device signs in by code (DOR-4744).
-    const network = (await networkSignInCookie(getAuth()!, 'localhost')).split('; ');
+    const jar = (await networkSignInCookie(getAuth()!, 'localhost')).split('; ');
     // A replay asks an agent to run, so the device must be one the owner let run agents.
     db.update(session).set({ wifiAgentTurnsAt: new Date() }).where(eq(session.route, 'wifi')).run();
     const unconfirmed = await act(uncertain, 'replay')
       .set('x-test-ingress', 'wifi')
-      .set('Cookie', network);
+      .set('Cookie', jar);
     expect(unconfirmed.status).toBe(409);
     expect(unconfirmed.body.detail).toBe(
       'This may already have run. Confirm before running it again.'
     );
     const confirmed = await act(uncertain, 'replay', { confirmRepeat: true })
       .set('x-test-ingress', 'wifi')
-      .set('Cookie', network);
+      .set('Cookie', jar);
     expect(confirmed.status).toBe(200);
     expect(confirmed.body).toMatchObject({ action: 'replayed', previousStatus: 'in_doubt' });
     expect(batchRow(uncertain)).toMatchObject({

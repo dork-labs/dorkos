@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RequestFacts } from '../../http/request-facts.js';
-import { NOT_FROM_WIFI } from '../../services/core/auth/sessions/network-level.js';
+import { NOT_FROM_NETWORK } from '../../services/core/auth/sessions/network-level.js';
 import { NETWORK_RAISE_REFUSAL } from '../../services/core/auth/sessions/network-raise-guard.js';
 import { networkScheduleRefusal } from '../task-network-guard.js';
 
@@ -21,7 +21,7 @@ describe('networkScheduleRefusal', () => {
 
     expect(
       networkScheduleRefusal(NETWORK_CALLER, { approvedAllow: ['Bash(ls /tmp)'] }, existing)
-    ).toEqual({ error: NETWORK_RAISE_REFUSAL, code: NOT_FROM_WIFI });
+    ).toEqual({ error: NETWORK_RAISE_REFUSAL, code: NOT_FROM_NETWORK });
     expect(networkScheduleRefusal(NETWORK_CALLER, { approvedAllow: [] }, existing)).toBeUndefined();
   });
 });

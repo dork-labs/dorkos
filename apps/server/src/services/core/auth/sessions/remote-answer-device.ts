@@ -29,6 +29,6 @@ export async function approvalAnswerContext(facts: RequestFacts): Promise<Approv
   return {
     answerNeedsStepUp: !isAtThisComputer(facts),
     ...(device ? { answeringFrom: device.label } : {}),
-    onWifi: isFromNetwork(facts),
+    onNetwork: isFromNetwork(facts),
   };
 }

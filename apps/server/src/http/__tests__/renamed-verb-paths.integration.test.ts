@@ -78,14 +78,14 @@ const MCP_WRITE: Record<Caller, string> = {
   person: '200 -',
   agent: '200 -',
   program: '200 -',
-  wifi: '403 not_from_wifi',
+  wifi: '403 not_from_network',
   'no session': '401 AUTH_REQUIRED',
 };
 const REMOVE_LISTING: Record<Caller, string> = {
   person: '403 person_only',
   agent: '403 person_only',
   program: '403 person_only',
-  wifi: '403 not_from_wifi',
+  wifi: '403 not_from_network',
   'no session': '401 AUTH_REQUIRED',
 };
 const STOP_TASK: Record<Caller, string> = {

@@ -22,7 +22,7 @@
  * | The chat-turn bar refused (`http.callerBar: 'chat-turn'`, run in `registry.invoke`) | `403` problem, `chat_token_required`, before the input is read |
  * | The program bar refused (`http.callerBar: 'program'`, run in `registry.invoke`) | `403` problem, `program_key_required`, before the input is read |
  * | The gate refused for good | `403` problem, {@link gateRefusalProblem} |
- * | A network sign-in asked for an `act` or `destructive` one that declares no network mode (`network`) | `403` problem, `not_from_wifi` |
+ * | A network sign-in asked for an `act` or `destructive` one that declares no network mode (`network`) | `403` problem, `not_from_network` |
  * | The input failed the capability's schema | `400` problem, `invalid_request` |
  * | The capability refused (`CapabilityToolError`) | problem, {@link toolRefusalProblem} |
  * | The caller's room author refused when the handler read it (`context.roomAuthor`) | the room routes' own problem, whatever the handler did next |
@@ -238,7 +238,7 @@ export async function dispatchCapability(
   // The person bar does not depend on this line: `registry.invoke` re-checks
   // the audience on every call, whatever door or network it came through.
   if (isFromNetwork(facts) && mountRefusesNetwork(capability)) {
-    return problem(c, 'not_from_wifi', { detail: NETWORK_ACTION_REFUSAL });
+    return problem(c, 'not_from_network', { detail: NETWORK_ACTION_REFUSAL });
   }
   // An agent's ask on a person's capability goes on the owner's card where its
   // hand route put it there (DOR-4355 M4, A1 ruling R6), before `person_only`.

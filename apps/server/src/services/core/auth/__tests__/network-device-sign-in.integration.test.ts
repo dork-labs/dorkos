@@ -142,10 +142,10 @@ async function newestRequestId(): Promise<string> {
 
 /** A device on the network asks, the desk approves, the device signs in. Returns its cookie. */
 async function signInOverNetwork(): Promise<string> {
-  const started = await post('/api/wifi-sign-in/start', 'wifi').send({});
+  const started = await post('/api/network-sign-in/start', 'wifi').send({});
   expect(started.status).toBe(200);
   const code = await approveAtDesk(await newestRequestId());
-  const done = await post('/api/wifi-sign-in/finish', 'wifi').send({
+  const done = await post('/api/network-sign-in/finish', 'wifi').send({
     requestId: started.body.requestId,
     code,
   });
@@ -195,7 +195,7 @@ describe('The network takes no password', () => {
   it.each(['/api/auth/sign-in/email', '/api/auth/sign-up/email'])('refuses %s', async (url) => {
     const res = await post(url, 'wifi').send({ email: EMAIL, password: PASSWORD, name: 'x' });
     expect(res.status).toBe(403);
-    expect(res.body.code).toBe('not_from_wifi');
+    expect(res.body.code).toBe('not_from_network');
     expect(cookiesOf(res)).not.toMatch(/session_token/);
   });
 
@@ -210,10 +210,10 @@ describe('The network takes no password', () => {
 
 describe('a one-time code from this computer', () => {
   it('signs the device in once, as a network sign-in', async () => {
-    const started = await post('/api/wifi-sign-in/start', 'wifi').send({});
+    const started = await post('/api/network-sign-in/start', 'wifi').send({});
     const code = await approveAtDesk(await newestRequestId());
     const finish = () =>
-      post('/api/wifi-sign-in/finish', 'wifi').send({ requestId: started.body.requestId, code });
+      post('/api/network-sign-in/finish', 'wifi').send({ requestId: started.body.requestId, code });
     const first = await finish();
     expect(first.status).toBe(200);
     const row = db.select().from(session).where(eq(session.route, 'wifi')).all();
@@ -222,10 +222,10 @@ describe('a one-time code from this computer', () => {
   });
 
   it('completes only the request it was made for', async () => {
-    const mine = await post('/api/wifi-sign-in/start', 'wifi').send({});
+    const mine = await post('/api/network-sign-in/start', 'wifi').send({});
     const code = await approveAtDesk(await newestRequestId());
-    const other = await post('/api/wifi-sign-in/start', 'wifi').send({});
-    const res = await post('/api/wifi-sign-in/finish', 'wifi').send({
+    const other = await post('/api/network-sign-in/start', 'wifi').send({});
+    const res = await post('/api/network-sign-in/finish', 'wifi').send({
       requestId: other.body.requestId,
       code,
     });
@@ -234,7 +234,7 @@ describe('a one-time code from this computer', () => {
   });
 
   it('shows the device a match code the desk sees beside the request', async () => {
-    const started = await post('/api/wifi-sign-in/start', 'wifi').send({});
+    const started = await post('/api/network-sign-in/start', 'wifi').send({});
     const listed = await request(target.server)
       .get('/api/devices/sign-in-requests')
       .set('Host', LOCAL)
@@ -243,15 +243,15 @@ describe('a one-time code from this computer', () => {
   });
 
   it('a code typed for another request ends the request it was made for', async () => {
-    const a = await post('/api/wifi-sign-in/start', 'wifi').send({});
+    const a = await post('/api/network-sign-in/start', 'wifi').send({});
     const code = await approveAtDesk(await newestRequestId());
-    const b = await post('/api/wifi-sign-in/start', 'wifi').send({});
-    const wrong = await post('/api/wifi-sign-in/finish', 'wifi').send({
+    const b = await post('/api/network-sign-in/start', 'wifi').send({});
+    const wrong = await post('/api/network-sign-in/finish', 'wifi').send({
       requestId: b.body.requestId,
       code,
     });
     expect(wrong.status).toBe(401);
-    const late = await post('/api/wifi-sign-in/finish', 'wifi').send({
+    const late = await post('/api/network-sign-in/finish', 'wifi').send({
       requestId: a.body.requestId,
       code,
     });
@@ -259,12 +259,12 @@ describe('a one-time code from this computer', () => {
   });
 
   it('stops working once its 5 minutes are up', async () => {
-    const started = await post('/api/wifi-sign-in/start', 'wifi').send({});
+    const started = await post('/api/network-sign-in/start', 'wifi').send({});
     const code = await approveAtDesk(await newestRequestId());
     const realNow = Date.now;
     Date.now = () => realNow() + NETWORK_SIGN_IN_CODE_TTL_MS + 1;
     try {
-      const res = await post('/api/wifi-sign-in/finish', 'wifi').send({
+      const res = await post('/api/network-sign-in/finish', 'wifi').send({
         requestId: started.body.requestId,
         code,
       });
@@ -275,7 +275,7 @@ describe('a one-time code from this computer', () => {
   });
 
   it('is never made for a network caller, an agent or a program', async () => {
-    await post('/api/wifi-sign-in/start', 'wifi').send({});
+    await post('/api/network-sign-in/start', 'wifi').send({});
     const viewId = await newestRequestId();
     const url = `/api/devices/sign-in-requests/${viewId}/decision`;
     const networkDevice = await signInOverNetwork();
@@ -300,7 +300,7 @@ describe('a one-time code from this computer', () => {
   });
 
   it('is refused from another page, with no Origin, or as a form', async () => {
-    await post('/api/wifi-sign-in/start', 'wifi').send({});
+    await post('/api/network-sign-in/start', 'wifi').send({});
     const url = `/api/devices/sign-in-requests/${await newestRequestId()}/decision`;
     const other = await post(url, 'direct', deskCookie)
       .set('Origin', 'http://elsewhere.example')
@@ -321,7 +321,7 @@ describe('a one-time code from this computer', () => {
   });
 
   it('answers an unknown and a used request alike', async () => {
-    await post('/api/wifi-sign-in/start', 'wifi').send({});
+    await post('/api/network-sign-in/start', 'wifi').send({});
     const viewId = await newestRequestId();
     await approveAtDesk(viewId);
     const used = await decide(viewId, { answer: 'approve' });
@@ -334,14 +334,14 @@ describe('a one-time code from this computer', () => {
   // One door, two answers. Decline only turns a device away: it never asks for a
   // passkey check, and a decline carrying one is refused before anything happens.
   it('declines with no passkey check, and never spends one', async () => {
-    await post('/api/wifi-sign-in/start', 'wifi').send({});
+    await post('/api/network-sign-in/start', 'wifi').send({});
     const viewId = await newestRequestId();
     const asked = await decide(viewId, { answer: 'approve' });
     expect(asked.status).toBe(428);
     const passkey = passkeyResponse(asked.body.options.challenge);
     expect((await decide(viewId, { answer: 'decline', passkey })).status).toBe(400);
     expect((await decide(viewId, { answer: 'approve', passkey })).status).toBe(200);
-    await post('/api/wifi-sign-in/start', 'wifi').send({});
+    await post('/api/network-sign-in/start', 'wifi').send({});
     const next = await newestRequestId();
     expect((await decide(next, { answer: 'decline' })).status).toBe(204);
     expect((await decide(next, { answer: 'approve' })).status).toBe(404);
@@ -350,7 +350,7 @@ describe('a one-time code from this computer', () => {
   it.each([{}, { answer: 'allow' }, { passkey: {} }, { answer: 'approve', extra: 1 }])(
     'refuses %j and approves nothing',
     async (body) => {
-      await post('/api/wifi-sign-in/start', 'wifi').send({});
+      await post('/api/network-sign-in/start', 'wifi').send({});
       const viewId = await newestRequestId();
       const res = await decide(viewId, body);
       expect(res.status).toBe(400);
@@ -360,11 +360,11 @@ describe('a one-time code from this computer', () => {
   );
 
   it('needs a fresh passkey check for each approval', async () => {
-    await post('/api/wifi-sign-in/start', 'wifi').send({});
+    await post('/api/network-sign-in/start', 'wifi').send({});
     const first = await newestRequestId();
     const asked = await decide(first, { answer: 'approve' });
     // The device asks again, which ends the first request and opens a second.
-    await post('/api/wifi-sign-in/start', 'wifi').send({});
+    await post('/api/network-sign-in/start', 'wifi').send({});
     const second = await newestRequestId();
     expect(second).not.toBe(first);
     const passkey = passkeyResponse(asked.body.options.challenge);
@@ -381,7 +381,7 @@ describe('a one-time code from this computer', () => {
     const saved = db.select().from(ownerFactors).all();
     db.delete(ownerFactors).run();
     try {
-      await post('/api/wifi-sign-in/start', 'wifi').send({});
+      await post('/api/network-sign-in/start', 'wifi').send({});
       const url = `/api/devices/sign-in-requests/${await newestRequestId()}/decision`;
       const res = await post(url, 'direct', deskCookie)
         .set('X-DorkOS-Password', PASSWORD)
@@ -430,7 +430,7 @@ describe('what a network device may do', () => {
       .set('X-DorkOS-Agent', 'agent-token')
       .send({ on: true });
     expect(fromNetwork.status).toBe(403);
-    expect(fromNetwork.body.code).toBe('not_from_wifi');
+    expect(fromNetwork.body.code).toBe('not_from_network');
     expect(asAgent.status).toBe(403);
     expect((await turnFrom(device, true)).body.held).toBe(true);
 
@@ -484,7 +484,7 @@ describe('what a network device may do', () => {
 
   it('a passkey check made for approving a sign-in never lets a device run agents', async () => {
     const device = await signInOverNetwork();
-    await post('/api/wifi-sign-in/start', 'wifi').send({});
+    await post('/api/network-sign-in/start', 'wifi').send({});
     const viewId = await newestRequestId();
     const asked = await decide(viewId, { answer: 'approve' });
     const row = (
@@ -579,9 +579,9 @@ describe('each step only where it belongs', () => {
   it.each(['direct', 'own-tunnel'] as const)(
     'a code is typed only on the network listener: over %s it is not there',
     async (via) => {
-      const started = await post('/api/wifi-sign-in/start', 'wifi').send({});
+      const started = await post('/api/network-sign-in/start', 'wifi').send({});
       const code = await approveAtDesk(await newestRequestId());
-      const res = await post('/api/wifi-sign-in/finish', via).send({
+      const res = await post('/api/network-sign-in/finish', via).send({
         requestId: started.body.requestId,
         code,
       });
@@ -606,7 +606,7 @@ describe('each step only where it belongs', () => {
           .set('Host', LOCAL)
           .set('Cookie', deskCookie)
       ).body.sessions.find((s: { route: string }) => s.route === 'wifi');
-      await post('/api/wifi-sign-in/start', 'wifi').send({});
+      await post('/api/network-sign-in/start', 'wifi').send({});
       const viewId = await newestRequestId();
       const approve = await post(
         `/api/devices/sign-in-requests/${viewId}/decision`,
@@ -628,7 +628,7 @@ describe('each step only where it belongs', () => {
   );
 
   it('approving needs the owner’s own sign-in at this computer, with login on or off', async () => {
-    await post('/api/wifi-sign-in/start', 'wifi').send({});
+    await post('/api/network-sign-in/start', 'wifi').send({});
     const viewId = await newestRequestId();
     const url = `/api/devices/sign-in-requests/${viewId}/decision`;
     // Refused before any passkey check is offered: never a 428, never a code.
@@ -645,7 +645,7 @@ describe('each step only where it belongs', () => {
   });
 
   it('an address that is not on the fixed list is refused, whatever Host and Origin say', async () => {
-    await post('/api/wifi-sign-in/start', 'wifi').send({});
+    await post('/api/network-sign-in/start', 'wifi').send({});
     const viewId = await newestRequestId();
     // A Host on another local port, with an Origin that matches it.
     const forged = await post(

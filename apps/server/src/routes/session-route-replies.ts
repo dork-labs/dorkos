@@ -143,7 +143,7 @@ export async function networkModeRaiseReply(
   const stored = await runtimeRegistry.getSessionSettings(sessionId).catch(() => null);
   const declared = runtime.getCapabilities().permissionModes;
   if (!modeRaises(declared, stored?.permissionMode, requested)) return undefined;
-  return problem(c, 'not_from_wifi', { detail: networkRaiseRefusal().error });
+  return problem(c, 'not_from_network', { detail: networkRaiseRefusal().error });
 }
 
 /**

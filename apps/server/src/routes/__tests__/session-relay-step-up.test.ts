@@ -186,6 +186,6 @@ describe('chat from the web confirmation', () => {
     const asAgent = await owner.call('get', '/api/session-relay/devices').set(AGENT);
     expect(asAgent.body.code).toBe('person_only');
     const fromNetwork = await owner.call('post', '/api/session-relay/pause', 'wifi');
-    expect(fromNetwork.body.code).toBe('not_from_wifi');
+    expect(fromNetwork.body.code).toBe('not_from_network');
   });
 });

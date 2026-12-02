@@ -4,7 +4,7 @@
  *
  * `../hand-routes/network-reach.baseline.json` pins, per method and path, what a
  * network caller met on each pending hand route: the central list (`list`), a
- * refusal (`refused`, which the mount answers `not_from_wifi`), a read
+ * refusal (`refused`, which the mount answers `not_from_network`), a read
  * (`observe`), or the handler's own rules (`handler-rules`, with the rules it
  * keeps). This census works out each moved route's reach with the functions
  * the server runs (`matchNetworkRefusedRoute`, `mountRefusesNetwork`), so a move that
@@ -186,7 +186,7 @@ describe('a moved route keeps its network reach', () => {
     // The pass-through is declared, never inferred: a reachable act route says so.
     if (row.reach === 'handler-rules') expect(capability.network).toBe('handler-rules');
     else if (row.reach !== 'observe') expect(capability.network).toBeUndefined();
-    // Nothing may answer before the network line on a refused row: it must say not_from_wifi.
+    // Nothing may answer before the network line on a refused row: it must say not_from_network.
     if (row.reach === 'refused') {
       expect(capability.surfaces.http?.callerBar, 'caller bar').toBeUndefined();
       expect(capability.confirmFirst?.bar, 'front-door hold').not.toBe('front-door');

@@ -379,9 +379,9 @@ export const AUTH_REQUIRED_BODY = { error: 'Unauthorized', code: 'AUTH_REQUIRED'
  */
 export function authRequiredBody(
   ingress?: RequestFacts['ingress']
-): typeof AUTH_REQUIRED_BODY & { signInWith?: 'dorkos' | 'wifi-code' } {
+): typeof AUTH_REQUIRED_BODY & { signInWith?: 'dorkos' | 'network-code' } {
   if (currentServerRole() === 'hub') return { ...AUTH_REQUIRED_BODY, signInWith: 'dorkos' };
-  if (ingress === 'wifi') return { ...AUTH_REQUIRED_BODY, signInWith: 'wifi-code' };
+  if (ingress === 'wifi') return { ...AUTH_REQUIRED_BODY, signInWith: 'network-code' };
   return AUTH_REQUIRED_BODY;
 }
 

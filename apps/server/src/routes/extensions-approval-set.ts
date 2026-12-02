@@ -81,7 +81,7 @@ export function registerExtensionApprovalSetRoutes(
 
       // The network may only deny, so it hears where to answer before any batch rule.
       const network = refuseApprovalYesFromNetwork(honoRequestFacts(c));
-      if (network) return problem(c, 'not_from_wifi', { detail: network.error });
+      if (network) return problem(c, 'not_from_network', { detail: network.error });
       if (body.data.members.length > 1 && !isAtThisComputer(honoRequestFacts(c)))
         return problem(c, 'forbidden', {
           detail: 'From another device, allow each extension on its own.',

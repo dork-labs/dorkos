@@ -40,7 +40,7 @@ export const GENERAL_PROBLEM_CODES = [
    */
   { code: 'person_only', status: 403, title: 'Only a person can do that, not an agent.' },
   {
-    code: 'not_from_wifi',
+    code: 'not_from_network',
     status: 403,
     title: 'This can’t be done from another device on your network.',
   },

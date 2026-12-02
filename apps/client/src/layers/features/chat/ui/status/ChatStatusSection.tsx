@@ -121,7 +121,7 @@ export function ChatStatusSection({
 }: ChatStatusSectionProps) {
   // The real width of the bar, not a viewport breakpoint — see `useStatusBudget`.
   const { ref: barRef, budget } = useStatusBudget();
-  const onWifi = useOnNetwork();
+  const onNetwork = useOnNetwork();
   // Resolved first so the client-known runtime can scope every runtime-aware
   // query below (status/model/auto-mode), even before the session has a
   // server-side row to resolve `sessionId` against.
@@ -359,7 +359,7 @@ export function ChatStatusSection({
     // safest stop does not pull the popover out from under the person.
     permissionPickerOpen: pickerOpen,
     // From the network the chip says what every turn runs at, so it always shows.
-    onWifi,
+    onNetwork,
     // `null` on a runtime with no way of working to offer, which is most of them.
     plan: workingMode ? { active: planActive } : null,
     // `runtimeCaps === undefined` is "the capability map has not arrived", not

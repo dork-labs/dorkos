@@ -598,7 +598,7 @@ describe('remote extension confirmation', () => {
     const refused = await yes(id);
     expect(refused.status).toBe(403);
     expect(refused.body).toMatchObject({
-      code: 'not_from_wifi',
+      code: 'not_from_network',
       detail: 'Answer at your computer or over Remote Access.',
     });
     expect(refused.body.heldActionId).toBeUndefined();

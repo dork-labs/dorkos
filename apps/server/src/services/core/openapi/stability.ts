@@ -120,6 +120,7 @@ export const GROUP_STABILITY: Readonly<Record<string, ApiStability>> = {
   feedback: 'internal',
   git: 'internal',
   'mcp-config': 'internal',
+  'network-sign-in': 'internal',
   'owner-sign-in': 'internal',
   'person-session': 'internal',
   'sign-in-landings': 'internal',
@@ -127,7 +128,6 @@ export const GROUP_STABILITY: Readonly<Record<string, ApiStability>> = {
   system: 'internal',
   terminal: 'internal',
   uploads: 'internal',
-  'wifi-sign-in': 'internal',
 };
 
 /**

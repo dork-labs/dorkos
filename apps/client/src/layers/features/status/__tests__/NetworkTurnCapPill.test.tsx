@@ -6,8 +6,8 @@ import '@testing-library/jest-dom/vitest';
 import { TooltipProvider } from '@/layers/shared/ui';
 
 // Which route this browser came in on (DOR-3037).
-const onWifi = vi.hoisted(() => ({ value: false }));
-vi.mock('@/layers/entities/config', () => ({ useOnNetwork: () => onWifi.value }));
+const onNetwork = vi.hoisted(() => ({ value: false }));
+vi.mock('@/layers/entities/config', () => ({ useOnNetwork: () => onNetwork.value }));
 // A phone (coarse pointer, nothing fine attached) or a desktop.
 const touchOnly = vi.hoisted(() => ({ value: false }));
 vi.mock('@/layers/shared/model', async (importOriginal) => ({
@@ -31,13 +31,13 @@ function renderPill(compact?: boolean) {
 
 afterEach(() => {
   cleanup();
-  onWifi.value = false;
+  onNetwork.value = false;
   touchOnly.value = false;
 });
 
 describe('NetworkTurnCapPill', () => {
   it('says agents ask or only read on the network, and why on focus', async () => {
-    onWifi.value = true;
+    onNetwork.value = true;
     renderPill();
     const pill = screen.getByTestId('network-turn-cap');
     expect(pill).toHaveTextContent(NETWORK_TURN_CAP_LABEL);
@@ -47,7 +47,7 @@ describe('NetworkTurnCapPill', () => {
   });
 
   it('shows only its icon on a narrow line, keeping the full sentence for a screen reader', () => {
-    onWifi.value = true;
+    onNetwork.value = true;
     renderPill(true);
     const pill = screen.getByTestId('network-turn-cap');
     // The icon alone at phone width, so the chip beside it keeps its words.
@@ -57,7 +57,7 @@ describe('NetworkTurnCapPill', () => {
   });
 
   it('has a 44px hit area while the icon stays small', () => {
-    onWifi.value = true;
+    onNetwork.value = true;
     renderPill(true);
     const pill = screen.getByTestId('network-turn-cap');
     // An invisible 44px pseudo-element, so the line's height does not change.
@@ -67,7 +67,7 @@ describe('NetworkTurnCapPill', () => {
   });
 
   it('opens the line in a popover on tap on a touch device', async () => {
-    onWifi.value = true;
+    onNetwork.value = true;
     touchOnly.value = true;
     renderPill(true);
     expect(screen.queryByTestId('network-turn-cap-detail')).toBeNull();

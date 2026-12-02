@@ -22,7 +22,7 @@ describe('describeDecisionRefusal', () => {
   it('shows the server’s own sentence for every refusal that has one', () => {
     const cases: [string, string][] = [
       ['person_only', 'Only a person signed in to DorkOS can change that'],
-      ['not_from_wifi', 'Answer at your computer or over Remote Access.'],
+      ['not_from_network', 'Answer at your computer or over Remote Access.'],
       [
         'always_not_offered',
         "Always allow isn't offered for this request. Answer it with Allow or Deny.",

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   matchNetworkRefusedRoute,
-  NOT_FROM_WIFI,
+  NOT_FROM_NETWORK,
   NETWORK_REFUSED_ROUTES,
   networkLevelRefusal,
   type NetworkRefusedSurface,
@@ -209,7 +209,7 @@ describe('the network level', () => {
 
   it.each(REFUSED)('refuses %s: %s %s over the network', (surface, method, path) => {
     const refusal = networkLevelRefusal({ method, paths: [path], facts: via('wifi') });
-    expect(refusal).toMatchObject({ status: 403, code: NOT_FROM_WIFI, surface });
+    expect(refusal).toMatchObject({ status: 403, code: NOT_FROM_NETWORK, surface });
     expect(refusal!.error).toMatch(/[.]$/);
   });
 
@@ -237,7 +237,7 @@ describe('the network level', () => {
         networkLevelRefusal({ method: 'POST', paths: [path], facts: via('wifi') }),
         path
       ).toMatchObject({
-        code: NOT_FROM_WIFI,
+        code: NOT_FROM_NETWORK,
       });
     }
   });
@@ -261,11 +261,11 @@ describe('the network level', () => {
         cookie: 'better-auth.session_token=x',
       });
       expect(networkLevelRefusal({ method: 'POST', paths: [path], facts: both })).toMatchObject({
-        code: NOT_FROM_WIFI,
+        code: NOT_FROM_NETWORK,
       });
       const cookie = via('wifi', { cookie: 'better-auth.session_token=x' });
       expect(networkLevelRefusal({ method: 'POST', paths: [path], facts: cookie })).toMatchObject({
-        code: NOT_FROM_WIFI,
+        code: NOT_FROM_NETWORK,
       });
     }
   });
@@ -275,7 +275,7 @@ describe('the network level', () => {
     expect(
       networkLevelRefusal({ method: 'POST', paths: ['/api/terminal'], facts: key })
     ).toMatchObject({
-      code: NOT_FROM_WIFI,
+      code: NOT_FROM_NETWORK,
     });
   });
 

@@ -61,7 +61,7 @@ export function InteractionAsk({
 }: InteractionAskProps) {
   const answerContext = useConfig().data?.approvalAnswerContext;
   const remotely = answerContext?.answerNeedsStepUp === true;
-  const networkApproval = answerContext?.onWifi === true && ask.interaction.type === 'approval';
+  const networkApproval = answerContext?.onNetwork === true && ask.interaction.type === 'approval';
   const now = useNow(TICK_MS);
   // Fixed at mount, so the legacy fallback below cannot drift with the tick.
   const [mountedAt] = useState(() => Date.now());

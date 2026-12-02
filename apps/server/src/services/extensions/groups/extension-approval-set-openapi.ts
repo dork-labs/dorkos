@@ -50,7 +50,7 @@ export function registerExtensionApprovalSetOpenApi(registry: OpenAPIRegistry): 
       400: error('`invalid_request`: the body is not a set'),
       401: error('`unauthenticated`: login is on and the caller is not signed in'),
       403: error(
-        '`person_only` (an agent or another site), `not_from_wifi`, or `forbidden` (several at ' +
+        '`person_only` (an agent or another site), `not_from_network`, or `forbidden` (several at ' +
           'once from another device)'
       ),
       409: error(

@@ -215,7 +215,7 @@ describe('to-do routes', () => {
         .set(VIA_NETWORK, '1')
         .send({ what: 'Delete the staging bucket' });
       expect(add.status).toBe(403);
-      expect(add.body.code).toBe('not_from_wifi');
+      expect(add.body.code).toBe('not_from_network');
       expect(service.list()).toHaveLength(1);
       const drop = await request(fixtureServer)
         .patch(`/api/todo-promises/${given.id}`)

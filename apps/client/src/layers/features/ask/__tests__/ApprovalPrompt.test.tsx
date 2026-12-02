@@ -12,7 +12,7 @@ vi.mock('@/layers/entities/config', () => ({
       approvalAnswerContext: {
         answerNeedsStepUp: network.remote,
         answeringFrom: 'Safari on a phone over Remote Access',
-        onWifi: network.on,
+        onNetwork: network.on,
       },
     },
   }),

@@ -66,7 +66,10 @@ describe('PATCH /api/agents/current from the network', () => {
       .send({ [field]: value });
     expect(res.status).toBe(403);
     expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
-    expect(res.body).toMatchObject({ code: 'not_from_wifi', detail: NETWORK_AGENT_FILES_REFUSAL });
+    expect(res.body).toMatchObject({
+      code: 'not_from_network',
+      detail: NETWORK_AGENT_FILES_REFUSAL,
+    });
   });
 
   it('takes any other field from the network, and every field at this computer', async () => {

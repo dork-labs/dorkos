@@ -97,7 +97,7 @@ export function decisionRefusal(refusal: {
  * @returns The document.
  */
 export function networkRefusal(refusal: { error: string }): Problem {
-  return problemBody('not_from_wifi', { detail: refusal.error });
+  return problemBody('not_from_network', { detail: refusal.error });
 }
 
 /**

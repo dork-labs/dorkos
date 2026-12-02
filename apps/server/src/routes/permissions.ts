@@ -249,7 +249,7 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
     const now = await permissions.getOverview();
     const raises = presetRaises(body.data.preset, body.data.applyToAgents, now);
     if (fromNetwork(c) && raises) {
-      return problem(c, 'not_from_wifi', { detail: networkRaiseRefusal().error });
+      return problem(c, 'not_from_network', { detail: networkRaiseRefusal().error });
     }
     const run = async () => {
       try {
@@ -278,7 +278,7 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
     if (!body.success) return validationProblem(c, body.error);
     const raises = defaultsPatchRaises(body.data, await permissions.getOverview());
     if (fromNetwork(c) && raises) {
-      return problem(c, 'not_from_wifi', { detail: networkRaiseRefusal().error });
+      return problem(c, 'not_from_network', { detail: networkRaiseRefusal().error });
     }
     const run = async () => {
       try {
@@ -306,7 +306,7 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
     if (!body.success) return validationProblem(c, body.error);
     // An Undo can put back a looser setting, and which way it goes is only
     // known once it runs, so from the network it is refused (DOR-3037).
-    if (fromNetwork(c)) return problem(c, 'not_from_wifi', { detail: NETWORK_UNDO_REFUSAL });
+    if (fromNetwork(c)) return problem(c, 'not_from_network', { detail: NETWORK_UNDO_REFUSAL });
     const eventId = c.req.param('eventId');
     const run = async () => {
       try {
@@ -336,7 +336,7 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
       return sendPermissionError(c, err);
     }
     if (fromNetwork(c) && raises) {
-      return problem(c, 'not_from_wifi', { detail: networkRaiseRefusal().error });
+      return problem(c, 'not_from_network', { detail: networkRaiseRefusal().error });
     }
     const run = async () => {
       try {

@@ -229,7 +229,7 @@ async function approveOne(
   resolveRuntime: ResolveRuntime
 ): Promise<Response> {
   const network = refuseApprovalYesFromNetwork(facts);
-  if (network) return problem(c, 'not_from_wifi', { detail: network.error });
+  if (network) return problem(c, 'not_from_network', { detail: network.error });
   const held = holdRemoteToolApproval(
     c,
     { sessionId, ids: [toolCallId], always: alwaysAllow, breadth: alwaysAllowBreadth },
@@ -238,7 +238,7 @@ async function approveOne(
       if (refused) return { status: refused.status, body: refused };
       const standing = refuseStandingYesFromNetwork(confirming, alwaysAllow === true);
       if (standing)
-        return { status: 403, body: problemBody('not_from_wifi', { detail: standing.error }) };
+        return { status: 403, body: problemBody('not_from_network', { detail: standing.error }) };
       const runtime = await resolveRuntime(sessionId);
       if (pendingToolApprovalHash(sessionId, [toolCallId]) !== hash) return DIFFERENT_TOOL_APPROVAL;
       const approved = runtime.approveTool(sessionId, toolCallId, true, {
@@ -284,7 +284,7 @@ async function denyOne(
   // receipt copy from having to re-decide what an empty string means.
   const denyReason = reason?.trim() ? reason.trim() : undefined;
   const typed = refuseDenyReason(facts, runtime, sessionId, denyReason);
-  if (typed) return problem(c, 'not_from_wifi', { detail: typed.error });
+  if (typed) return problem(c, 'not_from_network', { detail: typed.error });
   const denied = runtime.approveTool(sessionId, toolCallId, false, {
     denyReason,
     ...answeredBy(facts),
@@ -312,7 +312,7 @@ async function answerBatch(
   const approved = kind === 'approve-batch';
   if (approved) {
     const network = refuseApprovalYesFromNetwork(facts);
-    if (network) return problem(c, 'not_from_wifi', { detail: network.error });
+    if (network) return problem(c, 'not_from_network', { detail: network.error });
     // A remote batch of two or more is refused whole, before anything runs;
     // the app sends remote answers one card at a time. Each is a one-time
     // Allow, which goes straight through like the single answer's.
@@ -342,7 +342,7 @@ async function answerQuestion(
 ): Promise<Response> {
   const runtime = await resolveRuntime(sessionId);
   const typed = refuseTypedAnswers(facts, runtime, sessionId, toolCallId, answers);
-  if (typed) return problem(c, 'not_from_wifi', { detail: typed.error });
+  if (typed) return problem(c, 'not_from_network', { detail: typed.error });
   const ok = runtime.submitAnswers(sessionId, toolCallId, answers, answeredBy(facts));
   if (!ok) {
     if (runtime.hasSession(sessionId)) return sendProblem(c, ALREADY_RESOLVED());
@@ -360,7 +360,7 @@ async function answerElicitation(
 ): Promise<Response> {
   const runtime = await resolveRuntime(sessionId);
   const typed = refuseTypedElicitation(facts, runtime, sessionId, interactionId, action, content);
-  if (typed) return problem(c, 'not_from_wifi', { detail: typed.error });
+  if (typed) return problem(c, 'not_from_network', { detail: typed.error });
   const ok = runtime.submitElicitation(
     sessionId,
     interactionId,

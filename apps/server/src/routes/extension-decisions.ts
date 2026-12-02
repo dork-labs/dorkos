@@ -194,10 +194,10 @@ export function createExtensionDecisionsRoutes(
       const network = body.data.accept
         ? refuseApprovalYesFromNetwork(honoRequestFacts(c))
         : undefined;
-      if (network) return problem(c, 'not_from_wifi', { detail: network.error });
+      if (network) return problem(c, 'not_from_network', { detail: network.error });
       // "Next time, on its own" is a standing yes: never from the network (DOR-2969).
       const standing = refuseStandingYesFromNetwork(honoRequestFacts(c), body.data.accept);
-      if (standing) return problem(c, 'not_from_wifi', { detail: standing.error });
+      if (standing) return problem(c, 'not_from_network', { detail: standing.error });
       const inbox = getExtensionInbox();
       if (!inbox) return problem(c, 'temporarily_unavailable', { detail: INBOX_NOT_READY });
       const run = async (facts: RequestFacts): Promise<StepUpCommitResult> => {

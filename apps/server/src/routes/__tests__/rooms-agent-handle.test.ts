@@ -320,7 +320,7 @@ describe('a person renaming an agent (DOR-3156)', () => {
     expect(agent.status).toBe(403);
     expect(agent.body).toMatchObject({
       detail: 'Renaming an agent needs a secure connection.',
-      code: 'not_from_wifi',
+      code: 'not_from_network',
     });
     expect(getRoomService().authorRegistry.getById(ana)?.handle).toBe('ana');
     expect((await entries(roomId)).filter((e) => e.body.notice === 'handle_changed')).toEqual([]);

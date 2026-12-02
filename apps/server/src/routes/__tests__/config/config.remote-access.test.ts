@@ -109,7 +109,7 @@ describe('PATCH /api/config, a Files & commands stop from the network (DOR-3037)
       .expect(403);
     expect(everyone.body).toMatchObject({
       detail: 'Raising permissions works only at this computer.',
-      code: 'not_from_wifi',
+      code: 'not_from_network',
     });
     await request(server)
       .patch('/api/config')

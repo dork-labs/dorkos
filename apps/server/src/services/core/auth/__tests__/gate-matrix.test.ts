@@ -85,7 +85,7 @@ import { decideMcpAuth } from '../../../../middleware/mcp-auth.js';
 import { authorizeStreamUpgrade } from '../../streams/stream-upgrade-auth.js';
 import { markIngress, type IngressKind } from '../../remote/ingress-mark.js';
 import {
-  NOT_FROM_WIFI,
+  NOT_FROM_NETWORK,
   refuseUpgradeFromNetwork,
   networkLevelRefusal,
 } from '../sessions/network-level.js';
@@ -451,7 +451,7 @@ describe('the network level: every refused surface × every caller kind', () => 
     posture.insecureBind = caller.insecureBind === true;
     const refusal = networkLevelRefusal({ method, paths: [path], facts: caller.facts });
     if (caller.name === 'Wi-Fi')
-      expect(refusal).toMatchObject({ status: 403, code: NOT_FROM_WIFI });
+      expect(refusal).toMatchObject({ status: 403, code: NOT_FROM_NETWORK });
     else expect(refusal).toBe(undefined);
   });
 

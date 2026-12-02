@@ -535,7 +535,7 @@ describe('turning a request into input', () => {
           c.set('user', {
             userId: 'owner',
             credential: 'cookie',
-            sessionId: 'wifi-sign-in',
+            sessionId: 'network-sign-in',
             route: 'wifi',
           });
           await next();
@@ -543,7 +543,7 @@ describe('turning a request into input', () => {
       );
       const res = await request(listener).post('/api/demo/a1').send({});
       expect(res.status).toBe(403);
-      expect(res.body.code).toBe('not_from_wifi');
+      expect(res.body.code).toBe('not_from_network');
     });
   });
 });
@@ -675,7 +675,7 @@ describe('agent pause from a network sign-in, through both doors', () => {
             c.set('user', {
               userId: 'owner',
               credential: 'cookie',
-              sessionId: 'wifi-sign-in',
+              sessionId: 'network-sign-in',
               route: 'wifi',
             });
             await next();
@@ -691,7 +691,7 @@ describe('agent pause from a network sign-in, through both doors', () => {
     expect(pauses.isPaused(SCOUT.id)).toBeDefined();
     const resume = await request(target.server).post(`/api/agents/${SCOUT.id}/resume`).send({});
     expect(resume.status).toBe(403);
-    expect(resume.body.code).toBe('not_from_wifi');
+    expect(resume.body.code).toBe('not_from_network');
     expect(pauses.isPaused(SCOUT.id)).toBeDefined();
   });
 
@@ -706,7 +706,7 @@ describe('agent pause from a network sign-in, through both doors', () => {
       .post('/api/capabilities/agent.resume/invoke')
       .send({ agentId: SCOUT.id });
     expect(resume.status).toBe(403);
-    expect(resume.body.code).toBe('not_from_wifi');
+    expect(resume.body.code).toBe('not_from_network');
     expect(pauses.isPaused(SCOUT.id)).toBeDefined();
   });
 });

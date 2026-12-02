@@ -27,7 +27,7 @@ import {
   getOrCreateProjector,
   type RawSessionEvent,
 } from '../../services/session/session-state-projector.js';
-import { NOT_FROM_WIFI } from '../../services/core/auth/sessions/network-level.js';
+import { NOT_FROM_NETWORK } from '../../services/core/auth/sessions/network-level.js';
 import {
   refuseDenyReason,
   refuseTypedAnswers,
@@ -67,7 +67,7 @@ const TEAMMATE_ON_NETWORK = {
   ...NETWORK,
   user: { userId: 'teammate', credential: 'cookie', sessionId: 'tm', route: 'wifi' },
 } as unknown as RequestFacts;
-const REFUSED = { error: NETWORK_FREE_TEXT_REFUSAL, code: NOT_FROM_WIFI };
+const REFUSED = { error: NETWORK_FREE_TEXT_REFUSAL, code: NOT_FROM_NETWORK };
 
 /** A session whose running turn ran at Full autonomy, or held, with one question and one form. */
 async function session(id: string, opts?: MessageOpts): Promise<void> {

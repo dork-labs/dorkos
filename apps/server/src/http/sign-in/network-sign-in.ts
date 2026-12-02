@@ -2,9 +2,9 @@
  * A device on the network asks to sign in, and trades a code from this computer for
  * its sign-in (DOR-4744; `services/core/auth/sessions/network-sign-in-requests.ts`).
  *
- * - `POST /api/wifi-sign-in/start`: open a request. Answers its secret id, the
+ * - `POST /api/network-sign-in/start`: open a request. Answers its secret id, the
  *   short match code to show, and what the device is called at the computer.
- * - `POST /api/wifi-sign-in/finish`: `{ requestId, code }`. Sets the network
+ * - `POST /api/network-sign-in/finish`: `{ requestId, code }`. Sets the network
  *   sign-in cookie when the code is the one this computer showed for that request.
  *
  * Mounted before the session gate, as Better Auth's own routes are, because
@@ -52,7 +52,7 @@ export function mountNetworkSignIn(app: Hono<ApiEnv>, auth: Auth): void {
       detail: 'That didn’t work. Ask for a new code on the computer DorkOS runs on.',
     });
 
-  app.post('/api/wifi-sign-in/start', async (c) => {
+  app.post('/api/network-sign-in/start', async (c) => {
     if (ingressOf(c.env.incoming) !== 'wifi') return apiNotFound(c);
     const facts = honoRequestFacts(c);
     if (!isOwnOriginJsonWrite(facts.headers)) return refused(c, 'origin_not_allowed');
@@ -68,7 +68,7 @@ export function mountNetworkSignIn(app: Hono<ApiEnv>, auth: Auth): void {
     return c.json({ ...started, deviceName });
   });
 
-  app.post('/api/wifi-sign-in/finish', async (c) => {
+  app.post('/api/network-sign-in/finish', async (c) => {
     if (ingressOf(c.env.incoming) !== 'wifi') return apiNotFound(c);
     const facts = honoRequestFacts(c);
     c.header('Cache-Control', 'no-store');

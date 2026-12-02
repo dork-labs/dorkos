@@ -120,7 +120,7 @@ afterEach(() => {
   fs.rmSync(dorkHome, { recursive: true, force: true });
 });
 
-const REFUSED = { detail: NETWORK_RAISE_REFUSAL, code: 'not_from_wifi' };
+const REFUSED = { detail: NETWORK_RAISE_REFUSAL, code: 'not_from_network' };
 
 describe('making a schedule from the network', () => {
   it('gives one that names no mode Default, not the operator’s Full autonomy', async () => {
@@ -202,7 +202,7 @@ it('refuses network approval even at Default (DOR-3651)', async () => {
       permissionMode: 'default',
     });
   expect(response.status).toBe(403);
-  expect(response.body.code).toBe('not_from_wifi');
+  expect(response.body.code).toBe('not_from_network');
   expect(store.getTask(id)?.status).toBe('pending_approval');
 });
 

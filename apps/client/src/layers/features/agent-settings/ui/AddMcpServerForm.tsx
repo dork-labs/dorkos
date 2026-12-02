@@ -151,8 +151,8 @@ export function AddMcpServerForm({
   const connectionValid = kind === 'stdio' ? command.trim().length > 0 : url.trim().length > 0;
   // Adding a server runs a command or reaches an address from this computer,
   // which a network sign-in may not do: say so up front instead of after a try.
-  const onWifi = useOnNetwork();
-  const canSubmit = nameValid && connectionValid && !addServer.isPending && !onWifi;
+  const onNetwork = useOnNetwork();
+  const canSubmit = nameValid && connectionValid && !addServer.isPending && !onNetwork;
 
   const buildConnection = useCallback((): McpServerTransport => {
     if (kind === 'stdio') {
@@ -318,7 +318,7 @@ export function AddMcpServerForm({
   return (
     <FieldCard>
       <FieldCardContent className="space-y-3">
-        {onWifi && (
+        {onNetwork && (
           <Notice tone="info" role="status" className="text-xs">
             <span className="flex items-center gap-1.5">
               <Lock className="size-3.5 shrink-0" aria-hidden />
@@ -417,7 +417,7 @@ export function AddMcpServerForm({
         )}
 
         {error &&
-          !(onWifi && errorIsCalm) &&
+          !(onNetwork && errorIsCalm) &&
           (errorIsCalm ? (
             <Notice tone="info" role="status" className="text-xs">
               {error}

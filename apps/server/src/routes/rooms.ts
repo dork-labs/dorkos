@@ -495,7 +495,7 @@ router.patch('/authors/:authorId/handle', (c) => {
     const facts = honoRequestFacts(c);
     const target = service.authorRegistry.getById(authorId);
     if (target && target.kind !== 'human' && isFromNetwork(facts) && !facts.connectionEncrypted) {
-      return problem(c, 'not_from_wifi', { detail: PLAIN_NETWORK_AGENT_HANDLE_REFUSAL });
+      return problem(c, 'not_from_network', { detail: PLAIN_NETWORK_AGENT_HANDLE_REFUSAL });
     }
     return c.json(toAuthorRef(renameAuthorHandle(service, caller().id, authorId, body.handle)));
   });

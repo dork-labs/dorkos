@@ -5,7 +5,7 @@
  *
  * The set is pinned: adding one is Security's call. And one of them,
  * `PATCH /api/agents/:agentId/permissions`, is network-reachable only to LOWER an
- * agent's power: from the network any raise is refused with `not_from_wifi`
+ * agent's power: from the network any raise is refused with `not_from_network`
  * (`network-raise-guard.ts`, DOR-3037). These rows fail if that guard is ever
  * dropped from the route, in its code or in what it answers.
  *
@@ -111,18 +111,18 @@ describe('network-reachable hand routes', () => {
     expect(handler).toContain('agentPatchRaises(');
     expect(handler).toContain('fromNetwork(c) && raises');
     expect(handler).toContain(
-      "problem(c, 'not_from_wifi', { detail: networkRaiseRefusal().error })"
+      "problem(c, 'not_from_network', { detail: networkRaiseRefusal().error })"
     );
   });
 
-  it('refuse a raise from the network with not_from_wifi, and take a lowering', async () => {
+  it('refuse a raise from the network with not_from_network, and take a lowering', async () => {
     const app = networkApp();
     const path = '/api/agents/agent-test/permissions';
     const raise = await request(app)
       .patch(path)
       .send({ filesAndCommands: 'autonomy', surface: 'agent-page' });
     expect(raise.status).toBe(403);
-    expect(raise.body).toMatchObject({ code: 'not_from_wifi', detail: NETWORK_RAISE_REFUSAL });
+    expect(raise.body).toMatchObject({ code: 'not_from_network', detail: NETWORK_RAISE_REFUSAL });
 
     const lower = await request(app)
       .patch(path)

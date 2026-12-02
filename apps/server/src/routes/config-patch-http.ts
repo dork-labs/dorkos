@@ -96,7 +96,7 @@ export async function patchConfig(
       isFromNetwork(honoRequestFacts(c)) &&
       trustStopPatchRaises(patch, configManager.get('runtimes'))
     ) {
-      return problem(c, 'not_from_wifi', { detail: networkRaiseRefusal().error });
+      return problem(c, 'not_from_network', { detail: networkRaiseRefusal().error });
     }
     // The bars, the autonomy consent door, the write, and the audit line — the
     // sequence `dorkos config set` and the `config_patch` tool also run, so the

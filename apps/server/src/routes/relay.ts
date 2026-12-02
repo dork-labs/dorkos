@@ -253,7 +253,7 @@ export function createRelayRoutes(deps: RelayRouteDeps): Hono<ApiEnv> {
     // the runtime's default at most, so it is refused there; any other sender
     // is already held to that default.
     if (isFromNetwork(honoRequestFacts(c)) && result.data.from.startsWith('relay.human.')) {
-      return problem(c, 'not_from_wifi', { detail: NETWORK_ACTION_REFUSAL });
+      return problem(c, 'not_from_network', { detail: NETWORK_ACTION_REFUSAL });
     }
 
     // DOR-2432: nothing on this route is a server publisher — the scheduler,

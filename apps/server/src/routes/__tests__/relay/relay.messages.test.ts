@@ -68,7 +68,7 @@ describe('Relay routes', () => {
           .post('/api/relay/messages')
           .send({ subject: 'relay.agent.ana', payload: { text: 'run the deploy' }, from });
         expect(res.status).toBe(403);
-        expect(res.body.code).toBe('not_from_wifi');
+        expect(res.body.code).toBe('not_from_network');
         expect(vi.mocked(relayCore.publish)).not.toHaveBeenCalled();
       }
     );

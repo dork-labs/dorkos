@@ -178,11 +178,11 @@ export function ApprovalPrompt({
   // From the network an answer is Allow once or Deny, never a standing yes: the
   // server refuses one (DOR-2969), so the card neither offers it nor answers
   // its shortcut, and says once where it lives instead.
-  const onWifi = useOnNetwork();
+  const onNetwork = useOnNetwork();
   const answerContext = useConfig().data?.approvalAnswerContext;
   // A whole-server rule on offer: "Always allow…" asks which first (DOR-4101).
   const mcp = parseMcpToolName(toolName);
-  const asksBreadth = approvalAlwaysAllowBreadth === 'server' && mcp !== null && !onWifi;
+  const asksBreadth = approvalAlwaysAllowBreadth === 'server' && mcp !== null && !onNetwork;
   // Who and what (DOR-4117): the agent and the tool when the name is known, else
   // the runtime's own sentence, else the tool alone.
   // An MCP tool reads by the friendly names the badge and the choice use, both
@@ -422,16 +422,16 @@ export function ApprovalPrompt({
     ref,
     () => ({
       approve() {
-        if (!onWifi) handleApprove();
+        if (!onNetwork) handleApprove();
       },
       alwaysAllow() {
-        if (!onWifi) handleAlwaysAllow();
+        if (!onNetwork) handleAlwaysAllow();
       },
       deny() {
         handleDeny();
       },
     }),
-    [handleApprove, handleAlwaysAllow, handleDeny, onWifi]
+    [handleApprove, handleAlwaysAllow, handleDeny, onNetwork]
   );
 
   /**
@@ -595,7 +595,7 @@ export function ApprovalPrompt({
             and the agent gets it with the refusal. Withheld entirely on a
             runtime with no channel for one (DOR-825) — the field would
             otherwise take a person's words and deliver them nowhere. */}
-        {allowsDenyReason && !onWifi && reasonOpen && !choosing && (
+        {allowsDenyReason && !onNetwork && reasonOpen && !choosing && (
           <div className="mb-2">
             <Input
               autoFocus
@@ -627,7 +627,7 @@ export function ApprovalPrompt({
           </div>
         )}
         <AskCard.Actions className={cn(choosing && 'hidden')}>
-          {!onWifi && (
+          {!onNetwork && (
             <Button
               size="sm"
               variant="default"
@@ -639,7 +639,7 @@ export function ApprovalPrompt({
               {showKeyHints && <Kbd className="ml-1.5">Enter</Kbd>}
             </Button>
           )}
-          {approvalHasSuggestions && !onWifi && (
+          {approvalHasSuggestions && !onNetwork && (
             <Button
               size="sm"
               variant="outline"
@@ -683,10 +683,10 @@ export function ApprovalPrompt({
             disabled={responding}
             className={ACTION_CLASS}
           >
-            <X className="size-(--size-icon-xs)" /> {onWifi ? 'Deny' : 'Don’t allow'}
+            <X className="size-(--size-icon-xs)" /> {onNetwork ? 'Deny' : 'Don’t allow'}
             {isActive && <Kbd className="ml-1.5">Esc</Kbd>}
           </Button>
-          {allowsDenyReason && !onWifi && !reasonOpen && (
+          {allowsDenyReason && !onNetwork && !reasonOpen && (
             <button
               type="button"
               onClick={() => setReasonOpen(true)}
@@ -701,7 +701,7 @@ export function ApprovalPrompt({
             </button>
           )}
         </AskCard.Actions>
-        {onWifi && (
+        {onNetwork && (
           <p
             data-slot="approval-network-line"
             className="text-muted-foreground text-2xs flex items-center gap-1"

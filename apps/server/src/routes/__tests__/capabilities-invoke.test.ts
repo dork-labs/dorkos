@@ -31,7 +31,7 @@ import type { ApiEnv } from '../../http/api-chain.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { MiddlewareHandler } from 'hono';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
-import { NOT_FROM_WIFI } from '../../services/core/auth/sessions/network-level.js';
+import { NOT_FROM_NETWORK } from '../../services/core/auth/sessions/network-level.js';
 import { NETWORK_DENY_REASON_REFUSAL } from '../session-answer-network.js';
 
 /** One answer to a card, as the app sends it. */
@@ -63,7 +63,7 @@ vi.mock('../../services/core/auth/index.js', async (importOriginal) => ({
   readAuthDb: await (async () => {
     const { allowedNetworkDeviceDb } =
       await import('../../services/core/auth/__tests__/network-allowed-device.js');
-    const db = allowedNetworkDeviceDb('owner', 'wifi-sign-in');
+    const db = allowedNetworkDeviceDb('owner', 'network-sign-in');
     return () => db;
   })(),
 }));
@@ -487,7 +487,12 @@ describe('a network sign-in and capabilities (DOR-2969)', () => {
       {
         before: async (c, next) => {
           markIngress(c.env.incoming, 'wifi');
-          c.set('user', { userId, credential: 'cookie', sessionId: 'wifi-sign-in', route: 'wifi' });
+          c.set('user', {
+            userId,
+            credential: 'cookie',
+            sessionId: 'network-sign-in',
+            route: 'wifi',
+          });
           await next();
         },
       }
@@ -524,7 +529,10 @@ describe('a network sign-in and capabilities (DOR-2969)', () => {
       `/api/capabilities/tiers.${tier}/invoke`
     );
     expect(res.status).toBe(403);
-    expect(res.body).toMatchObject({ code: 'not_from_wifi', detail: 'Do this at this computer.' });
+    expect(res.body).toMatchObject({
+      code: 'not_from_network',
+      detail: 'Do this at this computer.',
+    });
     expect(ran).toEqual([]);
   });
 
@@ -545,7 +553,7 @@ describe('a network sign-in and capabilities (DOR-2969)', () => {
       const refused = await decide(server, id, body);
       expect(refused.status).toBe(403);
       expect(refused.body).toMatchObject({
-        code: 'not_from_wifi',
+        code: 'not_from_network',
         detail: NETWORK_APPROVAL_REFUSAL,
       });
       expect(refused.body.heldActionId).toBeUndefined();
@@ -570,7 +578,7 @@ describe('a network sign-in and capabilities (DOR-2969)', () => {
     });
     expect(typed.status).toBe(403);
     expect(typed.body).toMatchObject({
-      code: 'not_from_wifi',
+      code: 'not_from_network',
       detail: NETWORK_DENY_REASON_REFUSAL,
     });
     const bare = await decide(teammate, fromTeammate.approvalId, { answer: 'deny' });
@@ -593,7 +601,7 @@ describe('a network sign-in and capabilities (DOR-2969)', () => {
     const server = fixtureTarget.mount(networkApp());
     const once = await decide(server, raising.approvalId, { answer: 'once' });
     expect(once.status).toBe(403);
-    expect(once.body).toMatchObject({ code: 'not_from_wifi', detail: NETWORK_APPROVAL_REFUSAL });
+    expect(once.body).toMatchObject({ code: 'not_from_network', detail: NETWORK_APPROVAL_REFUSAL });
     expect(approvals.answerScope(raising.approvalId)?.state).toBe('pending');
     const denied = await decide(server, raising.approvalId, { answer: 'deny' });
     expect(denied.status).toBe(200);

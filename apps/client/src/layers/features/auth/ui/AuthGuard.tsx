@@ -21,7 +21,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
   usePublicComputerIdleSignOut();
   if (authRequired) {
     if (signInWith === 'dorkos') return <DorkOSSignInScreen />;
-    if (signInWith === 'wifi-code') return <NetworkSignInScreen />;
+    if (signInWith === 'network-code') return <NetworkSignInScreen />;
     return <LoginScreen />;
   }
   return <>{children}</>;
