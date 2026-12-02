@@ -413,7 +413,7 @@ gates:
   # --- release-window.yml ---
   - id: wf.release-window.release-window
     source: .github/workflows/release-window.yml
-    purpose: Fails while a freeze (MERGE_FREEZE variable) excludes the PR, while a release PR is not alone in its merge group, or while the version a PR would land on is not on npm (DOR-5102). Advisory until added to the ruleset.
+    purpose: Fails while a freeze (MERGE_FREEZE variable) excludes the PR, while a PR into main changes VERSION and is neither the merge-tail app's release-backmerge/vX.Y.Z proven against tag vX.Y.Z's commit nor a hand release MERGE_FREEZE names, while a release PR is not alone in its merge group, or while the version a PR would land on is not on npm (DOR-5102, DOR-5098 Q9). Required, from main's copy by org ruleset 28474099.
 
   # --- release-window-refresh.yml ---
   - id: wf.release-window-refresh.refresh
