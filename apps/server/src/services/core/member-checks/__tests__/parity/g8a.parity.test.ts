@@ -15,6 +15,9 @@ import { markIngress } from '../../../remote/ingress-mark.js';
 import { G10_EXTRA_CELLS, PARITY_CELLS, requestFactsOf, type ParityCell } from './caller-matrix.js';
 import { G8A_ANSWERS } from './g8a-answers.js';
 import { enterG8a, G8A_ROOMS, memberG8a, todayG8a } from './g8a-sites.js';
+import type { RoomVisibility } from '../../../../rooms/service/room-visibility.js';
+import type { RoomStore } from '../../../../rooms/room-store.js';
+import { RoomError } from '../../../../rooms/index.js';
 import { closeParityWorld, enterPosture, openParityWorld, type ParityWorld } from './posture.js';
 
 let world: ParityWorld;
@@ -35,6 +38,41 @@ describe('G8a, at each door', () => {
     // Purpose: fails if memberMay's rooms.see_every_room differs from today's seesEveryRoom.
     const want = G8A_ANSWERS[cell.id][at]!;
     expect(memberG8a(world, cell, door)).toEqual('refuse' in want ? want : want[0]);
+  });
+});
+
+describe('membership keeps the author id, and answers as canSee and the roster together', () => {
+  // Membership is a fact about an author, so the membership family takes the viewer's author id
+  // (member checks G8a, the architect's and Security's ruling): `requireMemberRoom` must equal
+  // the real `canSee` over the cell's own viewer AND a roster row, in every cell, before and
+  // after the mirrors arrive. A change to canSee's rule turns this red; decide then whether
+  // membership follows.
+  it.each(ROWS)('$id, $door', ({ cell, door }) => {
+    let entered: ReturnType<typeof enterG8a>;
+    try {
+      entered = enterG8a(world, cell, door);
+    } catch (err) {
+      if (err instanceof RoomError) return; // the ladder refused this cell: no viewer to ask
+      throw err;
+    }
+    const { service, author, viewer, mirror } = entered;
+    const parts = (service as unknown as { parts: { visibility: RoomVisibility } }).parts;
+    const store = (parts.visibility as unknown as { store: RoomStore }).store;
+    const answers = () =>
+      G8A_ROOMS.map((id) => {
+        let member: boolean;
+        try {
+          parts.visibility.requireMemberRoom(id, viewer.authorId);
+          member = true;
+        } catch {
+          member = false;
+        }
+        const both = parts.visibility.canSee(id, viewer) && store.getMember(id, author.id) !== null;
+        return [member, both];
+      });
+    const before = answers();
+    mirror();
+    for (const [member, both] of [...before, ...answers()]) expect(member).toBe(both);
   });
 });
 

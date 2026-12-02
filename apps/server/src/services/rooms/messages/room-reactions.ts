@@ -26,6 +26,7 @@ import type { RoomPublisher } from '../service/room-publisher.js';
 import type { RoomStore } from '../room-store.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
 import type { RoomVisibility } from '../service/room-visibility.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 
 /** Putting an emoji on a message, taking it back, and reading them out. */
 export class RoomReactions {
@@ -82,7 +83,7 @@ export class RoomReactions {
    *
    * @param roomId - The room.
    * @param entryId - The entry being reacted to.
-   * @param viewerAuthorId - Who is reacting.
+   * @param viewer - Who is reacting.
    * @param emoji - The emoji, checked here whatever the caller validated.
    * @param on - The state to land in, when the caller names one instead of
    *   flipping. `true` ensures the reaction is there and `false` ensures it is
@@ -93,15 +94,15 @@ export class RoomReactions {
   toggleReaction(
     roomId: string,
     entryId: string,
-    viewerAuthorId: string,
+    viewer: RoomViewer,
     emoji: string,
     on?: boolean
   ): { reacted: boolean; frequents: string[] } {
     if (!isReactionEmoji(emoji)) {
       throw new RoomError('INVALID_REACTION', 'A reaction has to be a single emoji');
     }
-    const room = this.visibility.requireVisibleRoom(roomId, viewerAuthorId);
-    if (!this.store.getMember(roomId, viewerAuthorId)) {
+    const room = this.visibility.requireVisibleRoom(roomId, viewer);
+    if (!this.store.getMember(roomId, viewer.authorId)) {
       throw new RoomError('MEMBER_NOT_FOUND', 'Not a member of this room');
     }
     if (room.archived) throw new RoomError('ROOM_ARCHIVED', 'This room is archived');
@@ -121,10 +122,10 @@ export class RoomReactions {
     // caller that is going to be refused must not have an allowance taken off it
     // on the way out. People are never marked — a claim belongs to an agent —
     // so this never reaches whoever pressed Stop.
-    if (this.triggers.stoppedIn(roomId, viewerAuthorId)) {
+    if (this.triggers.stoppedIn(roomId, viewer.authorId)) {
       logger.info('[rooms] refused a stopped turn a reaction', {
         roomId,
-        authorId: viewerAuthorId,
+        authorId: viewer.authorId,
       });
       throw new RoomError(
         'TURN_WAS_STOPPED',
@@ -133,7 +134,7 @@ export class RoomReactions {
     }
     // The 👀 receipt is the room's to put on and take off (DOR-2823): an agent
     // toggling it would wipe the room's, or leave one the room cannot clear.
-    if (emoji === ROOM_RECEIPT_EMOJI && this.authors.getById(viewerAuthorId)?.kind === 'agent') {
+    if (emoji === ROOM_RECEIPT_EMOJI && this.authors.getById(viewer.authorId)?.kind === 'agent') {
       throw new RoomError(
         'RECEIPT_EMOJI_RESERVED',
         'DorkOS shows 👀 for you while you work on a message. Use ✅ when you finish.'
@@ -143,16 +144,16 @@ export class RoomReactions {
     // reaction starts no turn and no cascade, so it cannot feed a loop, and the
     // pill carries the agent's id for anyone reviewing what it did.
     // A turn that reacted answered: saved under its run chain in the reaction's own write (T10b-2).
-    const chainId = this.triggers.activeTurnHere(roomId, viewerAuthorId)?.chainId;
+    const chainId = this.triggers.activeTurnHere(roomId, viewer.authorId)?.chainId;
     const reacted = this.reactions.set(
-      { roomId, entryId, authorId: viewerAuthorId, emoji },
+      { roomId, entryId, authorId: viewer.authorId, emoji },
       new Date().toISOString(),
       on,
       chainId === undefined
         ? undefined
         : (tx) =>
             this.store.turnAnswers.stamp(
-              { chainId, roomId, authorId: viewerAuthorId, how: 'reaction', refId: entryId },
+              { chainId, roomId, authorId: viewer.authorId, how: 'reaction', refId: entryId },
               tx
             )
     );
@@ -166,9 +167,9 @@ export class RoomReactions {
     // anybody can reach this line — and a retraction leaves the entry with
     // nothing on it, which is not an answer to anything. A person's reaction
     // marks nothing, because a claim belongs to an agent.
-    if (reacted) this.triggers.noteDeliberateReaction(roomId, viewerAuthorId, entryId);
+    if (reacted) this.triggers.noteDeliberateReaction(roomId, viewer.authorId, entryId);
     this.publisher.publishReactions(roomId, entryId);
-    return { reacted, frequents: this.reactions.frequents(viewerAuthorId) };
+    return { reacted, frequents: this.reactions.frequents(viewer.authorId) };
   }
 
   /**

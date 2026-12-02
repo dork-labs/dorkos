@@ -83,10 +83,9 @@ export type MemberGateAnswer =
   | { readonly allowed: false; readonly refusal: typeof NOT_ALLOWED_IN_SPACE };
 
 /**
- * The capability door's caller (§6.2), from a capability context's own facts, the
- * way the rooms' `callerAuthor` builds it. An inactive identity is a token that
- * cannot be verified. The agent's id is `null` here: the rooms fill it from their
- * author row, the gate does not, and it never decides (DOR-5316).
+ * The capability door's caller (§6.2), from a capability context's own facts; the rooms'
+ * `callerAuthor` builds on it. An inactive identity is a token that cannot be verified. The
+ * agent's id is `null` here: the rooms fill it from their author row; it never decides.
  *
  * @param facts - The context's caller facts.
  */
@@ -94,6 +93,7 @@ export function capabilityCaller(facts: CapabilityCallerFacts): MemberCaller {
   const live = facts.identity !== undefined && !facts.identity.inactive ? facts.identity : null;
   return {
     door: 'capability',
+    named: 'capability',
     ...(live
       ? {
           agent: {

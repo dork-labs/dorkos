@@ -225,6 +225,18 @@ describe('following somebody in a room', () => {
     );
   });
 
+  // Security on G8a PR 5: the leader a follow names is only a yes/no membership fact.
+  it('refuses a leader nobody knows, and acts as no leader it names', () => {
+    expect(() => harness.service.follow.follow(roomId, owner, 'author-nobody-knows')).toThrow(
+      expect.objectContaining({ code: 'ROOM_NOT_FOUND' })
+    );
+    const before = harness.store.getMember(roomId, kai);
+    harness.service.follow.follow(roomId, owner, kai);
+    // Nothing reads or writes as the leader: their roster row, cursor included, is untouched.
+    expect(harness.store.getMember(roomId, kai)).toEqual(before);
+    expect(frames.some((f) => f.type === 'entry')).toBe(false);
+  });
+
   it('refuses a claim on yourself', () => {
     expect(() => harness.service.follow.follow(roomId, owner, owner)).toThrow(
       expect.objectContaining({ code: 'CANNOT_FOLLOW_YOURSELF' })

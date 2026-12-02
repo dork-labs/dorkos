@@ -139,7 +139,7 @@ export class RoomPosting {
     carryWordsFrom?: readonly (string | null | undefined)[],
     postBind?: (entryId: string, tx: DbTransaction, seq: number) => void
   ): PostedEntry {
-    const room = this.visibility.requireVisibleRoom(roomId, viewer.authorId);
+    const room = this.visibility.requireVisibleRoom(roomId, viewer);
     if (room.archived) throw new RoomError('ROOM_ARCHIVED', 'This room is archived');
     // Seeing a room is not being in it. The owner can see every room but still
     // has to join one before speaking in it; for everybody else the visibility
@@ -260,7 +260,7 @@ export class RoomPosting {
     },
     postBind?: (entryId: string, tx: DbTransaction, seq: number) => void
   ): PostedEntry {
-    const room = this.visibility.requireVisibleRoom(roomId, viewer.authorId);
+    const room = this.visibility.requireVisibleRoom(roomId, viewer);
     // The turn this post is being made from inside, when there is one. Read
     // once, before every refusal below, because two separate things need it: the
     // ceiling, and the answer/session pointers a tool post has never carried.
@@ -384,7 +384,7 @@ export class RoomPosting {
     },
     postBind: (entryId: string, tx: DbTransaction, seq: number) => void
   ): PostedEntry {
-    this.visibility.requireVisibleRoom(roomId, viewer.authorId);
+    this.visibility.requireVisibleRoom(roomId, viewer);
     if (this.triggers.stoppedIn(roomId, input.authorId)) {
       throw new RoomError('TURN_WAS_STOPPED', 'This conversation was stopped.');
     }

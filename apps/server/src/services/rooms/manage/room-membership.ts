@@ -30,6 +30,7 @@ import type { RoomSystemPosts } from '../messages/room-system-posts.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
 import type { RoomVisibility } from '../service/room-visibility.js';
 import type { RoomIntroductions } from '../introductions/introducer.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 
 /** Every write that changes who is in a room. */
 export class RoomMembership {
@@ -90,12 +91,12 @@ export class RoomMembership {
    * {@link RoomAuthority.requireSeedingAllowed}, which owns that reasoning.
    *
    * @param roomId - The room.
-   * @param viewerAuthorId - The caller; the owner, or a member agent.
+   * @param viewer - The caller; the owner, or a member agent.
    * @param input - Who to add, and optionally how they should behave.
    */
-  addMember(roomId: string, viewerAuthorId: string, input: AddMemberInput): RoomRosterEntry {
-    const room = this.visibility.requireVisibleRoom(roomId, viewerAuthorId);
-    this.authority.requireOperator(viewerAuthorId, 'who is in a room');
+  addMember(roomId: string, viewer: RoomViewer, input: AddMemberInput): RoomRosterEntry {
+    const room = this.visibility.requireVisibleRoom(roomId, viewer);
+    this.authority.requireOperator(viewer.authorId, 'who is in a room');
     return this.addMemberTo(room, input);
   }
 
@@ -121,17 +122,13 @@ export class RoomMembership {
    * `postFromTool` is the same shape for the same reason.
    *
    * @param roomId - The room.
-   * @param viewerAuthorId - The calling agent, resolved from its identity.
+   * @param viewer - The calling agent, resolved from its identity.
    * @param input - Who to add.
    */
-  addMemberFromTool(
-    roomId: string,
-    viewerAuthorId: string,
-    input: AddMemberInput
-  ): RoomRosterEntry {
-    const room = this.visibility.requireVisibleRoom(roomId, viewerAuthorId);
+  addMemberFromTool(roomId: string, viewer: RoomViewer, input: AddMemberInput): RoomRosterEntry {
+    const room = this.visibility.requireVisibleRoom(roomId, viewer);
     this.authority.requireRosterWriteAllowed(
-      this.roster.requireAuthor(viewerAuthorId),
+      this.roster.requireAuthor(viewer.authorId),
       'who is in a room'
     );
     return this.addMemberTo(room, input);
@@ -295,18 +292,18 @@ export class RoomMembership {
    * an agent able to turn it up on a room-mate could manufacture a conversation.
    *
    * @param roomId - The room.
-   * @param viewerAuthorId - The caller; must be the install's owner.
+   * @param viewer - The caller; must be the install's owner.
    * @param authorId - The member being changed.
    * @param responseMode - The new override.
    */
   updateMembership(
     roomId: string,
-    viewerAuthorId: string,
+    viewer: RoomViewer,
     authorId: string,
     responseMode: ResponseMode
   ): RoomRosterEntry {
-    this.visibility.requireVisibleRoom(roomId, viewerAuthorId);
-    this.authority.requireOperator(viewerAuthorId, 'how an agent answers in a room');
+    this.visibility.requireVisibleRoom(roomId, viewer);
+    this.authority.requireOperator(viewer.authorId, 'how an agent answers in a room');
     return this.roster.setResponseMode(roomId, authorId, responseMode);
   }
 
@@ -336,12 +333,12 @@ export class RoomMembership {
    * existing row untouched).
    *
    * @param roomId - The room.
-   * @param viewerAuthorId - The caller; the owner, or a member agent.
+   * @param viewer - The caller; the owner, or a member agent.
    * @param authorId - The member being removed.
    */
-  removeMember(roomId: string, viewerAuthorId: string, authorId: string): void {
-    const room = this.visibility.requireVisibleRoom(roomId, viewerAuthorId);
-    this.authority.requireOperator(viewerAuthorId, 'who is in a room');
+  removeMember(roomId: string, viewer: RoomViewer, authorId: string): void {
+    const room = this.visibility.requireVisibleRoom(roomId, viewer);
+    this.authority.requireOperator(viewer.authorId, 'who is in a room');
     this.removeMemberFrom(room, authorId);
   }
 
@@ -359,12 +356,12 @@ export class RoomMembership {
    * live somewhere only the capability can reach.
    *
    * @param roomId - The room.
-   * @param viewerAuthorId - The calling agent, resolved from its identity.
+   * @param viewer - The calling agent, resolved from its identity.
    * @param authorId - The member being removed; the caller itself when leaving.
    */
-  removeMemberFromTool(roomId: string, viewerAuthorId: string, authorId: string): void {
-    const room = this.visibility.requireVisibleRoom(roomId, viewerAuthorId);
-    const caller = this.roster.requireAuthor(viewerAuthorId);
+  removeMemberFromTool(roomId: string, viewer: RoomViewer, authorId: string): void {
+    const room = this.visibility.requireVisibleRoom(roomId, viewer);
+    const caller = this.roster.requireAuthor(viewer.authorId);
     this.authority.requireRosterWriteAllowed(caller, 'who is in a room');
     // **An agent may never take the person out of a room, in any shape.** This
     // is STRONGER than the three-way rule below it, deliberately (spec §D7 row
@@ -475,19 +472,19 @@ export class RoomMembership {
    * list reaches `removeMember` directly, so the rules have to hold there too.
    *
    * @param roomId - The channel to leave.
-   * @param authorId - The member leaving; always the caller itself.
+   * @param viewer - The member leaving; always the caller itself.
    * @throws {RoomError} `ROOM_NOT_FOUND` when the caller cannot see the room,
    *   `TOOL_LEAVE_NOT_IN_DM` in anything that is not a channel, and
    *   `SYSTEM_ROOM` in a well-known one.
    */
-  leaveRoom(roomId: string, authorId: string): void {
-    const room = this.visibility.requireVisibleRoom(roomId, authorId);
+  leaveRoom(roomId: string, viewer: RoomViewer): void {
+    const room = this.visibility.requireVisibleRoom(roomId, viewer);
     // Checked here as well as inside `removeMember`, and that is not a
     // duplicate: this method means "a member is walking out" for ANY caller,
     // while the copy below it fires only for an agent removing itself. Keeping
     // both is what stops the guarantee from depending on who happens to call.
     this.requireLeavingAllowed(room);
-    this.removeMemberFromTool(roomId, authorId, authorId);
+    this.removeMemberFromTool(roomId, viewer, viewer.authorId);
   }
 
   /**
