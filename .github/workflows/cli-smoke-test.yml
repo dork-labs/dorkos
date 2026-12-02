@@ -114,8 +114,20 @@ jobs:
           printf '#!/bin/sh\necho "claude mock 1.0.0"\n' | sudo tee /usr/local/bin/claude
           sudo chmod +x /usr/local/bin/claude
 
+      # The packed CLI's dependencies resolve from the public registry, so its
+      # installs take only versions published at least 24 hours before this job
+      # started (DOR-5609): on Dec 1 a transitive range picked openai 7.67.0
+      # minutes after it was published, while its tarball still answered 404,
+      # and main went red. npm's --before covers the tarball's whole dependency
+      # tree; the tarball itself is a local file, which --before never filters.
+      # A dependency pinned to a version under a day old fails to resolve here
+      # (ETARGET) until it is a day old. Node computes the cutoff, in UTC.
+      # scripts/__tests__/packaged-install-publish-age.test.ts pins every install.
+      - name: Set the npm publish-age cutoff
+        run: echo "NPM_BEFORE=$(node -e 'process.stdout.write(new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())')" >> "$GITHUB_ENV"
+
       - name: Install dorkos from tarball
-        run: npm install -g dorkos-*.tgz
+        run: npm install -g --before="${NPM_BEFORE:?}" dorkos-*.tgz
 
       - name: Verify install
         run: |
@@ -149,8 +161,13 @@ jobs:
         with:
           name: cli-tarball
 
+      # Installs take only versions published 24 hours ago or earlier
+      # (DOR-5609); smoke-test-bare says why.
+      - name: Set the npm publish-age cutoff
+        run: echo "NPM_BEFORE=$(node -e 'process.stdout.write(new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())')" >> "$GITHUB_ENV"
+
       - name: Build smoke test image
-        run: docker build --target smoke -t dorkos-smoke .
+        run: docker build --build-arg "NPM_BEFORE=${NPM_BEFORE:?}" --target smoke -t dorkos-smoke .
 
       - name: Run smoke tests
         run: docker run --rm dorkos-smoke
@@ -172,8 +189,13 @@ jobs:
         with:
           name: cli-tarball
 
+      # Installs take only versions published 24 hours ago or earlier
+      # (DOR-5609); smoke-test-bare says why.
+      - name: Set the npm publish-age cutoff
+        run: echo "NPM_BEFORE=$(node -e 'process.stdout.write(new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())')" >> "$GITHUB_ENV"
+
       - name: Build integration test image
-        run: docker build --target integration -t dorkos-integration .
+        run: docker build --build-arg "NPM_BEFORE=${NPM_BEFORE:?}" --target integration -t dorkos-integration .
 
       - name: Run integration tests
         run: docker run --rm dorkos-integration
@@ -211,8 +233,13 @@ jobs:
         with:
           name: cli-tarball
 
+      # Installs take only versions published 24 hours ago or earlier
+      # (DOR-5609); smoke-test-bare says why.
+      - name: Set the npm publish-age cutoff
+        run: echo "NPM_BEFORE=$(node -e 'process.stdout.write(new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())')" >> "$GITHUB_ENV"
+
       - name: Build the runtime image
-        run: docker build --target runtime -t dorkos-runtime .
+        run: docker build --build-arg "NPM_BEFORE=${NPM_BEFORE:?}" --target runtime -t dorkos-runtime .
 
       # Read-only: records the host's security settings beside the result, so a
       # red run explains itself.
@@ -249,8 +276,13 @@ jobs:
         with:
           name: cli-tarball
 
+      # Installs take only versions published 24 hours ago or earlier
+      # (DOR-5609); smoke-test-bare says why.
+      - name: Set the npm publish-age cutoff
+        run: echo "NPM_BEFORE=$(node -e 'process.stdout.write(new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())')" >> "$GITHUB_ENV"
+
       - name: Build hub smoke image
-        run: docker build --target hub-smoke -t dorkos-hub-smoke .
+        run: docker build --build-arg "NPM_BEFORE=${NPM_BEFORE:?}" --target hub-smoke -t dorkos-hub-smoke .
 
       # DorkOS Cloud mounts a new, empty volume owned by root at the data
       # folder, so the run gets exactly that.

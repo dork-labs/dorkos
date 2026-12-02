@@ -94,6 +94,8 @@ export const REPO_WIDE_SUITES = [
   '__tests__/openapi-version.test.ts',
   // Walks every shipped app and package for network senders (DOR-4990).
   '__tests__/outbound-census.test.ts',
+  // Reads every workflow and Dockerfile for installs of the packed CLI (DOR-5609).
+  '__tests__/packaged-install-publish-age.test.ts',
   '__tests__/playwright-apt-debs.test.ts',
   // Reads test.yml, browser-test.yml, docs-openapi-check.yml,
   // release-branch-contents.yml and changelog-fragment-check.yml (DOR-4639).
