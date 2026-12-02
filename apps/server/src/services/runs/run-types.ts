@@ -37,6 +37,12 @@ export interface RunEndingDetail {
   stopRequests?: RunStopRequest[];
   /** The runtime's own words when it refused the turn (DOR-2994). */
   refusal?: string;
+  /**
+   * A failed run's one line of what the runtime said went wrong (§3.4.1, at
+   * most `RUN_FAILURE_MAX_CHARS`). Words from outside DorkOS, so marked: a
+   * reader shows them as the runtime's, never as DorkOS's own.
+   */
+  failure?: { text: string; fromOutside: true };
   /** The run ended before the runtime read its words, so nobody knows if it did. */
   delivery?: 'unknown';
   /** Why a run that never started was cancelled. */
@@ -245,6 +251,12 @@ export interface RunStoreOptions {
    * chat, by the id its queue rows are kept under.
    */
   onChanged?: (chatKey: string) => void;
+  /**
+   * A run's `waitingOnPerson` changed (§3.4.1, T17b): no status moved, but a
+   * reader that counts waiting chats must hear it. Inside the write's
+   * transaction.
+   */
+  onWaitingChanged?: (runId: string) => void;
 }
 
 /**

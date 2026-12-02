@@ -184,8 +184,14 @@ function recordEnded(
     // The runtime's refusal is observed at settle, after any `turn_end`, and
     // it is the truer reading of how the turn ended (DOR-2994).
     const refused = fact.ending === 'refused';
+    const ending = refused ? fact.ending : (run.ending ?? fact.ending);
     store.endTurn(refused ? { ...run, ending: null } : run, fact.ending, {
       ...(fact.refusal !== undefined ? { refusal: fact.refusal } : {}),
+      // Kept only on a run that did end failed: a `turn_end` that already
+      // recorded another ending wins over this settle's.
+      ...(fact.failure !== undefined && ending === 'failed'
+        ? { failure: { text: fact.failure, fromOutside: true as const } }
+        : {}),
     });
     notices?.atSettle(store.get(run.id)!);
   });

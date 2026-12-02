@@ -259,6 +259,24 @@ export class RunStore {
   }
 
   /**
+   * Every chat's live run, oldest first (§3.4.1, T17b). Retires what a gone
+   * boot left live first, as {@link liveRunOf} does for one chat, so no reader
+   * counts a turn nobody runs.
+   */
+  liveRuns(): TurnRun[] {
+    return this.transaction(() => {
+      this.retireDeadRuns();
+      return this.db
+        .select()
+        .from(turnRuns)
+        .where(inArray(turnRuns.status, [...LIVE_TURN_RUN_STATUSES]))
+        .orderBy(turnRuns.createdAt)
+        .all()
+        .map(toRun);
+    });
+  }
+
+  /**
    * Retire what nobody is running any more, in one chat (or every chat). The
    * one place this rule lives; {@link liveRunOf} runs it before every read of
    * a chat's live run, so no reader is ever held behind a turn nobody runs.
@@ -637,9 +655,14 @@ export class RunStore {
    * @param patch - The columns.
    */
   annotate(runId: string, patch: RunPatch): void {
+    const wasWaiting =
+      patch.waitingOnPerson !== undefined ? this.get(runId)?.waitingOnPerson : undefined;
     this.db.update(turnRuns).set(patchColumns(patch)).where(eq(turnRuns.id, runId)).run();
     const chatKey = this.opts.onChanged && this.get(runId)?.sessionId;
     if (chatKey) this.opts.onChanged?.(chatKey);
+    if (wasWaiting !== undefined && wasWaiting !== patch.waitingOnPerson) {
+      this.opts.onWaitingChanged?.(runId);
+    }
   }
 
   /**

@@ -1094,6 +1094,12 @@ const BackgroundWorkEntrySchema = z.strictObject({
 });
 
 /**
+ * The longest failure line a run keeps (§3.4.1, T17b): the one piece of a
+ * runtime's own text the run record holds, cut to this on the computer side.
+ */
+export const RUN_FAILURE_MAX_CHARS = 500;
+
+/**
  * What the computer face reports about a run, through the one sink registered
  * at startup (spec §3.1). Each fact names its run by `runId`, except `bound`,
  * which names its chat because the space side picks the run.
@@ -1201,6 +1207,16 @@ export const RunFactSchema = z.discriminatedUnion('kind', [
         })
         .optional(),
       refusal: z.string().min(1).optional(),
+      /**
+       * What the runtime said went wrong, cut to {@link RUN_FAILURE_MAX_CHARS}.
+       * Words from outside DorkOS: the record keeps them marked as such. Only
+       * on a `failed` ending; an error the turn recovered from is not one.
+       */
+      failure: z.string().min(1).max(RUN_FAILURE_MAX_CHARS).optional(),
+    })
+    .refine((fact) => fact.ending === 'failed' || fact.failure === undefined, {
+      message: 'Only a failed ending carries the failure line',
+      path: ['failure'],
     })
     .refine((fact) => fact.ending === 'stopped' || fact.receipt === undefined, {
       message: 'Only a stopped ending carries a receipt; use stopRequest otherwise',
