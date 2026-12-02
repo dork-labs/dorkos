@@ -1,4 +1,4 @@
-// Parity rows for the release-window suites on Security's path (#4966): they pin
+// Parity rows for the release-window suites on Security's path (#4966, M1): they pin
 // rule 2's back-merge proof and its transitional hand-release path, so a change to
 // them waits for Security like the gate script itself (scripts/release-window-check.sh,
 // already under ^scripts/(release|publish)). Kept apart from
@@ -21,6 +21,11 @@ for (const [match, miss] of [
   ['scripts/test-release-window-backmerge.sh', 'scripts/test-release-window-backmerge.sh.bak'],
   ['scripts/test-release-window-check.sh', 'scripts/test-release-window.sh'],
   ['scripts/test-release-window-backmerge.sh', 'scripts/ci/test-release-window-backmerge.sh'],
+  ['scripts/test-release-window-queue.sh', 'scripts/test-release-window-queues.sh'],
+  // Rule 2's proof, sourced by the gate script, and the suites' shared fixtures
+  // (both under ^scripts/(release|publish)).
+  ['scripts/release/release-window-proof.sh', 'scripts/lib/release-window-proof.sh'],
+  ['scripts/release/release-window-fixtures.sh', 'scripts/lib/release-window-fixtures.sh'],
 ]) {
   test(`release-window suite on Security's path: ${match} (not ${miss})`, () => {
     assert.ok(touchesSecurity([{ filename: match }], reference));
