@@ -41,7 +41,7 @@ export function AccountSignedOutLine({ accountId, name }: { accountId?: string; 
             <ResponsivePopoverTrigger asChild>
               <button
                 type="button"
-                className="focus-visible:ring-ring rounded-sm underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11"
+                className="focus-ring rounded-sm underline-offset-2 hover:underline focus-visible:underline pointer-coarse:min-h-11"
                 data-testid="claude-account-waiting"
               >
                 {agentsWaitingLabel(waiting.length)}
