@@ -5,7 +5,7 @@
  * @module services/rooms/direct-chat
  */
 import { setDirectNotesSource } from '../../session/context-assembler.js';
-import { wordsReachedAgent } from '@dorkos/shared/run-schemas';
+import { attemptKey, wordsReachedAgent } from '@dorkos/shared/run-schemas';
 import type { SpaceTurnPort } from '../../runs/index.js';
 import type { AuthorRegistry } from '../author-registry.js';
 import { resolveOperatorAuthor } from '../operator-author.js';
@@ -25,14 +25,14 @@ let active: DirectChats | null = null;
  * @param deps.authors - The author registry.
  * @param deps.rooms - The room service, for opening a DM.
  * @param deps.turns - The space face, whose runs say when a turn's message
- *   reached the agent. Absent before the run record is wired (some tests).
+ *   reached the agent.
  * @returns The service.
  */
 export function wireDirectChats(deps: {
   store: DirectChatsDeps['store'];
   authors: AuthorRegistry;
   rooms: DirectChatRooms;
-  turns?: Pick<SpaceTurnPort, 'watch'>;
+  turns: Pick<SpaceTurnPort, 'watch'>;
 }): DirectChats {
   const chats = new DirectChats({
     ...deps,
@@ -43,8 +43,13 @@ export function wireDirectChats(deps: {
   setDirectNotesSource((sessionId) => chats.takeUnseen(sessionId));
   // The notes count as seen once the turn that carried them reached the agent.
   // A run the runtime opened carried none, so it never moves the cursor.
-  deps.turns?.watch((run) => {
-    if (wordsReachedAgent(run)) chats.turnStarted(run.sessionId);
+  // Once per attempt: a second reading of the same running run would mark
+  // notes taken for the next message read early.
+  const acted = new Map<string, string>();
+  deps.turns.watch((run) => {
+    if (!wordsReachedAgent(run) || acted.get(run.sessionId) === attemptKey(run)) return;
+    acted.set(run.sessionId, attemptKey(run));
+    chats.turnStarted(run.sessionId);
   });
   return chats;
 }
