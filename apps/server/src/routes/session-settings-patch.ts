@@ -22,6 +22,7 @@ import {
 } from './session-model-gate.js';
 import {
   isPersonChatWriteRefusal,
+  observePersonRoomSeat,
   observePersonChat,
   personChatCallerOf,
   preparePersonChat,
@@ -54,7 +55,7 @@ const PREPARED_SETTINGS_RUNTIMES = new Set([
  */
 export function mountSessionSettingsPatch(
   router: Hono<ApiEnv>,
-  deps: Pick<SessionRouteDeps, 'personBirth' | 'meshCore'>,
+  deps: Pick<SessionRouteDeps, 'personBirth' | 'meshCore' | 'roomSessionPlace'>,
   personBirth?: SessionLocationStore
 ): void {
   // PATCH /api/sessions/:id - Update session settings
@@ -79,22 +80,31 @@ export function mountSessionSettingsPatch(
     } = parsed.data;
     const store = personBirth ?? deps.personBirth;
     const source = store && observePersonChat(store, sessionId);
+    const facts = honoRequestFacts(c);
+    const seat = source
+      ? undefined
+      : observePersonRoomSeat(sessionId, facts, deps.roomSessionPlace);
+    // Anyone but a person gets the same missing chat a person-chat birth gives (DOR-1692).
+    if (seat === 'refused') return sendProblem(c, personChatMissing.body);
+    const roomSeat = seat;
     const prepared =
       store && source
         ? await preparePersonChat(
             store,
             sessionId,
-            personChatCallerOf(honoRequestFacts(c)),
+            personChatCallerOf(facts),
             source,
             deps.meshCore,
             requestedCwd
           )
         : undefined;
     if (prepared && 'refusal' in prepared) return sendProblem(c, prepared.refusal.body);
-    const cwd = prepared?.cwd ?? (requestedCwd || DEFAULT_CWD);
+    const settingsSource = roomSeat ? { birth: roomSeat } : prepared?.binding;
+    // A seat's place is its agent's, whatever folder the request names.
+    const cwd = prepared?.cwd ?? roomSeat?.agentPath ?? (requestedCwd || DEFAULT_CWD);
     // The registration establishes who owns the draft. The normal folder
     // boundary still governs the effective place named for the settings read.
-    if (prepared?.registeredAgentPath) {
+    if (prepared?.registeredAgentPath || roomSeat) {
       const outside = await boundaryRefusal(cwd, { allowDorkHome: true });
       if (outside) return sendProblem(c, outside);
     }
@@ -154,7 +164,7 @@ export function mountSessionSettingsPatch(
       const onCredits = authority
         ? await sessionRunsOnCredits(authority, sessionId, {
             accountHint,
-            cwd: prepared?.cwd ?? requestedCwd,
+            cwd: roomSeat ? cwd : (prepared?.cwd ?? requestedCwd),
           })
         : false;
       const modelError = authority
@@ -174,14 +184,14 @@ export function mountSessionSettingsPatch(
     // updateSession no longer throws on a live mode-switch failure (ADR-0261):
     // the chosen mode is persisted and applies on the next turn, so there is no
     // 422 path — a failed live switch is not a request error.
-    if (prepared && (bound || internalSessionId !== sessionId))
+    if (settingsSource && (bound || internalSessionId !== sessionId))
       return sendProblem(c, personChatMissing.body);
     const hasSettings =
       requestedMode !== undefined ||
       model !== undefined ||
       fastMode !== undefined ||
       (runtime.type !== 'opencode' && effort !== undefined);
-    if (prepared && hasSettings && !PREPARED_SETTINGS_RUNTIMES.has(runtime.type))
+    if (settingsSource && hasSettings && !PREPARED_SETTINGS_RUNTIMES.has(runtime.type))
       return sendProblem(c, personChatMissing.body);
     const update = () =>
       runtime.updateSession(internalSessionId, {
@@ -191,11 +201,11 @@ export function mountSessionSettingsPatch(
         fastMode,
       });
     const updated = await (async () => {
-      if (!prepared || !hasSettings) return update();
+      if (!settingsSource || !hasSettings) return update();
       try {
-        return 'birth' in prepared.binding
-          ? await runPreparedSettingsMutation(sessionId, prepared.binding.birth, update)
-          : await runPreparedDraftSettingsMutation(sessionId, prepared.binding.draft, update);
+        return 'birth' in settingsSource
+          ? await runPreparedSettingsMutation(sessionId, settingsSource.birth, update)
+          : await runPreparedDraftSettingsMutation(sessionId, settingsSource.draft, update);
       } catch (error) {
         if (isPersonChatWriteRefusal(error))
           return { updated: false, permissionModePendingUntilNextTurn: false };
@@ -203,9 +213,9 @@ export function mountSessionSettingsPatch(
       }
     })();
     if (!updated.updated) return sessionNotFound(c);
-    notePersonMode(sessionId, requestedMode);
+    if (!roomSeat) notePersonMode(sessionId, requestedMode);
 
-    if (!prepared) {
+    if (!settingsSource) {
       const outside = await boundaryRefusal(cwd, { allowDorkHome: true });
       if (outside) return sendProblem(c, outside);
     }

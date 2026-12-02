@@ -20,6 +20,7 @@ import { sessionMessageReceipt } from './session-message-receipt.js';
 import { recordAccepted } from './session-message-accepted.js';
 import {
   isPersonChatWriteRefusal,
+  observePersonRoomSeat,
   observePersonChat,
   personChatCallerOf,
   preparePersonChat,
@@ -131,6 +132,16 @@ export function mountSessionSendMessage(
     // From Wi-Fi, the turn runs at the runtime's default at most (DOR-3037).
     const facts = honoRequestFacts(c);
     const launch = httpLaunchOf(facts, sessionId);
+    // A pending room seat opens only for a person, checked as a person-chat birth is: anyone
+    // else gets the same missing chat, and nothing is written (DOR-1692).
+    const seat =
+      !source && parsed.data.create === true
+        ? observePersonRoomSeat(sessionId, facts, deps.roomSessionPlace)
+        : undefined;
+    if (seat === 'refused' || (seat && launch.launcher.kind !== 'person')) {
+      return sendProblem(c, personChatMissing.body);
+    }
+    const roomSeat = seat;
     if (source && launch.launcher.kind !== 'person') return sendProblem(c, personChatMissing.body);
     const prepared =
       store && source
@@ -151,6 +162,9 @@ export function mountSessionSendMessage(
       registeredSpellingOf(parsed.data.agentPath, [prepared.registeredAgentPath]) === undefined
     )
       return sendProblem(c, personChatMissing.body);
+    // A seat stands where its room put it, as its agent (the launch reads both from the seat):
+    // the body names neither.
+    const { cwd: _seatCwd, agentPath: _seatAgent, ...seatRequest } = parsed.data;
     const request = prepared
       ? {
           ...parsed.data,
@@ -159,7 +173,11 @@ export function mountSessionSendMessage(
             agentPath: prepared.registeredAgentPath,
           }),
         }
-      : parsed.data;
+      : roomSeat
+        ? seatRequest
+        : parsed.data;
+    // A person's prepared chat, or the room seat they own and are opening.
+    const chatBirthSource = prepared?.binding ?? (roomSeat ? { roomSeat } : undefined);
     // An installed command that cannot run is refused before anything is saved (DOR-4440).
     if (
       request.packageCommand &&
@@ -180,7 +198,7 @@ export function mountSessionSendMessage(
       clientId,
       // Who is asking, for a new workspace a workspaceKey names (DOR-2335).
       workspaceCaller: workspaceCallerOf(facts),
-      ...(prepared ? { personSource: prepared.binding } : {}),
+      ...(chatBirthSource ? { personSource: chatBirthSource } : {}),
       facts,
       meshCore: deps.meshCore,
     };
@@ -195,7 +213,7 @@ export function mountSessionSendMessage(
     const result = await dispatchSessionMessage(
       directLaunchOf(message, { meshCore: deps.meshCore, roomSessionPlace: deps.roomSessionPlace })
     ).catch((error: unknown) => {
-      if (prepared && isPersonChatWriteRefusal(error)) return null;
+      if (chatBirthSource && isPersonChatWriteRefusal(error)) return null;
       throw error;
     });
     if (!result) return sendProblem(c, personChatMissing.body);

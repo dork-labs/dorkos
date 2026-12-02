@@ -155,7 +155,12 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       meshCore: () => refs.meshCore,
       roomSessionPlace: () => refs.roomSessionPlacePort,
       // A room's turn launches on its own path (T10): the registry and the runtime ladder.
-      roomLaunch: { runtimes: runtimeRegistry, runtimeTypeOf: resolveTurnRuntimeType },
+      roomLaunch: {
+        runtimes: runtimeRegistry,
+        runtimeTypeOf: resolveTurnRuntimeType,
+        // Read at call time: the room's binding port is wired later in boot.
+        pendingSeatBirth: (sessionId) => refs.roomSessionPlacePort?.pendingSeatBirth?.(sessionId),
+      },
       // The runtime a chat is bound to, never a default: a protected start's binding (T11b).
       boundRuntimeOf: (sessionId) =>
         runtimeRegistry.getSessionBindings([sessionId]).get(sessionId)?.runtime,

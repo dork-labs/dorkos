@@ -1,11 +1,8 @@
-/** First send through the real person cookie, saved-location route and runtime binder. */
+/** First send through the real owner cookie and runtime binder. */
 import { randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-// A launch reads the rooms folder through the agent facts port, wired as boot does.
-import '../../services/core/agent-identity/__tests__/wire-test-facts.js';
+import { expect, it, vi } from 'vitest';
 import {
   eq,
   sessionBirthAllocations,
@@ -14,89 +11,19 @@ import {
   sessionMetadata,
   sessionNativeBindings,
 } from '@dorkos/db';
-import type { StreamEvent } from '@dorkos/shared/types';
-import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { initBoundary } from '../../lib/boundary.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { SessionBirthWriteError } from '../../services/core/runtime-seam/session-birth-write.js';
+import { onDispatchLifecycle } from '../../services/session/message-dispatcher.js';
 import {
-  onDispatchLifecycle,
-  resetMessageDispatcher,
-} from '../../services/session/message-dispatcher.js';
-import {
-  MessageQueueStore,
-  setMessageQueueStore,
-} from '../../services/session/message-queue-store.js';
-import { disposeProjector } from '../../services/session/session-state-projector.js';
-import { createSessionLocationsRoutes } from '../session-locations.js';
-import { sessionLocationStore } from '../../services/core/runtime-seam/session-location-store.js';
-import { createSessionRoutes } from '../sessions.js';
-import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
-
-let root: string | undefined;
-let cwd: string;
-const ids = new Set<string>();
-const runtime = new FakeAgentRuntime('opencode');
-const mintChatId = vi.fn(() => randomUUID());
-async function* reply(): AsyncGenerator<StreamEvent> {
-  yield { type: 'text_delta', data: { text: 'Owned fixture reply' } };
-  yield { type: 'done', data: {} };
-}
-
-beforeAll(async () => {
-  root = await realpath(await mkdtemp(join(tmpdir(), 'person-location-first-send-')));
-  cwd = join(root, 'project');
-  const home = join(root, 'home');
-  const dorkHome = join(root, 'dork-home');
-  await Promise.all([cwd, home, dorkHome].map((dir) => mkdir(dir, { mode: 0o700 })));
-  vi.stubEnv('HOME', home);
-  vi.stubEnv('USERPROFILE', home);
-  vi.stubEnv('DORK_HOME', dorkHome);
-  vi.stubEnv('BETTER_AUTH_SECRET', undefined);
-  vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1');
-  vi.stubEnv('GIT_CONFIG_GLOBAL', '/dev/null');
-  await initBoundary(root);
-});
-
-const harness = frontDoorStepUpHarness(() => {
-  const db = harness.db();
-  runtime.withScenarios([reply, reply]);
-  runtime.getInternalSessionId.mockReturnValue(undefined);
-  runtimeRegistry.setDb(db);
-  runtimeRegistry.register(runtime);
-  runtimeRegistry.setDefault('opencode');
-  setMessageQueueStore(new MessageQueueStore(db));
-  return [
-    {
-      path: '/api/session-locations',
-      routes: createSessionLocationsRoutes(sessionLocationStore(db), { mintChatId }),
-    },
-    {
-      path: '/api/sessions',
-      routes: createSessionRoutes({ personBirth: sessionLocationStore(db) }),
-    },
-  ];
-});
-
-afterAll(async () => {
-  resetMessageDispatcher();
-  setMessageQueueStore(undefined);
-  for (const id of ids) disposeProjector(id);
-  vi.restoreAllMocks();
-  vi.unstubAllEnvs();
-  if (root) await rm(root, { recursive: true, force: true });
-});
-
-function row(id: string) {
-  return harness.db().select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, id)).get();
-}
-
-function send(id: string) {
-  ids.add(id);
-  return harness
-    .call('post', `/api/sessions/${id}/messages`)
-    .send({ content: 'Owned first-send fixture', create: true, cwd, runtime: 'opencode' });
-}
+  cwd,
+  harness,
+  mintChatId,
+  root,
+  row,
+  runtime,
+  send,
+} from './sessions-person-birth.fixture.js';
 
 it('binds the acknowledged person location on the first authenticated send', async () => {
   const location = await harness.call('post', '/api/session-locations').send({ cwd });

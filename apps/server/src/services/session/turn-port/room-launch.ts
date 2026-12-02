@@ -11,7 +11,9 @@
  * `room_session_moved` and the room starts a fresh chat. A chat with no
  * settings row yet launches at its agent's level and defaults, unless a
  * stranger's message started it (DOR-1917, DOR-604). The chat's owner row is
- * written at launch and taken back when no turn runs (DOR-2447).
+ * written at launch and taken back when no turn runs (DOR-2447). A seat the room
+ * minted for this chat carries its pending birth into that first write, and a
+ * launch whose required write fails does not run (DOR-1692).
  *
  * **How the room reads its turn.** The chat's events of this run's turn are
  * forwarded to the run's watchers (`forwardRunSessionEvents`), from just after
@@ -34,6 +36,7 @@ import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { PermissionModeId } from '@dorkos/shared/schemas';
 import type { TurnOrigin, TurnStartRequest } from '@dorkos/shared/turn-port';
 import { logger } from '../../../lib/logger.js';
+import type { RoomSeatSource } from '@dorkos/shared/turn-chat-box';
 import {
   dispatchMessage,
   getOrCreateProjector,
@@ -44,6 +47,7 @@ import {
 import type { HandOverResult } from './computer-face.js';
 import { turnPortClientId } from './client-id.js';
 import { prepareTurnLaunch } from './preparers.js';
+import { RequiredLaunchWriteError } from '../launch/prepare-turn-launch.js';
 import { sessionStandsInRoomCopy } from '@dorkos/shared/room-session-copy';
 import { warnIfTurnCannotPost } from './room-launch-guards.js';
 import { forwardRunSessionEvents, holdRunStopper } from './run-events.js';
@@ -59,12 +63,15 @@ export interface RoomLaunchDeps {
       sessionId: string,
       type: string,
       origin: TurnOrigin,
-      agentPath: string
+      agentPath: string,
+      birth?: RoomSeatSource
     ): Promise<boolean>;
     forgetUnstartedSession(sessionId: string): Promise<unknown>;
   };
   /** The chat's bound runtime, else its agent's manifest's (`resolveTurnRuntimeType`). */
   runtimeTypeOf(turn: { sessionId: string | null; agentPath: string }): Promise<string>;
+  /** The pending birth of the room seat a chat is bound to, when the room minted it. */
+  pendingSeatBirth?(sessionId: string): RoomSeatSource | undefined;
 }
 
 /**
@@ -248,9 +255,15 @@ export async function launchRoomTurn(
 /**
  * The chat's owner row: written at launch, and taken back for an id this
  * launch minted when no turn runs. A failed write is logged, never thrown: a
- * throw past the launch would read as a turn that never started.
+ * throw past the launch would read as a turn that never started. The one
+ * exception is a seat's pending birth, whose failed write stops the launch.
+ *
+ * @param deps - The registry and the seat's birth.
+ * @param request - The run's plain request; `room` set.
+ * @param runtimeType - The runtime the chat runs on.
+ * @internal Exported for testing.
  */
-function ownerRow(
+export function ownerRow(
   deps: RoomLaunchDeps,
   request: TurnStartRequest & { room: NonNullable<TurnStartRequest['room']> },
   runtimeType: string
@@ -259,12 +272,14 @@ function ownerRow(
   let minted = false;
   return {
     async record(id, atLaunch) {
+      const pending = atLaunch && room.bound ? seatBirthOf(deps, room, id) : undefined;
       try {
         const wrote = await deps.runtimes.persistSessionRuntime(
           id,
           runtimeType,
           request.origin,
-          room.agentPath
+          room.agentPath,
+          ...(pending ? [pending] : [])
         );
         if (atLaunch) minted = wrote && !room.bound;
       } catch (err) {
@@ -274,6 +289,8 @@ function ownerRow(
           runtimeType,
           error: err instanceof Error ? err.message : String(err),
         });
+        // A seat's pending birth has to reach its first write before the turn runs.
+        if (pending) throw new RequiredLaunchWriteError(err);
       }
     },
     async forget() {
@@ -288,4 +305,20 @@ function ownerRow(
       });
     },
   };
+}
+
+/**
+ * The pending birth of the seat this room turn runs on: only the seat of this
+ * exact room and member, and only for the chat the seat names.
+ */
+function seatBirthOf(
+  deps: RoomLaunchDeps,
+  room: NonNullable<TurnStartRequest['room']>,
+  sessionId: string
+): RoomSeatSource | undefined {
+  const seat = deps.pendingSeatBirth?.(sessionId);
+  if (!seat || seat.roomId !== room.roomId || seat.authorId !== room.authorId) return undefined;
+  // The room's own turn, never a person's HTTP send, and under the turn's own agent.
+  const { delivery: _personHttp, ...source } = seat;
+  return { ...source, agentPath: room.agentPath };
 }
