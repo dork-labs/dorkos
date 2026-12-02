@@ -196,7 +196,8 @@ describe('a marked OpenCode turn keeps its marks through the port (M1)', () => {
 
   it('the same call on an unmarked turn runs with no card', async () => {
     const plain = fresh();
-    await ran(plain, undefined, 'bypassPermissions');
+    // The same stored level as the marked turn, so the pair differs only by the mark.
+    await ran(plain);
     const run = vi.fn();
     const { client, cards } = await openCodeTurn(plain, run);
 

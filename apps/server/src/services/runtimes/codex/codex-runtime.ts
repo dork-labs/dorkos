@@ -924,7 +924,7 @@ export class CodexRuntime implements AgentRuntime {
               signal: controller.signal,
               isCurrent: () => this.activeTurns.get(sessionId) === controller,
               readToolTurn: () => toolTurn.read(),
-              onLost: (loss) => logger.warn('[CodexRuntime] Connections lease lost', loss),
+              onLost: toolTurn.leaseLost,
             })
           : null;
       if (opened) {

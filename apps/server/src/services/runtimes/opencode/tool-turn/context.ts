@@ -6,6 +6,7 @@ import type { RuntimeToolTurnFacts } from '../../../core/connections-lease/index
 import type { CapabilityHoldSession } from '../../../core/capabilities/capability-approval-hold.js';
 import { hostTurnEvent, type OpenCodeHostEvent } from './host-events.js';
 import type { OpenCodeTurnOptions } from '../messaging/turn-options.js';
+import { endToolsOnLeaseLoss } from '../../connectors/open-connector-turn.js';
 
 /** Transient host delivery into the existing wire queue, not another reader. */
 export class OpenCodeToolTurnContext {
@@ -63,4 +64,7 @@ export class OpenCodeToolTurnContext {
     this.lifetime.abort();
     this.session.eventQueue.splice(0);
   }
+
+  /** The binding's lease was lost mid-turn: end the tools, so a held call ends (C10-5c). */
+  readonly leaseLost = endToolsOnLeaseLoss('[OpenCodeRuntime]', () => this.close());
 }

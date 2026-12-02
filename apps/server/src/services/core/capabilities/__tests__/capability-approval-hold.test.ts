@@ -450,6 +450,22 @@ describe('capability approval hold (DOR-939)', () => {
       expect(approvals.claimVerdictDelivery(approvalId)).toBe(false);
     });
 
+    it('is RELEASED when the answer lands after the call ended, and nothing resumes', async () => {
+      // A stop or a lost binding ended the call as the person answered: resuming
+      // would run past it, so the call gets the poll payload and the answer stays owed.
+      const call = new AbortController();
+      const resultP = invokeFromSession({ signal: call.signal });
+      await vi.waitFor(() => expect(cardData()).toBeDefined());
+      const approvalId = cardData()!.approval.approvalId;
+
+      approvals.grant(approvalId);
+      call.abort();
+
+      expect(payloadOf(await resultP)).toMatchObject({ status: 'approval_required' });
+      expect(ran).toHaveLength(0);
+      expect(approvals.claimVerdictDelivery(approvalId)).toBe(true);
+    });
+
     it('is RELEASED when the hold gives up without a decision', async () => {
       // The case the whole feature is for: the cap runs out, the person answers at
       // minute twenty, and the out-of-band deliverer must be free to take it. A
