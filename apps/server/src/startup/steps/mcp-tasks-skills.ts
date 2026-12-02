@@ -428,7 +428,7 @@ export async function wireMcpTasksAndSkills(refs: ServerRefs, built: WireMcpTask
       refs.marketplaceMcpDeps,
       refs.capabilityRegistry,
       caller.identity,
-      caller.userId,
+      caller,
       caller.agentIdentityPresented,
       visibility.hiddenToolNames
     );

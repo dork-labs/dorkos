@@ -332,7 +332,7 @@ describe('the tool lists a member is shown', () => {
       undefined,
       probeRegistry(seen),
       IDENTITY,
-      'account-example',
+      { userId: 'account-example' },
       true
     );
     expect(await contextOfCall(server, seen)).toMatchObject(

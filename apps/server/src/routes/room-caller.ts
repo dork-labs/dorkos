@@ -16,6 +16,7 @@ import {
   type AuthorRecord,
 } from '../services/rooms/index.js';
 import {
+  memberAccount,
   memberDirectory,
   type MemberCaller,
 } from '../services/core/member-checks/member-directory.js';
@@ -176,22 +177,13 @@ export function ladderAnswer(
   // only the raw header decides the refusal, so a surface that skips resolution fails closed.
   const identity =
     facts.agentIdentity && !facts.agentIdentity.inactive ? facts.agentIdentity : undefined;
-  const session = facts.user;
   const registry = getRoomService().authorRegistry;
   const verified = identity ? agentCaller(registry, identity) : undefined;
   const caller: RouteCaller = {
     door: 'route',
     ...(verified ? { agent: verified.agent } : {}),
     agentTokenPresented: presentsAgentIdentity(facts),
-    ...(session
-      ? {
-          account: {
-            userId: session.userId,
-            browserSession: session.credential === 'cookie',
-            ...(session.credentialId !== undefined ? { keyId: session.credentialId } : {}),
-          },
-        }
-      : {}),
+    ...memberAccount('route', facts.user),
   };
   const answer = memberDirectory().resolveMember(caller, access);
   // The directory only reads; the note for a write with no session is this door's.

@@ -132,6 +132,8 @@ export interface CapabilityInvocationContext {
    * authorization: it says who the caller is, not what they may do.
    */
   userId?: string;
+  /** The session gate's legacy-key mark on {@link userId}'s proof, carried by `sessionAccountFacts`. */
+  legacyMcpKey?: true;
   /**
    * The session the call was made FROM, when the surface has one — the
    * in-session `dorkos` server sets it from the live session (connector
@@ -279,6 +281,8 @@ export interface CapabilityHandlerContext {
    * fact from "the owner" and must be treated as one.
    */
   userId?: string;
+  /** See {@link CapabilityInvocationContext.legacyMcpKey}. */
+  legacyMcpKey?: true;
   /**
    * The approval the tier gate spent to let this call through, when the call was
    * gated (`destructive` tier) and a person granted it.

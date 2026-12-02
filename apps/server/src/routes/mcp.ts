@@ -35,6 +35,7 @@ import { buildMcpRateLimiter } from '../middleware/mcp-rate-limit.js';
 import type { AgentIdentity } from '../services/core/agent-identity/agent-identity-service.js';
 import { logger } from '../lib/logger.js';
 import { recordRemoteMcpSession } from '../services/core/auth/remote-mcp-audit.js';
+import { sessionAccountFacts } from '../services/core/member-checks/member-directory.js';
 
 /**
  * Who made one MCP request, as the per-request server factory is told it.
@@ -150,7 +151,7 @@ export function createMcpEndpoint(serverFactory: McpServerFactory): Hono<ApiEnv>
       const server = await serverFactory({
         ...(identity ? { identity } : {}),
         ...(agentIdentityPresented ? { agentIdentityPresented } : {}),
-        ...(user ? { userId: user.userId } : {}),
+        ...sessionAccountFacts(user),
       });
       const transport = new WebStandardStreamableHTTPServerTransport({
         sessionIdGenerator: undefined, // stateless

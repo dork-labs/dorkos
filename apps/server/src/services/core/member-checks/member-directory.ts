@@ -47,13 +47,70 @@ export interface MemberCaller {
   readonly agentTokenPresented: boolean;
   /** The calling chat's session id, on the capability door, when a chat called. */
   readonly chatSessionId?: string;
-  /** The signed-in account the session gate proved, when it proved one. */
-  readonly account?: {
-    readonly userId: string;
-    /** Whether the proof was the person's browser session, not a key. Route door only. */
-    readonly browserSession: boolean;
-    /** The key's id, when the proof was a per-user key. Route door only. */
-    readonly keyId?: string;
+  /** The signed-in account the session gate proved, when it proved one. Made only by {@link memberAccount}. */
+  readonly account?: MemberAccount;
+}
+
+/** The signed-in account part of a {@link MemberCaller}. */
+export interface MemberAccount {
+  readonly userId: string;
+  /** Whether the proof was the person's browser session, not a key. Route door only. */
+  readonly browserSession: boolean;
+  /** The key's id, when the proof was a per-user key. Route door only. */
+  readonly keyId?: string;
+  /** The proof was the seeded legacy MCP key, as the session gate marked it. */
+  readonly legacyMcpKey?: true;
+}
+
+/**
+ * The session gate's answer, as a door holds it: the request's `user` on a route, or the
+ * account facts a capability context carries ({@link sessionAccountFacts}).
+ */
+export interface SessionAnswer {
+  readonly userId?: string;
+  readonly credential?: string;
+  readonly credentialId?: string;
+  readonly legacyMcpKey?: true;
+}
+
+/**
+ * The one maker of a caller's account part, for every door, so no door can drop a fact the
+ * session gate proved. The route door can tell a browser session from a key; the capability
+ * door cannot, and reads every account as a plain person's.
+ *
+ * @param door - The door asking.
+ * @param session - The session gate's answer, or nothing when it proved no account.
+ * @returns The caller's `account` part, to spread; empty when there is no account.
+ */
+export function memberAccount(
+  door: MemberCaller['door'],
+  session: SessionAnswer | undefined
+): { readonly account?: MemberAccount } {
+  if (session?.userId === undefined) return {};
+  const route = door === 'route';
+  const account: MemberAccount = {
+    userId: session.userId,
+    browserSession: route && session.credential === 'cookie',
+    ...(route && session.credentialId !== undefined ? { keyId: session.credentialId } : {}),
+    ...(session.legacyMcpKey ? { legacyMcpKey: true as const } : {}),
+  };
+  return { account };
+}
+
+/**
+ * The one carrier of the session gate's answer into a capability context, and from one
+ * context to the next: every door and every hop spreads this, never a bare `userId`, so the
+ * legacy key's mark travels with the account it came with.
+ *
+ * @param session - The request's `user`, or the context being handed on.
+ */
+export function sessionAccountFacts(
+  session: Pick<SessionAnswer, 'userId' | 'legacyMcpKey'> | undefined
+): { readonly userId?: string; readonly legacyMcpKey?: true } {
+  if (session?.userId === undefined) return {};
+  return {
+    userId: session.userId,
+    ...(session.legacyMcpKey ? { legacyMcpKey: true as const } : {}),
   };
 }
 

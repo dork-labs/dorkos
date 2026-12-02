@@ -12,7 +12,11 @@ import {
   type RefusalReason,
   type Resolution,
 } from '../../core/member-checks/member-directory.js';
-import { roomViewerFor, type RoomViewer } from '../../core/member-checks/member-gate.js';
+import {
+  capabilityCaller,
+  roomViewerFor,
+  type RoomViewer,
+} from '../../core/member-checks/member-gate.js';
 import { resolveOperatorAuthor } from '../operator-author.js';
 import { RoomError, type RoomErrorCode } from '../room-errors.js';
 import type { RoomService } from '../room-service.js';
@@ -102,17 +106,11 @@ export function callerAuthor(rooms: RoomService, context: CapabilityHandlerConte
   // it is a token that cannot be verified, and must never fall through.
   const live = context.identity && !context.identity.inactive ? context.identity : undefined;
   const verified = live ? agentCaller(rooms.authorRegistry, live) : undefined;
+  // The capability door's one caller builder, with the agent the rooms verified in place of
+  // the gate's (whose id it leaves `null`).
+  const { agent: _gateAgent, ...caller } = capabilityCaller(context);
   const answer = memberDirectory().resolveMember(
-    {
-      door: 'capability',
-      ...(verified ? { agent: verified.agent } : {}),
-      agentTokenPresented:
-        context.identity !== undefined || context.agentIdentityPresented === true,
-      ...(context.sessionId !== undefined ? { chatSessionId: context.sessionId } : {}),
-      ...(context.userId !== undefined
-        ? { account: { userId: context.userId, browserSession: false } }
-        : {}),
-    },
+    { ...caller, ...(verified ? { agent: verified.agent } : {}) },
     'write'
   );
   return authorOf(rooms.authorRegistry, answer, verified?.author);
