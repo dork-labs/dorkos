@@ -77,7 +77,8 @@ export function highestUsedPct(usage: AccountUsage | null): number | null {
 /**
  * The accounts a seat on this runtime may move to: the same runtime, never
  * DorkOS credits, never a Claude Code folder whose own settings bill per token
- * (an API key, a key helper, another endpoint; DOR-3248), never one the
+ * (an API key, a key helper, another endpoint; DOR-3248) unless a person is
+ * choosing, never one the
  * project does not allow, and never one a person kept out of automatic moves
  * unless `opts.keptOut` says a person is choosing. The one filter every pick
  * and every offer goes through. The seat's own account is still in the list;
@@ -86,7 +87,8 @@ export function highestUsedPct(usage: AccountUsage | null): number | null {
  * @param ranking - Core's ranking for the folder's project, best first.
  * @param runtime - The seat's runtime.
  * @param opts.keptOut - `true` to keep accounts kept out of automatic moves in
- *   the list: only for a person's own pick, never for a move DorkOS makes.
+ *   the list, and folders that bill per token: only for a person's own pick,
+ *   never for a move DorkOS makes.
  * @param opts.signinHealthy - Whether a Claude Code folder's sign-in may be picked.
  * @param opts.billsOwnPlan - Whether a launch on a Claude Code folder is proved to
  *   bill its own plan; read from the folder's settings by default.
@@ -109,7 +111,8 @@ export function reseatCandidates(
       (runtime !== 'claude-code' ||
         (row.usage.path !== null &&
           (opts.signinHealthy?.(row.usage.path) ?? mayAutoPickClaudeRoot(row.usage.path)) &&
-          billsOwnPlan(row.usage.path))) &&
+          // A person may still name a folder that bills per token; nothing picks one on its own.
+          (opts.keptOut === true || billsOwnPlan(row.usage.path)))) &&
       !row.notAllowed &&
       (opts.keptOut === true || !row.noAutoMove)
   );

@@ -231,7 +231,7 @@ describe('the turn account rule’s facts (DOR-5190)', () => {
   });
 
   // DOR-3248: an account folder whose own settings name a key bills per token.
-  it('never offers or picks a folder whose settings bill per token', () => {
+  it('never offers or picks a folder whose settings bill per token on its own', () => {
     const dir = mkdtempSync(join(tmpdir(), 'keyed-'));
     writeFileSync(
       join(dir, 'settings.json'),
@@ -249,6 +249,14 @@ describe('the turn account rule’s facts (DOR-5190)', () => {
         currentAccountId: 'meadow',
       })
     ).toMatchObject({ kind: 'none' });
+    // A person naming it still may: the guard is on automatic moves.
+    expect(
+      pickReseatAccount(
+        [keyed],
+        { runtime: 'claude-code', currentAccountId: 'meadow' },
+        { keptOut: true }
+      )
+    ).toMatchObject({ kind: 'move', account: { id: 'keyed' } });
   });
 
   it('offers the accounts a run could move to, keeping out ones for their reset time', () => {
