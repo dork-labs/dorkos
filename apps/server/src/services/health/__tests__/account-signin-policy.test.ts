@@ -127,4 +127,20 @@ describe('after the seed', () => {
     expect(policy.neverUses('/fake/off-limits-other')).toBe(false);
     expect(policy.accept('/fake/off-limits', identity)).toBe(false);
   });
+
+  it('excludes the real folder behind a symlink, for new and older entries (DOR-3418)', () => {
+    const real = path.join(home, 'real-claude');
+    const link = path.join(home, 'linked-claude');
+    fs.mkdirSync(real);
+    fs.symlinkSync(real, link);
+    const realKey = fs.realpathSync.native(real);
+    const folder = { accountId: 'linked', path: link, label: 'Linked' };
+    policy.addFolder(folder);
+    expect(policy.neverUses(realKey)).toBe(true);
+    // The real path stays server-side: the list a person reads is unchanged.
+    expect(policy.snapshot().folders).toEqual([folder]);
+    // An entry written before the real path was stored learns it on the next load.
+    fs.writeFileSync(file(), JSON.stringify({ ...onDisk(), neverUseFolders: [folder] }));
+    expect(new AccountSigninPolicy(home).neverUses(realKey)).toBe(true);
+  });
 });
