@@ -18,7 +18,7 @@ export interface ChatSessionOptions {
   /** Transform message content before sending to server (e.g., prepend context) */
   transformContent?: (
     content: string,
-    commandFiles?: (note: string, accepted: () => void) => void
+    commandFiles?: (filenames: string[], accepted: () => void) => void
   ) => string | Promise<string>;
   /** Called when a task_update event is received during streaming */
   onTaskEvent?: (event: TaskUpdateEvent) => void;

@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMockTransport } from '@dorkos/test-utils/mock-factories';
 import type { Transport } from '@dorkos/shared/transport';
 import type { Session } from '@dorkos/shared/types';
+import type { ErrorCategory } from '@dorkos/shared/schemas';
 import type { SessionSnapshot } from '@dorkos/shared/session-stream';
 
 // The durable stream: attach/connect must never open a real fetch in jsdom.
@@ -46,13 +47,16 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   useRouter: () => ({ state: { location: { pathname: '/session', search: {} } } }),
   useRouterState: ({ select }: { select: (s: { location: { pathname: string } }) => unknown }) =>
     select({ location: { pathname: '/session' } }),
-  useSearch: () => ({}),
+  useSearch: () => ({ dir: scope.cwd }),
   useLocation: () => ({ pathname: '/session' }),
 }));
 
 // The settings deep-link needs router context; everything else stays real,
 // because the card reaches the transport through the real provider.
-const { openSettings } = vi.hoisted(() => ({ openSettings: vi.fn() }));
+const { openSettings, scope } = vi.hoisted(() => ({
+  openSettings: vi.fn(),
+  scope: { cwd: undefined as string | undefined, runtime: 'claude-code' },
+}));
 vi.mock('@/layers/shared/model', async () => {
   const actual = await vi.importActual<Record<string, unknown>>('@/layers/shared/model');
   return { ...actual, useSettingsDeepLink: () => ({ open: openSettings }) };
@@ -63,7 +67,7 @@ vi.mock('@/layers/shared/model', async () => {
 vi.mock('@/layers/entities/session/model/query/use-sessions', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/layers/entities/session/model/query/use-sessions')>()),
   useSessions: () => ({
-    sessions: [{ id: 's1', runtime: 'claude-code' } as Session],
+    sessions: [{ id: 's1', runtime: scope.runtime } as Session],
     isLoading: false,
   }),
 }));
@@ -90,16 +94,29 @@ vi.mock('@/layers/features/status', () => ({
   // (DOR-2019).
   useReadOnlyModeHint: () => ({ eligible: false, runtimeLabel: 'Codex', dismiss: () => {} }),
   ReadOnlyModeNotice: () => null,
-  useRuntimeChip: () => ({ runtime: 'claude-code' }),
+  useRuntimeChip: () => ({ runtime: scope.runtime }),
 }));
 
 // The composer, reduced to a box — the draft is one of the reasons the resume
 // declines, so a test needs to be able to type into it.
-vi.mock('../ui/SessionComposer', () => ({
-  SessionComposer: ({ input, setInput }: { input: string; setInput: (v: string) => void }) => (
-    <textarea data-testid="composer" value={input} onChange={(e) => setInput(e.target.value)} />
-  ),
-}));
+vi.mock('../ui/SessionComposer', async () => {
+  const { useConversation } = await import('@/layers/features/conversation');
+  return {
+    SessionComposer: ({ input, setInput }: { input: string; setInput: (v: string) => void }) => {
+      const { target } = useConversation();
+      return (
+        <>
+          <textarea
+            data-testid="composer"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+          />
+          <button onClick={() => void target?.send({ text: input })}>Send</button>
+        </>
+      );
+    },
+  };
+});
 
 import { ChatPanel } from '../ui/ChatPanel';
 import { EventStreamProvider, TransportProvider } from '@/layers/shared/model';
@@ -117,13 +134,17 @@ const FAILED_PROMPT = 'fix the build';
 function authFailedSnapshot({
   inline,
   queued = [],
+  historyText = FAILED_PROMPT,
+  category = 'auth_error',
 }: {
   inline: boolean;
-  queued?: { id: string; content: string }[];
+  historyText?: string;
+  category?: ErrorCategory;
+  queued?: { id: string; content: string; restored?: true; packageCommandRestored?: true }[];
 }): SessionSnapshot {
   return {
     messages: [
-      { id: 'h1', role: 'user', content: FAILED_PROMPT, timestamp: '2026-01-01T00:00:00Z' },
+      { id: 'h1', role: 'user', content: historyText, timestamp: '2026-01-01T00:00:00Z' },
       ...(inline
         ? [
             {
@@ -134,7 +155,7 @@ function authFailedSnapshot({
                 {
                   type: 'error' as const,
                   message: 'Your Claude sign-in stopped working.',
-                  category: 'auth_error' as const,
+                  category,
                 },
               ],
               timestamp: '2026-01-01T00:00:01Z',
@@ -156,7 +177,7 @@ function authFailedSnapshot({
       lastError: {
         type: 'error',
         message: 'Your Claude sign-in stopped working.',
-        category: 'auth_error',
+        category,
       },
     },
     pendingInteractions: [],
@@ -174,7 +195,7 @@ function authFailedSnapshot({
 /** Mount the panel and hydrate it with a session that just auth-failed. */
 async function mountFailedSession(
   transport: Transport,
-  opts: { inline: boolean; queued?: { id: string; content: string }[] }
+  opts: Parameters<typeof authFailedSnapshot>[0]
 ) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
@@ -276,6 +297,8 @@ async function signInAndSettle() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  scope.cwd = undefined;
+  scope.runtime = 'claude-code';
   useSessionChatStore.setState({ sessions: {}, sessionAccessOrder: [] });
   useSessionStreamStore.setState({ sessions: {}, sessionAccessOrder: [] });
   useSessionListStore.setState({
@@ -397,3 +420,153 @@ describe('ChatPanel — signing in re-sends the turn that failed (DOR-1650)', ()
     expect(postMessage).not.toHaveBeenCalled();
   });
 });
+
+const commandInput = {
+  content: '/greet  blue ribbon',
+  name: 'greet',
+  reference: 'a'.repeat(64),
+  attachments: [{ filename: 'f341d9d1-greeting.txt', digest: 'c'.repeat(64) }],
+};
+
+it.each([
+  { category: 'execution_error', available: true, picked: true },
+  { category: 'auth_error', available: true, picked: true },
+  { category: 'auth_error', available: false, picked: true },
+  { category: 'execution_error', available: true, picked: false },
+] as const)(
+  'retries a cold history message ($category, picked: $picked, available: $available)',
+  async ({ category, available, picked }) => {
+    scope.runtime = 'opencode';
+    scope.cwd = '/fixture/workspace';
+    const getMessages = vi.fn<Transport['getMessages']>(async (_id, _cwd, page) => {
+      if (page?.packageCommandMessageId !== 'h1') return { messages: [] };
+      if (!picked) throw Object.assign(new Error('Row absent'), { status: 404 });
+      return { messages: [], packageCommandRetry: commandInput };
+    });
+    const postMessage = vi.fn<Transport['postMessage']>(async (id) => {
+      if (!available)
+        throw Object.assign(new Error('Command unavailable'), {
+          code: 'package_command_unavailable',
+        });
+      return { sessionId: id };
+    });
+    await mountFailedSession(createMockTransport({ getMessages, postMessage }), {
+      inline: true,
+      historyText: 'Expanded native command text',
+      category,
+    });
+    await typeDraft('newer draft');
+    if (category === 'auth_error') {
+      const fixSignin = await screen.findByRole('button', { name: 'Fix sign-in' });
+      act(() => fixSignin.click());
+      expect(openSettings).toHaveBeenCalledTimes(1);
+      expect(postMessage).not.toHaveBeenCalled();
+    }
+    act(() => screen.getByRole('button', { name: 'Retry' }).click());
+    await waitFor(() => expect(postMessage).toHaveBeenCalledTimes(1));
+    expect(getMessages).toHaveBeenCalledWith(SESSION_ID, scope.cwd, {
+      packageCommandMessageId: 'h1',
+    });
+    if (!picked) {
+      expect(postMessage.mock.calls[0]?.[1]).toBe('Expanded native command text');
+      expect(postMessage.mock.calls[0]?.[3]).not.toHaveProperty('packageCommand');
+      return;
+    }
+    expect(postMessage).toHaveBeenCalledWith(
+      SESSION_ID,
+      commandInput.content,
+      scope.cwd,
+      expect.objectContaining({
+        packageCommand: {
+          kind: 'selected',
+          reference: commandInput.reference,
+          attachments: commandInput.attachments,
+        },
+      })
+    );
+    expect(postMessage.mock.calls[0]?.[3]).not.toHaveProperty('seedContext');
+    expect(screen.getByTestId('composer')).toHaveValue('newer draft');
+    if (!available) {
+      expect(
+        await screen.findByText('Choose the command again or replace missing files.')
+      ).toBeInTheDocument();
+      const restore = screen.getByRole('button', { name: 'Restore command draft' });
+      expect(restore).toBeDisabled();
+      await typeDraft('');
+      act(() => restore.click());
+      expect(screen.getByTestId('composer')).toHaveValue(commandInput.content);
+      expect(screen.getByText('greeting.txt')).toBeInTheDocument();
+      act(() => screen.getByRole('button', { name: 'Remove greeting.txt' }).click());
+      expect(screen.queryByText('greeting.txt')).not.toBeInTheDocument();
+    }
+  }
+);
+
+it.each([
+  { code: undefined, message: undefined },
+  { code: 'temporarily_unavailable', message: 'Couldn’t send the command draft yet. Try again.' },
+  { code: 'queued_message_not_found', message: 'This command draft is no longer available.' },
+])(
+  'restores the exact refused queue row and answers its replacement ($code)',
+  async ({ code, message }) => {
+    scope.runtime = 'opencode';
+    scope.cwd = '/fixture/workspace';
+    const getMessages = vi.fn<Transport['getMessages']>(async (_id, _cwd, page) =>
+      page?.packageCommandMessageId === 'q-exact'
+        ? { messages: [], packageCommandRetry: commandInput }
+        : { messages: [] }
+    );
+    const postMessage = vi.fn<Transport['postMessage']>(async (id) => {
+      if (code) throw Object.assign(new Error(message), { code });
+      return { sessionId: id };
+    });
+    const removeQueuedMessage = vi.fn<Transport['removeQueuedMessage']>();
+    await mountFailedSession(
+      createMockTransport({ getMessages, postMessage, removeQueuedMessage }),
+      {
+        inline: false,
+        queued: [
+          {
+            id: 'q-exact',
+            content: commandInput.content,
+            restored: true,
+            packageCommandRestored: true,
+          },
+        ],
+      }
+    );
+    const restore = await screen.findByRole('button', { name: 'Restore draft' });
+    act(() => restore.click());
+    await waitFor(() => expect(screen.getByTestId('composer')).toHaveValue(commandInput.content));
+    expect(getMessages).toHaveBeenCalledWith(SESSION_ID, scope.cwd, {
+      packageCommandMessageId: 'q-exact',
+      packageCommandSource: 'restored',
+    });
+    expect(useSessionChatStore.getState().getSession(SESSION_ID).packageCommand).toMatchObject({
+      reference: commandInput.reference,
+      attachments: commandInput.attachments,
+      restoredId: 'q-exact',
+    });
+    expect(postMessage).not.toHaveBeenCalled();
+    act(() => screen.getByRole('button', { name: 'Send' }).click());
+    await waitFor(() => expect(postMessage).toHaveBeenCalledOnce());
+    expect(postMessage).toHaveBeenCalledWith(
+      SESSION_ID,
+      commandInput.content,
+      scope.cwd,
+      expect.objectContaining({
+        packageCommand: {
+          kind: 'selected',
+          reference: commandInput.reference,
+          attachments: commandInput.attachments,
+          restoredMessageId: 'q-exact',
+        },
+      })
+    );
+    expect(removeQueuedMessage).not.toHaveBeenCalled();
+    if (message) expect(await screen.findByText(message)).toBeInTheDocument();
+    const kept = code === 'temporarily_unavailable' ? commandInput.content : '';
+    await waitFor(() => expect(screen.getByTestId('composer')).toHaveValue(kept));
+    expect(screen.queryByRole('button', { name: 'Restore draft' })).not.toBeInTheDocument();
+  }
+);

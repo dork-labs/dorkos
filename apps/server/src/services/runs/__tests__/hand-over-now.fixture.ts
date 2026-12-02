@@ -141,11 +141,11 @@ export function spinOff(sessionId: string, content: string, extra: Partial<Start
 }
 
 /** Install the run record over this case's store: again, for a restart. */
-export function installRecord(): void {
+export function installRecord(computerReady = true): void {
   installRunRecord(db, {
     epoch: EPOCH,
     now: () => clock,
-    computer: () => computer,
+    computer: () => (computerReady ? computer : undefined),
     agentHome: () => (id) => (id === AGENT.id ? AGENT.home : undefined),
     admission: { admission: { pausedAgent: () => undefined, machineFull: isAgentLaunchCapFull } },
   });

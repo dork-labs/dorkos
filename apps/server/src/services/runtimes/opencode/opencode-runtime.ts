@@ -73,9 +73,7 @@ import {
   peekProjector,
   streamGenerationOf,
 } from '../../session/session-state-projector.js';
-import { readLogBackedHistory } from '../../session/log-backed-history.js';
-import { SessionDiscoveryUnavailableError } from '../../session/resolution/session-lookup-error.js';
-import { overlayRecordedHistory } from '../../session/overlays/recorded-history.js';
+import { readOpenCodeHistory } from './sessions/read-history.js';
 import { SessionLockManager } from '../../session/session-lock.js';
 import { DEFAULT_CWD } from '../../../lib/resolve-root.js';
 import { homeOf, runtimeFacts, turnAgentOf } from '../agent-facts.js';
@@ -88,7 +86,6 @@ import { subscribeOpenCodeTurn } from './tool-turn/subscription.js';
 import { mapOpenCodeTodos } from './events/session-event-mapper.js';
 import {
   OpenCodeSessionMapper,
-  isDerivedOpenCodeSessionId,
   unwrap,
   type OpenCodeClientProvider,
 } from './sessions/session-mapper.js';
@@ -99,6 +96,7 @@ import {
 } from './messaging/installed-command-dispatch.js';
 import { openCodeSkillMenu } from './messaging/skill-menu.js';
 import { releaseCommandRequest, type OpenCodeCommandRequest } from './tool-turn/command-request.js';
+import type { OpenCodeCommandInputReceipts } from './messaging/command-input-receipts.js';
 import { dispatchOpenCodePrompt, type PromptDispatch } from './tool-turn/prompt.js';
 import { isHostTurnEvent } from './tool-turn/host-events.js';
 import { OpenCodeGlobalEventHub } from './events/global-event-hub.js';
@@ -224,6 +222,7 @@ export class OpenCodeRuntime implements AgentRuntime {
    * its own reference for the injection half; see {@link setMeshCore}.
    */
   private meshCore: AgentRegistryPort | undefined;
+  private readonly commandInputs?: OpenCodeCommandInputReceipts;
 
   constructor(options: OpenCodeRuntimeOptions) {
     this.type = options.runtimeId ?? 'opencode';
@@ -232,6 +231,7 @@ export class OpenCodeRuntime implements AgentRuntime {
     this.provider = options.provider;
     this.attachments = options.attachments ?? null;
     this.mapper = new OpenCodeSessionMapper(options.provider, options.sessionMap, this.attachments);
+    this.commandInputs = options.sessionMap?.commandInputs;
     this.hub = new OpenCodeGlobalEventHub(options.provider);
     this.mcp = new OpenCodeMcpManager(options.provider);
     this.approvalGate = {
@@ -444,6 +444,7 @@ export class OpenCodeRuntime implements AgentRuntime {
       opts?.title,
       (dispatch) =>
         dispatchOpenCodePrompt({ sessionId, content, cwd, forAgent, settings, opts }, dispatch, {
+          commandInputs: this.commandInputs,
           directoryByOcId: this.directoryByOcId,
           contextWindows: this.contextWindows,
           accountsAccess: this.accountsAccess,
@@ -1059,40 +1060,22 @@ export class OpenCodeRuntime implements AgentRuntime {
     return session;
   }
 
-  /**
-   * @inheritdoc
-   *
-   * OpenCode's store is durable — history comes from the sidecar through the
-   * mapper (booting it when needed), so revisits survive both DorkOS and
-   * sidecar restarts. A known native conversation reports unavailable when
-   * its store cannot be read; a partial EventLog cannot stand in for its
-   * transcript. Only an unbound draft may use the DorkOS-owned event stream.
-   */
-  async getMessageHistory(projectDir: string, sessionId: string): Promise<HistoryMessage[]> {
-    try {
-      // The sidecar's store names the model that ran and never one DorkOS
-      // credits put in place of the session's (DOR-2636), so that notice is
-      // put back from the durable event record, as for Claude Code.
-      // Its store keeps no compaction row at all, so a summary the agent asked
-      // for (DOR-2732) is drawn back from the same record.
-      // Nor which room post opened a turn (DOR-2113); all three come back here.
-      return overlayRecordedHistory(
-        sessionId,
-        await this.mapper.getMessageHistory(canonicalDirectory(projectDir), sessionId)
-      );
-    } catch (err) {
-      if (
-        this.mapper.getOpenCodeSessionId(sessionId) !== undefined ||
-        isDerivedOpenCodeSessionId(sessionId)
-      ) {
-        throw new SessionDiscoveryUnavailableError(this.type);
-      }
-      logger.debug(
-        '[OpenCodeRuntime] native history read failed — serving durable EventLog fallback',
-        logError(err)
-      );
-      return readLogBackedHistory(sessionId);
-    }
+  /** Read the original explicitly picked command only for an exact native user message. */
+  async readAcceptedCommandInput(projectDir: string, sessionId: string, ocMessageId: string) {
+    const ocSessionId = this.mapper.getOpenCodeSessionId(sessionId);
+    if (!ocSessionId || !this.commandInputs) return;
+    const directory = canonicalDirectory(projectDir);
+    return this.commandInputs.readAccepted(() => this.provider.getClient(directory), {
+      sessionId,
+      ocSessionId,
+      ocMessageId,
+      directory,
+    });
+  }
+
+  /** Native history is authoritative. Only an unbound draft may use the EventLog. */
+  getMessageHistory(projectDir: string, sessionId: string): Promise<HistoryMessage[]> {
+    return readOpenCodeHistory(this.mapper, this.type, projectDir, sessionId);
   }
 
   /**

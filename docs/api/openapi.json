@@ -1221,6 +1221,12 @@
           },
           "restored": {
             "type": "boolean"
+          },
+          "packageCommandRestored": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
           }
         },
         "required": [
@@ -6301,6 +6307,9 @@
           "tail": {
             "type": "boolean"
           },
+          "packageCommandRetry": {
+            "$ref": "#/components/schemas/PackageCommandRetryInput"
+          },
           "earlierMessages": {
             "type": "integer",
             "minimum": 0
@@ -8076,6 +8085,50 @@
         },
         "required": [
           "kind"
+        ]
+      },
+      "PackageCommandRetryInput": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reference": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$/u"
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "filename": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "pattern": "^[a-f0-9]{8}-[A-Za-z0-9._-]+$/u"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$/u"
+                }
+              },
+              "required": [
+                "filename",
+                "digest"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 50
+          }
+        },
+        "required": [
+          "content",
+          "name",
+          "reference"
         ]
       },
       "SessionSnapshot": {
@@ -12019,6 +12072,33 @@
                   "reference": {
                     "type": "string",
                     "pattern": "^[a-f0-9]{64}$/u"
+                  },
+                  "attachments": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "filename": {
+                          "type": "string",
+                          "maxLength": 255,
+                          "pattern": "^[a-f0-9]{8}-[A-Za-z0-9._-]+$/u"
+                        },
+                        "digest": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$/u"
+                        }
+                      },
+                      "required": [
+                        "filename"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 50
+                  },
+                  "restoredMessageId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
                   }
                 },
                 "required": [
@@ -33440,6 +33520,30 @@
             "description": "Answers only the newest 150 messages, as the stream snapshot carries them, with `earlierMessages` counting the rest (DOR-2889).",
             "name": "newest",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "description": "Return an exact command input to the person using this chat."
+            },
+            "required": false,
+            "description": "Return an exact command input to the person using this chat.",
+            "name": "packageCommandMessageId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "restored"
+              ],
+              "description": "Identify a restored draft by queue id. Otherwise the id names native history."
+            },
+            "required": false,
+            "description": "Identify a restored draft by queue id. Otherwise the id names native history.",
+            "name": "packageCommandSource",
+            "in": "query"
           }
         ],
         "responses": {
@@ -33454,7 +33558,17 @@
             }
           },
           "404": {
-            "description": "Could not determine this session's working directory (SESSION_CWD_REQUIRED); retry with an explicit `cwd`. Or `before` names a message the history does not hold (`not_found`).",
+            "description": "Could not determine this session's working directory (SESSION_CWD_REQUIRED); retry with an explicit `cwd`. Or `before` names a message the history does not hold (`not_found`). A command input may also be absent (`not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "OpenCode could not confirm the requested command message.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33525,7 +33639,7 @@
             }
           },
           "404": {
-            "description": "No session has this id and the body did not send `create: true` (`session_not_found`); nothing started",
+            "description": "No session has this id and the body did not send `create: true` (`session_not_found`), or the exact restored draft is gone (`queued_message_not_found`); nothing started",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33536,6 +33650,16 @@
           },
           "409": {
             "description": "Refused before anything started, for where the turn would run (`desk_not_own`, `room_session_moved`), or because the account may not work in this project (`account_not_allowed_here`, whose body also names `project` and `accountId`), or because the agent is paused (`agent_paused`, whose body also names `agentId`), or because the installed command the message runs is gone or changed (`package_command_unavailable`); the body says what to do instead",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The chat could not accept a restored command draft right now.",
             "content": {
               "application/problem+json": {
                 "schema": {

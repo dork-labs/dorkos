@@ -11283,6 +11283,8 @@ export interface components {
             waitingOn?: components["schemas"]["QueuedWaitingOn"];
             fromChats?: components["schemas"]["QueuedChatEntry"][];
             restored?: boolean;
+            /** @enum {boolean} */
+            packageCommandRestored?: true;
         };
         QueuedWaitingOn: {
             /** @enum {string} */
@@ -12642,6 +12644,7 @@ export interface components {
         HistoryRead: {
             messages: components["schemas"]["HistoryMessage"][];
             tail?: boolean;
+            packageCommandRetry?: components["schemas"]["PackageCommandRetryInput"];
             earlierMessages?: number;
         };
         HistoryMessage: {
@@ -13124,6 +13127,15 @@ export interface components {
             /** @enum {string} */
             kind: "schedule" | "heartbeat" | "agent" | "external" | "channel";
             label?: string;
+        };
+        PackageCommandRetryInput: {
+            content: string;
+            name: string;
+            reference: string;
+            attachments?: {
+                filename: string;
+                digest: string;
+            }[];
         };
         SessionSnapshot: {
             messages: components["schemas"]["HistoryMessage"][];
@@ -13989,6 +14001,11 @@ export interface components {
                 /** @enum {string} */
                 kind: "selected";
                 reference: string;
+                attachments?: {
+                    filename: string;
+                    digest?: string;
+                }[];
+                restoredMessageId?: string;
             };
             create?: boolean;
             /** Format: uuid */
@@ -23195,6 +23212,10 @@ export interface operations {
                 before?: string;
                 /** @description Answers only the newest 150 messages, as the stream snapshot carries them, with `earlierMessages` counting the rest (DOR-2889). */
                 newest?: "1";
+                /** @description Return an exact command input to the person using this chat. */
+                packageCommandMessageId?: string;
+                /** @description Identify a restored draft by queue id. Otherwise the id names native history. */
+                packageCommandSource?: "restored";
             };
             header?: never;
             path: {
@@ -23213,8 +23234,17 @@ export interface operations {
                     "application/json": components["schemas"]["HistoryRead"];
                 };
             };
-            /** @description Could not determine this session's working directory (SESSION_CWD_REQUIRED); retry with an explicit `cwd`. Or `before` names a message the history does not hold (`not_found`). */
+            /** @description Could not determine this session's working directory (SESSION_CWD_REQUIRED); retry with an explicit `cwd`. Or `before` names a message the history does not hold (`not_found`). A command input may also be absent (`not_found`). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description OpenCode could not confirm the requested command message. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -23266,7 +23296,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description No session has this id and the body did not send `create: true` (`session_not_found`); nothing started */
+            /** @description No session has this id and the body did not send `create: true` (`session_not_found`), or the exact restored draft is gone (`queued_message_not_found`); nothing started */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -23277,6 +23307,15 @@ export interface operations {
             };
             /** @description Refused before anything started, for where the turn would run (`desk_not_own`, `room_session_moved`), or because the account may not work in this project (`account_not_allowed_here`, whose body also names `project` and `accountId`), or because the agent is paused (`agent_paused`, whose body also names `agentId`), or because the installed command the message runs is gone or changed (`package_command_unavailable`); the body says what to do instead */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The chat could not accept a restored command draft right now. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

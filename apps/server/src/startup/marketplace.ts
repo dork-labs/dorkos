@@ -24,6 +24,7 @@ import { createAgentWorkspace } from '../services/core/agent-creator.js';
 import { gitTreeSource } from '../services/marketplace/lib/git/git-tree.js';
 import { installedPackageCommands } from '../services/marketplace/lib/installed-package-commands.js';
 import { ensureSnapshot } from '../services/extensions/pin/extension-snapshots.js';
+import { wirePackageCommandUploads } from './steps/capability-wiring/package-command-uploads.js';
 import { setPackageCommandSource } from '../services/runtimes/shared/package-commands/package-command-source.js';
 import { MarketplaceSourceManager } from '../services/marketplace/sources/marketplace-source-manager.js';
 import { MarketplaceCache } from '../services/marketplace/cache/marketplace-cache.js';
@@ -160,6 +161,7 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
     // The verified package commands every runtime reads (DOR-4440): text from
     // the snapshot store, checked against each install's digest. Unwired, a
     // runtime offers none.
+    wirePackageCommandUploads();
     setPackageCommandSource({
       commandsIn: (projectRoot) =>
         installedPackageCommands(

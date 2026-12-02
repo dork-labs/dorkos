@@ -153,6 +153,8 @@ const DOOR_REFUSALS: Record<SessionLaunchRefusal['refused'], RefusalReason> = {
   ACCOUNT_NOT_ALLOWED: 'account_not_allowed',
   AGENT_PAUSED: 'agent_paused',
   PACKAGE_COMMAND_UNAVAILABLE: 'package_command_unavailable',
+  RESTORED_COMMAND_MISSING: 'package_command_unavailable',
+  RESTORED_COMMAND_WAITING: 'package_command_unavailable',
 };
 
 /**
