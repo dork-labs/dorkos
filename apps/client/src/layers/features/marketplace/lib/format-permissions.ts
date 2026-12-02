@@ -20,6 +20,7 @@ import {
 } from '@dorkos/shared/marketplace-schemas';
 import { contributionWords } from '@dorkos/extension-api';
 import { describePreviewSchedule, runsUnattended } from '@/layers/entities/marketplace';
+import { formatDependencyRequirement } from './format-dependency-requirement';
 
 // ---------------------------------------------------------------------------
 // Output types
@@ -629,11 +630,7 @@ export function formatPermissionPreview(
       label: host,
     })),
 
-    dependencies: preview.requires.map((dep) => ({
-      icon: dep.satisfied ? 'check' : 'alert-triangle',
-      label: `${dep.type}:${dep.name}${dep.version ? `@${dep.version}` : ''}`,
-      severity: (dep.satisfied ? 'info' : 'warning') satisfies PermissionSeverity,
-    })),
+    dependencies: preview.requires.map(formatDependencyRequirement),
 
     conflicts: preview.conflicts.map((conflict) => ({
       icon: 'alert-triangle',

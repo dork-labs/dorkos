@@ -432,17 +432,12 @@ describe('PermissionPreviewSection', () => {
     expect(screen.getByText('slack.com')).toBeInTheDocument();
   });
 
-  it('renders dependency requirements', async () => {
-    const preview = makePreview({
-      requires: [{ type: 'plugin', name: '@dorkos/linter', satisfied: true }],
-    });
-
-    render(<PermissionPreviewSection preview={preview} />);
-
-    expect(screen.getByText('Dependencies')).toBeInTheDocument();
+  it.each([true, false])('describes a required plugin (%s)', async (satisfied) => {
+    const requires = [{ type: 'plugin', name: 'flow', version: '^0.95.0', satisfied }];
+    render(<PermissionPreviewSection preview={makePreview({ requires })} />);
     await openSection('Dependencies');
-
-    expect(screen.getByText(/@dorkos\/linter/)).toBeInTheDocument();
+    expect(screen.getByText('Needs Flow 0.95 series')).toBeInTheDocument();
+    expect(screen.getByText(satisfied ? /^Installed/ : /^Not installed/)).toBeInTheDocument();
   });
 
   it('renders the conflicts section with warning tone', () => {
