@@ -12,11 +12,7 @@ import {
   type RelayComputerFrame,
 } from '@dorkos/shared/session-relay';
 import type { SessionEvent } from '@dorkos/shared/session-stream';
-import {
-  READ_ANSWER_MAX_BYTES,
-  REMOTE_MAX_OPEN_READS,
-  SERVED_READ_FEATURES,
-} from '@dorkos/shared/wire/reads';
+import { READ_ANSWER_MAX_BYTES, SERVED_READ_FEATURES } from '@dorkos/shared/wire/reads';
 import { AgentComputerReadServer } from '../agent-computer-server.js';
 import { HubFeatureLink, helloFeatures } from '../wire-clients/hub-features.js';
 import { STREAM_EPOCH } from '../../../../lib/stream-cursor.js';
@@ -152,13 +148,16 @@ describe('the reads and the raw stream come together (the API lead’s row)', ()
 });
 
 describe('reads have room of their own (S5)', () => {
-  it('serves a read while every stream place is taken, and refuses one stream past them', async () => {
+  it('keeps all 32 stream places with a read open, serves a read on top, and refuses one past them', async () => {
     const { runtime, server, frames, send } = computer();
     runtime.streamGeneration.mockReturnValue('g7');
     runtime.subscribeSession.mockImplementation(async function* (_c, _i, _s, signal) {
       await new Promise((resolve) => signal?.addEventListener('abort', resolve, { once: true }));
     });
-    const streams = SESSION_RELAY_MAX_OPEN_STREAMS - REMOTE_MAX_OPEN_READS;
+    // A read held open first: it must not take one of the streams' places.
+    runtime.getSessionTasks.mockReturnValue(new Promise(() => undefined));
+    send({ op: 'session.tasks', streamId: 'held', runtime: 'test', sessionId: CHAT });
+    const streams = SESSION_RELAY_MAX_OPEN_STREAMS;
     for (let n = 0; n <= streams; n += 1) {
       server.handle(
         {

@@ -35,6 +35,7 @@ import { z } from 'zod';
 import {
   RelayRequestIdSchema,
   RelaySessionIdSchema,
+  ResumeCursorSchema,
   SESSION_RELAY_MAX_INNER_FRAME_BYTES,
   type RelayError,
 } from '../session-relay.js';
@@ -173,11 +174,7 @@ export const RawStreamRequestSchema = z.strictObject({
   streamId: RelayRequestIdSchema,
   runtime: ComputerRuntimeTypeSchema,
   sessionId: RelaySessionIdSchema,
-  resume: z
-    .string()
-    .max(256)
-    .regex(/^[0-9a-f-]+-\d+-g\d+-\d+$/)
-    .optional(),
+  resume: ResumeCursorSchema.optional(),
 });
 
 /** See {@link RawStreamRequestSchema}. */

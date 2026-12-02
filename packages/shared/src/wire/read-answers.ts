@@ -80,6 +80,18 @@ function only(raw: unknown, keys: readonly string[]): Record<string, unknown> | 
   return kept;
 }
 
+/**
+ * An error from a computer is a plain one: its words and details, and the
+ * plain category. A code, a reason or another category would choose which
+ * action card the home shows (a credits switch, a sign-in), and those are
+ * the home's own records, never a computer's.
+ *
+ * @param kept - What the allow list kept, or `null`.
+ */
+function plainError(kept: Record<string, unknown> | null): Record<string, unknown> | null {
+  return kept?.type === 'error' ? { ...kept, category: 'execution_error' } : kept;
+}
+
 const TOOL_CALL_FIELDS = [
   'toolCallId',
   'toolName',
@@ -117,7 +129,7 @@ const PART_FIELDS: Record<string, readonly string[]> = {
     'durationMs',
     'ambient',
   ],
-  error: ['type', 'message', 'category', 'details', 'code', 'reason'],
+  error: ['type', 'message', 'details'],
   compact_boundary: ['type', 'trigger', 'preTokens', 'postTokens', 'durationMs', 'failed', 'error'],
 };
 
@@ -125,8 +137,10 @@ const PART_FIELDS: Record<string, readonly string[]> = {
 const RemotePartsSchema = z.array(z.unknown()).transform((parts) =>
   parts.flatMap((raw) => {
     const type = (raw as { type?: unknown } | null)?.type;
-    const fields = typeof type === 'string' ? PART_FIELDS[type] : undefined;
-    const parsed = fields ? MessagePartSchema.safeParse(only(raw, fields)) : null;
+    // Own keys only: a kind named after a prototype key is dropped like any other.
+    const fields =
+      typeof type === 'string' && Object.hasOwn(PART_FIELDS, type) ? PART_FIELDS[type] : undefined;
+    const parsed = fields ? MessagePartSchema.safeParse(plainError(only(raw, fields))) : null;
     return parsed?.success ? [parsed.data] : [];
   })
 );
@@ -208,7 +222,7 @@ const EVENT_FIELDS = {
   ],
   compact_boundary: ['startedAt', 'endedAt', 'trigger', 'preTokens', 'postTokens', 'durationMs'],
   model_substituted: ['from', 'fromName', 'to', 'toName', 'reason'],
-  error: ['message', 'code', 'category', 'details', 'reason'],
+  error: ['message', 'details'],
   turn_start: [],
   turn_end: ['terminalReason', 'stopWasRequested'],
   system_status: ['message', 'status'],
@@ -228,7 +242,7 @@ export function remoteEvent(raw: unknown): SessionEvent | null {
   const type = (raw as { type?: unknown } | null)?.type;
   if (typeof type !== 'string' || !Object.hasOwn(EVENT_FIELDS, type)) return null;
   const fields = EVENT_FIELDS[type as keyof typeof EVENT_FIELDS];
-  const parsed = SessionEventSchema.safeParse(only(raw, ['seq', 'type', ...fields]));
+  const parsed = SessionEventSchema.safeParse(plainError(only(raw, ['seq', 'type', ...fields])));
   return parsed.success ? parsed.data : null;
 }
 

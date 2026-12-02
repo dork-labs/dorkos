@@ -19,6 +19,9 @@ export type QueuedFrame =
  */
 export const FRAME_QUEUE_MAX = 4_096;
 
+/** Most bytes of frames one stream holds unread, as their JSON measures; past it, the same end. */
+export const FRAME_QUEUE_MAX_BYTES = 64 * 1024 * 1024;
+
 /** A stream whose reader fell too far behind. */
 export const STREAM_BACKLOGGED: RelayError = {
   status: 429,
@@ -26,9 +29,13 @@ export const STREAM_BACKLOGGED: RelayError = {
   message: 'This chat fell behind. Reopen it to catch up.',
 };
 
-/** One stream's frames, in arrival order, at most {@link FRAME_QUEUE_MAX} unread. */
+/**
+ * One stream's frames, in arrival order, at most {@link FRAME_QUEUE_MAX} and
+ * {@link FRAME_QUEUE_MAX_BYTES} unread.
+ */
 export class FrameQueue {
-  private readonly items: QueuedFrame[] = [];
+  private readonly items: { item: QueuedFrame; bytes: number }[] = [];
+  private bytes = 0;
   private ended = false;
   private waiter: ((item: QueuedFrame) => void) | null = null;
 
@@ -39,8 +46,11 @@ export class FrameQueue {
    */
   push(frame: RelayStreamFrame): void {
     if (this.ended) return;
-    if (this.items.length >= FRAME_QUEUE_MAX) return this.end(STREAM_BACKLOGGED);
-    this.offer({ kind: 'frame', frame });
+    const bytes = Buffer.byteLength(JSON.stringify(frame), 'utf8');
+    if (this.items.length >= FRAME_QUEUE_MAX || this.bytes + bytes > FRAME_QUEUE_MAX_BYTES) {
+      return this.end(STREAM_BACKLOGGED);
+    }
+    this.offer({ kind: 'frame', frame }, bytes);
   }
 
   /**
@@ -51,20 +61,24 @@ export class FrameQueue {
   end(error?: RelayError): void {
     if (this.ended) return;
     this.ended = true;
-    this.offer(error ? { kind: 'end', error } : { kind: 'end' });
+    this.offer(error ? { kind: 'end', error } : { kind: 'end' }, 0);
   }
 
   /** The next frame or the end, in order. */
   next(): Promise<QueuedFrame> {
-    const item = this.items.shift();
-    if (item) return Promise.resolve(item);
+    const held = this.items.shift();
+    if (held) {
+      this.bytes -= held.bytes;
+      return Promise.resolve(held.item);
+    }
     return new Promise((resolve) => (this.waiter = resolve));
   }
 
-  private offer(item: QueuedFrame): void {
+  private offer(item: QueuedFrame, bytes: number): void {
     const waiter = this.waiter;
     this.waiter = null;
-    if (waiter) waiter(item);
-    else this.items.push(item);
+    if (waiter) return waiter(item);
+    this.items.push({ item, bytes });
+    this.bytes += bytes;
   }
 }

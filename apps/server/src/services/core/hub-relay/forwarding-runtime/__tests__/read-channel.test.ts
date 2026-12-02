@@ -3,7 +3,7 @@
  * the API lead's rows): an answer is joined strictly in order and used whole
  * or not at all, and a computer's reads hold at most 8 places with 32 waiting.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import {
   READ_ANSWER_MAX_BYTES,
@@ -13,7 +13,7 @@ import {
   REMOTE_MAX_WAITING_READS,
   readParts,
 } from '@dorkos/shared/wire/reads';
-import { ReadJoiner } from '../read-channel.js';
+import { READ_DEADLINE_MS, ReadJoiner, readAnswer, type ReadChannel } from '../read-channel.js';
 import { ReadSlots } from '../read-slots.js';
 import { CHAT, COMPUTER_FOLDER, forwardingFixture } from './forwarding-fixture.js';
 
@@ -65,6 +65,38 @@ describe('joining a read’s parts', () => {
     const joiner = new ReadJoiner('session.etag');
     for (const frame of framesOf({ etag: 42 })) joiner.add(frame);
     expect(joiner.answer()).toMatchObject({ ok: false, error: { code: 'read_bad_answer' } });
+  });
+});
+
+describe('a read’s deadline (round 2, N3)', () => {
+  it('ends a read whose parts trickle in, after five minutes in all', async () => {
+    vi.useFakeTimers();
+    try {
+      let send: (frame: { event: string; data: unknown }) => void = () => undefined;
+      const channel: ReadChannel = {
+        agreed: () => ['session.etag'],
+        open: (_ask, onFrame) => {
+          send = onFrame;
+          return () => undefined;
+        },
+      };
+      const read = readAnswer(channel, new ReadSlots(), {
+        op: 'session.etag',
+        runtime: 'test',
+        sessionId: CHAT,
+      });
+      const outcome = read.then(
+        () => 'answered',
+        (error: { wire?: { code: string } }) => error.wire?.code
+      );
+      for (let n = 0; n * 20_000 <= READ_DEADLINE_MS; n += 1) {
+        await vi.advanceTimersByTimeAsync(20_000);
+        send(part(n, false, 'AA'));
+      }
+      expect(await outcome).toBe('read_broken');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

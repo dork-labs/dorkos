@@ -266,7 +266,7 @@ const ToolCallIdSchema = z
  * saw (`<sessionId>-<epoch>-<generation>-<seq>`, see `stream-socket.ts`),
  * never a bare `seq`, and never anything that could extend a query string.
  */
-const ResumeCursorSchema = z
+export const ResumeCursorSchema = z
   .string()
   .max(256)
   .regex(/^[0-9a-f-]+-\d+-g\d+-\d+$/);

@@ -294,19 +294,17 @@ export class HubComputerConnection {
 
   /**
    * Whether another stream may open. Reads answered in parts have
-   * {@link REMOTE_MAX_OPEN_READS} places of their own; every other stream (a
-   * chat's, raw or not, and a list watch) shares the rest, so streams never
-   * starve the reads and reads never starve the streams.
+   * {@link REMOTE_MAX_OPEN_READS} places of their own, on top of the
+   * {@link SESSION_RELAY_MAX_OPEN_STREAMS} every other stream (a chat's, raw
+   * or not, and a list watch) shares as on any connection, so neither starves
+   * the other and the hub's chat view keeps all of its places.
    *
    * @param answered - Whether it is a read answered in parts.
    */
   private roomFor(answered: boolean): boolean {
     const reads = [...this.streams.values()].filter((stream) => stream.answered).length;
     if (answered) return reads < REMOTE_MAX_OPEN_READS;
-    const room = this.agreedFeatures.includes('session.snapshot')
-      ? SESSION_RELAY_MAX_OPEN_STREAMS - REMOTE_MAX_OPEN_READS
-      : SESSION_RELAY_MAX_OPEN_STREAMS;
-    return this.streams.size - reads < room;
+    return this.streams.size - reads < SESSION_RELAY_MAX_OPEN_STREAMS;
   }
 
   /**

@@ -121,13 +121,14 @@ export class ForwardingSlotError extends Error {
    */
   constructor(readonly type: string) {
     super(
-      type.startsWith(FORWARDING_RUNTIME_PREFIX)
-        ? `'${type}' is reserved for a runtime on another computer.`
-        : `A runtime on another computer must have a type starting '${FORWARDING_RUNTIME_PREFIX}', not '${type}'.`
+      `'${type}' is in the wrong slot: '${FORWARDING_RUNTIME_PREFIX}' is for another computer's.`
     );
     this.name = 'ForwardingSlotError';
   }
 }
+
+/** Whether a type is a forwarding runtime's. */
+const isRemote = (type: string): boolean => type.startsWith(FORWARDING_RUNTIME_PREFIX);
 
 /** A runtime that can say whether another live session already owns a chat's ids. */
 type LiveSessionProbe = AgentRuntime & {
@@ -166,8 +167,7 @@ export class RuntimeRegistry {
    * @param runtime - The runtime to register. Replaces any existing registration for the same type.
    */
   register(runtime: AgentRuntime): void {
-    if (runtime.type.startsWith(FORWARDING_RUNTIME_PREFIX))
-      throw new ForwardingSlotError(runtime.type);
+    if (isRemote(runtime.type)) throw new ForwardingSlotError(runtime.type);
     // Every decorator at this one seam, in its order and with its reasons, is
     // `decorateRuntime`'s to state (`runtime-seam/decorate-runtime.ts`).
     this.runtimes.set(runtime.type, decorateRuntime(runtime, this));
@@ -219,8 +219,7 @@ export class RuntimeRegistry {
    * @param runtime - The forwarding runtime.
    */
   registerForwarding(runtime: AgentRuntime): void {
-    if (!runtime.type.startsWith(FORWARDING_RUNTIME_PREFIX))
-      throw new ForwardingSlotError(runtime.type);
+    if (!isRemote(runtime.type)) throw new ForwardingSlotError(runtime.type);
     this.forwarding.set(runtime.type, runtime);
   }
 
@@ -244,7 +243,7 @@ export class RuntimeRegistry {
 
   /** The forwarding runtime of `type`, made on demand; never one without the prefix. */
   private forwardingRuntime(type: string): AgentRuntime | undefined {
-    if (!type.startsWith(FORWARDING_RUNTIME_PREFIX)) return undefined;
+    if (!isRemote(type)) return undefined;
     if (!this.forwarding.has(type)) this.forwardingResolver?.(type);
     return this.forwarding.get(type);
   }

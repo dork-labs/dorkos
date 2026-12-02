@@ -152,9 +152,9 @@ const homeState = (now: (() => number) | undefined, records: WireRecordLog) =>
 /** The computer's real read server, over a case's runtimes and chats (step W8). */
 const readServer = (backing: WireReadBacking) =>
   new AgentComputerReadServer({
-    runtime: (type) => backing.runtimes[type] ?? null,
+    runtime: (type) => (Object.hasOwn(backing.runtimes, type) ? backing.runtimes[type]! : null),
     locate: async (sessionId) => {
-      const chat = backing.chats[sessionId];
+      const chat = Object.hasOwn(backing.chats, sessionId) ? backing.chats[sessionId] : undefined;
       const runtime = chat ? backing.runtimes[chat.runtime] : undefined;
       return chat && runtime
         ? {

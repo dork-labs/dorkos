@@ -179,14 +179,14 @@ export class AgentComputerReadServer {
 
   /**
    * Whether another read or stream may open: reads answered in parts have
-   * {@link REMOTE_MAX_OPEN_READS} places of their own, and the raw streams and
-   * list watches share the rest of {@link SESSION_RELAY_MAX_OPEN_STREAMS}.
+   * {@link REMOTE_MAX_OPEN_READS} places of their own, on top of the
+   * {@link SESSION_RELAY_MAX_OPEN_STREAMS} the raw streams and list watches share.
    */
   private roomFor(answered: boolean): boolean {
     const reads = this.answering.size;
     return answered
       ? reads < REMOTE_MAX_OPEN_READS
-      : this.open.size - reads < SESSION_RELAY_MAX_OPEN_STREAMS - REMOTE_MAX_OPEN_READS;
+      : this.open.size - reads < SESSION_RELAY_MAX_OPEN_STREAMS;
   }
 
   /** One read: its answer in parts, or why there is none. */

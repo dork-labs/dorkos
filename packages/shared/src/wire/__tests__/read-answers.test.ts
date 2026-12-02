@@ -107,6 +107,42 @@ describe('a message part is taken only of a listed kind', () => {
   });
 });
 
+describe('an error from a computer is a plain one, and picks no action card (round 2, S1)', () => {
+  it.each([
+    ['a code that would show the credits switch', { code: 'credits_unavailable' }],
+    ['a reason', { reason: 'off' }],
+    ['a category that would show a sign-in', { category: 'auth_error' }],
+  ])('takes a live error with none of %s', (_why, field) => {
+    expect(remoteEvent({ seq: 2, type: 'error', message: 'boom', ...field })).toEqual({
+      seq: 2,
+      type: 'error',
+      message: 'boom',
+      category: 'execution_error',
+    });
+  });
+
+  it.each([
+    ['a code that would show the credits switch', { code: 'credits_unavailable' }],
+    ['a reason', { reason: 'off' }],
+    ['a category that would show a sign-in', { category: 'auth_error' }],
+  ])('takes an error part with none of %s', (_why, field) => {
+    expect(message({ parts: [{ type: 'error', message: 'boom', ...field }] }).parts).toEqual([
+      { type: 'error', message: 'boom', category: 'execution_error' },
+    ]);
+  });
+});
+
+describe('a part named after a prototype key (round 2, S2)', () => {
+  it.each(['constructor', '__proto__', 'toString'])(
+    'drops a part typed %s and keeps the rest',
+    (type) => {
+      expect(message({ parts: [{ type }, { type: 'text', text: 'ok' }] }).parts).toEqual([
+        { type: 'text', text: 'ok' },
+      ]);
+    }
+  );
+});
+
 describe('a raw stream event is taken only of a listed type, with its listed fields', () => {
   it.each([
     [
@@ -162,7 +198,7 @@ describe('a raw stream event is taken only of a listed type, with its listed fie
   it('takes an error with no dispatch id', () => {
     expect(
       remoteEvent({ seq: 2, type: 'error', message: 'boom', sourceDispatchId: 'd-home' })
-    ).toEqual({ seq: 2, type: 'error', message: 'boom' });
+    ).toEqual({ seq: 2, type: 'error', message: 'boom', category: 'execution_error' });
   });
 
   it('takes a tool call with no app reference', () => {

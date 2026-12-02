@@ -9,7 +9,12 @@ import { FakeAgentRuntime } from '@dorkos/test-utils';
 import type { LockHolder } from '@dorkos/shared/agent-runtime';
 import type { HistoryMessage, Session } from '@dorkos/shared/types';
 import type { SessionEvent, SessionSnapshot } from '@dorkos/shared/session-stream';
-import { FRAME_QUEUE_MAX, FrameQueue, STREAM_BACKLOGGED } from '../frame-queue.js';
+import {
+  FRAME_QUEUE_MAX,
+  FRAME_QUEUE_MAX_BYTES,
+  FrameQueue,
+  STREAM_BACKLOGGED,
+} from '../frame-queue.js';
 import { CHAT, COMPUTER_FOLDER, HOME_FOLDER, forwardingFixture } from './forwarding-fixture.js';
 
 const CTX = { permissionMode: 'default' } as const;
@@ -299,6 +304,47 @@ describe('a stream whose window falls behind (S7)', () => {
     for (let n = 0; n <= FRAME_QUEUE_MAX; n += 1) queue.push({ event: 'text_delta', data: n });
     for (let n = 0; n < FRAME_QUEUE_MAX; n += 1) expect((await queue.next()).kind).toBe('frame');
     expect(await queue.next()).toEqual({ kind: 'end', error: STREAM_BACKLOGGED });
+  });
+
+  it('ends past the queue’s bytes too, however few the frames (round 2, S3b)', async () => {
+    const queue = new FrameQueue();
+    const big = 'x'.repeat(1024 * 1024);
+    const frames = Math.ceil(FRAME_QUEUE_MAX_BYTES / big.length) + 1;
+    for (let n = 0; n < frames; n += 1) queue.push({ event: 'text_delta', data: big });
+    let read = 0;
+    for (;;) {
+      const next = await queue.next();
+      if (next.kind === 'end') {
+        expect(next.error).toBe(STREAM_BACKLOGGED);
+        break;
+      }
+      read += 1;
+    }
+    expect(read).toBeLessThan(frames);
+  });
+});
+
+describe('the folders a forwarding runtime remembers (round 2, N3)', () => {
+  it('keeps at most 4,096, the oldest let go first', async () => {
+    const runtime = new FakeAgentRuntime('test');
+    const id = (n: number) => `3f1c2b7a-8d4e-4f6a-9b0c-${n.toString(16).padStart(12, '0')}`;
+    runtime.listSessions.mockResolvedValue(
+      Array.from({ length: 4_097 }, (_, n) => ({
+        id: id(n),
+        title: `chat ${n}`,
+        createdAt: '2026-12-01T00:00:00.000Z',
+        updatedAt: '2026-12-01T00:00:00.000Z',
+        permissionMode: 'default',
+        runtime: 'test',
+        cwd: `/srv/agent/f${n}`,
+      })) as Session[]
+    );
+    const { forwarding } = forwardingFixture(runtime);
+    await forwarding.listSessions(COMPUTER_FOLDER);
+    await expect(forwarding.listSessions('/srv/agent/f0')).rejects.toMatchObject({
+      code: 'REMOTE_PATH_UNKNOWN',
+    });
+    await expect(forwarding.listSessions('/srv/agent/f4096')).resolves.toHaveLength(4_097);
   });
 });
 

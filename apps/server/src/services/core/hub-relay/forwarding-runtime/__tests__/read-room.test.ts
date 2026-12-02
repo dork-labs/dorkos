@@ -1,8 +1,8 @@
 /**
  * Reads have room of their own on the home's connection to a computer (spec
- * `space-computer-contract` §6.2, step W8; review S5): with every stream place
- * taken, a read still opens, and with every read place taken, a stream still
- * does. The real connection and channel cryptography over the socket pair.
+ * `space-computer-contract` §6.2, step W8; reviews S5 and S3a): the hub's
+ * chat view keeps all 32 stream places it has on main, and the reads' 8 come
+ * on top, so with every stream place taken a read still opens. The real connection and channel cryptography over the socket pair.
  */
 import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -60,23 +60,20 @@ async function opened(open: (onEnd: (error?: RelayError) => void) => void): Prom
 }
 
 describe('reads have room of their own (S5)', () => {
-  it('opens every read with every stream place taken, and refuses one past either', async () => {
+  it('keeps all 32 places for the hub’s chat view, with every read open on top of them', async () => {
     const hub = connected();
     expect(hub.agreedFeatures).toContain('session.snapshot');
-    const streams = SESSION_RELAY_MAX_OPEN_STREAMS - REMOTE_MAX_OPEN_READS;
-    for (let n = 0; n < streams; n += 1) {
-      expect(await opened((end) => hub.openStream(CHAT, undefined, () => undefined, end))).toBe(
-        'open'
-      );
-    }
-    expect(await opened((end) => hub.openStream(CHAT, undefined, () => undefined, end))).toBe(
-      'rate_limited'
-    );
-
     const read = (end: (error?: RelayError) => void) =>
       hub.openRead({ op: 'session.etag', runtime: 'test', sessionId: CHAT }, () => undefined, end);
+    const stream = (end: (error?: RelayError) => void) =>
+      hub.openStream(CHAT, undefined, () => undefined, end);
+
     for (let n = 0; n < REMOTE_MAX_OPEN_READS; n += 1) expect(await opened(read)).toBe('open');
     expect(await opened(read)).toBe('rate_limited');
+    for (let n = 0; n < SESSION_RELAY_MAX_OPEN_STREAMS; n += 1) {
+      expect(await opened(stream)).toBe('open');
+    }
+    expect(await opened(stream)).toBe('rate_limited');
     hub.close();
   });
 });
