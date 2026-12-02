@@ -148,6 +148,7 @@
       "browserProfiles",
       "chatLinks",
       "codexThreads",
+      "opencodeCommandInputs",
       "opencodeSessions",
       "sessionBirthAllocations",
       "sessionContext",
