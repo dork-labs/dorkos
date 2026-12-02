@@ -85,7 +85,6 @@ import {
   resetAgentIdentityService,
 } from '../../services/core/agent-identity/agent-identity-service.js';
 import { runGit } from '../../services/rooms/repo/room-repo-git.js';
-import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 
 /** Run git in a room's repo with that room's home as the discovery ceiling. */
 function gitInRepo(args: string[], store: RoomRepoStore, roomId: string): Promise<string> {
@@ -138,7 +137,7 @@ describe('POST /api/rooms/:id/repo', () => {
         mutex: new RoomRepoMutex(),
         queueWaitMs: () => 5000,
         enabled: () => enabled,
-        getRoom: (roomId, id) => rooms.service.getRoom(roomId, viewerOf(rooms.service, id)),
+        getRoom: (roomId, viewer) => rooms.service.getRoom(roomId, viewer),
         isOwnerAuthor: (authorId) =>
           rooms.authors.isOwner(authorId, readOwnerAccount()?.id ?? null),
         operatorGitName: () => 'Dorian',
@@ -491,7 +490,7 @@ describe('the room repo routes', () => {
       mutex,
       queueWaitMs: () => 5000,
       enabled: () => filesOn,
-      getRoom: (roomId, id) => rooms.service.getRoom(roomId, viewerOf(rooms.service, id)),
+      getRoom: (roomId, viewer) => rooms.service.getRoom(roomId, viewer),
       isOwnerAuthor: (authorId) => rooms.authors.isOwner(authorId, readOwnerAccount()?.id ?? null),
       operatorGitName: () => 'Dorian',
       getAuthor: () => null,
@@ -513,8 +512,7 @@ describe('the room repo routes', () => {
         mutex,
         enabled: () => true,
         mergeQueueWaitMs: () => 5000,
-        requireMembership: (roomId, id) =>
-          rooms.service.requireMembership(roomId, viewerOf(rooms.service, id)),
+        requireMembership: (roomId, viewer) => rooms.service.requireMembership(roomId, viewer),
         listAgentMembers: (roomId) => rooms.service.listAgentMembers(roomId),
         listStrandedWorktrees: (roomId) => repoService.listStrandedWorktrees(roomId),
         announce: (roomId, input) => rooms.service.postMergeEvent(roomId, input),

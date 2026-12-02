@@ -51,6 +51,7 @@ import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { createRoomSubsystem, getRoomService, setRoomService } from '../../services/rooms/index.js';
 import roomsRouter from '../rooms.js';
+import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 
 const target = swappableServer();
 let roomId: string;
@@ -75,9 +76,12 @@ beforeEach(() => {
   const phone = service.authorRegistry.human(PHONE_PERSON).id;
   roomId = service.createRoom(
     { kind: 'channel', title: 'Backend', members: [phone], agentPaths: [] },
-    human
+    viewerOf(service, human)
   ).id;
-  rootEntryId = service.post(roomId, { authorId: human, text: 'start of a thread' }).id;
+  rootEntryId = service.post(roomId, viewerOf(service, human), {
+    authorId: human,
+    text: 'start of a thread',
+  }).id;
   vi.spyOn(service, 'post');
   target.mount(
     honoGroupListener(
@@ -121,8 +125,8 @@ describe('a person’s room post', () => {
     expect(here.status).toBe(202);
 
     const calls = vi.mocked(getRoomService().post).mock.calls;
-    expect(calls[0]![3]).toBe('runtime-default');
-    expect(calls[1]![3]).toBeUndefined();
+    expect(calls[0]![4]).toBe('runtime-default');
+    expect(calls[1]![4]).toBeUndefined();
   });
 
   it('holds a thread reply from Wi-Fi the same way', async () => {
@@ -132,7 +136,7 @@ describe('a person’s room post', () => {
       .set(signedIn(PHONE_PERSON))
       .send({ rootEntryId, text: 'replying from the phone' });
     expect(res.status).toBe(202);
-    expect(vi.mocked(getRoomService().post).mock.calls[0]![3]).toBe('runtime-default');
+    expect(vi.mocked(getRoomService().post).mock.calls[0]![4]).toBe('runtime-default');
   });
 
   // DOR-3330: with an owner, a write with no person's session is any program
@@ -162,7 +166,7 @@ describe('a person’s room post', () => {
       expect(res.status).toBe(202);
     }
     const calls = vi.mocked(getRoomService().post).mock.calls;
-    expect(calls.map((call) => call[3])).toEqual([undefined, undefined]);
+    expect(calls.map((call) => call[4])).toEqual([undefined, undefined]);
   });
 
   // The teammate is not a member here, so the service refuses the post itself;
@@ -173,6 +177,6 @@ describe('a person’s room post', () => {
       .set('x-test-via', 'wifi')
       .set('x-test-signed-in', 'teammate')
       .send({ text: 'from a teammate' });
-    expect(vi.mocked(getRoomService().post).mock.calls[0]![3]).toBe('runtime-default');
+    expect(vi.mocked(getRoomService().post).mock.calls[0]![4]).toBe('runtime-default');
   });
 });

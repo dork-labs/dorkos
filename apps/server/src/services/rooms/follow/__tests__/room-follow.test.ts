@@ -59,7 +59,7 @@ describe('following somebody in a room', () => {
   /** Mint a person and put them in the room. */
   const person = (key: string, name: string): string => {
     const id = harness.authors.resolve({ kind: 'human', naturalKey: key, displayName: name }).id;
-    harness.service.addMember(roomId, owner, { authorId: id });
+    harness.service.addMember(roomId, viewerOf(harness.service, owner), { authorId: id });
     return id;
   };
 
@@ -73,7 +73,7 @@ describe('following somebody in a room', () => {
     owner = harness.human;
     roomId = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA] },
-      owner
+      viewerOf(harness.service, owner)
     ).id;
     kai = person('person:kai', 'Kai');
     ana = harness.authors.resolveAgent(ANA, 'Ana').id;

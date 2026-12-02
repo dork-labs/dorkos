@@ -322,13 +322,13 @@ export class LocalCommunityAdapter implements CommunityAdapter {
         members: [],
         agentPaths: [],
       },
-      this.identity()
+      this.viewer()
     );
     return this.projectRoom(room);
   }
 
   async updateRoom(roomId: string, patch: UpdateCommunityRoomInput): Promise<CommunityRoom> {
-    const room = this.deps.service.updateRoom(roomId, this.identity(), patch);
+    const room = this.deps.service.updateRoom(roomId, this.viewer(), patch);
     return this.projectRoom(room);
   }
 
@@ -508,7 +508,7 @@ export class LocalCommunityAdapter implements CommunityAdapter {
     if (input.attachmentIds?.length) {
       throw new CommunityUnsupportedError(this.community, 'attachments', 'post');
     }
-    const entry = this.deps.service.post(roomId, {
+    const entry = this.deps.service.post(roomId, this.viewer(), {
       authorId: this.identity(),
       text: input.text,
       ...(input.parentEntryId === undefined ? {} : { replyTo: input.parentEntryId }),
@@ -572,7 +572,7 @@ export class LocalCommunityAdapter implements CommunityAdapter {
     memberId: string,
     opts: AddCommunityMemberOpts = {}
   ): Promise<CommunityMember> {
-    const member = this.deps.service.addMember(roomId, this.identity(), {
+    const member = this.deps.service.addMember(roomId, this.viewer(), {
       authorId: memberId,
       ...(opts.responseMode === undefined ? {} : { responseMode: opts.responseMode }),
     });
@@ -589,7 +589,7 @@ export class LocalCommunityAdapter implements CommunityAdapter {
    */
   async removeMember(roomId: string, memberId: string): Promise<void> {
     try {
-      this.deps.service.removeMember(roomId, this.identity(), memberId);
+      this.deps.service.removeMember(roomId, this.viewer(), memberId);
     } catch (err) {
       if (!(err instanceof RoomError) || err.code !== 'MEMBER_NOT_FOUND') throw err;
     }
@@ -615,7 +615,7 @@ export class LocalCommunityAdapter implements CommunityAdapter {
     mode: ResponseMode
   ): Promise<CommunityMember> {
     try {
-      const member = this.deps.service.updateMembership(roomId, this.identity(), memberId, mode);
+      const member = this.deps.service.updateMembership(roomId, this.viewer(), memberId, mode);
       return toCommunityMember(this.community, member);
     } catch (err) {
       if (err instanceof RoomError && err.code === 'MEMBER_NOT_FOUND') {
@@ -791,9 +791,11 @@ export class LocalCommunityAdapter implements CommunityAdapter {
     return this.deps.resolveIdentity();
   }
 
-  /** The connected identity's room viewer, for the reads. */
+  /**
+   * The connected identity's room viewer: the owner's, from `ownerRoomViewerOrRefuse`, so while
+   * the owner account cannot be read every call answers its one named refusal.
+   */
   private viewer(): RoomViewer {
-    // G8a PR 4: moves to services/rooms/service/owner-room-viewer-or-wait.ts with the writes.
     return this.deps.resolveViewer();
   }
 

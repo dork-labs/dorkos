@@ -29,7 +29,7 @@ describe('a halt while a turn is being launched', () => {
     w.ask(room);
     await settleUntil(() => handOver.mock.calls.length === 1, 'the hand-over under way');
 
-    await w.h.service.haltRoom(room.id, w.h.human);
+    await w.h.service.haltRoom(room.id, w.h.viewer);
     // The chat was busy: the computer face sends the run back.
     answer({ answer: { refused: 'chat_busy' } });
     await hops();
@@ -42,7 +42,7 @@ describe('a halt while a turn is being launched', () => {
     await hops();
     expect(runner.turns).toHaveLength(0);
     expect(w.runOf(room)?.status).not.toBe('queued');
-    expect(w.h.service.promoteHold(room.id, w.ana, w.h.human)).toBe(false);
+    expect(w.h.service.promoteHold(room.id, w.ana, w.h.viewer)).toBe(false);
   });
 
   it('takes the run back when Stop lands before an accepted hand-over has started its turn', async () => {
@@ -57,11 +57,11 @@ describe('a halt while a turn is being launched', () => {
     await settleUntil(() => handOver.mock.calls.length === 1, 'the hand-over under way');
 
     // Stop, then the computer takes the turn: it has not started it yet.
-    await w.h.service.haltRoom(room.id, w.h.human);
+    await w.h.service.haltRoom(room.id, w.h.viewer);
     answer({ answer: { accepted: true } });
     await hops();
     expect(w.runOf(room)?.status).toBe('cancelled');
-    expect(w.h.service.promoteHold(room.id, w.ana, w.h.human)).toBe(false);
+    expect(w.h.service.promoteHold(room.id, w.ana, w.h.viewer)).toBe(false);
     await w.h.record.worker.runOnce();
     await hops();
     expect(w.runOf(room)?.startedAt ?? null).toBeNull();
@@ -88,7 +88,7 @@ describe('a halt while a turn is being launched', () => {
     expect(runner.turns).toHaveLength(0);
     expect(w.runOf(room)).toMatchObject({ status: 'cancelled' });
     expect(w.runOf(room)?.endingDetail.cancelledBecause).toBe('halted');
-    expect(w.h.service.promoteHold(room.id, w.ana, w.h.human)).toBe(false);
+    expect(w.h.service.promoteHold(room.id, w.ana, w.h.viewer)).toBe(false);
   });
 
   it('a member removed while their turn is handed over never gets it (DOR-5564)', async () => {
@@ -103,7 +103,7 @@ describe('a halt while a turn is being launched', () => {
     await settleUntil(() => handOver.mock.calls.length === 1, 'the hand-over under way');
 
     // Removed, then the computer takes the turn: it has not started it yet.
-    w.h.service.removeMember(room.id, w.h.human, w.ana);
+    w.h.service.removeMember(room.id, w.h.viewer, w.ana);
     answer({ answer: { accepted: true } });
     await hops();
     const run = w.runOf(room)!;
@@ -129,7 +129,7 @@ describe('a halt while a turn is being launched', () => {
     await settleUntil(() => placing.mock.calls.length === 1, 'the turn being placed');
 
     // Claimed, not yet handed over: the runner has no turn to interrupt.
-    expect(await w.h.service.haltRoom(room.id, w.h.human)).toBe(1);
+    expect(await w.h.service.haltRoom(room.id, w.h.viewer)).toBe(1);
     placed();
     await hops(50);
     await w.h.record.worker.runOnce();

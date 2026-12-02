@@ -197,7 +197,11 @@ describe('a DM or note to a person', () => {
         rooms: { postFromTool: vi.fn() } as never,
         roomAuthors: { resolveAgent: vi.fn() } as never,
         notifyDm: {
-          rooms: { createRoom: () => ({ id: 'dm-owner' }), post },
+          rooms: {
+            createRoom: () => ({ id: 'dm-owner' }),
+            post,
+            workSpace: () => ({ private: true }),
+          },
           authors: { resolveAgent: () => ({ id: 'author-juno' }) },
           mesh: { getProjectPath: () => '/a/juno', get: () => ({ name: 'Juno' }) },
           operatorAuthorId: () => 'author-owner',

@@ -22,6 +22,8 @@ import type {
 } from '@dorkos/shared/room-schemas';
 import { RoomMomentSchema } from '@dorkos/shared/room-schemas';
 import type { AuthorRegistry } from '../author-registry.js';
+import { authorRoomViewer } from '../../core/member-checks/member-gate.js';
+import { roomAuthorFactsById, roomWorkSpace } from '../service/room-author-facts.js';
 import { deriveCascade } from '../cascade-guard.js';
 import type { RoomLimitsResolver } from '../limits/room-limits.js';
 import type { RoomCore } from '../service/room-core.js';
@@ -118,7 +120,12 @@ export class RoomSystemPosts {
           'A moment an agent mints is about its author, and may not name another'
         );
       }
-      return this.posting.post(roomId, {
+      // The agent minting it is the post's author and the viewer that decides the room is visible.
+      const viewer = authorRoomViewer(
+        roomAuthorFactsById(this.authors, input.authorId),
+        roomWorkSpace()
+      );
+      return this.posting.post(roomId, viewer, {
         authorId: input.authorId,
         text: input.text,
         moment: moment.data,

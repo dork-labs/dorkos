@@ -60,7 +60,7 @@ import { eq } from 'drizzle-orm';
 import type { RoomEntry } from '@dorkos/shared/room-schemas';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { createExtensionsRoutes } from '../extensions.js';
-import { recordingRunner, viewerOf } from '../../services/rooms/__tests__/room-test-harness.js';
+import { recordingRunner } from '../../services/rooms/__tests__/room-test-harness.js';
 import {
   createRoomSubsystem,
   setRoomService,
@@ -77,6 +77,7 @@ import { setEntryMarksStore } from '../../services/core/turn-power/turn-levels.j
 import { createEntryMarksStore } from '../../services/rooms/limits/entry-marks-store.js';
 import { createRoomMessageLookup } from '../../services/rooms/session-bindings/room-message-lookup.js';
 import { refuseForward } from '../extensions-forward.js';
+import { postAs, viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 
 const target = swappableServer();
 const server = target.server;
@@ -90,8 +91,7 @@ const FORWARD = '/api/extensions/desk/forward';
 
 afterAll(() => vi.unstubAllEnvs());
 
-let db: Db;
-let service: RoomService;
+let db: Db, service: RoomService;
 let chats: DirectChats;
 let roomStore: ReturnType<typeof createRoomSubsystem>['store'];
 let ownerAuthorId: string;
@@ -446,13 +446,13 @@ describe('replies', () => {
     const sent = await request(server).post(FORWARD).set(APP).send({ text: 'Do it', itemId: 'i' });
     const chat = chats.ensureForAgent(ANA_PATH, 'Ana');
     const anaAuthor = chat.agentAuthorId;
-    service.post(chat.roomId, {
+    postAs(service, chat.roomId, {
       authorId: anaAuthor,
       text: 'Paid. <img src=x onerror=alert(1)> [see](javascript:alert(1))',
       answersEntryId: sent.body.id,
     });
     // Ana's post answering something else is not this forward's reply.
-    service.post(chat.roomId, { authorId: anaAuthor, text: 'unrelated' });
+    postAs(service, chat.roomId, { authorId: anaAuthor, text: 'unrelated' });
 
     const res = await request(server).get(`${FORWARD}/${sent.body.id}/replies`).set(APP);
 
@@ -465,7 +465,7 @@ describe('replies', () => {
   it('keeps only web, mail, anchor and path link targets', async () => {
     const sent = await request(server).post(FORWARD).set(APP).send({ text: 'ok', itemId: 'i' });
     const chat = chats.ensureForAgent(ANA_PATH, 'Ana');
-    service.post(chat.roomId, {
+    postAs(service, chat.roomId, {
       authorId: chat.agentAuthorId,
       text: [
         '[a](https://dorkos.ai) [b](java&#115;cript:alert(1)) [c][1] [d](/docs)',
@@ -492,7 +492,7 @@ describe('replies', () => {
       '[p](/\\evil.example)',
     ];
     for (const text of cases) {
-      service.post(chat.roomId, {
+      postAs(service, chat.roomId, {
         authorId: chat.agentAuthorId,
         text,
         answersEntryId: sent.body.id,
@@ -531,7 +531,7 @@ describe('replies', () => {
   it('never returns the person’s own posts as replies', async () => {
     const sent = await request(server).post(FORWARD).set(APP).send({ text: 'Do it', itemId: 'i' });
     const chat = chats.ensureForAgent(ANA_PATH, 'Ana');
-    service.post(chat.roomId, {
+    postAs(service, chat.roomId, {
       authorId: ownerAuthorId,
       text: 'me again',
       answersEntryId: sent.body.id,
@@ -542,7 +542,7 @@ describe('replies', () => {
 
   it('refuses an entry that is not this mini app’s forward', async () => {
     const chat = chats.ensureForAgent(ANA_PATH, 'Ana');
-    const typed = service.post(chat.roomId, { authorId: ownerAuthorId, text: 'typed by hand' });
+    const typed = postAs(service, chat.roomId, { authorId: ownerAuthorId, text: 'typed by hand' });
     const res = await request(server).get(`${FORWARD}/${typed.id}/replies`).set(APP);
     expect(res.status).toBe(404);
   });
@@ -822,7 +822,7 @@ describe('author stamps', () => {
 
   it('gives no stamp to a message typed in the chat by hand, or to another app’s forward', async () => {
     const chat = chats.ensureForAgent(ANA_PATH, 'Ana');
-    const typed = service.post(chat.roomId, { authorId: ownerAuthorId, text: 'by hand' });
+    const typed = postAs(service, chat.roomId, { authorId: ownerAuthorId, text: 'by hand' });
     state.extensions = { forwardAgents: { desk: [ANA_ID], other: [ANA_ID] } };
     statusOf.other = 'compiled';
     const others = await request(server)
@@ -839,7 +839,7 @@ describe('author stamps', () => {
   it('never stamps an agent’s post', async () => {
     const sent = await request(server).post(FORWARD).set(APP).send({ text: 'Yes', itemId: 'i' });
     const chat = chats.ensureForAgent(ANA_PATH, 'Ana');
-    const reply = service.post(chat.roomId, {
+    const reply = postAs(service, chat.roomId, {
       authorId: chat.agentAuthorId,
       text: 'done',
       answersEntryId: sent.body.id,

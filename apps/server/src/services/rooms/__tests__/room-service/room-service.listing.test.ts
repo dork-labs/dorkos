@@ -28,7 +28,7 @@ describe('RoomService — atomicity, slug reclaim and visibility', () => {
     expect(() =>
       service.createRoom(
         { kind: 'channel', title: 'Backend', members: ['ghost'], agentPaths: [] },
-        human
+        ownerViewer
       )
     ).toThrow(RoomError);
 
@@ -36,13 +36,17 @@ describe('RoomService — atomicity, slug reclaim and visibility', () => {
     // slug and turn the obvious retry into a 409 for a room the caller was told
     // did not exist.
     expect(service.listRooms(ownerViewer, { includeArchived: true })).toEqual([]);
-    expect(service.createRoom(roomSpec('channel', 'Backend'), human).slug).toBe('backend');
+    expect(service.createRoom(roomSpec('channel', 'Backend'), ownerViewer).slug).toBe('backend');
   });
 
   it('writes no entry at all when the reply target does not resolve', () => {
-    const room = service.createRoom(roomSpec('channel', 'Backend'), human);
+    const room = service.createRoom(roomSpec('channel', 'Backend'), ownerViewer);
     expect(() =>
-      service.post(room.id, { authorId: human, text: 'orphan', replyTo: 'no-such-entry' })
+      service.post(room.id, ownerViewer, {
+        authorId: human,
+        text: 'orphan',
+        replyTo: 'no-such-entry',
+      })
     ).toThrow(RoomError);
     expect(service.listEntries(room.id, ownerViewer, { limit: 10 })).toEqual([]);
   });
@@ -50,17 +54,17 @@ describe('RoomService — atomicity, slug reclaim and visibility', () => {
   it('refuses to un-archive a channel whose slug someone else has taken', () => {
     const first = service.createRoom(
       { kind: 'channel', slug: 'general', title: 'General', members: [], agentPaths: [] },
-      human
+      ownerViewer
     );
-    service.updateRoom(first.id, human, { archived: true });
+    service.updateRoom(first.id, ownerViewer, { archived: true });
     service.createRoom(
       { kind: 'channel', slug: 'general', title: 'General II', members: [], agentPaths: [] },
-      human
+      ownerViewer
     );
 
     // Archiving released the slug; un-archiving tries to reclaim it. That is a
     // 409, not a raw UNIQUE violation surfacing as a 500.
-    expect(() => service.updateRoom(first.id, human, { archived: false })).toThrow(
+    expect(() => service.updateRoom(first.id, ownerViewer, { archived: false })).toThrow(
       expect.objectContaining({ code: 'SLUG_TAKEN' })
     );
   });
@@ -68,28 +72,28 @@ describe('RoomService — atomicity, slug reclaim and visibility', () => {
   it('un-archives happily when nobody took the slug', () => {
     const room = service.createRoom(
       { kind: 'channel', slug: 'general', title: 'General', members: [], agentPaths: [] },
-      human
+      ownerViewer
     );
-    service.updateRoom(room.id, human, { archived: true });
-    expect(service.updateRoom(room.id, human, { archived: false }).archived).toBe(false);
+    service.updateRoom(room.id, ownerViewer, { archived: true });
+    expect(service.updateRoom(room.id, ownerViewer, { archived: false }).archived).toBe(false);
   });
 
   it('moves a channel’s #slug with its title, because the slug IS its name', () => {
     // A channel row reads `#general`, so a rename that changed only `title`
     // would land in the database and change nothing anybody could see.
-    const room = service.createRoom(roomSpec('channel', 'General'), human);
+    const room = service.createRoom(roomSpec('channel', 'General'), ownerViewer);
     expect(room.slug).toBe('general');
 
-    const renamed = service.updateRoom(room.id, human, { title: 'Backend questions' });
+    const renamed = service.updateRoom(room.id, ownerViewer, { title: 'Backend questions' });
     expect(renamed.title).toBe('Backend questions');
     expect(renamed.slug).toBe('backend-questions');
   });
 
   it('refuses a rename onto a slug another live channel holds', () => {
-    service.createRoom(roomSpec('channel', 'Backend'), human);
-    const other = service.createRoom(roomSpec('channel', 'General'), human);
+    service.createRoom(roomSpec('channel', 'Backend'), ownerViewer);
+    const other = service.createRoom(roomSpec('channel', 'General'), ownerViewer);
 
-    expect(() => service.updateRoom(other.id, human, { title: 'Backend' })).toThrow(
+    expect(() => service.updateRoom(other.id, ownerViewer, { title: 'Backend' })).toThrow(
       expect.objectContaining({ code: 'SLUG_TAKEN' })
     );
     // Refused whole: the title must not land while the slug is rejected.
@@ -97,15 +101,15 @@ describe('RoomService — atomicity, slug reclaim and visibility', () => {
   });
 
   it('lets a channel keep its own slug through a cosmetic rename', () => {
-    const room = service.createRoom(roomSpec('channel', 'General'), human);
-    const renamed = service.updateRoom(room.id, human, { title: 'GENERAL' });
+    const room = service.createRoom(roomSpec('channel', 'General'), ownerViewer);
+    const renamed = service.updateRoom(room.id, ownerViewer, { title: 'GENERAL' });
     expect(renamed.title).toBe('GENERAL');
     expect(renamed.slug).toBe('general');
   });
 
   it('refuses a channel name with nothing sluggable in it', () => {
-    const room = service.createRoom(roomSpec('channel', 'General'), human);
-    expect(() => service.updateRoom(room.id, human, { title: '!!!' })).toThrow(
+    const room = service.createRoom(roomSpec('channel', 'General'), ownerViewer);
+    expect(() => service.updateRoom(room.id, ownerViewer, { title: '!!!' })).toThrow(
       expect.objectContaining({ code: 'INVALID_SLUG' })
     );
   });
@@ -116,19 +120,19 @@ describe('RoomService — atomicity, slug reclaim and visibility', () => {
     // Judging the un-archive against the OLD slug refused the rename that was
     // the only way out, and nothing else in the product un-archives a room —
     // so the room was stranded for good.
-    const away = service.createRoom(roomSpec('channel', 'Backend'), human);
-    service.updateRoom(away.id, human, { archived: true });
-    const squatter = service.createRoom(roomSpec('channel', 'Backend'), human);
+    const away = service.createRoom(roomSpec('channel', 'Backend'), ownerViewer);
+    service.updateRoom(away.id, ownerViewer, { archived: true });
+    const squatter = service.createRoom(roomSpec('channel', 'Backend'), ownerViewer);
     expect(squatter.slug).toBe('backend');
 
     // Coming back under its old name is still refused — that name is taken.
-    expect(() => service.updateRoom(away.id, human, { archived: false })).toThrow(
+    expect(() => service.updateRoom(away.id, ownerViewer, { archived: false })).toThrow(
       expect.objectContaining({ code: 'SLUG_TAKEN' })
     );
 
     // Coming back under a new one works, because the rename is applied before
     // the un-archive is judged.
-    const back = service.updateRoom(away.id, human, {
+    const back = service.updateRoom(away.id, ownerViewer, {
       archived: false,
       title: 'Backend two',
     });
@@ -139,13 +143,13 @@ describe('RoomService — atomicity, slug reclaim and visibility', () => {
   });
 
   it('still refuses an un-archive whose new name is also taken', () => {
-    const away = service.createRoom(roomSpec('channel', 'Backend'), human);
-    service.updateRoom(away.id, human, { archived: true });
-    service.createRoom(roomSpec('channel', 'Backend'), human);
-    service.createRoom(roomSpec('channel', 'Frontend'), human);
+    const away = service.createRoom(roomSpec('channel', 'Backend'), ownerViewer);
+    service.updateRoom(away.id, ownerViewer, { archived: true });
+    service.createRoom(roomSpec('channel', 'Backend'), ownerViewer);
+    service.createRoom(roomSpec('channel', 'Frontend'), ownerViewer);
 
     expect(() =>
-      service.updateRoom(away.id, human, { archived: false, title: 'Frontend' })
+      service.updateRoom(away.id, ownerViewer, { archived: false, title: 'Frontend' })
     ).toThrow(expect.objectContaining({ code: 'SLUG_TAKEN' }));
     // Refused whole: it is still archived, and still under its own old name.
     const untouched = service.getRoom(away.id, ownerViewer);
@@ -155,20 +159,20 @@ describe('RoomService — atomicity, slug reclaim and visibility', () => {
 
   it('renames a direct message without inventing a slug for it', () => {
     // Only a channel has a name people type; a DM is addressed by who is in it.
-    const dm = service.createRoom(roomSpec('dm', 'Ana'), human);
-    const renamed = service.updateRoom(dm.id, human, { title: 'Ana and Bo' });
+    const dm = service.createRoom(roomSpec('dm', 'Ana'), ownerViewer);
+    const renamed = service.updateRoom(dm.id, ownerViewer, { title: 'Ana and Bo' });
     expect(renamed.title).toBe('Ana and Bo');
     expect(renamed.slug).toBeNull();
   });
 
   it('reports a real unread count for a room the viewer is in', () => {
-    const room = service.createRoom(roomSpec('channel', 'Backend'), human);
-    service.post(room.id, { authorId: human, text: 'one' });
+    const room = service.createRoom(roomSpec('channel', 'Backend'), ownerViewer);
+    service.post(room.id, ownerViewer, { authorId: human, text: 'one' });
     expect(service.listRooms(ownerViewer).find((r) => r.id === room.id)?.unreadCount).toBe(1);
   });
 
   it('says whether the viewer has written in a room, and only flips when they do', () => {
-    const room = service.createRoom(roomSpec('channel', 'Backend', ['/agents/ana']), human);
+    const room = service.createRoom(roomSpec('channel', 'Backend', ['/agents/ana']), ownerViewer);
     const listedFor = (viewer: string) =>
       service
         .listRooms(viewerOf(service, viewer), { includeArchived: true })
@@ -179,18 +183,18 @@ describe('RoomService — atomicity, slug reclaim and visibility', () => {
 
     // Somebody ELSE writing does not make it the viewer's room.
     const ana = authors.resolveAgent('/agents/ana', 'Ana').id;
-    service.post(room.id, { authorId: ana, text: 'morning' });
+    service.post(room.id, viewerOf(service, ana), { authorId: ana, text: 'morning' });
     expect(listedFor(human)?.viewerHasPosted).toBe(false);
     expect(listedFor(ana)?.viewerHasPosted).toBe(true);
 
-    service.post(room.id, { authorId: human, text: 'hi team' });
+    service.post(room.id, ownerViewer, { authorId: human, text: 'hi team' });
     expect(listedFor(human)?.viewerHasPosted).toBe(true);
   });
 
   it('keeps having posted to the room it was posted in', () => {
-    const spoken = service.createRoom(roomSpec('channel', 'Backend'), human);
-    const quiet = service.createRoom(roomSpec('channel', 'Design'), human);
-    service.post(spoken.id, { authorId: human, text: 'hi team' });
+    const spoken = service.createRoom(roomSpec('channel', 'Backend'), ownerViewer);
+    const quiet = service.createRoom(roomSpec('channel', 'Design'), ownerViewer);
+    service.post(spoken.id, ownerViewer, { authorId: human, text: 'hi team' });
 
     const posted = new Map(service.listRooms(ownerViewer).map((r) => [r.id, r.viewerHasPosted]));
     expect(posted.get(spoken.id)).toBe(true);
@@ -207,11 +211,17 @@ describe('RoomService — atomicity, slug reclaim and visibility', () => {
 
   describe('mentionCount and lastLine', () => {
     it('counts the unread entries that name the viewer, and clears when they read', () => {
-      const room = service.createRoom(roomSpec('channel', 'Backend', ['/agents/ana']), human);
+      const room = service.createRoom(roomSpec('channel', 'Backend', ['/agents/ana']), ownerViewer);
       const ana = authors.resolveAgent('/agents/ana', 'Ana').id;
       authors.setHandle(human, 'dorian');
-      service.post(room.id, { authorId: ana, text: '@dorian can you look?' });
-      const last = service.post(room.id, { authorId: ana, text: 'nobody named here' });
+      service.post(room.id, viewerOf(service, ana), {
+        authorId: ana,
+        text: '@dorian can you look?',
+      });
+      const last = service.post(room.id, viewerOf(service, ana), {
+        authorId: ana,
+        text: 'nobody named here',
+      });
       const listed = () => service.listRooms(ownerViewer).find((r) => r.id === room.id)!;
 
       expect(listed().unreadCount).toBe(2);
@@ -229,7 +239,7 @@ describe('RoomService — atomicity, slug reclaim and visibility', () => {
       const ana = authors.resolveAgent('/agents/ana', 'Ana').id;
       const room = service.createRoom(
         { kind: 'dm', title: 'Ana and Bo', members: [ana], agentPaths: [] },
-        ana
+        viewerOf(service, ana)
       );
       const listed = service.listRooms(ownerViewer).find((r) => r.id === room.id)!;
       expect(listed.unreadCount).toBeNull();
@@ -237,10 +247,10 @@ describe('RoomService — atomicity, slug reclaim and visibility', () => {
     });
 
     it("carries each room's newest top-level line, and null for an empty room", () => {
-      const spoken = service.createRoom(roomSpec('channel', 'Backend'), human);
-      const quiet = service.createRoom(roomSpec('channel', 'Design'), human);
-      service.post(spoken.id, { authorId: human, text: 'first' });
-      service.post(spoken.id, { authorId: human, text: 'ship it\non Friday' });
+      const spoken = service.createRoom(roomSpec('channel', 'Backend'), ownerViewer);
+      const quiet = service.createRoom(roomSpec('channel', 'Design'), ownerViewer);
+      service.post(spoken.id, ownerViewer, { authorId: human, text: 'first' });
+      service.post(spoken.id, ownerViewer, { authorId: human, text: 'ship it\non Friday' });
 
       const lines = new Map(service.listRooms(ownerViewer).map((r) => [r.id, r.lastLine]));
       expect(lines.get(spoken.id)).toBe('ship it on Friday');
@@ -248,9 +258,9 @@ describe('RoomService — atomicity, slug reclaim and visibility', () => {
     });
 
     it('never shows a member who is not the owner a line from before they joined', () => {
-      const room = service.createRoom(roomSpec('channel', 'Backend'), human);
-      service.post(room.id, { authorId: human, text: 'said before Ana arrived' });
-      const ana = service.addMember(room.id, human, { agentPath: '/agents/ana' }).authorId;
+      const room = service.createRoom(roomSpec('channel', 'Backend'), ownerViewer);
+      service.post(room.id, ownerViewer, { authorId: human, text: 'said before Ana arrived' });
+      const ana = service.addMember(room.id, ownerViewer, { agentPath: '/agents/ana' }).authorId;
       const lineFor = (viewer: string) =>
         service.listRooms(viewerOf(service, viewer)).find((r) => r.id === room.id)?.lastLine;
 
@@ -258,7 +268,7 @@ describe('RoomService — atomicity, slug reclaim and visibility', () => {
       expect(lineFor(human)).toBe('said before Ana arrived');
       expect(lineFor(ana)).toBeNull();
 
-      service.post(room.id, { authorId: human, text: 'welcome, Ana' });
+      service.post(room.id, ownerViewer, { authorId: human, text: 'welcome, Ana' });
       expect(lineFor(ana)).toBe('welcome, Ana');
     });
 
@@ -269,8 +279,8 @@ describe('RoomService — atomicity, slug reclaim and visibility', () => {
   });
 
   it("carries each direct message's own roster, so the sidebar can draw who it is with", () => {
-    const first = service.createRoom(roomSpec('dm', 'Ana', ['/agents/ana']), human);
-    const second = service.createRoom(roomSpec('dm', 'Bo', ['/agents/bo']), human);
+    const first = service.createRoom(roomSpec('dm', 'Ana', ['/agents/ana']), ownerViewer);
+    const second = service.createRoom(roomSpec('dm', 'Bo', ['/agents/bo']), ownerViewer);
 
     // Keyed by id and sorted, not positional: both rooms and every member are
     // stamped in the same millisecond, so neither order is a promise.
@@ -289,7 +299,10 @@ describe('RoomService — atomicity, slug reclaim and visibility', () => {
   });
 
   it('carries no roster for a channel — null, which is not an empty room', () => {
-    const channel = service.createRoom(roomSpec('channel', 'Backend', ['/agents/ana']), human);
+    const channel = service.createRoom(
+      roomSpec('channel', 'Backend', ['/agents/ana']),
+      ownerViewer
+    );
 
     const listed = service.listRooms(ownerViewer).find((r) => r.id === channel.id);
     expect(listed?.participants).toBeNull();
@@ -312,7 +325,7 @@ describe('RoomService — atomicity, slug reclaim and visibility', () => {
     // picked — which `ANALYZE` may change under a running install.
     const dm = service.createRoom(
       roomSpec('dm', 'A crowd', ['/agents/ana', '/agents/bo', '/agents/cy', '/agents/di']),
-      human
+      ownerViewer
     );
 
     // The rule, computed from the stored rows rather than from the answer:
@@ -337,25 +350,25 @@ describe('RoomService — atomicity, slug reclaim and visibility', () => {
     const ana = authors.resolveAgent('/agents/ana', 'Ana').id;
     const theirs = service.createRoom(
       { kind: 'dm', title: 'Ana only', members: [ana], agentPaths: [] },
-      ana
+      viewerOf(service, ana)
     );
 
     expect(service.getRoom(theirs.id, ownerViewer)).not.toBeNull();
-    expect(() => service.post(theirs.id, { authorId: human, text: 'hi' })).toThrow(
+    expect(() => service.post(theirs.id, ownerViewer, { authorId: human, text: 'hi' })).toThrow(
       expect.objectContaining({ code: 'MEMBER_NOT_FOUND' })
     );
   });
 
   it('stores an inert response mode for a human, not a restriction', () => {
-    const room = service.createRoom(roomSpec('dm', 'Ana'), human);
+    const room = service.createRoom(roomSpec('dm', 'Ana'), ownerViewer);
     expect(room.members.find((m) => m.authorId === human)?.responseMode).toBe('always');
   });
 });
 
 describe('RoomService — how an author renders', () => {
   it('carries the agent emoji and a stable handle, and never its directory', () => {
-    const { service, human } = createRoomHarness({ agents: agentLookup });
-    const room = service.createRoom(roomSpec('dm', 'Ana', ['/agents/ana']), human);
+    const { service, human, viewer: ownerViewer } = createRoomHarness({ agents: agentLookup });
+    const room = service.createRoom(roomSpec('dm', 'Ana', ['/agents/ana']), ownerViewer);
 
     const ana = room.members.find((m) => m.author.kind === 'agent')?.author;
     expect(ana?.emoji).toBe('🐙');

@@ -128,10 +128,10 @@ describe('pausing an agent in the middle of its room turn (DOR-3178)', () => {
     ({ service, human, viewer } = harness);
     room = service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA.home] },
-      human
+      viewer
     );
     ana = harness.authors.resolveAgent(ANA.home, 'Ana').id;
-    service.updateMembership(room.id, human, ana, 'always');
+    service.updateMembership(room.id, viewer, ana, 'always');
   }
 
   function noticesAboutAna(): RoomEntry[] {
@@ -141,7 +141,7 @@ describe('pausing an agent in the middle of its room turn (DOR-3178)', () => {
   }
 
   async function pauseMidTurn(running: Promise<void>, by: AuditActor = PERSON): Promise<void> {
-    service.post(room.id, { authorId: human, text: 'is the build green?' });
+    service.post(room.id, viewer, { authorId: human, text: 'is the build green?' });
     await running;
     const result = await pauses.pause(ANA.id, by);
     // The pause reached the live turn itself, which is the path under test.
@@ -171,7 +171,7 @@ describe('pausing an agent in the middle of its room turn (DOR-3178)', () => {
   it('still reports a failure as one when only another agent is paused', async () => {
     await pauses.pause(BO.id, PERSON);
     open(outcomeRunner(() => ({ text: null, unanswered: 'failed' })));
-    service.post(room.id, { authorId: human, text: 'is the build green?' });
+    service.post(room.id, viewer, { authorId: human, text: 'is the build green?' });
     await service.triggersIdle();
 
     expect(noticesAboutAna().map((entry) => entry.body.notice)).toEqual(['turn_failed']);
@@ -198,7 +198,7 @@ describe('pausing an agent in the middle of its room turn (DOR-3178)', () => {
         pausedAt: pauses.isPaused(ANA.id)?.pausedAt,
       });
     };
-    service.post(room.id, { authorId: human, text: 'and now?' });
+    service.post(room.id, viewer, { authorId: human, text: 'and now?' });
     await service.triggersIdle();
 
     expect(noticesAboutAna().map((entry) => entry.body.notice)).toEqual(['agent_paused']);
@@ -206,7 +206,7 @@ describe('pausing an agent in the middle of its room turn (DOR-3178)', () => {
 
   it('still reports a real failure as one when nobody paused the agent', async () => {
     open(outcomeRunner(() => ({ text: null, unanswered: 'failed' })));
-    service.post(room.id, { authorId: human, text: 'is the build green?' });
+    service.post(room.id, viewer, { authorId: human, text: 'is the build green?' });
     await service.triggersIdle();
 
     expect(noticesAboutAna().map((entry) => entry.body.notice)).toEqual(['turn_failed']);

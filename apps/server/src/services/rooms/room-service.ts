@@ -22,6 +22,7 @@
  * @module server/services/rooms/room-service
  */
 import type { RoomLine, RoomSlotSeat } from '../runs/index.js';
+import type { SpaceInCall } from '@dorkos/shared/permissions';
 import type { ReseatOptions } from '@dorkos/shared/room-schemas';
 import { RoomSeatMessages } from './handoff/seat-messages.js';
 import type { RoomSeatMessageFactory } from './handoff/seat-message-types.js';
@@ -87,14 +88,15 @@ import type {
 } from './service/room-service-deps.js';
 import type { RoomBroadcaster } from './room-stream.js';
 import type { RoomTriggerDispatcher } from './room-trigger.js';
-import type { RoomViewer } from '../core/member-checks/member-gate.js';
+import type { MirrorOwnerRoomViewer, RoomViewer } from '../core/member-checks/member-gate.js';
+import { roomWorkSpace } from './service/room-author-facts.js';
+import { postAuthorViewer, withOperator, type StopViewer } from './service/facade-viewers.js';
+import type { Bridged, ReseatAgentArgs, ReseatOptionsArgs } from './service/facade-viewers.js';
 
-/** What `reseatOptions` takes: the room, the agent whose seat would move, who asks, and how. */
-type ReseatOptionsArgs = [string, string, RoomViewer, { markedTurn?: boolean }?];
-
-// Re-exported so every existing importer of this module keeps resolving
-// exactly what it resolved before the split (DOR-1697). Each symbol now lives
-// in the module that owns the rule it belongs to.
+/** The viewer for a post the rooms write as its own author; see `service/facade-viewers.ts`. */
+export { postAuthorViewer };
+// Re-exported so every importer keeps resolving what it did before the split (DOR-1697);
+// each symbol now lives in the module that owns the rule it belongs to.
 export type {
   PostTrigger,
   OpenedRoom,
@@ -144,7 +146,9 @@ export class RoomService {
     // signal name presence may use is not a decision the dispatcher can get
     // wrong.
     this.parts = createRoomCollaborators(deps, {
-      post: (roomId, input) => this.post(roomId, input),
+      // An agent's reply: the post's author is the viewer that decides the room is visible.
+      post: (roomId, input) =>
+        this.post(roomId, postAuthorViewer(this.authorRegistry, input), input),
       postNotice: (roomId, body, cascade, replyTo, sourceKey) =>
         this.postNotice(roomId, body, cascade, replyTo, sourceKey),
       publishPresence: (roomId, authorId, presence) =>
@@ -260,71 +264,61 @@ export class RoomService {
     return this.triggers.activeTurnHere(roomId, authorId);
   }
   /** Stop everything running in one room. See {@link RoomTurnControl.haltRoom}. */
-  haltRoom(roomId: string, viewerAuthorId: string): Promise<number> {
-    return this.parts.turnControl.haltRoom(roomId, viewerAuthorId);
+  haltRoom(roomId: string, viewer: RoomViewer): Promise<number> {
+    return this.parts.turnControl.haltRoom(roomId, viewer.authorId);
   }
   /** Move an agent's seat to another account. See {@link RoomTurnControl.reseatAgent}. */
-  reseatAgent(...args: Parameters<RoomTurnControl['reseatAgent']>): Promise<{ sessionId: string }> {
-    return this.parts.turnControl.reseatAgent(...args);
+  reseatAgent(...[roomId, agentId, viewer, opts]: ReseatAgentArgs): Promise<{ sessionId: string }> {
+    return this.parts.turnControl.reseatAgent(roomId, agentId, viewer.authorId, opts);
   }
   /** The accounts an agent's seat may move to. See {@link RoomTurnControl.reseatOptions}. */
   reseatOptions(...[roomId, agentId, viewer, opts]: ReseatOptionsArgs): Promise<ReseatOptions> {
     return this.parts.turnControl.reseatOptions(roomId, agentId, viewer.authorId, opts);
   }
-  /** Stop one agent in a room. See {@link RoomTurnControl.haltAgent}. */
-  haltAgent(roomId: string, authorId: string, viewerAuthorId: string): Promise<number> {
-    return this.parts.turnControl.haltAgent(roomId, authorId, viewerAuthorId);
+  /** Stop one agent; a mirror owner's viewer only in a mirror. See {@link RoomTurnControl.haltAgent}. */
+  async haltAgent(roomId: string, authorId: string, viewer: StopViewer): Promise<number> {
+    this.parts.visibility.requireMirrorScope(roomId, viewer);
+    return this.parts.turnControl.haltAgent(roomId, authorId, viewer.authorId);
   }
-  /**
-   * Stop one agent in a revoked mirror, for the revocation's own cleanup. See
-   * {@link RoomTurnControl.haltAgentInRevokedMirror}.
-   */
-  haltAgentInRevokedMirror(
-    roomId: string,
-    authorId: string,
-    ownerAuthorId: string
-  ): Promise<number> {
-    return this.parts.turnControl.haltAgentInRevokedMirror(roomId, authorId, ownerAuthorId);
+  /** Stop an agent in a revoked mirror. See {@link RoomTurnControl.haltAgentInRevokedMirror}. */
+  haltAgentInRevokedMirror(roomId: string, authorId: string, viewer: MirrorOwnerRoomViewer) {
+    return this.parts.turnControl.haltAgentInRevokedMirror(roomId, authorId, viewer.authorId);
   }
   /** Ask to be answered first. See {@link RoomTurnControl.promoteHold}. */
-  promoteHold(roomId: string, authorId: string, viewerAuthorId: string): boolean {
-    return this.parts.turnControl.promoteHold(roomId, authorId, viewerAuthorId);
+  promoteHold(roomId: string, authorId: string, viewer: RoomViewer): boolean {
+    return this.parts.turnControl.promoteHold(roomId, authorId, viewer.authorId);
   }
   /** Ask one agent something the room never posted. See {@link RoomTurnControl.askAside}. */
   askAside(input: Parameters<RoomTurnControl['askAside']>[0]): Promise<void> {
     return this.parts.turnControl.askAside(input);
   }
   /** Open a channel or a DM. See {@link RoomLifecycle.createRoom}. */
-  createRoom(request: CreateRoomRequest, creatorAuthorId: string): OpenedRoom {
-    return this.parts.lifecycle.createRoom(request, creatorAuthorId);
+  createRoom(request: CreateRoomRequest, viewer: RoomViewer): OpenedRoom {
+    return this.parts.lifecycle.createRoom(request, viewer.authorId);
   }
   /** Record #team's lead, its default agent. See {@link RoomLifecycle.setLead}. */
-  setLead(roomId: string, operatorAuthorId: string, authorId: string | null): Room {
-    return this.parts.lifecycle.setLead(roomId, operatorAuthorId, authorId);
+  setLead(roomId: string, viewer: RoomViewer, authorId: string | null): Room {
+    return this.parts.lifecycle.setLead(roomId, viewer.authorId, authorId);
   }
   /** Get — or open, once — a well-known channel. See {@link RoomLifecycle.ensureSystemChannel}. */
   ensureSystemChannel(
     wellKnown: string,
     seed: { slug: string; topic?: string },
-    operatorAuthorId: string
+    viewer: RoomViewer
   ): { room: Room; created: boolean } {
-    return this.parts.lifecycle.ensureSystemChannel(wellKnown, seed, operatorAuthorId);
+    return this.parts.lifecycle.ensureSystemChannel(wellKnown, seed, viewer.authorId);
   }
   /** Open a room for a claimed chat. See {@link RoomBridgeCreation.createBridgedRoom}. */
-  createBridgedRoom(request: CreateBridgedRoomRequest): OpenedRoom {
-    return this.parts.bridgeCreation.createBridgedRoom(request);
+  createBridgedRoom(request: Bridged<CreateBridgedRoomRequest>, viewer: RoomViewer): OpenedRoom {
+    return this.parts.bridgeCreation.createBridgedRoom(withOperator(request, viewer));
   }
   /** Disconnect a bridged room. See {@link RoomBridgeLifecycle.archiveBridgedRoom}. */
-  archiveBridgedRoom(
-    roomId: string,
-    operatorAuthorId: string,
-    opts: { reason?: string } = {}
-  ): void {
-    this.parts.bridgeLifecycle.archiveBridgedRoom(roomId, operatorAuthorId, opts);
+  archiveBridgedRoom(roomId: string, viewer: RoomViewer, opts: { reason?: string } = {}): void {
+    this.parts.bridgeLifecycle.archiveBridgedRoom(roomId, viewer.authorId, opts);
   }
   /** Re-bridge a surviving chat. See {@link RoomBridgeLifecycle.rebridge}. */
-  rebridge(request: RebridgeRequest): OpenedRoom {
-    return this.parts.bridgeLifecycle.rebridge(request);
+  rebridge(request: Bridged<RebridgeRequest>, viewer: RoomViewer): OpenedRoom {
+    return this.parts.bridgeLifecycle.rebridge(withOperator(request, viewer));
   }
   /** Bind a session adopted at bridge time. See {@link RoomBridgeLifecycle.bindAdoptedSession}. */
   bindAdoptedSession(roomId: string, agentAuthorId: string, sessionId: string): void {
@@ -353,50 +347,53 @@ export class RoomService {
   listRoomSessions(roomId: string, viewer: RoomViewer): RoomSessionBinding[] {
     return this.parts.directory.listRoomSessions(roomId, viewer.authorId);
   }
+  /**
+   * The space the rooms' server work acts in, for a viewer a caller outside the rooms makes for
+   * a named author (spec `member-checks` §8.4). It names a space; it grants nothing.
+   */
+  workSpace(): SpaceInCall {
+    return roomWorkSpace();
+  }
   /** Where a session is answering. See {@link RoomDirectory.roomLabelForSession}. */
   roomLabelForSession(sessionId: string): string | null {
     return this.parts.directory.roomLabelForSession(sessionId);
   }
   /** Patch a room, operator-only. See {@link RoomUpdates.updateRoom}. */
-  updateRoom(roomId: string, viewerAuthorId: string, patch: UpdateRoomRequest): RoomWithRoster {
-    return this.parts.updates.updateRoom(roomId, viewerAuthorId, patch);
+  updateRoom(roomId: string, viewer: RoomViewer, patch: UpdateRoomRequest): RoomWithRoster {
+    return this.parts.updates.updateRoom(roomId, viewer.authorId, patch);
   }
   /** Rename or re-topic a room as an agent. See {@link RoomUpdates.updateRoomFromTool}. */
   updateRoomFromTool(
     roomId: string,
-    callerAuthorId: string,
+    viewer: RoomViewer,
     patch: { title?: string; topic?: string | null; leadAuthorId?: string | null }
   ): RoomWithRoster {
-    return this.parts.updates.updateRoomFromTool(roomId, callerAuthorId, patch);
+    return this.parts.updates.updateRoomFromTool(roomId, viewer.authorId, patch);
   }
   /** Put a channel away as an agent. See {@link RoomUpdates.archiveRoomFromTool}. */
-  archiveRoomFromTool(roomId: string, callerAuthorId: string): RoomWithRoster {
-    return this.parts.updates.archiveRoomFromTool(roomId, callerAuthorId);
+  archiveRoomFromTool(roomId: string, viewer: RoomViewer): RoomWithRoster {
+    return this.parts.updates.archiveRoomFromTool(roomId, viewer.authorId);
   }
   /** Add a member, operator-only. See {@link RoomMembership.addMember}. */
-  addMember(roomId: string, viewerAuthorId: string, input: AddMemberInput): RoomRosterEntry {
-    return this.parts.membership.addMember(roomId, viewerAuthorId, input);
+  addMember(roomId: string, viewer: RoomViewer, input: AddMemberInput): RoomRosterEntry {
+    return this.parts.membership.addMember(roomId, viewer.authorId, input);
   }
   /** Add a member because an agent asked. See {@link RoomMembership.addMemberFromTool}. */
-  addMemberFromTool(
-    roomId: string,
-    viewerAuthorId: string,
-    input: AddMemberInput
-  ): RoomRosterEntry {
-    return this.parts.membership.addMemberFromTool(roomId, viewerAuthorId, input);
+  addMemberFromTool(roomId: string, viewer: RoomViewer, input: AddMemberInput): RoomRosterEntry {
+    return this.parts.membership.addMemberFromTool(roomId, viewer.authorId, input);
   }
   /** Change one membership's response mode. See {@link RoomMembership.updateMembership}. */
   updateMembership(
     roomId: string,
-    viewerAuthorId: string,
+    viewer: RoomViewer,
     authorId: string,
     responseMode: ResponseMode
   ): RoomRosterEntry {
-    return this.parts.membership.updateMembership(roomId, viewerAuthorId, authorId, responseMode);
+    return this.parts.membership.updateMembership(roomId, viewer.authorId, authorId, responseMode);
   }
   /** Remove a member, operator-only. See {@link RoomMembership.removeMember}. */
-  removeMember(roomId: string, viewerAuthorId: string, authorId: string): void {
-    this.parts.membership.removeMember(roomId, viewerAuthorId, authorId);
+  removeMember(roomId: string, viewer: RoomViewer, authorId: string): void {
+    this.parts.membership.removeMember(roomId, viewer.authorId, authorId);
   }
 
   /**
@@ -445,12 +442,12 @@ export class RoomService {
   }
 
   /** Remove a member because an agent asked. See {@link RoomMembership.removeMemberFromTool}. */
-  removeMemberFromTool(roomId: string, viewerAuthorId: string, authorId: string): void {
-    this.parts.membership.removeMemberFromTool(roomId, viewerAuthorId, authorId);
+  removeMemberFromTool(roomId: string, viewer: RoomViewer, authorId: string): void {
+    this.parts.membership.removeMemberFromTool(roomId, viewer.authorId, authorId);
   }
   /** Step out of a channel you are in. See {@link RoomMembership.leaveRoom}. */
-  leaveRoom(roomId: string, authorId: string): void {
-    this.parts.membership.leaveRoom(roomId, authorId);
+  leaveRoom(roomId: string, viewer: RoomViewer): void {
+    this.parts.membership.leaveRoom(roomId, viewer.authorId);
   }
   /** Advance a member's read cursor. See {@link RoomDirectory.setReadCursor}. */
   setReadCursor(roomId: string, viewer: RoomViewer, lastReadSeq: number): RoomMember {
@@ -493,6 +490,7 @@ export class RoomService {
    * Write a post. See {@link RoomPosting.post}.
    *
    * @param roomId - The room.
+   * @param viewer - Who decides whether the room is visible (today `input.authorId`'s viewer).
    * @param input - The post itself.
    * @param unverifiedAgent - An agent named by a header nothing verifies (the HTTP
    *   routes): kept marked as an outsider's ({@link postAuthorBound}).
@@ -501,19 +499,17 @@ export class RoomService {
    */
   post(
     roomId: string,
+    viewer: RoomViewer,
     input: RoomPostInput,
     unverifiedAgent = false,
     authorBound?: PersonPostBound
   ): PostedEntry {
-    return this.parts.posting.post(roomId, input, postAuthorBound(unverifiedAgent, authorBound));
+    const bound = postAuthorBound(unverifiedAgent, authorBound);
+    return this.parts.posting.post(roomId, viewer, input, bound);
   }
   /** Post because the agent decided to. See {@link RoomPosting.postFromTool}. */
-  postFromTool(
-    roomId: string,
-    input: Parameters<RoomPosting['postFromTool']>[1],
-    postBind?: Parameters<RoomPosting['postFromTool']>[2]
-  ): PostedEntry {
-    return this.parts.posting.postFromTool(roomId, input, postBind);
+  postFromTool(...args: Parameters<RoomPosting['postFromTool']>): PostedEntry {
+    return this.parts.posting.postFromTool(...args);
   }
   /** A page of one room's history for a member. See {@link RoomReads.readHistory}. */
   readHistory(
@@ -576,16 +572,16 @@ export class RoomService {
     this.parts.visibility.requirePersonAuthor(authorId, what);
   }
   /** Refuse anyone who may not attach a file. See {@link RoomVisibility.assertCanAttach}. */
-  assertCanAttach(roomId: string, authorId: string): void {
-    this.parts.visibility.assertCanAttach(roomId, authorId);
+  assertCanAttach(roomId: string, viewer: RoomViewer): void {
+    this.parts.visibility.assertCanAttach(roomId, viewer.authorId);
   }
   /** Refuse anyone who may not read a room's files. See {@link RoomVisibility.assertCanReadFiles}. */
   assertCanReadFiles(roomId: string, viewer: RoomViewer): void {
     this.parts.visibility.assertCanReadFiles(roomId, viewer.authorId);
   }
   /** Refuse anyone who may not save a room's files. See {@link RoomVisibility.assertCanWriteFiles}. */
-  assertCanWriteFiles(roomId: string, authorId: string): void {
-    this.parts.visibility.assertCanWriteFiles(roomId, authorId);
+  assertCanWriteFiles(roomId: string, viewer: RoomViewer): void {
+    this.parts.visibility.assertCanWriteFiles(roomId, viewer.authorId);
   }
   /** Whether a caller may read one attachment. See {@link RoomVisibility.canReadAttachment}. */
   canReadAttachment(
@@ -671,11 +667,11 @@ export class RoomService {
   toggleReaction(
     roomId: string,
     entryId: string,
-    viewerAuthorId: string,
+    viewer: RoomViewer,
     emoji: string,
     on?: boolean
   ): { reacted: boolean; frequents: string[] } {
-    return this.parts.reactions.toggleReaction(roomId, entryId, viewerAuthorId, emoji, on);
+    return this.parts.reactions.toggleReaction(roomId, entryId, viewer.authorId, emoji, on);
   }
   /** One entry's reactions right now. See {@link RoomReactions.reactionsFor}. */
   reactionsFor(roomId: string, entryId: string): RoomEntryReaction[] {

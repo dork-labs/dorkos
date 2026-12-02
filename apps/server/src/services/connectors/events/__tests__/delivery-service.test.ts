@@ -22,6 +22,8 @@ import { ConnectorEventDeliveryService } from '../delivery-service.js';
 import { ConnectorEventSessionSourceAdapter } from '../session-source-adapter.js';
 import { PrivateSessionMessageAcceptanceService } from '../../../session/private-messages/acceptance.js';
 import { MessageQueueStore } from '../../../session/message-queue-store.js';
+import { authorizeRoomDestination } from '../../../../startup/steps/connector-services.js';
+import { openOwnerAccountWorld } from '../../../../__tests__/owner-account-unreadable.js';
 
 const BASE = '2026-09-07T12:00:00.000Z';
 const owner = { kind: 'local_install', installationId: 'owner' } as const;
@@ -45,11 +47,11 @@ async function fixture(destination: 'room' | 'channel' = 'room') {
   const { db, service: rooms } = harness;
   const room = rooms.createRoom(
     { kind: 'channel', title: 'Event room', members: [], agentPaths: ['/agents/event'] },
-    harness.human
+    harness.viewer
   );
   rooms.updateMembership(
     room.id,
-    harness.human,
+    harness.viewer,
     harness.authors.resolveAgent('/agents/event', 'event').id,
     'always'
   );
@@ -282,5 +284,41 @@ describe('event destination receipts', () => {
     expect(f.db.select().from(connectorEventInbox).get()?.normalizedPayload).not.toBe('');
     expect(await f.worker.recover(new AbortController().signal)).toBe(0);
     expect(f.channels.deliver).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the room destination while the owner account cannot be read (member checks G8a)', () => {
+  it('tries again later on the event’s own capped retry, and reaches no room meanwhile', async () => {
+    // Purpose: fails if the room check answers "no" (the event would fail for good) or lets the
+    // event into a room while nobody can be named the owner, or if the retry never happens.
+    const f = await fixture();
+    const world = openOwnerAccountWorld();
+    try {
+      let now = BASE;
+      const worker = new ConnectorEventDeliveryService({
+        ...f.options,
+        now: () => now,
+        authorize: (_owner, scope) =>
+          authorizeRoomDestination(f.service, scope.destinationId, '/agents/event'),
+      });
+      const posted = () =>
+        f.store
+          .listEntries(f.room.id, { limit: 100 })
+          .some((entry) => entry.body.text.includes('private notification'));
+      world.breakRead();
+      expect(await worker.recover(new AbortController().signal)).toBe(1);
+      expect(posted()).toBe(false);
+      expect(f.db.select().from(connectorEventInbox).get()).toMatchObject({
+        state: 'received',
+        failureCode: 'event_destination_unavailable',
+      });
+
+      world.mendRead();
+      now = '2026-09-07T12:10:00.000Z';
+      expect(await worker.recover(new AbortController().signal)).toBe(1);
+      expect(posted()).toBe(true);
+    } finally {
+      world.close();
+    }
   });
 });

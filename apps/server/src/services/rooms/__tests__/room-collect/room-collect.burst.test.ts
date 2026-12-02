@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { formatRoomContext } from '../../../runtimes/shared/room-context-block.js';
-import { scriptedRunner, settleUntil } from '../room-test-harness.js';
+import { scriptedRunner, settleUntil, viewerOf } from '../room-test-harness.js';
 
 import {
   ana,
@@ -60,11 +60,20 @@ describe('a room gathers a burst into one turn', () => {
       onFakeClock();
       open(scriptedRunner(), { debounceMs: 1_000, maxEntries: 20 });
 
-      service.post(room.id, { authorId: human, text: '@ana the build is red' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana the build is red',
+      });
       await typingPause();
-      service.post(room.id, { authorId: human, text: '@ana it is the migration step' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana it is the migration step',
+      });
       await typingPause();
-      service.post(room.id, { authorId: human, text: '@ana can you look?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana can you look?',
+      });
       await idle();
 
       expect(runner.turns).toHaveLength(1);
@@ -101,11 +110,20 @@ describe('a room gathers a burst into one turn', () => {
       onFakeClock();
       open(scriptedRunner(), { debounceMs: 1_000, maxEntries: 20 });
 
-      service.post(room.id, { authorId: human, text: '@ana what is 2+2?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana what is 2+2?',
+      });
       await typingPause();
-      service.post(room.id, { authorId: human, text: '@ana name a primary colour' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana name a primary colour',
+      });
       await typingPause();
-      service.post(room.id, { authorId: human, text: '@ana what day comes after Tuesday?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana what day comes after Tuesday?',
+      });
       await idle();
 
       expect(runner.turns).toHaveLength(1);
@@ -154,12 +172,18 @@ describe('a room gathers a burst into one turn', () => {
       onFakeClock();
       open(scriptedRunner(), { debounceMs: 1_000, maxEntries: 20 });
 
-      service.post(room.id, { authorId: human, text: '@ana what is 2+2?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana what is 2+2?',
+      });
       for (let i = 1; i <= 35; i += 1) {
-        service.post(room.id, { authorId: human, text: `chatter ${i}` });
+        service.post(room.id, viewerOf(service, human), { authorId: human, text: `chatter ${i}` });
       }
       await typingPause();
-      service.post(room.id, { authorId: human, text: '@ana what day is it?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana what day is it?',
+      });
       await idle();
 
       const turn = runner.turns.at(-1);
@@ -184,9 +208,15 @@ describe('a room gathers a burst into one turn', () => {
       onFakeClock();
       open(scriptedRunner(), { debounceMs: DEBOUNCE_MS, maxEntries: 20 });
 
-      service.post(room.id, { authorId: human, text: '@ana the build is red' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana the build is red',
+      });
       await idle();
-      service.post(room.id, { authorId: human, text: '@ana and now the cache' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana and now the cache',
+      });
       await idle();
 
       expect(runner.turns.map((turn) => turn.prompt)).toEqual([
@@ -204,7 +234,7 @@ describe('a room gathers a burst into one turn', () => {
       open(scriptedRunner(), { debounceMs: 60_000, maxEntries: 3 });
 
       for (const text of ['one', 'two', 'three', 'four']) {
-        service.post(room.id, { authorId: human, text: `@ana ${text}` });
+        service.post(room.id, viewerOf(service, human), { authorId: human, text: `@ana ${text}` });
       }
       // A minute-long window, so nothing here can be the timer expiring — the
       // cap is the only thing that can produce a turn.
@@ -231,9 +261,9 @@ describe('a room gathers a burst into one turn', () => {
       // thing that can produce a turn, and it has to produce two.
       open(scriptedRunner(), { debounceMs: 60_000, maxEntries: 1 });
 
-      service.post(room.id, { authorId: human, text: '@ana one' });
+      service.post(room.id, viewerOf(service, human), { authorId: human, text: '@ana one' });
       await settleUntil(() => runner.turns.length === 1, 'the first message, at the cap');
-      service.post(room.id, { authorId: human, text: '@ana two' });
+      service.post(room.id, viewerOf(service, human), { authorId: human, text: '@ana two' });
       await settleUntil(() => runner.turns.length === 2, 'one turn per message');
 
       expect(runner.turns.map((turn) => turn.prompt)).toEqual(['@ana one', '@ana two']);
@@ -255,7 +285,7 @@ describe('a room gathers a burst into one turn', () => {
       open(scriptedRunner(), { debounceMs: 60_000, maxEntries: 1 });
 
       for (const text of ['one', 'two', 'three']) {
-        service.post(room.id, { authorId: human, text: `@ana ${text}` });
+        service.post(room.id, viewerOf(service, human), { authorId: human, text: `@ana ${text}` });
       }
       await service.triggersIdle();
 
@@ -280,8 +310,14 @@ describe('a room gathers a burst into one turn', () => {
       ]);
       const bo = authors.resolveAgent('/agents/bo', 'Bo').id;
 
-      service.post(room.id, { authorId: human, text: '@ana @bo the build is red' });
-      service.post(room.id, { authorId: human, text: '@ana @bo can you both look?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana @bo the build is red',
+      });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana @bo can you both look?',
+      });
       await idle();
 
       expect(runner.turns.filter((turn) => turn.authorId === ana)).toHaveLength(1);
@@ -296,7 +332,7 @@ describe('a room gathers a burst into one turn', () => {
       open(scriptedRunner(), { debounceMs: DEBOUNCE_MS, maxEntries: 20 });
 
       for (const text of ['one', 'two', 'three']) {
-        service.post(room.id, { authorId: human, text: `@ana ${text}` });
+        service.post(room.id, viewerOf(service, human), { authorId: human, text: `@ana ${text}` });
       }
       await idle();
       const afterBurst = runner.turns[0].roomContext.budget.automaticRepliesLeftInThisRoomThisHour;
@@ -305,7 +341,7 @@ describe('a room gathers a burst into one turn', () => {
       // fails as itself instead of as an arithmetic error below.
       if (afterBurst === null) throw new Error('the room reported no automatic-turn count');
 
-      service.post(room.id, { authorId: human, text: '@ana four' });
+      service.post(room.id, viewerOf(service, human), { authorId: human, text: '@ana four' });
       await idle();
 
       expect(runner.turns).toHaveLength(2);
@@ -319,10 +355,10 @@ describe('a room gathers a burst into one turn', () => {
       open(scriptedRunner(), { debounceMs: DEBOUNCE_MS, maxEntries: 20 });
 
       for (const text of ['one', 'two', 'three']) {
-        service.post(room.id, { authorId: human, text: `@ana ${text}` });
+        service.post(room.id, viewerOf(service, human), { authorId: human, text: `@ana ${text}` });
       }
       await idle();
-      service.post(room.id, { authorId: human, text: '@ana four' });
+      service.post(room.id, viewerOf(service, human), { authorId: human, text: '@ana four' });
       await idle();
 
       // The second turn's window starts where the first one's claim left the
@@ -345,15 +381,24 @@ describe('a room gathers a burst into one turn', () => {
       open(scriptedRunner(), { debounceMs: DEBOUNCE_MS, maxEntries: 20 });
       // `engaged` is what a channel seeds, and what these tests otherwise
       // override away from; this is the one scenario about it.
-      service.updateMembership(room.id, human, ana, 'engaged');
+      service.updateMembership(room.id, viewerOf(service, human), ana, 'engaged');
 
-      service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana can you check the deploy?',
+      });
       await idle();
 
       // Nobody is named now: these reach Ana only because she is inside her
       // window, and they reach her as ONE turn.
-      service.post(room.id, { authorId: human, text: 'the logs are in the ticket' });
-      service.post(room.id, { authorId: human, text: 'what do you think?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: 'the logs are in the ticket',
+      });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: 'what do you think?',
+      });
       await idle();
 
       const ambient = runner.turns.at(-1);
@@ -375,15 +420,18 @@ describe('a room gathers a burst into one turn', () => {
       // be answered with the channel's own messages in `pending`.
       onFakeClock();
       open(scriptedRunner(), { debounceMs: DEBOUNCE_MS, maxEntries: 20 });
-      const root = service.post(room.id, { authorId: human, text: 'the release checklist' });
+      const root = service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: 'the release checklist',
+      });
       await idle();
 
-      service.post(room.id, {
+      service.post(room.id, viewerOf(service, human), {
         authorId: human,
         text: '@ana step two looks wrong',
         replyTo: root.id,
       });
-      service.post(room.id, {
+      service.post(room.id, viewerOf(service, human), {
         authorId: human,
         text: '@ana and step four',
         replyTo: root.id,

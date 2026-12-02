@@ -27,7 +27,7 @@ import type { AuthorRegistry } from '../author-registry.js';
 import type { RoomService, CreateBridgedRoomRequest } from '../room-service.js';
 import type { RoomStore } from '../room-store.js';
 import type { BridgeStore } from '../../relay/chat-bridge/bridge-store.js';
-import { agentLookupFor, createRoomHarness } from './room-test-harness.js';
+import { agentLookupFor, createRoomHarness, viewerOf } from './room-test-harness.js';
 
 const agentLookup = agentLookupFor({
   '/agents/ana': { name: 'ana', displayName: 'Ana', responseMode: 'always', emoji: '🐙' },
@@ -41,7 +41,9 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
   let authors: AuthorRegistry;
   let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
 
-  function bridgeDm(overrides: Partial<CreateBridgedRoomRequest> = {}): CreateBridgedRoomRequest {
+  function bridgeDm(
+    overrides: Partial<CreateBridgedRoomRequest> = {}
+  ): Omit<CreateBridgedRoomRequest, 'operatorAuthorId'> {
     return {
       adapterId: 'tg-main',
       chatId: '555',
@@ -50,14 +52,13 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
       channelType: null,
       title: 'Miguel',
       agentPath: '/agents/ana',
-      operatorAuthorId: human,
       ...overrides,
     };
   }
 
   function bridgeChannel(
     overrides: Partial<CreateBridgedRoomRequest> = {}
-  ): CreateBridgedRoomRequest {
+  ): Omit<CreateBridgedRoomRequest, 'operatorAuthorId'> {
     return bridgeDm({ chatType: 'group', channelType: 'group', title: 'Ops Team', ...overrides });
   }
 
@@ -81,7 +82,7 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
 
   describe('un-bridging archives and preserves the row + refs (A3.6)', () => {
     it('archives the room, stamps the bridge row, and deletes neither the row nor its refs', () => {
-      const room = service.createBridgedRoom(bridgeDm());
+      const room = service.createBridgedRoom(bridgeDm(), viewer);
       const entry = service.postExternal(room.id, {
         identity: {
           platformType: 'telegram',
@@ -93,7 +94,7 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
       });
       recordInboundRef(room.id, entry.entry.id, 'msg-1');
 
-      service.archiveBridgedRoom(room.id, human);
+      service.archiveBridgedRoom(room.id, viewer);
 
       // The room is archived.
       expect(store.getRoom(room.id)?.archived).toBe(true);
@@ -113,8 +114,8 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
     });
 
     it('writes the disconnect notice BEFORE the archive, so it lands in the log', () => {
-      const room = service.createBridgedRoom(bridgeDm());
-      service.archiveBridgedRoom(room.id, human);
+      const room = service.createBridgedRoom(bridgeDm(), viewer);
+      service.archiveBridgedRoom(room.id, viewer);
       const notice = service
         .listEntries(room.id, viewer, { limit: 10 })
         .find((e) => e.body.notice === 'bridge_disconnected');
@@ -123,13 +124,13 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
     });
 
     it('is idempotent on a room already archived out of band — stamps the row, adds no second notice', () => {
-      const room = service.createBridgedRoom(bridgeDm());
+      const room = service.createBridgedRoom(bridgeDm(), viewer);
       // Archive the room directly, as an out-of-band archive would (§10.9),
       // leaving the bridge row un-stamped.
-      service.updateRoom(room.id, human, { archived: true });
+      service.updateRoom(room.id, viewer, { archived: true });
       expect(bridges.findBridgeByRoom(room.id)?.archivedAt).toBeNull();
 
-      service.archiveBridgedRoom(room.id, human);
+      service.archiveBridgedRoom(room.id, viewer);
 
       // The row is now stamped, and no disconnect notice was posted into the
       // already-archived room (postNotice would have refused it anyway).
@@ -142,26 +143,28 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
 
     it('refuses a non-owner caller', () => {
       const harness = createRoomHarness({ agents: agentLookup, ownerUserId: 'owner-1' });
-      const room = harness.service.createBridgedRoom({
-        adapterId: 'tg-main',
-        chatId: '555',
-        bindingId: 'binding-ana',
-        chatType: 'private',
-        channelType: null,
-        title: 'Miguel',
-        agentPath: '/agents/ana',
-        operatorAuthorId: harness.human,
-      });
-      const stranger = harness.authors.resolveAgent('/agents/ana', 'Ana').id;
-      expect(() => harness.service.archiveBridgedRoom(room.id, stranger)).toThrow(
-        expect.objectContaining({ code: 'OPERATOR_ONLY' })
+      const room = harness.service.createBridgedRoom(
+        {
+          adapterId: 'tg-main',
+          chatId: '555',
+          bindingId: 'binding-ana',
+          chatType: 'private',
+          channelType: null,
+          title: 'Miguel',
+          agentPath: '/agents/ana',
+        },
+        harness.viewer
       );
+      const stranger = harness.authors.resolveAgent('/agents/ana', 'Ana').id;
+      expect(() =>
+        harness.service.archiveBridgedRoom(room.id, viewerOf(harness.service, stranger))
+      ).toThrow(expect.objectContaining({ code: 'OPERATOR_ONLY' }));
     });
   });
 
   describe('re-bridging to the SAME agent reuses the same room (A3.6)', () => {
     it('un-archives the same room id and keeps the same log', () => {
-      const room = service.createBridgedRoom(bridgeDm());
+      const room = service.createBridgedRoom(bridgeDm(), viewer);
       const first = service.postExternal(room.id, {
         identity: {
           platformType: 'telegram',
@@ -172,15 +175,17 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
         text: 'first message',
       });
       recordInboundRef(room.id, first.entry.id, 'msg-1');
-      service.archiveBridgedRoom(room.id, human);
+      service.archiveBridgedRoom(room.id, viewer);
 
-      const again = service.rebridge({
-        adapterId: 'tg-main',
-        chatId: '555',
-        bindingId: 'binding-ana',
-        agentPath: '/agents/ana',
-        operatorAuthorId: human,
-      });
+      const again = service.rebridge(
+        {
+          adapterId: 'tg-main',
+          chatId: '555',
+          bindingId: 'binding-ana',
+          agentPath: '/agents/ana',
+        },
+        viewer
+      );
 
       // Same room, brought back to life.
       expect(again.id).toBe(room.id);
@@ -207,15 +212,17 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
     });
 
     it('does not swap the roster or post a swap notice for the same agent', () => {
-      const room = service.createBridgedRoom(bridgeDm());
-      service.archiveBridgedRoom(room.id, human);
-      service.rebridge({
-        adapterId: 'tg-main',
-        chatId: '555',
-        bindingId: 'binding-ana',
-        agentPath: '/agents/ana',
-        operatorAuthorId: human,
-      });
+      const room = service.createBridgedRoom(bridgeDm(), viewer);
+      service.archiveBridgedRoom(room.id, viewer);
+      service.rebridge(
+        {
+          adapterId: 'tg-main',
+          chatId: '555',
+          bindingId: 'binding-ana',
+          agentPath: '/agents/ana',
+        },
+        viewer
+      );
       const agents = service
         .getRoom(room.id, viewer)
         ?.members.filter((m) => m.author.kind === 'agent');
@@ -229,7 +236,7 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
 
     it('auto-suffixes a channel slug on re-bridge instead of throwing SLUG_TAKEN when the released slug was taken (A3.4)', () => {
       // Bridge a Telegram group "Ops Team" → slug `ops-team`.
-      const room = service.createBridgedRoom(bridgeChannel({ title: 'Ops Team' }));
+      const room = service.createBridgedRoom(bridgeChannel({ title: 'Ops Team' }), viewer);
       expect(room.slug).toBe('ops-team');
       const first = service.postExternal(room.id, {
         identity: {
@@ -242,12 +249,12 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
       });
 
       // Unbridge — the slug is released.
-      service.archiveBridgedRoom(room.id, human);
+      service.archiveBridgedRoom(room.id, viewer);
 
       // Another live channel takes `ops-team` while the bridge is away.
       const usurper = service.createRoom(
         { kind: 'channel', title: 'Ops Team', members: [], agentPaths: [] },
-        human
+        viewer
       );
       expect(usurper.slug).toBe('ops-team');
 
@@ -255,13 +262,15 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
       // way the create path does — never throwing SLUG_TAKEN, which would wedge
       // the rebind on a platform-sourced title nobody typed (and, because the
       // room half runs first, wedge the binding flip with it).
-      const again = service.rebridge({
-        adapterId: 'tg-main',
-        chatId: '555',
-        bindingId: 'binding-ana',
-        agentPath: '/agents/ana',
-        operatorAuthorId: human,
-      });
+      const again = service.rebridge(
+        {
+          adapterId: 'tg-main',
+          chatId: '555',
+          bindingId: 'binding-ana',
+          agentPath: '/agents/ana',
+        },
+        viewer
+      );
 
       // Same room and same log, just a suffixed slug.
       expect(again.id).toBe(room.id);
@@ -272,20 +281,22 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
 
     it('refuses a re-bridge for a chat with no surviving bridge row', () => {
       expect(() =>
-        service.rebridge({
-          adapterId: 'tg-main',
-          chatId: 'never-bridged',
-          bindingId: 'binding-x',
-          agentPath: '/agents/ana',
-          operatorAuthorId: human,
-        })
+        service.rebridge(
+          {
+            adapterId: 'tg-main',
+            chatId: 'never-bridged',
+            bindingId: 'binding-x',
+            agentPath: '/agents/ana',
+          },
+          viewer
+        )
       ).toThrow(expect.objectContaining({ code: 'NO_SURVIVING_BRIDGE' }));
     });
   });
 
   describe('re-bridging to a DIFFERENT agent adopts the row and swaps (A3.6b)', () => {
     it('keeps the room id, swaps the bound agent, drops the old session, keeps the refs, posts ONE notice', () => {
-      const room = service.createBridgedRoom(bridgeChannel());
+      const room = service.createBridgedRoom(bridgeChannel(), viewer);
       const anaId = authors.resolveAgent('/agents/ana', 'Ana').id;
       // Give Ana a (room, agent) session, so the swap has something to drop.
       store.bindRoomSession(room.id, anaId, 'ana-session-1', new Date().toISOString());
@@ -301,15 +312,17 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
         text: 'hello everyone',
       });
       recordInboundRef(room.id, entry.entry.id, 'msg-1');
-      service.archiveBridgedRoom(room.id, human);
+      service.archiveBridgedRoom(room.id, viewer);
 
-      const swapped = service.rebridge({
-        adapterId: 'tg-main',
-        chatId: '555',
-        bindingId: 'binding-bo',
-        agentPath: '/agents/bo',
-        operatorAuthorId: human,
-      });
+      const swapped = service.rebridge(
+        {
+          adapterId: 'tg-main',
+          chatId: '555',
+          bindingId: 'binding-bo',
+          agentPath: '/agents/bo',
+        },
+        viewer
+      );
 
       // Same room, adopted not re-minted.
       expect(swapped.id).toBe(room.id);
@@ -341,15 +354,17 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
     });
 
     it('seeds the swapped-in channel agent mention-only at every observable point', () => {
-      const room = service.createBridgedRoom(bridgeChannel());
-      service.archiveBridgedRoom(room.id, human);
-      const swapped = service.rebridge({
-        adapterId: 'tg-main',
-        chatId: '555',
-        bindingId: 'binding-bo',
-        agentPath: '/agents/bo',
-        operatorAuthorId: human,
-      });
+      const room = service.createBridgedRoom(bridgeChannel(), viewer);
+      service.archiveBridgedRoom(room.id, viewer);
+      const swapped = service.rebridge(
+        {
+          adapterId: 'tg-main',
+          chatId: '555',
+          bindingId: 'binding-bo',
+          agentPath: '/agents/bo',
+        },
+        viewer
+      );
       const boMember = swapped.members.find((m) => m.author.kind === 'agent');
       expect(boMember?.responseMode).toBe('mention-only');
       // Re-read from the store — proves what committed, not what was returned.
@@ -360,8 +375,8 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
     });
 
     it('keeps the swapped-in agent mention-only even when a step AFTER the add fails (proves the seed is in the add)', () => {
-      const room = service.createBridgedRoom(bridgeChannel());
-      service.archiveBridgedRoom(room.id, human);
+      const room = service.createBridgedRoom(bridgeChannel(), viewer);
+      service.archiveBridgedRoom(room.id, viewer);
 
       // Force the bridge re-point — a step that runs strictly AFTER the roster
       // add — to throw. If the mode were seeded by a follow-up patch instead of
@@ -374,13 +389,15 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
       });
 
       expect(() =>
-        service.rebridge({
-          adapterId: 'tg-main',
-          chatId: '555',
-          bindingId: 'binding-bo', // different from binding-ana, so rebindBridge runs
-          agentPath: '/agents/bo',
-          operatorAuthorId: human,
-        })
+        service.rebridge(
+          {
+            adapterId: 'tg-main',
+            chatId: '555',
+            bindingId: 'binding-bo', // different from binding-ana, so rebindBridge runs
+            agentPath: '/agents/bo',
+          },
+          viewer
+        )
       ).toThrow(boom);
       spy.mockRestore();
 
@@ -396,15 +413,17 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
     });
 
     it('seeds the swapped-in DM agent with the manifest default, not mention-only', () => {
-      const room = service.createBridgedRoom(bridgeDm());
-      service.archiveBridgedRoom(room.id, human);
-      const swapped = service.rebridge({
-        adapterId: 'tg-main',
-        chatId: '555',
-        bindingId: 'binding-bo',
-        agentPath: '/agents/bo',
-        operatorAuthorId: human,
-      });
+      const room = service.createBridgedRoom(bridgeDm(), viewer);
+      service.archiveBridgedRoom(room.id, viewer);
+      const swapped = service.rebridge(
+        {
+          adapterId: 'tg-main',
+          chatId: '555',
+          bindingId: 'binding-bo',
+          agentPath: '/agents/bo',
+        },
+        viewer
+      );
       const boMember = swapped.members.find((m) => m.author.kind === 'agent');
       expect(boMember?.responseMode).toBe('always');
     });
@@ -412,8 +431,8 @@ describe('bridge lifecycle: unbridge, archive, re-bridge, agent swap', () => {
 
   describe('a forced disconnect writes the platform reason (§10.3)', () => {
     it('puts the bot-blocked reason into the disconnect notice', () => {
-      const room = service.createBridgedRoom(bridgeDm());
-      service.archiveBridgedRoom(room.id, human, {
+      const room = service.createBridgedRoom(bridgeDm(), viewer);
+      service.archiveBridgedRoom(room.id, viewer, {
         reason: 'the bot was blocked by the user',
       });
       const notice = service

@@ -148,13 +148,13 @@ describe('mirrored room reads', () => {
       'general',
       Array.from({ length: 20 }, (_, i) => native(i + 21))
     );
-    harness.service.post(room.id, { authorId: harness.human, text: 'local one' });
+    harness.service.post(room.id, harness.viewer, { authorId: harness.human, text: 'local one' });
     mirrors.importEntries(
       REF,
       'general',
       Array.from({ length: 20 }, (_, i) => native(i + 1, i % 4 === 3 ? { parent: 1, root: 1 } : {}))
     );
-    harness.service.post(room.id, { authorId: harness.human, text: 'local two' });
+    harness.service.post(room.id, harness.viewer, { authorId: harness.human, text: 'local two' });
     return context;
   }
 
@@ -179,9 +179,9 @@ describe('mirrored room reads', () => {
     const { harness, sqlite } = setup();
     const room = harness.service.createRoom(
       { kind: 'channel', title: 'Plain', members: [], agentPaths: [] },
-      harness.human
+      harness.viewer
     );
-    harness.service.post(room.id, { authorId: harness.human, text: 'hello' });
+    harness.service.post(room.id, harness.viewer, { authorId: harness.human, text: 'hello' });
     expect(
       sqlite
         .prepare('SELECT timeline_band AS band FROM room_entries WHERE room_id = ?')

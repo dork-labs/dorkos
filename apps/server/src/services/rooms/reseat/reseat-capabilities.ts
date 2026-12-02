@@ -20,7 +20,7 @@ import { defineCapability } from '../../core/capabilities/capability-definition.
 import { marksHold } from '../../core/turn-power/turn-marks.js';
 import { lastTurnLevelOf, marksOf } from '../../core/turn-power/turn-levels.js';
 import type { AuthorRecord } from '../author-registry.js';
-import { callerAuthor, callerViewer } from '../service/room-caller-author.js';
+import { callerViewer } from '../service/room-caller-author.js';
 import {
   answeringAsync,
   isOwnerCaller,
@@ -77,7 +77,7 @@ export const reseatCapabilities = [
       let caller: AuthorRecord | undefined;
       return answeringAsync(
         () => {
-          const called = callerViewer(rooms, context);
+          const called = callerViewer(rooms, context, 'read');
           caller = called.author;
           return rooms.reseatOptions(input.roomId, input.agentId, called.viewer, {
             markedTurn: callingTurnMarked(context),
@@ -130,8 +130,9 @@ export const reseatCapabilities = [
       let caller: AuthorRecord | undefined;
       return answeringAsync(
         async () => {
-          caller = callerAuthor(rooms, context);
-          const moved = await rooms.reseatAgent(input.roomId, input.agentId, caller.id, {
+          const called = callerViewer(rooms, context, 'write');
+          caller = called.author;
+          const moved = await rooms.reseatAgent(input.roomId, input.agentId, called.viewer, {
             ...(input.account !== undefined ? { accountId: input.account } : {}),
             markedTurn: callingTurnMarked(context),
           });

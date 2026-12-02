@@ -92,7 +92,7 @@ describe('control_ui putting a local file on a room', () => {
     setRoomService(harness.service);
     backend = harness.service.createRoom(
       { kind: 'channel', title: 'Studio', members: [], agentPaths: [anaPath] },
-      harness.human
+      harness.viewer
     ).id;
     ana = harness.authors.resolveAgent(anaPath, 'Ana').id;
 

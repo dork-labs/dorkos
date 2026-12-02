@@ -402,7 +402,7 @@ async function boot(p: Paths, ids: Ids, options: BootOptions = {}) {
     if (!ids.roomId) {
       const created = h.service.createRoom(
         { kind: 'channel', title: 'Restart recovery', members: [], agentPaths: [p.home] },
-        h.human
+        h.viewer
       );
       ids.roomId = created.id;
       ids.authorId = h.authors.resolveAgent(p.home, 'Fixture').id;

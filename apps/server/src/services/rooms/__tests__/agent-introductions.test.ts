@@ -17,6 +17,7 @@ import {
   settleUntil,
   type RoomHarness,
   type ScriptedTurnRunner,
+  viewerOf,
 } from './room-test-harness.js';
 import {
   introductionsOnAtStartup,
@@ -68,7 +69,7 @@ describe('agent introductions', () => {
     const harness = standUp();
     const room = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA, BO] },
-      harness.human
+      harness.viewer
     );
 
     await settleUntil(() => harness.runner.turns.length === 2, 'two introduction turns');
@@ -97,12 +98,12 @@ describe('agent introductions', () => {
     const harness = standUp();
     const room = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA] },
-      harness.human
+      harness.viewer
     );
     await settleUntil(() => harness.runner.turns.length === 1, 'Ana introduces herself');
     await harness.service.triggersIdle();
 
-    harness.service.addMember(room.id, harness.human, { agentPath: BO });
+    harness.service.addMember(room.id, harness.viewer, { agentPath: BO });
     await settleUntil(() => harness.runner.turns.length === 2, 'Bo introduces himself');
     await harness.service.triggersIdle();
 
@@ -114,14 +115,14 @@ describe('agent introductions', () => {
     const harness = standUp();
     const room = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA] },
-      harness.human
+      harness.viewer
     );
     await settleUntil(() => harness.runner.turns.length === 1, 'Ana introduces herself');
     await harness.service.triggersIdle();
 
     const ana = harness.authors.resolveAgent(ANA, 'Ana').id;
-    harness.service.removeMember(room.id, harness.human, ana);
-    harness.service.addMember(room.id, harness.human, { agentPath: ANA });
+    harness.service.removeMember(room.id, harness.viewer, ana);
+    harness.service.addMember(room.id, harness.viewer, { agentPath: ANA });
     await harness.service.triggersIdle();
     await new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -135,7 +136,7 @@ describe('agent introductions', () => {
     const bo = harness.authors.resolveAgent(BO, 'Bo').id;
     harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [harness.human, bo], agentPaths: [] },
-      ana
+      viewerOf(harness.service, ana)
     );
     await settleUntil(() => harness.runner.turns.length === 1, 'Bo introduces himself');
     await harness.service.triggersIdle();
@@ -147,7 +148,7 @@ describe('agent introductions', () => {
     const harness = standUp({ maxAutomaticTurnsPerRoomPerHour: 1 });
     const room = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA, BO, CY] },
-      harness.human
+      harness.viewer
     );
     await settleUntil(() => harness.runner.turns.length === 1, 'one introduction');
     await harness.service.triggersIdle();
@@ -166,7 +167,7 @@ describe('agent introductions', () => {
     });
     const room = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA] },
-      harness.human
+      harness.viewer
     );
     await settleUntil(() => harness.runner.turns.length === 1, 'the turn was tried');
     await harness.service.triggersIdle();
@@ -179,7 +180,7 @@ describe('agent introductions', () => {
     const harness = standUp();
     const dm = harness.service.createRoom(
       { kind: 'dm', title: 'Ana', members: [], agentPaths: [ANA] },
-      harness.human
+      harness.viewer
     );
     await harness.service.triggersIdle();
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -190,8 +191,8 @@ describe('agent introductions', () => {
 
   it('#team introduces nobody: every agent is seated there by DorkOS itself', async () => {
     const harness = standUp();
-    const { room } = harness.service.ensureSystemChannel('team', { slug: 'team' }, harness.human);
-    harness.service.addMember(room.id, harness.human, { agentPath: ANA });
+    const { room } = harness.service.ensureSystemChannel('team', { slug: 'team' }, harness.viewer);
+    harness.service.addMember(room.id, harness.viewer, { agentPath: ANA });
     await harness.service.triggersIdle();
     await new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -215,10 +216,10 @@ describe('agent introductions', () => {
         members: [harness.human, bo],
         agentPaths: [],
       },
-      ana
+      viewerOf(harness.service, ana)
     );
     await settleUntil(() => harness.runner.turns.length === 1, 'Bo introduces himself');
-    harness.service.addMember(room.id, harness.human, { agentPath: CY });
+    harness.service.addMember(room.id, harness.viewer, { agentPath: CY });
     await settleUntil(() => harness.runner.turns.length === 2, 'Cy introduces himself');
     await harness.service.triggersIdle();
 
@@ -236,7 +237,7 @@ describe('agent introductions', () => {
     for (let i = 0; i < 6; i += 1) {
       const room = harness.service.createRoom(
         { kind: 'channel', title: `Room ${i}`, members: [], agentPaths: [ANA] },
-        harness.human
+        harness.viewer
       );
       await harness.service.triggersIdle();
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -254,7 +255,7 @@ describe('agent introductions', () => {
     const harness = createRoomHarness({ agents, runner: introducing() });
     const room = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA] },
-      harness.human
+      harness.viewer
     );
     await harness.service.triggersIdle();
     await new Promise((resolve) => setTimeout(resolve, 0));

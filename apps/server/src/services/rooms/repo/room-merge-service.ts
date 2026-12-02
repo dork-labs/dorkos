@@ -76,6 +76,7 @@ import { MERGE_SUMMARY_MAX_CHARS } from '@dorkos/shared/room-schemas';
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import { logger } from '../../../lib/logger.js';
 import { RoomError } from '../room-errors.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 import type { RoomRepoStore } from './room-repo-store.js';
 import { roomWorktreeBranch } from './room-worktree-manager.js';
 import { roomWorktreeSlug } from '../../core/room-worktree-name/room-worktree-name.js';
@@ -165,7 +166,7 @@ export interface RoomMergeServiceDeps {
    * both verbs, exactly as it is on the history reads, and "not a member"
    * answers as "no such room" so a room id is never a capability.
    */
-  requireMembership(roomId: string, authorId: string): Room;
+  requireMembership(roomId: string, viewer: RoomViewer): Room;
   /**
    * The agent members of a room, with the workspace path each is keyed by.
    *
@@ -241,7 +242,7 @@ export class RoomMergeService {
    * caveat, that `POST /:id/repo`'s operator-only gate carries.
    *
    * @param roomId - The room whose `main` gains the work.
-   * @param callerAuthorId - Who is asking.
+   * @param viewer - Who is asking.
    * @param input.summary - What the agent says it did. Sanitized; it becomes the
    *   merge commit's subject and part of the room's own sentence.
    * @param input.worktree - The worktree slug to merge, for an operator merging
@@ -251,11 +252,11 @@ export class RoomMergeService {
    */
   async merge(
     roomId: string,
-    callerAuthorId: string,
+    viewer: RoomViewer,
     input: { summary: string; worktree?: string }
   ): Promise<RoomMergeResult> {
-    const room = this.requireProjectRoom(roomId, callerAuthorId);
-    const target = this.resolveTarget(roomId, callerAuthorId, input.worktree);
+    const room = this.requireProjectRoom(roomId, viewer);
+    const target = this.resolveTarget(roomId, viewer, input.worktree);
 
     return this.deps.mutex.run(
       roomId,
@@ -287,14 +288,14 @@ export class RoomMergeService {
    * merge out of date, which is what a status always is.
    *
    * @param roomId - The room.
-   * @param callerAuthorId - Who is asking; must be on the roster.
+   * @param viewer - Who is asking; must be on the roster.
    * @returns The main tip, one row per agent branch, the stranded list and the
    *   size against the caps.
    * @throws {RoomError} `ROOM_NOT_FOUND`, `ROOM_REPOS_DISABLED`,
    *   `NOT_A_PROJECT_ROOM`.
    */
-  async status(roomId: string, callerAuthorId: string): Promise<RoomRepoStatus> {
-    this.requireProjectRoom(roomId, callerAuthorId);
+  async status(roomId: string, viewer: RoomViewer): Promise<RoomRepoStatus> {
+    this.requireProjectRoom(roomId, viewer);
     const repoDir = this.deps.store.repoPath(roomId);
     const ceiling = this.deps.store.homeDir(roomId);
 
@@ -307,11 +308,11 @@ export class RoomMergeService {
     const main = await this.readMain(repoDir, ceiling);
 
     const cached = this.cachedStatus(roomId, mainCommit);
-    if (cached) return this.withCaller({ ...cached, main }, callerAuthorId);
+    if (cached) return this.withCaller({ ...cached, main }, viewer.authorId);
 
     const fresh = await this.computeStatus(roomId, repoDir, ceiling, mainCommit, main);
     this.statusCache.set(roomId, { mainCommit, at: Date.now(), status: fresh });
-    return this.withCaller(fresh, callerAuthorId);
+    return this.withCaller(fresh, viewer.authorId);
   }
 
   /**
@@ -469,17 +470,17 @@ export class RoomMergeService {
    * 4. **No repo** — `NOT_A_PROJECT_ROOM`.
    *
    * @param roomId - The room.
-   * @param callerAuthorId - Who is asking.
+   * @param viewer - Who is asking.
    * @returns The room.
    */
-  private requireProjectRoom(roomId: string, callerAuthorId: string): Room {
+  private requireProjectRoom(roomId: string, viewer: RoomViewer): Room {
     if (!this.deps.enabled()) {
       throw new RoomError(
         'ROOM_REPOS_DISABLED',
         'Rooms cannot have files of their own on this install. Turn that back on in Settings first.'
       );
     }
-    const room = this.deps.requireMembership(roomId, callerAuthorId);
+    const room = this.deps.requireMembership(roomId, viewer);
     if (room.archived) throw new RoomError('ROOM_ARCHIVED', 'This room is archived');
     if (this.deps.store.getRow(roomId) === null) {
       throw new RoomError('NOT_A_PROJECT_ROOM', 'This room does not have files of its own.');
@@ -511,13 +512,13 @@ export class RoomMergeService {
    * Whose branch this call is about, and whether the caller may say so.
    *
    * @param roomId - The room.
-   * @param callerAuthorId - Who is asking.
+   * @param viewer - Who is asking.
    * @param worktree - The slug an operator named, if any.
    * @returns The branch, its slug, and the author the merge is credited to.
    */
   private resolveTarget(
     roomId: string,
-    callerAuthorId: string,
+    viewer: RoomViewer,
     worktree: string | undefined
   ): { slug: string; branch: string; authorId: string; agentName: string } {
     const members = this.deps.listAgentMembers(roomId).map((member) => ({
@@ -529,7 +530,7 @@ export class RoomMergeService {
       // Naming somebody else's branch is the operator's affordance. An agent
       // that could do it would be publishing a colleague's unfinished work under
       // its own summary, which the room cannot tell apart afterwards.
-      if (!this.deps.isOwnerAuthor(callerAuthorId)) {
+      if (!this.deps.isOwnerAuthor(viewer.authorId)) {
         throw new RoomError('OPERATOR_ONLY', 'Only you can merge somebody else’s working copy');
       }
       const named = members.find((member) => member.slug === worktree);
@@ -547,7 +548,7 @@ export class RoomMergeService {
       };
     }
 
-    const own = members.find((member) => member.authorId === callerAuthorId);
+    const own = members.find((member) => member.authorId === viewer.authorId);
     if (!own) {
       throw new RoomError(
         'NOTHING_TO_MERGE',

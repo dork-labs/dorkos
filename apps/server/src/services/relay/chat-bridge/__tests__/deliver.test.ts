@@ -17,6 +17,7 @@ import {
   agentLookupFor,
   createRoomHarness,
   outcomeRunner,
+  viewerOf,
 } from '../../../rooms/__tests__/room-test-harness.js';
 import { ChatBridgeDelivery } from '../index.js';
 import {
@@ -45,17 +46,21 @@ describe('ChatBridgeDelivery routing (chats-as-channels §6)', () => {
         if (request.prompt.includes('PRIVATE_ASIDE_TEST')) {
           expect(request.sessionId).toBe('m5-seat');
           posted.push(
-            t.harness.service.postFromTool(request.room.id, {
-              authorId: request.authorId,
-              callerSessionId: request.sessionId ?? undefined,
-              text: 'Explicit post from the private aside.',
-            })
+            t.harness.service.postFromTool(
+              request.room.id,
+              viewerOf(t.harness.service, request.authorId),
+              {
+                authorId: request.authorId,
+                callerSessionId: request.sessionId ?? undefined,
+                text: 'Explicit post from the private aside.',
+              }
+            )
           );
         }
         return { text: null };
       }),
     });
-    const room = t.harness.service.createBridgedRoom(bridgeRequest('555', true));
+    const room = t.harness.service.createBridgedRoom(bridgeRequest('555', true), t.harness.viewer);
     const author = t.harness.authors.resolveAgent(AGENT_PATH, 'Ana');
     t.harness.store.bindRoomSession(room.id, author.id, 'm5-seat', new Date().toISOString());
     const external = t.harness.authors.resolveExternal({
@@ -168,7 +173,7 @@ describe('ChatBridgeDelivery routing (chats-as-channels §6)', () => {
   });
 
   it('A6.1: an inbound message never round-trips back to the platform', async () => {
-    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'));
+    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'), t.harness.viewer);
     const delivery = makeDelivery(bindingRow(room.id, '555'));
     const inbound = seedInbound(room.id, '555', 'hi from the chat', 'pm-1');
 
@@ -179,7 +184,7 @@ describe('ChatBridgeDelivery routing (chats-as-channels §6)', () => {
   });
 
   it('A6.2: a retry for an already-delivered entry sends nothing; a crash-simulated ref suppresses the retry', async () => {
-    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'));
+    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'), t.harness.viewer);
     const delivery = makeDelivery(bindingRow(room.id, '555'));
     const inbound = seedInbound(room.id, '555', 'ping', 'pm-1');
     const answer = agentPost(room.id, 'pong', inbound.id);
@@ -208,7 +213,7 @@ describe('ChatBridgeDelivery routing (chats-as-channels §6)', () => {
   });
 
   it('a scripted greeting stays in the app: the bridge never delivers it', async () => {
-    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'));
+    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'), t.harness.viewer);
     const delivery = makeDelivery(bindingRow(room.id, '555'));
     t.binding = makeBinding({ canReply: true, canInitiate: true });
     const agent = t.harness.authors.resolveAgent(AGENT_PATH, 'Ana');
@@ -224,7 +229,7 @@ describe('ChatBridgeDelivery routing (chats-as-channels §6)', () => {
   });
 
   it('A6.3: a cockpit post reaches the chat when canInitiate is on, is blocked (with a notice) when off', async () => {
-    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'));
+    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'), t.harness.viewer);
     const delivery = makeDelivery(bindingRow(room.id, '555'));
 
     t.binding = makeBinding({ canInitiate: true });
@@ -238,7 +243,7 @@ describe('ChatBridgeDelivery routing (chats-as-channels §6)', () => {
   });
 
   it('A6.4: an agent answer reaches the chat with canReply on, is blocked with canReply off', async () => {
-    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'));
+    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'), t.harness.viewer);
     const delivery = makeDelivery(bindingRow(room.id, '555'));
     const inbound = seedInbound(room.id, '555', 'question', 'pm-1');
 
@@ -256,7 +261,7 @@ describe('ChatBridgeDelivery routing (chats-as-channels §6)', () => {
   it('A6.4 companion: reply and initiate publish under distinguishable principals, with a dotted chat id', async () => {
     // A chat id containing a dot: a positional parse bug cannot hide behind a
     // passing gate decision (spec §6.4).
-    const room = t.harness.service.createBridgedRoom(bridgeRequest('55.5'));
+    const room = t.harness.service.createBridgedRoom(bridgeRequest('55.5'), t.harness.viewer);
     const delivery = makeDelivery(bindingRow(room.id, '55.5'));
     const inbound = seedInbound(room.id, '55.5', 'q', 'pm-1');
 
@@ -278,7 +283,7 @@ describe('ChatBridgeDelivery routing (chats-as-channels §6)', () => {
   });
 
   it('A6.5: a post whose author is neither the bound agent nor the operator is refused inside deliver, before any publish', async () => {
-    const room = t.harness.service.createBridgedRoom(bridgeRequest('555', true));
+    const room = t.harness.service.createBridgedRoom(bridgeRequest('555', true), t.harness.viewer);
     const delivery = makeDelivery(bindingRow(room.id, '555'));
     // An external human's post with NO inbound ref — the author check, not echo
     // suppression, is what must refuse it.
@@ -294,7 +299,7 @@ describe('ChatBridgeDelivery routing (chats-as-channels §6)', () => {
   });
 
   it('A6.7: a delivered answer to a forum-topic message carries that topic message_thread_id', async () => {
-    const room = t.harness.service.createBridgedRoom(bridgeRequest('555', true));
+    const room = t.harness.service.createBridgedRoom(bridgeRequest('555', true), t.harness.viewer);
     const delivery = makeDelivery(bindingRow(room.id, '555'));
     const inbound = seedInbound(room.id, '555', 'in a topic', 'pm-1', '42');
 
@@ -309,7 +314,7 @@ describe('ChatBridgeDelivery routing (chats-as-channels §6)', () => {
   });
 
   it('A6.9 (DOR-899): an operator post carries the real name on the wire — never "You:" — and NOT in the stored body', async () => {
-    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'));
+    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'), t.harness.viewer);
     const delivery = makeDelivery(bindingRow(room.id, '555'));
     const wire = (i: number) =>
       (t.publish.mock.calls[i][1] as Record<string, unknown>).content as string;
@@ -330,7 +335,7 @@ describe('ChatBridgeDelivery routing (chats-as-channels §6)', () => {
 
   describe('the consent table (§6.6)', () => {
     it('case 7: a paused binding (enabled:false) blocks even an inbound-rooted reply', async () => {
-      const room = t.harness.service.createBridgedRoom(bridgeRequest('555'));
+      const room = t.harness.service.createBridgedRoom(bridgeRequest('555'), t.harness.viewer);
       const delivery = makeDelivery(bindingRow(room.id, '555'));
       const inbound = seedInbound(room.id, '555', 'q', 'pm-1');
       t.binding = makeBinding({ enabled: false, canReply: true });
@@ -342,16 +347,19 @@ describe('ChatBridgeDelivery routing (chats-as-channels §6)', () => {
       // Two bridged chats. An agent post in room S whose cascade root is an
       // entry from room R (an inbound message there) must classify as an
       // initiate in S, so S's canInitiate:false blocks it.
-      const roomR = t.harness.service.createBridgedRoom(bridgeRequest('111'));
-      const roomS = t.harness.service.createBridgedRoom({
-        ...bridgeRequest('222'),
-        bindingId: BINDING_ID,
-      });
+      const roomR = t.harness.service.createBridgedRoom(bridgeRequest('111'), t.harness.viewer);
+      const roomS = t.harness.service.createBridgedRoom(
+        {
+          ...bridgeRequest('222'),
+          bindingId: BINDING_ID,
+        },
+        t.harness.viewer
+      );
       const delivery = makeDelivery(bindingRow(roomS.id, '222'));
       const inboundR = seedInbound(roomR.id, '111', 'stranger in R', 'pm-r');
       // A post in S that (wrongly) inherits R's root.
       const agent = t.harness.authors.resolveAgent(AGENT_PATH, 'Ana');
-      const leak = t.harness.service.post(roomS.id, {
+      const leak = t.harness.service.post(roomS.id, viewerOf(t.harness.service, agent.id), {
         authorId: agent.id,
         text: 'laundered',
         trigger: { root: inboundR.id, depth: 1 },
@@ -365,7 +373,7 @@ describe('ChatBridgeDelivery routing (chats-as-channels §6)', () => {
     });
 
     it('case 10: a self-rooted agent answer (post-restart) blocks with the dedicated restart copy', async () => {
-      const room = t.harness.service.createBridgedRoom(bridgeRequest('555'));
+      const room = t.harness.service.createBridgedRoom(bridgeRequest('555'), t.harness.viewer);
       const delivery = makeDelivery(bindingRow(room.id, '555'));
       t.binding = makeBinding({ canInitiate: false, canReply: true });
       // A self-rooted agent post — the shape a late answer takes after a restart
@@ -385,7 +393,7 @@ describe('ChatBridgeDelivery failures (chats-as-channels §10)', () => {
   const { bridgeRequest, makeDelivery, noticesOf, operatorPost } = t;
 
   it('A10.1: a delivery failure leaves the entry, rolls the ref back, and writes exactly one bridge_undelivered notice', async () => {
-    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'));
+    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'), t.harness.viewer);
     const delivery = makeDelivery(bindingRow(room.id, '555'));
     const post = operatorPost(room.id, 'never lands');
     // Every attempt fails transiently (no code = platform down / disconnected).
@@ -404,7 +412,7 @@ describe('ChatBridgeDelivery failures (chats-as-channels §10)', () => {
   });
 
   it('A10.2: a 429 holds the chat in seq order — the second delivery cannot publish during the first retry_after wait', async () => {
-    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'));
+    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'), t.harness.viewer);
     const waits: number[] = [];
     // The tag of every t.publish, in call order — 'first' or 'second' by content.
     // This is the load-bearing assertion: a SET of outcomes ({both delivered},
@@ -466,7 +474,7 @@ describe('ChatBridgeDelivery failures (chats-as-channels §10)', () => {
   });
 
   it('A10.3: a 403 archives the room, turns the bridge off, and writes a notice with the reason', async () => {
-    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'));
+    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'), t.harness.viewer);
     const seed = bindingRow(room.id, '555');
     const delivery = makeDelivery(seed);
     const post = operatorPost(room.id, 'to a chat that kicked us');
@@ -505,7 +513,7 @@ describe('ChatBridgeDelivery failures (chats-as-channels §10)', () => {
     const WELL_PAST_THRESHOLD = new Date(Date.now() - 20 * 60_000).toISOString();
 
     it('a stranded null-id ref gets exactly one bridge_undelivered notice across sweeps, and is neither deleted nor re-sent', async () => {
-      const room = t.harness.service.createBridgedRoom(bridgeRequest('900'));
+      const room = t.harness.service.createBridgedRoom(bridgeRequest('900'), t.harness.viewer);
       const delivery = makeDelivery(bindingRow(room.id, '900'));
       const post = operatorPost(room.id, 'crashed before the send landed');
       seedStrandedRef(room.id, '900', post.id, WELL_PAST_THRESHOLD);

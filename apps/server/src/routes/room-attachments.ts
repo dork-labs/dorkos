@@ -76,7 +76,7 @@ router.post('/:id/attachments', (c) =>
     }
     // Also before the body: a non-member gets the same 404 every room read
     // gives, and an archived room refuses, both without reading a byte.
-    getRoomService().assertCanAttach(roomId, caller.id);
+    getRoomService().assertCanAttach(roomId, resolveCaller.viewer());
 
     // Read per request from the same config chat uses, so one setting governs
     // every upload in the product.

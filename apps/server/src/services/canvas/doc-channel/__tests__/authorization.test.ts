@@ -240,7 +240,7 @@ describe('current real room membership', () => {
     seedAuthority(rooms.db);
     const room = rooms.service.createRoom(
       { kind: 'channel', title: 'Private', members: [], agentPaths: ['/agents/one'] },
-      rooms.human
+      rooms.viewer
     );
     const doc = rooms.service.canvas.open(room.id, rooms.human, {
       type: 'json',

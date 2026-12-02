@@ -33,6 +33,10 @@ import {
 import type { TraceStore } from '../services/relay/trace-store.js';
 import { UnclaimedChatStore } from '../services/relay/unclaimed-chat-store.js';
 import type { createRoomSubsystem } from '../services/rooms/index.js';
+import {
+  ownerRoomViewerOrRefuse,
+  ownerRoomViewerOrWait,
+} from '../services/rooms/service/owner-room-viewer-or-wait.js';
 import { createRelayRefusedAskEmitter } from '../services/tasks/run-activity.js';
 import type { TaskStore } from '../services/tasks/task-store.js';
 import type { RegisteredRuntimes } from './runtimes.js';
@@ -213,6 +217,12 @@ export async function startRelayAdapters(
             : undefined;
         })(),
         operatorAuthorId: resolveOperatorAuthorId,
+        // The chat bridge's owner viewer (member checks G8a): a request's bridge or re-bridge
+        // refuses while the owner account cannot be read; an unbridge or a stamp waits.
+        ownerViewer: {
+          orRefuse: () => ownerRoomViewerOrRefuse(roomAuthors),
+          orWait: () => ownerRoomViewerOrWait(roomAuthors),
+        },
         operatorDisplayName: resolveOperatorDisplayName,
         // The extra rooms reads outbound delivery needs (chats-as-channels §6):
         // read an entry by id, resolve an author, and register the inline

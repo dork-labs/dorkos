@@ -74,11 +74,14 @@ it('after a restart, a queued hand-off past its two minutes goes to the free roo
   first.service.handoffs.initializeDurable(() => {});
   const room = first.service.createRoom(
     { kind: 'channel', title: 'launch', members: [], agentPaths: ['/agents/bo'] },
-    first.human
+    first.viewer
   );
   const bo = first.authors.resolveAgent('/agents/bo', 'Bo');
   first.store.bindRoomSession(room.id, bo.id, 'bo-seat', new Date().toISOString());
-  first.service.post(room.id, { authorId: first.human, text: '@bo please run the long job' });
+  first.service.post(room.id, first.viewer, {
+    authorId: first.human,
+    text: '@bo please run the long job',
+  });
   for (let i = 0; i < 200; i++) await vi.advanceTimersByTimeAsync(0);
   await recordFixturePublicSource(first, 'bo-direct-chat', '/agents/bo', room.id);
   // The drafting chat had read the room, so before the restart it was a stand-in's to post.

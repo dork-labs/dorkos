@@ -1,5 +1,6 @@
 /** Settle private chat receipts and cancel owned messaging waits before server storage closes. */
 import { getRoomService } from '../services/rooms/index.js';
+import { stopOwnerRoomWait } from '../services/rooms/service/owner-room-viewer-or-wait.js';
 import type { RoomService } from '../services/rooms/room-service.js';
 import { stopChatReports } from '../services/session/chat-messages/chat-message-current.js';
 import { getChatMessageService } from '../services/session/chat-messages/chat-message-current.js';
@@ -23,6 +24,8 @@ export function stopAgentMessageServices(): void {
         /* Rooms have not been registered yet. */
       }
       rooms?.dispose();
+      // A room job waiting for the owner account is dropped with its timer (member checks G8a).
+      stopOwnerRoomWait();
       // Every turn still running ends `shutdown` on its run while SQLite is
       // open (spec `turns-survive-restarts` §4.4): DorkOS ended it, and says so.
       markRunsShutdown();

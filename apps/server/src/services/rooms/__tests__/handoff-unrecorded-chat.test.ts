@@ -19,6 +19,7 @@ import type { RoomService } from '../room-service.js';
 import type { RoomStore } from '../room-store.js';
 import type { RoomTurnRequest } from '../room-turn-port.js';
 import type { ScriptedTurnRunner } from './room-test-harness.js';
+import { viewerOf } from './room-viewers.js';
 
 const SESSION = '00000000-0000-4000-8000-000000005035';
 const DRAFT = 'Ship notes are ready for review.';
@@ -249,9 +250,9 @@ describe('a hand-off from a chat started with only its folder (DOR-5035)', () =>
     });
     room = service.createRoom(
       { kind: 'channel', title: 'launch', members: [], agentPaths: [home, otherHome] },
-      harness.human
+      harness.viewer
     );
-    service.post(room.id, { authorId: harness.human, text: 'morning' });
+    service.post(room.id, harness.viewer, { authorId: harness.human, text: 'morning' });
   }, 30_000);
 
   afterEach(async () => {
@@ -323,7 +324,10 @@ describe('a hand-off from a chat started with only its folder (DOR-5035)', () =>
     state.seatBusy = new Promise<void>((resolve) => (free = resolve));
     const taken = new Promise<void>((resolve) => (state.seatTaken = resolve));
     const human = store.listEntries(room.id, { limit: 1 })[0]!.authorId;
-    service.post(room.id, { authorId: human, text: '@juno hold this turn' });
+    service.post(room.id, viewerOf(service, human), {
+      authorId: human,
+      text: '@juno hold this turn',
+    });
     await taken;
     const answer = await launchFolderChat(juno);
     expect(answer).toMatchObject({ posted: false, handedOff: true });

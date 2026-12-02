@@ -65,15 +65,15 @@ describe('what the welcome-back source counts as news', () => {
   let store: RoomStore;
   let authors: AuthorRegistry;
   let room: RoomWithRoster;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let tangerines: string;
   let ana: string;
 
   beforeEach(() => {
-    ({ service, store, authors, human } = createRoomHarness({ agents }));
+    ({ service, store, authors, human, viewer } = createRoomHarness({ agents }));
     room = service.createRoom(
       { kind: 'channel', title: 'Team', members: [], agentPaths: [TANGERINES, ANA] },
-      human
+      viewer
     );
     tangerines = authors.resolveAgent(TANGERINES, 'tangerines').id;
     ana = authors.resolveAgent(ANA, 'Ana').id;

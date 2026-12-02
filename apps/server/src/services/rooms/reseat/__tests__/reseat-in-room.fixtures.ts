@@ -172,7 +172,7 @@ export function open(setup: Setup) {
     setup.dm
       ? { kind: 'dm', title: 'Ana', members: [], agentPaths: ['/agents/ana'] }
       : { kind: 'channel', title: 'Work', members: [], agentPaths: ['/agents/ana', '/agents/bo'] },
-    harness.human
+    harness.viewer
   );
   const ana = harness.authors.resolveAgent('/agents/ana', 'ana').id;
   const bo = harness.authors.resolveAgent('/agents/bo', 'bo').id;

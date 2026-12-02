@@ -39,6 +39,7 @@ import {
   scriptedRunner,
   settleUntil,
   type ScriptedTurnRunner,
+  viewerOf,
 } from './room-test-harness.js';
 
 const TANGERINES = '/agents/tangerines';
@@ -361,17 +362,17 @@ describe('greeting a person in #team', () => {
     }));
     room = service.createRoom(
       { kind: 'channel', title: 'Team', members: [], agentPaths: [TANGERINES, ANA] },
-      human
+      viewer
     );
     ana = authors.resolveAgent(ANA, 'Ana').id;
     tangerines = authors.resolveAgent(TANGERINES, 'tangerines').id;
     // Both on `always`, so every "nothing ran" below is a guard refusing rather
     // than a window that never opened.
-    service.updateMembership(room.id, human, ana, 'always');
-    service.updateMembership(room.id, human, tangerines, 'always');
+    service.updateMembership(room.id, viewer, ana, 'always');
+    service.updateMembership(room.id, viewer, tangerines, 'always');
     // #team names a fallback seat, so an unaddressed post reaches somebody.
     // These posts must not be that somebody.
-    service.setLead(room.id, human, ana);
+    service.setLead(room.id, viewer, ana);
 
     settings = settingsWith();
     work = [];
@@ -385,7 +386,7 @@ describe('greeting a person in #team', () => {
           return Promise.resolve(work);
         },
       },
-      post: (roomId, input) => service.post(roomId, input).id,
+      post: (roomId, input) => service.post(roomId, viewerOf(service, input.authorId), input).id,
       lastSeenAt: () => new Date(NOW - FOUR_HOURS_MS).toISOString(),
       now: () => NOW,
     });
@@ -417,7 +418,7 @@ describe('greeting a person in #team', () => {
   it('wakes nobody — not the agents it names, and not the fallback seat', async () => {
     // The control, so "nothing ran" cannot pass in a room where nothing ever
     // runs: a line from a person wakes both agents on `always`.
-    service.post(room.id, { authorId: human, text: 'morning' });
+    service.post(room.id, viewer, { authorId: human, text: 'morning' });
     await service.triggersIdle();
     expect(runner.turns.length).toBeGreaterThan(0);
     const spentSoFar = runner.turns.length;
@@ -457,7 +458,7 @@ describe('greeting a person in #team', () => {
           return Promise.resolve([workFor(tangerines, { sessions: 3 })]);
         },
       },
-      post: (roomId, input) => service.post(roomId, input).id,
+      post: (roomId, input) => service.post(roomId, viewerOf(service, input.authorId), input).id,
       lastSeenAt: () => {
         absencesMeasured += 1;
         return new Date(NOW - FOUR_HOURS_MS).toISOString();
@@ -523,7 +524,7 @@ describe('greeting a person in #team', () => {
           return Promise.resolve(work);
         },
       },
-      post: (roomId, input) => service.post(roomId, input).id,
+      post: (roomId, input) => service.post(roomId, viewerOf(service, input.authorId), input).id,
       // Away for a coffee, not a morning.
       lastSeenAt: () => new Date(NOW - 20 * 60_000).toISOString(),
       now: () => NOW,

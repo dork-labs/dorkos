@@ -3,7 +3,7 @@
  * The suite's full rationale is on `room-presence-claims.fixtures.ts`.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { settleUntil } from '../room-test-harness.js';
+import { settleUntil, viewerOf } from '../room-test-harness.js';
 
 import {
   ana,
@@ -41,7 +41,7 @@ describe('a claim lives until its turn is done', () => {
         // stream: a turn that answered would have released before they looked.
         open(drivenRunner({ plan: () => 'gated' }));
 
-        const asked = service.post(room.id, {
+        const asked = service.post(room.id, viewerOf(service, human), {
           authorId: human,
           text: '@ana can you check the deploy?',
         });
@@ -78,7 +78,10 @@ describe('a claim lives until its turn is done', () => {
       // indicator vanish and then waits for an answer they think was lost.
       open(drivenRunner({ plan: () => 'answer' }));
 
-      service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana can you check the deploy?',
+      });
       await service.triggersIdle();
 
       expect(statesFor(ana)).toEqual(['working', 'done']);
@@ -96,7 +99,10 @@ describe('a claim lives until its turn is done', () => {
       // handling later.
       open(drivenRunner({ plan: () => 'throws' }));
 
-      service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana can you check the deploy?',
+      });
       await service.triggersIdle();
 
       expect(statesFor(ana)).toEqual(['working', 'done']);
@@ -119,7 +125,10 @@ describe('a claim lives until its turn is done', () => {
       // indicator-then-nothing at all. Nobody is named here.
       open(drivenRunner({ plan: () => 'answer', say: () => null }), 'always');
 
-      service.post(room.id, { authorId: human, text: 'the deploy is stuck' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: 'the deploy is stuck',
+      });
       await service.triggersIdle();
 
       expect(statesFor(ana)).toEqual(['working', 'done']);
@@ -135,7 +144,10 @@ describe('a claim lives until its turn is done', () => {
       // at every deadline would be a second message about every slow turn.
       open(drivenRunner({ plan: (request) => (request.authorId === ana ? 'hold' : 'answer') }));
 
-      service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana can you check the deploy?',
+      });
       await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana past the wait deadline');
 
       expect(statesFor(ana)).toEqual(['working', 'working_late']);
@@ -157,7 +169,10 @@ describe('a claim lives until its turn is done', () => {
       // other failure leaves, and the indicator goes after that notice.
       open(drivenRunner({ plan: (request) => (request.authorId === ana ? 'hold' : 'answer') }));
 
-      service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana can you check the deploy?',
+      });
       await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana past the wait deadline');
 
       runner.fail(ana, new Error('the session stream went away'));
@@ -186,7 +201,10 @@ describe('a claim lives until its turn is done', () => {
         // The run record's worker keeps its own lease heartbeat; the room's loop is counted on top.
         const idleTimers = vi.getTimerCount();
 
-        service.post(room.id, { authorId: human, text: '@ana @bo can you check the deploy?' });
+        service.post(room.id, viewerOf(service, human), {
+          authorId: human,
+          text: '@ana @bo can you check the deploy?',
+        });
         await settleUntil(
           () => runner.holdsFor(ana) === 1 && turnsBy(bo).length === 1,
           'Ana past the wait deadline, with Bo still working'

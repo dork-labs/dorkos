@@ -63,7 +63,7 @@ describe('LocalCommunityAdapter room list', () => {
     const { harness, store } = setup();
     const room = harness.service.createRoom(
       { kind: 'channel', title, members: [], agentPaths: [AGENT_PATH] },
-      harness.human
+      harness.viewer
     );
     const agentId = harness.authors.resolveAgent(AGENT_PATH, 'Ana').id;
     const adapter = new LocalCommunityAdapter({
@@ -88,7 +88,7 @@ describe('LocalCommunityAdapter room list', () => {
         'the arrangement is only meaningful while the room IS in this view'
       ).toEqual([roomId]);
 
-      harness.service.removeMember(roomId, harness.human, agentId);
+      harness.service.removeMember(roomId, harness.viewer, agentId);
 
       expect(await nextListEvent(iterator, 'the room_removed event')).toEqual({
         type: 'room_removed',
@@ -120,10 +120,10 @@ describe('LocalCommunityAdapter room list', () => {
     await adapter.connect();
     const theirs = harness.service.createRoom(
       { kind: 'channel', title: 'Theirs', members: [], agentPaths: [] },
-      harness.human
+      harness.viewer
     );
     const stranger = harness.authors.resolveAgent(OTHER_AGENT_PATH, 'Other').id;
-    harness.service.addMember(theirs.id, harness.human, { authorId: stranger });
+    harness.service.addMember(theirs.id, harness.viewer, { authorId: stranger });
     expect(
       (await adapter.listRooms()).map((room) => room.roomId),
       'the arrangement is only meaningful while the other room is invisible here'
@@ -131,7 +131,7 @@ describe('LocalCommunityAdapter room list', () => {
 
     const iterator = adapter.subscribeRoomList()[Symbol.asyncIterator]();
     try {
-      harness.service.removeMember(theirs.id, harness.human, stranger);
+      harness.service.removeMember(theirs.id, harness.viewer, stranger);
 
       await expect(
         nextListEvent(iterator, 'nothing at all'),
@@ -153,9 +153,9 @@ describe('LocalCommunityAdapter room list', () => {
     try {
       const theirs = harness.service.createRoom(
         { kind: 'channel', title: 'Payroll', members: [], agentPaths: [] },
-        harness.human
+        harness.viewer
       );
-      harness.service.updateRoom(theirs.id, harness.human, { title: 'Payroll v2' });
+      harness.service.updateRoom(theirs.id, harness.viewer, { title: 'Payroll v2' });
 
       await expect(
         nextListEvent(iterator, 'nothing at all'),

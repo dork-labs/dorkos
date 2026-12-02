@@ -34,7 +34,7 @@ describe('the room tool hand', () => {
   let authors: AuthorRegistry;
   let runner: ScriptedTurnRunner;
   let channel: RoomWithRoster;
-  let human: string;
+  let human: string, ownerViewer: ReturnType<typeof createRoomHarness>['viewer'];
   let ana: string;
   let bo: string;
   /** Sweep the message index, so what has been posted is findable. */
@@ -49,13 +49,14 @@ describe('the room tool hand', () => {
       runner,
       human,
       indexMessages: index,
+      viewer: ownerViewer,
     } = createRoomHarness({
       agents,
       runner: runnerOverride ?? scriptedRunner(() => null),
     }));
     channel = service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: ['/agents/ana', '/agents/bo'] },
-      human
+      ownerViewer
     );
     ana = authors.resolveAgent('/agents/ana', 'Ana').id;
     bo = authors.resolveAgent('/agents/bo', 'Bo').id;
@@ -77,7 +78,7 @@ describe('the room tool hand', () => {
 
   describe('postFromTool', () => {
     it('writes a post through the guarded path, addressing whoever it names', () => {
-      const entry = service.postFromTool(channel.id, {
+      const entry = service.postFromTool(channel.id, viewerOf(service, ana), {
         authorId: ana,
         text: 'the migration is running, @bo',
       });
@@ -95,10 +96,13 @@ describe('the room tool hand', () => {
       // triggers nobody, so nothing about it can loop.
       const dm = service.createRoom(
         { kind: 'dm', title: 'Ana', members: [], agentPaths: ['/agents/ana'] },
-        human
+        ownerViewer
       );
 
-      const entry = service.postFromTool(dm.id, { authorId: ana, text: 'hello' });
+      const entry = service.postFromTool(dm.id, viewerOf(service, ana), {
+        authorId: ana,
+        text: 'hello',
+      });
 
       expect(entry.body.text).toBe('hello');
       expect(store.listEntries(dm.id, { limit: 10 }).map((line) => line.id)).toEqual([entry.id]);
@@ -107,21 +111,21 @@ describe('the room tool hand', () => {
     it('refuses a room the agent is not a member of, the way a missing room refuses', () => {
       const private_ = service.createRoom(
         { kind: 'channel', title: 'Private', members: [], agentPaths: ['/agents/bo'] },
-        human
+        ownerViewer
       );
 
-      expect(() => service.postFromTool(private_.id, { authorId: ana, text: 'hi' })).toThrow(
-        expect.objectContaining({ code: 'ROOM_NOT_FOUND' })
-      );
-      expect(() => service.postFromTool('room_nope', { authorId: ana, text: 'hi' })).toThrow(
-        expect.objectContaining({ code: 'ROOM_NOT_FOUND' })
-      );
+      expect(() =>
+        service.postFromTool(private_.id, viewerOf(service, ana), { authorId: ana, text: 'hi' })
+      ).toThrow(expect.objectContaining({ code: 'ROOM_NOT_FOUND' }));
+      expect(() =>
+        service.postFromTool('room_nope', viewerOf(service, ana), { authorId: ana, text: 'hi' })
+      ).toThrow(expect.objectContaining({ code: 'ROOM_NOT_FOUND' }));
     });
 
     it('lands a thread reply under the entry it names', () => {
-      const root = service.post(channel.id, { authorId: human, text: 'ship it?' });
+      const root = service.post(channel.id, ownerViewer, { authorId: human, text: 'ship it?' });
 
-      const reply = service.postFromTool(channel.id, {
+      const reply = service.postFromTool(channel.id, viewerOf(service, ana), {
         authorId: ana,
         text: 'not yet',
         replyTo: root.id,
@@ -136,7 +140,7 @@ describe('the room tool hand', () => {
       let posted: RoomEntry | undefined;
       harness(
         outcomeRunner((request) => {
-          posted = service.postFromTool(request.room.id, {
+          posted = service.postFromTool(request.room.id, viewerOf(service, request.authorId), {
             authorId: request.authorId,
             text: 'looking',
           });
@@ -144,7 +148,10 @@ describe('the room tool hand', () => {
         })
       );
 
-      const asked = service.post(channel.id, { authorId: human, text: '@ana status?' });
+      const asked = service.post(channel.id, ownerViewer, {
+        authorId: human,
+        text: '@ana status?',
+      });
       await settleUntil(() => posted !== undefined, 'Ana posted through the tool');
 
       expect(posted?.cascadeRoot).toBe(asked.cascadeRoot);
@@ -152,7 +159,10 @@ describe('the room tool hand', () => {
     });
 
     it('is pre-spent at the ceiling when the agent has no turn running', () => {
-      const entry = service.postFromTool(channel.id, { authorId: ana, text: 'heads up' });
+      const entry = service.postFromTool(channel.id, viewerOf(service, ana), {
+        authorId: ana,
+        text: 'heads up',
+      });
 
       // `deriveCascade` stamps an un-provenanced agent post at the ceiling under
       // its own root, so nothing downstream of it is triggered.
@@ -163,7 +173,7 @@ describe('the room tool hand', () => {
     it('suppresses the turn narration when the agent already spoke deliberately', async () => {
       harness(
         outcomeRunner((request) => {
-          service.postFromTool(request.room.id, {
+          service.postFromTool(request.room.id, viewerOf(service, request.authorId), {
             authorId: request.authorId,
             text: 'deployed — logs look clean',
           });
@@ -171,7 +181,7 @@ describe('the room tool hand', () => {
         })
       );
 
-      service.post(channel.id, { authorId: human, text: '@ana deploy please' });
+      service.post(channel.id, ownerViewer, { authorId: human, text: '@ana deploy please' });
       await service.triggersIdle();
 
       const said = store
@@ -191,7 +201,7 @@ describe('the room tool hand', () => {
         scriptedRunner((request) => {
           turns += 1;
           if (turns === 1) {
-            service.postFromTool(request.room.id, {
+            service.postFromTool(request.room.id, viewerOf(service, request.authorId), {
               authorId: request.authorId,
               text: 'looking at it now',
             });
@@ -201,9 +211,9 @@ describe('the room tool hand', () => {
         })
       );
 
-      service.post(channel.id, { authorId: human, text: '@ana first question' });
+      service.post(channel.id, ownerViewer, { authorId: human, text: '@ana first question' });
       await service.triggersIdle();
-      service.post(channel.id, { authorId: human, text: '@ana second question' });
+      service.post(channel.id, ownerViewer, { authorId: human, text: '@ana second question' });
       await service.triggersIdle();
 
       expect(anaSaid()).toEqual(['looking at it now', 'and here is the answer to the second one']);
@@ -226,7 +236,7 @@ describe('the room tool hand', () => {
       }));
       harness(slow);
 
-      service.post(channel.id, { authorId: human, text: '@ana slow question' });
+      service.post(channel.id, ownerViewer, { authorId: human, text: '@ana slow question' });
       await settleUntil(() => land !== undefined, 'the turn went late');
       land?.();
       await settleUntil(() => anaSaid().length > 0, 'the late answer was posted');
@@ -243,7 +253,7 @@ describe('the room tool hand', () => {
       });
       harness(
         outcomeRunner((request) => {
-          service.postFromTool(request.room.id, {
+          service.postFromTool(request.room.id, viewerOf(service, request.authorId), {
             authorId: request.authorId,
             text: 'deployed — logs look clean',
           });
@@ -254,7 +264,7 @@ describe('the room tool hand', () => {
         })
       );
 
-      service.post(channel.id, { authorId: human, text: '@ana deploy please' });
+      service.post(channel.id, ownerViewer, { authorId: human, text: '@ana deploy please' });
       await settleUntil(() => anaSaid().length > 0, 'the tool post landed');
       land?.();
       await service.triggersIdle();
@@ -267,14 +277,17 @@ describe('the room tool hand', () => {
       // the greeter adds nothing to it: the narration below reaches nobody.
       harness(
         outcomeRunner((request) => {
-          service.postFromTool(request.room.id, {
+          service.postFromTool(request.room.id, viewerOf(service, request.authorId), {
             authorId: request.authorId,
             text: 'want me to open the PR?',
           });
           return { text: 'I asked them in the channel.' };
         })
       );
-      const about = service.post(channel.id, { authorId: human, text: 'back at my desk' });
+      const about = service.post(channel.id, ownerViewer, {
+        authorId: human,
+        text: 'back at my desk',
+      });
 
       await service.askAside({
         roomId: channel.id,
@@ -292,7 +305,10 @@ describe('the room tool hand', () => {
       // the tool made no offer at all — and, because nobody asked for the turn,
       // it makes no notice either.
       harness(outcomeRunner(() => ({ text: 'want me to open the PR?' })));
-      const about = service.post(channel.id, { authorId: human, text: 'back at my desk' });
+      const about = service.post(channel.id, ownerViewer, {
+        authorId: human,
+        text: 'back at my desk',
+      });
 
       await service.askAside({
         roomId: channel.id,
@@ -308,7 +324,7 @@ describe('the room tool hand', () => {
     it('still posts the turn narration when the agent used no tool', async () => {
       harness(scriptedRunner(() => 'on it'));
 
-      service.post(channel.id, { authorId: human, text: '@ana deploy please' });
+      service.post(channel.id, ownerViewer, { authorId: human, text: '@ana deploy please' });
       await service.triggersIdle();
 
       const said = store
@@ -324,7 +340,7 @@ describe('the room tool hand', () => {
   describe('readHistory', () => {
     it('returns the room newest-first, capped by the caller"s limit', () => {
       for (const text of ['one', 'two', 'three']) {
-        service.post(channel.id, { authorId: human, text });
+        service.post(channel.id, ownerViewer, { authorId: human, text });
       }
 
       const page = service.readHistory(channel.id, viewerOf(service, ana), { limit: 2 });
@@ -337,7 +353,7 @@ describe('the room tool hand', () => {
       // five messages in it is true whether or not anything clamps — a test that
       // certifies the cap and could never see it removed.
       for (let n = 0; n < 201; n += 1) {
-        service.post(channel.id, { authorId: human, text: `line ${n}` });
+        service.post(channel.id, ownerViewer, { authorId: human, text: `line ${n}` });
       }
 
       expect(() =>
@@ -351,11 +367,17 @@ describe('the room tool hand', () => {
     it('cannot read below the seq the agent joined at', () => {
       const late = service.createRoom(
         { kind: 'channel', title: 'Late', members: [], agentPaths: [] },
-        human
+        ownerViewer
       );
-      const before = service.post(late.id, { authorId: human, text: 'said before ana arrived' });
-      service.addMember(late.id, human, { agentPath: '/agents/ana' });
-      const after = service.post(late.id, { authorId: human, text: 'said after ana arrived' });
+      const before = service.post(late.id, ownerViewer, {
+        authorId: human,
+        text: 'said before ana arrived',
+      });
+      service.addMember(late.id, ownerViewer, { agentPath: '/agents/ana' });
+      const after = service.post(late.id, ownerViewer, {
+        authorId: human,
+        text: 'said after ana arrived',
+      });
 
       const seen = service
         .readHistory(late.id, viewerOf(service, ana), { limit: 50 })
@@ -368,7 +390,7 @@ describe('the room tool hand', () => {
     it('answers a room it is not in exactly as it answers a room that does not exist', () => {
       const private_ = service.createRoom(
         { kind: 'channel', title: 'Private', members: [], agentPaths: ['/agents/bo'] },
-        human
+        ownerViewer
       );
 
       const outsider = (): unknown =>
@@ -394,9 +416,9 @@ describe('the room tool hand', () => {
       const priya = soloAuthors.human('priya').id;
       const theirs = solo.createRoom(
         { kind: 'channel', title: 'Theirs', members: [], agentPaths: [] },
-        priya
+        viewerOf(solo, priya)
       );
-      solo.post(theirs.id, { authorId: priya, text: 'mine' });
+      solo.post(theirs.id, viewerOf(solo, priya), { authorId: priya, text: 'mine' });
 
       expect(() => solo.readHistory(theirs.id, viewer, { limit: 5 })).toThrow(
         expect.objectContaining({ code: 'ROOM_NOT_FOUND' })
@@ -404,9 +426,16 @@ describe('the room tool hand', () => {
     });
 
     it('narrows to one thread when asked', () => {
-      const root = service.post(channel.id, { authorId: human, text: 'thread opener' });
-      service.post(channel.id, { authorId: human, text: 'in the thread', replyTo: root.id });
-      service.post(channel.id, { authorId: human, text: 'top level again' });
+      const root = service.post(channel.id, ownerViewer, {
+        authorId: human,
+        text: 'thread opener',
+      });
+      service.post(channel.id, ownerViewer, {
+        authorId: human,
+        text: 'in the thread',
+        replyTo: root.id,
+      });
+      service.post(channel.id, ownerViewer, { authorId: human, text: 'top level again' });
 
       const thread = service.readHistory(channel.id, viewerOf(service, ana), {
         limit: 50,
@@ -419,8 +448,14 @@ describe('the room tool hand', () => {
 
   describe('searchHistory', () => {
     it('matches word stems through the shipped index, best first', async () => {
-      service.post(channel.id, { authorId: human, text: 'the migration is DOGGED by locks' });
-      service.post(channel.id, { authorId: human, text: 'nothing to do with animals' });
+      service.post(channel.id, ownerViewer, {
+        authorId: human,
+        text: 'the migration is DOGGED by locks',
+      });
+      service.post(channel.id, ownerViewer, {
+        authorId: human,
+        text: 'nothing to do with animals',
+      });
       await index();
 
       const hits = service.searchHistory(channel.id, viewerOf(service, ana), {
@@ -434,11 +469,11 @@ describe('the room tool hand', () => {
     it('cannot find anything said before the agent joined', async () => {
       const late = service.createRoom(
         { kind: 'channel', title: 'Late', members: [], agentPaths: [] },
-        human
+        ownerViewer
       );
-      service.post(late.id, { authorId: human, text: 'kubernetes rollout notes' });
-      service.addMember(late.id, human, { agentPath: '/agents/ana' });
-      service.post(late.id, { authorId: human, text: 'kubernetes rollout finished' });
+      service.post(late.id, ownerViewer, { authorId: human, text: 'kubernetes rollout notes' });
+      service.addMember(late.id, ownerViewer, { agentPath: '/agents/ana' });
+      service.post(late.id, ownerViewer, { authorId: human, text: 'kubernetes rollout finished' });
       await index();
 
       const hits = service.searchHistory(late.id, viewerOf(service, ana), {
@@ -452,9 +487,9 @@ describe('the room tool hand', () => {
     it('answers a room it is not in exactly as it answers a room that does not exist', async () => {
       const private_ = service.createRoom(
         { kind: 'channel', title: 'Private', members: [], agentPaths: ['/agents/bo'] },
-        human
+        ownerViewer
       );
-      service.post(private_.id, { authorId: human, text: 'secret kubernetes plan' });
+      service.post(private_.id, ownerViewer, { authorId: human, text: 'secret kubernetes plan' });
       await index();
 
       expect(() =>
@@ -472,13 +507,16 @@ describe('the room tool hand', () => {
     });
 
     it('narrows to one thread when asked', async () => {
-      const root = service.post(channel.id, { authorId: human, text: 'deploy plan' });
-      service.post(channel.id, {
+      const root = service.post(channel.id, ownerViewer, { authorId: human, text: 'deploy plan' });
+      service.post(channel.id, ownerViewer, {
         authorId: human,
         text: 'deploy blocked on migration',
         replyTo: root.id,
       });
-      service.post(channel.id, { authorId: human, text: 'deploy done at the top level' });
+      service.post(channel.id, ownerViewer, {
+        authorId: human,
+        text: 'deploy done at the top level',
+      });
       await index();
 
       const hits = service.searchHistory(channel.id, viewerOf(service, ana), {
@@ -495,7 +533,7 @@ describe('the room tool hand', () => {
       // a room with nothing in it — the shape the reviewer caught in the read
       // tool's own clamp test.
       for (let n = 0; n < 201; n += 1) {
-        service.post(channel.id, { authorId: human, text: `kubernetes rollout ${n}` });
+        service.post(channel.id, ownerViewer, { authorId: human, text: `kubernetes rollout ${n}` });
       }
       await index();
 
@@ -508,7 +546,7 @@ describe('the room tool hand', () => {
     });
 
     it('finds nothing for a query with no word in it, rather than throwing', async () => {
-      service.post(channel.id, { authorId: human, text: 'kubernetes' });
+      service.post(channel.id, ownerViewer, { authorId: human, text: 'kubernetes' });
       await index();
 
       expect(
@@ -521,11 +559,16 @@ describe('the room tool hand', () => {
 
   describe('agents may react', () => {
     it('lets an agent put an emoji on a message', async () => {
-      const entry = service.post(channel.id, { authorId: human, text: 'shipping today' });
+      const entry = service.post(channel.id, ownerViewer, {
+        authorId: human,
+        text: 'shipping today',
+      });
       // Past Ana's turn, so the room's 👀 receipt on the post is gone (DOR-2823).
       await service.triggersIdle();
 
-      expect(service.toggleReaction(channel.id, entry.id, ana, '👍').reacted).toBe(true);
+      expect(
+        service.toggleReaction(channel.id, entry.id, viewerOf(service, ana), '👍').reacted
+      ).toBe(true);
       expect(service.reactionsFor(channel.id, entry.id)).toEqual([
         { emoji: '👍', authorIds: [ana], firstAt: expect.any(String) },
       ]);
@@ -534,12 +577,15 @@ describe('the room tool hand', () => {
     it('writes no entry, spends no turn and triggers nobody', async () => {
       // No lead: this case is about a reaction, and a lead would answer the
       // unaddressed post (DOR-2823).
-      service.updateRoom(channel.id, human, { leadAuthorId: null });
-      const entry = service.post(channel.id, { authorId: human, text: 'shipping today' });
+      service.updateRoom(channel.id, ownerViewer, { leadAuthorId: null });
+      const entry = service.post(channel.id, ownerViewer, {
+        authorId: human,
+        text: 'shipping today',
+      });
       const before = store.listEntries(channel.id, { limit: 50 }).length;
       runner.turns.length = 0;
 
-      service.toggleReaction(channel.id, entry.id, ana, '🎉');
+      service.toggleReaction(channel.id, entry.id, viewerOf(service, ana), '🎉');
       await service.triggersIdle();
 
       expect(store.listEntries(channel.id, { limit: 50 })).toHaveLength(before);
@@ -548,14 +594,16 @@ describe('the room tool hand', () => {
 
     it('lets an agent react as often as a person can — no hourly count (DOR-2739)', async () => {
       const entries = Array.from({ length: 40 }, (_, n) =>
-        service.post(channel.id, { authorId: human, text: `line ${n}` })
+        service.post(channel.id, ownerViewer, { authorId: human, text: `line ${n}` })
       );
       // Past Ana's turns, so the room's 👀 receipts on the posts are gone (DOR-2823).
       await service.triggersIdle();
 
       // Forty is twice the retired 20-an-hour ceiling: every one lands.
       for (const entry of entries) {
-        expect(service.toggleReaction(channel.id, entry.id, ana, '👍').reacted).toBe(true);
+        expect(
+          service.toggleReaction(channel.id, entry.id, viewerOf(service, ana), '👍').reacted
+        ).toBe(true);
       }
       expect(service.reactionsFor(channel.id, entries[39]!.id)).toEqual([
         { emoji: '👍', authorIds: [ana], firstAt: expect.any(String) },
@@ -565,13 +613,13 @@ describe('the room tool hand', () => {
     it('still refuses an agent that is not a member of the room', () => {
       const private_ = service.createRoom(
         { kind: 'channel', title: 'Private', members: [], agentPaths: ['/agents/bo'] },
-        human
+        ownerViewer
       );
-      const entry = service.post(private_.id, { authorId: human, text: 'private' });
+      const entry = service.post(private_.id, ownerViewer, { authorId: human, text: 'private' });
 
-      expect(() => service.toggleReaction(private_.id, entry.id, ana, '👍')).toThrow(
-        expect.objectContaining({ code: 'ROOM_NOT_FOUND' })
-      );
+      expect(() =>
+        service.toggleReaction(private_.id, entry.id, viewerOf(service, ana), '👍')
+      ).toThrow(expect.objectContaining({ code: 'ROOM_NOT_FOUND' }));
     });
   });
 });

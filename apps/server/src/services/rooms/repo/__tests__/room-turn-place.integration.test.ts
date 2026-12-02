@@ -111,9 +111,9 @@ describe('a room turn stands at home with the room’s files granted', () => {
   async function openRoom(title: string, withRepo: boolean): Promise<RoomWithRoster> {
     const room = harness.service.createRoom(
       { kind: 'channel', title, members: [], agentPaths: [anaPath, boPath] },
-      harness.human
+      harness.viewer
     );
-    if (withRepo) await repos.enable(room.id, harness.human);
+    if (withRepo) await repos.enable(room.id, harness.viewer);
     return room;
   }
 
@@ -155,7 +155,10 @@ describe('a room turn stands at home with the room’s files granted', () => {
     standUp(runner);
     const room = await openRoom('Release train', true);
 
-    harness.service.post(room.id, { authorId: harness.human, text: '@ana what is left?' });
+    harness.service.post(room.id, harness.viewer, {
+      authorId: harness.human,
+      text: '@ana what is left?',
+    });
     await harness.service.triggersIdle();
 
     expect(runner.turns).toHaveLength(1);
@@ -195,7 +198,10 @@ describe('a room turn stands at home with the room’s files granted', () => {
     standUp(runner);
     const room = await openRoom('Backend', false);
 
-    harness.service.post(room.id, { authorId: harness.human, text: '@ana what is left?' });
+    harness.service.post(room.id, harness.viewer, {
+      authorId: harness.human,
+      text: '@ana what is left?',
+    });
     await harness.service.triggersIdle();
 
     expect(runner.turns).toHaveLength(1);
@@ -215,7 +221,10 @@ describe('a room turn stands at home with the room’s files granted', () => {
     standUp(runner);
     const room = await openRoom('Release train', true);
 
-    harness.service.post(room.id, { authorId: harness.human, text: '@ana what is left?' });
+    harness.service.post(room.id, harness.viewer, {
+      authorId: harness.human,
+      text: '@ana what is left?',
+    });
     await harness.service.triggersIdle();
 
     const files = runner.turns[0]!.roomContext?.files;
@@ -238,7 +247,10 @@ describe('a room turn stands at home with the room’s files granted', () => {
     const room = await openRoom('Release train', true);
 
     // First turn: Ana's worktree is created off main.
-    harness.service.post(room.id, { authorId: harness.human, text: '@ana what is left?' });
+    harness.service.post(room.id, harness.viewer, {
+      authorId: harness.human,
+      text: '@ana what is left?',
+    });
     await harness.service.triggersIdle();
 
     // The room moves on without her — two commits on `main`, as a merge would
@@ -254,7 +266,10 @@ describe('a room turn stands at home with the room’s files granted', () => {
       );
     }
 
-    harness.service.post(room.id, { authorId: harness.human, text: '@ana and now?' });
+    harness.service.post(room.id, harness.viewer, {
+      authorId: harness.human,
+      text: '@ana and now?',
+    });
     await harness.service.triggersIdle();
 
     const forAna = runner.turns.filter((turn) => turn.agentPath === anaPath);
@@ -268,7 +283,10 @@ describe('a room turn stands at home with the room’s files granted', () => {
     standUp(runner);
     const room = await openRoom('Backend', false);
 
-    harness.service.post(room.id, { authorId: harness.human, text: '@ana what is left?' });
+    harness.service.post(room.id, harness.viewer, {
+      authorId: harness.human,
+      text: '@ana what is left?',
+    });
     await harness.service.triggersIdle();
 
     expect(runner.turns[0]!.roomContext).not.toHaveProperty('files');
@@ -286,9 +304,15 @@ describe('a room turn stands at home with the room’s files granted', () => {
     // rather than in total: an agent that was mentioned once carries an engaged
     // window afterwards, so how many turns a second message produces is the
     // engagement rules' business and not this test's.
-    harness.service.post(room.id, { authorId: harness.human, text: '@ana @bo what is left?' });
+    harness.service.post(room.id, harness.viewer, {
+      authorId: harness.human,
+      text: '@ana @bo what is left?',
+    });
     await harness.service.triggersIdle();
-    harness.service.post(room.id, { authorId: harness.human, text: '@ana and now?' });
+    harness.service.post(room.id, harness.viewer, {
+      authorId: harness.human,
+      text: '@ana and now?',
+    });
     await harness.service.triggersIdle();
 
     const forAna = runner.turns.filter((turn) => turn.agentPath === anaPath);
@@ -328,7 +352,7 @@ describe('a room turn stands at home with the room’s files granted', () => {
       },
       '2026-08-27T10:00:00.000Z'
     );
-    harness.service.post(room.id, {
+    harness.service.post(room.id, harness.viewer, {
       authorId: harness.human,
       text: '@ana read this',
       attachmentIds: ['att1'],
@@ -371,13 +395,19 @@ describe('a room turn stands at home with the room’s files granted', () => {
     const project = await openRoom('Release train', true);
     const other = await openRoom('Backend', false);
 
-    harness.service.post(project.id, { authorId: harness.human, text: '@ana what is left?' });
+    harness.service.post(project.id, harness.viewer, {
+      authorId: harness.human,
+      text: '@ana what is left?',
+    });
     await settleUntil(() => runner.turns.length === 1, 'Ana started work in the project room');
     // She really is working on the room's copy — otherwise this test would pass
     // for the ordinary reason and prove nothing.
     expect(runner.turns[0]!.worktree).toBe(anaWorktree(project.id));
 
-    harness.service.post(other.id, { authorId: harness.human, text: '@ana and here?' });
+    harness.service.post(other.id, harness.viewer, {
+      authorId: harness.human,
+      text: '@ana and here?',
+    });
     await settleUntil(
       () => harness.service.listHolds().length === 1,
       'the second room’s message was held'
@@ -435,7 +465,10 @@ describe('a room turn stands at home with the room’s files granted', () => {
     vi.unstubAllEnvs();
     silenceGitAutoMaintenance();
 
-    harness.service.post(room.id, { authorId: harness.human, text: '@ana what is left?' });
+    harness.service.post(room.id, harness.viewer, {
+      authorId: harness.human,
+      text: '@ana what is left?',
+    });
     await settleUntil(() => runner.turns.length === 1, 'Ana started work');
     const worktree = runner.turns[0]!.worktree!;
     expect(worktree).toBe(anaWorktree(room.id));

@@ -81,7 +81,7 @@ export function useSeatMessageRoom(): void {
     const room = harness.service.createRoom(
       // Ana sends most private messages below, so she is a member (DOR-4547).
       roomSpec('channel', 'Build', ['/agents/bo', '/agents/ana']),
-      harness.human
+      harness.viewer
     );
     roomId = room.id;
     bo = harness.authors.resolveAgent('/agents/bo', 'Bo').id;

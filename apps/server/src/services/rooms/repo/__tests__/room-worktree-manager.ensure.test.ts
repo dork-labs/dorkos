@@ -25,6 +25,7 @@ import {
   useWorktreeWorld,
   worktreeFor,
 } from './room-worktree-manager.fixtures.js';
+import { viewerOfId } from '../../__tests__/room-viewers.js';
 
 describe('RoomWorktreeManager', () => {
   useWorktreeWorld();
@@ -65,7 +66,7 @@ describe('RoomWorktreeManager', () => {
     });
 
     it('branches room/<slug> off main and checks it out under worktrees/', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
 
       const handle = await manager.ensureWorktree(ROOM_ID, agentPath('ana'), 'Ana');
 
@@ -79,7 +80,7 @@ describe('RoomWorktreeManager', () => {
     });
 
     it('is idempotent: the second call answers the same tree and creates nothing', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const first = await manager.ensureWorktree(ROOM_ID, agentPath('ana'), 'Ana');
       await writeFile(path.join(first.path, 'wip.md'), 'half an idea', 'utf-8');
 
@@ -92,7 +93,7 @@ describe('RoomWorktreeManager', () => {
     });
 
     it('creates one tree when two turns ask at the same moment', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
 
       const [a, b] = await Promise.all([
         manager.ensureWorktree(ROOM_ID, agentPath('ana'), 'Ana'),
@@ -104,7 +105,7 @@ describe('RoomWorktreeManager', () => {
     });
 
     it('gives two agents in one room two trees on two branches', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const ana = await manager.ensureWorktree(ROOM_ID, agentPath('ana'), 'Ana');
       const bo = await manager.ensureWorktree(ROOM_ID, agentPath('bo'), 'Bo');
 
@@ -117,7 +118,7 @@ describe('RoomWorktreeManager', () => {
       // `git worktree remove` takes the directory and leaves the branch, and a
       // `git branch -d` can refuse or never run. `-b` would then fail on every
       // later turn for that agent, permanently.
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const first = await manager.ensureWorktree(ROOM_ID, agentPath('ana'), 'Ana');
       await git(['worktree', 'remove', first.path], store.repoPath(ROOM_ID));
       expect(await hasLocalBranch(store.repoPath(ROOM_ID), first.branch, store.homeDir(ROOM_ID)));
@@ -134,7 +135,7 @@ describe('RoomWorktreeManager', () => {
       // where its skills and instructions already are, so a worktree is exactly
       // the room's files on the agent's branch. A room whose files carry skills
       // and an AGENTS.md is the shape that used to draw projection into it.
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const repoDir = store.repoPath(ROOM_ID);
       await mkdir(path.join(repoDir, '.agents', 'skills', 'house-style'), { recursive: true });
       await writeFile(
@@ -168,7 +169,7 @@ describe('RoomWorktreeManager', () => {
       // `.git` in it. Returning it as valid was permanent — the reap lists an
       // unreadable directory as stranded work and never removes it, so nothing
       // could ever repair the thing this method kept answering with.
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const slug = roomWorktreeSlug('Ana', agentPath('ana'));
       const corpse = path.join(store.worktreesPath(ROOM_ID), slug);
       await mkdir(corpse, { recursive: true });
@@ -197,7 +198,7 @@ describe('RoomWorktreeManager', () => {
       // in flight would see. With the existence check ahead of the in-flight
       // map, that caller took the early return and handed a turn a path with no
       // `.git` in it.
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const slug = roomWorktreeSlug('Ana', agentPath('ana'));
       await mkdir(path.join(store.worktreesPath(ROOM_ID), slug), { recursive: true });
 
@@ -223,7 +224,7 @@ describe('RoomWorktreeManager', () => {
       // reaped when nothing hands the path out first. The only difference here
       // is the extra `ensureWorktree`, whose stamp writes `now()` onto the
       // directory and pulls it back inside the window.
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const dir = await ancientWorktree('ana');
       knobs.reapAfterDays = 14;
 

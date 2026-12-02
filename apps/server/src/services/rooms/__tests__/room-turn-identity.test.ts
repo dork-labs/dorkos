@@ -148,7 +148,7 @@ describe('a room turn, standing at home', () => {
     });
     roomId = harness.service.createRoom(
       { kind: 'channel', title: 'Structure', members: [], agentPaths: [ANA, BEN] },
-      harness.human
+      harness.viewer
     ).id;
     // The registry, read live, so a test that unregisters an agent is seen at once.
     setAgentHomeRegistry({

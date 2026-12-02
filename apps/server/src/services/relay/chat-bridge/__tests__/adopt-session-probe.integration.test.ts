@@ -136,7 +136,7 @@ describe('session adoption against real sessions.json + TranscriptReader (§7.3)
       bridges: harness.bridges,
       bindings: { getById: (id) => bindings.get(id), update },
       chatNotice: async () => true,
-      operatorAuthorId: () => harness.human,
+      ownerViewer: { orRefuse: () => harness.viewer, orWait: () => harness.viewer },
       adopter,
     });
     return { lifecycle };

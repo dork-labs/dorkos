@@ -44,7 +44,7 @@ describe('a room dispatch is one agent answering one trigger', () => {
       return { text: null };
     });
 
-    const { service, authors, human } = createRoomHarness({
+    const { service, authors, human, viewer } = createRoomHarness({
       agents,
       runner,
       // A ceiling of 0 would make the shape look sane while the real one is
@@ -58,7 +58,7 @@ describe('a room dispatch is one agent answering one trigger', () => {
         members: [],
         agentPaths: ['/agents/ana', '/agents/bo', '/agents/cy'],
       },
-      human
+      viewer
     );
     // A channel seeds `engaged`; `always` is what makes all three answer one
     // message, which is the fan-out this test is about.
@@ -67,10 +67,10 @@ describe('a room dispatch is one agent answering one trigger', () => {
       ['/agents/bo', 'Bo'],
       ['/agents/cy', 'Cy'],
     ] as const) {
-      service.updateMembership(room.id, human, authors.resolveAgent(path, name).id, 'always');
+      service.updateMembership(room.id, viewer, authors.resolveAgent(path, name).id, 'always');
     }
 
-    const seed = service.post(room.id, { authorId: human, text: 'is the build green?' });
+    const seed = service.post(room.id, viewer, { authorId: human, text: 'is the build green?' });
     await service.triggersIdle();
     await settleUntil(() => observed.length === 3, 'three agents to have taken a turn');
 
@@ -94,15 +94,15 @@ describe('a room dispatch is one agent answering one trigger', () => {
       return { text: 'on it', sessionId: 'canonical-from-the-runtime' };
     });
 
-    const { service, store, authors, human } = createRoomHarness({ agents, runner });
+    const { service, store, authors, human, viewer } = createRoomHarness({ agents, runner });
     const room = service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: ['/agents/ana'] },
-      human
+      viewer
     );
     const ana = authors.resolveAgent('/agents/ana', 'Ana').id;
-    service.updateMembership(room.id, human, ana, 'always');
+    service.updateMembership(room.id, viewer, ana, 'always');
 
-    service.post(room.id, { authorId: human, text: 'ping' });
+    service.post(room.id, viewer, { authorId: human, text: 'ping' });
     await service.triggersIdle();
 
     // Proof the rename actually happened, so the assertion below spans a real
@@ -118,23 +118,23 @@ describe('a room dispatch is one agent answering one trigger', () => {
       // id, so this refusal has a real dispatch that simply never ran. Filing it
       // with no id would lose the only record of a turn that was owed.
       resetDispatchBuffers();
-      const { service, authors, human } = createRoomHarness({
+      const { service, authors, human, viewer } = createRoomHarness({
         agents,
         runner: outcomeRunner(() => ({ text: null })),
         maxAutomaticTurnsPerRoomPerHour: 0,
       });
       const room = service.createRoom(
         { kind: 'channel', title: 'Backend', members: [], agentPaths: ['/agents/ana'] },
-        human
+        viewer
       );
       service.updateMembership(
         room.id,
-        human,
+        viewer,
         authors.resolveAgent('/agents/ana', 'Ana').id,
         'always'
       );
 
-      service.post(room.id, { authorId: human, text: 'ping' });
+      service.post(room.id, viewer, { authorId: human, text: 'ping' });
       await service.triggersIdle();
 
       const budget = recentRefusals(20).find((r) => r.reason === 'room_budget');
@@ -152,7 +152,7 @@ describe('a room dispatch is one agent answering one trigger', () => {
       // under none: a filter over Ana's chain returns a fact about somebody else.
       resetDispatchBuffers();
       const seen: string[] = [];
-      const { service, authors, human } = createRoomHarness({
+      const { service, authors, human, viewer } = createRoomHarness({
         agents,
         // Ana answers by naming Bo, which re-enters the cascade at the ceiling
         // and gets Bo refused — from inside Ana's scope.
@@ -170,18 +170,18 @@ describe('a room dispatch is one agent answering one trigger', () => {
           members: [],
           agentPaths: ['/agents/ana', '/agents/bo'],
         },
-        human
+        viewer
       );
       const anaId = authors.resolveAgent('/agents/ana', 'Ana').id;
-      service.updateMembership(room.id, human, anaId, 'mention-only');
+      service.updateMembership(room.id, viewer, anaId, 'mention-only');
       service.updateMembership(
         room.id,
-        human,
+        viewer,
         authors.resolveAgent('/agents/bo', 'Bo').id,
         'mention-only'
       );
 
-      service.post(room.id, { authorId: human, text: '@ana can you look?' });
+      service.post(room.id, viewer, { authorId: human, text: '@ana can you look?' });
       await service.triggersIdle();
 
       const cascade = recentRefusals(50).filter((r) => r.reason.startsWith('cascade_'));
@@ -200,21 +200,21 @@ describe('a room dispatch is one agent answering one trigger', () => {
     // before any turn does. A dispatch scope that leaked out of it would tag the
     // poster's own request — and every unrelated line after it — with one
     // agent's id.
-    const { service, authors, human } = createRoomHarness({
+    const { service, authors, human, viewer } = createRoomHarness({
       agents,
       runner: outcomeRunner(() => ({ text: null })),
     });
     const room = service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: ['/agents/ana'] },
-      human
+      viewer
     );
     service.updateMembership(
       room.id,
-      human,
+      viewer,
       authors.resolveAgent('/agents/ana', 'Ana').id,
       'always'
     );
-    service.post(room.id, { authorId: human, text: 'ping' });
+    service.post(room.id, viewer, { authorId: human, text: 'ping' });
     expect(currentDispatch()).toBeUndefined();
   });
 });
