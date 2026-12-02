@@ -10613,6 +10613,19 @@
               "may-remain"
             ]
           },
+          "ending": {
+            "type": "string",
+            "enum": [
+              "ceiling",
+              "reclaim",
+              "pause",
+              "credits"
+            ]
+          },
+          "jobs": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
           "reason": {
             "type": "string"
           },
