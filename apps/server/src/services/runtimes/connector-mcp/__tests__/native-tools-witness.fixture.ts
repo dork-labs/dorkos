@@ -1,0 +1,191 @@
+import { mkdtemp, realpath, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import type { AgentRegistryPort } from '@dorkos/shared/agent-runtime';
+import { noopLogger } from '@dorkos/shared/logger';
+import { createTestDb } from '@dorkos/test-utils/db';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';
+import { agentToolsServer } from '../../../../startup/agent-tool-reach/agent-tools-port.js';
+import { LOOPBACK_HIDDEN_TOOL_NAMES } from '../../../../startup/agent-tool-reach/loopback-hidden-tools.js';
+import { loopbackHold } from '../../../../startup/agent-tool-reach/loopback-hold.js';
+import { ApprovalService } from '../../../core/approvals/index.js';
+import {
+  initAgentIdentityService,
+  resetAgentIdentityService,
+} from '../../../core/agent-identity/index.js';
+import {
+  clearTestHomes,
+  registerTestHomes,
+} from '../../../core/agent-identity/__tests__/agent-home-fixture.js';
+import { initConfigManager } from '../../../core/config-manager.js';
+import { composeDorkOsCapabilityRegistry } from '../../../core/self-description/dorkos-registry.js';
+import type { ConnectorRuntime } from '../../../core/connections-lease/index.js';
+import { CanonicalConnectorRuntimeAuthorityResolver } from '../../../connectors/principal/runtime-authority-resolver.js';
+import { ConnectorRuntimePrincipalService } from '../../../connectors/principal/runtime-principal-service.js';
+import { ConnectorThreadKeyRegistry } from '../../../connectors/principal/thread-keys.js';
+import { installRunRecord, uninstallRunRecord } from '../../../runs/index.js';
+import { createRunBindings } from '../../../runs/run-bindings.js';
+import { connectorRuntimeHeaders } from '../../connector-tools.js';
+import { AgentIdentitySnapshotPrincipalPort } from '../agent-identity-snapshots.js';
+import { startConnectorRuntimeMcpListener } from '../listener.js';
+
+const AGENT_ID = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
+const BOOT_EPOCH = '01HZY8X3K7Q4M2N6P9R5T1V0WC';
+const CHAT_ID = 'a4da7d0a-5432-4e95-85b4-0eb4d09ecdaa';
+
+/** One real, locally owned run and registry, using no model or runtime subprocess. */
+export async function nativeToolsWitness(runtime: ConnectorRuntime) {
+  const home = await realpath(await mkdtemp(path.join(tmpdir(), 'native-tools-witness-')));
+  const db = createTestDb();
+  const abort = new AbortController();
+  let closeListener: (() => Promise<void>) | undefined;
+  const dispose = async () => {
+    abort.abort();
+    try {
+      await closeListener?.();
+    } finally {
+      uninstallRunRecord();
+      resetAgentIdentityService();
+      clearTestHomes();
+      db.$client.close();
+      await rm(home, { recursive: true, force: true });
+    }
+  };
+  try {
+    registerClaudeCodeFacts();
+    registerTestHomes([home]);
+    initConfigManager(path.join(home, 'test-config'));
+    const identityService = initAgentIdentityService(db);
+    await identityService.mint({ agentPath: home, displayName: 'Witness agent' });
+    const registry = composeDorkOsCapabilityRegistry({ logger: noopLogger });
+    const agent = { id: AGENT_ID, name: 'witness', displayName: 'Witness agent' };
+    const mesh: AgentRegistryPort = {
+      getByPath: (cwd: string) => (cwd === home ? agent : undefined),
+      listWithPaths: () => [{ ...agent, projectPath: home }],
+      updateLastSeen: () => {},
+    };
+    const store = installRunRecord(db, { epoch: BOOT_EPOCH, ownerHolds: () => true });
+    const run = store.create({
+      chatKey: CHAT_ID,
+      status: 'running',
+      openedBy: 'caller',
+      origin: null,
+      agentId: AGENT_ID,
+      runtime,
+    });
+    const threadKeys = new ConnectorThreadKeyRegistry();
+    const authority = new CanonicalConnectorRuntimeAuthorityResolver({
+      owner: { kind: 'local_install', installationId: 'witness-install' },
+      sessions: {
+        resolveSessionRuntime: async () => ({ type: runtime, bound: true }),
+        getSessionAgentPath: async () => home,
+      },
+      mesh,
+    });
+    const service = new ConnectorRuntimePrincipalService({ db, authority, threadKeys });
+    await service.initializeBoot();
+    const runBindings = createRunBindings(db, store);
+    const principals = new AgentIdentitySnapshotPrincipalPort({
+      principals: service,
+      snapshotIdentity: (agentPath) => identityService.describeAgent(agentPath),
+      identityWasRevoked: async (agentPath) =>
+        (await identityService.describeAgent(agentPath))?.inactive === 'revoked',
+      reportBound: (fact) => {
+        if (!runBindings.link(fact)) throw new Error('The witness did not link to its live run');
+      },
+    });
+    const session = { cwd: home, sdkSessionId: CHAT_ID, eventQueue: [] };
+    const binding = await principals.openTurn(
+      {
+        runtime,
+        canonicalSessionId: CHAT_ID,
+        agentPath: home,
+        canonicalCwd: home,
+        signal: abort.signal,
+      },
+      {
+        isCurrent: () => !abort.signal.aborted,
+        readToolTurn: () => ({
+          effectiveMode: 'default',
+          chosenMode: 'default',
+          neverAsks: false,
+          unattended: false,
+          session,
+          signal: abort.signal,
+        }),
+      }
+    );
+    const approvals = new ApprovalService(db);
+    const hold = loopbackHold(principals, approvals);
+    const hidden = new Set(LOOPBACK_HIDDEN_TOOL_NAMES);
+    const listener = await startConnectorRuntimeMcpListener({
+      principals,
+      port: 0,
+      // No external connected apps in this fixture. Doe still discovers the
+      // separate protocol server, whose empty tool list is a real response.
+      serverFactory: () => {
+        const server = new McpServer(
+          { name: 'witness-connections', version: '1' },
+          { capabilities: { tools: {} } }
+        );
+        server.server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: [] }));
+        return server;
+      },
+      agentServerFactory: async (principal) => {
+        const identity = await principals.identityFor(principal);
+        if (!identity) return null;
+        return agentToolsServer({ db, registry, hold }, principal, identity, hidden, hidden);
+      },
+    });
+    closeListener = listener.close;
+    const thread =
+      runtime === 'codex'
+        ? threadKeys.mint({
+            runtime,
+            canonicalSessionId: CHAT_ID,
+            canonicalCwd: home,
+            processKey: 'witness-process',
+          })
+        : undefined;
+    if (thread) {
+      threadKeys.attach(thread.keyId, {
+        bindingId: binding.bindingId,
+        canonicalSessionId: CHAT_ID,
+      });
+    }
+    return {
+      home,
+      chatId: CHAT_ID,
+      signal: abort.signal,
+      session,
+      approvals,
+      mesh,
+      registry,
+      threadKey: thread?.key,
+      injection: {
+        url: listener.url,
+        agentToolsUrl: listener.agentUrl,
+        headers: connectorRuntimeHeaders({
+          bearer: binding.bearer,
+          runtime,
+          canonicalCwd: home,
+        }),
+      },
+      endRun() {
+        store.move(run, 'ended', {
+          ending: 'completed',
+          endedAt: store.stamp(),
+        });
+      },
+      dispose,
+    };
+  } catch (error) {
+    await dispose();
+    throw error;
+  }
+}
+
+/** Common boot, live run and listener inputs for the runtime adapter witnesses. */
+export type NativeToolsWitness = Awaited<ReturnType<typeof nativeToolsWitness>>;
