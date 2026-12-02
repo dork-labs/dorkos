@@ -22,7 +22,8 @@ import {
   type PermissionAreaId,
   type SpaceInCall,
 } from '@dorkos/shared/permissions';
-import { memberDirectory, type MemberCaller, type MemberDirectory } from './member-directory.js';
+import { memberAccount, memberDirectory, type MemberCaller } from './member-directory.js';
+import type { MemberDirectory } from './member-directory.js';
 import { NAMED_ACTIONS, type NamedActionName, type NamedActionRow } from './named-actions.js';
 
 export type { NamedActionName } from './named-actions.js';
@@ -60,8 +61,9 @@ export interface CapabilityCallerFacts {
   readonly agentIdentityPresented?: boolean;
   /** The calling chat's session id. */
   readonly sessionId?: string;
-  /** The signed-in account the session gate proved. */
+  /** The signed-in account the session gate proved, and its legacy-key mark (`sessionAccountFacts`). */
   readonly userId?: string;
+  readonly legacyMcpKey?: true;
 }
 
 /** The one audit line a refusal writes (§7.2), shaped for the audit trail's `recordAudit`. */
@@ -102,9 +104,7 @@ export function capabilityCaller(facts: CapabilityCallerFacts): MemberCaller {
       : {}),
     agentTokenPresented: facts.identity !== undefined || facts.agentIdentityPresented === true,
     ...(facts.sessionId !== undefined ? { chatSessionId: facts.sessionId } : {}),
-    ...(facts.userId !== undefined
-      ? { account: { userId: facts.userId, browserSession: false } }
-      : {}),
+    ...memberAccount('capability', facts),
   };
 }
 

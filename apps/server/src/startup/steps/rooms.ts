@@ -1,6 +1,6 @@
 import { configManager } from '../../services/core/config-manager.js';
 import { introductionsOnAtStartup } from '../../services/rooms/introductions/introducer.js';
-import { getRunRecord, setRoomSlotSeat } from '../../services/runs/index.js';
+import { getRunRecord, setRoomSlotSeat, turnPort } from '../../services/runs/index.js';
 import { roomAudience, roomReadCursors } from '../../services/rooms/service/room-audience.js';
 /**
  * Rooms: read state, the rooms graph, remote community mirrors and
@@ -305,6 +305,7 @@ export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
     store: roomStore,
     authors: roomAuthors,
     rooms: roomService,
+    turns: turnPort(),
   });
 
   // The REAL name a bridged group sees prefixed on an operator's post (chats-

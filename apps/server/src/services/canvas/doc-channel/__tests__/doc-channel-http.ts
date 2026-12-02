@@ -22,7 +22,7 @@ export function composeDocChannelHttp(deps: ComposeDeps) {
   const roomViewerFacts = { authorFacts: roomAuthorFacts, workSpace: roomWorkSpace };
   return createDocChannelHttpComposition({
     ...deps,
-    resolveRoomCaller: resolveCaller,
+    resolveRoomCaller: (caller, access) => resolveCaller(caller, access, 'doc-channel'),
     roomViewerFacts,
     identifyCaller,
   });

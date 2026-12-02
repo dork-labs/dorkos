@@ -131,7 +131,7 @@ function directChat(cell: ParityCell, name: keyof typeof DIRECT_CHAT, ask: Ask) 
   const facts = requestFactsOf(cell, method);
   let viewer: AuthorRecord;
   try {
-    viewer = resolveCaller(facts, access);
+    viewer = resolveCaller(facts, access, 'room-route');
   } catch (err) {
     return refusalOf(err);
   }
@@ -147,7 +147,7 @@ function searchScope(cell: ParityCell, ask: Ask) {
   const facts = requestFactsOf(cell, 'GET');
   let caller: AuthorRecord;
   try {
-    caller = resolveCaller(facts, 'read');
+    caller = resolveCaller(facts, 'read', 'search');
   } catch (err) {
     return refusalOf(err);
   }
@@ -166,7 +166,7 @@ function searchWording(cell: ParityCell, ask: Ask) {
   }
   let caller: AuthorRecord | undefined;
   try {
-    caller = resolveCaller(requestFactsOf(cell, 'GET'), 'read');
+    caller = resolveCaller(requestFactsOf(cell, 'GET'), 'read', 'search');
   } catch {
     caller = undefined;
   }

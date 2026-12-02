@@ -118,7 +118,7 @@ async function withServerLogExcerpt(submission: FeedbackSubmission): Promise<Fee
  */
 function reporterViewer(c: Context<ApiEnv>): RoomViewer | undefined {
   try {
-    return resolveCallerViewer(honoRequestFacts(c), 'read').viewer();
+    return resolveCallerViewer(honoRequestFacts(c), 'read', 'feedback').viewer();
   } catch {
     return undefined;
   }

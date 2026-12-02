@@ -107,7 +107,7 @@ function personOrRefuse(c: Context<ApiEnv>): AuthorRecord | Response {
   let caller: AuthorRecord;
   try {
     // A read position is the reader's own bookkeeping, never a word in the room.
-    caller = resolveCaller(honoRequestFacts(c), 'read');
+    caller = resolveCaller(honoRequestFacts(c), 'read', 'read-cursors');
   } catch (err) {
     // No caller resolved, so nobody is the owner here.
     return sendRoomError(c, err, 'read-cursors', () => false);

@@ -38,17 +38,11 @@ beforeEach(() => {
 
 describe('resolveCaller with an owner', () => {
   it('lets a caller with no session read as the owner', () => {
-    expect(resolveCaller(facts(), 'read').id).toBe('owner-author');
+    expect(resolveCaller(facts(), 'read', 'room-route').id).toBe('owner-author');
   });
 
   it('refuses a write with no session: it could be any program here', () => {
-    expect(() => resolveCaller(facts(), 'write')).toThrow(
-      expect.objectContaining({ code: 'PERSON_SESSION_REQUIRED' })
-    );
-  });
-
-  it('treats a call that says nothing as a write', () => {
-    expect(() => resolveCaller(facts())).toThrow(
+    expect(() => resolveCaller(facts(), 'write', 'room-route')).toThrow(
       expect.objectContaining({ code: 'PERSON_SESSION_REQUIRED' })
     );
   });
@@ -59,22 +53,22 @@ describe('resolveCaller with an owner', () => {
       credential: 'api-key' as const,
       credentialId: 'key-1',
     };
-    expect(resolveCaller(facts(key), 'read').id).toBe('owner-author');
-    expect(() => resolveCaller(facts(key), 'write')).toThrow(
+    expect(resolveCaller(facts(key), 'read', 'room-route').id).toBe('owner-author');
+    expect(() => resolveCaller(facts(key), 'write', 'room-route')).toThrow(
       expect.objectContaining({ code: 'PERSON_SESSION_REQUIRED' })
     );
   });
 
   it('lets the owner’s browser session write as the owner', () => {
     const session = { userId: 'user_owner', credential: 'cookie' as const };
-    expect(resolveCaller(facts(session), 'write').id).toBe('owner-author');
+    expect(resolveCaller(facts(session), 'write', 'room-route').id).toBe('owner-author');
   });
 });
 
 describe('resolveCaller with nobody owning this install yet', () => {
   it('lets the person at this computer write, as before', () => {
     state.owner = null;
-    expect(resolveCaller(facts(), 'write').id).toBe('owner-author');
+    expect(resolveCaller(facts(), 'write', 'room-route').id).toBe('owner-author');
   });
 });
 
@@ -84,7 +78,7 @@ function answer(
   access: 'read' | 'write'
 ) {
   try {
-    return resolveCaller(f, access).id;
+    return resolveCaller(f, access, 'room-route').id;
   } catch (err) {
     const { code, message } = err as { code: string; message: string };
     return `${code}: ${message}`;
@@ -163,5 +157,43 @@ describe('V7: every route cell of member-checks §6.3, before and after G4', () 
     expect([answer(f, 'read'), answer(f, 'write')]).toEqual([read, write]);
     // The same call twice answers the same: the ladder reads, and keeps nothing.
     expect([answer(f, 'read'), answer(f, 'write')]).toEqual([read, write]);
+  });
+});
+
+describe('the room route door and the legacy MCP key or an approval retry (DOR-5597)', () => {
+  const CANNOT = expect.objectContaining({ code: 'UNIDENTIFIED_CALLER' });
+  const legacy = {
+    userId: 'user_owner',
+    credential: 'api-key' as const,
+    credentialId: 'key-legacy',
+    legacyMcpKey: true as const,
+  };
+  const withRetry = (user?: RequestFacts['user']) => ({
+    ...facts(user),
+    headers: { 'x-dorkos-approval': 'approval-example' },
+  });
+
+  it('refuses the seeded legacy key a room read, though it is on the owner’s account', () => {
+    expect(() => resolveCaller(facts(legacy), 'read', 'room-route')).toThrow(CANNOT);
+    // A route that borrows the ladder without the room door's name reads it as before.
+    expect(resolveCaller(facts(legacy), 'read', 'search').id).toBe('owner-author');
+  });
+
+  it('refuses a room read that carries an approval token, with or without a session', () => {
+    expect(() => resolveCaller(withRetry(), 'read', 'room-route')).toThrow(CANNOT);
+    const session = { userId: 'user_owner', credential: 'cookie' as const };
+    expect(() => resolveCaller(withRetry(session), 'read', 'room-route')).toThrow(CANNOT);
+    // A route off the list keeps its own check for the token and reads as before.
+    expect(resolveCaller(withRetry(), 'read', 'search').id).toBe('owner-author');
+  });
+
+  it('still reads an agent turn that carries the header as that agent', () => {
+    const agent = { agentPath: '/agents/example', displayName: 'Example' };
+    const caller = {
+      ...withRetry(),
+      headers: { 'x-dorkos-approval': 'approval-example', 'x-dorkos-agent': 'token-example' },
+      agentIdentity: agent as RequestFacts['agentIdentity'],
+    };
+    expect(resolveCaller(caller, 'read', 'room-route').id).toBe('agent-author');
   });
 });

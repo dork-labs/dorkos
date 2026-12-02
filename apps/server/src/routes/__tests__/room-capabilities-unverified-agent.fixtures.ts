@@ -177,7 +177,7 @@ export function mcpApp(registry: CapabilityRegistry): RequestListener {
         undefined,
         registry,
         caller.identity,
-        caller.userId,
+        caller,
         caller.agentIdentityPresented
       )
     ),

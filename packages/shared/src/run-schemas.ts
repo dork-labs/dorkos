@@ -103,6 +103,31 @@ export type RunNotice = z.infer<typeof RunNoticeSchema>;
 export const LIVE_RUN_STATUSES: readonly RunStatus[] = ['starting', 'started', 'running'];
 
 /**
+ * Whether this reading of a run is the moment its message reached the agent: the `delivered` fact moved it to `running`, or it ended straight from
+ * `started` without one. A space-side file that used to hear the dispatcher's
+ * "a message started" hook reads this from the run record instead (spec
+ * `turns-survive-restarts` §3.4.1, T17a).
+ *
+ * Not at `started`: the record says `started` before the dispatcher's pause
+ * check, so a start a pause holds goes `started` then back to `queued`
+ * (transition 14) without the agent seeing anything. A run the runtime opened
+ * by itself carried no message, so it never counts; a caller's run and a
+ * continuation recovery started both do.
+ *
+ * @param run - The run, as the space face's `watch` hands it over.
+ */
+export function wordsReachedAgent(run: {
+  openedBy: 'caller' | 'runtime' | 'recovery';
+  status: RunStatus;
+  startedAt: string | null;
+  deliveredAt: string | null;
+}): boolean {
+  if (run.openedBy === 'runtime') return false;
+  if (run.status === 'running') return true;
+  return run.status === 'ended' && run.startedAt !== null && run.deliveredAt === null;
+}
+
+/**
  * One run of a chat, as every device reads it (spec §4.6). Read from the run
  * record, never rebuilt from the stream, so a turn whose process died never
  * reads "working".

@@ -64,7 +64,7 @@ export function resolveCommunityOwner(c: Context<ApiEnv>): string | Response {
   }
   let caller;
   try {
-    caller = resolveCaller(facts);
+    caller = resolveCaller(facts, 'write', 'space-connections');
   } catch {
     return problem(c, 'person_only', { detail: 'An agent can’t manage space connections.' });
   }

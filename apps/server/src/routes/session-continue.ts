@@ -84,7 +84,7 @@ function requirePersonAndSession(c: Context<ApiEnv>): string | Response {
   if (!sessionId) return invalidSessionId(c);
   let caller;
   try {
-    caller = resolveCaller(honoRequestFacts(c));
+    caller = resolveCaller(honoRequestFacts(c), 'write', 'session-continue');
   } catch (err) {
     // No caller was resolved, so no refusal here is worded for the owner.
     return sendRoomError(c, err, 'session-continue', () => false);

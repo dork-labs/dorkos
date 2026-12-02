@@ -21,13 +21,13 @@ import { and, desc, eq, gt, inArray } from 'drizzle-orm';
 import type { MeshCore } from '@dorkos/mesh';
 import { agentConnectionAttachments, pulseRuns, pulseSchedules, type Db } from '@dorkos/db';
 import { resolveWorkingHours, zonedDay } from '@dorkos/shared/working-hours';
+import { wordsReachedAgent } from '@dorkos/shared/run-schemas';
 import { configManager } from '../core/config-manager.js';
 import { runsSchedules } from '../core/agent-computer/sealed.js';
 import { runtimeRegistry } from '../core/runtime-registry.js';
 import type { TodoPromiseService } from '../todos/index.js';
 import { resolveAgentIdForPath } from '../mesh/agent-path-lookup.js';
 import { resolveSessionCwd } from '../workspace/resolve-session-cwd.js';
-import { onDispatchLifecycle } from '../session/message-dispatcher.js';
 import { auditTrail } from '../audit/audit-trail.js';
 import { liveWakersOffReader } from './wakers-off/live-wakers-off.js';
 import { setWakersOffReader } from './wakers-off/wakers-off-capability.js';
@@ -356,9 +356,12 @@ function follow(
     wakeAgent(event.todoPromise.agentId, { type: 'commitment-due', eventId: event.todoPromise.id })
   );
   // A turn started by any other message in a beat chat is an ordinary turn (§7.2).
-  const unwatchTurns = onDispatchLifecycle((event) => {
-    if (event.phase === 'started') noteTurnStarted(event.sessionId, event.messageId);
-  });
+  // Read from the run record: a beat names its run by its message id before it
+  // starts, so the beat's own run never reads as another message's.
+  const unwatchTurns =
+    deps.turnPort()?.watch((run) => {
+      if (wordsReachedAgent(run)) noteTurnStarted(run.sessionId, run.id);
+    }) ?? (() => undefined);
   const unwatchConfig = configManager.onChange((change) => {
     if (change.sections.includes('heartbeats')) apply();
     // New hours or a new away: every report timer reads them.
