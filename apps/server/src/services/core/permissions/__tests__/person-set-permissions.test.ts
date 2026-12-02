@@ -118,14 +118,22 @@ describe('stricterPermissions', () => {
 
 describe('PersonSetPermissions', () => {
   it('gives every agent the defaults until it has been seeded', () => {
-    const record = new PersonSetPermissions({ file: recordFile(), logger: quiet });
+    const record = new PersonSetPermissions({
+      file: recordFile(),
+      logger: quiet,
+      defaults: () => context,
+    });
     record.set('a', { filesAndCommands: 'autonomy' });
     expect(record.isSeeded()).toBe(false);
     expect(record.get('a')).toBeUndefined();
   });
 
   it('keeps a person’s change made while the seed was running', () => {
-    const record = new PersonSetPermissions({ file: recordFile(), logger: quiet });
+    const record = new PersonSetPermissions({
+      file: recordFile(),
+      logger: quiet,
+      defaults: () => context,
+    });
     record.set('a', { filesAndCommands: 'autonomy' });
     record.seed(new Map([['a', { filesAndCommands: 'act' } as AgentPermissions]]));
     expect(record.get('a')).toEqual({ filesAndCommands: 'autonomy' });
@@ -133,17 +141,17 @@ describe('PersonSetPermissions', () => {
 
   it('keeps what DorkOS wrote across a restart', () => {
     const file = recordFile();
-    const record = new PersonSetPermissions({ file, logger: quiet });
+    const record = new PersonSetPermissions({ file, logger: quiet, defaults: () => context });
     record.seed(new Map());
     record.set('a', { filesAndCommands: 'autonomy' });
-    const again = new PersonSetPermissions({ file, logger: quiet });
+    const again = new PersonSetPermissions({ file, logger: quiet, defaults: () => context });
     expect(again.get('a')).toEqual({ filesAndCommands: 'autonomy' });
   });
 
   it('fails closed on a record it cannot read', () => {
     const file = recordFile();
     fs.writeFileSync(file, '{not json');
-    const record = new PersonSetPermissions({ file, logger: quiet });
+    const record = new PersonSetPermissions({ file, logger: quiet, defaults: () => context });
     expect(record.isSeeded()).toBe(false);
     expect(record.get('a')).toBeUndefined();
   });
@@ -166,7 +174,11 @@ describe('seeding from history', () => {
 
   // Security's case: an agent wrote Bypass into its own file before the upgrade.
   it('brings an agent that raised itself before the upgrade back to the person’s value', async () => {
-    const record = new PersonSetPermissions({ file: recordFile(), logger: quiet });
+    const record = new PersonSetPermissions({
+      file: recordFile(),
+      logger: quiet,
+      defaults: () => context,
+    });
     const files: Record<string, AgentPermissions> = {
       '/a/raised': { filesAndCommands: 'autonomy' },
       '/a/never-set': { filesAndCommands: 'autonomy' },
@@ -200,7 +212,11 @@ describe('seeding from history', () => {
   });
 
   it('seeds only once', async () => {
-    const record = new PersonSetPermissions({ file: recordFile(), logger: quiet });
+    const record = new PersonSetPermissions({
+      file: recordFile(),
+      logger: quiet,
+      defaults: () => context,
+    });
     record.seed(new Map([['a', { filesAndCommands: 'ask' } as AgentPermissions]]));
     await seedPersonSetPermissions({
       personSet: record,

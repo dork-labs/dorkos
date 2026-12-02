@@ -279,6 +279,10 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   const personSetPermissions = new PersonSetPermissions({
     file: path.join(dorkHome, 'permissions', 'person-set-agent-permissions.json'),
     logger,
+    // An entry the agent id fold can't vouch for, or one for an agent it
+    // holds, only narrows against these (DOR-5632).
+    defaults: () => narrowingContext(configManager, refs.capabilityRegistry),
+    held: (agentId) => arrivalRecord.isHeld(agentId),
   });
   // The tasks and agents that said they read outside text, kept where no agent
   // can write: a file edited back to false never clears one (DOR-3969).

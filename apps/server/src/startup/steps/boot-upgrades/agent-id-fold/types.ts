@@ -8,6 +8,14 @@
 export interface FoldedAgentId {
   readonly oldId: string;
   readonly newId: string;
+  /**
+   * A move driven by the fold's audit entries alone, unchecked against the
+   * install id (DOR-5632, P3). Every store that limits the agent adds an entry
+   * under the new id and keeps the old one, so nothing is dropped. A store
+   * marked `grants` runs only on a fold the install id or the agent's own
+   * folder backs, and its mover may move outright.
+   */
+  readonly carryOnly?: boolean;
 }
 
 /**

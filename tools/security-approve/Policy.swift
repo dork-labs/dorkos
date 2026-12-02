@@ -158,6 +158,15 @@ let gatePathEntries = #"""
 ^apps/server/src/startup/mac-home/
 ^apps/server/src/lib/(request-classifier|server-role)\.ts$
 ^apps/server/src/startup/test-composition/
+^apps/server/src/startup/steps/boot-upgrades/fold-agent-ids\.ts$
+^apps/server/src/startup/steps/boot-upgrades/agent-id-fold/
+^packages/shared/src/agent-id-fold\.ts$
+^apps/server/src/lib/identity/agent-id-fold\.ts$
+^packages/db/src/agent-id-columns\.ts$
+^apps/server/src/lib/instance-id\.ts$
+^apps/server/src/startup/steps/session-services\.ts$
+^apps/server/src/services/core/agent-observation/outside-change-observer\.ts$
+^apps/server/src/services/notifications/emitters/install-id-missing\.ts$
 ^apps/server/src/lib/git-safety\.ts$
 ^packages/shared/src/safe-git\.ts$
 ^apps/server/src/services/session/message-dispatcher(\.ts$|/)

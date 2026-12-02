@@ -745,13 +745,26 @@ export async function upsertAutoImported(
   }
   if (upserted === 'duplicate-id') {
     const incumbent = deps.registry.get(manifest.id);
-    // The row is what made `upsert` refuse, so it is there. Belt-and-braces
-    // against a concurrent unregister between the two reads: with no incumbent
-    // there is no conflict left, so let the registration through.
+    // No row holds the id when `upsert` refused it for an agent elsewhere still
+    // under the old name it folds from (DOR-5632, S-A), or when that row was
+    // unregistered between the two reads. Either way the retry decides: it
+    // refuses again in the first case, and lets the registration through in
+    // the second.
     if (incumbent === undefined) {
       // Whatever the retry says is the answer — reporting `registered` for a
       // second refusal would put the lie back one layer down.
-      if (deps.registry.upsert(entry) === 'duplicate-id') return 'duplicate-id';
+      if (deps.registry.upsert(entry) === 'duplicate-id') {
+        // No row to name, so say why, or the agent just never appears.
+        deps.logger.warn(
+          '[mesh] refused an agent whose id belongs to an agent elsewhere still under its old name',
+          {
+            event: 'mesh.identity.held_by_old_name',
+            agentId: manifest.id,
+            projectPath,
+          }
+        );
+        return 'duplicate-id';
+      }
     } else if (await incumbentReleasedManifest(incumbent.projectPath, manifest.id, deps)) {
       previous = { namespace: incumbent.namespace, projectPath: incumbent.projectPath };
       deps.registry.relocate(manifest.id, projectPath);

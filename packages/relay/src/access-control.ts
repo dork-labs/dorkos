@@ -197,7 +197,8 @@ export class AccessControl {
     }
 
     for (const rule of this.rules) {
-      if (matchesThroughFold(from, rule.from) && matchesThroughFold(to, rule.to)) {
+      const grants = rule.action === 'allow';
+      if (matchesThroughFold(from, rule.from, grants) && matchesThroughFold(to, rule.to, grants)) {
         return {
           allowed: rule.action === 'allow',
           matchedRule: rule,
