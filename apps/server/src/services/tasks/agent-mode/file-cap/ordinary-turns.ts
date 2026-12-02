@@ -13,8 +13,7 @@
  * @module services/tasks/agent-mode/file-cap/ordinary-turns
  */
 import type { TaskStore } from '../../task-store.js';
-import { runtimeRegistry } from '../../../core/runtime-registry.js';
-import { listRecentSessions } from '../../../session/catalog/recent-sessions.js';
+import type { RecentChats } from '../../../rooms/welcome-back/work-source.js';
 import { liveRunOriginSources, startedByScheduledRun } from '../agent-mode-run-origin.js';
 import { beatSessionsOf } from '../agent-mode-beats.js';
 
@@ -26,6 +25,20 @@ export const ORDINARY_TURN_WINDOW_DAYS = 7;
 
 /** How many of the agent's newest chats are looked at. */
 const CHATS_READ = 50;
+
+/** Where the agent's chats are read; none until startup hands it in, so none reads. */
+let recentChats: RecentChats | null = null;
+
+/**
+ * Where an agent's newest chats are read: the runtimes' own list reads (spec
+ * `space-computer-contract` §6.2), handed in at startup. `null` forgets it, and
+ * then no history can be read, which the row note says as a person's approval.
+ *
+ * @param source - The reader.
+ */
+export function setRecentChatsSource(source: RecentChats | null): void {
+  recentChats = source;
+}
 
 /** Answers whether an agent had an ordinary turn lately; injected in tests. */
 export type OrdinaryTurnsSource = (agentPath: string, agentId: string) => Promise<boolean>;
@@ -42,12 +55,9 @@ export function liveOrdinaryTurns(
 ): OrdinaryTurnsSource {
   return async (agentPath, agentId) => {
     try {
+      if (!recentChats) return false;
       const beats = beatSessionsOf(agentId);
-      const { sessions } = await listRecentSessions({
-        runtimes: runtimeRegistry.listRuntimes(),
-        agentPaths: [agentPath],
-        limit: CHATS_READ,
-      });
+      const sessions = await recentChats([agentPath], CHATS_READ);
       const since = now() - ORDINARY_TURN_WINDOW_DAYS * 24 * 60 * 60 * 1000;
       const origins = liveRunOriginSources(store);
       return sessions.some(

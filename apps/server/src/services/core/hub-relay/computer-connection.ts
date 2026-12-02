@@ -41,13 +41,9 @@ import {
   encodeRelayFrame,
   missingRelayFeature,
   parseRelayResult,
-  type RelayComputerFrame,
   type RelayDevice,
   type RelayError,
   type RelayRequest,
-  type RelayResultBody,
-  type RelayResultOp,
-  type RelayVersionRange,
   type RelayWebFrame,
 } from '@dorkos/shared/session-relay';
 import { logger } from '../../../lib/logger.js';
@@ -56,8 +52,15 @@ import {
   type PendingHubChannel,
   type RelayChannel,
 } from '../session-relay/channel.js';
-import type { LinkedComputer } from './computer-store.js';
-import { AgentComputerLink, type AgentComputerHomeOptions } from './agent-computer-hello.js';
+import { AgentComputerLink } from './agent-computer-hello.js';
+import type {
+  HubComputerConnectionOptions,
+  OpenStream,
+  PendingRequest,
+  RelayCallRequest,
+  RelayCallResult,
+  RelayStreamFrame,
+} from './connection-types.js';
 import type { ComputerHello } from './computer-status/home-computers.js';
 import {
   RELAY_BAD_ANSWER,
@@ -67,7 +70,16 @@ import {
   RELAY_TIMED_OUT,
 } from './relay-call-errors.js';
 import type { RelayFeaturesFrame } from '@dorkos/shared/session-relay-agent-computer';
-import type { AgentComputerFeature } from '@dorkos/shared/wire/features';
+import { wireFeatureRefusal, type AgentComputerFeature } from '@dorkos/shared/wire/features';
+import {
+  READ_FEATURES,
+  REMOTE_MAX_OPEN_READS,
+  encodeReadRequestFrame,
+  isReadOp,
+  type RawStreamAsk,
+  type ReadAsk,
+  type ReadRequest,
+} from '@dorkos/shared/wire/reads';
 
 /** How long a computer has to send `hello`, then `finish`, before the dial is dropped. */
 export const HUB_RELAY_HANDSHAKE_TIMEOUT_MS = 15_000;
@@ -81,66 +93,14 @@ export const HUB_RELAY_SILENCE_TIMEOUT_MS = 90_000;
 /** How long one request waits for its answer. */
 export const HUB_RELAY_REQUEST_TIMEOUT_MS = 30_000;
 
-/**
- * The hub's long-lived signing key and its origin, injected so this module
- * never reads a key itself. The key signs relay transcripts and nothing else.
- */
-export interface HubRelaySigner {
-  /** Sign bytes with the hub's Ed25519 key. */
-  sign(data: Uint8Array): Buffer | Uint8Array;
-  /** The hub's origin as computers pin it (`https://…`, no path). */
-  origin: string;
-}
-
-/** The few things the connection needs from a server-side WebSocket. */
-export interface HubRelaySocket {
-  send(text: string): void;
-  close(code?: number, reason?: string): void;
-  on(event: 'message', listener: (data: unknown, isBinary?: boolean) => void): void;
-  on(event: 'close', listener: () => void): void;
-  on(event: 'error', listener: (error: Error) => void): void;
-}
-
-/** A request answered by one `result`: every request but opening a stream. */
-export type RelayCallRequest = Exclude<RelayRequest, { op: 'session.stream' }>;
-
-/** A request's outcome: the checked answer body, or why there is none. */
-export type RelayCallResult<Op extends RelayResultOp = RelayResultOp> =
-  { ok: true; body: RelayResultBody<Op> } | { ok: false; error: RelayError };
-
-/** One frame of a durable session stream, as the computer relays it. */
-export type RelayStreamFrame = Extract<RelayComputerFrame, { type: 'stream.frame' }>['frame'];
-
-/** What a connection is told and given. */
-export interface HubComputerConnectionOptions extends AgentComputerHomeOptions {
-  /** The upgraded socket. */
-  socket: HubRelaySocket;
-  /** The linked computer the dial's secret belongs to. */
-  computer: Pick<LinkedComputer, 'computerId' | 'computerKey'>;
-  /** The hub's signing key and origin. */
-  signer: HubRelaySigner;
-  /** Called once, when the computer's `finish` verifies. */
-  onOpen?: (connection: HubComputerConnection) => void;
-  /** Called once, when the connection ends for any reason. */
-  onClose?: (connection: HubComputerConnection) => void;
-  /** Override for tests. */
-  requestTimeoutMs?: number;
-  /** Override for tests; defaults to this build's versions. */
-  versions?: RelayVersionRange;
-}
-
-interface PendingRequest {
-  op: RelayResultOp;
-  resolve: (result: RelayCallResult) => void;
-  timer: ReturnType<typeof setTimeout>;
-}
-
-interface OpenStream {
-  /** The id of the request that opened it, which an `error` refusing it names. */
-  requestId: string;
-  onFrame: (frame: RelayStreamFrame) => void;
-  onEnd: (error?: RelayError) => void;
-}
+export type {
+  HubComputerConnectionOptions,
+  HubRelaySigner,
+  HubRelaySocket,
+  RelayCallRequest,
+  RelayCallResult,
+  RelayStreamFrame,
+} from './connection-types.js';
 
 type State =
   | { state: 'hello' }
@@ -276,7 +236,7 @@ export class HubComputerConnection {
     };
     const requestId = this.mintId('r');
     const refused =
-      this.refusal(request, this.streams.size >= SESSION_RELAY_MAX_OPEN_STREAMS) ??
+      this.refusal(request, !this.roomFor(false)) ??
       (this.sendInner(this.requestFrame(requestId, request, device))
         ? null
         : RELAY_REQUEST_TOO_LARGE);
@@ -289,6 +249,62 @@ export class HubComputerConnection {
     return () => {
       if (this.forgetStream(streamId)) this.sendInner({ type: 'stream.close', streamId });
     };
+  }
+
+  /**
+   * Open one read on an agent computer (step W8): its answer, or its changes,
+   * come as stream frames, and `onEnd` is called exactly once. Refused before
+   * anything is sent when the read was not agreed on this connection.
+   *
+   * @param ask - The read, or a chat's raw stream, without the stream it opens.
+   * @param onFrame - Each frame, in order.
+   * @param onEnd - The read ended; `error` says why when it failed.
+   * @returns Close the read from this side.
+   */
+  openRead(
+    ask: ReadAsk | RawStreamAsk,
+    onFrame: (frame: RelayStreamFrame) => void,
+    onEnd: (error?: RelayError) => void
+  ): () => void {
+    const streamId = this.mintId('s');
+    const requestId = this.mintId('r');
+    const answered = isReadOp(ask.op) && ask.op !== 'sessions.watch';
+    const feature = isReadOp(ask.op) ? READ_FEATURES[ask.op] : 'session.snapshot';
+    const encoded = encodeReadRequestFrame(requestId, { ...ask, streamId } as ReadRequest);
+    const refused =
+      this.current.state !== 'open'
+        ? RELAY_COMPUTER_OFFLINE
+        : !this.agreedFeatures.includes(feature)
+          ? wireFeatureRefusal(feature)
+          : !this.roomFor(answered)
+            ? RELAY_HUB_BUSY
+            : encoded !== null && this.sendText(encoded)
+              ? null
+              : RELAY_REQUEST_TOO_LARGE;
+    if (refused) {
+      queueMicrotask(() => onEnd(refused));
+      return () => undefined;
+    }
+    this.streams.set(streamId, { requestId, onFrame, onEnd, answered });
+    this.streamByRequest.set(requestId, streamId);
+    return () => {
+      if (this.forgetStream(streamId)) this.sendInner({ type: 'stream.close', streamId });
+    };
+  }
+
+  /**
+   * Whether another stream may open. Reads answered in parts have
+   * {@link REMOTE_MAX_OPEN_READS} places of their own, on top of the
+   * {@link SESSION_RELAY_MAX_OPEN_STREAMS} every other stream (a chat's, raw
+   * or not, and a list watch) shares as on any connection, so neither starves
+   * the other and the hub's chat view keeps all of its places.
+   *
+   * @param answered - Whether it is a read answered in parts.
+   */
+  private roomFor(answered: boolean): boolean {
+    const reads = [...this.streams.values()].filter((stream) => stream.answered).length;
+    if (answered) return reads < REMOTE_MAX_OPEN_READS;
+    return this.streams.size - reads < SESSION_RELAY_MAX_OPEN_STREAMS;
   }
 
   /**

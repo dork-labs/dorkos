@@ -124,6 +124,7 @@ import type { ServerRefs } from '../server-refs.js';
 import { wireScheduledChatMoves } from '../space-views.js';
 import { setCallerOwnerReader } from '../../routes/capability-caller.js';
 import { startSpaceComputers } from '../space-computers.js';
+import { startForwardingRuntimes } from '../reads/forwarding-runtimes.js';
 import { currentServerRole } from '../../lib/server-role.js';
 import { requireRecordSink } from '../../services/session/turn-port/index.js';
 import { RoomTurnAnswers } from '../../services/rooms/turn-answers/turn-answers.js';
@@ -165,6 +166,7 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   });
   // The computer records: the home's own, and a record for each agent computer (W5).
   await startSpaceComputers({ db, dorkHome, role: currentServerRole() });
+  startForwardingRuntimes({ dorkHome, role: currentServerRole() });
   const connectorAuthorityCleanup = new ConnectorAuthorityCleanupService({ db });
   const connectorBootEpoch = randomUUID();
   const sessionConnectorAttachmentStore = new SessionConnectorAttachmentStore(db);

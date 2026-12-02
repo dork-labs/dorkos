@@ -38,7 +38,7 @@ import type {
   SessionOpts,
   MessageOpts,
   CommandIntentOpts,
-  SseResponse,
+  LockHolder,
   AgentRegistryPort,
   RelayPort,
   SessionSettingsPort,
@@ -1819,12 +1819,12 @@ export class ClaudeCodeRuntime implements AgentRuntime {
   // ---------------------------------------------------------------------------
 
   /** @inheritdoc */
-  acquireLock(sessionId: string, clientId: string, res: SseResponse, token?: symbol): boolean {
+  acquireLock(sessionId: string, clientId: string, res: LockHolder, token?: symbol): boolean {
     return this.lockManager.acquireLock(sessionId, clientId, res, token);
   }
 
   /** @inheritdoc */
-  acquireRuntimeLock(sessionKey: string, res: SseResponse, token?: symbol): boolean {
+  acquireRuntimeLock(sessionKey: string, res: LockHolder, token?: symbol): boolean {
     return this.lockManager.acquireRuntimeLock(sessionKey, res, token);
   }
 

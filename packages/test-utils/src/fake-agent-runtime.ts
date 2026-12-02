@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 import type {
   AgentRuntime,
   DependencyCheck,
-  SseResponse,
+  LockHolder,
   SessionOpts,
   MessageOpts,
   CommandIntentOpts,
@@ -309,7 +309,7 @@ export class FakeAgentRuntime implements AgentRuntime {
    * Take the reserved `runtime:` lock holder. Answers `true` by default, as an
    * uncontended session's lock manager does.
    */
-  acquireRuntimeLock = vi.fn<(sessionKey: string, res: SseResponse, token?: symbol) => boolean>(
+  acquireRuntimeLock = vi.fn<(sessionKey: string, res: LockHolder, token?: symbol) => boolean>(
     () => true
   );
 
@@ -402,7 +402,7 @@ export class FakeAgentRuntime implements AgentRuntime {
     >()
     .mockResolvedValue({ content: '', newOffset: 0 });
   acquireLock = vi.fn<
-    (sessionId: string, clientId: string, res: SseResponse, token?: symbol) => boolean
+    (sessionId: string, clientId: string, res: LockHolder, token?: symbol) => boolean
   >(() => true);
   releaseLock = vi.fn<(sessionId: string, clientId: string, token?: symbol) => void>();
   isLocked = vi.fn<(sessionId: string, clientId?: string) => boolean>(() => false);

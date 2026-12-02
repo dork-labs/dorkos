@@ -24,7 +24,7 @@
  *
  * @module services/session/trigger-command-intent
  */
-import type { CommandIntentOpts, SseResponse } from '@dorkos/shared/agent-runtime';
+import type { CommandIntentOpts, LockHolder } from '@dorkos/shared/agent-runtime';
 import type { InterruptReceipt, StreamEvent } from '@dorkos/shared/types';
 import type { RuntimeCommandIntentId } from '@dorkos/shared/command-intents';
 import { COMMAND_INTENT_QUEUE_WAIT_MS } from '@dorkos/shared/command-intents';
@@ -44,7 +44,7 @@ export interface TriggerCommandIntentDeps {
    * The `token` is the per-turn lock identity so {@link releaseLock} can be
    * token-matched (a stale releaser from a superseded turn does nothing).
    */
-  acquireLock(sessionId: string, clientId: string, res: SseResponse, token?: symbol): boolean;
+  acquireLock(sessionId: string, clientId: string, res: LockHolder, token?: symbol): boolean;
   /** Release the session write-lock for this client (idempotent at the manager). */
   releaseLock(sessionId: string, clientId: string, token?: symbol): void;
   /** The runtime's command-intent generator (gated on capability by the caller). */

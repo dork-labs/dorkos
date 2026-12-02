@@ -11,7 +11,7 @@
  * up and releases.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import type { SseResponse } from '@dorkos/shared/agent-runtime';
+import type { LockHolder } from '@dorkos/shared/agent-runtime';
 import { SessionLockManager } from '../session-lock.js';
 import type { LockActivity } from '../session-lock.js';
 import { SESSIONS } from '../../../config/constants.js';
@@ -19,13 +19,13 @@ import { SESSIONS } from '../../../config/constants.js';
 const SESSION = 'sess-1';
 const CLIENT = 'client-A';
 
-/** A no-op SseResponse — the lock manager only registers a close handler on it. */
-function fakeRes(): SseResponse {
+/** A no-op LockHolder — the lock manager only registers a close handler on it. */
+function fakeRes(): LockHolder {
   return { on: vi.fn() };
 }
 
-/** An SseResponse that also vouches for its holder's liveness (DOR-782). */
-function livingRes(): SseResponse & LockActivity & { touch(): void } {
+/** An LockHolder that also vouches for its holder's liveness (DOR-782). */
+function livingRes(): LockHolder & LockActivity & { touch(): void } {
   let activityAt = Date.now();
   return {
     on: vi.fn(),
@@ -211,7 +211,7 @@ describe('SessionLockManager — activity-extended TTL (DOR-782)', () => {
     // trusting the probe forever.
     const mgr = new SessionLockManager();
     let personIsWaiting = true;
-    const res: SseResponse & LockActivity = {
+    const res: LockHolder & LockActivity = {
       on: vi.fn(),
       lastActivityAt: () => (personIsWaiting ? Date.now() : acquiredMoment),
     };

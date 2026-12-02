@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { sql, workLinks, type Db } from '@dorkos/db';
 import { logger } from '../../../lib/logger.js';
-import type { SseResponse } from '@dorkos/shared/agent-runtime';
+import type { LockHolder } from '@dorkos/shared/agent-runtime';
 import {
   createCanonicalRekey,
   disposeProjector,
@@ -55,7 +55,7 @@ function rekeyTurn(requestId: string, canonicalId: string): string {
   const step = createCanonicalRekey({
     sessionId: requestId,
     clientId: 'client-1',
-    holder: {} as SseResponse,
+    holder: {} as LockHolder,
     lockToken: Symbol('turn'),
     turnKey: () => key,
     onTurnKey: (next) => {
