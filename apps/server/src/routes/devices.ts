@@ -288,7 +288,7 @@ export function createDevicesRoutes(auth: () => Auth | undefined = getAuth): Hon
     if (checked !== true) return checked;
     const approved = approveNetworkSignIn(viewId, owner.userId);
     if (!approved) return gone();
-    recordSignInTrustChange(owner.userId, 'wifi-sign-in-approved');
+    recordSignInTrustChange(owner.userId, 'network-sign-in-approved');
     c.header('Cache-Control', 'no-store');
     return c.json(approved);
   });

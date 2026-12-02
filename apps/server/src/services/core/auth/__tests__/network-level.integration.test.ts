@@ -328,7 +328,7 @@ describe('the network level, end to end', () => {
       expect(before, at).toBeDefined();
       for (const allowed of [false, true]) {
         db.update(session)
-          .set({ wifiAgentTurnsAt: allowed ? new Date() : null })
+          .set({ networkAgentTurnsAt: allowed ? new Date() : null })
           .where(eq(session.route, 'wifi'))
           .run();
         const res = await call(method, at, 'wifi', network);

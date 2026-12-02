@@ -34,7 +34,7 @@ function seedSessions(allowed: readonly string[]): void {
         expiresAt: new Date(now.getTime() + 60 * 60 * 1000),
         updatedAt: now,
         lastActiveAt: now,
-        wifiAgentTurnsAt: allowed.includes(id) ? now : null,
+        networkAgentTurnsAt: allowed.includes(id) ? now : null,
       })
       .run();
   }
@@ -116,7 +116,7 @@ describe('a network device runs agents only once the owner allowed it at the com
   it('turning it off takes effect on the next turn', () => {
     seedSessions(['phone']);
     expect(networkTurnHeld(fromAppPage)).toBe(false);
-    store.db!.update(session).set({ wifiAgentTurnsAt: null }).run();
+    store.db!.update(session).set({ networkAgentTurnsAt: null }).run();
     expect(networkTurnHeld(fromAppPage)).toBe(true);
   });
 

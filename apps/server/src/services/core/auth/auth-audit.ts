@@ -156,7 +156,7 @@ export function recordSignInRateLimited(userAgent?: string): void {
 
 /** A change to how the owner's sign-ins are proved or what a device may do (DOR-3647, DOR-4744). */
 export type SignInTrustChange =
-  | 'wifi-sign-in-approved'
+  | 'network-sign-in-approved'
   | 'device-runs-agents-on'
   | 'device-runs-agents-off'
   | 'passkey-added'
@@ -166,8 +166,8 @@ export type SignInTrustChange =
 
 /** The audit action and the line Activity shows, per change. */
 const TRUST_CHANGES: Record<SignInTrustChange, { action: string; summary: string }> = {
-  'wifi-sign-in-approved': {
-    action: 'auth.wifi_sign_in_approved',
+  'network-sign-in-approved': {
+    action: 'auth.network_sign_in_approved',
     summary: 'A sign-in from your network was approved on this computer',
   },
   'device-runs-agents-on': {

@@ -512,7 +512,7 @@ describe('what a network device may do', () => {
     const id = (await turnFrom(device, true)).body.user.sessionId as string;
     const longAgo = new Date(Date.now() - NETWORK_SESSION_IDLE_SECONDS * 1000 - 60_000);
     db.update(session)
-      .set({ lastActiveAt: longAgo, createdAt: longAgo, wifiAgentTurnsAt: longAgo })
+      .set({ lastActiveAt: longAgo, createdAt: longAgo, networkAgentTurnsAt: longAgo })
       .where(eq(session.id, id))
       .run();
     resetNetworkActivityForTests();
@@ -541,7 +541,7 @@ describe('what a network device may do', () => {
     const id = (await turnFrom(device, true)).body.user.sessionId as string;
     // As a sign-in made before the code sign-in existed: no use time, opted in.
     db.update(session)
-      .set({ lastActiveAt: null, createdAt: new Date(), wifiAgentTurnsAt: new Date() })
+      .set({ lastActiveAt: null, createdAt: new Date(), networkAgentTurnsAt: new Date() })
       .where(eq(session.id, id))
       .run();
     resetNetworkActivityForTests();

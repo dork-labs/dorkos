@@ -97,7 +97,7 @@ describe('personProof from the network (DOR-5070)', () => {
           expiresAt: new Date(now.getTime() + 60 * 60 * 1000),
           updatedAt: now,
           lastActiveAt: now,
-          wifiAgentTurnsAt: id === 'phone' ? now : null,
+          networkAgentTurnsAt: id === 'phone' ? now : null,
         })
         .run();
     }

@@ -476,7 +476,7 @@ export interface CapabilityDefinition<
     preflight: CapabilityPreflightResult
   ) => Promise<
     | (() => Promise<Extract<GrantedApproval, { via: 'hold' }>>)
-    | { readonly keptCardBecause: 'wifi-open' }
+    | { readonly keptCardBecause: 'network-open' }
     | undefined
   >;
   /**

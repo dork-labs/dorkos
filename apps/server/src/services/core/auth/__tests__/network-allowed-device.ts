@@ -28,7 +28,7 @@ export function allowedNetworkDeviceDb(userId: string, ...sessionIds: string[]):
         expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
         updatedAt: now,
         lastActiveAt: now,
-        wifiAgentTurnsAt: now,
+        networkAgentTurnsAt: now,
       })
       .run();
   }

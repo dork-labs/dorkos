@@ -243,7 +243,7 @@ export function ApprovalServiceAction({
           {`High-risk action in ${action.serviceName}. Check it before you allow it.`}
         </p>
       )}
-      {action.keptCardBecause === 'wifi-open' && (
+      {action.keptCardBecause === 'network-open' && (
         <p data-slot="approval-kept-card" className="text-muted-foreground mt-0.5 text-xs">
           {NETWORK_KEPT_CARD_LINE}
         </p>

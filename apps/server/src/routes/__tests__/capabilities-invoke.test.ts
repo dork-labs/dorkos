@@ -63,7 +63,7 @@ vi.mock('../../services/core/auth/index.js', async (importOriginal) => ({
   readAuthDb: await (async () => {
     const { allowedNetworkDeviceDb } =
       await import('../../services/core/auth/__tests__/network-allowed-device.js');
-    const db = allowedNetworkDeviceDb('owner', 'network-sign-in');
+    const db = allowedNetworkDeviceDb('owner', 'sign-in');
     return () => db;
   })(),
 }));
@@ -487,12 +487,7 @@ describe('a network sign-in and capabilities (DOR-2969)', () => {
       {
         before: async (c, next) => {
           markIngress(c.env.incoming, 'wifi');
-          c.set('user', {
-            userId,
-            credential: 'cookie',
-            sessionId: 'network-sign-in',
-            route: 'wifi',
-          });
+          c.set('user', { userId, credential: 'cookie', sessionId: 'sign-in', route: 'wifi' });
           await next();
         },
       }

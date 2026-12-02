@@ -109,7 +109,7 @@ describe('a connected-app action says what it does (DOR-2504)', () => {
 
   // DOR-3242: an extra card at the desk must not read as a bug.
   it('says why it asks instead of waiting 60 seconds while network access is on', () => {
-    renderCard(connectorApproval({ ...GMAIL_DELETE, keptCardBecause: 'wifi-open' }));
+    renderCard(connectorApproval({ ...GMAIL_DELETE, keptCardBecause: 'network-open' }));
     expect(screen.getByText(NETWORK_KEPT_CARD_LINE)).toBeInTheDocument();
   });
 

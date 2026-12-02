@@ -131,7 +131,7 @@ describe('the cancel window below Full while the network is plain http', () => {
       start: vi.fn(async () => ({ holdId: 'h1', ended: new Promise(() => {}) })),
     } as unknown as DestructiveHoldService;
     expect(await cancelWindowFor(holds, context, preflight, sources(true))).toEqual({
-      keptCardBecause: 'wifi-open',
+      keptCardBecause: 'network-open',
     });
     expect(holds.start).not.toHaveBeenCalled();
     // On Careful there is no window to skip, so nothing to explain.

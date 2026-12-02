@@ -32,7 +32,7 @@ interface SessionRow {
   userAgent?: string | null;
   route?: string | null;
   lastActiveAt?: Date | string | null;
-  wifiAgentTurnsAt?: Date | string | null;
+  networkAgentTurnsAt?: Date | string | null;
 }
 
 /**
@@ -140,7 +140,7 @@ export async function listSignedInDevices(
       lastSeenAt: iso(row.updatedAt),
       current: row.id === currentSessionId,
       name: deviceNameOf(row.userAgent, isDesktopSignIn(row.token)),
-      ...(routeOf(row.route) === 'wifi' ? { runsAgents: row.wifiAgentTurnsAt != null } : {}),
+      ...(routeOf(row.route) === 'wifi' ? { runsAgents: row.networkAgentTurnsAt != null } : {}),
       sort: new Date(row.updatedAt).getTime(),
     }))
     .sort((a, b) => Number(b.current) - Number(a.current) || b.sort - a.sort)

@@ -174,7 +174,7 @@ export async function holdRequesterFor(
 }
 
 /** What a call kept to its card only because network access is open says on the card. */
-export const NETWORK_KEEPS_CARD = Object.freeze({ keptCardBecause: 'wifi-open' as const });
+export const NETWORK_KEEPS_CARD = Object.freeze({ keptCardBecause: 'network-open' as const });
 
 /**
  * Whether open network access is the one reason this call keeps its card: it is

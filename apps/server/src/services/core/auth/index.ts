@@ -92,7 +92,7 @@ type AuthOptions = Omit<BetterAuthOptions, 'user' | 'session' | 'plugins'> & {
     additionalFields: {
       route: { type: 'string'; required: false; input: false };
       lastActiveAt: { type: 'date'; required: false; input: false };
-      wifiAgentTurnsAt: { type: 'date'; required: false; input: false };
+      networkAgentTurnsAt: { type: 'date'; required: false; input: false };
     };
   };
   plugins: [
@@ -274,7 +274,7 @@ function buildAuthOptions(db: Db, dorkHome: string, port: number): AuthOptions {
         // When the owner, at this computer, let this network sign-in run agents
         // at their own level (`./sessions/network-agent-turns.ts`). Server-only,
         // and never set at sign-in.
-        wifiAgentTurnsAt: { type: 'date', required: false, input: false },
+        networkAgentTurnsAt: { type: 'date', required: false, input: false },
       },
     },
     // Per-user scoped API keys (consumed by tasks 1.2 and 1.4).

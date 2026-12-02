@@ -103,6 +103,12 @@ export function ownAnswerInput<T extends { capabilityId: string }>(input: T): T 
 }
 
 /**
+ * The word a card kept for `network-open` before DOR-5598. Only a stored card
+ * may say it: without it here, a card still waiting would lose its details.
+ */
+const KEPT_CARD_BEFORE_5598 = 'wifi-open';
+
+/**
  * Read a stored connected-app action back, or nothing when the row has none or
  * it no longer parses — a card without it still has its summary.
  *
@@ -111,7 +117,9 @@ export function ownAnswerInput<T extends { capabilityId: string }>(input: T): T 
 function storedServiceAction(stored: string | null): ApprovalServiceAction | undefined {
   if (stored === null) return undefined;
   try {
-    const parsed = ApprovalServiceActionSchema.safeParse(JSON.parse(stored));
+    const action = JSON.parse(stored) as { keptCardBecause?: unknown } | null;
+    if (action?.keptCardBecause === KEPT_CARD_BEFORE_5598) action.keptCardBecause = 'network-open';
+    const parsed = ApprovalServiceActionSchema.safeParse(action);
     return parsed.success ? parsed.data : undefined;
   } catch {
     return undefined;

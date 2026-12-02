@@ -245,6 +245,9 @@ afterAll(() => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+/** The owner's yes, at this computer, to one device running agents. */
+const LET_RUN_AGENTS = { networkAgentTurnsAt: new Date() };
+
 describe('document work review over the mounted app', () => {
   it('lists nothing for a document with nothing to review', async () => {
     const listed = await list();
@@ -456,7 +459,7 @@ describe('document work review over the mounted app', () => {
     // The network takes no password; a device signs in by code (DOR-4744).
     const jar = (await networkSignInCookie(getAuth()!, 'localhost')).split('; ');
     // A replay asks an agent to run, so the device must be one the owner let run agents.
-    db.update(session).set({ wifiAgentTurnsAt: new Date() }).where(eq(session.route, 'wifi')).run();
+    db.update(session).set(LET_RUN_AGENTS).where(eq(session.route, 'wifi')).run();
     const replayed = await act(expired, 'replay').set('x-test-ingress', 'wifi').set('Cookie', jar);
     expect(replayed.status).toBe(200);
     const pending = replayed.body.nextBatchId as string;
@@ -475,14 +478,10 @@ describe('document work review over the mounted app', () => {
     // The network takes no password; a device signs in by code (DOR-4744).
     const jar = (await networkSignInCookie(getAuth()!, 'localhost')).split('; ');
     // A replay asks an agent to run, so the device must be one the owner let run agents.
-    db.update(session).set({ wifiAgentTurnsAt: new Date() }).where(eq(session.route, 'wifi')).run();
-    const unconfirmed = await act(uncertain, 'replay')
-      .set('x-test-ingress', 'wifi')
-      .set('Cookie', jar);
-    expect(unconfirmed.status).toBe(409);
-    expect(unconfirmed.body.detail).toBe(
-      'This may already have run. Confirm before running it again.'
-    );
+    db.update(session).set(LET_RUN_AGENTS).where(eq(session.route, 'wifi')).run();
+    const asked = await act(uncertain, 'replay').set('x-test-ingress', 'wifi').set('Cookie', jar);
+    expect(asked.status).toBe(409);
+    expect(asked.body.detail).toBe('This may already have run. Confirm before running it again.');
     const confirmed = await act(uncertain, 'replay', { confirmRepeat: true })
       .set('x-test-ingress', 'wifi')
       .set('Cookie', jar);

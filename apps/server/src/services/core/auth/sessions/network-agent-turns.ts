@@ -36,7 +36,7 @@ export function networkAgentTurnsAllowed(sessionId: string, now = Date.now()): b
   const row = db
     .select({
       route: session.route,
-      on: session.wifiAgentTurnsAt,
+      on: session.networkAgentTurnsAt,
       createdAt: session.createdAt,
       lastActiveAt: session.lastActiveAt,
       expiresAt: session.expiresAt,
@@ -69,7 +69,7 @@ export function setNetworkAgentTurns(
   if (!db) return false;
   const result = db
     .update(session)
-    .set({ wifiAgentTurnsAt: on ? new Date(now) : null })
+    .set({ networkAgentTurnsAt: on ? new Date(now) : null })
     .where(and(eq(session.id, sessionId), eq(session.userId, userId), eq(session.route, 'wifi')))
     .run();
   return result.changes > 0;

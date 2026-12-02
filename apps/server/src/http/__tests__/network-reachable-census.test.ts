@@ -150,7 +150,7 @@ describe('a held device on a network-reachable document review route', () => {
           expiresAt: new Date(now.getTime() + 60 * 60 * 1000),
           updatedAt: now,
           lastActiveAt: now,
-          wifiAgentTurnsAt: id === 'phone' ? now : null,
+          networkAgentTurnsAt: id === 'phone' ? now : null,
         })
         .run();
     }
