@@ -154,7 +154,7 @@ A Mac never uses any of it for its own runtimes: even a relayed request resolves
 
 **Today.** Space data lives in two systems. The Mac's rooms (`services/rooms`, SQLite, synchronous) serve one owner and run turns. The space store (`services/spaces`, Postgres) serves many people with roles, invites and erasure, and runs no turns. `CommunityAdapter` (`packages/shared/src/community-adapter.ts`) is how the app reads any space. An import wall keeps `rooms` and `spaces` apart (`apps/server/eslint-rules/space-boundary.js`). Owner checks are Mac-wide (`readOwnerAccount`, `isInstallOwner` in `services/core/auth/`).
 
-**Target.** One model for a space: the space store's. A hub is a one-tenant space server, and the private space on a Mac is a tenant on the same store (PGlite on a Mac, if it passes its gates). Anything a private space offers, every space offers. Member checks ("may this member do this in this space") replace owner checks, and become the capability registry's visibility rule.
+**Target.** One model for a space: the space store's. A hub is a one-tenant space server. The private space on a Mac stays on the Mac's store (amended 2026-12-02: PGlite is not adopted); the one model is held by one contract for each kind of space data, with both stores behind it and one conformance suite both pass. Anything a private space offers, every space offers. Member checks ("may this member do this in this space") replace owner checks, and become the capability registry's visibility rule.
 
 The server's domains regroup under the two sides. The four kernels from the November 21 report stand, with one rule: **a kernel imports no feature domain.**
 
@@ -173,11 +173,11 @@ Three import walls hold it: the existing `rooms` and `spaces` wall; a `services/
 
 1. The shared HTTP kit, so both request chains share plumbing. Half done: `packages/http-kit` holds request facts, the body reader and the problem shape, and the main chain uses it (DOR-4954, done, under Spaces and Cloud seams DOR-4953). The space chain does not use it yet; that change waits for the freeze to end.
 2. Member checks replace owner checks (DOR-5150, design first).
-3. The PGlite measurement on a real Mac, then PGlite under the space store. Its gates: start to first reply within a minute on a cold Mac, and permission reads no slower than today's file read.
-4. The private tenant moves onto that store one area at a time, each going async as it moves: rooms, canvas, schedules, connections, settings, the memory index, then agents.
-5. `services/rooms` shrinks to execution concerns: turn dispatch, seats, worktrees and bridges.
+3. The PGlite measurement on a real Mac (DOR-5402). It ends there: PGlite is not adopted (ADR `261122-173853`, amended 2026-12-02). It is watched, and the measurement runs again when PGlite ships more than one connection.
+4. One area at a time gets one contract over both stores and one conformance suite both pass: rooms (contract and suite exist), canvas, schedules, connections, settings, the memory index, then agents. The space store's half waits for the freeze to end.
+5. Retired: `services/rooms` keeps the private space's data.
 
-Beside the order: the gates G1 to G4 (one wire schema, table placement, conformance first, one role predicate; DOR-5074); the `services/*` boundary rule and the four kernels (DOR-4921); the Mac-side renames such as `communities/remote` to `space-client/` (DOR-4918). A new feature built only on the Mac's store needs a ticket naming its move (the work graph's is DOR-5139). The freeze on `services/spaces`, `apps/space`, the community wire and `spaces/migrate.ts` holds until the Community Space has opened and its opening checks are green.
+Beside the order: the gates G1 to G4 (one wire schema, table placement, conformance first, one role predicate; DOR-5074); the `services/*` boundary rule and the four kernels (DOR-4921); the Mac-side renames such as `communities/remote` to `space-client/` (DOR-4918). A new kind of space data lands with its contract and a conformance case that the Mac's store passes; while the freeze holds, the space store's half waits and the pull request names its ticket (the work graph's is DOR-5139). The freeze on `services/spaces`, `apps/space`, the community wire and `spaces/migrate.ts` holds until the Community Space has opened and its opening checks are green.
 
 **Open:** whether internal folders, packages and functions say "space" while outside names stay "community" (DOR-4957; the operator decides). Whether server domains become workspace packages later, or stay a lint ratchet (the November 21 report's operator decision 2; the operator decides once the ratchet shows a cut is cheap).
 
@@ -367,7 +367,7 @@ One ordered list, by what each step needs and unlocks. No dates. Steps 1 to 19 a
 13. **Your DorkOS on the web**: your devices, your private space in the cloud, one sidebar grouped by computer (DOR-2949, DOR-2950, DOR-2951, DOR-2961). Needs 8 and DorkOS Cloud's half, contracts first.
 14. **Cloud agent computers**: the headless computer side, started and stopped on demand. Needs 8.
 15. **Team spaces on DorkOS Cloud.** Needs 12 and 13.
-16. **The private space becomes a tenant** ([the space side](#3-the-space-side), steps 3 to 5). Needs 12. `work_links` moves with it (DOR-5139).
+16. **One space model, two stores, one proof they agree** ([the space side](#3-the-space-side), steps 3 and 4). Needs 12. `work_links` gets its contract with the rest (DOR-5139).
 17. **One message system** ([Conversations](#6-conversations-and-delivery)). Needs 5, for delivery records.
 18. **Playbooks** ([Conversations](#6-conversations-and-delivery)): a person picks how a team of agents works, and DorkOS holds the rules (epic DOR-5156; the spec is DOR-5181). Needs 4 and 6 (every act of working together is a capability on every runtime, behind one gate), 5 (the turn port and the run record) and 17 (every chat is a conversation, so work can move). The first three playbooks are DorkOS's own.
 19. **Publish and share** ([Publish and share](#14-publish-and-share)): a mini app or a doc published as a page on DorkOS Publish, a service of its own; a published mini app is a live app. Its first stage needs only DorkOS Publish's contract and the service, which stand apart from the app; the app as a client needs 1 and 2 (capabilities and a reference kind); sharing with a space's members also needs 12 and a space with more than one person (11 or 15). Beside 14 to 18.

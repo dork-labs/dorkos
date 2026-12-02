@@ -411,7 +411,7 @@ apps/server/src/
 │   │   └── session-bindings/     # Session ↔ room binding
 │   ├── communities/               # CommunityAdapter backends: local/ (this machine's SQLite rooms,
 │   │   │                          #   registered LOCAL_COMMUNITY) + remote-community aggregation
-│   ├── space-computers/           # The computer record and placement (space side; machine store until item 16)
+│   ├── space-computers/           # The computer record and placement (space side; machine store)
 │   ├── spaces/                    # Space server: the one space model (apps/space = image, migrations, tests)
 │   ├── connectors/                # Connections: connector accounts, agent-access requests/cleanup
 │   ├── marketplace/               # Package install/uninstall/update pipeline
