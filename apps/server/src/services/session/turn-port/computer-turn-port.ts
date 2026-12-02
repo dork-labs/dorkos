@@ -436,9 +436,10 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       try {
         // A start that names no runtime or folder runs where its chat or agent does.
         const agentPath =
-          question.agentId !== undefined
+          question.agentPath ??
+          (question.agentId !== undefined
             ? deps.meshCore()?.getProjectPath(question.agentId)
-            : undefined;
+            : undefined);
         const cwd = question.cwd ?? agentPath;
         const runtime =
           question.runtime ??

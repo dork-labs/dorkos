@@ -34,7 +34,6 @@ vi.mock('../../../session/fleet/carry-over-summary.js', () => ({
 }));
 
 const SEAT = { roomId: 'room-1', authorId: 'ana', agentPath: '/agents/ana', sessionId: 'old-seat' };
-const OPTS = { alreadyPosted: false, hideAccounts: false };
 
 describe('createRoomSeatMover (DOR-3720)', () => {
   let ledger: RoomSessionLedger;
@@ -45,14 +44,6 @@ describe('createRoomSeatMover (DOR-3720)', () => {
       store: { rebindRoomSession: () => moved, sessionLedger: ledger },
       transcripts: undefined,
       activity: () => undefined,
-      // The turn account rule's answer, as the space face gives it (DOR-5190).
-      turns: () => ({
-        previewAccount: async () => ({
-          kind: 'move' as const,
-          to: { id: 'fresh', label: 'fresh' },
-          why: 'out' as const,
-        }),
-      }),
     });
 
   beforeEach(() => {
@@ -65,16 +56,29 @@ describe('createRoomSeatMover (DOR-3720)', () => {
 
   afterEach(() => setTestAccountWorld(null, true));
 
+  const BY_HAND = { accountId: 'fresh', by: 'Dorian', hideAccounts: false };
+
   it('writes the seat the old session held, once the room has moved it', async () => {
-    const move = await moverWhere(true).afterLimit(SEAT, 'entry-1', OPTS);
+    const move = await moverWhere(true).byHand(SEAT, BY_HAND);
 
     expect(move).not.toBeNull();
     expect(ledger.seatMovedFrom('old-seat')).toMatchObject({ roomId: 'room-1', authorId: 'ana' });
   });
 
+  it('writes the seat a chat held when admission carried its turn on in a new chat', () => {
+    moverWhere(true).noteContinued(SEAT, 'entry-1', {
+      fromChat: 'old-seat',
+      toChat: 'new-chat',
+      from: { id: 'spent', label: 'spent' },
+      to: { id: 'fresh', label: 'fresh' },
+    });
+
+    expect(ledger.seatMovedFrom('old-seat')).toMatchObject({ roomId: 'room-1', authorId: 'ana' });
+  });
+
   it('writes nothing when the room refuses the move', async () => {
     await moverWhere(false)
-      .afterLimit(SEAT, 'entry-1', OPTS)
+      .byHand(SEAT, BY_HAND)
       .catch(() => undefined);
 
     expect(ledger.seatMovedFrom('old-seat')).toBeUndefined();

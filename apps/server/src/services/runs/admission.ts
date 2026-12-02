@@ -33,9 +33,13 @@
  *    the soonest is usable again; a beat goes where its loop pointed it, since
  *    its loop asked first. A task pinned to its account ends with the line
  *    that says so. The main sign-in takes agent work only when the person's
- *    `runtimes.agentsUseMainSignIn` allows it. A person's own turn, a room's
- *    and every other kind pass the caller's hint through. The account a run
- *    goes on is written on it once, so a restart starts it on the same one.
+ *    `runtimes.agentsUseMainSignIn` allows it. An agent's run whose chat is
+ *    already open (a room seat's turn included) keeps its chat's account
+ *    unless that account is out or signed out; then its work goes on in a new
+ *    chat on another account (`continueIn`), made by the computer, which the
+ *    run moves into before it starts. A person's own turn and every other kind
+ *    pass the caller's hint through. The account a run goes on is written on it
+ *    once, so a restart starts it on the same one.
 
  * 5. **The scheduler's cap.** A timer's fire of a task (nobody watching it)
  *    waits (`machine_full`) while as many task turns as
@@ -219,16 +223,16 @@ export function admit(
 
 /**
  * The turn kinds the account rule decides for at admission (DOR-5190): a
- * scheduled run, a beat, an agent's spin-off and a message an agent sends,
- * for a chat it opens or one it carries on. A room seat's move is decided by
- * the same rule before its turn (the seat mover asks `previewAccount`); every
- * other kind, and a person's own turn, passes its caller's hint through.
+ * scheduled run, a beat, an agent's spin-off, a message an agent sends and a
+ * room seat's turn, for a chat it opens or one it carries on in a new chat;
+ * every other kind, and a person's own turn, passes its caller's hint through.
  */
 const ACCOUNT_RULE_ORIGINS: ReadonlySet<TurnOrigin['kind']> = new Set([
   'schedule',
   'heartbeat',
   'agent-launch',
   'chat-message',
+  'room',
 ]);
 
 /**
@@ -265,6 +269,26 @@ export function accountWaitDeadline(
   now: number
 ): number {
   return wait.resetKnown ? wait.retryAt + ACCOUNT_RESET_GRACE_MS : now + SCHEDULED_ACCOUNT_WAIT_MS;
+}
+
+/**
+ * Whether a chat's last turn ran into a usage limit that has not reset: its
+ * account then counts as out, whatever the usage the computer last read says
+ * (a room's re-run after a limit). Read from the run record.
+ *
+ * @param runs - The run record.
+ * @param chatKey - The chat.
+ * @param usableAgainAt - When the chat's account is usable again, when known.
+ * @param now - Epoch ms now.
+ */
+export function lastTurnHitLimit(
+  runs: Pick<RunStore, 'shownRunsOf'>,
+  chatKey: string,
+  usableAgainAt: string | null,
+  now: number
+): boolean {
+  if (runs.shownRunsOf(chatKey).lastEnded?.ending !== 'limited') return false;
+  return usableAgainAt === null || Date.parse(usableAgainAt) > now;
 }
 
 /** Whether the account rule decides a run's account. */
@@ -369,7 +393,8 @@ export function admitAccount(
   start: Pick<StartPayload, 'accountHint' | 'task' | 'unattended'>,
   facts: TurnAccountFacts,
   now: number,
-  settings: AccountRuleSettings
+  settings: AccountRuleSettings,
+  opts: { afterLimit?: boolean } = {}
 ): AccountVerdict {
   const hinted = start.accountHint !== undefined ? { accountRef: start.accountHint } : {};
   // Decided once: a run let go before a restart goes on the same account after it.
@@ -384,7 +409,7 @@ export function admitAccount(
   if (facts.chatOpen) {
     return run.origin.kind === 'heartbeat'
       ? { go: true, accountRef: facts.current.id }
-      : openChatVerdict(run, start, facts, now, settings);
+      : openChatVerdict(run, start, facts, now, settings, opts.afterLimit === true);
   }
   const answer = newChatAccount(
     facts,
@@ -418,11 +443,12 @@ function openChatVerdict(
   start: Pick<StartPayload, 'accountHint' | 'task'>,
   facts: Extract<TurnAccountFacts, { ledger: true }>,
   now: number,
-  settings: AccountRuleSettings
+  settings: AccountRuleSettings,
+  afterLimit: boolean
 ): AccountVerdict {
   const answer = openChatAccount(
     facts,
-    { pinned: start.task?.accountPinned === true, now },
+    { pinned: start.task?.accountPinned === true, afterLimit, now },
     settings
   );
   switch (answer.kind) {

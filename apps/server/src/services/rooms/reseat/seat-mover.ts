@@ -2,25 +2,21 @@
  * Re-seating: moving an agent's room seat to a fresh session so it keeps
  * answering (Re-seat P0). A seat is the `(room, agent)` session binding.
  *
- * Four things move a seat, and every one goes through {@link RoomSeatMover.reseat},
+ * Three things move a seat, and every one goes through {@link RoomSeatMover.reseat},
  * the one shared function:
  *
- * - **Its account ran out** during a turn: move once per message, then answer
- *   that message again on the new seat (the dispatcher's re-run).
- * - **Its account is out or signed out** before a turn starts: move first, then
- *   run the turn on the new seat.
  * - **Its transcript expired** (Claude Code removes old ones): start a fresh
  *   session in the same seat, with no account change.
- * - **A person moved it** (`rooms.reseat`).
+ * - **A person moved it** (`rooms.reseat`), or its own agent (DOR-3145).
+ * - **Its earlier chat stopped on a server error** (failed-seat recovery).
  *
- * Whether an account move happens, and to which account, is the turn account
- * rule's (DOR-5190), read through the space face before the turn
- * (`SpaceTurnPort.previewAccount`, {@link SeatMoverDeps.accountOutlook}), the
- * same rule admission decides every other kind of turn by. An open chat moves
- * only when its account is out or signed out, never when it is only nearly out,
- * and never onto the main sign-in unless the person lets agents use it. The
- * mover picks no account on its own; only a person's or an agent's own move
- * ({@link RoomSeatMover.byHand}) names one.
+ * **An account that cannot take a turn is not the mover's** (DOR-5190): the
+ * turn port's admission carries the turn on in a new chat on another account,
+ * by the one rule every kind of turn uses, and the room hears it from the
+ * hand-over and says it once. After a turn ran into a limit the mover only
+ * asks that rule whether another account can take it
+ * ({@link SeatMoverDeps.accountOutlook}), so the room answers the message again
+ * or says when the soonest account is back.
  *
  * What a move carries, in order, and why each is not optional:
  *
@@ -143,11 +139,12 @@ export interface SeatMove {
 }
 
 /** Why the seat moved, for the Activity entry. */
-export type ReseatTrigger = 'limit' | 'out' | 'stranded' | 'person' | 'failed';
+export type ReseatTrigger = 'stranded' | 'person' | 'failed';
 
 /** One Activity entry per move (Security Must 6). */
 export interface ReseatActivity {
-  trigger: ReseatTrigger;
+  /** Why it moved: a move the mover made, or `account` for one admission made (DOR-5190). */
+  trigger: ReseatTrigger | 'account';
   /** Who asked, for a move by hand. */
   by?: string;
   roomId: string;
@@ -241,8 +238,8 @@ export interface SeatMoverDeps {
     /** The window that stopped or nearly stopped it. */
     window: string;
     resetsAt: string | null;
-    /** `limit` when its account ran out; `moved` when it was moved before that. */
-    stoppedBecause: 'limit' | 'moved';
+    /** Always `moved`: a person or its agent moved it (an account that ran out is admission's). */
+    stoppedBecause: 'moved';
   }): Promise<string>;
   /** Record the move in the Activity feed. Never throws. */
   recordActivity(entry: ReseatActivity): void;
@@ -271,7 +268,8 @@ const MOVED_MEMORY = 5_000;
 
 /** What a move after a limit came to. */
 export type AfterLimit =
-  | { kind: 'moved'; move: SeatMove }
+  /** Another account can take it: answer the message again; admission moves the turn. */
+  | { kind: 'carry-on' }
   | { kind: 'none'; earliestResetAt: string | null }
   | { kind: 'already-moved' }
   | { kind: 'cannot-move' };
@@ -338,43 +336,29 @@ export class RoomSeatMover {
       this.noteMoved(seat, entryId);
       return this.reseat(seat, { trigger: 'stranded', entryId, runtime, ...opts });
     }
-    // A seat that never ran keeps the room's new-session rules; only a running
-    // conversation is moved off an account that cannot take its turn.
-    if (transcript !== 'present') return null;
-    const outlook = await this.outlook({ ...seat, sessionId: seat.sessionId }, false);
-    if (outlook.kind !== 'move') return null;
-    const current = await this.deps.accountOf(runtime, seat.sessionId, seat.agentPath);
-    // Counted against the message, so a limit later in the same turn does not
-    // move the seat a second time.
-    this.noteMoved(seat, entryId);
-    return this.reseat(seat, {
-      trigger: 'out',
-      why: outlook.why,
-      entryId,
-      runtime,
-      current,
-      target: outlook.to,
-      ...opts,
-    });
+    // An account that cannot take the turn is admission's to answer: the turn
+    // goes on in a new chat there (DOR-5190).
+    return null;
   }
 
   /**
-   * After a turn failed because the seat's account ran out: move the seat once
-   * for this message. `already-moved` for a second move on the same message,
-   * so a message never moves a seat twice and nothing loops. `cannot-move` when
-   * this seat is not one a move applies to (no session, another runtime, an
-   * agent that changed program, an account nobody can name): nothing was
-   * tried, so the room says what it always said.
+   * After a turn failed because the seat's account ran out: whether the message
+   * is answered again, once (`carry-on`: another account can take it, and
+   * admission carries the re-run on in a new chat there), or when the soonest
+   * account is back (`none`). `already-moved` for a second time on the same
+   * message, so nothing loops. `cannot-move` when this seat is not one a move
+   * applies to (no session, another runtime, an agent that changed program,
+   * an account nobody can name, nothing known): the room says what it always said.
    *
    * @param seat - The seat whose turn failed.
    * @param entryId - The message it was answering.
-   * @param opts.alreadyPosted - The failed turn had already posted in the room.
-   * @param opts.hideAccounts - The room has outsiders: name no account in the summary.
+   * @param opts.alreadyPosted - The failed turn had already posted in the room:
+   *   the re-run is told to finish, not answer again.
    */
   async afterLimit(
     seat: Seat,
     entryId: string,
-    opts: { alreadyPosted: boolean; hideAccounts: boolean }
+    opts: { alreadyPosted: boolean }
   ): Promise<AfterLimit> {
     if (!this.mayMoveFor(seat, entryId)) return { kind: 'already-moved' };
     if (seat.sessionId === null) return { kind: 'cannot-move' };
@@ -389,16 +373,14 @@ export class RoomSeatMover {
     // Nothing known about its accounts: the room says what it always said.
     if (outlook.kind === 'stay') return { kind: 'cannot-move' };
     if (outlook.kind === 'none') return { kind: 'none', earliestResetAt: outlook.until };
-    const move = await this.reseat(seat, {
-      trigger: 'limit',
-      why: outlook.why,
-      entryId,
-      runtime,
-      current,
-      target: outlook.to,
-      ...opts,
+    // Another account can take it: the message is answered again, and admission
+    // carries the seat's work on in a new chat there. The re-run starts from what
+    // the failed turn left (the summary comes with the new chat).
+    this.pending.set(seatKey(seat.roomId, seat.authorId), {
+      sessionId: seat.sessionId,
+      seedContext: CONTINUE_LINE + (opts.alreadyPosted ? ALREADY_POSTED_LINE : NOT_POSTED_LINE),
     });
-    return { kind: 'moved', move };
+    return { kind: 'carry-on' };
   }
 
   /** The rule's outlook for a seat's open chat; nothing known, or a failed read, stays. */
@@ -421,6 +403,42 @@ export class RoomSeatMover {
   /** Whether the person lets an agent's own move land on the main sign-in. */
   private mainForAgents(): boolean {
     return this.deps.mainForAgents?.() === true;
+  }
+
+  /**
+   * Admission carried a seat's turn on in a new chat on another account
+   * (DOR-5190): the move counts against the message, so a limit later in the
+   * same turn does not move it again, and it gets its one Activity entry
+   * (Security Must 6) and the seat it held (DOR-3720).
+   *
+   * @param seat - The seat, as it was before the move.
+   * @param entryId - The message the turn answers.
+   * @param move - The chats and accounts.
+   */
+  noteContinued(
+    seat: Pick<Seat, 'roomId' | 'authorId'>,
+    entryId: string,
+    move: {
+      fromChat: string;
+      toChat: string;
+      from: { id: string; label: string | null };
+      to: { id: string; label: string | null };
+    }
+  ): void {
+    this.noteMoved(seat, entryId);
+    this.recordSeatMove(move.fromChat, seat);
+    this.deps.recordActivity({
+      trigger: 'account',
+      roomId: seat.roomId,
+      authorId: seat.authorId,
+      entryId,
+      fromSessionId: move.fromChat,
+      toSessionId: move.toChat,
+      fromAccountId: move.from.id,
+      toAccountId: move.to.id,
+      fromAccountLabel: move.from.label ?? move.from.id,
+      toAccountLabel: move.to.label ?? move.to.id,
+    });
   }
 
   /**
@@ -594,7 +612,7 @@ export class RoomSeatMover {
   }
 
   /** Remember the seat a session held; a failure is logged, and the move stands. */
-  private recordSeatMove(fromSessionId: string, seat: Seat): void {
+  private recordSeatMove(fromSessionId: string, seat: Pick<Seat, 'roomId' | 'authorId'>): void {
     try {
       this.deps.recordSeatMove?.(fromSessionId, seat.roomId, seat.authorId);
     } catch (err) {
@@ -613,7 +631,6 @@ export class RoomSeatMover {
     plan: {
       trigger: ReseatTrigger;
       current?: SeatAccount;
-      alreadyPosted?: boolean;
       hideAccounts: boolean;
     }
   ): Promise<string | undefined> {
@@ -631,7 +648,7 @@ export class RoomSeatMover {
         accountPath: named ? (plan.current?.usage?.path ?? null) : null,
         window: plan.current?.usage?.limit?.window ?? 'five_hour',
         resetsAt: plan.current?.usage?.limit?.resetsAt ?? null,
-        stoppedBecause: plan.trigger === 'limit' ? 'limit' : 'moved',
+        stoppedBecause: 'moved',
       });
     } catch (err) {
       logger.warn('[rooms] could not summarise a seat’s old session; moving it without one', {
@@ -640,9 +657,7 @@ export class RoomSeatMover {
         error: err instanceof Error ? err.message : String(err),
       });
     }
-    if (plan.trigger !== 'limit') return summary || undefined;
-    const tail = CONTINUE_LINE + (plan.alreadyPosted ? ALREADY_POSTED_LINE : NOT_POSTED_LINE);
-    return summary ? `${summary}\n\n${tail}` : tail;
+    return summary || undefined;
   }
 }
 

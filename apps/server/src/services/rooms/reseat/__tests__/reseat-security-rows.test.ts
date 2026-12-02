@@ -113,7 +113,9 @@ function mover(overrides: Partial<SeatMoverDeps> = {}) {
   return { m, settings, activity };
 }
 
-const OPTS = { alreadyPosted: false, hideAccounts: false };
+const OPTS = { alreadyPosted: false };
+/** A person's move to an account with room. */
+const BY_HAND = { accountId: 'claude3', by: 'Dorian', hideAccounts: false };
 
 describe('Must 1: power only goes down', () => {
   it('keeps a seat set below Full where it was', async () => {
@@ -121,7 +123,7 @@ describe('Must 1: power only goes down', () => {
       const { m, settings } = mover({
         settingsOf: async (id) => (id === 'old-seat' ? { permissionMode: mode } : null),
       });
-      await m.afterLimit(SEAT, `e-${mode}`, OPTS);
+      await m.byHand(SEAT, BY_HAND);
       expect(settings.get('new-seat-1')?.permissionMode).toBe(mode);
     }
   });
@@ -171,13 +173,16 @@ describe('Must 4: which accounts a seat may move to', () => {
     await rm(root, { recursive: true, force: true });
   });
 
-  /** A mover whose ranking is the production one: core's ranking for the folder's project. */
-  async function realRankingMover() {
+  /** Core's ranking for the folder's project: the production one. */
+  async function realRanking(): Promise<SeatMoverDeps['ranking']> {
     const { coreRanking } = await import('../../../core/usage/account-ranking.js');
     const { projectOfFolder } = await import('../../../core/usage/account-eligibility.js');
-    return mover({
-      ranking: async (runtime, cwd) => coreRanking(runtime, await projectOfFolder(cwd)),
-    });
+    return async (runtime, cwd) => coreRanking(runtime, await projectOfFolder(cwd));
+  }
+
+  /** A mover whose ranking is the production one. */
+  async function realRankingMover() {
+    return mover({ ranking: await realRanking() });
   }
 
   it('picks only an allowed account with usage: never credits, the work account, or one that is out', async () => {
@@ -187,8 +192,16 @@ describe('Must 4: which accounts a seat may move to', () => {
     const { accounts } = await m.options({ ...SEAT, agentPath });
     expect(accounts.map((a) => a.id)).not.toContain(CREDITS_ACCOUNT_ID);
     expect(accounts.map((a) => a.id)).not.toContain('claude-ab1');
-    const moved = await m.afterLimit({ ...SEAT, agentPath }, 'e-1', OPTS);
-    expect(moved).toMatchObject({ kind: 'moved', move: { reason: { to: 'claude3' } } });
+    expect(await m.afterLimit({ ...SEAT, agentPath }, 'e-1', OPTS)).toEqual({ kind: 'carry-on' });
+    // The account its re-run goes on is the turn account rule's, over the same ranking.
+    const outlook = ruleOutlook({
+      ranking: await realRanking(),
+      accountOf: async () => ({ id: 'claude4', label: 'claude4', usage: usage('claude4', true) }),
+    });
+    expect(await outlook({ ...SEAT, agentPath }, { afterLimit: true })).toMatchObject({
+      kind: 'move',
+      to: { id: 'claude3' },
+    });
   });
 
   it('is not changed by anything the agent writes in its own folder', async () => {
@@ -345,7 +358,12 @@ describe('Musts 5 and 6: the tool and the audit', () => {
     } as never;
     const { m } = mover({ recordActivity: (entry) => recordReseatActivity(activity, entry) });
 
-    await m.afterLimit(SEAT, 'e-1', OPTS);
+    m.noteContinued(SEAT, 'e-1', {
+      fromChat: 'old-seat',
+      toChat: 'new-seat-1',
+      from: { id: 'claude4', label: 'claude4' },
+      to: { id: 'claude3', label: 'claude3' },
+    });
     await m.afterLimit(SEAT, 'e-1', OPTS); // the same message: no second move
     await m.byHand(
       { ...SEAT, sessionId: 'new-seat-1' },
@@ -357,7 +375,7 @@ describe('Musts 5 and 6: the tool and the audit', () => {
       eventType: 'room.seat_moved',
       actorType: 'system',
       metadata: {
-        trigger: 'limit',
+        trigger: 'account',
         entryId: 'e-1',
         fromAccountId: 'claude4',
         toAccountId: 'claude3',

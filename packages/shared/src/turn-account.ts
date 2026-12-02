@@ -110,6 +110,8 @@ export interface TurnAccountFactsQuestion {
   accountHint?: string;
   /** The agent it runs as, by Mesh id, if any. */
   agentId?: string;
+  /** The agent's home, when the caller knows it and Mesh may not (a room seat). */
+  agentPath?: string;
 }
 
 /**

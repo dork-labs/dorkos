@@ -4,7 +4,7 @@ import { logger } from '../../../lib/logger.js';
 import { carrySessionMarks } from '../../core/turn-power/seat-marks.js';
 import type { RecoveryBirthContext } from '../../core/runtime-seam/recovery-birth-source.js';
 import { reseatSettings } from '../../session/fleet/carry-over-power.js';
-import type { AccountLeaveReason, NamedAccount } from '@dorkos/shared/turn-account';
+import type { NamedAccount } from '@dorkos/shared/turn-account';
 import type { ReseatNoticeReason } from '../notices/notice-copy.js';
 import type {
   Seat,
@@ -24,9 +24,6 @@ export interface SeatReplacementPlan {
   runtime: string;
   current?: SeatAccount;
   target?: NamedAccount;
-  /** Why the turn account rule moved it off its account, for an account move. */
-  why?: AccountLeaveReason;
-  alreadyPosted?: boolean;
   hideAccounts: boolean;
   recovery?: { candidate: FailedSeatCandidate; currentAllowed: () => boolean };
 }
@@ -135,20 +132,13 @@ function reasonOf(plan: {
   by?: string;
   current?: SeatAccount;
   target?: NamedAccount;
-  why?: AccountLeaveReason;
 }): ReseatNoticeReason {
   const to = plan.target ? (plan.target.label ?? plan.target.id) : '';
-  const from = plan.current ? (plan.current.label ?? plan.current.id) : null;
   switch (plan.trigger) {
     case 'failed':
       return { kind: 'failed' };
     case 'stranded':
       return { kind: 'stranded' };
-    case 'limit':
-    case 'out':
-      return plan.why === 'signed-out'
-        ? { kind: 'signed-out', from, to }
-        : { kind: 'limit', from, to };
     case 'person':
       return { kind: 'by-hand', by: plan.by ?? 'Somebody', to };
   }

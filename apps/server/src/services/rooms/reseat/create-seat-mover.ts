@@ -60,8 +60,7 @@ export function setRoomSeatMover(mover: RoomSeatMover | null): void {
 
 /** What a move's Activity entry says it was for. */
 const TRIGGER_WORDS: Record<ReseatActivity['trigger'], string> = {
-  limit: 'its account ran out of usage',
-  out: 'its account was out of usage or signed out',
+  account: 'its account could not take the turn',
   stranded: 'its earlier session had expired',
   person: 'a person moved it',
   failed: 'its earlier room chat stopped on a server error',
