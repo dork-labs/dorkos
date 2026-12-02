@@ -46,6 +46,7 @@ import { HARNESS_TOOL_REFUSALS } from '../services/core/runtime-doors/harness-st
 import { CLAIM_FEED_TOOL_REFUSALS } from '../services/relay/claim-feed/claim-feed-words.js';
 import { PROJECT_TOOL_REFUSALS } from '../services/projects/project-capabilities.js';
 import { TEAM_TOOL_REFUSALS } from '../services/identity/team-capabilities.js';
+import { CANVAS_DOC_TOOL_REFUSALS } from '../services/canvas/doc-channel/doors/doc-read-refusals.js';
 import { CONTINUE_OPTIONS_TOOL_REFUSALS } from '../services/core/runtime-doors/continue-options-capability.js';
 import {
   CAPABILITY_SERVICES,
@@ -381,6 +382,8 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   // The project list and the team roster kept the hand routes' codes and sentences (DOR-4978).
   ...PROJECT_TOOL_REFUSALS,
   ...TEAM_TOOL_REFUSALS,
+  // A canvas document's reads kept their hand routes' codes and sentences (DOR-5595).
+  ...CANVAS_DOC_TOOL_REFUSALS,
   // The default agent kept its hand route's code and sentence (DOR-4978).
   ...DEFAULT_AGENT_TOOL_REFUSALS,
 };

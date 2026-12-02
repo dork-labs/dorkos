@@ -41,6 +41,7 @@ describe('the computer face’s account facts', () => {
         new Promise((resolve) => {
           release = () => resolve({ refused: 'UNKNOWN_RUNTIME', message: 'gone' } as never);
         }),
+      billsPerToken: () => false,
       accountFacts: async (_question, liveRunsOn) => {
         counted = [liveRunsOn('orchard'), liveRunsOn('quarry')];
         return { ledger: false };
@@ -58,6 +59,27 @@ describe('the computer face’s account facts', () => {
     expect(counted).toEqual([1, 0]);
   });
 
+  // DOR-3248: an automatic move never lands on anything that bills.
+  it('knows nothing, so nothing moves, when every launch here bills per token or that is unknown', async () => {
+    let asked = 0;
+    const reader = async () => {
+      asked += 1;
+      return { ledger: false } as const;
+    };
+    const base = {
+      meshCore: () => undefined,
+      roomSessionPlace: () => undefined,
+      accountFacts: reader,
+    };
+    expect(
+      await createComputerTurnPort({ ...base, billsPerToken: () => true }).accountFacts!(QUESTION)
+    ).toEqual({ ledger: false });
+    expect(await createComputerTurnPort(base).accountFacts!(QUESTION)).toEqual({ ledger: false });
+    expect(asked).toBe(0);
+    await createComputerTurnPort({ ...base, billsPerToken: () => false }).accountFacts!(QUESTION);
+    expect(asked).toBe(1);
+  });
+
   it('knows nothing without a reader, and nothing when the reader fails', async () => {
     const bare = createComputerTurnPort({
       meshCore: () => undefined,
@@ -68,6 +90,7 @@ describe('the computer face’s account facts', () => {
     const failing = createComputerTurnPort({
       meshCore: () => undefined,
       roomSessionPlace: () => undefined,
+      billsPerToken: () => false,
       accountFacts: async () => {
         throw new Error('the usage store is gone');
       },

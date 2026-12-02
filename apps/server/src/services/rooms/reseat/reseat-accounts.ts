@@ -20,7 +20,7 @@ import {
   IMPLICIT_ACCOUNT_ID,
   type AccountUsage,
 } from '@dorkos/shared/account-usage';
-import type { AccountFact, AccountRoom } from '@dorkos/shared/turn-account';
+import { mayPickAccount, type AccountFact, type AccountRoom } from '@dorkos/shared/turn-account';
 import { mayAutoPick, type RankedAccount } from '../../core/usage/account-ranking.js';
 import { mayAutoPickClaudeRoot } from '../../runtimes/claude-code/accounts/account-login-metadata.js';
 
@@ -92,6 +92,7 @@ export function reseatCandidates(
     (row) =>
       row.runtime === runtime &&
       row.id !== CREDITS_ACCOUNT_ID &&
+      row.creditsFolder !== true &&
       (runtime !== 'claude-code' ||
         (row.usage.path !== null &&
           (opts.signinHealthy?.(row.usage.path) ?? mayAutoPickClaudeRoot(row.usage.path)))) &&
@@ -101,23 +102,51 @@ export function reseatCandidates(
 }
 
 /**
- * Whether an account is the runtime's main one, which no automatic pick for
- * agent work lands on: an agent's own seat move (DOR-3145) or a scheduled run
+ * Whether an account is the runtime's main one, judged by its folder (the main
+ * row, its alias, or any row on Main's folder; DOR-3591 M1), which no automatic
+ * pick for agent work lands on: an agent's own seat move (DOR-3145) or a scheduled run
  * moving off a spent account (DOR-5097).
  *
  * @param row - The ranked account.
  */
-export function isMainAccount(row: Pick<RankedAccount, 'id' | 'isDefault'>): boolean {
-  return row.isDefault === true || row.id === IMPLICIT_ACCOUNT_ID;
+export function isMainAccount(
+  row: Pick<RankedAccount, 'id' | 'isDefault' | 'mainSignIn'>
+): boolean {
+  return row.isDefault === true || row.mainSignIn === true || row.id === IMPLICIT_ACCOUNT_ID;
 }
 
 /**
- * Whether an account can take a moved seat now: eligible and not nearly out.
+ * Whether an account can take a moved seat now: the turn account rule's own
+ * filter for who may be picked (`mayPickAccount`, DOR-5190): eligible, not
+ * nearly out, and not the main sign-in unless `mainForAgents` allows it.
  *
  * @param row - The ranked account.
+ * @param mainForAgents - Whether the main sign-in may be picked; `true` for a
+ *   person's own choice, the person's setting for an agent's or DorkOS's.
  */
-export function canTakeWork(row: RankedAccount): boolean {
-  return row.eligible && !nearlyOut(row.usage);
+export function canTakeWork(row: RankedAccount, mainForAgents = true): boolean {
+  // Sign-in is judged where the pick is made (a person may choose a signed-out
+  // account, nothing picks one on its own), so it is left out of the room here.
+  const { signedOut: _signedOut, ...signedIn } = row;
+  return mayPickAccount(accountFactOf(signedIn, 0), { mainForAgents });
+}
+
+/**
+ * Whether an agent may be put on this account as its standing default, on a
+ * person's yes (DOR-3591). The same filter every pick reads, {@link reseatCandidates}
+ * then `mayPickAccount`: the same runtime, never DorkOS credits or the main sign-in
+ * unless `mainForAgents` (both judged by folder), never one kept out of automatic
+ * moves, not allowed in the project, or whose sign-in needs a look. Room does not
+ * count: a default waits for its account, so one that is out or signed out may be
+ * proposed and its card says so.
+ *
+ * @param row - The ranked account.
+ * @param runtime - The agent's runtime once the change lands.
+ * @param mainForAgents - The person's `runtimes.agentsUseMainSignIn`.
+ */
+export function mayStandOn(row: RankedAccount, runtime: string, mainForAgents: boolean): boolean {
+  if (reseatCandidates([row], runtime).length === 0) return false;
+  return mayPickAccount({ ...accountFactOf(row, 0), room: 'ok' }, { mainForAgents });
 }
 
 /** When an out or nearly-out account is usable again, or `null` when unknown. */
@@ -145,6 +174,8 @@ function usableAgainAt(usage: AccountUsage): string | null {
  * @param seat.runtime - The seat's runtime; a move never crosses runtimes.
  * @param seat.currentAccountId - The account the seat runs on now, or `null` when unknown.
  * @param opts.keptOut - `true` only when a person named the one account in `ranking`.
+ * @param opts.mainForAgents - Whether the main sign-in may be picked: `true` (the default) for a
+ *   person's own move, the person's `runtimes.agentsUseMainSignIn` for an agent's or DorkOS's.
  * @returns The account to move to; or, when none qualifies, the earliest time
  *   any account the move could use (the seat's own included) is usable again,
  *   `null` when no reset time is known.
@@ -152,13 +183,17 @@ function usableAgainAt(usage: AccountUsage): string | null {
 export function pickReseatAccount(
   ranking: readonly RankedAccount[],
   seat: { runtime: string; currentAccountId: string | null },
-  opts: { keptOut?: boolean; signinHealthy?: (root: string) => boolean } = {}
+  opts: {
+    keptOut?: boolean;
+    signinHealthy?: (root: string) => boolean;
+    mainForAgents?: boolean;
+  } = {}
 ): ReseatPick {
   const candidates = reseatCandidates(ranking, seat.runtime, opts);
   const account = candidates.find(
     (row) =>
       row.id !== seat.currentAccountId &&
-      canTakeWork(row) &&
+      canTakeWork(row, opts.mainForAgents ?? true) &&
       (opts.keptOut === true || mayAutoPick(row))
   );
   if (account) return { kind: 'move', account };
@@ -205,7 +240,9 @@ export function accountFactOf(row: RankedAccount, liveRuns: number): AccountFact
  * The accounts a turn on this runtime could move to, best first, as plain
  * data: {@link reseatCandidates} (never credits, never kept out, never one the
  * project does not allow, never one whose sign-in is unhealthy), without one
- * last seen signed out, and without the run's own. An account that is out
+ * last seen signed out, without one billed per turn (its ledger holds metered
+ * spend: an automatic move never lands on anything that bills, DOR-3248), and
+ * without the run's own. An account that is out
  * stays in the list, so the rule can say when the soonest is usable again.
  *
  * @param ranking - Core's ranking for the folder's project, best first.
@@ -220,6 +257,6 @@ export function moveTargetFacts(
   liveRunsOn: (accountId: string) => number
 ): AccountFact[] {
   return reseatCandidates(ranking, runtime)
-    .filter((row) => row.id !== currentId && row.signedOut !== true)
+    .filter((row) => row.id !== currentId && row.signedOut !== true && row.usage.spend === null)
     .map((row) => accountFactOf(row, liveRunsOn(row.id)));
 }

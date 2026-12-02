@@ -93,8 +93,9 @@ describe('PATCH /api/mesh/agents/:id', () => {
     ['runtime', 'codex'],
     ['model', 'opus'],
     ['effort', 'max'],
+    ['account', 'acme-corp'],
   ])(
-    'refuses an AGENT changing any agent’s %s, pointing at the tool that asks (DOR-2328)',
+    'refuses an AGENT changing any agent’s %s, pointing at the tool that asks (DOR-2328, DOR-3591)',
     async (field, value) => {
       // Purpose: this route has no caller guard of its own, and an agent can
       // reach it for ANY agent, not only itself.
@@ -300,6 +301,7 @@ describe('PATCH /api/mesh/agents/:id', () => {
     // `services/core/operator/__tests__/agent-updater.test.ts`.
     meshCore.update.mockReturnValue({ ...MOCK_MANIFEST, account: 'acme-corp' });
 
+    asThePerson();
     const res = await patch({ account: 'acme-corp' });
 
     expect(res.status).toBe(200);
@@ -436,6 +438,7 @@ describe('PATCH /api/mesh/agents/:id', () => {
   it('reads a null account as "bill the server default again"', async () => {
     meshCore.update.mockReturnValue(MOCK_MANIFEST);
 
+    asThePerson();
     const res = await patch({ account: null });
 
     expect(res.status).toBe(200);

@@ -19,6 +19,7 @@ import type { RoomCore } from '../service/room-core.js';
 import type { RoomStore } from '../room-store.js';
 import type { RoomVisibility } from '../service/room-visibility.js';
 import { agentFacingRoomName, type RoomBridgeLookup } from '../agent-facing-room-name.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 
 /**
  * The most rooms {@link RoomService.listMemberRooms} answers with (agent-memory
@@ -217,19 +218,19 @@ export class RoomMemberDirectory {
    * that come back are the fifty most recently active. A truncation that took an
    * arbitrary fifty would satisfy a count and be useless.
    *
-   * @param viewerAuthorId - Whose rooms to list.
+   * @param viewer - Whose rooms to list.
    * @returns At most {@link MEMBER_ROOMS_PAGE_MAX} rooms, newest activity first.
    *   Empty for somebody in no rooms, which is a real answer.
    */
-  listMemberRooms(viewerAuthorId: string): MemberRoomSummary[] {
+  listMemberRooms(viewer: RoomViewer): MemberRoomSummary[] {
     const joinedAt = new Map(
       this.store
-        .listMembershipsFor(viewerAuthorId)
+        .listMembershipsFor(viewer.authorId)
         .map((member) => [member.roomId, member.joinedAt])
     );
     return this.store
-      .listRoomsForMember(viewerAuthorId)
-      .filter((room) => this.visibility.canSee(room.id, viewerAuthorId))
+      .listRoomsForMember(viewer.authorId)
+      .filter((room) => this.visibility.canSee(room.id, viewer))
       .slice(0, MEMBER_ROOMS_PAGE_MAX)
       .map((room) => ({
         roomId: room.id,
@@ -285,23 +286,23 @@ export class RoomMemberDirectory {
    * one call. The name filter runs first because it is a column read; rosters
    * are only pulled for rooms that survive it.
    *
-   * @param viewerAuthorId - Who is asking; only their rooms are searched.
+   * @param viewer - Who is asking; only their rooms are searched.
    * @param filter - What to match; see {@link FindMemberRoomsFilter}.
    * @returns At most {@link FIND_ROOMS_MAX} matches, newest activity first.
    */
-  findMemberRooms(viewerAuthorId: string, filter: FindMemberRoomsFilter): RoomDetail[] {
+  findMemberRooms(viewer: RoomViewer, filter: FindMemberRoomsFilter): RoomDetail[] {
     const needle = filter.name === undefined ? undefined : normalizeRoomNameNeedle(filter.name);
     const wanted = (filter.memberHandles ?? [])
       .map(normalizeMemberHandle)
       .filter((handle) => handle.length > 0);
     const joinedAt = new Map(
       this.store
-        .listMembershipsFor(viewerAuthorId)
+        .listMembershipsFor(viewer.authorId)
         .map((member) => [member.roomId, member.joinedAt])
     );
     return this.store
-      .listRoomsForMember(viewerAuthorId)
-      .filter((room) => this.visibility.canSee(room.id, viewerAuthorId))
+      .listRoomsForMember(viewer.authorId)
+      .filter((room) => this.visibility.canSee(room.id, viewer))
       .filter((room) => this.matchesName(room, needle))
       .filter((room) => this.holdsEveryHandle(room, wanted))
       .slice(0, FIND_ROOMS_MAX)

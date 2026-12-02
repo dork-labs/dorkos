@@ -1,143 +1,15 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  createDb,
-  runMigrations,
-  connectorProviderInstances,
-  connections,
-  type Db,
-} from '@dorkos/db';
-import type { ConnectorEventDefinition } from '@dorkos/shared/connector-event-schemas';
-import type { ConnectorProvider } from '@dorkos/shared/connector-provider';
-import type { ConnectorEventCapability } from '@dorkos/shared/connector-events';
-import { ConnectionStore } from '../../connection-store.js';
 import { ConnectorSubscriptionStore } from '../subscription-store.js';
 import { ConnectorSubscriptionService } from '../subscription-service.js';
 import { ConnectorEventGrantService } from '../grant-service.js';
-
-const now = '2026-09-07T12:00:00.000Z';
-const owner = { kind: 'local_install', installationId: 'owner-install' } as const;
-const definition: ConnectorEventDefinition = {
-  eventType: 'GMAIL_NEW_MESSAGE',
-  displayName: 'New message',
-  toolkit: 'gmail',
-  toolkitVersion: '20260901',
-  definitionHash: `sha256:${'a'.repeat(64)}`,
-  // Shaped like a real provider's trigger config: optional fields carry a
-  // `default`, and nothing says `additionalProperties`. A filter check that
-  // fills defaults in refuses every filter that leaves one out.
-  filterSchema: {
-    type: 'object',
-    title: 'NewMessageConfig',
-    properties: {
-      label: { type: 'string', title: 'Label', examples: ['work'] },
-      userId: { type: 'string', title: 'User Id', default: 'me' },
-      interval: { type: 'number', title: 'Interval', default: 1 },
-    },
-  },
-  payloadSchema: { type: 'object' },
-  deliveryMode: 'polling',
-  expectedCadenceSeconds: null,
-};
-const disposers: Array<() => void> = [];
-function fixture() {
-  const dir = mkdtempSync(join(tmpdir(), 'dork-event-consent-'));
-  const db = createDb(join(dir, 'db.sqlite'));
-  runMigrations(db);
-  const accounts = new ConnectionStore({ db });
-  disposers.push(() => {
-    db.$client.close();
-    rmSync(dir, { recursive: true, force: true });
-  });
-  db.insert(connectorProviderInstances)
-    .values({
-      id: 'provider-one',
-      type: 'test',
-      mode: 'byo',
-      displayName: 'Test',
-      custody: 'self-host',
-      capabilityJson: '{}',
-      status: 'available',
-      ownerKind: owner.kind,
-      ownerId: owner.installationId,
-      executionConfigGeneration: 1,
-      createdAt: now,
-      updatedAt: now,
-    })
-    .run();
-  db.insert(connections)
-    .values({
-      id: 'account-one',
-      providerInstanceId: 'provider-one',
-      externalAccountRef: 'private-account',
-      toolkit: 'gmail',
-      label: 'work',
-      status: 'active',
-      createdAt: now,
-      updatedAt: now,
-    })
-    .run();
-  const store = new ConnectorSubscriptionStore(db);
-  const discovered = store.discover(store.connection(owner, 'account-one'), [definition], now)[0];
-  const trigger = {
-    providerTriggerRef: 'trigger-shared',
-    providerTriggerUuid: 'trigger-uuid',
-    externalAccountRef: 'private-account',
-    externalAccountUuid: 'account-uuid',
-    enabled: true,
-  };
-  const events: ConnectorEventCapability = {
-    listDefinitions: vi.fn<ConnectorEventCapability['listDefinitions']>(async () => ({
-      status: 'ok',
-      definitions: [definition],
-    })),
-    reconcileTrigger: vi.fn<ConnectorEventCapability['reconcileTrigger']>(async () => ({
-      status: 'found',
-      trigger,
-    })),
-    createTrigger: vi.fn<ConnectorEventCapability['createTrigger']>(async (input) =>
-      (await input.authorizeDispatch())
-        ? { status: 'ready', providerTriggerRef: trigger.providerTriggerRef, ownership: 'unproven' }
-        : { status: 'denied', code: 'AUTHORITY_CHANGED' }
-    ),
-    setTriggerEnabled: vi.fn<ConnectorEventCapability['setTriggerEnabled']>(async (input) =>
-      (await input.authorizeDispatch())
-        ? { status: 'ok' }
-        : { status: 'denied', code: 'AUTHORITY_CHANGED' }
-    ),
-    deleteTrigger: vi.fn<ConnectorEventCapability['deleteTrigger']>(async (input) =>
-      (await input.authorizeDispatch())
-        ? { status: 'ok' }
-        : { status: 'denied', code: 'AUTHORITY_CHANGED' }
-    ),
-    verifyWebhook: vi.fn<ConnectorEventCapability['verifyWebhook']>(async () => ({
-      status: 'rejected',
-      code: 'not_used',
-    })),
-  };
-  const registry = { resolveProviderInstance: () => ({ events }) as ConnectorProvider };
-  const policy = {
-    authorize: vi.fn<
-      import('../subscription-service.js').ConnectorEventDestinationPolicy['authorize']
-    >(() => true),
-  };
-  const service = new ConnectorSubscriptionService(store, registry, policy, () => now);
-  const request = {
-    connectionId: 'account-one' as never,
-    definitionId: discovered.id,
-    filter: { label: 'work' },
-    agentId: 'agent-one',
-    destination: { kind: 'room' as const, id: 'room-one' },
-  };
-  return { db, accounts, store, service, request, events, trigger, policy, registry };
-}
-function row(db: Db, id: string) {
-  return db.$client
-    .prepare('SELECT * FROM connector_event_subscriptions WHERE id = ?')
-    .get(id) as Record<string, unknown>;
-}
+import {
+  definition,
+  disposers,
+  fixture,
+  now,
+  owner,
+  row,
+} from './subscription-service.fixtures.js';
 afterEach(() => {
   for (const dispose of disposers.splice(0)) dispose();
 });

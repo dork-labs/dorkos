@@ -10,14 +10,10 @@ import {
   CanvasDocRouteReviewRequestSchema,
   CanvasDocRouteReviewSchema,
   CanvasDocRouteRevokeRequestSchema,
-  CanvasDocRoutesSchema,
   CanvasDocWorkChangeSchema,
   CanvasDocWorkSetAsideRequestSchema,
   CanvasDocWorkReplayRequestSchema,
-  CanvasDocWorkPageSchema,
-  CANVAS_DOC_WORK_PAGE_MAX,
 } from '@dorkos/shared/canvas-doc-routes';
-import { pageCursorInput, pageLimitInput } from '@dorkos/shared/paging';
 import { problemResponse } from '../../../core/openapi/problem-openapi.js';
 
 /**
@@ -30,7 +26,10 @@ const PERSON =
   'Operator only. Writes also refuse an agent identity or approval token in every posture, ' +
   'and with login on accept only a signed-in session cookie, as approval decisions do.';
 
-/** Register the four route-control paths and the three work review paths. */
+/**
+ * Register the three route-control writes and the two work review writes. Their
+ * lists are capabilities the mount documents (`doors/doc-read-capabilities.ts`).
+ */
 export function registerDocRouteControlsOpenApi(registry: OpenAPIRegistry): void {
   const failures = {
     400: refusal('`invalid_request`: invalid path, query or body'),
@@ -41,23 +40,6 @@ export function registerDocRouteControlsOpenApi(registry: OpenAPIRegistry): void
     404: refusal('`not_found`: document, route or grant unavailable (`detail` says which)'),
     503: refusal('`temporarily_unavailable`: document routes are not composed on this server'),
   };
-  registry.registerPath({
-    method: 'get',
-    path: '/api/canvas/docs/{id}/routes',
-    tags: ['Canvas'],
-    summary: 'List a document’s declared event routes and their state',
-    description:
-      'Operator only. A route is granted only when the grant service revalidates it now; a ' +
-      'declared route nobody allowed is no_grant. Approval evidence is never returned.',
-    request: { params: z.object({ id }) },
-    responses: {
-      200: {
-        description: 'Every declared route',
-        content: { 'application/json': { schema: CanvasDocRoutesSchema } },
-      },
-      ...failures,
-    },
-  });
   registry.registerPath({
     method: 'post',
     path: '/api/canvas/docs/{id}/routes/{routeId}/review',
@@ -120,33 +102,6 @@ export function registerDocRouteControlsOpenApi(registry: OpenAPIRegistry): void
       200: {
         description: 'The route as it now stands',
         content: { 'application/json': { schema: CanvasDocRouteChangeSchema } },
-      },
-      ...failures,
-    },
-  });
-  registry.registerPath({
-    method: 'get',
-    path: '/api/canvas/docs/{id}/work',
-    tags: ['Canvas'],
-    summary: 'List a document’s expired and in-doubt work',
-    description:
-      'Operator only. Work that expired unadmitted after 24 hours, or reached the agent with ' +
-      'its result unknown, oldest first. Nothing here replays on its own. Event payloads are ' +
-      'never returned. A page at a time, at most 50: pass `nextCursor` back as `cursor` for ' +
-      'the next page; null on the last one. Items go by when they last changed, so one updated ' +
-      'while you page can repeat: drop repeats by `batchId`. A cursor from another ' +
-      'document, or one this list did not give, is refused `invalid_request`.',
-    request: {
-      params: z.object({ id }),
-      query: z.object({
-        cursor: pageCursorInput,
-        limit: pageLimitInput(CANVAS_DOC_WORK_PAGE_MAX),
-      }),
-    },
-    responses: {
-      200: {
-        description: 'One page of the work waiting on a person',
-        content: { 'application/json': { schema: CanvasDocWorkPageSchema } },
       },
       ...failures,
     },

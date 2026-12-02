@@ -26,11 +26,10 @@ describe('who calls the turn account rule', () => {
       .filter((file) => /\b(decideTurnAccount|newChatAccount)\(/.test(readFileSync(file, 'utf8')))
       .map((file) => relative(SRC, file))
       .sort();
-    expect(callers).toEqual(['services/runs/admission.ts', 'services/runs/turn-port.ts']);
-    const port = readFileSync(join(SRC, 'services/runs/turn-port.ts'), 'utf8');
-    expect(port.match(/\bnewChatAccount\(/g) ?? []).toHaveLength(1);
-    // The one call sits in the preview, which is read-only by contract.
-    const preview = port.slice(port.indexOf('async keepsAccount('));
-    expect(preview.indexOf('newChatAccount(')).toBeLessThan(preview.indexOf('\n  }\n'));
+    expect(callers).toEqual(['services/runs/account-preview.ts', 'services/runs/admission.ts']);
+    // The one other call is the preview's, which is pure and read-only by contract.
+    const preview = readFileSync(join(SRC, 'services/runs/account-preview.ts'), 'utf8');
+    expect(preview.match(/\bnewChatAccount\(/g) ?? []).toHaveLength(1);
+    expect(preview).not.toMatch(/from '\.\/(run-store|turn-port|effects\/)/);
   });
 });

@@ -26,6 +26,7 @@ import type { AsideCarry } from '../room-trigger/aside.js';
 import type { RoomVisibility } from '../service/room-visibility.js';
 import { mayReseatByHand } from '../reseat/seat-mover.js';
 import type { ReseatOptions } from '@dorkos/shared/room-schemas';
+import type { MirrorOwnerRoomViewer, RoomViewer } from '../../core/member-checks/member-gate.js';
 
 /** What a room is working on, and the three ways a person steers it. */
 export class RoomTurnControl {
@@ -139,12 +140,12 @@ export class RoomTurnControl {
    * has just been shut.
    *
    * @param roomId - The room to stop.
-   * @param viewerAuthorId - Who is stopping it.
+   * @param viewer - Who is stopping it.
    * @returns How many in-flight turns were interrupted; `0` when it was idle.
    */
-  async haltRoom(roomId: string, viewerAuthorId: string): Promise<number> {
-    const room = this.visibility.requireVisibleRoom(roomId, viewerAuthorId);
-    this.visibility.requirePersonAuthor(viewerAuthorId, 'stop a room');
+  async haltRoom(roomId: string, viewer: RoomViewer): Promise<number> {
+    const room = this.visibility.requireVisibleRoom(roomId, viewer);
+    this.visibility.requirePersonAuthor(viewer.authorId, 'stop a room');
     return this.triggers.halt(room);
   }
 
@@ -170,20 +171,24 @@ export class RoomTurnControl {
    *
    * @param roomId - The room.
    * @param authorId - The agent to stop.
-   * @param viewerAuthorId - Who is stopping it.
+   * @param viewer - Who is stopping it.
    * @returns `1` when a turn was interrupted, `0` when the agent was not running
    *   one here. `0` is a success.
    */
-  async haltAgent(roomId: string, authorId: string, viewerAuthorId: string): Promise<number> {
-    const room = this.visibility.requireVisibleRoom(roomId, viewerAuthorId);
-    this.visibility.requirePersonAuthor(viewerAuthorId, 'stop an agent');
+  async haltAgent(
+    roomId: string,
+    authorId: string,
+    viewer: RoomViewer | MirrorOwnerRoomViewer
+  ): Promise<number> {
+    const room = this.visibility.requireVisibleRoom(roomId, viewer);
+    this.visibility.requirePersonAuthor(viewer.authorId, 'stop an agent');
     if (
       this.store.getMember(roomId, authorId) === null ||
       this.authors.getById(authorId)?.kind === 'human'
     ) {
       throw new RoomError('MEMBER_NOT_FOUND', 'No such agent in this room.');
     }
-    return this.triggers.haltAgent(room, authorId, viewerAuthorId);
+    return this.triggers.haltAgent(room, authorId, viewer.authorId);
   }
 
   /**
@@ -209,7 +214,7 @@ export class RoomTurnControl {
    *
    * @param roomId - The room, which the caller must be able to see.
    * @param authorId - The agent whose seat moves.
-   * @param viewerAuthorId - Who asks.
+   * @param viewer - Who asks.
    * @param opts.accountId - The account to move to; the best when absent.
    * @param opts.markedTurn - The calling turn carries a mark.
    * @returns The seat's new session.
@@ -217,15 +222,15 @@ export class RoomTurnControl {
   async reseatAgent(
     roomId: string,
     authorId: string,
-    viewerAuthorId: string,
+    viewer: RoomViewer,
     opts: { accountId?: string; markedTurn?: boolean } = {}
   ): Promise<{ sessionId: string }> {
     // Who may ask is decided before anything about the room or its accounts is read: a marked
     // turn, or another agent's seat, is refused with nothing looked up (Security, DOR-3145).
-    const callerIsPerson = this.authors.getById(viewerAuthorId)?.kind === 'human';
+    const callerIsPerson = this.authors.getById(viewer.authorId)?.kind === 'human';
     const allowed = mayReseatByHand({
       callerIsPerson,
-      callerId: viewerAuthorId,
+      callerId: viewer.authorId,
       seatAuthorId: authorId,
       // Unknown counts as marked: only the capability can read the calling turn, so an agent
       // that reaches this any other way (the HTTP route) cannot move a seat (DOR-3145).
@@ -237,11 +242,11 @@ export class RoomTurnControl {
         'Only a person can move another agent, or move one from a turn that read outside words.'
       );
     }
-    const room = this.visibility.requireVisibleRoom(roomId, viewerAuthorId);
+    const room = this.visibility.requireVisibleRoom(roomId, viewer);
     return this.triggers.reseatByHand(
       room,
       this.agentMember(roomId, authorId),
-      viewerAuthorId,
+      viewer.authorId,
       opts.accountId,
       // Anyone but a person is the seat's own agent here, so its limits apply (DOR-3145).
       !callerIsPerson
@@ -254,29 +259,29 @@ export class RoomTurnControl {
    *
    * @param roomId - The room.
    * @param authorId - The agent.
-   * @param viewerAuthorId - Who asks.
+   * @param viewer - Who asks.
    * @param opts.markedTurn - The calling turn carries a mark; unknown counts as marked.
    */
   async reseatOptions(
     roomId: string,
     authorId: string,
-    viewerAuthorId: string,
+    viewer: RoomViewer,
     opts: { markedTurn?: boolean } = {}
   ): Promise<ReseatOptions> {
     // Who may move a seat is who may see where it could go: the accounts and
     // their usage are the owner's business, not every caller's. Decided before
     // anything about the room is read, like the move itself.
-    const callerIsPerson = this.authors.getById(viewerAuthorId)?.kind === 'human';
+    const callerIsPerson = this.authors.getById(viewer.authorId)?.kind === 'human';
     const allowed = mayReseatByHand({
       callerIsPerson,
-      callerId: viewerAuthorId,
+      callerId: viewer.authorId,
       seatAuthorId: authorId,
       markedTurn: opts.markedTurn !== false,
     });
     if (!allowed) {
       throw new RoomError('PEOPLE_ONLY', 'Only a person can see where another agent could move.');
     }
-    const room = this.visibility.requireVisibleRoom(roomId, viewerAuthorId);
+    const room = this.visibility.requireVisibleRoom(roomId, viewer);
     return this.triggers.reseatOptions(room, this.agentMember(roomId, authorId), !callerIsPerson);
   }
 
@@ -341,13 +346,13 @@ export class RoomTurnControl {
    *
    * @param roomId - The room asking to be answered first.
    * @param authorId - The agent it is waiting on.
-   * @param viewerAuthorId - Who is asking.
+   * @param viewer - Who is asking.
    * @returns `false` when there was nothing waiting — a stale button, not an
    *   error.
    */
-  promoteHold(roomId: string, authorId: string, viewerAuthorId: string): boolean {
-    this.visibility.requireVisibleRoom(roomId, viewerAuthorId);
-    this.visibility.requirePersonAuthor(viewerAuthorId, 'ask to be answered first');
+  promoteHold(roomId: string, authorId: string, viewer: RoomViewer): boolean {
+    this.visibility.requireVisibleRoom(roomId, viewer);
+    this.visibility.requirePersonAuthor(viewer.authorId, 'ask to be answered first');
     return this.triggers.promoteHold(roomId, authorId);
   }
 

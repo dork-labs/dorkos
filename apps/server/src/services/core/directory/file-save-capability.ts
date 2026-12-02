@@ -24,7 +24,8 @@ import { WriteFileRequestSchema, WriteFileResponseSchema } from '@dorkos/shared/
 import { logger } from '../../../lib/logger.js';
 import type { PersonFileSaveOutcome } from '../../canvas/doc-channel/writes/person-file-save.js';
 import { defineCapability, type CapabilityDeps } from '../capabilities/capability-definition.js';
-import { errnoOf, FILE_SENTENCES as S, fileRefusal, REFUSED_BECAUSE } from './file-refusals.js';
+import { DOC_SAVE_REFUSED_BECAUSE } from '@dorkos/shared/file-save/recovery';
+import { errnoOf, FILE_SENTENCES as S, fileRefusal } from './file-refusals.js';
 import { fileDepsOf, FILE_WRITE_AREA_NOTE } from './file-deps.js';
 import { pathToolError } from './path-refusal.js';
 
@@ -42,7 +43,7 @@ function channelRefusal(outcome: Extract<PersonFileSaveOutcome, { refused: unkno
     case 'document':
       return fileRefusal(
         'FILE_DOCUMENT_UNAVAILABLE',
-        outcome.reason ? REFUSED_BECAUSE[outcome.reason] : S.documentUnavailable
+        outcome.reason ? DOC_SAVE_REFUSED_BECAUSE[outcome.reason] : S.documentUnavailable
       );
   }
 }

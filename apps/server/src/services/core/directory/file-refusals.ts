@@ -8,7 +8,7 @@
  *
  * @module services/core/directory/file-refusals
  */
-import type { DocSaveRefusalReason } from '@dorkos/shared/file-save/recovery';
+import { DOC_SAVE_REFUSED_BECAUSE } from '@dorkos/shared/file-save/recovery';
 import type { ProblemCode } from '@dorkos/shared/problem';
 import { logger } from '../../../lib/logger.js';
 import { CapabilityToolError } from '../capabilities/capability-definition.js';
@@ -57,19 +57,6 @@ export const DIRECTORY_SENTENCES = {
   notMade: 'Couldn’t make that folder. Try again.',
 } as const;
 
-/**
- * Why a chat's canvas will not save its file, for the owner once they are known
- * to be asking (DOR-4442): one sentence per check, never a path. The save
- * (`files.save`) and its recovery routes (`routes/file-saves/recovery.ts`) share it.
- */
-export const REFUSED_BECAUSE: Readonly<Record<DocSaveRefusalReason, string>> = {
-  not_session: 'Only files on a chat’s canvas can be edited here.',
-  no_recorded_folder: 'This file’s folder wasn’t recorded when it was opened, so editing is off.',
-  root_mismatch: 'This file isn’t in this chat’s agent folder, so editing is off.',
-  folder_gone: 'This file’s folder was moved or deleted, so editing is off.',
-  outside_boundary: 'This file is outside the folders this chat can edit.',
-};
-
 /** One refusal: its problem code, its fixed sentence, and what else it may carry. */
 interface FileToolRefusal {
   readonly code: ProblemCode;
@@ -113,7 +100,7 @@ export const FILE_TOOL_REFUSALS: Readonly<Record<string, FileToolRefusal>> = {
   FILE_DOCUMENT_UNAVAILABLE: {
     code: 'not_found',
     detail: S.documentUnavailable,
-    alsoSays: Object.values(REFUSED_BECAUSE),
+    alsoSays: Object.values(DOC_SAVE_REFUSED_BECAUSE),
   },
   // Making a folder (`POST /api/directory`, DOR-4978).
   DIRECTORY_NAME_INVALID: { code: 'invalid_request', detail: DIRECTORY_SENTENCES.nameInvalid },
@@ -141,7 +128,7 @@ export type FileToolCode = keyof typeof FILE_TOOL_REFUSALS;
  * A file door's refusal.
  *
  * @param code - One of {@link FILE_TOOL_REFUSALS}'s codes.
- * @param error - One of {@link FILE_SENTENCES}, or for a document save, a {@link REFUSED_BECAUSE} sentence.
+ * @param error - One of {@link FILE_SENTENCES}, or for a document save, a `DOC_SAVE_REFUSED_BECAUSE` sentence.
  * @param extra - What the refusal carries beside its sentence (a stale save's file as it is now).
  */
 export function fileRefusal(

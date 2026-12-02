@@ -52,6 +52,7 @@ import {
   accountWaitDeadline,
   admit,
   admitAccount,
+  type AccountRuleSettings,
   type AccountVerdict,
   type AdmissionDeps,
   type AdmissionVerdict,
@@ -192,11 +193,9 @@ async function handOver(
     ...deps.admission,
   });
   if ('wait' in opened) return endOrWait(deps, run, effect, ctx, opened, start.data);
-  const verdict = admitAccount(admitted, start.data, facts, ctx.now());
+  const verdict = admitAccount(admitted, start.data, facts, ctx.now(), accountSettingsOf(deps));
   if ('wait' in verdict) {
-    // Bounded once, at the first wait: a scheduled run never waits past its account's reset.
-    if (run.notAfter === null)
-      deps.starts.setDeadline(run.id, accountWaitDeadline(verdict, ctx.now()));
+    waitForAccount(deps.runs, deps.starts, run, verdict, ctx.now());
     return endOrWait(deps, run, effect, ctx, verdict, start.data);
   }
   if ('refuse' in verdict) {
@@ -231,32 +230,59 @@ async function handOver(
  * What the computer knows about the accounts a run could use, when the account
  * rule decides its account and it has none yet (DOR-5190). Never throws.
  */
-async function accountFactsOf(
-  deps: StartTurnDeps,
+export async function accountFactsOf(
+  deps: Pick<StartTurnDeps, 'computer'>,
   run: TurnRun,
   start: StartPayload
 ): Promise<TurnAccountFacts> {
   if (run.origin === null || !accountRuleDecides(run.origin) || run.accountRef !== null) {
     return NO_ACCOUNT_LEDGER;
   }
-  if (start.runtime === undefined || start.cwd === undefined) return NO_ACCOUNT_LEDGER;
   const face = deps.computer();
   if (!face?.accountFacts) return NO_ACCOUNT_LEDGER;
   return face.accountFacts({
     sessionId: run.sessionId,
-    runtime: start.runtime,
-    cwd: start.cwd,
+    ...(start.runtime !== undefined ? { runtime: start.runtime } : {}),
+    ...(start.cwd !== undefined ? { cwd: start.cwd } : {}),
     ...(start.accountHint !== undefined ? { accountHint: start.accountHint } : {}),
     ...(run.agentId !== null ? { agentId: run.agentId } : {}),
   });
+}
+
+/** The person's settings the account rule reads. */
+export function accountSettingsOf(deps: {
+  admission: Pick<AdmissionDeps, 'mainForAgents'>;
+}): AccountRuleSettings {
+  return { mainForAgents: deps.admission.mainForAgents?.() === true };
+}
+
+/**
+ * Bound a run's first account wait (it never waits past its account's reset,
+ * or a day), and keep whether only the main sign-in had room, so the line
+ * that ends it says so (DOR-5190).
+ */
+export function waitForAccount(
+  runs: RunStore,
+  starts: Pick<StartTurns, 'setDeadline'>,
+  run: TurnRun,
+  wait: Extract<AccountVerdict, { wait: unknown }>,
+  now: number
+): void {
+  if (run.notAfter === null) starts.setDeadline(run.id, accountWaitDeadline(wait, now));
+  if (wait.onlyMainHadRoom !== (run.endingDetail.mainSignInKept === true)) {
+    const { mainSignInKept: _kept, ...rest } = run.endingDetail;
+    runs.annotate(run.id, {
+      endingDetail: wait.onlyMainHadRoom ? { ...rest, mainSignInKept: true } : rest,
+    });
+  }
 }
 
 /**
  * Write the account a run goes on, once, and tell its source when admission
  * moved it to another (DOR-5190).
  */
-function goOnAccount(
-  deps: StartTurnDeps,
+export function goOnAccount(
+  deps: Pick<StartTurnDeps, 'runs' | 'port'>,
   run: TurnRun,
   verdict: Extract<AccountVerdict, { go: true }>
 ): void {

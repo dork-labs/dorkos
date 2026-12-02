@@ -1,3 +1,4 @@
+import { configManager } from '../../services/core/config-manager.js';
 import { introductionsOnAtStartup } from '../../services/rooms/introductions/introducer.js';
 import { getRunRecord, setRoomSlotSeat, turnPort } from '../../services/runs/index.js';
 import { roomAudience, roomReadCursors } from '../../services/rooms/service/room-audience.js';
@@ -559,6 +560,7 @@ export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
       store: roomStore,
       transcripts: refs.roomBindingTranscripts,
       activity: continueActivity,
+      mainForAgents: () => configManager.get('runtimes')?.agentsUseMainSignIn === true,
     })
   );
 

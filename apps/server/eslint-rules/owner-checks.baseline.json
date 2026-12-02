@@ -125,16 +125,6 @@
         }
       ]
     },
-    "services/rooms/manage/room-directory.ts": {
-      "seesEveryRoom": [
-        {
-          "class": "a",
-          "n": 1,
-          "step": "G8a",
-          "reason": "a member check of space data: room directory (owner sees all)"
-        }
-      ]
-    },
     "services/rooms/manage/room-lifecycle.ts": {
       "requireOperator": [
         {
@@ -180,16 +170,6 @@
           "n": 2,
           "step": "G8b",
           "reason": "a member check of space data: read whole room"
-        }
-      ]
-    },
-    "services/rooms/messages/room-search.ts": {
-      "seesEveryRoom": [
-        {
-          "class": "a",
-          "n": 1,
-          "step": "G8a",
-          "reason": "a member check of space data: search across rooms: the owner sees every room"
         }
       ]
     },
@@ -268,24 +248,6 @@
           "n": 2,
           "step": "G8b",
           "reason": "a member check of space data: viewerIsOperator"
-        }
-      ]
-    },
-    "services/rooms/service/room-visibility.ts": {
-      "isOwnerAuthor": [
-        {
-          "class": "a",
-          "n": 2,
-          "step": "G8a",
-          "reason": "a member check of space data: room visibility"
-        }
-      ],
-      "seesEveryRoom": [
-        {
-          "class": "a",
-          "n": 2,
-          "step": "G8a",
-          "reason": "a member check of space data: room visibility"
         }
       ]
     }

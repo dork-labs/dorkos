@@ -43,6 +43,7 @@ function fakeConfig(): ConfigReadWrite & { state: Partial<UserConfig> } {
       default: 'claude-code',
       defaultTrustStop: null,
       maxAgentChats: 8,
+      agentsUseMainSignIn: false,
       loadGate: {
         enabled: true,
         maxLoad: 16,

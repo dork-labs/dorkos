@@ -63,7 +63,7 @@ export const sessionEventsRoute: UpgradeRoute = {
   // The router runs the credential gate before this is called.
   credential: 'required',
 
-  async authorize({ url, match, headers, locals }): Promise<UpgradeDecision> {
+  async authorize({ url, match, headers, locals, facts }): Promise<UpgradeDecision> {
     // Refusals go out as a close frame rather than a failed handshake: a
     // browser cannot read the status of a failed one, and a signed-out app
     // has to be able to tell "not yours to read" from "server briefly down".
@@ -155,10 +155,8 @@ export const sessionEventsRoute: UpgradeRoute = {
           // `StreamUpgradeLocals` carries a request's identity fields precisely
           // so this reads the same principal an HTTP request would.
           principal: readCallerPrincipal(upgradeCaller(headers, locals)),
-          documentNotifications: docScopeNotifications(
-            `session:${sessionId}`,
-            upgradeCaller(headers, locals)
-          ),
+          // The upgrade's whole facts: the document channel names its caller by the person rule.
+          documentNotifications: docScopeNotifications(`session:${sessionId}`, facts),
         });
       },
     };

@@ -49,8 +49,12 @@ export interface MemberCaller {
   readonly chatSessionId?: string;
   /** The signed-in account the session gate proved, when it proved one. Made only by {@link memberAccount}. */
   readonly account?: MemberAccount;
-  /** Which named door asked, for a rule that holds only at some doors ({@link LEGACY_KEY_REFUSED_AT}). */
-  readonly named?: NamedDoor;
+  /**
+   * Which door asked, by name, with no default: a rule that holds only at some doors reads
+   * it ({@link LEGACY_KEY_REFUSED_AT}), so a caller built without one cannot get an old
+   * answer by saying nothing.
+   */
+  readonly named: NamedDoor;
   /**
    * The request carried an approval token (`X-DorkOS-Approval`), read by the door from the raw
    * header. A retry's token is never a person: it may stand for one approved call, never for
@@ -64,13 +68,16 @@ export interface MemberCaller {
 }
 
 /**
- * Every door that asks the directory by name: the rooms' own, and each route that borrows the
- * room routes' ladder (`routes/room-caller.ts`), which names itself so a new caller has to pick
- * a name and cannot get an old answer by saying nothing.
+ * Every door that asks the directory, by name: the member gate's two (`capability`,
+ * `member-gate-route`), the rooms' own, and each route that borrows the room routes' ladder
+ * (`routes/room-caller.ts`). Each maker of a caller names its door, so a new caller has to
+ * pick a name and cannot get an old answer by saying nothing.
  */
 export type NamedDoor =
   | 'room-route'
   | 'room-capability'
+  | 'capability'
+  | 'member-gate-route'
   | 'room-author'
   | 'search'
   | 'space-connections'

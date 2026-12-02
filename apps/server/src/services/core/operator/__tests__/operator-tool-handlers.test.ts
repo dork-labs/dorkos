@@ -110,7 +110,7 @@ describe('update_agent', () => {
 
   it("refuses to repoint an agent's billing (spec billing-account-ladder invariant 4)", async () => {
     // An agent that could set `account` could move its work onto a different
-    // paying client's subscription.
+    // paying client's subscription. It asks on the gated tool's card instead (DOR-3591).
     mocks.readManifest.mockResolvedValue({ id: '01ABC', name: 'my-agent', isSystem: false });
     const handler = createUpdateAgentHandler(buildDeps());
 
@@ -120,7 +120,7 @@ describe('update_agent', () => {
     } as Parameters<typeof handler>[0] & { account: string });
 
     expect(result.isError).toBe(true);
-    expect(parsePayload<{ code: string }>(result).code).toBe('OPERATOR_ONLY');
+    expect(parsePayload<{ code: string }>(result).code).toBe('NEEDS_APPROVAL');
     expect(mocks.writeManifest).not.toHaveBeenCalled();
   });
 });

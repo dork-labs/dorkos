@@ -143,7 +143,14 @@ export function chatRouteChangedRecorder(
 export function routeDoorDeps(
   deps: Pick<
     HonoApiDeps,
-    'terminal' | 'harness' | 'shapes' | 'relay' | 'unclaimedChats' | 'profile' | 'push'
+    | 'terminal'
+    | 'harness'
+    | 'shapes'
+    | 'relay'
+    | 'unclaimedChats'
+    | 'profile'
+    | 'push'
+    | 'docChannel'
   >
 ): Pick<
   CapabilityDeps,
@@ -157,6 +164,7 @@ export function routeDoorDeps(
   | 'recordChatRouteChanged'
   | 'pushDoorDeps'
   | 'continueOptionsDeps'
+  | 'canvasDocReadDeps'
 > {
   return {
     // Where a chat that ran out could continue, on every server (DOR-4978).
@@ -182,5 +190,8 @@ export function routeDoorDeps(
     }),
     // The push devices and their key, on `/api/push` (DOR-4978).
     ...(deps.push && { pushDoorDeps: deps.push }),
+    // A canvas document's reads, on `/api/canvas/docs/{id}` (DOR-5595): the document
+    // channel the hand routes read, read at call time.
+    canvasDocReadDeps: { channel: () => deps.docChannel },
   };
 }

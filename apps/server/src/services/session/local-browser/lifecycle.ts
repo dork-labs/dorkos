@@ -4,6 +4,11 @@ import { LocalBrowserError } from './errors.js';
 export const ACTION_EFFECT_RESPONSE_TIMEOUT_MS = 3_000;
 export const PAGE_READ_RESPONSE_TIMEOUT_MS = 3_000;
 export const CLOSE_RESPONSE_TIMEOUT_MS = 2_000;
+/**
+ * How long a handoff waits for the agent window's close it started (DOR-4820). Persistent Chrome
+ * can take over 2 s to exit after its context closes, and nobody's button waits on this step.
+ */
+export const HANDOFF_CLOSE_TIMEOUT_MS = 15_000;
 export const CLOSING_MESSAGE = 'The browser is still closing. Wait before opening it again.';
 export const CLOSING_FAILED_MESSAGE = 'Restart DorkOS to finish closing this browser.';
 /** Distinguish a pending close from a failed close without releasing either ownership lease. */

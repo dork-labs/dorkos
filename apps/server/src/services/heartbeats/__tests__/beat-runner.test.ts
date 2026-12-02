@@ -10,7 +10,9 @@ import { auditEvents, heartbeatBeats, type Db } from '@dorkos/db';
 import type { StreamEvent } from '@dorkos/shared/types';
 import type { EndBeatInput } from '@dorkos/shared/heartbeat-schemas';
 import { resolveWorkingHours } from '@dorkos/shared/working-hours';
+import { MAIN_SIGN_IN_KEPT_LINE } from '@dorkos/shared/turn-account';
 import { AuditLog } from '../../audit/audit-log.js';
+import { createBeatAccounts } from '../accounts/beat-accounts.js';
 import { AccountIds } from '../../audit/account-ids.js';
 import { initAuditTrail, resetAuditTrail } from '../../audit/audit-trail.js';
 import { HeartbeatStore } from '../heartbeat-store.js';
@@ -465,12 +467,13 @@ describe('a beat whose account is out of usage', () => {
     const asked: Array<{ sessionId: string; afterLimit: boolean }> = [];
     const r = runner({
       launcher: l,
-      seats: {
-        seatFor: async (_agent, sessionId, opts) => {
+      accounts: {
+        preview: async (_agent, sessionId, opts) => {
           asked.push({ sessionId, afterLimit: opts.afterLimit });
-          return { kind: 'move', accountId: 'claude5' };
+          return { kind: 'move', to: { id: 'claude5', label: 'Claude5' } };
         },
         hitLimit: () => false,
+        newEpisode: () => false,
       },
     });
     runtime.withScenarios([endsWith({ summary: 'Answered.' }, () => currentSession)]);
@@ -484,6 +487,23 @@ describe('a beat whose account is out of usage', () => {
     // The fresh chat is today's beat chat from now on.
     expect(store.getState(juno.id)?.beatChatId).toBe(sent[0]!.sessionId);
     expect(beats().at(-1)?.outcome).toBe('worked');
+  });
+
+  it.each([
+    [{ until: null, onlyMainHadRoom: true }, MAIN_SIGN_IN_KEPT_LINE],
+    [{ until: '9am', onlyMainHadRoom: false }, 'out of usage until 9am'],
+  ])('skips with no account to go to, saying why once per episode', async (none, line) => {
+    const r = runner({
+      accounts: createBeatAccounts(
+        () => ({ previewAccount: async () => ({ kind: 'none', ...none }) }) as never,
+        async () => '/demo/agents/juno'
+      ),
+    });
+    for (const at of ['event:one', 'event:two']) await r.wake(juno.id, { wake: at });
+    expect(launches).toHaveLength(0);
+    expect(beats().map((beat) => beat.outcome)).toEqual(['skipped', 'skipped']);
+    expect(beats().filter((beat) => beat.summary?.includes(line))).toHaveLength(1);
+    expect(rows('heartbeat.beat')).toHaveLength(1);
   });
 });
 

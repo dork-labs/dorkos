@@ -89,6 +89,12 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'profile.link_identity',
   'profile.unlink_identity',
   'read-cursors.advance',
+  // A canvas document's reads (DOR-5595).
+  'canvas.read_doc_channel',
+  'canvas.get_doc_event',
+  'canvas.list_doc_routes',
+  'canvas.list_doc_work',
+  'canvas.list_doc_file_saves',
   'session-relay.status',
   'session-relay.presence',
   'session-relay.devices',

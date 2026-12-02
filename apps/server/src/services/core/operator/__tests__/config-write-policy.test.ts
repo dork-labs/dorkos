@@ -218,6 +218,8 @@ describe('CONFIG_WRITE_POLICY drift guard', () => {
       'rooms.responseGate',
       'rooms.turnLimitsEnabled',
       // Whether agents may pick an account by name (DOR-5033).
+      // Whether an automatic move may put agent work on the main sign-in (DOR-5190).
+      'runtimes.agentsUseMainSignIn',
       'runtimes.claudeCode.accounts[].agentsMayPick',
       'runtimes.claudeCode.accounts[].color',
       'runtimes.claudeCode.accounts[].id',

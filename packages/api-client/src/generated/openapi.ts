@@ -445,28 +445,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/canvas/docs/{id}/file-saves": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Discover current-owner original save evidence
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Ordinary authenticated operator, current chat FILE only. Latest25 current-owner/full-birth summaries, explicit truncation; no draft, path, credentials or foreign operation identifiers. Admission result is a momentary observation, never a write capability or proof of global vacancy.
-         */
-        get: operations["canvas.getDocsFileSaves"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/canvas/docs/{id}/file-saves/{eventId}/recover": {
         parameters: {
             query?: never;
@@ -483,28 +461,6 @@ export interface paths {
          *     Accepts only expected full incarnation. Exact owner/source/path/replacement inode+hash and canonical gate are required for original staged completion. Prepared-without-replacement remains manual. A returned receipt is historical; current match is a separately observed classification. Existing history-only routing stays history-only; frozen original routes are never reselected.
          */
         post: operations["canvas.createDocsFileSavesRecover"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/canvas/docs/{id}/routes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List a document’s declared event routes and their state
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Operator only. A route is granted only when the grant service revalidates it now; a declared route nobody allowed is no_grant. Approval evidence is never returned.
-         */
-        get: operations["canvas.getDocsRoutes"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -556,28 +512,6 @@ export interface paths {
          *     Operator only. Writes also refuse an agent identity or approval token in every posture, and with login on accept only a signed-in session cookie, as approval decisions do. New events stop starting work. Work already started keeps its recorded source.
          */
         delete: operations["canvas.revoke_doc_route"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/canvas/docs/{id}/work": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List a document’s expired and in-doubt work
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Operator only. Work that expired unadmitted after 24 hours, or reached the agent with its result unknown, oldest first. Nothing here replays on its own. Event payloads are never returned. A page at a time, at most 50: pass `nextCursor` back as `cursor` for the next page; null on the last one. Items go by when they last changed, so one updated while you page can repeat: drop repeats by `batchId`. A cursor from another document, or one this list did not give, is refused `invalid_request`.
-         */
-        get: operations["canvas.listDocsWork"];
-        put?: never;
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4356,6 +4290,116 @@ export interface paths {
          *     Mark one notification in the person’s Inbox read, by its id. The body is `{ "read": true }`. Answers how many rows moved (0 for one already read or not there) and the unread count after. Only the person: an agent or a program holding a key is refused.
          */
         patch: operations["notifications.mark_read"];
+        trace?: never;
+    };
+    "/api/canvas/docs/{id}/channel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a document’s channel
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     A canvas document’s channel: its events since `since` (at most `limit`, 200 by default), its state, its receipts and whether its routes are on. The person and the install owner’s own key read every document; an agent reads only its own, through a room it is in.
+         */
+        get: operations["canvas.read_doc_channel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canvas/docs/{id}/events/{eventId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a document event’s receipt
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Whether one event sent to a canvas document was taken, and where it went. The same callers as the document’s channel.
+         */
+        get: operations["canvas.get_doc_event"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canvas/docs/{id}/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a document’s routes
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Every route a canvas document declares, where its events go and whether it is on. Takes no query.
+         */
+        get: operations["canvas.list_doc_routes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canvas/docs/{id}/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a document’s waiting work
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     A page of a canvas document’s work that expired or ended in doubt and waits on a person, oldest change first. Pass `nextCursor` back as `cursor` for the next page.
+         */
+        get: operations["canvas.list_doc_work"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canvas/docs/{id}/file-saves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a document’s file saves
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The saves a chat’s local document made to its original file, each with whether it finished, and the document’s incarnation for a recovery. Only the install owner reads it. Takes no query.
+         */
+        get: operations["canvas.list_doc_file_saves"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/relay/adapters/catalog": {
@@ -18914,116 +18958,6 @@ export interface operations {
             };
         };
     };
-    "canvas.getDocsFileSaves": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Bounded historical evidence; no filesystem effects */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        documentId: string;
-                        incarnation: {
-                            /** @enum {number} */
-                            v: 1;
-                            documentId: string;
-                            /** Format: date-time */
-                            physicalOpenedAt: string;
-                            /** Format: date-time */
-                            channelCreatedAt: string;
-                            generation: string;
-                        };
-                        entries: ({
-                            eventId: string;
-                            /** Format: date-time */
-                            createdAt: string;
-                            /** Format: date-time */
-                            updatedAt: string;
-                            /** @enum {string} */
-                            state: "receipt";
-                            receipt: components["schemas"]["FileDocumentSaveReceipt"];
-                            /** @enum {boolean} */
-                            historical: true;
-                            /** @enum {string} */
-                            currentFileMatch: "same_saved_replacement" | "different" | "not_checked";
-                        } | {
-                            eventId: string;
-                            /** Format: date-time */
-                            createdAt: string;
-                            /** Format: date-time */
-                            updatedAt: string;
-                            /** @enum {string} */
-                            state: "no_op";
-                            /** @enum {boolean} */
-                            historical: true;
-                        } | {
-                            eventId: string;
-                            /** Format: date-time */
-                            createdAt: string;
-                            /** Format: date-time */
-                            updatedAt: string;
-                            /** @enum {string} */
-                            state: "failed";
-                            /** @enum {boolean} */
-                            historical: true;
-                        } | {
-                            eventId: string;
-                            /** Format: date-time */
-                            createdAt: string;
-                            /** Format: date-time */
-                            updatedAt: string;
-                            /** @enum {string} */
-                            state: "review";
-                            /** @enum {string} */
-                            reason: "prepared_without_replacement" | "replacement_not_proven" | "proof_unavailable";
-                        })[];
-                        hasMore: boolean;
-                        /** @enum {string} */
-                        window: "latest_25_current_owner_birth";
-                        /** @enum {string} */
-                        admission: "blocked" | "not_observed_blocked";
-                    };
-                };
-            };
-            /** @description `invalid_request`: invalid recovery input */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: current owning chat document or original operation unavailable; `detail` names the check that refused, for the owner */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: evidence, authority or storage unavailable; no fence is cleared */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "canvas.createDocsFileSavesRecover": {
         parameters: {
             query?: never;
@@ -19135,126 +19069,6 @@ export interface operations {
                 };
             };
             /** @description `temporarily_unavailable`: evidence, authority or storage unavailable; no fence is cleared */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "canvas.getDocsRoutes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Every declared route */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        documentId: string;
-                        routes: {
-                            id: string;
-                            on: string;
-                            to: "log" | "agent:owner" | "room:self" | string;
-                            /** @enum {string} */
-                            turn: "none" | "immediate" | "coalesce";
-                            destination: {
-                                /** @enum {string} */
-                                kind: "log";
-                            } | {
-                                /** @enum {string} */
-                                kind: "owner";
-                                agentId: string | null;
-                                agentName: string | null;
-                            } | {
-                                /** @enum {string} */
-                                kind: "agent";
-                                agentId: string;
-                                agentName: string | null;
-                            } | {
-                                /** @enum {string} */
-                                kind: "room";
-                                agentId: string | null;
-                                agentName: string | null;
-                            };
-                            needsPerson: boolean;
-                            /** @enum {string} */
-                            state: "no_grant" | "granted" | "waiting" | "suspended" | "revoked" | "expired";
-                            grant: {
-                                grantId: string;
-                                allowedTypes: string[];
-                                limits: {
-                                    envelopeBytes: number;
-                                    eventsPerMinute: number;
-                                    turnsPerHour: number;
-                                };
-                                /** Format: date-time */
-                                createdAt: string;
-                                /** Format: date-time */
-                                expiresAt: string | null;
-                                /** Format: date-time */
-                                revokedAt: string | null;
-                                /** @enum {string} */
-                                approvedBy: "person" | "agent";
-                            } | null;
-                            waiting: {
-                                approvalId: string;
-                                /** Format: date-time */
-                                expiresAt: string;
-                            } | null;
-                        }[];
-                    };
-                };
-            };
-            /** @description `invalid_request`: invalid path, query or body */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unauthenticated` or `agent_identity_unverified`: sign-in required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only` (not a person), `not_from_wifi` (allowing a route from Wi-Fi), or `forbidden` (the document is out of reach; `detail` says why) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: document, route or grant unavailable (`detail` says which) */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: document routes are not composed on this server */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -19603,93 +19417,6 @@ export interface operations {
                                 expiresAt: string;
                             } | null;
                         };
-                    };
-                };
-            };
-            /** @description `invalid_request`: invalid path, query or body */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unauthenticated` or `agent_identity_unverified`: sign-in required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only` (not a person), `not_from_wifi` (allowing a route from Wi-Fi), or `forbidden` (the document is out of reach; `detail` says why) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: document, route or grant unavailable (`detail` says which) */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: document routes are not composed on this server */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "canvas.listDocsWork": {
-        parameters: {
-            query?: {
-                /** @description The `nextCursor` of the page before; leave it out for the first page. */
-                cursor?: string;
-                /** @description How many this page holds, 1 to 50. */
-                limit?: number;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description One page of the work waiting on a person */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        documentId: string;
-                        items: {
-                            batchId: string;
-                            routeId: string;
-                            /** @enum {string} */
-                            status: "expired" | "in_doubt";
-                            eventCount: number;
-                            /** Format: date-time */
-                            since: string;
-                            /** @enum {string} */
-                            replay: "ready" | "no_grant" | "route_changed" | "inputs_gone" | "route_busy" | "still_running";
-                        }[];
-                        /** @description Pass as `cursor` for the next page; null on the last one. */
-                        nextCursor: string | null;
                     };
                 };
             };
@@ -46132,6 +45859,819 @@ export interface operations {
                 };
             };
             /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "canvas.read_doc_channel": {
+        parameters: {
+            query?: {
+                /** @description Return events after this sequence (a whole number). */
+                since?: unknown;
+                /** @description The most events to return, 1 to 200. */
+                limit?: unknown;
+            };
+            header?: never;
+            path: {
+                /** @description The document’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a document’s channel result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        routing?: {
+                            enabled: boolean;
+                            approvedEventTypes: string[];
+                            destinationLabel: string;
+                        };
+                        events: {
+                            /** @enum {string} */
+                            type: "canvas_event";
+                            scope: string;
+                            documentId: string;
+                            docSeq: number;
+                            incarnation?: {
+                                /** @enum {number} */
+                                v: 1;
+                                documentId: string;
+                                /** Format: date-time */
+                                physicalOpenedAt: string;
+                                /** Format: date-time */
+                                channelCreatedAt: string;
+                                generation: string;
+                            };
+                            event: {
+                                id: string;
+                                type: string;
+                                /** @description Any JSON value the page sent. */
+                                payload?: unknown;
+                                /** @enum {string} */
+                                direction: "upstream" | "downstream" | "system";
+                                /** Format: date-time */
+                                receivedAt: string;
+                            };
+                        }[];
+                        incarnation?: {
+                            /** @enum {number} */
+                            v: 1;
+                            documentId: string;
+                            /** Format: date-time */
+                            physicalOpenedAt: string;
+                            /** Format: date-time */
+                            channelCreatedAt: string;
+                            generation: string;
+                        };
+                        state: {
+                            [key: string]: unknown;
+                        };
+                        stateRev: number;
+                        highWatermark: number;
+                        retentionFloor: number;
+                        receiptRetentionFloor: number;
+                        resetRequired: boolean;
+                        health: {
+                            /** @enum {string} */
+                            status: "ready" | "warning" | "closed" | "in_doubt";
+                            reasons: string[];
+                        };
+                        receipts: {
+                            receipt: {
+                                id: string;
+                                /** @enum {string} */
+                                status: "recorded" | "duplicate";
+                                docSeq: number;
+                            };
+                            deliveries: {
+                                eventId: string;
+                                routeId: string;
+                                batchId: string | null;
+                                /** @enum {string} */
+                                status: "saved" | "pending" | "routed" | "waiting" | "accepted" | "turn_started" | "turn_done" | "failed" | "in_doubt" | "expired" | "superseded" | "cancelled" | "handled" | "rejected" | "unavailable";
+                                turnId: string | null;
+                                reason: string | null;
+                                /** Format: date-time */
+                                nextEligibleAt?: string;
+                                /** Format: date-time */
+                                updatedAt: string;
+                                /** @enum {string|null} */
+                                ackOutcome?: "handled" | "rejected" | null;
+                                /** Format: date-time */
+                                acknowledgedAt?: string | null;
+                            }[];
+                            payloadAvailable?: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the query is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: the document is not available to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: document events are not up yet. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "canvas.get_doc_event": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The document’s id. */
+                id: string;
+                /** @description The event’s id. */
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a document event’s receipt result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        receipt: {
+                            id: string;
+                            /** @enum {string} */
+                            status: "recorded" | "duplicate";
+                            docSeq: number;
+                        };
+                        deliveries: {
+                            eventId: string;
+                            routeId: string;
+                            batchId: string | null;
+                            /** @enum {string} */
+                            status: "saved" | "pending" | "routed" | "waiting" | "accepted" | "turn_started" | "turn_done" | "failed" | "in_doubt" | "expired" | "superseded" | "cancelled" | "handled" | "rejected" | "unavailable";
+                            turnId: string | null;
+                            reason: string | null;
+                            /** Format: date-time */
+                            nextEligibleAt?: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            /** @enum {string|null} */
+                            ackOutcome?: "handled" | "rejected" | null;
+                            /** Format: date-time */
+                            acknowledgedAt?: string | null;
+                        }[];
+                        payloadAvailable?: boolean;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the event id is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such event, or the document is not available. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: document events are not up yet. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "canvas.list_doc_routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The document’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List a document’s routes result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        documentId: string;
+                        routes: {
+                            id: string;
+                            on: string;
+                            to: "log" | "agent:owner" | "room:self" | string;
+                            /** @enum {string} */
+                            turn: "none" | "immediate" | "coalesce";
+                            destination: {
+                                /** @enum {string} */
+                                kind: "log";
+                            } | {
+                                /** @enum {string} */
+                                kind: "owner";
+                                agentId: string | null;
+                                agentName: string | null;
+                            } | {
+                                /** @enum {string} */
+                                kind: "agent";
+                                agentId: string;
+                                agentName: string | null;
+                            } | {
+                                /** @enum {string} */
+                                kind: "room";
+                                agentId: string | null;
+                                agentName: string | null;
+                            };
+                            needsPerson: boolean;
+                            /** @enum {string} */
+                            state: "no_grant" | "granted" | "waiting" | "suspended" | "revoked" | "expired";
+                            grant: {
+                                grantId: string;
+                                allowedTypes: string[];
+                                limits: {
+                                    envelopeBytes: number;
+                                    eventsPerMinute: number;
+                                    turnsPerHour: number;
+                                };
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                expiresAt: string | null;
+                                /** Format: date-time */
+                                revokedAt: string | null;
+                                /** @enum {string} */
+                                approvedBy: "person" | "agent";
+                            } | null;
+                            waiting: {
+                                approvalId: string;
+                                /** Format: date-time */
+                                expiresAt: string;
+                            } | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: a query was sent, or the id is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: the document is not available to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: document routes are not up yet. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "canvas.list_doc_work": {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the page before. */
+                cursor?: unknown;
+                /** @description The most items on a page, 1 to 50. */
+                limit?: unknown;
+            };
+            header?: never;
+            path: {
+                /** @description The document’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List a document’s waiting work result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        documentId: string;
+                        items: {
+                            batchId: string;
+                            routeId: string;
+                            /** @enum {string} */
+                            status: "expired" | "in_doubt";
+                            eventCount: number;
+                            /** Format: date-time */
+                            since: string;
+                            /** @enum {string} */
+                            replay: "ready" | "no_grant" | "route_changed" | "inputs_gone" | "route_busy" | "still_running";
+                        }[];
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the query or cursor is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: the document is not available to this caller. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: document work is not up yet. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "canvas.list_doc_file_saves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The document’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List a document’s file saves result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        documentId: string;
+                        incarnation: {
+                            /** @enum {number} */
+                            v: 1;
+                            documentId: string;
+                            /** Format: date-time */
+                            physicalOpenedAt: string;
+                            /** Format: date-time */
+                            channelCreatedAt: string;
+                            generation: string;
+                        };
+                        entries: ({
+                            eventId: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            /** @enum {string} */
+                            state: "receipt";
+                            receipt: components["schemas"]["FileDocumentSaveReceipt"];
+                            /** @enum {boolean} */
+                            historical: true;
+                            /** @enum {string} */
+                            currentFileMatch: "same_saved_replacement" | "different" | "not_checked";
+                        } | {
+                            eventId: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            /** @enum {string} */
+                            state: "no_op";
+                            /** @enum {boolean} */
+                            historical: true;
+                        } | {
+                            eventId: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            /** @enum {string} */
+                            state: "failed";
+                            /** @enum {boolean} */
+                            historical: true;
+                        } | {
+                            eventId: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            /** @enum {string} */
+                            state: "review";
+                            /** @enum {string} */
+                            reason: "prepared_without_replacement" | "replacement_not_proven" | "proof_unavailable";
+                        })[];
+                        hasMore: boolean;
+                        /** @enum {string} */
+                        window: "latest_25_current_owner_birth";
+                        /** @enum {string} */
+                        admission: "blocked" | "not_observed_blocked";
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: a query was sent, or the id is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such document, or not the owner. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: save evidence is not up right now. */
             503: {
                 headers: {
                     [name: string]: unknown;
