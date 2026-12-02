@@ -363,7 +363,7 @@ export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv
   });
 
   /**
-   * POST /api/runtimes/opencode/provider/credential/check — try a key against the
+   * POST /api/runtimes/opencode/provider/credential/checks — try a key against the
    * service it belongs to and save NOTHING. Backs the Test button, and runs the
    * same check a save runs. An omitted `secret` tries the key already saved for
    * that service. Loopback-only; the response never echoes the key.
@@ -372,7 +372,7 @@ export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv
    * status: the request succeeded and the answer is "no", which is exactly what
    * the person asked for.
    */
-  router.post('/opencode/provider/credential/check', async (c) => {
+  router.post('/opencode/provider/credential/checks', async (c) => {
     const refused = refuseNonLoopback(c);
     if (refused) return refused;
     const parsed = CheckProviderBodySchema.safeParse(readJsonBody(c, { emptyAs: {} }));
@@ -534,11 +534,11 @@ export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv
   });
 
   /**
-   * POST /api/runtimes/:type/credential/check — try this runtime's key against the
+   * POST /api/runtimes/:type/credential/checks — try this runtime's key against the
    * service that issues it and save NOTHING. An omitted `secret` tries the saved
    * key, which only Claude Code holds. Loopback-only; never echoes the key.
    */
-  router.post('/:type/credential/check', async (c) => {
+  router.post('/:type/credential/checks', async (c) => {
     const refused = refuseNonLoopback(c);
     if (refused) return refused;
     const type = c.req.param('type');

@@ -115,6 +115,16 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
     "One document file's latest 25 saves: a fixed window, read under the file's lock."
   ),
   e('/api/canvas/docs/{id}/routes', 'small-fixed', "One document's declared event routes."),
+  e(
+    '/api/agent-instructions',
+    'small-fixed',
+    'The prompt blocks for one runtime, place and level: a fixed set the code writes.'
+  ),
+  e(
+    '/api/agents/{agentId}/instructions',
+    'small-fixed',
+    "One agent's prompt blocks: the same fixed set the code writes."
+  ),
   e('/api/config/backups', 'small-fixed', 'The few database backups kept on this computer.'),
   e(
     '/api/connectors/apps/{toolkit}/actions',
@@ -129,6 +139,11 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
   e('/api/connectors/providers', 'small-fixed', 'One setup state per provider: a fixed set.'),
   e('/api/connectors/spending', 'small-fixed', "This month's spend limit and spending: one view."),
   e('/api/devices/sign-in-requests', 'small-fixed', 'Open sign-in requests expire in minutes.'),
+  e(
+    '/api/feedback/mine',
+    'small-fixed',
+    "This install's own reports; the feedback site answers at most 200."
+  ),
   e('/api/harness/status', 'small-fixed', "One project's agent files by agent tool: one table."),
   e('/api/health/deep', 'small-fixed', 'One row per setup check.'),
   e('/api/local-browser/handoff/state', 'small-fixed', "This computer's one browser hand-off."),
@@ -142,6 +157,21 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
     '/api/runs/account-waits',
     'small-fixed',
     'One row per account with agents waiting; each agent once per account.'
+  ),
+  e(
+    '/api/runtimes/doe/credits-models',
+    'small-fixed',
+    'The models credits offer in one wire format: a short catalog.'
+  ),
+  e(
+    '/api/runtimes/opencode/ollama',
+    'small-fixed',
+    'The models Ollama has pulled on this computer, bounded by its disk.'
+  ),
+  e(
+    '/api/runtimes/opencode/ollama/models',
+    'small-fixed',
+    'The coding models DorkOS suggests: a short, fixed list in code.'
   ),
   e('/api/runtimes/{type}/accounts/usage', 'small-fixed', RUNTIME),
   e('/api/runtimes/claude-code/account-eligibility', 'small-fixed', RUNTIME),
@@ -185,6 +215,7 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
     'The file explorer draws a folder level whole and reads deeper ones as they open.'
   ),
   // Wait for a later item that reshapes them.
+  e('/api/mesh/agents/{id}/access', 'waits-later-item', MESH_PATHS),
   e('/api/mesh/agents/paths', 'waits-later-item', MESH_PATHS),
   e('/api/rooms', 'waits-later-item', ROOMS),
   e('/api/rooms/threads', 'waits-later-item', ROOMS),

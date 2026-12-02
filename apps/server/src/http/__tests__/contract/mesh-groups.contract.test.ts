@@ -349,16 +349,16 @@ contractSuite('mesh, agent and discovery groups', [
     expect: { status: 200, headers: JSON_TYPE, body: null },
   },
   {
-    name: 'POST /api/agents/resolve refuses an empty list',
+    name: 'POST /api/agents/lookups refuses an empty list',
     method: 'POST',
-    path: '/api/agents/resolve',
+    path: '/api/agents/lookups',
     body: { paths: [] },
     expect: { status: 400, schema: VALIDATION_FAILED },
   },
   {
-    name: 'POST /api/agents/resolve answers null for folders with no agent, inside or out',
+    name: 'POST /api/agents/lookups answers null for folders with no agent, inside or out',
     method: 'POST',
-    path: '/api/agents/resolve',
+    path: '/api/agents/lookups',
     body: { paths: [REPO_ROOT + '/apps', '/'] },
     expect: { status: 200, body: { agents: { [REPO_ROOT + '/apps']: null, '/': null } } },
   },
@@ -455,8 +455,8 @@ contractSuite('mesh, agent and discovery groups', [
     expect: { status: 404, body: NOT_FOUND },
   },
   {
-    name: 'GET /api/agents/resolve is the /api 404',
-    path: '/api/agents/resolve',
+    name: 'GET /api/agents/lookups is the /api 404',
+    path: '/api/agents/lookups',
     expect: { status: 404, body: NOT_FOUND },
   },
 
@@ -794,7 +794,7 @@ describe('contract: mesh, agents and discovery, driven by hand (login off)', () 
     });
     await check(server, {
       method: 'POST',
-      path: '/api/agents/resolve',
+      path: '/api/agents/lookups',
       body: { paths: [dir] },
       expect: {
         status: 200,

@@ -139,8 +139,9 @@ export const OPERATION_STABILITY: Readonly<Record<string, ApiStability>> = {
   // Paged since DOR-4982, so still settling.
   'GET /api/sessions': 'preview',
   'GET /api/sessions/recent': 'preview',
-  // Not paged yet: it pages when it moves to the capability mount (A5, `routes/mesh.ts`).
+  // Not paged yet: they page when they move to the capability mount (A5, `routes/mesh.ts`).
   'GET /api/mesh/agents/paths': 'preview',
+  'GET /api/mesh/agents/{id}/access': 'preview',
   // The app's own plumbing.
   'POST /api/sessions/{sessionId}/opened': 'internal',
   'POST /api/sessions/{sessionId}/stream-health': 'internal',

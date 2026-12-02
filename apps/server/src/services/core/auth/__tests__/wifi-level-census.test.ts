@@ -127,7 +127,7 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
     'PATCH /api/notifications',
     'POST /api/diff/baseline/advance',
     'POST /api/discovery/scans',
-    'POST /api/agents/resolve',
+    'POST /api/agents/lookups',
     'POST /api/workspaces/ports',
     'POST /api/workspaces/:id/pin',
     'POST /api/workbench/port-checks',
