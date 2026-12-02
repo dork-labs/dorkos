@@ -22,11 +22,10 @@ check 'it says what it proved' yes "$(has "$out" "is the merge-tail app's back-m
 check 'it peels the annotated tag' yes "$(has "$(cat "$GH_LOG")" "git/tags/$AT")"
 check 'it reads files at the tag commit' yes "$(has "$(cat "$GH_LOG")" "git/trees/$TG")"
 check 'it reads each file'"'"'s bytes as its tree entry'"'"'s blob' yes "$(has "$(cat "$GH_LOG")" "git/blobs/")"
-check 'it reads no file through the contents API but VERSION for (c)' no \
-  "$(grep -F contents/ "$GH_LOG" | grep -vF 'contents/VERSION?ref=' >/dev/null && echo yes || echo no)"
+check 'it reads nothing through the contents API' no "$(has "$(cat "$GH_LOG")" 'contents/')"
 check 'it asks npm for the branch version' yes "$(has "$(cat "$GH_LOG")" 'registry.npmjs.org/dorkos/1.3.0')"
 check 'it makes no write call' no "$(grep -qE -- '-X|--method|-f |--field|--input' "$GH_LOG" && echo yes || echo no)"
-check 'it never reads main (no rule 3 for the back-merge)' no "$(has "$(cat "$GH_LOG")" 'ref=main')"
+check 'it never reads main (no rule 3 for the back-merge)' no "$(has "$(cat "$GH_LOG")" 'git/trees/main')"
 
 fresh
 FAKE_TAG_REF=$'commit\t'$TG run pr 31
@@ -241,7 +240,7 @@ put main VERSION $'1.2.3\n'
 put "$HD" VERSION $'1.2.3\n'
 FAKE_FILES=$'modified\tCHANGELOG.md\t\nmodified\tpackage.json\t' PR_AUTHOR=someone run pr 32
 check 'a PR that does not change VERSION skips rule 2' 0 "$rc"
-check 'and reads main for rule 3, not the PR' yes "$(has "$(cat "$GH_LOG")" 'contents/VERSION?ref=main')"
+check 'and reads main for rule 3, not the PR' yes "$(has "$(cat "$GH_LOG")" 'git/trees/main ')"
 FAKE_FILES=$'modified\tsrc/a.ts\t' PR_AUTHOR=someone run pr 32
 check 'an ordinary PR passes as before' 0 "$rc"
 check 'it reads VERSION'"'"'s tree entry at the merge base' yes "$(has "$(cat "$GH_LOG")" "git/trees/$MB ")"

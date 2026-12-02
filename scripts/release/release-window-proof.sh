@@ -166,7 +166,9 @@ group_took() {
   local MERGE_BASE=$GROUP_PARENT HEAD=$1 AT_HEAD="the merge group's head"
   # The squash changes only the PR's listed files (the commits API lists up
   # to 300 on its first page, so a list that long may be cut short).
-  jq -r '.files // [] | if length >= 300 then error("cut") else .[] | .filename, (.previous_filename // empty) end' \
+  jq -e '.files | type == "array"' "$work/commit.json" >/dev/null 2>&1 ||
+    err "could not read the files of the merge group's head (commits API)"
+  jq -r '.files | if length >= 300 then error("cut") else .[] | .filename, (.previous_filename // empty) end' \
     "$work/commit.json" >"$work/group-files" 2>/dev/null ||
     no "#$pr's merge group changes 300 or more files, more than a back-merge does."
   awk -F '\t' 'FNR == NR { n[$2] = 1; if ($3 != "") n[$3] = 1; next } !($0 in n) { print; exit 1 }' \
