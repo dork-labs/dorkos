@@ -238,7 +238,7 @@ export function startHeartbeats(deps: HeartbeatsWiringDeps): HeartbeatsHandle {
     launcher: createBeatTurnLauncher(deps.turnPort),
     outbox,
     reports: { raises, managerOf, isAgent, presenceOf, nameOf },
-    ownTurnRunning: (agentId) => ownTurnRunning(resolveAgentIdForPath, agentId),
+    ownTurnRunning: (agentId) => ownTurnRunning(port, agentId),
     resolveCwd: async (agent) => (await resolveSessionCwd({ agentPath: agent.projectPath })).cwd,
     triage: triage.port,
     accounts: createBeatAccounts(

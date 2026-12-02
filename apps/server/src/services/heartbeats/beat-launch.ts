@@ -20,6 +20,7 @@
  */
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import type { RunStatus } from '@dorkos/shared/turn-port';
+import { runAgentForDisplay } from '@dorkos/shared/run-schemas';
 import type { SpaceTurnPort, TurnRun } from '../runs/index.js';
 import { runtimeRegistry } from '../core/runtime-registry.js';
 import { listProjectorStatuses } from '../session/session-state-projector.js';
@@ -81,6 +82,9 @@ export interface BeatTurnLauncher {
 
 /** Lifecycles that mean a chat is mid-turn. */
 const RUNNING = new Set(['streaming', 'blocked']);
+
+/** A live run whose turn has begun: what the projector read as streaming or blocked. */
+const TURN_BEGUN: ReadonlySet<RunStatus> = new Set(['started', 'running']);
 
 /** A run's statuses once its turn began. */
 const BEGUN: ReadonlySet<RunStatus> = new Set(['started', 'running', 'ended', 'settled']);
@@ -212,19 +216,16 @@ export function createBeatTurnLauncher(port: () => SpaceTurnPort | undefined): B
 
 /**
  * Whether a turn of this agent's own is running now, in any of its chats: the
- * cadence table's "something it owns is in flight" (§3.2).
+ * cadence table's "something it owns is in flight" (§3.2). Read from the run
+ * record (spec `turns-survive-restarts` §3.4.1): a live run that has started,
+ * shown under this agent. That counts a chat in a worktree or subfolder of its
+ * home, or one made with no agent path, as the folder lookup always did.
  *
- * @param agentIdForCwd - The agent working in a directory, or undefined.
+ * @param port - The space face.
  * @param agentId - The agent.
  */
-export function ownTurnRunning(
-  agentIdForCwd: (cwd: string) => string | undefined,
-  agentId: string
-): boolean {
-  return listProjectorStatuses().some(
-    (entry) =>
-      RUNNING.has(entry.status.lifecycle) &&
-      entry.cwd !== undefined &&
-      agentIdForCwd(entry.cwd) === agentId
-  );
+export function ownTurnRunning(port: Pick<SpaceTurnPort, 'liveRuns'>, agentId: string): boolean {
+  return port
+    .liveRuns()
+    .some((run) => TURN_BEGUN.has(run.status) && runAgentForDisplay(run) === agentId);
 }

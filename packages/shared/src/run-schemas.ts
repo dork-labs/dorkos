@@ -103,6 +103,22 @@ export type RunNotice = z.infer<typeof RunNoticeSchema>;
 export const LIVE_RUN_STATUSES: readonly RunStatus[] = ['starting', 'started', 'running'];
 
 /**
+ * The agent a run is shown and grouped under (spec `turns-survive-restarts`
+ * §3.4.1): the agent its start named, else the agent whose home its folder
+ * belongs to. For labels and grouping only. Nothing that decides what a turn
+ * may do calls this, and it is the only reader of `folderAgentId`.
+ *
+ * @param run - The run's two agent fields.
+ * @returns The agent's id, or `null` for a run in no agent's folder.
+ */
+export function runAgentForDisplay(run: {
+  agentId: string | null;
+  folderAgentId: string | null;
+}): string | null {
+  return run.agentId ?? run.folderAgentId;
+}
+
+/**
  * Whether this reading of a run is the moment its message reached the agent: the `delivered` fact moved it to `running`, or it ended straight from
  * `started` without one. A space-side file that used to hear the dispatcher's
  * "a message started" hook reads this from the run record instead (spec

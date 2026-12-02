@@ -19,6 +19,7 @@ import { getMessageQueueStore } from '../message-queue-store.js';
 import { queueKeyOf } from '../resolution/session-key-registry.js';
 import { TURN_NO_ANSWER } from '../launch/turn-not-started.js';
 import { runAgentOf } from '../turn-port/index.js';
+import { folderAgentField } from '../turn-port/facts.js';
 import { failureLine } from '../turn-port/failure-line.js';
 import { feedRun, reportRun } from './run-feed.js';
 import type { DispatchPlan } from './types.js';
@@ -61,6 +62,7 @@ export function recordTurnStart(plan: DispatchPlan, seq: number): void {
         runtimeTurnRef: seq,
         ...(plan.turn.launchWarnings?.length ? { warnings: plan.turn.launchWarnings } : {}),
         ...(agentId !== undefined ? { agentId } : {}),
+        ...folderAgentField(plan.projector.cwd ?? plan.turn.cwd),
       });
     }
     getMessageQueueStore()?.markInTurn(plan.messageId);

@@ -22,6 +22,8 @@ function startedFactOf(forAgent: string | undefined): RunFact | undefined {
       sessionId: 'chat-demo-1',
       messageId: 'message-1',
       runtime: { type: 'codex' },
+      // Every real plan has its chat's projector; this one runs in no folder.
+      projector: { cwd: undefined },
       turn: forAgent === undefined ? {} : { forAgent },
     } as unknown as DispatchPlan,
     1

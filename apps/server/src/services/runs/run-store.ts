@@ -551,6 +551,7 @@ export class RunStore {
               }
             : {}),
           agentId: input.agentId ?? null,
+          folderAgentId: input.folderAgentId ?? null,
           originJson: input.origin ? JSON.stringify(input.origin) : null,
           openedBy: input.openedBy,
           status: input.status,

@@ -419,6 +419,20 @@ export function runAgentOf(folder: string | undefined): string | undefined {
 }
 
 /**
+ * The `started` fact's `folderAgentId` (spec `turns-survive-restarts` §3.4.1,
+ * T17b), ready to spread: the agent whose home the turn's folder belongs to,
+ * by the same lookup over the folder the turn runs in rather than the agent it
+ * was dispatched as. For labels and grouping only; it never decides what a
+ * turn may do. Empty when the folder is in no agent's home.
+ *
+ * @param cwd - The folder the turn runs in, if known.
+ */
+export function folderAgentField(cwd: string | undefined): { folderAgentId?: string } {
+  const folderAgentId = cwd ? agentOfFolder?.(cwd) : undefined;
+  return folderAgentId !== undefined ? { folderAgentId } : {};
+}
+
+/**
  * Register (or clear) the run record as the sink. Called once at startup by
  * `services/runs`; `undefined` clears it (test isolation).
  *
