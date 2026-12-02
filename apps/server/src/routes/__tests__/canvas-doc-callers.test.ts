@@ -26,12 +26,15 @@ import { randomUUID } from 'node:crypto';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createDb, runMigrations, agents, sessionMetadata, user, type Db } from '@dorkos/db';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withCanvasDocReads } from '../../http/__tests__/composed-listener.js';
 import type { HonoApiDeps } from '../../http/hono-api.js';
 import { createRoomSubsystem, setRoomService } from '../../services/rooms/index.js';
 import { RoomRepoStore } from '../../services/rooms/repo/room-repo-store.js';
 import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
-import { composeDocChannelHttp } from '../../services/canvas/doc-channel/__tests__/doc-channel-http.js';
+import {
+  composeDocChannelHttp,
+  wireCallerLookups,
+} from '../../services/canvas/doc-channel/__tests__/doc-channel-http.js';
 import { ApprovalService } from '../../services/core/approvals/approval-service.js';
 import { getAuth, initAuth, readOwnerAccount } from '../../services/core/auth/index.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
@@ -71,6 +74,7 @@ interface Caller {
 type Answer = { status: number; code?: string; reason?: string | null };
 
 const fixture = swappableServer();
+let undoNames: () => void = () => undefined;
 const deps: HonoApiDeps = {};
 let dir: string;
 let db: Db;
@@ -164,7 +168,7 @@ async function install(): Promise<void> {
     installationId: 'test-install',
   });
   deps.docChannel = http;
-  const listener = composedListener(new MainRequestAdmission(), deps);
+  const listener = composedListener(new MainRequestAdmission(), withCanvasDocReads(deps));
   const marked: RequestListener = (req, res) => {
     if (req.headers[INGRESS] === 'wifi') markIngress(req, 'wifi');
     listener(req, res);
@@ -187,6 +191,8 @@ async function install(): Promise<void> {
     tokens[name] = await identity.mint({ agentPath: projects[name], displayName: name });
   }
   await identity.revoke(projects.revoked);
+  // The mount names the owner and an agent token's agent as boot does.
+  undoNames = wireCallerLookups(db);
   const sessionId = randomUUID();
   db.insert(sessionMetadata)
     .values({ sessionId, runtime: 'claude-code', agentPath: projects.own, createdAt: now })
@@ -256,6 +262,7 @@ function approvalTokens(): { unused: string; used: string } {
 }
 
 function teardown(): void {
+  undoNames();
   configManager.set('auth', { enabled: false });
   resetAgentIdentityService();
   db.$client.close();

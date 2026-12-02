@@ -125,6 +125,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/rooms/index\.ts$
 ^apps/server/src/services/core/links/link-lookups\.ts$
 ^apps/server/src/services/canvas/doc-channel/http-composition\.ts$
+^apps/server/src/services/canvas/doc-channel/doors/
 ^apps/server/src/services/canvas/doc-channel/writes/authority-policy\.ts$
 ^apps/server/src/services/session/browser-seat/ui-control\.ts$
 ^apps/server/src/startup/steps/rooms\.ts$

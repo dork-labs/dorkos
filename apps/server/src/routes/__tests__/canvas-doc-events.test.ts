@@ -19,7 +19,7 @@ import {
   eq,
   type Db,
 } from '@dorkos/db';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withCanvasDocReads } from '../../http/__tests__/composed-listener.js';
 import type { HonoApiDeps } from '../../http/hono-api.js';
 import {
   createRoomSubsystem,
@@ -133,7 +133,7 @@ beforeAll(async () => {
   initAuth(db, dir);
   configManager.set('auth', { enabled: false });
   const admission = new MainRequestAdmission();
-  fixture.mount(composedListener(admission, deps));
+  fixture.mount(composedListener(admission, withCanvasDocReads(deps, db)));
   const signup = await request(server)
     .post('/api/auth/sign-up/email')
     .set('Origin', origin)

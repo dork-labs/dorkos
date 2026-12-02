@@ -17,7 +17,7 @@ export function createFileSaveRecoveryMethods(
   return {
     async discover(documentId) {
       return FileSaveDiscoverySchema.parse(
-        await api.call('canvas.getDocsFileSaves', { path: { id: documentId } })
+        await api.call('canvas.list_doc_file_saves', { path: { id: documentId } })
       );
     },
     async recover(documentId, eventId, expectedIncarnation) {

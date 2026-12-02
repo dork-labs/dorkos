@@ -114,6 +114,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'ui.record_stop',
       // Whether a dev server listens on a port, before the canvas frames it (DOR-4978).
       'workbench.check_port',
+      // A document's reads (DOR-5595) ride here with no words of their own: the app's doors,
+      // where an agent reads only its own documents, as through its own tools.
+      'canvas.',
     ],
     areas: [],
     gate: 'always on',

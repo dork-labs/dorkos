@@ -352,6 +352,14 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'profile.link_identity': 'local',
   'profile.unlink_identity': 'local',
   'read-cursors.advance': 'local',
+  // A canvas document's reads (DOR-5595): its channel holds the events its page sent, and a
+  // page may be any site, so it is outside text; a receipt, the routes, the waiting work and the
+  // save evidence are ids, statuses and labels DorkOS or the team wrote.
+  'canvas.read_doc_channel': 'outside',
+  'canvas.get_doc_event': 'local',
+  'canvas.list_doc_routes': 'local',
+  'canvas.list_doc_work': 'local',
+  'canvas.list_doc_file_saves': 'local',
   'mcp.list': 'local',
   'mcp.add': 'local',
   'mcp.import': 'local',

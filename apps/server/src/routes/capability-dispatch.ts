@@ -98,6 +98,7 @@ import {
 import { assessPerson, isMarkedCrossSite, isTrustedRequestOrigin } from '../lib/http/person-bar.js';
 import { callerOfRequest } from './capability-caller.js';
 import { roomAuthorPassFor, roomAuthorRefusal } from './room-author-pass.js';
+import { callerBindingPassFor } from '../services/core/capabilities/context/caller-binding.js';
 import { sessionAccountFacts } from '../services/core/member-checks/member-directory.js';
 
 /** What a request answers while boot has not handed the registry over. */
@@ -443,6 +444,8 @@ async function invokeAs(
     call.rest === true && capability
       ? roomAuthorPassFor(facts, capability.roomAuthorAccess ?? 'write', callerPass)
       : undefined;
+  // A verified agent's binding, beside the caller (amendment 16): only on its own REST path.
+  const bindingPass = call.rest === true ? callerBindingPassFor(facts, callerPass) : undefined;
   const active =
     confirmed === undefined && FOLLOWS_CLIENT.has(id) ? requestAbortSignal(c) : undefined;
   try {
@@ -453,6 +456,7 @@ async function invokeAs(
       ...sessionAccountFacts(user),
       ...(callerPass ? { callerPass } : {}),
       ...(authorPass ? { roomAuthorPass: authorPass } : {}),
+      ...(bindingPass ? { callerBindingPass: bindingPass } : {}),
       ...(approvalToken ? { approvalToken } : {}),
       ...(person ? { person } : {}),
       ...(call.accountDecision ? { accountDecision: call.accountDecision } : {}),

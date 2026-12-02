@@ -2,7 +2,6 @@ import { InstallationFileWrites } from './writes/installation-file-writes.js';
 /** Production HTTP composition over the existing canvas, room, owner and approval services. */
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
 import {
   agents,
   agentIdentityTokens,
@@ -30,7 +29,8 @@ import type {
   ServerPrincipalProof,
 } from '../../core/connections-lease/index.js';
 import { queueKeyOf } from '../../session/resolution/session-key-registry.js';
-import type { identifyCaller } from '../../core/capabilities/context/caller.js';
+import type { CallerIdentity, identifyCaller } from '../../core/capabilities/context/caller.js';
+import { agentCredentialDigest } from '../../core/capabilities/capability-definition.js';
 import type { RoomService } from '../../rooms/room-service.js';
 import type { AuthorRecord } from '../../rooms/author-registry.js';
 import type { SpaceInCall } from '@dorkos/shared/permissions';
@@ -65,8 +65,12 @@ export {
 } from './doc-source-policy.js';
 export type { DocSourceDescriptor, DocSourceDependencies } from './doc-source-policy.js';
 
-/** A request's caller as the HTTP chain resolved it: its raw headers, agent and account. */
-export type DocChannelCaller = Pick<RequestFacts, 'headers' | 'agentIdentity' | 'user'>;
+/**
+ * A request's caller as the HTTP chain resolved it: its raw headers, agent and
+ * account, and the transport facts the person rule reads (its peer, ingress
+ * and method).
+ */
+export type DocChannelCaller = RequestFacts;
 
 /** What a caller is about to do to a document: look at it, or change it. */
 export type DocChannelAccess = 'read' | 'write';
@@ -98,6 +102,19 @@ export interface DocChannelHttpComposition {
    * recovery routes and the document streams ask this one function.
    */
   actor(caller: DocChannelCaller, access: DocChannelAccess): DocChannelActor;
+  /**
+   * Who a caller the server already named is to the document channel: the one
+   * mapping both doors use. {@link actor} hands it the caller the server's
+   * caller order names for a hand route; the capability mount hands it
+   * `context.caller` and `context.callerBinding` (ADR 261125-114705,
+   * amendment 16). The person, or a program key of the owner's account, is the
+   * owner; an agent is its own agent, bound to `binding`, and refused without
+   * one. A peer key, an approval token and nobody are never the owner.
+   *
+   * @param caller - Who is calling, as the server named them; `undefined` for nobody.
+   * @param binding - A verified agent's binding; compared only, never decides who calls.
+   */
+  actorOf(caller: CallerIdentity | undefined, binding: string | undefined): DocChannelActor;
 }
 
 /** Use real server-owned instances; no independent physical document writer or transcript store. */
@@ -123,6 +140,8 @@ export function createDocChannelHttpComposition(deps: {
   resolveRoomCaller: ResolveRoomCaller;
   /** The server's one caller order, which `context.caller` is built by; boot hands it in. */
   identifyCaller: typeof identifyCaller;
+  /** The server's person rule, the one `context.caller` is built with; boot hands it in. */
+  isPerson: (facts: RequestFacts) => boolean;
 }): DocChannelHttpComposition {
   const channels = new DocChannelStore(deps.db);
   const tokens = new WeakMap<ServerPrincipalProof, string>();
@@ -368,6 +387,33 @@ export function createDocChannelHttpComposition(deps: {
     ingest: new DocChannelIngest(channels),
     grants,
   });
+  /** The one mapping from a named caller to the document channel's actor ({@link DocChannelHttpComposition.actorOf}). */
+  const actorOf: DocChannelHttpComposition['actorOf'] = (who, binding) => {
+    const owner = currentOwner();
+    const ownerAccountId = owner.kind === 'user' ? owner.userId : null;
+    if (who?.kind === 'agent') {
+      const agent = deps.db.select().from(agents).where(eq(agents.id, who.agentId)).get();
+      if (!agent || agent.status !== 'active')
+        throw new DocChannelNotFoundError({ reason: 'not_operator' });
+      // With no binding there is nothing to hold a later check to this agent.
+      if (binding === undefined) throw new DocChannelNotFoundError({ reason: 'not_operator' });
+      const principal = createServerPrincipal({
+        kind: 'agent',
+        owner,
+        agentId: agent.id,
+        agentPath: agent.projectPath,
+      });
+      // The binding ties every later check to this same token; it decides nothing else.
+      tokens.set(principal, binding);
+      return { surface: 'http', principal };
+    }
+    // The owner only: the person, or a program key of the owner's account,
+    // which reaches here only to read (a key's writes are refused before). A
+    // peer key, an approval token and nobody are never the owner.
+    if ((who?.kind !== 'person' && who?.kind !== 'program') || who.accountId !== ownerAccountId)
+      throw new DocChannelNotFoundError({ reason: 'not_operator' });
+    return { surface: 'http', principal: createServerPrincipal({ kind: 'operator', owner }) };
+  };
   return {
     fileWrites: new InstallationFileWrites(deps.db, {
       db: deps.db,
@@ -390,6 +436,7 @@ export function createDocChannelHttpComposition(deps: {
       authorization,
       readChannel: (documentId, actor) => service.readChannel(documentId, actor),
     }),
+    actorOf,
     actor(caller, access) {
       // The room routes' ladder at this access (`resolveCaller`): it refuses an
       // agent token that does not verify, a key's write and, once an owner
@@ -406,14 +453,13 @@ export function createDocChannelHttpComposition(deps: {
         throw error;
       }
       const owner = currentOwner();
-      const ownerAccountId = owner.kind === 'user' ? owner.userId : null;
       // Then the server's one caller order (`identifyCaller`, the order
-      // `context.caller` is built by): an agent's token; an approval token names nobody; a
-      // key is a program, or a peer for the legacy MCP key; then the person,
-      // whose session rule the ladder above already asked at this access.
+      // `context.caller` is built by), with its own person rule: an agent's
+      // token; an approval token names nobody; a key is a program, or a peer
+      // for the legacy MCP key; then the person.
       const who = deps.identifyCaller(caller, {
-        isPerson: () => true,
-        ownerAccountId: () => ownerAccountId,
+        isPerson: deps.isPerson,
+        ownerAccountId: () => (owner.kind === 'user' ? owner.userId : null),
         agentIdAt: (agentPath) => {
           const agent = deps.db
             .select()
@@ -423,27 +469,11 @@ export function createDocChannelHttpComposition(deps: {
           return agent?.status === 'active' ? agent.id : undefined;
         },
       });
-      if (who?.kind === 'agent') {
-        const agent = deps.db.select().from(agents).where(eq(agents.id, who.agentId)).get();
-        if (!agent || agent.status !== 'active') throw new DocChannelNotFoundError();
-        const principal = createServerPrincipal({
-          kind: 'agent',
-          owner,
-          agentId: agent.id,
-          agentPath: agent.projectPath,
-        });
-        // The token's digest binds every later check to this same token.
-        const raw = caller.headers['x-dorkos-agent'];
-        if (typeof raw !== 'string') throw new DocChannelNotFoundError();
-        tokens.set(principal, createHash('sha256').update(raw).digest('hex'));
-        return { surface: 'http', principal };
-      }
-      // The owner only: the person, or a program key of the owner's account,
-      // which reaches here only to read (the ladder refused its writes). A peer
-      // key, an approval token and nobody are never the owner.
-      if ((who?.kind !== 'person' && who?.kind !== 'program') || who.accountId !== ownerAccountId)
-        throw new DocChannelNotFoundError({ reason: 'not_operator' });
-      return { surface: 'http', principal: createServerPrincipal({ kind: 'operator', owner }) };
+      // An agent is bound to the token it came with, the same way the mount binds it.
+      const raw = caller.headers['x-dorkos-agent'];
+      const binding =
+        who?.kind === 'agent' && typeof raw === 'string' ? agentCredentialDigest(raw) : undefined;
+      return actorOf(who, binding);
     },
   };
 }

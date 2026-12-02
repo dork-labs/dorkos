@@ -1,7 +1,8 @@
 /**
  * A person's route controls for one canvas document, under `/api/canvas/docs`.
+ * The list of routes (`GET /:id/routes`) is a capability the mount serves
+ * (`canvas.list_doc_routes`, `services/canvas/doc-channel/doors/`).
  *
- * - `GET  /:id/routes` — every declared route with its state
  * - `POST /:id/routes/:routeId/review` — the exact details allowing it would bind
  * - `PUT  /:id/routes/:routeId/grant` — allow a reviewed route
  * - `DELETE /:id/routes/:routeId/grant` — turn a route off, every grant it holds
@@ -45,58 +46,15 @@ import { writerForPosture } from './permissions.js';
 import type { DocChannelHttpSource } from './canvas-doc-events.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
 import { docRefusalProblem } from './canvas-doc-refusal.js';
+import { routeControlRefusal } from '../services/canvas/doc-channel/doors/doc-refusals.js';
 
 const IdSchema = z.string().min(1).max(200);
 
-/** One honest sentence per refusal code; a code not listed falls back by status. */
-const CODE_MESSAGES: Record<string, string> = {
-  INVALID_DOC_ROUTE_REQUEST: 'The route request is not valid.',
-  PERSON_REQUIRED: 'Only a person in DorkOS can change document routes.',
-  ROUTE_UNDECLARED: 'This document does not declare that route.',
-  ROUTE_CHANGED: 'The route changed since you reviewed it. Review it again.',
-  ROUTE_ALREADY_ON: 'This route is already on.',
-  ROUTE_ALREADY_GRANTED: 'This route is already on.',
-  GRANT_BINDING_CHANGED: 'The route changed while it was being allowed. Review it again.',
-  DECLARATION_HASH_MISMATCH: 'The document’s routes changed. Review it again.',
-  MANIFEST_CHANGED: 'The document’s app changed. Review it again.',
-  GRANT_EXPIRED: 'That end time has already passed. Pick a later one.',
-  TARGET_UNAVAILABLE: 'The agent for this route is not available.',
-  TARGET_IDENTITY_MISMATCH: 'The agent for this route is not available.',
-  TARGET_SCOPE_MISMATCH: 'The agent for this route is not available.',
-  ROOM_ROUTE_UNAVAILABLE: 'This room cannot take document events right now.',
-  ORIGIN_AUTHORITY_LOST: 'The agent that opened this document is not available.',
-  APPROVAL_NOT_RECORDED: 'The approval could not be recorded. Nothing was allowed.',
-  LOCAL_SOURCE_UNAVAILABLE: 'The document’s source folder is not available.',
-  CANVAS_DOCUMENT_NOT_FOUND: 'The document is not available.',
-  DOC_CHANNEL_UNAVAILABLE: 'Document routes are not available yet.',
-};
-const STATUS_MESSAGES: Record<number, string> = {
-  400: 'The route request is not valid.',
-  401: 'Sign in to change document routes.',
-  403: 'This route cannot be changed right now.',
-  404: 'The document or route is not available.',
-  409: 'The route changed. Review it again.',
-  422: 'The app does not accept this route.',
-  503: 'Document routes are not available yet.',
-};
-
 /** Translate a refusal without echoing private paths, identities or evidence. */
 function failure(c: Context<ApiEnv>, error: unknown): Response {
-  const refusal = error as { code?: unknown; status?: unknown };
-  let status =
-    typeof refusal?.status === 'number' && refusal.status >= 400 && refusal.status <= 599
-      ? refusal.status
-      : 500;
-  let code = typeof refusal?.code === 'string' ? refusal.code : 'DOC_ROUTE_FAILED';
-  if (error instanceof z.ZodError) {
-    status = 400;
-    code = 'INVALID_DOC_ROUTE_REQUEST';
-  } else if (refusal?.code === 'AGENT_IDENTITY_UNVERIFIED') status = 401;
-  else if (refusal?.code === 'INVALID_APP_MANIFEST') status = 422;
-  if (status === 500) logger.error('[canvas-doc-route-controls] request failed', error);
-  const message =
-    CODE_MESSAGES[code] ?? STATUS_MESSAGES[status] ?? 'The route request could not be completed.';
-  return docRefusalProblem(c, { status, refusal: code, detail: message });
+  const refusal = routeControlRefusal(error);
+  if (refusal.status === 500) logger.error('[canvas-doc-route-controls] request failed', error);
+  return docRefusalProblem(c, refusal);
 }
 
 /**
@@ -218,18 +176,6 @@ export function createCanvasDocRouteControlRoutes(
       metadata: metadata as unknown as Record<string, unknown>,
     });
   }
-
-  router.get('/:id/routes', async (c) => {
-    c.header('Cache-Control', 'no-store');
-    try {
-      if (Object.keys(readQuery(c)).length) throw new z.ZodError([]);
-      const id = IdSchema.parse(c.req.param('id'));
-      const { controls: service, actor } = controls();
-      return c.json(await service.list(id, actor(honoRequestFacts(c), 'read')));
-    } catch (error) {
-      return failure(c, error);
-    }
-  });
 
   router.post('/:id/routes/:routeId/review', async (c) => {
     c.header('Cache-Control', 'no-store');
