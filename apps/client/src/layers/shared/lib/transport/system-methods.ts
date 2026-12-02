@@ -529,13 +529,13 @@ export function createSystemMethods(baseUrl: string) {
     // carries `code`/`status` on the thrown error besides (DOR-542).
 
     prepareReset(): Promise<{ token: string }> {
-      return fetchJSON<{ token: string }>(baseUrl, '/admin/reset/prepare', {
+      return fetchJSON<{ token: string }>(baseUrl, '/admin/reset-tokens', {
         method: 'POST',
       });
     },
 
     resetAllData(confirm: string, token: string): Promise<{ message: string }> {
-      return fetchJSON<{ message: string }>(baseUrl, '/admin/reset', {
+      return fetchJSON<{ message: string }>(baseUrl, '/admin/resets', {
         method: 'POST',
         body: JSON.stringify({ confirm, token }),
       });

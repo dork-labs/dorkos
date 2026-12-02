@@ -31,6 +31,17 @@ import { registerDirectChatOpenApi } from '../../rooms/direct-chat/direct-chat-o
 import { registerDocLinksOpenApi } from '../../docs/links/doc-links-openapi.js';
 import { registerDevicesOpenApi } from '../auth/sessions/devices-openapi.js';
 import { registerOwnerFactorsOpenApi } from '../auth/factors/owner-factors-openapi.js';
+import { registerCommunityRoomsOpenApi } from './communities/rooms-openapi.js';
+import { registerCommunityAgentsOpenApi } from './communities/agents-openapi.js';
+import { registerCommunityConnectionsOpenApi } from './communities/connections-openapi.js';
+import { registerExtensionForwardOpenApi } from './extensions/forward-openapi.js';
+import { registerExtensionSettingsOpenApi } from './extensions/extension-settings-openapi.js';
+import { registerExtensionAppOpenApi } from './extensions/extension-app-openapi.js';
+import { registerExtensionRoomsOpenApi } from './extensions/extension-rooms-openapi.js';
+import { registerRelayTracesOpenApi } from './relay/relay-traces-openapi.js';
+import { registerCloudOpenApi } from './host/cloud-openapi.js';
+import { registerDebugOpenApi } from './host/debug-openapi.js';
+import { registerAdminSystemOpenApi } from './host/admin-system-openapi.js';
 import { registerProblemOpenApi } from './problem-openapi.js';
 import { registerEventsOpenApi } from './events-openapi.js';
 import { registerServedStreamsOpenApi } from './served-streams-openapi.js';
@@ -69,6 +80,17 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerDevicesOpenApi(registry);
   registerOwnerFactorsOpenApi(registry);
   registerAccountSigninOpenApi(registry);
+  registerCommunityRoomsOpenApi(registry);
+  registerCommunityAgentsOpenApi(registry);
+  registerCommunityConnectionsOpenApi(registry);
+  registerExtensionForwardOpenApi(registry);
+  registerExtensionSettingsOpenApi(registry);
+  registerExtensionAppOpenApi(registry);
+  registerExtensionRoomsOpenApi(registry);
+  registerRelayTracesOpenApi(registry);
+  registerCloudOpenApi(registry);
+  registerDebugOpenApi(registry);
+  registerAdminSystemOpenApi(registry);
   registerEventsOpenApi(registry);
 }
 

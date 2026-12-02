@@ -122,7 +122,7 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
     ],
   'Read-ish marks: read cursors, dismissals, views and previews that change no power': [
     'PUT /api/read-cursors/:kind/:id',
-    'PUT /api/extensions/:id/rooms/:roomId/threads/:entryId/read',
+    'PUT /api/extensions/:id/rooms/:roomId/threads/:entryId/read-cursor',
     'PATCH /api/notifications/:id',
     'PATCH /api/notifications',
     'POST /api/diff/baseline/advance',
@@ -255,7 +255,7 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
     'POST /api/cloud/account/exports',
     'POST /api/cloud/account/deletion',
     'POST /api/cloud/seats/:seatId/assign',
-    'POST /api/cloud/seats/:seatId/release',
+    'DELETE /api/cloud/seats/:seatId/assignment',
   ],
   'Settings: front-door settings in the body are refused by the route itself': [
     'PATCH /api/config',

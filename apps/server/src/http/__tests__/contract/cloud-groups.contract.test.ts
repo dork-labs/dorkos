@@ -255,9 +255,9 @@ contractSuite(
       expect: { status: 200, body: NOT_LINKED },
     },
     {
-      name: 'POST /api/cloud/seats/:seatId/release answers not linked',
-      method: 'POST',
-      path: '/api/cloud/seats/seat-1/release',
+      name: 'DELETE /api/cloud/seats/:seatId/assignment answers not linked',
+      method: 'DELETE',
+      path: '/api/cloud/seats/seat-1/assignment',
       expect: { status: 200, body: NOT_LINKED },
     },
     {
@@ -473,21 +473,21 @@ contractSuite(
       expect: { status: 404, body: SPACES_DISABLED },
     },
     {
-      name: 'GET /api/cloud/communities/sign-in answers unavailable while unlinked, never cached',
-      path: '/api/cloud/communities/sign-in',
+      name: 'GET /api/cloud/communities/sign-in-hosts answers unavailable while unlinked, never cached',
+      path: '/api/cloud/communities/sign-in-hosts',
       expect: { status: 200, headers: { ...JSON_TYPE, ...NO_STORE }, body: UNAVAILABLE },
     },
     {
       // The gate lets the official space's sign-in through for a GET alone.
-      name: 'HEAD /api/cloud/communities/sign-in refuses while spaces are off, with no body',
+      name: 'HEAD /api/cloud/communities/sign-in-hosts refuses while spaces are off, with no body',
       method: 'HEAD',
-      path: '/api/cloud/communities/sign-in',
+      path: '/api/cloud/communities/sign-in-hosts',
       expect: { status: 404, body: '' },
     },
     {
-      name: 'POST /api/cloud/communities/sign-in refuses while spaces are off',
+      name: 'POST /api/cloud/communities/sign-in-hosts refuses while spaces are off',
       method: 'POST',
-      path: '/api/cloud/communities/sign-in',
+      path: '/api/cloud/communities/sign-in-hosts',
       expect: { status: 404, body: SPACES_DISABLED },
     },
     // tunnel
@@ -811,7 +811,7 @@ describe('contract: the cloud and tunnel groups, driven by hand (login off)', ()
     // With spaces off, the official space's sign-in is read from the account,
     // which the fake does not serve.
     await check(server, {
-      path: '/api/cloud/communities/sign-in',
+      path: '/api/cloud/communities/sign-in-hosts',
       expect: {
         status: 502,
         headers: NO_STORE,
@@ -1082,7 +1082,7 @@ describe('contract: the same groups with login on', () => {
     for (const [method, url] of [
       ['GET', '/api/cloud/status'],
       ['POST', '/api/cloud/link-flows'],
-      ['GET', '/api/cloud/communities/sign-in'],
+      ['GET', '/api/cloud/communities/sign-in-hosts'],
       ['GET', '/api/tunnel/status'],
       ['DELETE', '/api/tunnel'],
       ['GET', '/api/remote-access/report'],

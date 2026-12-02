@@ -99,6 +99,38 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
     'small-fixed',
     'The loaded mini apps that keep step-up off: bounded by what this computer runs (A1 R5).'
   ),
+  // B5 (DOR-4978): one mini app's declared keys, its agent list and one forward's answers.
+  e(
+    '/api/extensions/{id}/secrets',
+    'small-fixed',
+    "The secrets one mini app's manifest declares: fixed by the app, not by use."
+  ),
+  e(
+    '/api/extensions/{id}/settings',
+    'small-fixed',
+    "The settings one mini app's manifest declares: fixed by the app, not by use."
+  ),
+  e(
+    '/api/extensions/{id}/forward-agents',
+    'small-fixed',
+    'The agents one mini app may forward to: at most 20.'
+  ),
+  e(
+    '/api/extensions/{id}/forward/{forwardId}/replies',
+    'small-fixed',
+    "An agent's answers to one forward: the first 20 at most."
+  ),
+  // B6 (DOR-4978): the rooms one mini app may use, capped where they are picked.
+  e(
+    '/api/extensions/{id}/rooms',
+    'small-fixed',
+    'The rooms a person picked for one mini app: at most 50 (ROOM_ACCESS_MAX).'
+  ),
+  e(
+    '/api/extensions/{id}/room-access',
+    'small-fixed',
+    "One mini app's picked room ids: at most 50 (ROOM_ACCESS_MAX)."
+  ),
   e(
     '/api/agents/{agentId}/work-queue',
     'small-fixed',
@@ -115,6 +147,32 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
     "One document file's latest 25 saves: a fixed window, read under the file's lock."
   ),
   e('/api/canvas/docs/{id}/routes', 'small-fixed', "One document's declared event routes."),
+  // B8 (DOR-4978): the DorkOS account's lists, each one bounded read from the service.
+  e(
+    '/api/cloud/communities',
+    'small-fixed',
+    "The account's hosted spaces and listed moves: at most 10 service pages (200 each) of each."
+  ),
+  e(
+    '/api/cloud/credits',
+    'small-fixed',
+    'One credits view: at most one notice per kind, and one per runtime for `signed-in`.'
+  ),
+  e(
+    '/api/cloud/orgs',
+    'small-fixed',
+    "The account's organizations: the service's first page only (at most 200)."
+  ),
+  e(
+    '/api/cloud/orgs/{orgId}/members',
+    'small-fixed',
+    "One organization's members: the service's first page only (at most 200)."
+  ),
+  e(
+    '/api/cloud/orgs/{orgId}/seats',
+    'small-fixed',
+    "One organization's seats: the service's first page only (at most 200)."
+  ),
   e('/api/config/backups', 'small-fixed', 'The few database backups kept on this computer.'),
   e(
     '/api/connectors/apps/{toolkit}/actions',
@@ -199,6 +257,107 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
     '/api/extensions/{id}/decisions',
     'waits-later-item',
     'The mini app inbox, reshaped with rooms.'
+  ),
+  // B3 (DOR-4978): the owner's agents and direct messages in a remote space.
+  e(
+    '/api/communities/{ref}/agents',
+    'waits-later-item',
+    "The owner's agents in one space; DOR-5518 moves it once the Community Space opens."
+  ),
+  e(
+    '/api/communities/{ref}/dms',
+    'waits-later-item',
+    "A space's direct messages; DOR-5518 moves it once the Community Space opens."
+  ),
+  e(
+    '/api/communities/{ref}/dms/{roomId}/entries',
+    'waits-later-item',
+    "One direct message's newest 100 entries, read on from `after`; DOR-5518 moves it."
+  ),
+  // B2 (DOR-4978): a remote space's channels and one channel's roster, read live from the space.
+  e(
+    '/api/communities/{ref}/rooms',
+    'waits-later-item',
+    "A remote space's channels, read live from the space; DOR-5518 moves it once it opens."
+  ),
+  e(
+    '/api/communities/{ref}/rooms/{roomId}/members',
+    'waits-later-item',
+    "One remote channel's roster, read live from the space; DOR-5518 moves it once it opens."
+  ),
+  // B4 (DOR-4978): the owner's space connections, their order, and two per-space reads.
+  e(
+    '/api/community-connections',
+    'waits-later-item',
+    "The owner's space connections, each checked live; DOR-5518 moves it once the space opens."
+  ),
+  e(
+    '/api/community-connections/navigation',
+    'small-fixed',
+    "The owner's saved order and places: at most 100 spaces and 100 saved rooms."
+  ),
+  e(
+    '/api/community-connections/{ref}/answer-in',
+    'small-fixed',
+    'The channels in one space that wake agents without a mention: at most 20.'
+  ),
+  e(
+    '/api/community-connections/{ref}/disconnect-impact',
+    'small-fixed',
+    'The agents this computer added to one space: bounded by the agents on this computer.'
+  ),
+  // B10 (DOR-4978): the operator's debug reads and the load gate's waiting line.
+  e(
+    '/api/debug/dispatches',
+    'small-fixed',
+    'Incident read: the last 256 dispatches at most, beside the claims and holds live now.'
+  ),
+  e('/api/debug/refusals', 'small-fixed', 'Incident read: the last 256 refusals at most.'),
+  e(
+    '/api/debug/phantom-cancellations',
+    'small-fixed',
+    'Counters since boot and the last 64 cancelled batches at most.'
+  ),
+  e(
+    '/api/debug/projectors',
+    'small-fixed',
+    'One row per chat stream in memory now; an idle one is dropped, so it is the recent chats.'
+  ),
+  e(
+    '/api/debug/rooms/{roomId}/bindings',
+    'small-fixed',
+    "One room's agent chats: one row per bound agent chat."
+  ),
+  e(
+    '/api/system/load-gate/waiting',
+    'small-fixed',
+    'The heavy jobs waiting on this computer: a handful, never past the 512 entries a check reads.'
+  ),
+  // B7 (DOR-4978): one chat connection's event log and seen chats, and Relay's message views.
+  e(
+    '/api/relay/adapters/{id}/events',
+    'small-fixed',
+    "One connection's event log: at most 500 a read, all DorkOS keeps per connection."
+  ),
+  e(
+    '/api/relay/adapters/{id}/chats',
+    'small-fixed',
+    'The chats one connection saw recently: at most 500 a read, 100 by default.'
+  ),
+  e(
+    '/api/relay/conversations',
+    'waits-later-item',
+    'Relay message view; DOR-5519 removes it with its callers when Relay joins the one message system.'
+  ),
+  e(
+    '/api/relay/dead-letters/aggregated',
+    'waits-later-item',
+    'Relay message view; DOR-5519 removes it with its callers when Relay joins the one message system.'
+  ),
+  e(
+    '/api/relay/messages/{messageId}/trace',
+    'waits-later-item',
+    'Relay message view; DOR-5519 removes it with its callers when Relay joins the one message system.'
   ),
 ];
 

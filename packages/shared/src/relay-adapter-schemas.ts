@@ -939,7 +939,7 @@ export type AdapterConfigUpdate = z.infer<typeof AdapterConfigUpdateSchema>;
 // === Binding Test Result ===
 
 /**
- * Response shape for `POST /api/relay/bindings/:id/test`.
+ * Response shape for `POST /api/relay/bindings/:id/tests`.
  *
  * Returned by the synthetic test probe endpoint. The probe exercises the
  * full binding resolution pipeline without invoking the agent runtime.

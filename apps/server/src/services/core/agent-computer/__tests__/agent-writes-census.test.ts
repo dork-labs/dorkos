@@ -86,8 +86,8 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
     'setup is the hub’s',
     [
       'ALL /api/admin/*',
-      'POST /api/admin/reset',
-      'POST /api/admin/reset/prepare',
+      'POST /api/admin/resets',
+      'POST /api/admin/reset-tokens',
       'POST /api/admin/restart',
     ],
   ],
@@ -137,7 +137,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/cloud/account-link/checks',
       'POST /api/cloud/link-flows',
       'POST /api/cloud/seats/:seatId/assign',
-      'POST /api/cloud/seats/:seatId/release',
+      'DELETE /api/cloud/seats/:seatId/assignment',
       'DELETE /api/cloud/account-link',
       'PUT /api/cloud/credits/default',
     ],
@@ -185,7 +185,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       // and the choice of who may receive it (DOR-3325): signed-in person only.
       'POST /api/extensions/:id/forward',
       'POST /api/extensions/:id/forward/pending/:pendingId/allow',
-      'POST /api/extensions/:id/forward/pending/:pendingId/decline',
+      'DELETE /api/extensions/:id/forward/pending/:pendingId',
       'PUT /api/extensions/:id/forward-agents',
     ],
   ],
@@ -229,7 +229,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'PUT /api/extensions/:id/settings/:key',
       'POST /api/extensions/:id/rooms/:roomId/threads/:entryId/replies',
       'PUT /api/extensions/:id/room-access',
-      'PUT /api/extensions/:id/rooms/:roomId/threads/:entryId/read',
+      'PUT /api/extensions/:id/rooms/:roomId/threads/:entryId/read-cursor',
     ],
   ],
   [

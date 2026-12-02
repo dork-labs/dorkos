@@ -1341,7 +1341,7 @@ There is no config file key for this setting. It must be set as an environment v
 
 Whether `X-Forwarded-For` may name the client **for rate limiting**. Off by default (DOR-1711).
 
-Left off, every limiter keys on the TCP peer address, which no header can move. That is the whole point: the header is free for anyone to write, so on a direct bind a caller who rotates it lands in a fresh bucket every request, which silently disables the sign-in brute-force brake. All six inherited that from the old Express app's `trust proxy, 1` until this flag existed — sign-in, `/mcp`, the two A2A endpoints, each extension's data proxy, the relay binding probe, and the admin routes, which is the one worth naming out loud: three attempts per five minutes guarding `POST /api/admin/reset`, which deletes the data directory.
+Left off, every limiter keys on the TCP peer address, which no header can move. That is the whole point: the header is free for anyone to write, so on a direct bind a caller who rotates it lands in a fresh bucket every request, which silently disables the sign-in brute-force brake. All six inherited that from the old Express app's `trust proxy, 1` until this flag existed — sign-in, `/mcp`, the two A2A endpoints, each extension's data proxy, the relay binding probe, and the admin routes, which is the one worth naming out loud: three attempts per five minutes guarding `POST /api/admin/resets`, which deletes the data directory.
 
 Turn it on only when a proxy you control is the only way in and you need per-client buckets behind it. Everyone who can reach that proxy's upstream can then write the key.
 

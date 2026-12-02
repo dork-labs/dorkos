@@ -492,7 +492,7 @@ describe('unread state', () => {
     expect(before.status).toBe(200);
     expect(before.body.counts).toEqual({ [rootId]: 1 });
 
-    const marked = await request(server).put(`${base()}/read`).set(APP);
+    const marked = await request(server).put(`${base()}/read-cursor`).set(APP);
     expect(marked.status).toBe(204);
 
     const after = await request(server).get(
@@ -506,9 +506,9 @@ describe('unread state', () => {
   });
 
   it('refuses mark-read from anything but the person’s window', async () => {
-    const res = await request(server).put(`${base()}/read`).set('X-DorkOS-Agent', 'x');
+    const res = await request(server).put(`${base()}/read-cursor`).set('X-DorkOS-Agent', 'x');
     expect(res.status).toBe(403);
-    const script = await request(server).put(`${base()}/read`);
+    const script = await request(server).put(`${base()}/read-cursor`);
     expect(script.status).toBe(403);
   });
 });

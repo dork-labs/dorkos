@@ -156,8 +156,8 @@ export function createCloudMethods(baseUrl: string) {
       return refusalOrAnswer(() =>
         fetchJSON<CloudSeatActionResponse>(
           baseUrl,
-          `/cloud/seats/${encodeURIComponent(seatId)}/release`,
-          { method: 'POST' }
+          `/cloud/seats/${encodeURIComponent(seatId)}/assignment`,
+          { method: 'DELETE' }
         )
       );
     },
@@ -225,7 +225,7 @@ export function createCloudMethods(baseUrl: string) {
     },
 
     getCommunityAccountSignIn(): Promise<CloudCommunitySignInResponse> {
-      return fetchJSON<CloudCommunitySignInResponse>(baseUrl, '/cloud/communities/sign-in');
+      return fetchJSON<CloudCommunitySignInResponse>(baseUrl, '/cloud/communities/sign-in-hosts');
     },
 
     async checkHostedCommunityName(name: string): Promise<CloudCommunityNameCheckResponse> {

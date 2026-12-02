@@ -303,11 +303,11 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       return (answer as { binding: AdapterBinding }).binding;
     },
 
-    // Stays hand-written: `POST /api/relay/bindings/{id}/test` has no operationId (DOR-5473).
+    // Stays hand-written: `POST /api/relay/bindings/{id}/tests` has no operationId (DOR-5473).
     testBinding(bindingId: string): Promise<BindingTestResult> {
       return fetchJSON<BindingTestResult>(
         baseUrl,
-        `/relay/bindings/${encodeURIComponent(bindingId)}/test`,
+        `/relay/bindings/${encodeURIComponent(bindingId)}/tests`,
         { method: 'POST' }
       );
     },

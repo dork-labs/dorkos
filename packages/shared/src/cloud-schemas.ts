@@ -426,7 +426,7 @@ export type CloudHostedCommunitiesResponse =
     };
 
 /**
- * `GET /api/cloud/communities/sign-in` — the space servers where the linked
+ * `GET /api/cloud/communities/sign-in-hosts` — the space servers where the linked
  * DorkOS account signs a person in, as bare origins (`new URL(link).origin`).
  *
  * `available: false` when this instance is not linked, or the service does not

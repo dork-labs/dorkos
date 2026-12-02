@@ -114,6 +114,8 @@ export const NAMED_SEGMENTS: ReadonlySet<string> = new Set([
   'link-code',
   'claim-link',
   'stream-health',
+  // B2 (DOR-4978): a remote channel's read position (`PUT .../rooms/{roomId}/read-cursor`).
+  'read-cursor',
 ]);
 
 /** An operation, as far as this module reads one. */

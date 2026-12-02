@@ -78,7 +78,7 @@ export const TraceMetadataSchema = z
      *
      * **Security:** This flag must NEVER be accepted from inbound adapter
      * messages. It is only set by the server-side test route
-     * (`POST /api/relay/bindings/:id/test`). Adapters must sanitize
+     * (`POST /api/relay/bindings/:id/tests`). Adapters must sanitize
      * (strip) this field from any externally received payload.
      */
     isSyntheticTest: z.boolean().optional(),

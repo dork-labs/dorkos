@@ -13,7 +13,7 @@ import { isCockpitSender } from '../window-manager';
  * server rather than by the server itself (DOR-542).
  *
  * Settings → Advanced → Danger zone offers both, and in the desktop app both were dead. They
- * go out over `POST /api/admin/restart` and `POST /api/admin/reset`, which end
+ * go out over `POST /api/admin/restart` and `POST /api/admin/resets`, which end
  * the server process and count on something restarting it — true for the CLI,
  * which re-execs itself, and false here: inside an Electron `UtilityProcess`
  * `process.argv[0]` is the app executable, not Node, so the server exited and

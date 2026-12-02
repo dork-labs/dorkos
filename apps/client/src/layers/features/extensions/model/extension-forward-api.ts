@@ -87,11 +87,7 @@ export function createExtensionForwardApi(extId: string): ExtensionForwardApi {
     });
     const pending = url(`/forward/pending/${encodeURIComponent(consent.id)}`);
     if (!allowed) {
-      await fetch(`${pending}/decline`, {
-        method: 'POST',
-        headers: writeHeaders(),
-        body: '{}',
-      }).catch(() => undefined);
+      await fetch(pending, { method: 'DELETE', headers: writeHeaders() }).catch(() => undefined);
       throw new ForwardError('no_agent', 'Nothing was sent.');
     }
     const res = await call(`${pending}/allow`, {

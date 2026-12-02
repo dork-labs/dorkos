@@ -94,7 +94,7 @@ export function createExtensionRoomsApi(
     },
 
     async markRead(roomId: string, rootEntryId: string): Promise<void> {
-      await call(roomsUrl(`${threadPath(roomId, rootEntryId)}/read`), {
+      await call(roomsUrl(`${threadPath(roomId, rootEntryId)}/read-cursor`), {
         method: 'PUT',
         headers: writeHeaders(false),
       });
