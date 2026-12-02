@@ -62,18 +62,23 @@ const composed = new WeakMap<CapabilityRegistry, ReturnType<typeof agentToolsPor
  * @param principal - The turn-bound principal the listener verified.
  * @param identity - The agent identity resolved from it.
  * @param hidden - Tools this caller is not shown.
+ * @param runtimeHidden - The part of `hidden` its runtime is not shown yet, without Blocked tools.
  */
 export function agentToolsServer(
   db: Db,
   registry: CapabilityRegistry,
   principal: ServerPrincipalProof,
   identity: AgentIdentity,
-  hidden: ReadonlySet<string>
+  hidden: ReadonlySet<string>,
+  runtimeHidden: ReadonlySet<string>
 ): Promise<McpServer> {
   let wired = composed.get(registry);
   if (!wired) {
     wired = agentToolsPort(db, registry);
     composed.set(registry, wired);
   }
-  return createAgentRuntimeMcpServer(wired.port, wired.shapes, principal, identity, hidden);
+  return createAgentRuntimeMcpServer(wired.port, wired.shapes, principal, identity, {
+    hidden,
+    runtimeHidden,
+  });
 }

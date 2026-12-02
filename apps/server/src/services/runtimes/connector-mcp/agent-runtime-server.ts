@@ -86,9 +86,11 @@ export function mcpResultOf(outcome: ToolsPortOutcome, structured: boolean): Cal
  * @param shapes - The Zod shapes each listed tool registers with.
  * @param principal - Turn-bound principal resolved by the loopback listener.
  * @param identity - Active agent identity resolved from the principal's path.
- * @param hiddenToolNames - Tools this caller is not shown: blocked by permission
- *   (spec `agent-permissions` D15) or not yet shown to its runtime (C12).
- *   Required, so leaving it out can never show every tool (security S1).
+ * @param hiddenTools - What this caller is not shown. `hidden`: every tool it is not
+ *   listed, Blocked by permission (spec `agent-permissions` D15) or not yet shown to its
+ *   runtime (C12). `runtimeHidden`: only the second kind, which a tool that reaches another by
+ *   name refuses; a Blocked tool goes through its gate (W1b). Required, so leaving it out can
+ *   never show every tool (security S1).
  * @returns MCP server whose handlers retain the authenticated turn context.
  */
 export async function createAgentRuntimeMcpServer(
@@ -96,13 +98,19 @@ export async function createAgentRuntimeMcpServer(
   shapes: ToolShapes,
   principal: ServerPrincipalProof,
   identity: AgentIdentity,
-  hiddenToolNames: ReadonlySet<string>
+  hiddenTools: { hidden: ReadonlySet<string>; runtimeHidden: ReadonlySet<string> }
 ): Promise<McpServer> {
   const claims = principal.claims;
   if (claims.kind !== 'runtime') {
     throw new Error('Agent runtime tools require a runtime principal.');
   }
-  const caller: LoopbackCaller = { transport: 'loopback', principal, identity, hiddenToolNames };
+  const caller: LoopbackCaller = {
+    transport: 'loopback',
+    principal,
+    identity,
+    hiddenToolNames: hiddenTools.hidden,
+    runtimeHiddenToolNames: hiddenTools.runtimeHidden,
+  };
   const ctx: ToolsPortContext = { agentId: claims.agentId, sessionId: claims.canonicalSessionId };
 
   const server = new McpServer({ name: 'dorkos', version: SERVER_VERSION }, MCP_SERVER_OPTIONS);
