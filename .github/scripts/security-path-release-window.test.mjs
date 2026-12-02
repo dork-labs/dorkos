@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { URL } from 'node:url';
 import { joinPathEntries, touchesSecurity } from './security-gate.mjs';
 
 const reference = joinPathEntries(
