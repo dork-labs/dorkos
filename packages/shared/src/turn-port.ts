@@ -504,6 +504,8 @@ const TurnSettingsSchema = z.strictObject({
 const TaskTurnSchema = z.strictObject({
   permissionMode: PermissionModeIdSchema,
   approvedAllow: z.array(z.string().min(1)).readonly().optional(),
+  /** The task runs only on its own account: admission never moves it (DOR-5190). */
+  accountPinned: z.literal(true).optional(),
 });
 
 /** Who chose where a chat runs (`SessionLauncher` in the server's launch path). */

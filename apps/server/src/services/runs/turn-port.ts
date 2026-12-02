@@ -48,6 +48,12 @@ import {
   type WaitReason,
 } from '@dorkos/shared/turn-port';
 import { SESSION_RELAY_MAX_MESSAGE_LENGTH } from '@dorkos/shared/session-relay';
+import {
+  NO_ACCOUNT_LEDGER,
+  type TurnAccountFactsQuestion,
+  type AccountLeaveReason,
+  type NamedAccount,
+} from '@dorkos/shared/turn-account';
 import type { InterruptReceipt, StreamEvent } from '@dorkos/shared/schemas';
 import type { SessionEvent } from '@dorkos/shared/session-stream';
 import { logger } from '../../lib/logger.js';
@@ -63,6 +69,7 @@ import { StartPayloadSchema, startPayloadOf, type StartPayload } from './effects
 import { composerWordsOf, savedStartOf } from './effects/composer-words.js';
 import { isUndecided, type RunStore, type TurnRun } from './run-store.js';
 import type { RequeueCause } from './run-types.js';
+import { newChatAccount } from './admission.js';
 import { writeStopReceipt, writeStopRequest } from './run-stops.js';
 import { RUN_ENDS, runTurnEvents, stopRun, type RunTurnReading } from './run-turn-stream.js';
 
@@ -223,6 +230,24 @@ export interface WordSource {
    * @param run - The run, `ended`.
    */
   endedAfterStart?(id: string, run: TurnRun): void;
+  /**
+   * Admission let the run go on another account than its own, because its
+   * own was out or signed out (DOR-5190): the source records the move where
+   * its person reads the run (a task's run row). Called once, before the
+   * hand-over.
+   *
+   * @param id - The source's own id.
+   * @param run - The run.
+   * @param move - Which account it would have used, the one it runs on, and why.
+   */
+  accountMoved?(id: string, run: TurnRun, move: AccountMove): void;
+}
+
+/** A run admission moved to another account (DOR-5190). */
+export interface AccountMove {
+  from: NamedAccount;
+  to: NamedAccount;
+  why: AccountLeaveReason;
 }
 
 /**
@@ -866,6 +891,60 @@ export class SpaceTurnPort {
   endedAfterStart(run: TurnRun): void {
     const found = this.sourceOf(run);
     if (found?.source.protected) found.source.endedAfterStart?.(found.id, run);
+  }
+
+  /**
+   * A preview, read-only (DOR-5190): whether admission would let a scheduled
+   * run that opens a chat go on the account it was going to use. It never
+   * writes, moves or decides anything; a caller uses it only to choose how
+   * to start (the relay's delivery of a task cannot wait or move a run, so a
+   * run this says no to starts here instead). Admission's own answer at the
+   * start is the one acted on, including one this did not predict. Never
+   * throws.
+   *
+   * @param probe - The run's chat, runtime, folder, hinted account and agent,
+   *   and whether its task runs only on its own account.
+   */
+  async keepsAccount(probe: TurnAccountFactsQuestion & { pinned: boolean }): Promise<boolean> {
+    const { pinned, ...question } = probe;
+    const face = this.deps.computer?.();
+    const facts = face?.accountFacts ? await face.accountFacts(question) : NO_ACCOUNT_LEDGER;
+    if (!facts.ledger || facts.chatOpen) return true;
+    const answer = newChatAccount(facts, { personsOwn: false, pinned, now: Date.now() });
+    return answer.kind === 'stay';
+  }
+
+  /**
+   * Take back a run that still waits for an account with room (`account_out`,
+   * DOR-5190), because its caller has a newer one to run instead (a task's
+   * next fire). A run doing anything else is left alone.
+   *
+   * @param sourceRef - Where the run's caller keeps its words.
+   * @param why - What ended it, kept in `ending_detail`.
+   * @returns Whether a waiting run was taken back.
+   */
+  withdrawAccountWait(sourceRef: string, why: string): boolean {
+    const run = this.deps.runs.findBySource(sourceRef);
+    if (run?.status !== 'queued' || run.waitReason !== 'account_out') return false;
+    return this.withdraw(run.id, why);
+  }
+
+  /**
+   * Tell a run's source that admission moved it to another account. Never throws.
+   *
+   * @param run - The run.
+   * @param move - The move.
+   */
+  accountMoved(run: TurnRun, move: AccountMove): void {
+    const found = this.sourceOf(run);
+    try {
+      found?.source.accountMoved?.(found.id, run, move);
+    } catch (err) {
+      logger.warn('[runs] a word source could not record an account move', {
+        runId: run.id,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
   }
 
   /**

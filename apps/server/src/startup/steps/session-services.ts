@@ -11,6 +11,7 @@ import { createComputerTurnPort } from '../../services/session/turn-port/compute
 import { setComputerTurnPort } from '../../services/session/turn-port/index.js';
 import { setTurnPreparer } from '../../services/session/turn-port/preparers.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { readTurnAccountFacts } from '../turn-account-facts.js';
 import { resolveTurnRuntimeType } from '../../services/runtimes/shared/resolve-agent-runtime-type.js';
 import { runRoomFilesStep } from '../../services/rooms/turn-door/room-files.js';
 import { initSeenVersions } from '../../services/session/new-since/seen-versions.js';
@@ -158,6 +159,8 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       // The runtime a chat is bound to, never a default: a protected start's binding (T11b).
       boundRuntimeOf: (sessionId) =>
         runtimeRegistry.getSessionBindings([sessionId]).get(sessionId)?.runtime,
+      // The accounts a run could use, read here for the space side's account rule (DOR-5190).
+      accountFacts: readTurnAccountFacts,
       // "Stop all background work" reaches the chat's own runtime (DOR-3844).
       runtimeOf: (sessionId) => runtimeRegistry.resolveForSession(sessionId),
     })

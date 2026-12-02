@@ -93,6 +93,7 @@ export {
   TurnStartRefusedError,
   type RunWatchFilter,
   type SpaceRefusalReason,
+  type AccountMove,
   type BuiltTurn,
   type WordSource,
 } from './turn-port.js';
