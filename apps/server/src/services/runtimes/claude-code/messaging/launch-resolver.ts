@@ -654,12 +654,10 @@ export async function resolveLaunch(args: {
   // stripped from the env (spec `agent-home-desk` §4.2). Throws on an invalid set, before launch.
   const marked = marksHold(marksOf(session.sdkSessionId ?? sessionId, turnAgentPath ?? undefined));
   const turnGrants = marked ? undefined : messageOpts?.additionalDirectories;
-  // None for a marked turn (DOR-2956), whatever a caller passed: a grant widens what the turn
-  // may touch, which a mark still holds back (Security, #3280), and this is the last place a
-  // grant could reach the CLI.
+  // None for a marked turn (DOR-2956), whatever a caller passed: a grant widens what the turn may
+  // touch, which a mark still holds back (Security, #3280); every later step takes `turnGrants`.
   applyDirectoryGrants(sdkOptions, turnGrants, effectiveCwd);
-  // An agent a person set to Full writes its own folder setup on an unmarked
-  // turn (DOR-3483); every change is logged from file hashes, here and at turn end.
+  // A Full agent writes its own folder setup on an unmarked turn (DOR-3483), each change logged.
   const ownFolder = await prepareOwnFolder(sdkOptions, {
     home: turnAgentPath ?? undefined,
     turnMode: effectivePermissionMode,
@@ -667,6 +665,7 @@ export async function resolveLaunch(args: {
     sessionId,
     accountRoot,
     agentName: agentDisplayName,
+    grants: turnGrants,
   });
   // Every turn: the permission floor and the relay pins are a person's.
   // Every agent home's self-grant files too, but an open own home's.
@@ -716,6 +715,7 @@ export async function resolveLaunch(args: {
     neverAsk: effectivePermissionMode === NEVER_ASK_MODE_ID,
     chat: session,
     ownFolderOpen: ownFolder.open,
+    grants: turnGrants,
   });
   const routeEnv = sdkOptions.env ?? {};
   const route = { cwd: effectiveCwd, settings: sdkOptions.settings };
