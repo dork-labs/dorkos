@@ -8,7 +8,8 @@
  * succeeds, sign-in landing pages, where no landing is held, a canvas
  * document's route controls, where no document declares a route or has work
  * to review, a space's docs, where there are none, signed-in devices, where
- * there are none, an account's automatic moves, where every change succeeds,
+ * there are none, an account's automatic moves, where every change succeeds and no agent
+ * waits on one,
  * a framed page's script decision, which is never known, an agent's
  * level, where every agent runs at Full autonomy, confirming a paused
  * connection's settings, which succeeds, and undoing an agent's task mode,
@@ -80,6 +81,7 @@ type SliceMethods =
   | 'removeOwnerFactor'
   | 'setAccountNoAutoMove'
   | 'setAccountAgentsMayPick'
+  | 'getAccountWaits'
   | 'getFrameBridgeStatus'
   | 'getAgentLevel'
   | 'getAgentInstructionsTemplate'
@@ -217,6 +219,8 @@ export function transportSliceMocks(): Pick<Transport, SliceMethods> &
       .mockImplementation(async (_accountId: string, agentsMayPick: boolean) => ({
         agentsMayPick,
       })),
+    // No run waits for an account.
+    getAccountWaits: vi.fn().mockResolvedValue({ accounts: [] }),
     // DorkOS has served no page into a frame, so the canvas says nothing.
     getFrameBridgeStatus: vi.fn().mockResolvedValue({ bridge: 'unknown' }),
     confirmRelayAdapterReferences: vi.fn().mockResolvedValue({ ok: true }),

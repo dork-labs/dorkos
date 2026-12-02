@@ -12,8 +12,9 @@
  * composition root: it may import every side.
  *
  * Only Claude Code has accounts to move between today; any other runtime, an
- * account core does not rank, DorkOS credits and anything that cannot be read
- * answer "nothing known", so the run stays where it was going.
+ * account core does not rank, DorkOS credits, a working folder whose settings
+ * bill per token and anything that cannot be read answer "nothing known", so
+ * the run stays where it was going.
  *
  * @module startup/turn-account-facts
  */
@@ -28,7 +29,13 @@ import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { projectOfFolder } from '../services/core/usage/account-eligibility.js';
 import { coreRanking } from '../services/core/usage/account-ranking.js';
 import { accountFactOf, moveTargetFacts } from '../services/rooms/reseat/reseat-accounts.js';
+import {
+  testWorldAccountOf,
+  testWorldRan,
+  testWorldRanking,
+} from '../services/rooms/reseat/test-account-world.js';
 import { checkClaudeLaunchAccount } from '../services/runtimes/claude-code/launch-account-check.js';
+import { launchBillsOwnPlan } from '../services/runtimes/claude-code/messaging/launch/launch-billing.js';
 
 /** The runtime this reads accounts for. */
 const RUNTIME = 'claude-code';
@@ -48,6 +55,34 @@ function readsSettledAccount(runtime: unknown): runtime is SettledAccountReader 
 }
 
 /**
+ * The facts under the forced-limit seam's test world (DOR-3143, test runtime
+ * only): its accounts, in its order, stand in for Claude Code's, a session
+ * bills the account its first launch was hinted onto, and a session a turn ran
+ * on is an open chat. `undefined` with no world, which is always so outside the
+ * test runtime.
+ *
+ * @param sessionId - The run's chat.
+ * @param liveRunsOn - How many turns this computer runs on an account now.
+ */
+function testWorldFacts(
+  sessionId: string,
+  liveRunsOn: (accountId: string) => number
+): TurnAccountFacts | undefined {
+  const ranking = testWorldRanking();
+  if (!ranking) return undefined;
+  const current = ranking.find((row) => row.id === testWorldAccountOf(sessionId));
+  if (!current) return NO_ACCOUNT_LEDGER;
+  return {
+    ledger: true,
+    chatOpen: testWorldRan(sessionId),
+    current: accountFactOf(current, liveRunsOn(current.id)),
+    others: moveTargetFacts(ranking, RUNTIME, current.id, liveRunsOn, {
+      signinHealthy: (root) => ranking.some((row) => row.usage.path === root),
+    }),
+  };
+}
+
+/**
  * The facts for one run. Never throws: anything it cannot read answers
  * "nothing known".
  *
@@ -58,10 +93,17 @@ export async function readTurnAccountFacts(
   question: ResolvedAccountFactsQuestion,
   liveRunsOn: (accountId: string) => number
 ): Promise<TurnAccountFacts> {
-  if (question.runtime !== RUNTIME || !runtimeRegistry.has(RUNTIME)) return NO_ACCOUNT_LEDGER;
+  if (question.runtime !== RUNTIME) return NO_ACCOUNT_LEDGER;
+  const world = testWorldFacts(question.sessionId, liveRunsOn);
+  if (world) return world;
+  if (!runtimeRegistry.has(RUNTIME)) return NO_ACCOUNT_LEDGER;
   const runtime = runtimeRegistry.get(RUNTIME);
   if (!readsSettledAccount(runtime)) return NO_ACCOUNT_LEDGER;
   try {
+    // A working folder whose settings bill per token (an API key, a key helper,
+    // another endpoint) bills every account the same way: nothing is known, so
+    // no move lands on anything that bills (DOR-3248).
+    if (!launchBillsOwnPlan({ cwd: question.cwd })) return NO_ACCOUNT_LEDGER;
     const project = await projectOfFolder(question.cwd);
     const ranking = coreRanking(RUNTIME, project);
     const chatOpen = await runtime.hasSettledAccount(question.sessionId, question.cwd);

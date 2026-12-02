@@ -87,6 +87,8 @@ export interface MeshOptions {
   signalEmitter?: SignalEmitter;
   /** Optional logger for structured output (defaults to console). */
   logger?: import('@dorkos/shared/logger').Logger;
+  /** Hears each agent whose folded id was written back to its file (DOR-5604). */
+  onAgentIdSet?: (fact: import('./agent-id-write-back.js').AgentIdSet) => void;
 }
 
 /**
@@ -172,6 +174,7 @@ export class MeshCore {
       agentsHomeDir: options.agentsHomeDir,
       roomFilesDir: options.roomFilesDir,
       logger,
+      onAgentIdSet: options.onAgentIdSet,
       generateUlid: monotonicFactory(),
       // Per-callback try/catch, so one broken reaction never costs the others
       // theirs — the same shape `onLivenessChange` fans out with.

@@ -23,8 +23,8 @@ describe('the forwarding slot', () => {
   });
 
   it('refuses a local runtime under the reserved prefix, and a forwarding one under any other', () => {
-    expect(() => registry.register(createMockRuntime(REMOTE))).toThrow(/wrong slot/);
-    expect(() => registry.registerForwarding(createMockRuntime('codex'))).toThrow(/wrong slot/);
+    expect(() => registry.register(createMockRuntime(REMOTE))).toThrow(/other slot/);
+    expect(() => registry.registerForwarding(createMockRuntime('codex'))).toThrow(/other slot/);
   });
 
   it('is seen by get, has and resolveForSession, and by no list of this computer’s runtimes', async () => {

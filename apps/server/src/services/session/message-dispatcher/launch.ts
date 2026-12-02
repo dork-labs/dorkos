@@ -316,7 +316,7 @@ export function launchDispatch(
         return ceiling !== undefined ? { permissionCeiling: ceiling } : {};
       })(),
       // A continuation's hold marks nothing only while its words are the system's own: once
-      // somebody rewords the row (from Wi-Fi, say), its hold is theirs and marks (DOR-3203).
+      // somebody rewords the row (from the network, say), its hold is theirs and marks (DOR-3203).
       ...(turn.continuationHold && (row?.content ?? plan.content) === plan.content
         ? { continuationHold: true as const }
         : {}),

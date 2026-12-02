@@ -75,7 +75,7 @@ describe('launchCeiling', () => {
 });
 
 describe('a held queue row', () => {
-  it('keeps its hold through an edit, and an edit from Wi-Fi adds one', () => {
+  it('keeps its hold through an edit, and an edit from the network adds one', () => {
     const store = new MessageQueueStore(createTestDb());
     const held = store.enqueue({
       sessionId: 's',

@@ -1,12 +1,12 @@
 /**
- * A turn started from Wi-Fi runs at the runtime's default at most, marked
+ * A turn started from the network runs at the runtime's default at most, marked
  * (DOR-3037): one test per path, through the real seam that records turn levels.
  * The hold and its mark stay on that turn (DOR-3440).
  *
  * | Path                                         | Held to Default    |
  * | -------------------------------------------- | ------------------ |
  * | the turn itself, on a Full autonomy agent    | yes                |
- * | a room post from Wi-Fi                       | yes                |
+ * | a room post from the network                       | yes                |
  * | a mention after it, or a `chat_send`         | no                 |
  * | a `session_start` spin-off                   | no                 |
  * | a schedule it makes (`tasks_create`)         | parks for a person |
@@ -101,7 +101,7 @@ beforeEach(() => {
   created.length = 0;
 });
 
-describe('a turn started from Wi-Fi', () => {
+describe('a turn started from the network', () => {
   it('runs a Full autonomy agent at Default, marked', async () => {
     const ana = fresh('ana');
     const { runtime, sent } = seam({ [ana]: 'bypassPermissions' });
@@ -110,7 +110,7 @@ describe('a turn started from Wi-Fi', () => {
     expect(lastTurnLevelOf(ana)).toMatchObject({ asks: 'always', outsider: true });
   });
 
-  it('a room post from Wi-Fi holds its turn, and Ana’s mention after it holds nothing', async () => {
+  it('a room post from the network holds its turn, and Ana’s mention after it holds nothing', async () => {
     const ana = fresh('ana');
     const bo = fresh('bo');
     const { runtime, sent } = seam({ [ana]: 'bypassPermissions', [bo]: 'bypassPermissions' });

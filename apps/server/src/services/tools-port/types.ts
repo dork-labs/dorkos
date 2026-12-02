@@ -14,7 +14,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { ToolExposure } from '@dorkos/shared/tools-port';
 import type { AgentIdentity } from '../core/agent-identity/index.js';
 import type { ServerPrincipalProof } from '../core/connections-lease/index.js';
-import type { TurnRun } from '../runs/run-types.js';
+import type { RunRuleView } from '../runs/run-types.js';
 
 /**
  * Who is calling, as the loopback listener proved it: the bearer's principal,
@@ -85,11 +85,11 @@ export interface RunReads {
    *
    * @param bindingId - The turn binding.
    */
-  runOfBinding(bindingId: string): TurnRun | undefined;
+  runOfBinding(bindingId: string): RunRuleView | undefined;
   /**
    * The chat's live run now, after retiring any whose owner is gone.
    *
    * @param chatId - The chat.
    */
-  liveRunOf(chatId: string): TurnRun | undefined;
+  liveRunOf(chatId: string): RunRuleView | undefined;
 }

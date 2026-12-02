@@ -390,7 +390,7 @@ export async function writeAgentHome(workspace: AgentManifest['workspace']): Pro
   await mkdir(dir, { recursive: true });
   await writeManifest(dir, {
     workspace,
-    id: 'scheduler-fixture',
+    id: '01JQXYZSCHEDV1ERF1XTVRE000',
     name: 'scheduler-fixture',
     description: '',
     runtime: 'codex',

@@ -26,6 +26,7 @@ import type { RoomRoster } from '../room-roster.js';
 import type { RoomStore } from '../room-store.js';
 import type { RoomVisibility } from '../service/room-visibility.js';
 import type { RoomCanvasService } from '../canvas/room-canvas-service.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 
 /**
  * The most entries either history tool will return in one page
@@ -79,16 +80,16 @@ export class RoomReads {
    * A page of history, oldest-first.
    *
    * @param roomId - The room.
-   * @param viewerAuthorId - The caller; must be on the roster.
+   * @param viewer - The caller; must be on the roster.
    * @param opts.before - Return entries with `seq` below this.
    * @param opts.limit - Page size.
    */
   listEntries(
     roomId: string,
-    viewerAuthorId: string,
+    viewer: RoomViewer,
     opts: { before?: number; limit: number }
   ): RoomEntry[] {
-    this.visibility.requireVisibleRoom(roomId, viewerAuthorId);
+    this.visibility.requireVisibleRoom(roomId, viewer);
     return this.projection.withRollups(roomId, this.store.listEntries(roomId, opts));
   }
 
@@ -124,7 +125,7 @@ export class RoomReads {
    * the reader has IS the thread ({@link RoomEntry.threadReplyCount}).
    *
    * @param roomId - The room.
-   * @param viewerAuthorId - The caller; must be on the roster.
+   * @param viewer - The caller; must be on the roster.
    * @param opts.before - Return entries with `seq` below this.
    * @param opts.limit - Page size. Bounds the page, and with it the roots.
    * @returns The page, and the roots it references but does not contain — each
@@ -133,10 +134,10 @@ export class RoomReads {
    */
   listEntryPage(
     roomId: string,
-    viewerAuthorId: string,
+    viewer: RoomViewer,
     opts: { before?: number; limit: number }
   ): RoomEntryListResponse {
-    const entries = this.listEntries(roomId, viewerAuthorId, opts);
+    const entries = this.listEntries(roomId, viewer, opts);
     const paged = new Set(entries.map((entry) => entry.id));
     const missing = new Set<string>();
     for (const entry of entries) {
@@ -300,21 +301,21 @@ export class RoomReads {
    * subscription resumes from.
    *
    * @param roomId - The room.
-   * @param viewerAuthorId - The caller; must be on the roster.
+   * @param viewer - The caller; must be on the roster.
    * @param historyLimit - How many trailing entries to hydrate with.
    */
   snapshot(
     roomId: string,
-    viewerAuthorId: string,
+    viewer: RoomViewer,
     historyLimit: number
   ): { room: RoomWithRoster; entries: RoomEntry[]; cursor: number; canvas: CanvasDocument[] } {
-    const room = this.visibility.requireVisibleRoom(roomId, viewerAuthorId);
+    const room = this.visibility.requireVisibleRoom(roomId, viewer);
     const entries = this.projection.withRollups(
       roomId,
       this.store.listEntries(roomId, { limit: historyLimit })
     );
     return {
-      room: this.projection.withRoster(room, viewerAuthorId),
+      room: this.projection.withRoster(room, viewer.authorId),
       entries,
       // Timeline order may use a remote mirror's authoritative sequence, while
       // this cursor resumes the monotonic local room log.

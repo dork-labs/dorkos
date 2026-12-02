@@ -83,7 +83,7 @@ describe('the person gate over core/auth', () => {
     unregister();
   });
 
-  it('answers the Wi-Fi level and exposure as core/auth does', () => {
+  it('answers the network level and exposure as core/auth does', () => {
     const gate = createPersonGate();
     for (const [peer, url] of [
       ['127.0.0.1', '/api/terminal/ws'],

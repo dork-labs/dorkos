@@ -470,8 +470,8 @@ router.patch('/:id/members/:authorId', (c) => {
  *
  * **A person may rename an agent** (DOR-3156) on any encrypted connection: at
  * this computer, through the tunnel, or over `https` (DOR-3172). Plain-`http`
- * Wi-Fi is the one way in where anyone on the same network can copy the
- * sign-in, so there an agent's handle is refused until Wi-Fi gets `https`
+ * the network is the one way in where anyone on the same network can copy the
+ * sign-in, so there an agent's handle is refused until the network gets `https`
  * (DOR-3173); the check reads the socket, so it lifts on its own then. A
  * person's own handle stays open everywhere. A rename of an agent writes one
  * quiet line in each room it is in (`renameAuthorHandle`).
@@ -480,7 +480,7 @@ router.patch('/:id/members/:authorId', (c) => {
  * mistaken for a room id, because a room id is a ULID and this path has a second
  * segment matched literally.
  */
-/** What a person on plain-`http` Wi-Fi reads when they try to rename an agent. */
+/** What a person on plain-`http` network reads when they try to rename an agent. */
 const PLAIN_WIFI_AGENT_HANDLE_REFUSAL = 'Renaming an agent needs a secure connection.';
 
 router.patch('/authors/:authorId/handle', (c) => {

@@ -50,7 +50,6 @@ import {
 import { SESSION_RELAY_MAX_MESSAGE_LENGTH } from '@dorkos/shared/session-relay';
 import {
   NO_ACCOUNT_LEDGER,
-  type TurnAccountFactsQuestion,
   type AccountLeaveReason,
   type NamedAccount,
 } from '@dorkos/shared/turn-account';
@@ -70,7 +69,11 @@ import { composerWordsOf, savedStartOf } from './effects/composer-words.js';
 import { isUndecided, type RunStore, type TurnRun } from './run-store.js';
 import type { RequeueCause } from './run-types.js';
 import type { AccountRuleSettings } from './admission.js';
-import { previewAccountOf, type AccountPreview } from './account-preview.js';
+import {
+  previewAccountOf,
+  type AccountPreview,
+  type AccountPreviewProbe,
+} from './account-preview.js';
 import { writeStopReceipt, writeStopRequest } from './run-stops.js';
 import { RUN_ENDS, runTurnEvents, stopRun, type RunTurnReading } from './run-turn-stream.js';
 
@@ -922,18 +925,18 @@ export class SpaceTurnPort {
    *
    * @param probe - The run's chat, runtime, folder, hinted account and agent;
    *   whether its task runs only on its own account; whether its chat's last
-   *   turn ran into a limit; and `freshChat` when the caller would open a new
-   *   chat rather than keep the one it names.
+   *   turn ran into a limit; `freshChat` when the caller would open a new
+   *   chat rather than keep the one it names; and `carriesOn` when the caller
+   *   keeps the chat unless its account is out, and then carries its work on in
+   *   a new one (a room seat).
    */
-  async previewAccount(
-    probe: TurnAccountFactsQuestion & { pinned: boolean; afterLimit?: boolean; freshChat?: boolean }
-  ): Promise<AccountPreview> {
-    const { pinned, afterLimit, freshChat, ...question } = probe;
+  async previewAccount(probe: AccountPreviewProbe): Promise<AccountPreview> {
+    const { pinned, afterLimit, freshChat, carriesOn, ...question } = probe;
     const face = this.deps.computer?.();
     const facts = face?.accountFacts ? await face.accountFacts(question) : NO_ACCOUNT_LEDGER;
     const settings = this.deps.accountSettings?.() ?? { mainForAgents: false };
     const now = (this.deps.now ?? Date.now)();
-    return previewAccountOf(facts, { pinned, afterLimit, freshChat, now }, settings);
+    return previewAccountOf(facts, { pinned, afterLimit, freshChat, carriesOn, now }, settings);
   }
 
   /**

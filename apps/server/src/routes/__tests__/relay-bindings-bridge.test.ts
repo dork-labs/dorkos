@@ -1,5 +1,5 @@
 /**
- * The "Bridge to a channel" route (DOR-878): PATCH /bindings/:id routes a
+ * The "Bridge to a channel" route (DOR-878): the chat route writes route a
  * `bridge` TRANSITION through `BridgeLifecycle` rather than writing the flag
  * straight to the store. These tests pin that the route is the first production
  * caller of `BridgeLifecycle.bridge`/`unbridge` (spec §3.1, A12.2), derives the
@@ -136,8 +136,8 @@ describe('PATCH /bindings/:id — bridge transitions route through BridgeLifecyc
     });
 
     const res = await request(fixtureTarget.mount(app))
-      .patch('/api/relay/bindings/b-1')
-      .send({ bridge: 'room' })
+      .post('/api/relay/bindings/widenings')
+      .send({ bindingId: 'b-1', bridge: 'room' })
       .expect(200);
 
     // One cockpit action → exactly one lifecycle bridge call (A12.2).
@@ -170,8 +170,8 @@ describe('PATCH /bindings/:id — bridge transitions route through BridgeLifecyc
     });
 
     const res = await request(fixtureTarget.mount(app))
-      .patch('/api/relay/bindings/b-1')
-      .send({ bridge: 'room' })
+      .post('/api/relay/bindings/widenings')
+      .send({ bindingId: 'b-1', bridge: 'room' })
       .expect(200);
 
     expect(lifecycle.bridge).toHaveBeenCalledTimes(1);
@@ -196,8 +196,8 @@ describe('PATCH /bindings/:id — bridge transitions route through BridgeLifecyc
     });
 
     await request(fixtureTarget.mount(app))
-      .patch('/api/relay/bindings/b-1')
-      .send({ bridge: 'room' })
+      .post('/api/relay/bindings/widenings')
+      .send({ bindingId: 'b-1', bridge: 'room' })
       .expect(200);
 
     expect(lifecycle.bridge).toHaveBeenCalledWith(
@@ -213,8 +213,8 @@ describe('PATCH /bindings/:id — bridge transitions route through BridgeLifecyc
     });
 
     await request(fixtureTarget.mount(app))
-      .patch('/api/relay/bindings/b-1')
-      .send({ bridge: 'room' })
+      .post('/api/relay/bindings/widenings')
+      .send({ bindingId: 'b-1', bridge: 'room' })
       .expect(200);
     expect(lifecycle.bridge).not.toHaveBeenCalled();
   });
@@ -250,8 +250,8 @@ describe('PATCH /bindings/:id — bridge transitions route through BridgeLifecyc
     });
 
     const res = await request(fixtureTarget.mount(app))
-      .patch('/api/relay/bindings/b-1')
-      .send({ bridge: 'room' })
+      .post('/api/relay/bindings/widenings')
+      .send({ bindingId: 'b-1', bridge: 'room' })
       .expect(400);
 
     expect(res.headers['content-type']).toContain('application/problem+json');
@@ -272,8 +272,8 @@ describe('PATCH /bindings/:id — bridge transitions route through BridgeLifecyc
     });
 
     const res = await request(fixtureTarget.mount(app))
-      .patch('/api/relay/bindings/b-1')
-      .send({ bridge: 'room' })
+      .post('/api/relay/bindings/widenings')
+      .send({ bindingId: 'b-1', bridge: 'room' })
       .expect(400);
 
     expect(res.body.code).toBe('chat_type_unknown');
@@ -293,8 +293,8 @@ describe('PATCH /bindings/:id — bridge transitions route through BridgeLifecyc
     });
 
     await request(fixtureTarget.mount(app))
-      .patch('/api/relay/bindings/b-1')
-      .send({ bridge: 'room' })
+      .post('/api/relay/bindings/widenings')
+      .send({ bindingId: 'b-1', bridge: 'room' })
       .expect(200);
 
     expect(lifecycle.bridge).toHaveBeenCalledWith(
@@ -310,8 +310,8 @@ describe('PATCH /bindings/:id — bridge transitions route through BridgeLifecyc
     });
 
     const res = await request(fixtureTarget.mount(app))
-      .patch('/api/relay/bindings/b-1')
-      .send({ bridge: 'room' })
+      .post('/api/relay/bindings/widenings')
+      .send({ bindingId: 'b-1', bridge: 'room' })
       .expect(400);
 
     expect(res.body).toMatchObject({
@@ -331,8 +331,8 @@ describe('PATCH /bindings/:id — bridge transitions route through BridgeLifecyc
     });
 
     const res = await request(fixtureTarget.mount(app))
-      .patch('/api/relay/bindings/b-1')
-      .send({ bridge: 'room' })
+      .post('/api/relay/bindings/widenings')
+      .send({ bindingId: 'b-1', bridge: 'room' })
       .expect(403);
 
     expect(res.body.code).toBe('operator_only');
@@ -346,8 +346,8 @@ describe('PATCH /bindings/:id — bridge transitions route through BridgeLifecyc
     });
 
     const res = await request(fixtureTarget.mount(app))
-      .patch('/api/relay/bindings/b-1')
-      .send({ bridge: 'room' })
+      .post('/api/relay/bindings/widenings')
+      .send({ bindingId: 'b-1', bridge: 'room' })
       .expect(400);
 
     expect(res.body).toMatchObject({
@@ -363,8 +363,8 @@ describe('PATCH /bindings/:id — bridge transitions route through BridgeLifecyc
     // the schema/route boundary (A3.5) behaving as before DOR-878.
     const app = createApp(store);
     const res = await request(fixtureTarget.mount(app))
-      .patch('/api/relay/bindings/b-1')
-      .send({ bridge: 'room' })
+      .post('/api/relay/bindings/widenings')
+      .send({ bindingId: 'b-1', bridge: 'room' })
       .expect(200);
     expect(res.body.binding.bridge).toBe('room');
   });

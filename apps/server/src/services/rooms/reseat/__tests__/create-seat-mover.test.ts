@@ -45,6 +45,14 @@ describe('createRoomSeatMover (DOR-3720)', () => {
       store: { rebindRoomSession: () => moved, sessionLedger: ledger },
       transcripts: undefined,
       activity: () => undefined,
+      // The turn account rule's answer, as the space face gives it (DOR-5190).
+      turns: () => ({
+        previewAccount: async () => ({
+          kind: 'move' as const,
+          to: { id: 'fresh', label: 'fresh' },
+          why: 'out' as const,
+        }),
+      }),
     });
 
   beforeEach(() => {

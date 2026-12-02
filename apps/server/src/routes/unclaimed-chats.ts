@@ -24,7 +24,7 @@ import { BindingConflictError, type BindingStore } from '../services/relay/bindi
 import type { UnclaimedChatStore } from '../services/relay/unclaimed-chat-store.js';
 import type { BridgeLifecycle } from '../services/relay/chat-bridge/index.js';
 import { RoomError } from '../services/rooms/room-errors.js';
-import { bridgeChatTypeForBinding } from './relay-adapters.js';
+import { bridgeChatTypeForBinding } from '../services/relay/chat-routes/bridge-chat-type.js';
 import { holdBindingRaise, modeStartsLooser } from './relay-binding-step-up.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';

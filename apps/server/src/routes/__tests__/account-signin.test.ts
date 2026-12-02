@@ -40,6 +40,8 @@ const identity = { accountUuid: ACCOUNT, organizationUuid: ORG, maskedEmail: 'dâ
 let home: string;
 let policy: AccountSigninPolicy;
 const metadata = vi.fn(() => identity);
+/** Keeps a newly confirmed account out of automatic moves (DOR-3418). */
+const keepOut = vi.fn();
 
 beforeEach(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'dork-signin-route-'));
@@ -47,6 +49,7 @@ beforeEach(() => {
   policy.seed([], new Date('2026-10-30T00:00:00Z'));
   vi.clearAllMocks();
   metadata.mockReturnValue(identity);
+  keepOut.mockReset();
   install.hasOwner = true;
 });
 afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
@@ -79,6 +82,7 @@ async function call(actor: Actor, endpoint: string, body: object = {}, method = 
       policy: () => policy,
       accounts: () => [{ accountId: 'five', path: '/fake/five', name: 'Claude5' }],
       metadata,
+      keepOut,
     })
   );
   const here = actor === 'here' || actor === 'here-signed-in';
@@ -133,18 +137,29 @@ describe('the sign-in routes take the person bar', () => {
     }
   );
 
-  it('the owner confirms a new sign-in with no password', async () => {
+  it('the owner confirms a new sign-in with no password, and it starts kept out of automatic moves', async () => {
     expect((await call('owner', '/five/confirmation', {}, 'PUT')).status).toBe(200);
     expect(policy.assess('/fake/five', identity).state).toBe('confirmed');
+    expect(keepOut).toHaveBeenCalledExactlyOnceWith('five');
   });
 
-  it('the owner keeps a changed sign-in', async () => {
+  it('the owner keeps a changed sign-in, which keeps the rule its folder had', async () => {
     await call('owner', '/five/confirmation', {}, 'PUT');
     const changed = { ...identity, accountUuid: DENIED };
     metadata.mockReturnValue(changed);
     expect(policy.assess('/fake/five', changed).state).toBe('changed');
     expect((await call('owner', '/five/confirmation', {}, 'PUT')).status).toBe(200);
     expect(policy.assess('/fake/five', changed).state).toBe('confirmed');
+    // Only the first confirmation, of the new folder, kept it out.
+    expect(keepOut).toHaveBeenCalledOnce();
+  });
+
+  it('confirms nothing when a new account cannot be kept out of automatic moves', async () => {
+    keepOut.mockImplementation(() => {
+      throw new Error('disk full');
+    });
+    expect((await call('owner', '/five/confirmation', {}, 'PUT')).status).toBe(500);
+    expect(policy.assess('/fake/five', identity).state).toBe('unconfirmed');
   });
 
   it('the person at this computer with login off confirms after their one step-up', async () => {
@@ -171,6 +186,7 @@ describe('the sign-in routes take the person bar', () => {
     policy.addOrganization(DENIED, 'Ruled out');
     metadata.mockReturnValue({ ...identity, organizationUuid: DENIED });
     expect((await call('owner', '/five/confirmation', {}, 'PUT')).status).toBe(409);
+    expect(keepOut).not.toHaveBeenCalled();
     const res = await call('owner', '', {}, 'GET');
     expect((await res.json()).accounts[0].identity).toEqual({ state: 'blocked' });
   });

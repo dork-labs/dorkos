@@ -79,8 +79,8 @@ describe('the host guard in the chain', () => {
     });
   });
 
-  describe('Wi-Fi access (DOR-2930)', () => {
-    it('answers this computer’s .local name only while Wi-Fi access is open', async () => {
+  describe('Network access (DOR-2930)', () => {
+    it('answers this computer’s .local name only while network access is open', async () => {
       setLanTrust({ port: 4242, names: ['studio.local'], secureCookies: false });
       try {
         const open = await request(fixtureServer)
@@ -253,7 +253,7 @@ describe('isHostAllowed', () => {
     expect(isHostAllowed({ ...base, hostname: 'b.example.dev', tunnelHosts })).toBe(false);
   });
 
-  it('answers to this computer’s own Wi-Fi names while Wi-Fi access is open (DOR-2930)', () => {
+  it('answers to this computer’s own network names while network access is open (DOR-2930)', () => {
     const lanHosts = ['studio.local', '192.168.1.20'];
     expect(isHostAllowed({ ...base, hostname: 'studio.local', lanHosts })).toBe(true);
     expect(isHostAllowed({ ...base, hostname: '192.168.1.20', lanHosts })).toBe(true);

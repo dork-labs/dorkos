@@ -1,7 +1,7 @@
 /**
  * A paid-run card answers only to a person in DorkOS (DOR-4204 PR 2, Security
  * Must 2): Allow once, from the owner at the app, re-checked against the limit
- * at the tap. Never Always, never from a Wi-Fi sign-in, never from an agent.
+ * at the tap. Never Always, never from a network sign-in, never from an agent.
  *
  * @vitest-environment node
  */
@@ -80,7 +80,7 @@ describe('a paid-run card', () => {
         { path: '/api/approvals', routes },
         {
           before: async (c, next) => {
-            // Marked as the Wi-Fi listener marks a request it accepted.
+            // Marked as the network listener marks a request it accepted.
             if (wifi.on) markIngress(c.env.incoming, 'wifi');
             await next();
           },
@@ -123,7 +123,7 @@ describe('a paid-run card', () => {
     expect((await grant(card.approvalId)).status).toBe(200);
   });
 
-  it('is never answered from a Wi-Fi sign-in', async () => {
+  it('is never answered from a network sign-in', async () => {
     const card = spendCard();
     wifi.on = true;
     const res = await grant(card.approvalId);

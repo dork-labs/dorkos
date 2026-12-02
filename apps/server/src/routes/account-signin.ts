@@ -22,9 +22,13 @@ import {
   accountSigninPolicy,
   type AccountSigninPolicy,
 } from '../services/health/account-signin-policy.js';
+import { configManager } from '../services/core/config-manager.js';
+import { logConfigWrite } from '../services/core/operator/config-write.js';
+import { keepNewAccountOutOfAutoMoves } from '../services/core/usage/account-eligibility-writes.js';
 import { readAccountLoginMetadata } from '../services/runtimes/claude-code/accounts/account-login-metadata.js';
 import { signinAccounts } from '../services/runtimes/connect/signin-accounts.js';
 import { noteSigninRepaired } from '../services/observability/index.js';
+import { logger } from '../lib/logger.js';
 
 const EmptySchema = z.object({}).strict();
 const OrganizationSchema = z
@@ -50,6 +54,20 @@ interface SigninRouteDeps {
   policy?: () => AccountSigninPolicy | undefined;
   accounts?: typeof signinAccounts;
   metadata?: typeof readAccountLoginMetadata;
+  /** Keep a newly confirmed account out of automatic moves; see {@link keepOutOfAutoMoves}. */
+  keepOut?: (accountId: string) => void;
+}
+
+/**
+ * Keep an account out of automatic moves on its first confirmation, and log
+ * the config write the way every purpose-built writer does.
+ *
+ * @param accountId - The registry id of the account just confirmed.
+ */
+function keepOutOfAutoMoves(accountId: string): void {
+  const before = configManager.get('runtimes');
+  if (!keepNewAccountOutOfAutoMoves(configManager, accountId)) return;
+  logConfigWrite('a sign-in confirmation', 'runtimes', before, configManager.get('runtimes'));
 }
 
 /** Person-only reads and changes; no route receives a caller-supplied path or identity. */
@@ -58,6 +76,7 @@ export function createAccountSigninRoutes(deps: SigninRouteDeps = {}): Hono<ApiE
   const readPolicy = deps.policy ?? accountSigninPolicy;
   const accounts = deps.accounts ?? signinAccounts;
   const metadata = deps.metadata ?? readAccountLoginMetadata;
+  const keepOut = deps.keepOut ?? keepOutOfAutoMoves;
   router.use('*', async (c, next) => {
     const refusal = refuseSigninPolicyChange(c);
     if (refusal) return refusal;
@@ -128,6 +147,19 @@ export function createAccountSigninRoutes(deps: SigninRouteDeps = {}): Hono<ApiE
     if (!account) return problem(c, 'not_found', { detail: 'That account is not registered.' });
     const policy = readPolicy()!;
     const identity = policy.neverUses(account.path) ? null : metadata(account.path);
+    // A folder confirmed for the first time starts kept out of automatic moves
+    // (DOR-3418), before it can be picked: the person lets agents in with the
+    // Settings switch. A changed sign-in in a folder already in use keeps its rule.
+    if (policy.assess(account.path, identity).state === 'unconfirmed') {
+      try {
+        keepOut(account.accountId);
+      } catch (err) {
+        logger.error('[account-signin] could not keep a new account out of automatic moves', {
+          err: String(err),
+        });
+        return problem(c, 'internal_error', { detail: 'Couldn’t save. Try again.' });
+      }
+    }
     if (!policy.accept(account.path, identity))
       return problem(c, 'conflict', { detail: 'This sign-in can’t be used. Sign in again.' });
     noteSigninRepaired('claude-code', account.path, 'accept');

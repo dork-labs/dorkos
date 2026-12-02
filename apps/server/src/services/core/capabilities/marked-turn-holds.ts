@@ -5,7 +5,8 @@
  * mark, not the level, has to stop what such words must never do unasked. Two kinds of call, a
  * card each time whatever the preset:
  *
- * - **Standing changes.** An edit to who the agent is (`update_agent`), a chat route that gives
+ * - **Standing changes.** An edit to who the agent is (`update_agent`) or what it runs on
+ *   (`update_agent_execution`, which asks every time anyway), a chat route that gives
  *   an outside chat a line to an agent (`binding_create`), a package or MCP server every later
  *   session runs, and a settings change. Each outlives the turn, so the words would reach every
  *   later turn with no mark on them.
@@ -28,6 +29,7 @@ import type { ServerPrincipalProof } from '../connections-lease/index.js';
 /** Actions that ask in a marked turn, by capability id or hand-registered tool name. */
 export const HELD_IN_A_MARKED_TURN: ReadonlySet<string> = new Set([
   'operator.update_agent',
+  'operator.update_agent_execution',
   'operator.config_patch',
   'binding_create',
   'marketplace.install',
@@ -42,6 +44,17 @@ export const HELD_IN_A_MARKED_TURN: ReadonlySet<string> = new Set([
   'mcp.signin',
   'mcp.set_client',
 ]);
+
+/**
+ * Whether an action's card says when the turn that asked read words from outside the team
+ * (DOR-3969): a package, and an agent's runtime, model, effort or account, which every later run
+ * of that agent and its schedules follows (DOR-3591 M2).
+ *
+ * @param actionId - The action's id.
+ */
+export function cardNotesOutsideWords(actionId: string): boolean {
+  return actionId.startsWith('marketplace.') || actionId === 'operator.update_agent_execution';
+}
 
 /**
  * The area a marked turn's card is filed under, for a held action that declares none. Connected
@@ -83,7 +96,7 @@ export function principalTurnOf(principal: ServerPrincipalProof | undefined): {
 
 /**
  * A connected-app card the turn's outside words raised, saying so (DOR-3969): the card gets the
- * `outside-words` reason, unless it already names one (a paid run's or Wi-Fi's), which it keeps.
+ * `outside-words` reason, unless it already names one (a paid run's or the network's), which it keeps.
  *
  * @param serviceAction - The card's connected-app action, if any.
  * @param forOutsideWords - Whether the permission gate asked because of the turn's outside words.

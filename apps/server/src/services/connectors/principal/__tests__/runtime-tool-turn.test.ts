@@ -33,6 +33,7 @@ describe('live runtime tool caller', () => {
       effectiveMode: undefined,
       chosenMode: 'full',
       neverAsks: true,
+      unattended: false,
       session,
       signal: f.abort.signal,
     };

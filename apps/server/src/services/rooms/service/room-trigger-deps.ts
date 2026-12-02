@@ -135,7 +135,7 @@ export interface RoomTriggerDeps {
    */
   seatMover?(): RoomSeatMover | null;
   /**
-   * Whether anyone from outside can read this room (a bridged chat, a Wi-Fi
+   * Whether anyone from outside can read this room (a bridged chat, a network
    * sign-in, an outside author), so a move's line names no account. Absent
    * reads as yes.
    */

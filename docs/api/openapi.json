@@ -256,6 +256,7 @@
           "room_conversation",
           "broadcast_not_bridgeable",
           "chat_type_unknown",
+          "chat_route_widens",
           "chat_route_paused",
           "invalid_signature",
           "connection_id_taken",
@@ -12341,8 +12342,17 @@
         "properties": {
           "id": {
             "type": "string",
-            "minLength": 1,
-            "description": "ULID assigned at registration"
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+            "description": "ULID assigned at registration (DOR-5604)"
+          },
+          "localNames": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "maxItems": 1,
+            "description": "The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it."
           },
           "name": {
             "type": "string",
@@ -13097,11 +13107,14 @@
         },
         "description": "The client’s live chrome, merged field-wise over the source Shape’s layout. Only honored alongside `captureCurrent` on the active Shape."
       },
-      "BindingResponse": {
+      "ClaimUnclaimedChatResponse": {
         "type": "object",
         "properties": {
           "binding": {
             "$ref": "#/components/schemas/AdapterBinding"
+          },
+          "bridgeError": {
+            "type": "string"
           }
         },
         "required": [
@@ -13220,78 +13233,6 @@
           "stateless"
         ],
         "default": "per-chat"
-      },
-      "UpdateBindingRequest": {
-        "type": "object",
-        "properties": {
-          "sessionStrategy": {
-            "$ref": "#/components/schemas/SessionStrategy"
-          },
-          "label": {
-            "type": "string"
-          },
-          "chatId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "channelType": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ChannelType"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "canInitiate": {
-            "type": "boolean"
-          },
-          "canReply": {
-            "type": "boolean"
-          },
-          "canReceive": {
-            "type": "boolean"
-          },
-          "notifyOnTaskComplete": {
-            "type": "boolean"
-          },
-          "permissionMode": {
-            "$ref": "#/components/schemas/PermissionMode"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "bridge": {
-            "type": "string",
-            "enum": [
-              "off",
-              "room"
-            ]
-          },
-          "roomId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "ClaimUnclaimedChatResponse": {
-        "type": "object",
-        "properties": {
-          "binding": {
-            "$ref": "#/components/schemas/AdapterBinding"
-          },
-          "bridgeError": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "binding"
-        ]
       },
       "ClaimUnclaimedChatRequest": {
         "type": "object",
@@ -17177,7 +17118,8 @@
           "account.signin_review",
           "shell.check_down",
           "report.undelivered",
-          "todo.changed"
+          "todo.changed",
+          "install.id_missing"
         ]
       },
       "NotificationTier": {
@@ -18978,8 +18920,17 @@
             "properties": {
               "id": {
                 "type": "string",
-                "minLength": 1,
-                "description": "ULID assigned at registration"
+                "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+                "description": "ULID assigned at registration (DOR-5604)"
+              },
+              "localNames": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                },
+                "maxItems": 1,
+                "description": "The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it."
               },
               "name": {
                 "type": "string",
@@ -20469,6 +20420,40 @@
         "required": [
           "runs",
           "nextCursor"
+        ]
+      },
+      "AccountWaits": {
+        "type": "object",
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountWait"
+            }
+          }
+        },
+        "required": [
+          "accounts"
+        ]
+      },
+      "AccountWait": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "agentIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "agentIds"
         ]
       },
       "RuntimeMoveTargetsResponse": {
@@ -22266,77 +22251,6 @@
           "sizeBytes",
           "createdAt",
           "busy"
-        ]
-      },
-      "CreateBindingRequest": {
-        "type": "object",
-        "properties": {
-          "adapterId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "agentId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "chatId": {
-            "type": "string"
-          },
-          "channelType": {
-            "$ref": "#/components/schemas/ChannelType"
-          },
-          "platformChatType": {
-            "$ref": "#/components/schemas/PlatformChatType"
-          },
-          "sessionStrategy": {
-            "$ref": "#/components/schemas/SessionStrategy"
-          },
-          "label": {
-            "type": "string",
-            "default": ""
-          },
-          "permissionMode": {
-            "$ref": "#/components/schemas/PermissionMode"
-          },
-          "enabled": {
-            "type": "boolean",
-            "default": true
-          },
-          "canInitiate": {
-            "type": "boolean",
-            "default": false
-          },
-          "canReply": {
-            "type": "boolean",
-            "default": true
-          },
-          "canReceive": {
-            "type": "boolean",
-            "default": true
-          },
-          "notifyOnTaskComplete": {
-            "type": "boolean",
-            "default": true
-          },
-          "bridge": {
-            "type": "string",
-            "enum": [
-              "off",
-              "room"
-            ],
-            "default": "off"
-          },
-          "roomId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "default": null
-          }
-        },
-        "required": [
-          "adapterId",
-          "agentId"
         ]
       },
       "AdapterTestRequest": {
@@ -26326,312 +26240,6 @@
         "x-stability": "preview"
       }
     },
-    "/api/canvas/docs/{id}/file-saves": {
-      "get": {
-        "tags": [
-          "Canvas"
-        ],
-        "summary": "Discover current-owner original save evidence",
-        "description": "**Preview.** This operation may change in any release.\n\nOrdinary authenticated operator, current chat FILE only. Latest25 current-owner/full-birth summaries, explicit truncation; no draft, path, credentials or foreign operation identifiers. Admission result is a momentary observation, never a write capability or proof of global vacancy.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Bounded historical evidence; no filesystem effects",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "documentId": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 200
-                    },
-                    "incarnation": {
-                      "type": "object",
-                      "properties": {
-                        "v": {
-                          "type": "number",
-                          "enum": [
-                            1
-                          ]
-                        },
-                        "documentId": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
-                        },
-                        "physicalOpenedAt": {
-                          "type": "string",
-                          "maxLength": 64,
-                          "format": "date-time"
-                        },
-                        "channelCreatedAt": {
-                          "type": "string",
-                          "maxLength": 64,
-                          "format": "date-time"
-                        },
-                        "generation": {
-                          "type": "string",
-                          "pattern": "^[a-f0-9]{64}$"
-                        }
-                      },
-                      "required": [
-                        "v",
-                        "documentId",
-                        "physicalOpenedAt",
-                        "channelCreatedAt",
-                        "generation"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "entries": {
-                      "type": "array",
-                      "items": {
-                        "oneOf": [
-                          {
-                            "type": "object",
-                            "properties": {
-                              "eventId": {
-                                "type": "string",
-                                "pattern": "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
-                              },
-                              "createdAt": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "updatedAt": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "state": {
-                                "type": "string",
-                                "enum": [
-                                  "receipt"
-                                ]
-                              },
-                              "receipt": {
-                                "$ref": "#/components/schemas/FileDocumentSaveReceipt"
-                              },
-                              "historical": {
-                                "type": "boolean",
-                                "enum": [
-                                  true
-                                ]
-                              },
-                              "currentFileMatch": {
-                                "type": "string",
-                                "enum": [
-                                  "same_saved_replacement",
-                                  "different",
-                                  "not_checked"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "eventId",
-                              "createdAt",
-                              "updatedAt",
-                              "state",
-                              "receipt",
-                              "historical",
-                              "currentFileMatch"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "eventId": {
-                                "type": "string",
-                                "pattern": "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
-                              },
-                              "createdAt": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "updatedAt": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "state": {
-                                "type": "string",
-                                "enum": [
-                                  "no_op"
-                                ]
-                              },
-                              "historical": {
-                                "type": "boolean",
-                                "enum": [
-                                  true
-                                ]
-                              }
-                            },
-                            "required": [
-                              "eventId",
-                              "createdAt",
-                              "updatedAt",
-                              "state",
-                              "historical"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "eventId": {
-                                "type": "string",
-                                "pattern": "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
-                              },
-                              "createdAt": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "updatedAt": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "state": {
-                                "type": "string",
-                                "enum": [
-                                  "failed"
-                                ]
-                              },
-                              "historical": {
-                                "type": "boolean",
-                                "enum": [
-                                  true
-                                ]
-                              }
-                            },
-                            "required": [
-                              "eventId",
-                              "createdAt",
-                              "updatedAt",
-                              "state",
-                              "historical"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "eventId": {
-                                "type": "string",
-                                "pattern": "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
-                              },
-                              "createdAt": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "updatedAt": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "state": {
-                                "type": "string",
-                                "enum": [
-                                  "review"
-                                ]
-                              },
-                              "reason": {
-                                "type": "string",
-                                "enum": [
-                                  "prepared_without_replacement",
-                                  "replacement_not_proven",
-                                  "proof_unavailable"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "eventId",
-                              "createdAt",
-                              "updatedAt",
-                              "state",
-                              "reason"
-                            ],
-                            "additionalProperties": false
-                          }
-                        ]
-                      },
-                      "maxItems": 25
-                    },
-                    "hasMore": {
-                      "type": "boolean"
-                    },
-                    "window": {
-                      "type": "string",
-                      "enum": [
-                        "latest_25_current_owner_birth"
-                      ]
-                    },
-                    "admission": {
-                      "type": "string",
-                      "enum": [
-                        "blocked",
-                        "not_observed_blocked"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "documentId",
-                    "incarnation",
-                    "entries",
-                    "hasMore",
-                    "window",
-                    "admission"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: invalid recovery input",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: current owning chat document or original operation unavailable; `detail` names the check that refused, for the owner",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: evidence, authority or storage unavailable; no fence is cleared",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "canvas.getDocsFileSaves",
-        "x-stability": "preview"
-      }
-    },
     "/api/canvas/docs/{id}/file-saves/{eventId}/recover": {
       "post": {
         "tags": [
@@ -26975,401 +26583,6 @@
           }
         },
         "operationId": "canvas.createDocsFileSavesRecover",
-        "x-stability": "preview"
-      }
-    },
-    "/api/canvas/docs/{id}/routes": {
-      "get": {
-        "tags": [
-          "Canvas"
-        ],
-        "summary": "List a document’s declared event routes and their state",
-        "description": "**Preview.** This operation may change in any release.\n\nOperator only. A route is granted only when the grant service revalidates it now; a declared route nobody allowed is no_grant. Approval evidence is never returned.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Every declared route",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "documentId": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 200
-                    },
-                    "routes": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
-                          },
-                          "on": {
-                            "type": "string",
-                            "maxLength": 128,
-                            "pattern": "^[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*(?:\\.\\*)?$/u"
-                          },
-                          "to": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "enum": [
-                                  "log"
-                                ]
-                              },
-                              {
-                                "type": "string",
-                                "enum": [
-                                  "agent:owner"
-                                ]
-                              },
-                              {
-                                "type": "string",
-                                "enum": [
-                                  "room:self"
-                                ]
-                              },
-                              {
-                                "type": "string",
-                                "maxLength": 206,
-                                "pattern": "^agent:[A-Za-z0-9_-]+$/u"
-                              }
-                            ]
-                          },
-                          "turn": {
-                            "type": "string",
-                            "enum": [
-                              "none",
-                              "immediate",
-                              "coalesce"
-                            ]
-                          },
-                          "destination": {
-                            "oneOf": [
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "kind": {
-                                    "type": "string",
-                                    "enum": [
-                                      "log"
-                                    ]
-                                  }
-                                },
-                                "required": [
-                                  "kind"
-                                ],
-                                "additionalProperties": false
-                              },
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "kind": {
-                                    "type": "string",
-                                    "enum": [
-                                      "owner"
-                                    ]
-                                  },
-                                  "agentId": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ],
-                                    "minLength": 1,
-                                    "maxLength": 200
-                                  },
-                                  "agentName": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ],
-                                    "maxLength": 200
-                                  }
-                                },
-                                "required": [
-                                  "kind",
-                                  "agentId",
-                                  "agentName"
-                                ],
-                                "additionalProperties": false
-                              },
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "kind": {
-                                    "type": "string",
-                                    "enum": [
-                                      "agent"
-                                    ]
-                                  },
-                                  "agentId": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "maxLength": 200
-                                  },
-                                  "agentName": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ],
-                                    "maxLength": 200
-                                  }
-                                },
-                                "required": [
-                                  "kind",
-                                  "agentId",
-                                  "agentName"
-                                ],
-                                "additionalProperties": false
-                              },
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "kind": {
-                                    "type": "string",
-                                    "enum": [
-                                      "room"
-                                    ]
-                                  },
-                                  "agentId": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ],
-                                    "minLength": 1,
-                                    "maxLength": 200
-                                  },
-                                  "agentName": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ],
-                                    "maxLength": 200
-                                  }
-                                },
-                                "required": [
-                                  "kind",
-                                  "agentId",
-                                  "agentName"
-                                ],
-                                "additionalProperties": false
-                              }
-                            ]
-                          },
-                          "needsPerson": {
-                            "type": "boolean"
-                          },
-                          "state": {
-                            "type": "string",
-                            "enum": [
-                              "no_grant",
-                              "granted",
-                              "waiting",
-                              "suspended",
-                              "revoked",
-                              "expired"
-                            ]
-                          },
-                          "grant": {
-                            "type": [
-                              "object",
-                              "null"
-                            ],
-                            "properties": {
-                              "grantId": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 200
-                              },
-                              "allowedTypes": {
-                                "type": "array",
-                                "items": {
-                                  "type": "string",
-                                  "maxLength": 128,
-                                  "pattern": "^[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*(?:\\.\\*)?$/u"
-                                },
-                                "minItems": 1,
-                                "maxItems": 128
-                              },
-                              "limits": {
-                                "type": "object",
-                                "properties": {
-                                  "envelopeBytes": {
-                                    "type": "integer",
-                                    "minimum": 1
-                                  },
-                                  "eventsPerMinute": {
-                                    "type": "integer",
-                                    "minimum": 1
-                                  },
-                                  "turnsPerHour": {
-                                    "type": "integer",
-                                    "minimum": 1
-                                  }
-                                },
-                                "required": [
-                                  "envelopeBytes",
-                                  "eventsPerMinute",
-                                  "turnsPerHour"
-                                ],
-                                "additionalProperties": false
-                              },
-                              "createdAt": {
-                                "type": "string",
-                                "maxLength": 64,
-                                "format": "date-time"
-                              },
-                              "expiresAt": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ],
-                                "maxLength": 64,
-                                "format": "date-time"
-                              },
-                              "revokedAt": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ],
-                                "maxLength": 64,
-                                "format": "date-time"
-                              },
-                              "approvedBy": {
-                                "type": "string",
-                                "enum": [
-                                  "person",
-                                  "agent"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "grantId",
-                              "allowedTypes",
-                              "limits",
-                              "createdAt",
-                              "expiresAt",
-                              "revokedAt",
-                              "approvedBy"
-                            ],
-                            "additionalProperties": false
-                          },
-                          "waiting": {
-                            "type": [
-                              "object",
-                              "null"
-                            ],
-                            "properties": {
-                              "approvalId": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 200
-                              },
-                              "expiresAt": {
-                                "type": "string",
-                                "maxLength": 64,
-                                "format": "date-time"
-                              }
-                            },
-                            "required": [
-                              "approvalId",
-                              "expiresAt"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "on",
-                          "to",
-                          "turn",
-                          "destination",
-                          "needsPerson",
-                          "state",
-                          "grant",
-                          "waiting"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "maxItems": 16
-                    }
-                  },
-                  "required": [
-                    "documentId",
-                    "routes"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: invalid path, query or body",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`unauthenticated` or `agent_identity_unverified`: sign-in required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (not a person), `not_from_wifi` (allowing a route from Wi-Fi), or `forbidden` (the document is out of reach; `detail` says why)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: document, route or grant unavailable (`detail` says which)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: document routes are not composed on this server",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "canvas.getDocsRoutes",
         "x-stability": "preview"
       }
     },
@@ -28534,191 +27747,6 @@
             }
           }
         },
-        "x-stability": "preview"
-      }
-    },
-    "/api/canvas/docs/{id}/work": {
-      "get": {
-        "tags": [
-          "Canvas"
-        ],
-        "summary": "List a document’s expired and in-doubt work",
-        "description": "**Preview.** This operation may change in any release.\n\nOperator only. Work that expired unadmitted after 24 hours, or reached the agent with its result unknown, oldest first. Nothing here replays on its own. Event payloads are never returned. A page at a time, at most 50: pass `nextCursor` back as `cursor` for the next page; null on the last one. Items go by when they last changed, so one updated while you page can repeat: drop repeats by `batchId`. A cursor from another document, or one this list did not give, is refused `invalid_request`.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 4096,
-              "description": "The `nextCursor` of the page before; leave it out for the first page."
-            },
-            "required": false,
-            "description": "The `nextCursor` of the page before; leave it out for the first page.",
-            "name": "cursor",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 50,
-              "default": 50,
-              "description": "How many this page holds, 1 to 50."
-            },
-            "required": false,
-            "description": "How many this page holds, 1 to 50.",
-            "name": "limit",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One page of the work waiting on a person",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "documentId": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 200
-                    },
-                    "items": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "batchId": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
-                          },
-                          "routeId": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
-                          },
-                          "status": {
-                            "type": "string",
-                            "enum": [
-                              "expired",
-                              "in_doubt"
-                            ]
-                          },
-                          "eventCount": {
-                            "type": "integer",
-                            "minimum": 1
-                          },
-                          "since": {
-                            "type": "string",
-                            "maxLength": 64,
-                            "format": "date-time"
-                          },
-                          "replay": {
-                            "type": "string",
-                            "enum": [
-                              "ready",
-                              "no_grant",
-                              "route_changed",
-                              "inputs_gone",
-                              "route_busy",
-                              "still_running"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "batchId",
-                          "routeId",
-                          "status",
-                          "eventCount",
-                          "since",
-                          "replay"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "maxItems": 50
-                    },
-                    "nextCursor": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "description": "Pass as `cursor` for the next page; null on the last one."
-                    }
-                  },
-                  "required": [
-                    "documentId",
-                    "items",
-                    "nextCursor"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: invalid path, query or body",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`unauthenticated` or `agent_identity_unverified`: sign-in required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (not a person), `not_from_wifi` (allowing a route from Wi-Fi), or `forbidden` (the document is out of reach; `detail` says why)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: document, route or grant unavailable (`detail` says which)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: document routes are not composed on this server",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "canvas.listDocsWork",
         "x-stability": "preview"
       }
     },
@@ -67709,388 +66737,6 @@
         "x-stability": "stable"
       }
     },
-    "/api/relay/bindings/{id}": {
-      "patch": {
-        "tags": [
-          "Relay"
-        ],
-        "summary": "Change a chat route, or point it at another agent",
-        "description": "**Preview.** This operation may change in any release.\n\nA body of `{ agentId }` alone moves the route in place: same id and chat, a new agent, and its old sessions cleared so the next message starts fresh. A move always waits for \"Confirm it’s you\". Any other body changes the route’s settings, and waits only when the change lets it do more or reach more chats.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "agentId": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    },
-                    "required": [
-                      "agentId"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "$ref": "#/components/schemas/UpdateBindingRequest"
-                  }
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The changed route",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BindingResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: an unknown agent, a bad change, or `agentId` sent with other fields",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no chat route with that id",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`precondition_failed`: the route changed since you looked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "428": {
-            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
-            "headers": {
-              "Cache-Control": {
-                "description": "Always `no-store`: the held action is for this request only.",
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepUpRequired"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "relay.updateBindings",
-        "x-stability": "preview"
-      },
-      "delete": {
-        "operationId": "relay.delete_binding",
-        "tags": [
-          "Relay"
-        ],
-        "summary": "Remove a chat route",
-        "description": "**Preview.** This operation may change in any release.\n\nDelete an adapter-to-agent binding by ID. An ID that names no binding is refused.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "Binding UUID to delete"
-            },
-            "required": true,
-            "description": "Binding UUID to delete",
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Remove a chat route result",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "202": {
-            "description": "A person must allow the call first; nothing ran",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The capability refused because of the state it met, such as `conflict`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`precondition_failed`: something changed since the caller looked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: something went wrong running it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`signin_unreachable`: the remote server did not answer",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "preview"
-      },
-      "get": {
-        "operationId": "relay.get_chat_route",
-        "tags": [
-          "Relay"
-        ],
-        "summary": "Read a chat route",
-        "description": "**Preview.** This operation may change in any release.\n\nOne route from a chat to an agent. `404` when no route has that id, `503` while chat routes start.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The chat route’s id."
-            },
-            "required": true,
-            "description": "The chat route’s id.",
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Read a chat route result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "binding": {
-                      "$ref": "#/components/schemas/AdapterBinding"
-                    }
-                  },
-                  "required": [
-                    "binding"
-                  ]
-                }
-              }
-            }
-          },
-          "202": {
-            "description": "A person must allow the call first; nothing ran",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no chat route has that id.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The capability refused because of the state it met, such as `conflict`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`precondition_failed`: something changed since the caller looked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: something went wrong running it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`signin_unreachable`: the remote server did not answer",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: chat routes are still starting.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "preview"
-      }
-    },
     "/api/relay/unclaimed-chats/{id}/binding": {
       "post": {
         "operationId": "relay.claim_chat",
@@ -75428,6 +74074,896 @@
           },
           "503": {
             "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/relay/bindings": {
+      "post": {
+        "operationId": "relay.create_binding",
+        "tags": [
+          "Relay"
+        ],
+        "summary": "Create a chat route",
+        "description": "**Preview.** This operation may change in any release.\n\nCreate a new adapter-to-agent binding. Maps an external adapter to a specific agent directory.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "adapterId": {
+                    "type": "string",
+                    "description": "ID of the adapter to bind"
+                  },
+                  "agentId": {
+                    "type": "string",
+                    "description": "Agent ID to route messages to"
+                  },
+                  "sessionStrategy": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/SessionStrategy"
+                      },
+                      {
+                        "description": "Session strategy: per-chat, per-user, or stateless (default per-chat)"
+                      }
+                    ]
+                  },
+                  "chatId": {
+                    "type": "string",
+                    "description": "Optional chat ID for targeted routing"
+                  },
+                  "channelType": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/ChannelType"
+                      },
+                      {
+                        "description": "Optional channel type filter: dm, group, channel, or thread"
+                      }
+                    ]
+                  },
+                  "label": {
+                    "type": "string",
+                    "description": "Optional human-readable label for this binding"
+                  },
+                  "platformChatType": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/PlatformChatType"
+                      },
+                      {
+                        "description": "The chat app's own kind for this chat, as a message from it said"
+                      }
+                    ]
+                  },
+                  "permissionMode": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/PermissionMode"
+                      },
+                      {
+                        "description": "How turns from this chat run (default: ask before acting)"
+                      }
+                    ]
+                  },
+                  "enabled": {
+                    "type": "boolean",
+                    "description": "Whether the route is on (default on)"
+                  },
+                  "canInitiate": {
+                    "type": "boolean",
+                    "description": "Whether the agent may start chats (default no)"
+                  },
+                  "canReply": {
+                    "type": "boolean",
+                    "description": "Whether the agent may reply (default yes)"
+                  },
+                  "canReceive": {
+                    "type": "boolean",
+                    "description": "Whether messages reach the agent (default yes)"
+                  },
+                  "notifyOnTaskComplete": {
+                    "type": "boolean",
+                    "description": "Whether a finished task sends a note to this chat (default yes)"
+                  },
+                  "bridge": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "room"
+                    ],
+                    "description": "Whether the chat is a room channel"
+                  },
+                  "roomId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The room a channel is bridged to"
+                  }
+                },
+                "required": [
+                  "adapterId",
+                  "agentId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Create a chat route result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "binding": {
+                      "$ref": "#/components/schemas/AdapterBinding"
+                    }
+                  },
+                  "required": [
+                    "binding"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: an unknown connection or agent.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`chat_route_widens`: the new route widens; send it to POST /api/relay/bindings/widenings.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`chat_already_bound`: another agent answers that chat (with `conflict`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: chat routes are still starting.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      },
+      "get": {
+        "operationId": "relay.list_chat_routes",
+        "tags": [
+          "Relay"
+        ],
+        "summary": "List the chat routes",
+        "description": "**Preview.** This operation may change in any release.\n\nEach route from a chat to an agent, newest first, the id breaking a tie. One made or removed while paging can repeat or be missed. `503` while chat routes start. A page at a time: pass `nextCursor` back as `cursor` for the next; a cursor this list did not give is refused with `400 invalid_request`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the chat routes result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "bindings": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AdapterBinding"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as `cursor` for the next page; null on the last one."
+                    }
+                  },
+                  "required": [
+                    "bindings",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: chat routes are still starting.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/relay/bindings/{id}": {
+      "delete": {
+        "operationId": "relay.delete_binding",
+        "tags": [
+          "Relay"
+        ],
+        "summary": "Remove a chat route",
+        "description": "**Preview.** This operation may change in any release.\n\nDelete an adapter-to-agent binding by ID. An ID that names no binding is refused.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Binding UUID to delete"
+            },
+            "required": true,
+            "description": "Binding UUID to delete",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Remove a chat route result",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      },
+      "get": {
+        "operationId": "relay.get_chat_route",
+        "tags": [
+          "Relay"
+        ],
+        "summary": "Read a chat route",
+        "description": "**Preview.** This operation may change in any release.\n\nOne route from a chat to an agent. `404` when no route has that id, `503` while chat routes start.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The chat route’s id."
+            },
+            "required": true,
+            "description": "The chat route’s id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a chat route result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "binding": {
+                      "$ref": "#/components/schemas/AdapterBinding"
+                    }
+                  },
+                  "required": [
+                    "binding"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no chat route has that id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: chat routes are still starting.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      },
+      "patch": {
+        "operationId": "relay.update_binding",
+        "tags": [
+          "Relay"
+        ],
+        "summary": "Change a chat route",
+        "description": "**Preview.** This operation may change in any release.\n\nChange a chat route: its name, its chat, its permission mode, whether it may receive, reply or start chats, whether it is on or a room channel. Only changes that let no more people outside reach the agent; a change that does is refused whole, with nothing applied, and goes to POST /api/relay/bindings/widenings.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The chat route’s id."
+            },
+            "required": true,
+            "description": "The chat route’s id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sessionStrategy": {
+                    "$ref": "#/components/schemas/SessionStrategy"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "chatId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "channelType": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/ChannelType"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "canInitiate": {
+                    "type": "boolean"
+                  },
+                  "canReply": {
+                    "type": "boolean"
+                  },
+                  "canReceive": {
+                    "type": "boolean"
+                  },
+                  "notifyOnTaskComplete": {
+                    "type": "boolean"
+                  },
+                  "permissionMode": {
+                    "$ref": "#/components/schemas/PermissionMode"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "bridge": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "room"
+                    ]
+                  },
+                  "roomId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "agentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Moving a route to another agent widens it: send that to POST /api/relay/bindings/widenings."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Change a chat route result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "binding": {
+                      "$ref": "#/components/schemas/AdapterBinding"
+                    }
+                  },
+                  "required": [
+                    "binding"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: an unknown connection or agent, a move sent with other changes, or a channel with no single chat.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`chat_route_widens`: the change widens the route; send it to POST /api/relay/bindings/widenings.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no chat route has that id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`chat_already_bound`: another agent answers that chat (with `conflict`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: the route changed since it was read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: chat routes are still starting.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -95410,6 +94946,1876 @@
         "x-stability": "preview"
       }
     },
+    "/api/canvas/docs/{id}/channel": {
+      "get": {
+        "operationId": "canvas.read_doc_channel",
+        "tags": [
+          "Canvas"
+        ],
+        "summary": "Read a document’s channel",
+        "description": "**Preview.** This operation may change in any release.\n\nA canvas document’s channel: its events since `since` (at most `limit`, 200 by default), its state, its receipts and whether its routes are on. The person and the install owner’s own key read every document; an agent reads only its own, through a room it is in.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The document’s id."
+            },
+            "required": true,
+            "description": "The document’s id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "description": "Return events after this sequence (a whole number)."
+            },
+            "required": false,
+            "description": "Return events after this sequence (a whole number).",
+            "name": "since",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "description": "The most events to return, 1 to 200."
+            },
+            "required": false,
+            "description": "The most events to return, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a document’s channel result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "routing": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "approvedEventTypes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 128,
+                            "pattern": "^[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*(?:\\.\\*)?$/u"
+                          },
+                          "maxItems": 2048
+                        },
+                        "destinationLabel": {
+                          "type": "string",
+                          "maxLength": 500
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "approvedEventTypes",
+                        "destinationLabel"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "canvas_event"
+                            ]
+                          },
+                          "scope": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "documentId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "docSeq": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "incarnation": {
+                            "type": "object",
+                            "properties": {
+                              "v": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "documentId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "physicalOpenedAt": {
+                                "type": "string",
+                                "maxLength": 64,
+                                "format": "date-time"
+                              },
+                              "channelCreatedAt": {
+                                "type": "string",
+                                "maxLength": 64,
+                                "format": "date-time"
+                              },
+                              "generation": {
+                                "type": "string",
+                                "pattern": "^[a-f0-9]{64}$/u"
+                              }
+                            },
+                            "required": [
+                              "v",
+                              "documentId",
+                              "physicalOpenedAt",
+                              "channelCreatedAt",
+                              "generation"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "event": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu"
+                              },
+                              "type": {
+                                "type": "string",
+                                "maxLength": 128,
+                                "pattern": "^[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*$/u"
+                              },
+                              "payload": {
+                                "description": "Any JSON value the page sent."
+                              },
+                              "direction": {
+                                "type": "string",
+                                "enum": [
+                                  "upstream",
+                                  "downstream",
+                                  "system"
+                                ]
+                              },
+                              "receivedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "type",
+                              "direction",
+                              "receivedAt"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "scope",
+                          "documentId",
+                          "docSeq",
+                          "event"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 200
+                    },
+                    "incarnation": {
+                      "type": "object",
+                      "properties": {
+                        "v": {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        },
+                        "documentId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "physicalOpenedAt": {
+                          "type": "string",
+                          "maxLength": 64,
+                          "format": "date-time"
+                        },
+                        "channelCreatedAt": {
+                          "type": "string",
+                          "maxLength": 64,
+                          "format": "date-time"
+                        },
+                        "generation": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$/u"
+                        }
+                      },
+                      "required": [
+                        "v",
+                        "documentId",
+                        "physicalOpenedAt",
+                        "channelCreatedAt",
+                        "generation"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "state": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "description": "Any JSON value the page sent."
+                      }
+                    },
+                    "stateRev": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "highWatermark": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "retentionFloor": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "receiptRetentionFloor": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "resetRequired": {
+                      "type": "boolean"
+                    },
+                    "health": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ready",
+                            "warning",
+                            "closed",
+                            "in_doubt"
+                          ]
+                        },
+                        "reasons": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1000
+                          },
+                          "maxItems": 128
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "reasons"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "receipts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "receipt": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "recorded",
+                                  "duplicate"
+                                ]
+                              },
+                              "docSeq": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "status",
+                              "docSeq"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "deliveries": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "eventId": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu"
+                                },
+                                "routeId": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "batchId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "saved",
+                                    "pending",
+                                    "routed",
+                                    "waiting",
+                                    "accepted",
+                                    "turn_started",
+                                    "turn_done",
+                                    "failed",
+                                    "in_doubt",
+                                    "expired",
+                                    "superseded",
+                                    "cancelled",
+                                    "handled",
+                                    "rejected",
+                                    "unavailable"
+                                  ]
+                                },
+                                "turnId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "reason": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 1000
+                                },
+                                "nextEligibleAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "updatedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "ackOutcome": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "enum": [
+                                    "handled",
+                                    "rejected",
+                                    null
+                                  ]
+                                },
+                                "acknowledgedAt": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "eventId",
+                                "routeId",
+                                "batchId",
+                                "status",
+                                "turnId",
+                                "reason",
+                                "updatedAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "maxItems": 16
+                          },
+                          "payloadAvailable": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "receipt",
+                          "deliveries"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 200
+                    }
+                  },
+                  "required": [
+                    "events",
+                    "state",
+                    "stateRev",
+                    "highWatermark",
+                    "retentionFloor",
+                    "receiptRetentionFloor",
+                    "resetRequired",
+                    "health",
+                    "receipts"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the query is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: the document is not available to this caller.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: document events are not up yet.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/canvas/docs/{id}/events/{eventId}": {
+      "get": {
+        "operationId": "canvas.get_doc_event",
+        "tags": [
+          "Canvas"
+        ],
+        "summary": "Read a document event’s receipt",
+        "description": "**Preview.** This operation may change in any release.\n\nWhether one event sent to a canvas document was taken, and where it went. The same callers as the document’s channel.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The document’s id."
+            },
+            "required": true,
+            "description": "The document’s id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The event’s id."
+            },
+            "required": true,
+            "description": "The event’s id.",
+            "name": "eventId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a document event’s receipt result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "receipt": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "recorded",
+                            "duplicate"
+                          ]
+                        },
+                        "docSeq": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status",
+                        "docSeq"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "deliveries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "eventId": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu"
+                          },
+                          "routeId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "batchId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "saved",
+                              "pending",
+                              "routed",
+                              "waiting",
+                              "accepted",
+                              "turn_started",
+                              "turn_done",
+                              "failed",
+                              "in_doubt",
+                              "expired",
+                              "superseded",
+                              "cancelled",
+                              "handled",
+                              "rejected",
+                              "unavailable"
+                            ]
+                          },
+                          "turnId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 1000
+                          },
+                          "nextEligibleAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "ackOutcome": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "handled",
+                              "rejected",
+                              null
+                            ]
+                          },
+                          "acknowledgedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "eventId",
+                          "routeId",
+                          "batchId",
+                          "status",
+                          "turnId",
+                          "reason",
+                          "updatedAt"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 16
+                    },
+                    "payloadAvailable": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "receipt",
+                    "deliveries"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the event id is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no such event, or the document is not available.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: document events are not up yet.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/canvas/docs/{id}/routes": {
+      "get": {
+        "operationId": "canvas.list_doc_routes",
+        "tags": [
+          "Canvas"
+        ],
+        "summary": "List a document’s routes",
+        "description": "**Preview.** This operation may change in any release.\n\nEvery route a canvas document declares, where its events go and whether it is on. Takes no query.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The document’s id."
+            },
+            "required": true,
+            "description": "The document’s id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List a document’s routes result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "documentId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "routes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "on": {
+                            "type": "string",
+                            "maxLength": 128,
+                            "pattern": "^[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*(?:\\.\\*)?$/u"
+                          },
+                          "to": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "log"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "agent:owner"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "room:self"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "maxLength": 206,
+                                "pattern": "^agent:[A-Za-z0-9_-]+$/u"
+                              }
+                            ]
+                          },
+                          "turn": {
+                            "type": "string",
+                            "enum": [
+                              "none",
+                              "immediate",
+                              "coalesce"
+                            ]
+                          },
+                          "destination": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "log"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "owner"
+                                    ]
+                                  },
+                                  "agentId": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  },
+                                  "agentName": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "agentId",
+                                  "agentName"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "agent"
+                                    ]
+                                  },
+                                  "agentId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  },
+                                  "agentName": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "agentId",
+                                  "agentName"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "room"
+                                    ]
+                                  },
+                                  "agentId": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  },
+                                  "agentName": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "agentId",
+                                  "agentName"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "needsPerson": {
+                            "type": "boolean"
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "no_grant",
+                              "granted",
+                              "waiting",
+                              "suspended",
+                              "revoked",
+                              "expired"
+                            ]
+                          },
+                          "grant": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "grantId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "allowedTypes": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "maxLength": 128,
+                                  "pattern": "^[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*(?:\\.\\*)?$/u"
+                                },
+                                "minItems": 1,
+                                "maxItems": 128
+                              },
+                              "limits": {
+                                "type": "object",
+                                "properties": {
+                                  "envelopeBytes": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                  },
+                                  "eventsPerMinute": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                  },
+                                  "turnsPerHour": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                  }
+                                },
+                                "required": [
+                                  "envelopeBytes",
+                                  "eventsPerMinute",
+                                  "turnsPerHour"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "maxLength": 64,
+                                "format": "date-time"
+                              },
+                              "expiresAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "maxLength": 64,
+                                "format": "date-time"
+                              },
+                              "revokedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "maxLength": 64,
+                                "format": "date-time"
+                              },
+                              "approvedBy": {
+                                "type": "string",
+                                "enum": [
+                                  "person",
+                                  "agent"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "grantId",
+                              "allowedTypes",
+                              "limits",
+                              "createdAt",
+                              "expiresAt",
+                              "revokedAt",
+                              "approvedBy"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "waiting": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "approvalId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "expiresAt": {
+                                "type": "string",
+                                "maxLength": 64,
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "approvalId",
+                              "expiresAt"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "on",
+                          "to",
+                          "turn",
+                          "destination",
+                          "needsPerson",
+                          "state",
+                          "grant",
+                          "waiting"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 16
+                    }
+                  },
+                  "required": [
+                    "documentId",
+                    "routes"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: a query was sent, or the id is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: the document is not available to this caller.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: document routes are not up yet.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/canvas/docs/{id}/work": {
+      "get": {
+        "operationId": "canvas.list_doc_work",
+        "tags": [
+          "Canvas"
+        ],
+        "summary": "List a document’s waiting work",
+        "description": "**Preview.** This operation may change in any release.\n\nA page of a canvas document’s work that expired or ended in doubt and waits on a person, oldest change first. Pass `nextCursor` back as `cursor` for the next page.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The document’s id."
+            },
+            "required": true,
+            "description": "The document’s id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "description": "The `nextCursor` of the page before."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "description": "The most items on a page, 1 to 50."
+            },
+            "required": false,
+            "description": "The most items on a page, 1 to 50.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List a document’s waiting work result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "documentId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "batchId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "routeId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "expired",
+                              "in_doubt"
+                            ]
+                          },
+                          "eventCount": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "since": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "format": "date-time"
+                          },
+                          "replay": {
+                            "type": "string",
+                            "enum": [
+                              "ready",
+                              "no_grant",
+                              "route_changed",
+                              "inputs_gone",
+                              "route_busy",
+                              "still_running"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "batchId",
+                          "routeId",
+                          "status",
+                          "eventCount",
+                          "since",
+                          "replay"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 50
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as `cursor` for the next page; null on the last one."
+                    }
+                  },
+                  "required": [
+                    "documentId",
+                    "items",
+                    "nextCursor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the query or cursor is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: the document is not available to this caller.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: document work is not up yet.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/canvas/docs/{id}/file-saves": {
+      "get": {
+        "operationId": "canvas.list_doc_file_saves",
+        "tags": [
+          "Canvas"
+        ],
+        "summary": "List a document’s file saves",
+        "description": "**Preview.** This operation may change in any release.\n\nThe saves a chat’s local document made to its original file, each with whether it finished, and the document’s incarnation for a recovery. Only the install owner reads it. Takes no query.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The document’s id."
+            },
+            "required": true,
+            "description": "The document’s id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List a document’s file saves result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "documentId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "incarnation": {
+                      "type": "object",
+                      "properties": {
+                        "v": {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        },
+                        "documentId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "physicalOpenedAt": {
+                          "type": "string",
+                          "maxLength": 64,
+                          "format": "date-time"
+                        },
+                        "channelCreatedAt": {
+                          "type": "string",
+                          "maxLength": 64,
+                          "format": "date-time"
+                        },
+                        "generation": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$"
+                        }
+                      },
+                      "required": [
+                        "v",
+                        "documentId",
+                        "physicalOpenedAt",
+                        "channelCreatedAt",
+                        "generation"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "entries": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "eventId": {
+                                "type": "string",
+                                "pattern": "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "updatedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "receipt"
+                                ]
+                              },
+                              "receipt": {
+                                "$ref": "#/components/schemas/FileDocumentSaveReceipt"
+                              },
+                              "historical": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "currentFileMatch": {
+                                "type": "string",
+                                "enum": [
+                                  "same_saved_replacement",
+                                  "different",
+                                  "not_checked"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "eventId",
+                              "createdAt",
+                              "updatedAt",
+                              "state",
+                              "receipt",
+                              "historical",
+                              "currentFileMatch"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "eventId": {
+                                "type": "string",
+                                "pattern": "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "updatedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "no_op"
+                                ]
+                              },
+                              "historical": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              }
+                            },
+                            "required": [
+                              "eventId",
+                              "createdAt",
+                              "updatedAt",
+                              "state",
+                              "historical"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "eventId": {
+                                "type": "string",
+                                "pattern": "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "updatedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "failed"
+                                ]
+                              },
+                              "historical": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              }
+                            },
+                            "required": [
+                              "eventId",
+                              "createdAt",
+                              "updatedAt",
+                              "state",
+                              "historical"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "eventId": {
+                                "type": "string",
+                                "pattern": "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "updatedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "review"
+                                ]
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "prepared_without_replacement",
+                                  "replacement_not_proven",
+                                  "proof_unavailable"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "eventId",
+                              "createdAt",
+                              "updatedAt",
+                              "state",
+                              "reason"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      },
+                      "maxItems": 25
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    },
+                    "window": {
+                      "type": "string",
+                      "enum": [
+                        "latest_25_current_owner_birth"
+                      ]
+                    },
+                    "admission": {
+                      "type": "string",
+                      "enum": [
+                        "blocked",
+                        "not_observed_blocked"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "documentId",
+                    "incarnation",
+                    "entries",
+                    "hasMore",
+                    "window",
+                    "admission"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: a query was sent, or the id is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no such document, or not the owner.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: save evidence is not up right now.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
     "/api/relay/adapters/catalog": {
       "get": {
         "operationId": "relay.list_connection_kinds",
@@ -95907,66 +97313,111 @@
         "x-stability": "preview"
       }
     },
-    "/api/relay/bindings": {
-      "get": {
-        "operationId": "relay.list_chat_routes",
+    "/api/relay/bindings/widenings": {
+      "post": {
+        "operationId": "relay.widen_binding",
         "tags": [
           "Relay"
         ],
-        "summary": "List the chat routes",
-        "description": "**Preview.** This operation may change in any release.\n\nEach route from a chat to an agent, newest first, the id breaking a tie. One made or removed while paging can repeat or be missed. `503` while chat routes start. A page at a time: pass `nextCursor` back as `cursor` for the next; a cursor this list did not give is refused with `400 invalid_request`.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 4096,
-              "description": "The `nextCursor` of the page before; leave it out for the first page."
-            },
-            "required": false,
-            "description": "The `nextCursor` of the page before; leave it out for the first page.",
-            "name": "cursor",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 200,
-              "default": 50,
-              "description": "How many this page holds, 1 to 200."
-            },
-            "required": false,
-            "description": "How many this page holds, 1 to 200.",
-            "name": "limit",
-            "in": "query"
+        "summary": "Widen a chat route",
+        "description": "**Preview.** This operation may change in any release.\n\nAdd a chat route, or change or move one, in a way that lets more people outside reach the agent: a looser permission mode, letting it receive, reply or start chats, turning it on, clearing or changing its chat, a room channel, or another agent. Only the person, after they confirm it’s them at this computer; an agent’s change to a route goes on the owner’s card. A route changed while the sheet is up refuses the confirm.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sessionStrategy": {
+                    "$ref": "#/components/schemas/SessionStrategy"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "chatId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "channelType": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/ChannelType"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "canInitiate": {
+                    "type": "boolean"
+                  },
+                  "canReply": {
+                    "type": "boolean"
+                  },
+                  "canReceive": {
+                    "type": "boolean"
+                  },
+                  "notifyOnTaskComplete": {
+                    "type": "boolean"
+                  },
+                  "permissionMode": {
+                    "$ref": "#/components/schemas/PermissionMode"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "bridge": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "room"
+                    ]
+                  },
+                  "roomId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "bindingId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "The chat route to change. Leave it out to add a new route."
+                  },
+                  "adapterId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A new route’s connection."
+                  },
+                  "agentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A new route’s agent, or, sent alone with `bindingId`, the agent to move it to."
+                  },
+                  "platformChatType": {
+                    "$ref": "#/components/schemas/PlatformChatType"
+                  }
+                }
+              }
+            }
           }
-        ],
+        },
         "responses": {
           "200": {
-            "description": "List the chat routes result",
+            "description": "Widen a chat route result",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "bindings": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/AdapterBinding"
-                      }
-                    },
-                    "nextCursor": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "description": "Pass as `cursor` for the next page; null on the last one."
+                    "binding": {
+                      "$ref": "#/components/schemas/AdapterBinding"
                     }
                   },
                   "required": [
-                    "bindings",
-                    "nextCursor"
+                    "binding"
                   ]
                 }
               }
@@ -95983,7 +97434,7 @@
             }
           },
           "400": {
-            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "description": "`invalid_request`: an unknown connection or agent, a move sent with other changes, or a channel with no single chat.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -96003,7 +97454,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "`chat_route_widens`: the change widens the route; send it to POST /api/relay/bindings/widenings.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -96013,7 +97464,7 @@
             }
           },
           "404": {
-            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "description": "`not_found`: no chat route has that id.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -96023,7 +97474,7 @@
             }
           },
           "409": {
-            "description": "The capability refused because of the state it met, such as `conflict`",
+            "description": "`chat_already_bound`: another agent answers that chat (with `conflict`).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -96033,11 +97484,32 @@
             }
           },
           "412": {
-            "description": "`precondition_failed`: something changed since the caller looked",
+            "description": "`precondition_failed`: the route changed since it was read.",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
                 }
               }
             }
@@ -96073,65 +97545,6 @@
             }
           }
         },
-        "x-stability": "preview"
-      },
-      "post": {
-        "tags": [
-          "Access"
-        ],
-        "summary": "Confirm a lasting access or account change",
-        "description": "**Preview.** This operation may change in any release.\n\nThe owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateBindingRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The action completed",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "403": {
-            "description": "This caller cannot change access here",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "428": {
-            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
-            "headers": {
-              "Cache-Control": {
-                "description": "Always `no-store`: the held action is for this request only.",
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepUpRequired"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "relay.createBindings",
         "x-stability": "preview"
       }
     },
@@ -99858,8 +101271,17 @@
                         "properties": {
                           "id": {
                             "type": "string",
-                            "minLength": 1,
-                            "description": "ULID assigned at registration"
+                            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+                            "description": "ULID assigned at registration (DOR-5604)"
+                          },
+                          "localNames": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                            },
+                            "maxItems": 1,
+                            "description": "The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it."
                           },
                           "name": {
                             "type": "string",
@@ -105229,8 +106651,17 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "minLength": 1,
-                      "description": "ULID assigned at registration"
+                      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+                      "description": "ULID assigned at registration (DOR-5604)"
+                    },
+                    "localNames": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                      },
+                      "maxItems": 1,
+                      "description": "The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it."
                     },
                     "name": {
                       "type": "string",
@@ -106814,6 +108245,129 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ChatRunsPage"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/runs/account-waits": {
+      "get": {
+        "operationId": "runs.account_waits",
+        "tags": [
+          "Runs"
+        ],
+        "summary": "List the agents waiting on each account",
+        "description": "**Preview.** This operation may change in any release.\n\nThe agents whose runs wait because no account had room (`account_out`), grouped by the account each run would use. Ids only, never what was said.",
+        "responses": {
+          "200": {
+            "description": "List the agents waiting on each account result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountWaits"
                 }
               }
             }

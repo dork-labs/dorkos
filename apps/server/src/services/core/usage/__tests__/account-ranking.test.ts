@@ -1,8 +1,14 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
+import type { UserConfig } from '@dorkos/shared/config-schema';
+import { configManager, initConfigManager } from '../../config-manager.js';
 import type { AccountAdvisor, AdvisorRanking } from '@dorkos/extension-api/server';
 import {
   ACCOUNT_HIDDEN_REASON,
   ADVISOR_FAILED_REASON,
+  MAIN_ACCOUNT_REASON,
   NO_ADVISOR_REASON,
   SIGNED_OUT_REASON,
   checkAccountLaunch,
@@ -407,6 +413,51 @@ describe('checkAccountLaunch', () => {
     expect(await checkAccountLaunch(request)).toEqual({
       allowed: false,
       reason: ACCOUNT_HIDDEN_REASON,
+    });
+  });
+
+  // Security (t2d on #4988): the advisor alone never puts an agent's or a message's work on
+  // the main sign-in; the person's setting decides, as it does for every automatic pick.
+  describe('the main sign-in', () => {
+    let runtimes: UserConfig['runtimes'];
+    beforeAll(() => {
+      initConfigManager(mkdtempSync(join(tmpdir(), 'launch-check-')));
+      runtimes = configManager.get('runtimes');
+    });
+
+    beforeEach(() => {
+      installStore([
+        { id: 'home', weekly: 10, isDefault: true },
+        { id: 'twin', weekly: 10, folder: '/accounts/home' },
+        { id: 'client', weekly: 30 },
+      ]);
+      advise(() => ({
+        accounts: ['home', 'twin', 'client'].map((id) => ({ id, eligible: true, reason: 'ok' })),
+        recommendedId: 'home',
+      }));
+    });
+
+    it.each([
+      ['an agent', 'agent', 'home'],
+      ['a relay message', 'relay', 'home'],
+      ['an agent naming a row on its folder', 'agent', 'twin'],
+    ] as const)(
+      'is refused to %s the advisor allows, while the setting is off',
+      async (_, caller, id) => {
+        configManager.set('runtimes', { ...runtimes, agentsUseMainSignIn: false });
+        expect(await checkAccountLaunch({ ...request, caller, accountId: id })).toEqual({
+          allowed: false,
+          reason: MAIN_ACCOUNT_REASON,
+        });
+        expect(await checkAccountLaunch({ ...request, caller })).toEqual({ allowed: true });
+      }
+    );
+
+    it('is allowed once the person lets agents use it', async () => {
+      configManager.set('runtimes', { ...runtimes, agentsUseMainSignIn: true });
+      expect(await checkAccountLaunch({ ...request, accountId: 'home' })).toEqual({
+        allowed: true,
+      });
     });
   });
 });

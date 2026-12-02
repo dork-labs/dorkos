@@ -126,7 +126,7 @@ export const TODO_TOOL_REFUSALS: Readonly<Record<string, TodoToolRefusal>> = {
     detail: 'Too many to-dos for one day. Wait until tomorrow.',
     alsoSays: [],
   },
-  // A held Wi-Fi device giving an agent work (`mayGiveAgentWork`): a person is wanted, at this
+  // A held network device giving an agent work (`mayGiveAgentWork`): a person is wanted, at this
   // computer or on a device let run agents.
   TODO_HELD_DEVICE: {
     code: 'person_only',

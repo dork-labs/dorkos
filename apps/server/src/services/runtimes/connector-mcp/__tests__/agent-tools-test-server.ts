@@ -15,6 +15,7 @@ import {
   registryToolShapes,
   registryToolSource,
 } from '../../../../startup/agent-tool-reach/registry-tool-source.js';
+import type { LoopbackHoldOf } from '../../../../startup/agent-tool-reach/loopback-hold.js';
 import { createAgentRuntimeMcpServer } from '../agent-runtime-server.js';
 
 /** Run reads where the principal's binding is linked to its chat's live run. */
@@ -43,6 +44,7 @@ export function liveRunReads(principal: ServerPrincipalProof): RunReads {
  * @param hidden - Tools the caller is not shown.
  * @param runs - The run reads; a live linked run by default.
  * @param runtimeHidden - The part of `hidden` the runtime is not shown yet; all of it by default.
+ * @param holdOf - The loopback hold, for rows that hold; none polls, as before C10-5b.
  */
 export function agentToolsTestServer(
   registry: CapabilityRegistry,
@@ -50,10 +52,11 @@ export function agentToolsTestServer(
   identity: AgentIdentity,
   hidden: ReadonlySet<string> = new Set(),
   runs: RunReads = liveRunReads(principal),
-  runtimeHidden: ReadonlySet<string> = hidden
+  runtimeHidden: ReadonlySet<string> = hidden,
+  holdOf?: LoopbackHoldOf
 ): Promise<McpServer> {
   const port = createToolsPort({
-    source: registryToolSource(registry),
+    source: registryToolSource(registry, holdOf),
     runs,
     tellLeftOut: () => {},
   });

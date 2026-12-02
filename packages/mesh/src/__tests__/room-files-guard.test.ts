@@ -77,16 +77,16 @@ function git(cwd: string, ...args: string[]): void {
 
 describe("a room's files never register an agent", () => {
   it('refuses a room repo carrying a committed manifest, on every registration path', async () => {
-    const roomRepo = path.join(roomsDir, '01ROOM', 'repo');
-    const worktree = path.join(roomsDir, '01ROOM', 'worktrees', 'ana-1a2b3c4d');
-    await seedAgent(roomRepo, makeManifest('01ROOMREPO0000000000000000', 'room-copy'));
-    await seedAgent(worktree, makeManifest('01ROOMWORKTREE000000000000', 'worktree-copy'));
+    const roomRepo = path.join(roomsDir, '01R00M00000000000000000000', 'repo');
+    const worktree = path.join(roomsDir, '01R00M00000000000000000000', 'worktrees', 'ana-1a2b3c4d');
+    await seedAgent(roomRepo, makeManifest('01R00MREP00000000000000000', 'room-copy'));
+    await seedAgent(worktree, makeManifest('01R00MW0RKTREE000000000000', 'worktree-copy'));
     const mesh = new MeshCore({ db, defaultScanRoot: base, roomFilesDir: roomsDir });
 
     expect(await mesh.syncFromDisk(roomRepo)).toBe('inside-room-files');
     await expect(mesh.registerByPath(worktree, {})).rejects.toBeInstanceOf(InsideRoomFilesError);
     await expect(
-      mesh.registerByPath(path.join(roomsDir, '01ROOM', 'fresh'), {
+      mesh.registerByPath(path.join(roomsDir, '01R00M00000000000000000000', 'fresh'), {
         name: 'fresh',
         runtime: 'claude-code',
       })
@@ -98,8 +98,8 @@ describe("a room's files never register an agent", () => {
   });
 
   it('refuses a symlink that points into a room`s repo', async () => {
-    const roomRepo = path.join(roomsDir, '01ROOM', 'repo');
-    await seedAgent(roomRepo, makeManifest('01ROOMREPO0000000000000000', 'room-copy'));
+    const roomRepo = path.join(roomsDir, '01R00M00000000000000000000', 'repo');
+    await seedAgent(roomRepo, makeManifest('01R00MREP00000000000000000', 'room-copy'));
     const link = path.join(base, 'looks-like-a-project');
     await fs.symlink(roomRepo, link);
     const mesh = new MeshCore({ db, defaultScanRoot: base, roomFilesDir: roomsDir });
@@ -112,7 +112,7 @@ describe("a room's files never register an agent", () => {
 
   it('still registers the same manifest outside the rooms folder', async () => {
     const home = path.join(base, 'agents', 'ana');
-    await seedAgent(home, makeManifest('01ANAHOME00000000000000000', 'ana'));
+    await seedAgent(home, makeManifest('01ANAH0ME00000000000000000', 'ana'));
     const mesh = new MeshCore({ db, defaultScanRoot: base, roomFilesDir: roomsDir });
 
     expect(await mesh.syncFromDisk(home)).toBe('synced');
@@ -125,7 +125,7 @@ describe('a linked worktree of a registered home', () => {
   it('is refused duplicate-id, so its committed .dork/ registers no agent', async () => {
     const home = path.join(base, 'ana');
     const tree = path.join(base, 'trees', 'ana-feature');
-    await seedAgent(home, makeManifest('01ANAHOME00000000000000000', 'ana'));
+    await seedAgent(home, makeManifest('01ANAH0ME00000000000000000', 'ana'));
     git(home, 'init', '-q', '-b', 'main');
     git(home, 'add', '-A');
     git(home, 'commit', '-q', '-m', 'agent');

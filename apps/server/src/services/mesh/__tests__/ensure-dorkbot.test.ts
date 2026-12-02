@@ -101,7 +101,7 @@ describe('ensureDorkBot', () => {
     await fs.mkdir(dorkDir, { recursive: true });
 
     const existing: AgentManifest = {
-      id: 'faceless-id',
+      id: '01JQXYZFACE1ESS1D000000000',
       name: 'dorkbot',
       displayName: 'DorkBot',
       description: 'A DorkBot from before faces were seeded',
@@ -155,7 +155,7 @@ describe('ensureDorkBot', () => {
     const dorkDir = path.join(dorkbotDir, '.dork');
     await fs.mkdir(dorkDir, { recursive: true });
     const existingManifest: AgentManifest = {
-      id: 'existing-id',
+      id: '01JQXYZEX1ST1NG1D000000000',
       name: 'dorkbot',
       displayName: 'DorkBot',
       description: 'An install from before memory existed',
@@ -203,7 +203,7 @@ describe('ensureDorkBot', () => {
     await fs.mkdir(dorkDir, { recursive: true });
 
     const existingManifest: AgentManifest = {
-      id: 'existing-id',
+      id: '01JQXYZEX1ST1NG1D000000000',
       name: 'dorkbot',
       description: 'Old description',
       runtime: 'claude-code',
@@ -232,7 +232,7 @@ describe('ensureDorkBot', () => {
     // Backfills the display name during the upgrade
     expect(manifest!.displayName).toBe('DorkBot');
     // Preserves existing fields
-    expect(manifest!.id).toBe('existing-id');
+    expect(manifest!.id).toBe('01JQXYZEX1ST1NG1D000000000');
     expect(manifest!.traits.verbosity).toBe(4);
     expect(meshCore.syncFromDisk).toHaveBeenCalledWith(dorkbotDir);
   });
@@ -244,7 +244,7 @@ describe('ensureDorkBot', () => {
     await fs.mkdir(dorkDir, { recursive: true });
 
     const manifest: AgentManifest = {
-      id: 'no-name-id',
+      id: '01JQXYZN0NAME1D00000000000',
       name: 'dorkbot',
       description: 'System agent without a display name',
       runtime: 'claude-code',
@@ -269,7 +269,7 @@ describe('ensureDorkBot', () => {
     const patched = await readManifest(dorkbotDir);
     expect(patched!.displayName).toBe('DorkBot');
     // Everything else is preserved.
-    expect(patched!.id).toBe('no-name-id');
+    expect(patched!.id).toBe('01JQXYZN0NAME1D00000000000');
     expect(patched!.traits.verbosity).toBe(2);
     expect(patched!.capabilities).toEqual(['tasks', 'summaries']);
     expect(meshCore.syncFromDisk).toHaveBeenCalledWith(dorkbotDir);
@@ -282,7 +282,7 @@ describe('ensureDorkBot', () => {
     await fs.mkdir(dorkDir, { recursive: true });
 
     const manifest: AgentManifest = {
-      id: 'correct-id',
+      id: '01JQXYZC0RRECT1D0000000000',
       name: 'dorkbot',
       displayName: 'My Helper',
       description: 'Already a system agent',

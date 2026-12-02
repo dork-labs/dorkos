@@ -36,7 +36,8 @@ import { upsertAutoImported } from './mesh-discovery.js';
  * - `inside-room-files` — the directory is inside a room's files, where no agent
  *   registers (spec `agent-home-desk` §3.3); nothing was written.
  */
-export type SyncFromDiskResult = 'synced' | 'no-manifest' | 'duplicate-id' | 'inside-room-files';
+export type SyncFromDiskResult =
+  'synced' | 'no-manifest' | 'duplicate-id' | 'inside-room-files' | 'awaiting-fold';
 
 /** Dependencies required by agent management functions. */
 export interface AgentManagementDeps {
@@ -349,7 +350,7 @@ export async function update(
     }
   }
   const base = diskManifest ?? toManifest(entry);
-  const merged: AgentManifest = { ...base, ...partial, id: agentId };
+  const merged: AgentManifest = { ...base, ...partial, id: entry.id };
   await writeManifest(entry.projectPath, merged);
 
   // Then update DB cache
@@ -495,7 +496,8 @@ export async function removeAgent(
  *   included), `'no-manifest'` when the directory holds none, `'duplicate-id'`
  *   when another directory still holds this identity and nothing was written,
  *   `'inside-room-files'` when the directory is inside a room's files, where no
- *   agent registers.
+ *   agent registers, `'awaiting-fold'` when its row waits for the boot to move
+ *   it to its folded id (DOR-5604).
  */
 export async function syncFromDisk(
   projectPath: string,
@@ -504,7 +506,9 @@ export async function syncFromDisk(
   const manifest = await readManifest(projectPath, discoveryDeps.logger);
   if (!manifest) return 'no-manifest';
   const result = await upsertAutoImported(manifest, projectPath, discoveryDeps);
-  return result === 'duplicate-id' || result === 'inside-room-files' ? result : 'synced';
+  return result === 'duplicate-id' || result === 'inside-room-files' || result === 'awaiting-fold'
+    ? result
+    : 'synced';
 }
 
 // --- Health & Observability ---

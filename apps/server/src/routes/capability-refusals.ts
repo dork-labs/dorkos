@@ -41,10 +41,12 @@ import { PORT_CHECK_TOOL_REFUSALS } from '../services/core/runtime-doors/port-ch
 import { PERSON_DOOR_TOOL_REFUSALS } from '../services/identity/doors/person-door-refusals.js';
 import { DEFAULT_AGENT_TOOL_REFUSALS } from '../services/core/config/default-agent/default-agent-capability.js';
 import { RELAY_SETUP_TOOL_REFUSALS } from '../services/relay/setup-reads/relay-setup-words.js';
+import { CHAT_ROUTE_TOOL_REFUSALS } from '../services/relay/chat-routes/chat-route-words.js';
 import { HARNESS_TOOL_REFUSALS } from '../services/core/runtime-doors/harness-status-capability.js';
 import { CLAIM_FEED_TOOL_REFUSALS } from '../services/relay/claim-feed/claim-feed-words.js';
 import { PROJECT_TOOL_REFUSALS } from '../services/projects/project-capabilities.js';
 import { TEAM_TOOL_REFUSALS } from '../services/identity/team-capabilities.js';
+import { CANVAS_DOC_TOOL_REFUSALS } from '../services/canvas/doc-channel/doors/doc-read-refusals.js';
 import { CONTINUE_OPTIONS_TOOL_REFUSALS } from '../services/core/runtime-doors/continue-options-capability.js';
 import {
   CAPABILITY_SERVICES,
@@ -74,8 +76,9 @@ interface Refusal {
   /**
    * The refusal's own fields sent beside the sentence as extension members, when
    * a client needs them to recover (a stale save's file as it is now). Only the
-   * names listed here, and only string values, are sent. One entry uses it,
-   * `FILE_CHANGED_SINCE_OPENED` (`files.save`); {@link codesThatCarry} pins that.
+   * names listed here, and only string values or one flat object of strings, are
+   * sent. Two entries use it, `FILE_CHANGED_SINCE_OPENED` (`files.save`) and
+   * `CHAT_ALREADY_BOUND` (the chat route writes); {@link codesThatCarry} pins that.
    */
   readonly carries?: readonly string[];
 }
@@ -370,6 +373,8 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   ...PERSON_DOOR_TOOL_REFUSALS,
   // The chat-connection setup reads kept the hand routes' codes and sentences (DOR-4978).
   ...RELAY_SETUP_TOOL_REFUSALS,
+  // The chat route writes kept the hand routes' codes and sentences (A1 ruling R6).
+  ...CHAT_ROUTE_TOOL_REFUSALS,
   // A project's agent-file status kept its hand route's codes and sentences (DOR-4978).
   ...HARNESS_TOOL_REFUSALS,
   // The claim feed kept its hand routes' codes and sentences (DOR-4978).
@@ -377,6 +382,8 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   // The project list and the team roster kept the hand routes' codes and sentences (DOR-4978).
   ...PROJECT_TOOL_REFUSALS,
   ...TEAM_TOOL_REFUSALS,
+  // A canvas document's reads kept their hand routes' codes and sentences (DOR-5595).
+  ...CANVAS_DOC_TOOL_REFUSALS,
   // The default agent kept its hand route's code and sentence (DOR-4978).
   ...DEFAULT_AGENT_TOOL_REFUSALS,
 };
@@ -441,14 +448,24 @@ function sharedCode(code: string): Refusal | undefined {
   return { code: lower as ProblemCode, detail: definition.title };
 }
 
-/** The string fields a refusal's entry names, read off its payload; `undefined` for none. */
+/**
+ * Whether a carried field may go to the caller: a string, or one flat object
+ * of strings (the route that already holds a chat, `CHAT_ALREADY_BOUND`).
+ */
+function carriable(value: unknown): value is string | Record<string, string> {
+  if (typeof value === 'string') return true;
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  return Object.values(value).every((field) => typeof field === 'string');
+}
+
+/** The fields a refusal's entry names, read off its payload; `undefined` for none. */
 function carried(
   payload: unknown,
   names: readonly string[] | undefined
-): Record<string, string> | undefined {
+): Record<string, string | Record<string, string>> | undefined {
   if (!names || typeof payload !== 'object' || payload === null) return undefined;
   const fields = payload as Record<string, unknown>;
-  const kept = names.filter((name) => typeof fields[name] === 'string');
+  const kept = names.filter((name) => carriable(fields[name]));
   return kept.length
     ? Object.fromEntries(kept.map((name) => [name, fields[name] as string]))
     : undefined;

@@ -75,7 +75,7 @@ const NOT_AGREED = 'DorkOS couldn’t tell who is asking, so nothing ran.';
  * - When it names nobody, the author is only one of two: the verified agent's
  *   own row (its token verified; only the folder lookup failed), or the person
  *   at this computer under the ladder's last rung (a request from this
- *   computer, not Wi-Fi, a tunnel or remote access, carrying no account, no
+ *   computer, not the network, a tunnel or remote access, carrying no account, no
  *   agent token and no approval token, while login is off or no owner exists
  *   yet), at the declared access.
  * - So with nobody named, the author is never a signed-in account's, never

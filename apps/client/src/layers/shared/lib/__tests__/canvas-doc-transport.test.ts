@@ -53,7 +53,20 @@ describe('document event Transport contract', () => {
     );
   });
   it('preserves explicit zero cursors and limits without sending a caller or scope', async () => {
-    vi.mocked(fetch).mockImplementation(async () => new Response('{}', { status: 200 }));
+    const empty = {
+      events: [],
+      state: {},
+      stateRev: 0,
+      highWatermark: 0,
+      retentionFloor: 0,
+      receiptRetentionFloor: 0,
+      resetRequired: false,
+      health: { status: 'ready', reasons: [] },
+      receipts: [],
+    };
+    vi.mocked(fetch).mockImplementation(
+      async () => new Response(JSON.stringify(empty), { status: 200 })
+    );
     const transport: Transport = new HttpTransport('/api');
     await transport.getCanvasChannel('doc', { since: 0, limit: 1 });
     expect(fetch).toHaveBeenCalledWith(

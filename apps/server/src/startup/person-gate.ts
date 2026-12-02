@@ -4,7 +4,7 @@
  *
  * Each method calls its `core/auth` function at call time, so the answer is
  * the one those functions gave the computer-side callers when they imported
- * them directly: the same gate, the same credential check, the same Wi-Fi
+ * them directly: the same gate, the same credential check, the same network
  * list, the same live-connection registry.
  *
  * Runs at the first startup step, before anything can serve a request, beside
@@ -41,7 +41,7 @@ const processAuth: PersonGateSources = { auth: () => getAuth(), db: () => readAu
 /**
  * The person gate over `core/auth`.
  *
- * The request checks (`accessFor`, `verifyPerson`, the Wi-Fi level,
+ * The request checks (`accessFor`, `verifyPerson`, the network level,
  * `canExpose`, the live-connection registry) are the front door's own and read
  * its singletons. `sources` feeds the three reads the private browser
  * authority makes (the owner account, a fresh cookie check, a stored sign-in),

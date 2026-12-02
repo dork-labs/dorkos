@@ -127,7 +127,7 @@ describe('a browser handed to a person refuses its agent on every runtime', () =
         bindingId: `binding-${runtime}`,
         runtime,
         canonicalSessionId: CHAT,
-        agentId: 'agent-atlas',
+        agentId: '01JQXYZAT1ASAGENT000000000',
         agentPath: '/agents/atlas',
         canonicalCwd: '/work/atlas',
       });

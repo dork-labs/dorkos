@@ -3,7 +3,7 @@
  * community connections, remote communities, agents' promises, to-dos, heartbeats, the first
  * run, message history, held connected-app actions, undoing an agent's access change, a hub's linked computers,
  * a canvas document's route controls, a space's docs, a person's signed-in
- * devices, an account's automatic moves, a framed page's script decision, an
+ * devices, an account's automatic moves, the agents waiting on an account, a framed page's script decision, an
  * agent's level, undoing an agent's task mode, global MCP servers, the shell
  * check, sending another chat's queued message now, the load gate's waiting line, the database
  * backups, what a `dork:` link opens, the work graph's reads, a chat continued on another runtime), joined here so `transport.ts` extends one name. Nothing consuming
@@ -38,6 +38,7 @@ import type { CanvasDocRouteTransport } from './transport-canvas-doc-routes.js';
 import type { SignedInDevicesTransport } from './signed-in-devices.js';
 import type { DocLinksTransport } from './transport-doc-links.js';
 import type { AccountAutoMoveTransport } from './transport-account-auto-move.js';
+import type { AccountWaitsTransport } from './transport-account-waits.js';
 import type { FrameBridgeTransport } from './transport-frame-bridge.js';
 import type { AgentLevelTransport } from './transport-agent-level.js';
 import type { AgentInstructionsTransport } from './transport-agent-instructions.js';
@@ -90,6 +91,7 @@ export interface TransportSlices
     SignedInDevicesTransport,
     DocLinksTransport,
     AccountAutoMoveTransport,
+    AccountWaitsTransport,
     FrameBridgeTransport,
     AgentLevelTransport,
     AgentInstructionsTransport,

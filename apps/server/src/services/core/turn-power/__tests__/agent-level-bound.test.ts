@@ -695,7 +695,7 @@ describe('an agent’s level bounds every turn it starts (DOR-3175)', () => {
       expect(launches.at(-1)!.mode).toBe('bypassPermissions');
     });
 
-    it('a turn a Wi-Fi hold bound stays capped after the uncap', async () => {
+    it('a turn a network hold bound stays capped after the uncap', async () => {
       const runtime = boot();
       seedSeat('seat-heard', 'default');
       agentStops.set(ANA, 'autonomy');

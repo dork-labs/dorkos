@@ -842,8 +842,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: 'creates a chat route, which decides what an outside chat may make an agent do',
     call: 'bindingStore.create(',
     allowed: {
-      'routes/relay-adapters.ts':
-        "`POST /api/relay/bindings`: a route that starts looser than the defaults waits for the owner to confirm it's them (DOR-4355)",
+      'services/relay/chat-routes/chat-route-writes.ts':
+        "`POST /api/relay/bindings` and `binding_create` refuse a route that widens; `POST /api/relay/bindings/widenings` waits for the owner to confirm it's them (A1 ruling R6)",
       'routes/unclaimed-chats.ts':
         "`POST /api/relay/unclaimed-chats/:id/binding`: a claim that starts looser than the default mode waits for the owner to confirm it's them (DOR-4355)",
     },
@@ -852,8 +852,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: 'points a chat route at another agent',
     call: 'moveToAgent(',
     allowed: {
-      'routes/relay-adapters.ts':
-        "`PATCH /api/relay/bindings/:id` with `{ agentId }`: a move always waits for the owner to confirm it's them (DOR-4355)",
+      'services/relay/chat-routes/chat-route-writes.ts':
+        "only `POST /api/relay/bindings/widenings` moves a route, and a move always waits for the owner to confirm it's them (A1 ruling R6)",
       'services/relay/binding-store.ts': 'the definition itself',
     },
   },
@@ -905,13 +905,17 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     // Watched from DOR-2328. A schedule that leaves its runtime, model or effort
     // unset follows its agent, so a write of those three moves work a person
     // approved. Every door below refuses them from an agent or asks a person.
+    // operator-tool-handlers: `update_agent` refuses runtime, model, effort and account outright, and
+    // `update_agent_boundaries` writes only the NOPE fields. agent-execution-tool:
+    // `update_agent_execution` is tier `destructive`, so a person approved the call; an account is
+    // written only with a person behind it, after the shared filter ran again (DOR-3591).
     what: "writes an agent's manifest, including the runtime, model and effort its schedules follow",
     call: 'updateAgentManifest(',
     allowed: {
       'routes/agents.ts':
         '`PATCH /api/agents/current`, mounted behind `refuseAgentExecutionWrites`, which refuses the three from a caller that has not cleared the agent bar',
-      'services/core/operator/operator-tool-handlers.ts':
-        '`update_agent` refuses the three outright; `update_agent_boundaries` writes only the NOPE fields; `update_agent_execution` is tier `destructive`, so a person approved the call before it gets here',
+      'services/core/operator/operator-tool-handlers.ts': 'refuses the four; NOPE fields only',
+      'services/core/operator/agent-execution/agent-execution-tool.ts': 'a person said yes',
       'services/core/operator/agent-updater.ts': 'the definition itself',
       'routes/onboarding.ts':
         "`POST /api/onboarding/first-run` writes DorkBot's `runtime` and nothing else, to the runtime the person picked on the Welcome screen or back to the one before it, after the loopback and refuseUnlessAccountOwner bars, which refuse an agent in every posture (spec `one-minute-onboarding` §4.1)",

@@ -6,7 +6,8 @@
  * validates its answer; without one, or when it fails, core's default ranks by
  * weekly headroom. {@link checkAccountLaunch} is the gate for an account an
  * AGENT or a RELAY message names. With an advisor registered, the advisor
- * decides. Without one, an agent's pick follows core's own opt-in rule (only an
+ * decides, though never the main sign-in unless the person lets agents use
+ * it. Without one, an agent's pick follows core's own opt-in rule (only an
  * account a person let agents pick, DOR-5033), and a relay message's pick is
  * refused, because anyone outside can write one. A person's own pick never
  * goes through it.
@@ -131,8 +132,11 @@ export type AccountLaunchDecision = { allowed: true } | { allowed: false; reason
 /** Refusal of a relay message's account when no advisor is registered (spec D6). */
 export const NO_ADVISOR_REASON = 'A message can pick an account only when Flow allows it.';
 
-/** Refusal of the runtime's main sign-in for an agent, with no advisor registered (DOR-5033). */
-const MAIN_ACCOUNT_REASON = 'Agents can’t pick the main sign-in. Name another account.';
+/**
+ * Refusal of the runtime's main sign-in for an agent or a relay message: with no
+ * advisor always (DOR-5033), with one unless the person lets agents use it.
+ */
+export const MAIN_ACCOUNT_REASON = 'Agents can’t pick the main sign-in. Name another account.';
 
 /** Refusal of an account no person opened to agents (`agentsMayPick`), with no advisor registered. */
 const NOT_LET_REASON = 'A person hasn’t let agents pick this account. Ask them in Settings.';
@@ -565,8 +569,9 @@ export function notAllowedReason(verdict: Ineligible, project: ProjectRef | null
  * the account it names. Refused first when the account may not work in the
  * folder's project, with the plain sentence. Then, with an advisor registered:
  * refused when the advisor fails, and otherwise allowed only when the advisor's
- * `launch` ranking marks the account eligible and it was not last seen signed
- * out (refused with its reason when not). With no advisor registered: an
+ * `launch` ranking marks the account eligible, it was not last seen signed out
+ * (refused with its reason when not), and it is not the main sign-in unless the
+ * person lets agents use it (`runtimes.agentsUseMainSignIn`). With no advisor registered: an
  * agent's pick follows {@link coreAgentLaunch}; a relay message's is refused.
  *
  * @param request - The account named, where, on which runtime, and by whom.
@@ -608,7 +613,46 @@ export async function checkAccountLaunch(
   if (!row) return { allowed: false, reason: ACCOUNT_HIDDEN_REASON };
   // An agent or a relay message is not a person: a signed-out account is
   // refused with "Signed out", as any automatic pick skips it.
-  return mayAutoPick(row) ? { allowed: true } : { allowed: false, reason: row.reason };
+  if (!mayAutoPick(row)) return { allowed: false, reason: row.reason };
+  // The advisor alone never puts this work on the main sign-in: it is kept for
+  // the person's own work unless they let agents use it (Security, on #4988).
+  if (namesMainSignIn(request.runtime, row) && !agentsUseMainSignIn()) {
+    return { allowed: false, reason: MAIN_ACCOUNT_REASON };
+  }
+  return { allowed: true };
+}
+
+/** Whether the person lets agents use the main sign-in (`runtimes.agentsUseMainSignIn`). */
+function agentsUseMainSignIn(): boolean {
+  try {
+    return configManager.get('runtimes')?.agentsUseMainSignIn === true;
+  } catch {
+    // Unreadable settings keep the main sign-in for the person.
+    return false;
+  }
+}
+
+/**
+ * Whether a ranked account is the runtime's main sign-in: the main row, its
+ * alias, or any row on Main's folder, judged by folder whatever its id
+ * (DOR-3591 M1).
+ *
+ * @param runtime - The account's runtime.
+ * @param row - The ranked account.
+ */
+function namesMainSignIn(
+  runtime: string,
+  row: Pick<RankedAccount, 'id' | 'isDefault' | 'mainSignIn' | 'usage'>
+): boolean {
+  if (row.isDefault === true || row.mainSignIn === true) return true;
+  const listed = isLedgerRuntime(runtime)
+    ? (getAccountUsageStore()?.listAccounts(runtime) ?? [])
+    : [];
+  const account = listed.find((a) => a.id === row.id && a.routable);
+  return isMainSignIn(
+    account ?? { id: row.id, isDefault: false, path: row.usage.path, canonicalPath: null },
+    listed
+  );
 }
 
 /**
@@ -641,15 +685,8 @@ function coreAgentLaunch(
     : [];
   const account = listed.find((a) => a.id === accountId && a.routable);
   const folder = account ? signinRoot(account) : row.usage.path;
-  if (
-    row.isDefault === true ||
-    isMainSignIn(
-      account ?? { id: row.id, isDefault: false, path: folder, canonicalPath: null },
-      listed
-    )
-  ) {
-    return { allowed: false, reason: MAIN_ACCOUNT_REASON };
-  }
+  // Stricter than an advisor's answer: with no advisor, never the main sign-in.
+  if (namesMainSignIn(runtime, row)) return { allowed: false, reason: MAIN_ACCOUNT_REASON };
   if (runtime === 'claude-code' && folder !== null && isCreditsClaudeRoot(folder)) {
     return { allowed: false, reason: CREDITS_REASON };
   }

@@ -54,7 +54,7 @@ export type RequestRoute =
 
 /** The first rule that made a request `other-device`. */
 export type OtherDeviceReason =
-  /** It came through the own-tunnel, managed or Wi-Fi listener. */
+  /** It came through the own-tunnel, managed or network listener. */
   | 'ingress'
   /** A proxy forwarding header is present. */
   | 'forwarded'

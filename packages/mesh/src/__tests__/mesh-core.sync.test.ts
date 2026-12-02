@@ -343,7 +343,12 @@ describe('reconciler disk discovery (ADR-0043)', () => {
     await fs.mkdir(dorkbotDir, { recursive: true });
     await writeManifest(
       dorkbotDir,
-      makeManifest({ id: '01SYSDORKBOT', name: 'dorkbot', namespace: 'system', isSystem: true })
+      makeManifest({
+        id: '01SYSD0RKB0T00000000000000',
+        name: 'dorkbot',
+        namespace: 'system',
+        isSystem: true,
+      })
     );
 
     // Wiped DB: the manifest exists on disk, but nothing is in the registry yet.
@@ -381,7 +386,7 @@ describe('reconciler disk discovery (ADR-0043)', () => {
     // A manifest that exists on disk but was never registered.
     await writeManifest(
       orphan,
-      makeManifest({ id: '01ORPHANAPI', name: 'api', namespace: 'acme' })
+      makeManifest({ id: '010RPHANAP1000000000000000', name: 'api', namespace: 'acme' })
     );
 
     const registry = new AgentRegistry(db);
@@ -402,8 +407,11 @@ describe('reconciler disk discovery (ADR-0043)', () => {
     const deniedDir = path.join(agentsHome, 'denied');
     await fs.mkdir(goodDir, { recursive: true });
     await fs.mkdir(deniedDir, { recursive: true });
-    await writeManifest(goodDir, makeManifest({ id: '01GOODAGENT', name: 'good' }));
-    await writeManifest(deniedDir, makeManifest({ id: '01DENIEDAGENT', name: 'denied' }));
+    await writeManifest(goodDir, makeManifest({ id: '01G00DAGENT000000000000000', name: 'good' }));
+    await writeManifest(
+      deniedDir,
+      makeManifest({ id: '01DEN1EDAGENT0000000000000', name: 'denied' })
+    );
 
     const mesh = new MeshCore({ db, defaultScanRoot: base, agentsHomeDir: agentsHome });
     await mesh.deny(deniedDir);
@@ -425,7 +433,10 @@ describe('reconciler disk discovery (ADR-0043)', () => {
     // A manifest that lives outside every scanned root (no recorded scan roots).
     const outsideDir = path.join(base, 'elsewhere', 'agent');
     await fs.mkdir(outsideDir, { recursive: true });
-    await writeManifest(outsideDir, makeManifest({ id: '01OUTSIDER', name: 'outside' }));
+    await writeManifest(
+      outsideDir,
+      makeManifest({ id: '010VTS1DER0000000000000000', name: 'outside' })
+    );
 
     const mesh = new MeshCore({ db, defaultScanRoot: base, agentsHomeDir: agentsHome });
     const result = await mesh.reconcileOnStartup();

@@ -19,7 +19,7 @@
  * "Allow all" (they wait on "Confirm it's you"), turning one on and the trusted
  * sources (front-door writes), taking a yes back and turning one off (their
  * paths' verbs are an API-lint ratchet that may not rise), and the reads. A
- * Wi-Fi sign-in is refused all four before the mount, by the Wi-Fi level's
+ * network sign-in is refused all four before the mount, by the network level's
  * refused-route list, as on the hand routes.
  *
  * @module services/extensions/http-capabilities/extension-person-capabilities

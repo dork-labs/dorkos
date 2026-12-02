@@ -155,6 +155,8 @@ export const NOTIFICATION_ICONS: Record<NotificationKind, LucideIcon> = {
   'todo.changed': CalendarClock,
   // A Claude folder's sign-in is new or changed (DOR-3245).
   'account.signin_review': UserRoundCheck,
+  // The install's id file is missing, so some agents and connections pause (DOR-5604).
+  'install.id_missing': KeyRound,
 };
 
 /** How loudly a notification draws. */

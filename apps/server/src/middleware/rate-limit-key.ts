@@ -88,7 +88,7 @@ export function rateLimitKey(
  * entry. Only the in-process ngrok agent reaches those listeners, and ngrok's
  * edge adds the address it saw last, so that entry is the edge-observed client
  * and a caller's own `X-Forwarded-For` only ever lands to its left. Every other
- * request (the main listener, Wi-Fi) keeps {@link rateLimitKey}, so no new
+ * request (the main listener, the network) keeps {@link rateLimitKey}, so no new
  * header is trusted on a direct connection.
  *
  * @param request - The facts of the request being counted (`honoRequestFacts`).

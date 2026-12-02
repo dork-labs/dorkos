@@ -120,9 +120,7 @@ export class ForwardingSlotError extends Error {
    * @param type - The refused type.
    */
   constructor(readonly type: string) {
-    super(
-      `'${type}' is in the wrong slot: '${FORWARDING_RUNTIME_PREFIX}' is for another computer's.`
-    );
+    super(`'${type}' belongs in the other slot (${FORWARDING_RUNTIME_PREFIX}).`);
     this.name = 'ForwardingSlotError';
   }
 }

@@ -23,7 +23,7 @@ export type TodoPromiseErrorCode =
   | 'HELD_DEVICE';
 
 /**
- * The one sentence a person on a Wi-Fi device not let run agents reads when they try to give an
+ * The one sentence a person on a network device not let run agents reads when they try to give an
  * agent work (`requireMayGiveAgentWork`); the refusal table sends it as `person_only`.
  */
 export const HELD_DEVICE_REFUSAL =
@@ -59,10 +59,10 @@ export type TodoPromiseActor =
   | {
       kind: 'person';
       /**
-       * True only for a request carrying the owner's own session cookie and not held by the Wi-Fi
+       * True only for a request carrying the owner's own session cookie and not held by the network
        * hold (`personProof`). A person who did not prove it writes the stranger bound, never
        * `person` authority, unless the install has no owner account (`ownerless`). The owner on a
-       * held Wi-Fi device gets no allowance here: an agent's promise is its own ledger (DOR-5070).
+       * held network device gets no allowance here: an agent's promise is its own ledger (DOR-5070).
        */
       proven?: boolean;
       /**
@@ -72,7 +72,7 @@ export type TodoPromiseActor =
        */
       ownerless?: boolean;
       /**
-       * True when the request is the owner's own sign-in on a Wi-Fi device not let run agents
+       * True when the request is the owner's own sign-in on a network device not let run agents
        * (`heldWifiOwner`, DOR-5070). Such a person may not change an agent's promise or answer for
        * it (`mayGiveAgentWork`). Set by the server, never from a request body.
        */

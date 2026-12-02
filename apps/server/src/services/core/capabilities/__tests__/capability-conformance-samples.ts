@@ -70,6 +70,9 @@ export function conformanceRestDeps(): Pick<
         listUnparsedEntryIds: () => [],
         removeAdapter: async () => undefined,
         resolveAdapterName: (id: string) => id,
+        // The chat route writes (A1 ruling R6): no agent registry, no bridging here.
+        getMeshCore: () => undefined,
+        getBridgeLifecycle: () => undefined,
       },
     },
     // `/api/program-claims` (DOR-5463): no call here is a program, so the program bar refuses each.
@@ -136,6 +139,7 @@ export function conformanceSampleInputs(
     'relay.delete_binding': { id: 'conformance-route' },
     // The account tools and create_agent (C9b): with nothing wired, each answers that.
     'runtimes.probe_account_usage': { account: 'default' },
+    'runtimes.read_account_usage_breakdown': { account: 'default' },
     'agents.create_agent': { name: 'conformance-agent' },
     // `session_start` (C9b): with nothing wired to reach, it answers that.
     'chat.start_spin_off': { prompt: 'Conformance', cwd: fixture.sandboxCwd },
@@ -303,6 +307,9 @@ export function conformanceSampleInputs(
     // The chat-connection setup reads (DOR-4978): nothing has these ids.
     'relay.get_connection': { id: 'conformance-connection' },
     'relay.get_chat_route': { id: 'conformance-route' },
+    // Changing and widening a chat route (A1 ruling R6): routes are still starting here.
+    'relay.update_binding': { id: 'conformance-route', label: 'Conformance' },
+    'relay.widen_binding': { bindingId: 'conformance-route', canInitiate: true },
     // The claim feed (DOR-4978): nothing has these ids.
     'relay.ignore_unclaimed_chat': { id: 'conformance-chat' },
     'relay.block_unclaimed_chat': { id: 'conformance-chat' },
@@ -370,6 +377,12 @@ export function conformanceSampleInputs(
     'profile.link_identity': { authorId: 'conformance-author' },
     'profile.unlink_identity': { authorId: 'conformance-author' },
     'read-cursors.advance': { kind: 'session', id: 'conformance-session', lastReadSeq: 1 },
+    // A canvas document's reads need its id, and a receipt its event's (DOR-5595).
+    'canvas.read_doc_channel': { id: 'conformance-doc' },
+    'canvas.get_doc_event': { id: 'conformance-doc', eventId: 'conformance-event' },
+    'canvas.list_doc_routes': { id: 'conformance-doc' },
+    'canvas.list_doc_work': { id: 'conformance-doc' },
+    'canvas.list_doc_file_saves': { id: 'conformance-doc' },
     'mcp.check_global_tools': { name: 'conformance-srv' },
     // The lists refuse a caller the mount handed no answer about (DOR-4978).
     'mcp.list_global_allows': { name: 'conformance-srv' },

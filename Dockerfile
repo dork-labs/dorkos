@@ -63,13 +63,17 @@ RUN apt-get update && \
 # when no tarball is present instead of silently riding a stale one.
 
 # tarball mode: install from a locally packed dorkos-*.tgz.
+# NPM_BEFORE (an ISO date) limits the tarball's dependencies to versions
+# published by then; CI passes now minus 24 hours (cli-smoke-test.yml, DOR-5609).
+# Unset, npm resolves the newest versions, as a plain `docker build .` always has.
 FROM builder AS install-tarball
+ARG NPM_BEFORE=
 COPY dorkos-*.tgz /tmp/
 # Fail loudly if more than one tarball matched the glob — silently installing
 # an ambiguous set (e.g. a stale tarball left over from a previous pack)
 # would ship an unpredictable version instead of erroring.
 RUN [ "$(ls /tmp/dorkos-*.tgz | wc -l)" -eq 1 ] || { echo "ERROR: expected exactly one dorkos-*.tgz in build context, found:"; ls /tmp/dorkos-*.tgz; exit 1; } && \
-    npm install -g /tmp/dorkos-*.tgz && \
+    npm install -g ${NPM_BEFORE:+--before="$NPM_BEFORE"} /tmp/dorkos-*.tgz && \
     rm -f /tmp/dorkos-*.tgz && \
     npm cache clean --force
 

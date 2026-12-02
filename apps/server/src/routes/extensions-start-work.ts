@@ -98,7 +98,7 @@ export function registerExtensionStartWorkRoute(
       });
     }
     try {
-      // From Wi-Fi, the chat's first turn runs at the runtime's default at most (DOR-3037).
+      // From the network, the chat's first turn runs at the runtime's default at most (DOR-3037).
       const ceiling = wifiTurnCeiling(honoRequestFacts(c));
       return c.json(await service.start(id, readJsonBody(c, { emptyAs: {} }), 'api', ceiling));
     } catch (err) {

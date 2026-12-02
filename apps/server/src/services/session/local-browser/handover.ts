@@ -45,11 +45,16 @@ import {
   type HandoverBrowser,
   type HandoffReopenAt,
 } from './handoff-guards/handover-browser.js';
-import { refuseAgentDuringHandoff } from './handoff-guards/agent-custody.js';
+import {
+  refuseAgentDuringHandoff,
+  refuseDuringHandoff,
+  refuseTaken,
+} from './handoff-guards/agent-custody.js';
 import { assertSignInUrl, siteOnly, trimPage } from './handoff-guards/page-address.js';
 import { prepareProfileFolder } from './profile-folders.js';
 import type { SignInWindow } from './sign-in-window.js';
 import { handoffLaunchAdmission, launchHandoffSignIn } from './handoff-guards/launch-admission.js';
+import { HandoffPreparation } from './handoff-guards/handoff-preparation.js';
 import {
   prepareHandoffPage,
   refusedHere,
@@ -82,6 +87,7 @@ export class BrowserHandover {
     this.signIns.holds(this.folderOf(profileId));
   private signingProfile: string | null | undefined;
   private preparingHandoff = false;
+  private readonly preparation = new HandoffPreparation();
   private answeringHandoff = false;
 
   /** Includes preparation, saving, and a handoff that can reopen this profile. */
@@ -214,6 +220,7 @@ export class BrowserHandover {
    * while no chat shares the page, or while an agent's own handoff already gave it.
    */
   async takeOver(): Promise<LocalBrowserPersonState> {
+    await this.preparation.cancel();
     if (this.preparingHandoff || this.answeringHandoff)
       throw new LocalBrowserError('busy', 'The browser handoff is changing. Wait a moment.');
     const state = await this.browser.state();
@@ -257,7 +264,7 @@ export class BrowserHandover {
    */
   async requireAgentMayUse(sessionId: string): Promise<void> {
     this.refuseStopped(sessionId);
-    this.refuseTaken();
+    refuseTaken(this.takenFrom);
     refuseAgentDuringHandoff(this.record, this.preparingHandoff, sessionId);
     if (this.signIns.active && this.signInHoldsProfile(this.browser.currentProfileId()))
       throw signingInRefusal();
@@ -289,7 +296,8 @@ export class BrowserHandover {
   async ask(
     sessionId: string,
     reason: LocalBrowserHandoffReason,
-    asker: { name: string; folder: string } | null = null
+    asker: { name: string; folder: string } | null = null,
+    signal?: AbortSignal
   ): Promise<{ handoffId: string; site: string; next: string }> {
     // A stranger's words must not be able to raise a window or ask the person anything. A turn
     // marked only by a page the agent read may still hand over that page, when DorkOS's own
@@ -300,7 +308,7 @@ export class BrowserHandover {
       throw outsideTurnRefusal(marked);
     requireRefusalIdentity(this.browser, marked, refusalIdentity);
     this.refuseStopped(sessionId);
-    this.refuseTaken();
+    refuseTaken(this.takenFrom);
     if (this.preparingHandoff || this.answeringHandoff)
       throw new LocalBrowserError('busy', 'The browser handoff is changing. Wait a moment.');
     const open = this.record?.outcome === null ? this.record : null;
@@ -310,16 +318,15 @@ export class BrowserHandover {
       throw new LocalBrowserError('busy', 'A browser handoff is already open. Finish it first.');
     this.refuseWhileSigningIn();
     this.preparingHandoff = true;
-    try {
-      return await this.prepareHandoff(
-        sessionId,
-        reason,
-        asker,
-        marked === 'read_outside_text' ? refusalIdentity : undefined
-      );
-    } finally {
-      this.preparingHandoff = false;
-    }
+    // The flag clears inside the work, so a person's cancel sees it cleared once the work settles.
+    return this.preparation.run(signal, async (cancel) => {
+      try {
+        const identity = marked === 'read_outside_text' ? refusalIdentity : undefined;
+        return await this.prepareHandoff(sessionId, reason, asker, identity, cancel);
+      } finally {
+        this.preparingHandoff = false;
+      }
+    });
   }
 
   /**
@@ -334,7 +341,8 @@ export class BrowserHandover {
     sessionId: string,
     reason: LocalBrowserHandoffReason,
     asker: { name: string; folder: string } | null,
-    expectedRefusal?: string | null
+    expectedRefusal: string | null | undefined,
+    cancel: AbortSignal
   ) {
     const state = await this.browser.state();
     const snapshot = prepareHandoffPage(this.browser, state, sessionId, expectedRefusal);
@@ -362,8 +370,9 @@ export class BrowserHandover {
         snapshot,
         handoffLaunchAdmission(this.browser, snapshot, this.outsideTurn, () => {
           this.refuseStopped(snapshot.chatId);
-          this.refuseTaken();
-        })
+          refuseTaken(this.takenFrom);
+        }),
+        cancel
       );
     }
     // Bring the agent's window to the person. Its strip and card are drawn by DorkOS.
@@ -481,7 +490,7 @@ export class BrowserHandover {
       if (this.preparingHandoff || this.answeringHandoff)
         throw new LocalBrowserError('busy', 'The browser handoff is changing. Wait a moment.');
       // An open handoff's window is answered through that handoff, never around it.
-      this.refuseDuringHandoff();
+      refuseDuringHandoff(this.record);
       return this.signIns.done();
     }
     const handoff = this.openHandoff(handoffId);
@@ -560,7 +569,7 @@ export class BrowserHandover {
   async open(input: LocalBrowserOpen): Promise<LocalBrowserPersonState> {
     if (this.preparingHandoff || this.answeringHandoff)
       throw new LocalBrowserError('busy', 'The browser handoff is changing. Wait a moment.');
-    if (this.record?.sessionId !== input.sessionId) this.refuseDuringHandoff();
+    if (this.record?.sessionId !== input.sessionId) refuseDuringHandoff(this.record);
     if (input.mode === 'new-window' && this.signIns.holds(this.folderOf(input.profileId ?? null)))
       throw new LocalBrowserError('signing_in', 'Finish signing in first.');
     if (this.record?.outcome === null) {
@@ -612,7 +621,7 @@ export class BrowserHandover {
    */
   async selectTab(id: string): Promise<LocalBrowserState> {
     if (this.record?.outcome === null && id !== (await this.browser.state()).selectedTabId)
-      this.refuseDuringHandoff();
+      refuseDuringHandoff(this.record);
     return trimPage(await this.browser.selectTab(id), this.record);
   }
 
@@ -627,7 +636,7 @@ export class BrowserHandover {
     url: string,
     options?: { httpFallback?: boolean }
   ): Promise<LocalBrowserPersonState> {
-    this.refuseDuringHandoff();
+    refuseDuringHandoff(this.record);
     await this.takeOver();
     await this.browser.navigate(url, options);
     return this.state();
@@ -642,7 +651,7 @@ export class BrowserHandover {
    * @param direction - Back or Forward.
    */
   async stepHistory(direction: LocalBrowserHistoryDirection): Promise<LocalBrowserPersonState> {
-    this.refuseDuringHandoff();
+    refuseDuringHandoff(this.record);
     await this.takeOver();
     await this.browser.stepHistory(direction);
     return this.state();
@@ -653,6 +662,7 @@ export class BrowserHandover {
    * up over a closed window. If the window won't close, the handoff stays open.
    */
   async disconnect(): Promise<LocalBrowserPersonState> {
+    await this.preparation.cancel();
     if (this.preparingHandoff || this.answeringHandoff)
       throw new LocalBrowserError('busy', 'The browser handoff is changing. Wait a moment.');
     await this.browser.disconnect();
@@ -675,22 +685,6 @@ export class BrowserHandover {
       throw new LocalBrowserError(
         'task_stopped',
         'The person stopped this task. They can open the browser for you again.'
-      );
-  }
-
-  private refuseTaken(): void {
-    if (this.takenFrom !== null)
-      throw new LocalBrowserError(
-        'taken_by_person',
-        'A person took the browser. Wait until they hand it back.'
-      );
-  }
-
-  private refuseDuringHandoff(): void {
-    if (this.record?.outcome === null)
-      throw new LocalBrowserError(
-        'handoff_open',
-        'An agent is waiting on you in this browser. Answer its card first.'
       );
   }
 

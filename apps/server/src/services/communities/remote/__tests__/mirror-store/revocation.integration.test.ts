@@ -191,14 +191,22 @@ describe('RemoteMirrorStore', () => {
   // Purpose (member checks G8a, Security C2): a mirror's stop takes the connection's stored
   // owner and reads no owner account, so it runs while that account cannot be read. It fails if
   // the revocation throws, or its turn keeps running, with the owner read throwing.
-  it('stops a turn in a revoked mirror while the owner account cannot be read', async () => {
+  // Security S-a: the same for a room the directory stopped listing (`revokeAbsentRooms`).
+  it.each([
+    ['a revoked connection', 'revokeConnection'],
+    ['a room the directory no longer lists', 'revokeAbsentRooms'],
+  ] as const)('stops a turn in %s while the owner account cannot be read', async (_name, how) => {
     const world = openOwnerAccountWorld();
     try {
       const { harness, runner, bridge } = await heldTurnInMirror();
       world.breakRead();
       expect(() => readOwnerAccount()).toThrow();
 
-      await expect(bridge.revokeConnection(REF_A, harness.human)).resolves.toBeUndefined();
+      const revoked =
+        how === 'revokeConnection'
+          ? bridge.revokeConnection(REF_A, harness.human)
+          : bridge.revokeAbsentRooms(REF_A, harness.human, new Set());
+      await expect(revoked).resolves.toBeUndefined();
       await harness.service.triggersIdle();
 
       expect(runner.interrupted).toHaveLength(1);

@@ -259,7 +259,8 @@ export function accountSettingsOf(deps: {
 /**
  * Bound a run's first account wait (it never waits past its account's reset,
  * or a day), and keep whether only the main sign-in had room, so the line
- * that ends it says so (DOR-5190).
+ * that ends it says so (DOR-5190), and which account it waits on, so the app
+ * can count the agents waiting on an account (DOR-3115).
  */
 export function waitForAccount(
   runs: RunStore,
@@ -269,12 +270,16 @@ export function waitForAccount(
   now: number
 ): void {
   if (run.notAfter === null) starts.setDeadline(run.id, accountWaitDeadline(wait, now));
-  if (wait.onlyMainHadRoom !== (run.endingDetail.mainSignInKept === true)) {
-    const { mainSignInKept: _kept, ...rest } = run.endingDetail;
-    runs.annotate(run.id, {
-      endingDetail: wait.onlyMainHadRoom ? { ...rest, mainSignInKept: true } : rest,
-    });
-  }
+  const kept = run.endingDetail.mainSignInKept === true;
+  if (wait.onlyMainHadRoom === kept && run.endingDetail.waitsOn === wait.waitsOn) return;
+  const { mainSignInKept: _kept, ...rest } = run.endingDetail;
+  runs.annotate(run.id, {
+    endingDetail: {
+      ...rest,
+      ...(wait.onlyMainHadRoom ? { mainSignInKept: true } : {}),
+      waitsOn: wait.waitsOn,
+    },
+  });
 }
 
 /**

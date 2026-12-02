@@ -91,6 +91,7 @@ export const notifications = sqliteTable(
         'report.undelivered',
         'todo.changed',
         'step-up.remote-refused',
+        'install.id_missing',
       ],
     }).notNull(),
 

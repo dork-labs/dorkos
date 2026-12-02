@@ -1,5 +1,5 @@
 /**
- * Wi-Fi sign-in requests and their one-time codes
+ * Network sign-in requests and their one-time codes
  * (`sessions/wifi-sign-in-requests.ts`, DOR-4744).
  */
 import { beforeEach, describe, expect, it } from 'vitest';

@@ -11,6 +11,12 @@
  * marketplace install telemetry created it first, and reusing the same file
  * keeps a single stable id per machine across all channels.
  *
+ * **The file now also carries agent identity, so it must never be reset.** An
+ * agent whose file names an id that is not a ULID gets one folded from this id
+ * (DOR-5604, `lib/identity/agent-id-fold.ts`): a new install id would fold the
+ * same file to a different agent. The fold reads it with
+ * {@link readInstanceId}, which never makes one.
+ *
  * @module lib/instance-id
  */
 
@@ -34,15 +40,102 @@ export const INSTANCE_ID_FILENAME = 'telemetry-install-id';
  */
 export async function getOrCreateInstanceId(dorkHome: string): Promise<string> {
   const filePath = path.join(dorkHome, INSTANCE_ID_FILENAME);
-  try {
-    const existing = await fs.readFile(filePath, 'utf8');
-    const trimmed = existing.trim();
-    if (trimmed) return trimmed;
-  } catch {
-    // File missing or unreadable — fall through to generate a new id.
+  const read = async () => {
+    try {
+      return (await fs.readFile(filePath, 'utf8')).trim() || undefined;
+    } catch (err) {
+      return (err as NodeJS.ErrnoException).code === 'ENOENT' ? null : undefined;
+    }
+  };
+  const existing = await read();
+  if (existing) return existing;
+  // Made only when the file is missing, never over one that is there but empty or
+  // unreadable, and never while the agent id fold forbids it (DOR-5604): this id
+  // also salts agent ids, so a new one would give an agent another id.
+  if (existing === null && creationAllowed) {
+    const id = randomUUID();
+    await fs.mkdir(dorkHome, { recursive: true });
+    try {
+      await fs.writeFile(filePath, id, { encoding: 'utf8', flag: 'wx' });
+      return id;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+      const raced = await read();
+      if (raced) return raced;
+    }
   }
-  const id = randomUUID();
-  await fs.mkdir(dorkHome, { recursive: true });
-  await fs.writeFile(filePath, id, 'utf8');
-  return id;
+  // A telemetry id for this run only, written nowhere.
+  return (processOnlyId ??= randomUUID());
+}
+
+let creationAllowed = true;
+let unusable = false;
+let processOnlyId: string | undefined;
+
+/**
+ * Stop {@link getOrCreateInstanceId} making the file for the rest of this run:
+ * the agent id fold calls it when agents were folded with an id that is now
+ * missing or unreadable, so nothing mints a different salt (DOR-5604).
+ */
+export function forbidInstanceIdCreation(): void {
+  creationAllowed = false;
+  unusable = true;
+}
+
+/**
+ * Whether this run has no usable id: it is missing or can't be read, and it
+ * could not be made, so the agent id fold is off and connections owned by the
+ * id are paused (DOR-5604).
+ */
+export function instanceIdUnusable(): boolean {
+  return unusable;
+}
+
+/**
+ * Write a new id over a file that is empty or unreadable, or make a missing
+ * one: the repair the agent id fold runs at boot, and only while no agent has
+ * been folded from the old id, so a new id moves nobody (DOR-5604). A file
+ * that still can't be made (a folder in its place, say) marks the id unusable.
+ *
+ * @param dorkHome - The resolved dorkHome path.
+ * @returns The id now on disk, or `undefined` when none could be written.
+ */
+export async function repairInstanceId(dorkHome: string): Promise<string | undefined> {
+  const found = await readInstanceId(dorkHome);
+  if (found) return found;
+  const filePath = path.join(dorkHome, INSTANCE_ID_FILENAME);
+  const tmp = `${filePath}.${process.pid}.tmp`;
+  try {
+    await fs.mkdir(dorkHome, { recursive: true });
+    await fs.writeFile(tmp, randomUUID(), 'utf8');
+    await fs.rename(tmp, filePath);
+  } catch {
+    await fs.rm(tmp, { force: true }).catch(() => {});
+  }
+  const written = await readInstanceId(dorkHome);
+  if (!written) unusable = true;
+  return written;
+}
+
+/**
+ * Read the per-install UUID without ever making one: the agent id fold's salt
+ * (DOR-5604), which must stay the same for the life of the install.
+ *
+ * @param dorkHome - The resolved dorkHome path.
+ * @returns The id, or `undefined` when the file is missing, empty or unreadable.
+ */
+export async function readInstanceId(dorkHome: string): Promise<string | undefined> {
+  try {
+    const trimmed = (await fs.readFile(path.join(dorkHome, INSTANCE_ID_FILENAME), 'utf8')).trim();
+    return trimmed || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Let {@link getOrCreateInstanceId} make the file again, and forget this run's id. For tests only. */
+export function resetInstanceIdCreationForTests(): void {
+  creationAllowed = true;
+  unusable = false;
+  processOnlyId = undefined;
 }

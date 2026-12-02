@@ -107,7 +107,7 @@ describe('a duplicate manifest never registers', () => {
     const primary = path.join(base, 'repo');
     const worktreeOne = path.join(base, 'worktrees', 'one');
     const worktreeTwo = path.join(base, 'worktrees', 'two');
-    const manifest = makeManifest({ id: '01ANA0000000000000000000A' });
+    const manifest = makeManifest({ id: '01ANA0000000000000000000A0' });
     for (const dir of [primary, worktreeOne, worktreeTwo]) await seedAgent(dir, manifest);
 
     const mesh = new MeshCore({ db, defaultScanRoot: base, logger });
@@ -147,9 +147,9 @@ describe('a duplicate manifest never registers', () => {
     const base = await makeTempDir();
     const dHome = path.join(base, 'd-home');
     const workspace = path.join(base, 'w');
-    const dManifest = makeManifest({ id: '01DDD0000000000000000000D', name: 'dee' });
+    const dManifest = makeManifest({ id: '01DDD0000000000000000000D0', name: 'dee' });
     await seedAgent(dHome, dManifest);
-    await seedAgent(workspace, makeManifest({ id: '01XXX0000000000000000000X', name: 'ex' }));
+    await seedAgent(workspace, makeManifest({ id: '01XXX0000000000000000000X0', name: 'ex' }));
 
     const mesh = new MeshCore({ db, defaultScanRoot: base });
     for await (const _ of mesh.discover([base])) void _;
@@ -160,8 +160,8 @@ describe('a duplicate manifest never registers', () => {
     await mesh.syncFromDisk(workspace);
 
     // D stayed home, and X — who was never mentioned — is still registered.
-    expect(pathOf(mesh, '01DDD0000000000000000000D')).toBe(dHome);
-    expect(pathOf(mesh, '01XXX0000000000000000000X')).toBe(workspace);
+    expect(pathOf(mesh, '01DDD0000000000000000000D0')).toBe(dHome);
+    expect(pathOf(mesh, '01XXX0000000000000000000X0')).toBe(workspace);
 
     mesh.close();
   });
@@ -177,7 +177,7 @@ describe('what the incumbent directory says decides the outcome', () => {
     const logger = recordingLogger();
     const oldHome = path.join(base, 'old');
     const newHome = path.join(base, 'new');
-    const manifest = makeManifest({ id: '01ANA0000000000000000000A' });
+    const manifest = makeManifest({ id: '01ANA0000000000000000000A0' });
     await seedAgent(oldHome, manifest);
 
     const mesh = new MeshCore({ db, defaultScanRoot: base, logger });
@@ -206,7 +206,7 @@ describe('what the incumbent directory says decides the outcome', () => {
     const base = await makeTempDir();
     const oldHome = path.join(base, 'old');
     const newHome = path.join(base, 'new');
-    const manifest = makeManifest({ id: '01ANA0000000000000000000A' });
+    const manifest = makeManifest({ id: '01ANA0000000000000000000A0' });
     await seedAgent(oldHome, manifest);
 
     const mesh = new MeshCore({ db, defaultScanRoot: base });
@@ -214,7 +214,7 @@ describe('what the incumbent directory says decides the outcome', () => {
 
     // The old directory was re-inited: it holds somebody else's identity now,
     // so it has genuinely given this one up.
-    await writeManifest(oldHome, makeManifest({ id: '01BOB0000000000000000000B', name: 'bo' }));
+    await writeManifest(oldHome, makeManifest({ id: '01B0B0000000000000000000B0', name: 'bo' }));
     await seedAgent(newHome, manifest);
 
     expect(await mesh.syncFromDisk(newHome)).toBe('synced');
@@ -231,7 +231,7 @@ describe('what the incumbent directory says decides the outcome', () => {
     const logger = recordingLogger();
     const home = path.join(base, 'home');
     const copy = path.join(base, 'copy');
-    const manifest = makeManifest({ id: '01ANA0000000000000000000A' });
+    const manifest = makeManifest({ id: '01ANA0000000000000000000A0' });
     await seedAgent(home, manifest);
     await seedAgent(copy, manifest);
 
@@ -264,7 +264,7 @@ describe('what the incumbent directory says decides the outcome', () => {
     const base = await makeTempDir();
     const home = path.join(base, 'home');
     const copy = path.join(base, 'copy');
-    const manifest = makeManifest({ id: '01ANA0000000000000000000A' });
+    const manifest = makeManifest({ id: '01ANA0000000000000000000A0' });
     await seedAgent(home, manifest);
     await seedAgent(copy, manifest);
 
@@ -294,9 +294,9 @@ describe('relocating onto an occupied directory', () => {
     const base = await makeTempDir();
     const dHome = path.join(base, 'd-home');
     const workspace = path.join(base, 'w');
-    const dManifest = makeManifest({ id: '01DDD0000000000000000000D', name: 'dee' });
+    const dManifest = makeManifest({ id: '01DDD0000000000000000000D0', name: 'dee' });
     await seedAgent(dHome, dManifest);
-    await seedAgent(workspace, makeManifest({ id: '01XXX0000000000000000000X', name: 'ex' }));
+    await seedAgent(workspace, makeManifest({ id: '01XXX0000000000000000000X0', name: 'ex' }));
 
     const mesh = new MeshCore({ db, defaultScanRoot: base });
     for await (const _ of mesh.discover([base])) void _;
@@ -311,8 +311,8 @@ describe('relocating onto an occupied directory', () => {
 
     // D lives at `/w` now, and X — the incumbent it replaced — is gone, which is
     // the same replace-the-path-incumbent rule an ordinary registration follows.
-    expect(pathOf(mesh, '01DDD0000000000000000000D')).toBe(workspace);
-    expect(pathOf(mesh, '01XXX0000000000000000000X')).toBeUndefined();
+    expect(pathOf(mesh, '01DDD0000000000000000000D0')).toBe(workspace);
+    expect(pathOf(mesh, '01XXX0000000000000000000X0')).toBeUndefined();
     expect(mesh.listWithPaths()).toHaveLength(1);
 
     mesh.close();
@@ -328,7 +328,7 @@ describe('syncFromDisk reports what it actually did', () => {
     const base = await makeTempDir();
     const home = path.join(base, 'home');
     const copy = path.join(base, 'copy');
-    const manifest = makeManifest({ id: '01ANA0000000000000000000A' });
+    const manifest = makeManifest({ id: '01ANA0000000000000000000A0' });
     await seedAgent(home, manifest);
     await seedAgent(copy, manifest);
 

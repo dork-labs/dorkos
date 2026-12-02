@@ -47,6 +47,7 @@ export {
 export {
   isPersonCaller,
   isTrustedCaller,
+  personIsBehind,
   personCaller,
   trustedCaller,
   type PersonCaller,

@@ -107,7 +107,7 @@ describe('registration adopts rather than overwrites', () => {
     await fs.mkdir(repo, { recursive: true });
     await writeManifest(
       repo,
-      makeManifest({ id: '01ANA0000000000000000000A', displayName: 'Ana' })
+      makeManifest({ id: '01ANA0000000000000000000A0', displayName: 'Ana' })
     );
     const before = await manifestBytes(repo);
 
@@ -119,12 +119,12 @@ describe('registration adopts rather than overwrites', () => {
 
     // The identity on disk wins: no second id, and the caller's overrides never
     // reach the file.
-    expect(registered.id).toBe('01ANA0000000000000000000A');
+    expect(registered.id).toBe('01ANA0000000000000000000A0');
     expect(registered.name).toBe('ana');
     expect(await manifestBytes(repo)).toBe(before);
 
     // ADR-0043: the DB row still has to exist, keyed to the adopted identity.
-    expect(mesh.get('01ANA0000000000000000000A')?.name).toBe('ana');
+    expect(mesh.get('01ANA0000000000000000000A0')?.name).toBe('ana');
     expect(mesh.listWithPaths()).toHaveLength(1);
 
     mesh.close();
@@ -155,12 +155,12 @@ describe('registration adopts rather than overwrites', () => {
     const base = await makeTempDir();
     const repo = path.join(base, 'repo');
     await fs.mkdir(repo, { recursive: true });
-    await writeManifest(repo, makeManifest({ id: '01ANA0000000000000000000E' }));
+    await writeManifest(repo, makeManifest({ id: '01ANA0000000000000000000E0' }));
 
     const mesh = new MeshCore({ db, defaultScanRoot: base, logger: quietLogger() });
     const registered = await mesh.registerByPath(repo, {});
 
-    expect(registered.id).toBe('01ANA0000000000000000000E');
+    expect(registered.id).toBe('01ANA0000000000000000000E0');
 
     mesh.close();
   });
@@ -198,19 +198,19 @@ describe('registration adopts rather than overwrites', () => {
     const repo = path.join(base, 'repo');
     await fs.mkdir(fresh, { recursive: true });
     await fs.mkdir(repo, { recursive: true });
-    await writeManifest(repo, makeManifest({ id: '01ANA0000000000000000000F' }));
+    await writeManifest(repo, makeManifest({ id: '01ANA0000000000000000000F0' }));
 
     const mesh = new MeshCore({ db, defaultScanRoot: base, logger: quietLogger() });
     const minted = await mesh.registerByPath(fresh, {
       name: 'fresh',
       runtime: 'claude-code',
-      createdBy: '01CREATOR',
+      createdBy: '01CREAT0R00000000000000000',
     });
-    expect(JSON.parse((await manifestBytes(fresh))!).createdBy).toBe('01CREATOR');
+    expect(JSON.parse((await manifestBytes(fresh))!).createdBy).toBe('01CREAT0R00000000000000000');
     // And the mirror the reports-to chain reads carries it.
-    expect(mesh.get(minted.id)?.createdBy).toBe('01CREATOR');
+    expect(mesh.get(minted.id)?.createdBy).toBe('01CREAT0R00000000000000000');
 
-    await mesh.registerByPath(repo, { createdBy: '01CREATOR' });
+    await mesh.registerByPath(repo, { createdBy: '01CREAT0R00000000000000000' });
     expect(JSON.parse((await manifestBytes(repo))!)).not.toHaveProperty('createdBy');
 
     mesh.close();
@@ -223,7 +223,7 @@ describe('unregistration never deletes a git-tracked manifest', () => {
     const repo = path.join(base, 'repo');
     await fs.mkdir(repo, { recursive: true });
     initRepo(repo);
-    await writeManifest(repo, makeManifest({ id: '01ANA0000000000000000000A' }));
+    await writeManifest(repo, makeManifest({ id: '01ANA0000000000000000000A0' }));
     git(repo, 'add', '-A');
     git(repo, 'commit', '-q', '-m', 'track the agent manifest');
     const before = await manifestBytes(repo);
@@ -250,7 +250,7 @@ describe('unregistration never deletes a git-tracked manifest', () => {
     const repo = path.join(base, 'repo');
     await fs.mkdir(repo, { recursive: true });
     initRepo(repo);
-    await writeManifest(repo, makeManifest({ id: '01ANA0000000000000000000B' }));
+    await writeManifest(repo, makeManifest({ id: '01ANA0000000000000000000B0' }));
 
     const mesh = new MeshCore({ db, defaultScanRoot: base, logger: quietLogger() });
     const agent = await mesh.registerByPath(repo, { name: 'ana', runtime: 'claude-code' });
@@ -287,7 +287,7 @@ describe('unregistration never deletes a git-tracked manifest', () => {
     const repo = path.join(base, 'worktree');
     await fs.mkdir(repo, { recursive: true });
     await fs.writeFile(path.join(repo, '.git'), 'gitdir: /nowhere/at/all\n', 'utf-8');
-    await writeManifest(repo, makeManifest({ id: '01ANA0000000000000000000D' }));
+    await writeManifest(repo, makeManifest({ id: '01ANA0000000000000000000D0' }));
 
     const warn = vi.fn();
     expect(await isManifestGitTracked(repo, { warn })).toBe(true);
@@ -299,7 +299,7 @@ describe('unregistration never deletes a git-tracked manifest', () => {
     // 128 saying "not a git repository", which is a definite answer, not a
     // failure to answer — so it must not warn on every unregister.
     const base = await makeTempDir();
-    await writeManifest(base, makeManifest({ id: '01ANA0000000000000000000F' }));
+    await writeManifest(base, makeManifest({ id: '01ANA0000000000000000000F0' }));
 
     const warn = vi.fn();
     expect(await isManifestGitTracked(base, { warn })).toBe(false);
@@ -319,7 +319,7 @@ describe('unregistration never deletes a git-tracked manifest', () => {
     const repo = path.join(base, 'repo');
     await fs.mkdir(repo, { recursive: true });
     initRepo(repo);
-    await writeManifest(repo, makeManifest({ id: '01ANA0000000000000000000C' }));
+    await writeManifest(repo, makeManifest({ id: '01ANA0000000000000000000C0' }));
     git(repo, 'add', '-A');
     git(repo, 'commit', '-q', '-m', 'track the agent manifest');
 
@@ -330,7 +330,7 @@ describe('unregistration never deletes a git-tracked manifest', () => {
 
     const readopted = await mesh.registerByPath(repo, { name: 'ana', runtime: 'claude-code' });
 
-    expect(readopted.id).toBe('01ANA0000000000000000000C');
+    expect(readopted.id).toBe('01ANA0000000000000000000C0');
     expect(mesh.listDenied()).toHaveLength(0);
 
     mesh.close();

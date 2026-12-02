@@ -78,6 +78,7 @@ import {
   NotificationService,
   setNotificationService,
 } from '../../services/notifications/notification-service.js';
+import { raiseInstallIdMissing } from '../../services/notifications/emitters/install-id-missing.js';
 import { PushSubscriptionStore } from '../../services/notifications/push-subscription-store.js';
 import { WebPushChannel } from '../../services/notifications/channels/web-push.js';
 import {
@@ -118,6 +119,8 @@ export interface WireSessionServicesInput {
   db: OpenConfigAndDatabaseResult['db'];
   activityService: WireCoreStoresResult['activityService'];
   dorkHome: ClaimDataDirectoryResult['dorkHome'];
+  /** Agents the boot fold holds pending in memory this run (DOR-5604). */
+  heldAgentIds?: readonly string[];
 }
 
 /**
@@ -266,6 +269,7 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   const arrivalRecord = new ArrivalRecord({
     file: path.join(dorkHome, 'permissions', 'pending-arrivals.json'),
     logger,
+    held: built.heldAgentIds,
   });
   // What a person set for each agent, kept where no agent can write: the floor
   // its own settings file can tighten but never loosen (DOR-3107).
@@ -361,6 +365,8 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
     relay: () => refs.relayChannelDeps,
   });
   setNotificationService(notificationService);
+  // The install's id file went missing after agents were folded from it: say so once (DOR-5604).
+  raiseInstallIdMissing();
 
   // The escalation ladder (spec `notification-system` task 4.3,
   // ADR 260819-234829): what happens when nobody answers. Built beside the

@@ -132,7 +132,7 @@ async function seedNewbornAgent(sandbox: EvalSandbox): Promise<void> {
   const traitBlock = renderTraits(DEFAULT_TRAITS);
   const manifest: AgentManifest = {
     workspace: { mode: 'home' },
-    id: '01JQXYZDESIGNYOUROWNSCRIBE',
+    id: '01JQXYZDES1GNY0VR0WNSCR1BE',
     name: 'scribe',
     displayName: AGENT_NAME,
     description: '',

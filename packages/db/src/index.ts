@@ -203,6 +203,17 @@ export type DbTransaction = Parameters<Parameters<Db['transaction']>[0]>[0];
 // Re-export all schema tables and inferred types
 export * from './schema/index.js';
 
+// Every column that can hold an agent id, and the move of one agent's rows (DOR-5604).
+export {
+  AGENT_ID_REKEY,
+  AGENT_ID_KEPT,
+  AGENT_ID_MOVED_BY_SERVER,
+  rekeyAgentRows,
+  type AgentIdColumn,
+  type AgentIdTable,
+  type KeptAgentIdColumn,
+} from './agent-id-columns.js';
+
 // Snapshots — the pre-migration and daily safety nets under this database, and
 // the primitives an extension's own migrator reuses.
 export {

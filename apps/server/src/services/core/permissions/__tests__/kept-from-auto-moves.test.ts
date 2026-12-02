@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PermissionChangedMetadata } from '@dorkos/shared/permissions';
 
 import { keepAccountOutOfAutoMoves } from '../../config-migrations/v0-90-onward.js';
+import { keepNewAccountOutOfAutoMoves } from '../../usage/account-eligibility-writes.js';
 import {
   KEPT_FROM_AUTO_MOVES_NOTE,
   configAutoMoveFlagPort,
@@ -160,5 +161,18 @@ describe('Undo of the line', () => {
     expect(result.changes).toEqual([]);
     expect(result.skipped).toEqual([expect.objectContaining({ reason: 'gone' })]);
     expect(rows(store)).toEqual([OTHER]);
+  });
+});
+
+describe('a newly confirmed account (DOR-3418)', () => {
+  it('starts kept out, and a choice already on the row is never overwritten', () => {
+    const store = configWith([OTHER, { ...AB1, noAutoMove: false }]);
+    expect(keepNewAccountOutOfAutoMoves(store, 'claude2')).toBe(true);
+    expect(keepNewAccountOutOfAutoMoves(store, 'claude-ab1')).toBe(false);
+    expect(keepNewAccountOutOfAutoMoves(store, 'gone')).toBe(false);
+    expect(rows(store)).toEqual([
+      { ...OTHER, noAutoMove: true },
+      { ...AB1, noAutoMove: false },
+    ]);
   });
 });

@@ -7,7 +7,7 @@
  *
  * - **What the room holds**: a bridge to a chat app, a space's copy, an
  *   outside author's post, a post whose kept marks carry one, or a post held to
- *   the runtime's default (a Wi-Fi sign-in's). The same reading a room turn's
+ *   the runtime's default (a network sign-in's). The same reading a room turn's
  *   chat is judged by (`roomMarkedReader`).
  * - **Who is in it**: any member who is not the owner's own, so a person who
  *   has not said a word yet still counts. An outside author, an author this

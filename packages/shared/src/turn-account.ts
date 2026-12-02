@@ -56,6 +56,13 @@ export interface AccountFact {
   usableAgainAt: string | null;
   /** How many turns are running on it on this computer now. */
   liveRuns: number;
+  /**
+   * Whether a turn on it is proved to bill its own plan: not DorkOS credits,
+   * no metered spend, and no API key, gateway token, key helper or other
+   * endpoint in its settings. `false` when it bills per token or that cannot be
+   * proved. Nothing picks such an account on its own (DOR-3248).
+   */
+  subscription: boolean;
 }
 
 /** What the computer reports for one run. */
@@ -75,9 +82,9 @@ export type TurnAccountFacts =
       current: AccountFact;
       /**
        * The other accounts the run could move to, best first: the same
-       * runtime, already without DorkOS credits, accounts kept out of
-       * automatic moves, accounts not allowed in the project, and accounts
-       * not signed in.
+       * runtime, already without DorkOS credits, accounts billed per token,
+       * accounts kept out of automatic moves, accounts not allowed in the
+       * project, and accounts not signed in.
        */
       others: readonly AccountFact[];
     };
@@ -197,8 +204,9 @@ function hasRoom(account: AccountFact): boolean {
 
 /**
  * Whether an automatic choice may put agent work on this account: it has room
- * (or nobody has measured it), and it is not the main sign-in unless the
- * person allowed agents there. The one filter the rule picks by; a person's
+ * (or nobody has measured it), it is proved to bill its own plan (never an API
+ * key, credits or anything metered, DOR-3248), and it is not the main sign-in
+ * unless the person allowed agents there. The one filter the rule picks by; a person's
  * or an agent's own move to an account they name reads it too, so "who may be
  * picked" is decided in one place.
  *
@@ -206,7 +214,7 @@ function hasRoom(account: AccountFact): boolean {
  * @param opts.mainForAgents - Whether the main sign-in may take agent work.
  */
 export function mayPickAccount(account: AccountFact, opts: { mainForAgents: boolean }): boolean {
-  return hasRoom(account) && (opts.mainForAgents || !account.main);
+  return hasRoom(account) && account.subscription && (opts.mainForAgents || !account.main);
 }
 
 /** The account with the fewest live runs, ties going to the earlier (better ranked). */
@@ -258,7 +266,10 @@ export function decideTurnAccount(
   if (question.personsOwn) return { kind: 'refuse', why, pin: null };
 
   const usable = facts.others.filter((account) => account.id !== current.id);
-  const allowed = usable.filter((account) => question.mainForAgents || !account.main);
+  // An account billed per token never takes work on its own, so its reset never counts either.
+  const allowed = usable.filter(
+    (account) => account.subscription && (question.mainForAgents || !account.main)
+  );
   const to = question.protectedStart
     ? undefined
     : leastBusy(usable.filter((a) => mayPickAccount(a, question)));
@@ -278,6 +289,6 @@ export function decideTurnAccount(
     onlyMainHadRoom:
       !question.protectedStart &&
       !question.mainForAgents &&
-      usable.some((account) => account.main && hasRoom(account)),
+      usable.some((account) => account.main && account.subscription && hasRoom(account)),
   };
 }

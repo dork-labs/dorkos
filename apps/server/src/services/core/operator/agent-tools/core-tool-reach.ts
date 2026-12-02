@@ -30,6 +30,7 @@ import type {
   createSessionStartHandler,
   SessionStartCallerResolver,
 } from '../../../runtimes/claude-code/mcp-tools/session-tools.js';
+import type { UsageBreakdownReach } from './usage-breakdown-tool.js';
 
 /** `session_start`'s handler, as the work queue calls it too. */
 type StartHandler = ReturnType<typeof createSessionStartHandler>;
@@ -58,6 +59,11 @@ export interface CoreToolReach {
   accountProbeRefusal: (err: unknown) => string | undefined;
   /** The account usage store, once boot has made it. */
   accountUsageStore: typeof getAccountUsageStore;
+  /**
+   * What `accounts_usage_breakdown` reads in other domains (DOR-3590); without it
+   * that tool refuses as unwired.
+   */
+  usageBreakdown?: UsageBreakdownReach;
   /** Whether the calling turn read words from outside the team. */
   turnReadOutsideWords: typeof turnReadOutsideWords;
   /** Whether a marked turn runs anyway because its chat is set to Full, writing its Activity line. */

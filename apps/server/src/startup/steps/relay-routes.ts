@@ -11,6 +11,8 @@ import { setRelayEnabled } from '../../services/relay/relay-state.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
 import type { ServerRefs } from '../server-refs.js';
 import type { MountCoreRoutesInput } from './core-routes.js';
+import { chatRouteAgentCard } from '../../routes/relay-binding-agent-card.js';
+import { chatRouteChangedRecorder } from './capability-wiring/route-door-deps.js';
 
 /** What the relay routes take from the core route wiring. */
 export type MountRelayRoutesInput = Pick<
@@ -67,6 +69,18 @@ export function mountRelayRoutes(refs: ServerRefs, input: MountRelayRoutesInput)
         leaveChat: (adapterId: string, chatId: string) =>
           leaveChatForClaims.leaveChat(adapterId, chatId),
       }),
+    };
+  }
+  // An agent's widening change to a chat route goes on the owner's card, on the REST
+  // path and on `/invoke` alike (A1 ruling R6, `routes/relay-binding-agent-card.ts`).
+  if (refs.adapterManager) {
+    const writes = {
+      manager: refs.adapterManager,
+      record: chatRouteChangedRecorder(activityService),
+    };
+    deps.capabilityPorts = {
+      ...deps.capabilityPorts,
+      agentCards: { 'relay.widen_binding': chatRouteAgentCard(refs.adapterManager, writes) },
     };
   }
   setRelayEnabled(true);

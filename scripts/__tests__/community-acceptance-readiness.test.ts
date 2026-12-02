@@ -214,9 +214,27 @@ describe('packaged Community PostgreSQL readiness', () => {
     const result = runFixture('eventual-tcp', { folder, build: true });
 
     expect(result.code, result.calls).toBe(0);
-    expect(result.calls).toContain(
-      `build -f ${folder}/acceptance/Dockerfile --build-arg SPACE_DIR=${folder} -t dorkos-community-acceptance:local .`
+    expect(result.calls).toMatch(
+      new RegExp(
+        `^build -f ${folder}/acceptance/Dockerfile --build-arg SPACE_DIR=${folder} --build-arg NPM_BEFORE=\\S+ -t dorkos-community-acceptance:local \\.$`,
+        'm'
+      )
     );
     expect(result.calls).toContain('app-create');
+  });
+
+  // DOR-5609: the image's `npm install` of the packed CLI resolves only versions
+  // published at least 24 hours before the build; a fresh one can 404.
+  it('builds with an npm publish-age cutoff of now minus 24 hours', () => {
+    const before = Date.now();
+    const result = runFixture('eventual-tcp', { build: true });
+    const after = Date.now();
+
+    expect(result.code, result.calls).toBe(0);
+    const cutoff = result.calls.match(/^build .* --build-arg NPM_BEFORE=(\S+) /m)?.[1];
+    expect(cutoff, result.calls).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
+    const day = 24 * 60 * 60 * 1000;
+    expect(Date.parse(cutoff!)).toBeGreaterThanOrEqual(before - day);
+    expect(Date.parse(cutoff!)).toBeLessThanOrEqual(after - day);
   });
 });

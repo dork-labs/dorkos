@@ -72,7 +72,7 @@ export interface McpSigninProgress {
    * down", which otherwise look identical from inside `auth()`: the SDK treats a
    * dead metadata endpoint exactly as it treats a 404 one — it moves on and ends
    * up with no metadata either way. Telling a person their server "doesn't offer
-   * sign-in" because their Wi-Fi dropped is the lie this prevents.
+   * sign-in" because their network dropped is the lie this prevents.
    *
    * Recorded by the engine, which owns the `fetch` seam, not by the provider.
    */

@@ -68,7 +68,7 @@ async function fixture() {
   writeFileSync(
     join(dir, '.dork/agent.json'),
     JSON.stringify({
-      id: 'agent-one',
+      id: '01JQXYZAGENT0NE00000000000',
       name: 'event-agent',
       runtime: 'claude-code',
       registeredAt: BASE,
@@ -77,7 +77,7 @@ async function fixture() {
   );
   db.insert(agents)
     .values({
-      id: 'agent-one',
+      id: '01JQXYZAGENT0NE00000000000',
       name: 'event-agent',
       runtime: 'claude-code',
       projectPath: dir,
@@ -145,8 +145,8 @@ async function fixture() {
           connectionId: 'account-one' as never,
           definitionId: discovered.id,
           filter: {},
-          agentId: 'agent-one',
-          destination: { kind: 'agent', id: 'agent-one' },
+          agentId: '01JQXYZAGENT0NE00000000000',
+          destination: { kind: 'agent', id: '01JQXYZAGENT0NE00000000000' },
         },
       ],
     },
@@ -334,7 +334,7 @@ describe('event source through real durable private acceptance', () => {
     writeFileSync(
       join(moved, '.dork/agent.json'),
       JSON.stringify({
-        id: 'agent-one',
+        id: '01JQXYZAGENT0NE00000000000',
         name: 'event-agent',
         runtime: 'claude-code',
         registeredAt: BASE,
@@ -343,7 +343,7 @@ describe('event source through real durable private acceptance', () => {
     );
     f.db.$client
       .prepare('UPDATE agents SET project_path = ?, updated_at = ? WHERE id = ?')
-      .run(moved, '2026-09-07T12:04:00.000Z', 'agent-one');
+      .run(moved, '2026-09-07T12:04:00.000Z', '01JQXYZAGENT0NE00000000000');
 
     const second = f.nextEvent('signed-event-two', '2026-09-07T12:05:00.000Z');
     await f.adapter.prepareTarget(second);

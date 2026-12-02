@@ -1,6 +1,7 @@
 /**
  * The main sign-in switch in Settings → Runtimes (DOR-5190): whether an agent
- * whose account runs out may move onto the person's main sign-in. Off by
+ * whose account runs out may move onto the person's main sign-in. It governs
+ * moves off an account that ran out, nothing else. Off by
  * default, so that account stays the person's own; an agent with nowhere else
  * to go waits or skips, and its line points here.
  *
@@ -39,8 +40,8 @@ export function MainSignInCard() {
     <FieldCard>
       <FieldCardContent>
         <SwitchSettingRow
-          label="Let agents use your main sign-in"
-          description="Off keeps it for your own work. Agents wait for another account."
+          label="Let agents move onto your main sign-in"
+          description="Only when work moves off an account that ran out. Off, agents wait."
           checked={allowed}
           onCheckedChange={change}
           disabled={updateConfig.isPending}

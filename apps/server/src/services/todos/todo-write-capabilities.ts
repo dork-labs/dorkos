@@ -18,7 +18,7 @@
  * (`http/person-session-refusal.ts`), so nothing is written first.
  *
  * Each is `person-held` (ADR 261125-114705, decision 3): the app makes these from any device on
- * purpose (DOR-5070), and the mount holds them to the Wi-Fi hold. What the handler reads is only
+ * purpose (DOR-5070), and the mount holds them to the network hold. What the handler reads is only
  * the mount's yes/no answers (`context.request`): a held device never proves the owner, and is
  * named as the owner's held sign-in, which gets the no-owner allowance and nothing more: finish,
  * reopen, note or reorder a to-do assigned to the person (`todo-policy`). It may make a to-do for
@@ -108,8 +108,8 @@ const AREA_NOTE =
 
 /**
  * The person writing. Only the mount's answers decide it: proven by the owner's own session
- * (`ownerProven`, which a held Wi-Fi device never is), else unproven, with the no-owner allowance
- * when the install has no owner account or the request is the owner's held Wi-Fi sign-in. A call
+ * (`ownerProven`, which a held network device never is), else unproven, with the no-owner allowance
+ * when the install has no owner account or the request is the owner's held network sign-in. A call
  * with no HTTP request gets the allowance only on an install with no owner.
  */
 function personActorOf(

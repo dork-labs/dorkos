@@ -6,20 +6,21 @@
  *   `session_started_by` (kind `chat`) over the last {@link LANE_OPEN_MS}, matched to the agent
  *   by the starting chat's agent (`session-agent`'s answer, so a chat started with only its
  *   agent's folder counts, DOR-5038). Older ones are no longer counted as its open work.
- * - **Activity** is kept here, in memory, from every projector status change: a chat was active
- *   at the last change seen. A restart forgets it, so "since" then counts from when this process
- *   started watching, never from earlier than it can show.
+ * - **Activity** is read from the run record (spec `turns-survive-restarts` §3.4.1): a chat is
+ *   running while it has a live run that has started, and was active at the last run change
+ *   `watch` told. Runs are grouped under their agent for display (`runAgentForDisplay`), so a
+ *   chat in a worktree or subfolder of the agent's home counts as the folder lookup counted it.
+ *   The last-change times are kept in memory: a restart forgets them, so "since" then counts
+ *   from when this process started watching, never from earlier than it can show.
  *
  * @module services/heartbeats/gatherers/open-work-reader
  */
 import { and, desc, eq, gte } from 'drizzle-orm';
 import { sessionStartedBy, type Db } from '@dorkos/db';
 import { sessionAgentById } from '../../core/agent-identity/session-agent.js';
-import {
-  listProjectorStatuses,
-  onProjectorStatusChange,
-  type ProjectorStatusUpdate,
-} from '../../session/session-state-projector.js';
+import { runAgentForDisplay } from '@dorkos/shared/run-schemas';
+import type { RunStatus } from '@dorkos/shared/turn-port';
+import type { SpaceTurnPort, TurnRun } from '../../runs/index.js';
 import type { OpenLane, OpenWorkReader } from './open-work.js';
 
 /** How far back a lane still counts as the agent's open work. */
@@ -31,13 +32,13 @@ const LANE_ROWS = 200;
 /** The most chats whose last activity is kept; the oldest are dropped first. */
 const SEEN_LIMIT = 5000;
 
-/** Lifecycles that mean a chat is mid-turn. */
-const RUNNING = new Set(['streaming', 'blocked']);
+/** A live run whose turn has begun: the chat is mid-turn. */
+const TURN_BEGUN: ReadonlySet<RunStatus> = new Set(['started', 'running']);
 
 /** What the reader needs besides the database. */
 export interface OpenWorkReaderDeps {
-  /** The agent working in a directory, or undefined. */
-  agentIdForCwd: (cwd: string) => string | undefined;
+  /** The space face: its live runs, one chat's runs, and every run change. */
+  runs: Pick<SpaceTurnPort, 'liveRuns' | 'list' | 'watch'>;
   /** The chat's agent, or null; `session-agent`'s answer unless a test passes its own. */
   agentPathOf?: (sessionId: string) => Promise<string | null>;
   /** The clock (ms). */
@@ -48,9 +49,9 @@ export interface OpenWorkReaderDeps {
  * Build the reader and start watching chat activity.
  *
  * @param db - The database.
- * @param deps - How a directory or a chat maps to its agent.
+ * @param deps - The space face, and how a chat maps to its agent.
  * @returns The reader; the same activity and lanes read computer-wide, for the idle alert
- *   (DOR-3675); and a stop for its status listener.
+ *   (DOR-3675); and a stop for its run listener.
  */
 export function createOpenWorkReader(
   db: Db,
@@ -65,17 +66,16 @@ export function createOpenWorkReader(
   const agentPathOf =
     deps.agentPathOf ?? (async (id: string) => (await sessionAgentById(id)) ?? null);
   const startedWatching = now();
-  const seen = new Map<string, { at: number; cwd: string | undefined }>();
-  const stop = onProjectorStatusChange((update: ProjectorStatusUpdate) => {
-    seen.delete(update.sessionId);
-    seen.set(update.sessionId, { at: now(), cwd: update.cwd });
+  const seen = new Map<string, { at: number; agentId: string | null }>();
+  const stop = deps.runs.watch((run: TurnRun) => {
+    seen.delete(run.sessionId);
+    seen.set(run.sessionId, { at: now(), agentId: runAgentForDisplay(run) });
     if (seen.size > SEEN_LIMIT) seen.delete(seen.keys().next().value!);
   });
+  const begun = (): TurnRun[] => deps.runs.liveRuns().filter((run) => TURN_BEGUN.has(run.status));
 
   const isRunning = (sessionId: string): boolean =>
-    listProjectorStatuses().some(
-      (entry) => entry.sessionId === sessionId && RUNNING.has(entry.status.lifecycle)
-    );
+    deps.runs.list(sessionId).some((run) => TURN_BEGUN.has(run.status));
 
   const reader: OpenWorkReader = {
     async lanesOf(agent, at) {
@@ -110,18 +110,13 @@ export function createOpenWorkReader(
     isRunning,
     lastActiveAt: (sessionId) => (isRunning(sessionId) ? now() : seen.get(sessionId)?.at),
     agentActivity(agentId, excluding) {
-      const running = listProjectorStatuses().some(
-        (entry) =>
-          !excluding.has(entry.sessionId) &&
-          RUNNING.has(entry.status.lifecycle) &&
-          entry.cwd !== undefined &&
-          deps.agentIdForCwd(entry.cwd) === agentId
+      const running = begun().some(
+        (run) => !excluding.has(run.sessionId) && runAgentForDisplay(run) === agentId
       );
       if (running) return 'running';
       let last: number | undefined;
       for (const [sessionId, entry] of seen) {
-        if (excluding.has(sessionId) || entry.cwd === undefined) continue;
-        if (deps.agentIdForCwd(entry.cwd) !== agentId) continue;
+        if (excluding.has(sessionId) || entry.agentId !== agentId) continue;
         last = last === undefined ? entry.at : Math.max(last, entry.at);
       }
       return last;
@@ -129,9 +124,7 @@ export function createOpenWorkReader(
     watchingSince: () => startedWatching,
   };
   const computerActivity = (): 'running' | number | undefined => {
-    if (listProjectorStatuses().some((entry) => RUNNING.has(entry.status.lifecycle))) {
-      return 'running';
-    }
+    if (begun().length > 0) return 'running';
     let last: number | undefined;
     for (const entry of seen.values())
       last = last === undefined ? entry.at : Math.max(last, entry.at);

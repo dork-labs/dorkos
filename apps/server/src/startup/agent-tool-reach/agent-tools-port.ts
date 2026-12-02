@@ -24,20 +24,31 @@ import {
 import { getRunRecord } from '../../services/runs/index.js';
 import { createRunBindings } from '../../services/runs/run-bindings.js';
 import { createToolsPort, type LoopbackCaller } from '../../services/tools-port/index.js';
+import type { LoopbackHoldOf } from './loopback-hold.js';
 import { registryToolShapes, registryToolSource } from './registry-tool-source.js';
+
+/** What boot composes the loopback tools port from. */
+export interface AgentToolsWiring {
+  /** The machine store, for the binding links. */
+  readonly db: Db;
+  /** The composed capability registry. */
+  readonly registry: CapabilityRegistry;
+  /** The loopback hold (C10-5b); without it every ask answers with the poll payload. */
+  readonly hold?: LoopbackHoldOf;
+}
 
 /**
  * Compose the port and the shapes the listener registers tools with.
  *
- * @param db - The machine store, for the binding links.
- * @param registry - The composed capability registry.
+ * @param wiring - The machine store (for the binding links), the registry, and the hold.
  */
-export function agentToolsPort(
-  db: Db,
-  registry: CapabilityRegistry
-): { port: ToolsPort<LoopbackCaller>; shapes: ToolShapes } {
+export function agentToolsPort(wiring: AgentToolsWiring): {
+  port: ToolsPort<LoopbackCaller>;
+  shapes: ToolShapes;
+} {
+  const { db, registry } = wiring;
   const port = createToolsPort({
-    source: registryToolSource(registry),
+    source: registryToolSource(registry, wiring.hold),
     runs: {
       runOfBinding: (bindingId) => {
         const store = getRunRecord()?.store;
@@ -57,25 +68,23 @@ const composed = new WeakMap<CapabilityRegistry, ReturnType<typeof agentToolsPor
 /**
  * The DorkOS tool server for one loopback turn, over the boot's one port.
  *
- * @param db - The machine store.
- * @param registry - The composed capability registry.
+ * @param wiring - The machine store, the registry and the loopback hold.
  * @param principal - The turn-bound principal the listener verified.
  * @param identity - The agent identity resolved from it.
  * @param hidden - Tools this caller is not shown.
  * @param runtimeHidden - The part of `hidden` its runtime is not shown yet, without Blocked tools.
  */
 export function agentToolsServer(
-  db: Db,
-  registry: CapabilityRegistry,
+  wiring: AgentToolsWiring,
   principal: ServerPrincipalProof,
   identity: AgentIdentity,
   hidden: ReadonlySet<string>,
   runtimeHidden: ReadonlySet<string>
 ): Promise<McpServer> {
-  let wired = composed.get(registry);
+  let wired = composed.get(wiring.registry);
   if (!wired) {
-    wired = agentToolsPort(db, registry);
-    composed.set(registry, wired);
+    wired = agentToolsPort(wiring);
+    composed.set(wiring.registry, wired);
   }
   return createAgentRuntimeMcpServer(wired.port, wired.shapes, principal, identity, {
     hidden,

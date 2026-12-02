@@ -74,7 +74,7 @@ describe('extension secret confirmation', () => {
     }
   );
 
-  it('keeps saving a secret from Wi-Fi refused', async () => {
+  it('keeps saving a secret from the network refused', async () => {
     const res = await owner
       .call('put', '/api/extensions/northwind-tool/secrets/api_key', 'wifi')
       .send({ value: SECRET });

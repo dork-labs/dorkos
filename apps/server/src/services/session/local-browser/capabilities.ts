@@ -300,7 +300,8 @@ export function createLocalBrowserDomain(service: LocalBrowserService): Capabili
                 input.reason,
                 context.identity
                   ? { name: context.identity.displayName, folder: context.identity.agentPath }
-                  : null
+                  : null,
+                context.signal
               ),
             { handingOver: true }
           ),

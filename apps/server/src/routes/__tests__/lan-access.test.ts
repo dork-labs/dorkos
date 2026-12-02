@@ -1,5 +1,5 @@
 /**
- * `/api/lan-access` (DOR-2930): who may turn Wi-Fi access on, the refusal that
+ * `/api/lan-access` (DOR-2930): who may turn network access on, the refusal that
  * walks a person into owner setup, and that turning it off stays open to all.
  *
  * Served behind the real `/api` chain with the session gate stubbed open, the
@@ -126,7 +126,7 @@ describe('POST /api/lan-access { enabled: true }', () => {
     expect(current.writeSetting).not.toHaveBeenCalled();
   });
 
-  it('refuses the signed-in owner on another device: Wi-Fi is turned on at this computer', async () => {
+  it('refuses the signed-in owner on another device: network access is turned on at this computer', async () => {
     vi.mocked(decideSessionGate).mockResolvedValueOnce({
       allowed: true,
       user: { userId: 'owner', credential: 'cookie' },

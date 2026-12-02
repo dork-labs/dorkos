@@ -18,21 +18,21 @@
  *    of the two when the chat is known by two ids. A chat this process never
  *    ran a turn on has no level and keeps the card, so a restart errs toward
  *    asking.
- * 5. The turn read no words from outside the team: neither its outsider mark (a Wi-Fi
+ * 5. The turn read no words from outside the team: neither its outsider mark (a network
  *    sign-in's hold, a stranger, a mini app's post) nor its outside-words note is set
  *    (`turnReadOutsideWords`, DOR-4587), and its level carries no `outsider` mark. The 60-second window everyone is told about is what stands
  *    between any other turn and an irreversible action.
  * 6. DorkOS can say what the action is, in the app's own words. A hold
  *    everyone is told about must be describable.
- * 7. Wi-Fi access is closed (DOR-3242). The owner's own words from Wi-Fi run
+ * 7. Network access is closed (DOR-3242). The owner's own words from the network run
  *    a turn at the agent's level, and over plain `http` a copied sign-in
  *    could be anyone, so no message shown as the owner's is proof enough for
- *    an irreversible action: while Wi-Fi is open, every such call below Full
+ *    an irreversible action: while network access is open, every such call below Full
  *    keeps its card, which only this computer can answer. HTTPS on that path
  *    (DOR-3173) lifts this.
  *
  * A chat SET to Full autonomy skips 4 and 7 (DOR-3394, and the owner's rule
- * that Full has no limits): neither its level nor open Wi-Fi sends its call to
+ * that Full has no limits): neither its level nor open network access sends its call to
  * a card. It still waits out the 60 seconds, which anyone but the agent can
  * cancel. It keeps 5 (DOR-3683): a turn that read an outsider's words asks a
  * person before anything that cannot be undone, at every level.
@@ -93,7 +93,7 @@ export interface HoldEligibilitySources {
    * the live record (`turnReadOutsideWords`) when absent.
    */
   strangerTurn?: (sessionId: string, agentPath: string) => boolean;
-  /** Whether Wi-Fi access is open over plain `http`. */
+  /** Whether network access is open over plain `http`. */
   plainWifiOpen: () => boolean;
   /** Whether the chat is set to Full autonomy (DOR-3394); the live record when absent. */
   chosenFull?: (sessionId: string) => boolean;
@@ -143,7 +143,7 @@ export async function holdRequesterFor(
   const sessionIds = [...new Set([canonicalSessionId, context.sessionId])].filter(
     (id): id is string => typeof id === 'string' && id !== ''
   );
-  // A chat set to Full autonomy asks nobody anything (DOR-3394): open Wi-Fi or a low level does
+  // A chat set to Full autonomy asks nobody anything (DOR-3394): open network access or a low level does
   // not send its call to a card, so it waits out the same window as any Full chat's. A turn that
   // read an outsider's words is the one exception (DOR-3683): a destructive action cannot be
   // undone, so it keeps its card at every level, Full included.
@@ -173,11 +173,11 @@ export async function holdRequesterFor(
   };
 }
 
-/** What a call kept to its card only because Wi-Fi access is open says on the card. */
+/** What a call kept to its card only because network access is open says on the card. */
 export const WIFI_KEEPS_CARD = Object.freeze({ keptCardBecause: 'wifi-open' as const });
 
 /**
- * Whether open Wi-Fi access is the one reason this call keeps its card: it is
+ * Whether open network access is the one reason this call keeps its card: it is
  * open, and with it closed the call would have waited out the window.
  */
 async function keptOnlyForWifi(
@@ -221,7 +221,7 @@ async function stillEligible(
  * @param context - The invocation context the surface supplied.
  * @param preflight - The connector preflight's result for this call.
  * @param sources - What eligibility reads; the live server by default.
- * @returns The wait to run; {@link WIFI_KEEPS_CARD} when open Wi-Fi access is
+ * @returns The wait to run; {@link WIFI_KEEPS_CARD} when open network access is
  *   the one reason it keeps the card, so the card can say so; or `undefined`.
  */
 export async function cancelWindowFor(

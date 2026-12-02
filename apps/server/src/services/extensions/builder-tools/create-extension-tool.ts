@@ -118,7 +118,7 @@ export function createCreateExtensionHandler(
         });
       }
       // New code follows the agent's level (DOR-3440): at Full it approves itself with one
-      // Activity line. Below Full, under a ceiling or holding a Wi-Fi mark (a raise, which a mark
+      // Activity line. Below Full, under a ceiling or holding a network mark (a raise, which a mark
       // still holds back), it waits for a person and is pinned to its files, so an edit waits again.
       // A turn that carries the outsider mark, or read outside words, or that nobody can name,
       // never approves its own mini app, at Full or not: it waits for a yes from someone other

@@ -1,7 +1,10 @@
-import { expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BrowserPageClosing } from '../leases/page-closing.js';
 import { captureHandoffClose } from '../handoff-guards/handoff-close.js';
 import { prepareHandoffPage, requireHandoffPage } from '../handoff-guards/prepare-handoff.js';
+import { launchHandoffSignIn } from '../handoff-guards/launch-admission.js';
+import { HandoffPreparation } from '../handoff-guards/handoff-preparation.js';
+import { CLOSING_FAILED_MESSAGE, CLOSING_MESSAGE } from '../lifecycle.js';
 import type { HandoverBrowser } from '../handover.js';
 import type { LocalBrowserState } from '@dorkos/shared/local-browser';
 
@@ -166,4 +169,69 @@ it('refuses a replacement already pending when admission names the previous conn
       profileId: 'profile-a',
     })
   ).toThrow(expect.objectContaining({ code: 'site_changed' }));
+});
+
+// DOR-4820: on a busy Mac, persistent Chrome's close resolved at 2.1-2.3 s, past the 2 s
+// person-facing answer, and the whole handoff failed. The handoff waits on its own close longer.
+describe('the handoff waits on the close it started', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('goes on when its close settles after 2 s', async () => {
+    vi.useFakeTimers();
+    const f = fixture();
+    const proof = captureHandoffClose(f.host);
+    const closing = proof.close();
+    await vi.advanceTimersByTimeAsync(2_500);
+    f.settle();
+    await expect(closing).resolves.toBeUndefined();
+    expect(() => proof.assertClosed()).not.toThrow();
+    expect(f.disconnect).toHaveBeenCalledOnce();
+  });
+
+  it('still refuses a close that never settles, after its own bound', async () => {
+    vi.useFakeTimers();
+    const f = fixture();
+    const closing = captureHandoffClose(f.host).close();
+    const refused = expect(closing).rejects.toMatchObject({
+      code: 'busy',
+      message: CLOSING_MESSAGE,
+    });
+    await vi.advanceTimersByTimeAsync(17_000);
+    await refused;
+    expect(f.closing.active).toBe(true);
+  });
+
+  it('a close that fails while it waits still asks for a restart', async () => {
+    vi.useFakeTimers();
+    const f = fixture();
+    const closing = captureHandoffClose(f.host).close();
+    const refused = expect(closing).rejects.toMatchObject({ message: CLOSING_FAILED_MESSAGE });
+    await vi.advanceTimersByTimeAsync(2_500);
+    f.fail(new Error('close failed'));
+    await refused;
+  });
+
+  it('a cancel during the wait stops it, opens no sign-in window and keeps the close', async () => {
+    vi.useFakeTimers();
+    const f = fixture();
+    const preparation = new HandoffPreparation();
+    const start = vi.fn();
+    const handoff = preparation.run(undefined, (signal) =>
+      launchHandoffSignIn(
+        {} as HandoverBrowser,
+        { start } as never,
+        '/made-up/data',
+        { close: captureHandoffClose(f.host), profileId: 'profile-a' } as never,
+        {} as never,
+        signal
+      )
+    );
+    const refused = expect(handoff).rejects.toMatchObject({ code: 'cancelled' });
+    await vi.advanceTimersByTimeAsync(2_500);
+    await preparation.cancel();
+    await refused;
+    expect(start).not.toHaveBeenCalled();
+    expect(f.closing.active).toBe(true);
+    f.settle();
+  });
 });

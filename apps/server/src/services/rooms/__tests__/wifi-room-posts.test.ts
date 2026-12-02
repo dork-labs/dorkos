@@ -1,5 +1,5 @@
 /**
- * A room post a person writes from Wi-Fi holds the turns it starts to the
+ * A room post a person writes from the network holds the turns it starts to the
  * runtime's default (DOR-3037), and that hold follows a mention the answering
  * agent makes, through the REAL room service, store, author registry and
  * trigger dispatcher. Only the turn runner stands in.
@@ -50,7 +50,7 @@ async function ranAt(sessionId: string, mode: string, opts?: MessageOpts): Promi
   }
 }
 
-describe('a room post from Wi-Fi', () => {
+describe('a room post from the network', () => {
   let service: RoomService;
   let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let channel: RoomWithRoster;
@@ -100,7 +100,7 @@ describe('a room post from Wi-Fi', () => {
     service.post(channel.id, viewer, { authorId: human, text: '@ana hello' });
     await settleUntil(() => turnsOf('/agents/ana').length === 1, 'Ana was asked');
     const anaSession = turnsOf('/agents/ana')[0]!.sessionId!;
-    // Her next turn answers a Wi-Fi post, so it runs held: an agent set to
+    // Her next turn answers a network post, so it runs held: an agent set to
     // Full autonomy runs that turn at Default, and it is marked.
     await ranAt(anaSession, 'bypassPermissions', { permissionCeiling: 'runtime-default' });
 
@@ -118,7 +118,7 @@ describe('a room post from Wi-Fi', () => {
   });
 });
 
-describe('a Wi-Fi room post across a restart', () => {
+describe('a network room post across a restart', () => {
   it('owes no turn after the restart, so its hold, kept in memory, is never needed again', async () => {
     // The pending turn is process memory (`room-collect.ts`): a restart drops
     // it, and the post is answered only as background to the next post's turn.

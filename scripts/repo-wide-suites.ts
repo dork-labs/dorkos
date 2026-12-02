@@ -38,6 +38,8 @@ export const REPO_WIDE_SUITES = [
   // census and the server's hand-written OpenAPI registry (DOR-4996).
   '__tests__/check-api-lint.test.ts',
   '__tests__/check-api-lint-list-paging-exemptions.test.ts',
+  // Reads the hand-route allowlist beside the document and the route census (DOR-4978).
+  '__tests__/check-api-lint-undocumented-route.test.ts',
   '__tests__/check-api-lint-verb-path-exceptions.test.ts',
   '__tests__/check-boundary.test.ts',
   // Reads package.json, lefthook.yml and ci/required-checks.json (DOR-4947).
@@ -94,6 +96,8 @@ export const REPO_WIDE_SUITES = [
   '__tests__/openapi-version.test.ts',
   // Walks every shipped app and package for network senders (DOR-4990).
   '__tests__/outbound-census.test.ts',
+  // Reads every workflow and Dockerfile for installs of the packed CLI (DOR-5609).
+  '__tests__/packaged-install-publish-age.test.ts',
   '__tests__/playwright-apt-debs.test.ts',
   // Reads test.yml, browser-test.yml, docs-openapi-check.yml,
   // release-branch-contents.yml and changelog-fragment-check.yml (DOR-4639).

@@ -23,7 +23,11 @@ fi
 cd "$repo_root"
 if [[ -z "$image" ]]; then
   image="dorkos-community-acceptance:local"
-  docker build -f "$SPACE_DIR/acceptance/Dockerfile" --build-arg "SPACE_DIR=$SPACE_DIR" -t "$image" .
+  # The packed CLI installs only dependency versions published at least 24 hours
+  # ago (DOR-5609): a version minutes old can still answer 404 for its tarball.
+  npm_before="$(node -e 'process.stdout.write(new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())')"
+  docker build -f "$SPACE_DIR/acceptance/Dockerfile" --build-arg "SPACE_DIR=$SPACE_DIR" \
+    --build-arg "NPM_BEFORE=$npm_before" -t "$image" .
 fi
 mkdir -p .temp/community-acceptance
 output="$(mktemp -d "$repo_root/.temp/community-acceptance/run.XXXXXX")"

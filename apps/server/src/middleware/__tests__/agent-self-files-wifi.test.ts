@@ -1,8 +1,8 @@
 /**
- * From Wi-Fi, a person cannot rewrite an agent's instructions (DOR-3037):
+ * From the network, a person cannot rewrite an agent's instructions (DOR-3037):
  * SOUL.md, NOPE.md, MEMORY.md, HEARTBEAT.md, the persona and its switch, the
  * personality dials and the convention switches. Every turn reads them at the
- * agent's own level, so those words would outlive the Wi-Fi cap. Every other
+ * agent's own level, so those words would outlive the network cap. Every other
  * field passes, and so does every field at this computer. A turn that read
  * outsider words is refused the same fields through `update_agent`.
  */
@@ -28,7 +28,7 @@ vi.mock('../../services/core/config-manager.js', () => ({
 
 const target = swappableServer();
 
-/** A route behind the guard, reached from Wi-Fi when the request says so. */
+/** A route behind the guard, reached from the network when the request says so. */
 function app() {
   const routes = new Hono<ApiEnv>();
   routes.patch('/current', refuseAgentSelfFilesFromWifi, (c) => c.json({ ok: true }));
@@ -46,7 +46,7 @@ function app() {
   );
 }
 
-describe('PATCH /api/agents/current from Wi-Fi', () => {
+describe('PATCH /api/agents/current from the network', () => {
   it.each([
     ['heartbeatContent', 'wake: timed'],
     ['soulContent', 'Kind.'],
@@ -66,7 +66,7 @@ describe('PATCH /api/agents/current from Wi-Fi', () => {
     expect(res.body).toMatchObject({ code: 'not_from_wifi', detail: WIFI_AGENT_FILES_REFUSAL });
   });
 
-  it('takes any other field from Wi-Fi, and every field at this computer', async () => {
+  it('takes any other field from the network, and every field at this computer', async () => {
     const name = await request(app())
       .patch('/api/agents/current')
       .set('x-test-via', 'wifi')

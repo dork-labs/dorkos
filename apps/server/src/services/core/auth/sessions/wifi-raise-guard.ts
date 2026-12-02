@@ -1,12 +1,12 @@
 /**
- * From Wi-Fi, permissions may go down, never up (DOR-3037; plan
+ * From the network, permissions may go down, never up (DOR-3037; plan
  * `2026-10-accounts-and-devices`).
  *
- * A turn started from Wi-Fi runs at the runtime's default at most
- * (`./wifi-turn-ceiling.ts`). A Wi-Fi sign-in that could raise a chat's mode, a
+ * A turn started from the network runs at the runtime's default at most
+ * (`./wifi-turn-ceiling.ts`). A network sign-in that could raise a chat's mode, a
  * schedule's mode, an agent's permissions, the preset or a Files & commands
  * stop would undo that for every turn started anywhere else. So each of those
- * writes is allowed from Wi-Fi only when it tightens or keeps the level, and is
+ * writes is allowed from the network only when it tightens or keeps the level, and is
  * otherwise refused with {@link WIFI_RAISE_REFUSAL}. Pausing, Careful and Deny
  * always tighten, so they stay allowed.
  *
@@ -33,13 +33,13 @@ import {
 import { STATE_RANK, STOP_RANK } from '../../permissions/arrival-narrowing.js';
 import { NOT_FROM_WIFI } from './wifi-level.js';
 
-/** What a Wi-Fi sign-in reads when a write would raise permissions. */
+/** What a network sign-in reads when a write would raise permissions. */
 export const WIFI_RAISE_REFUSAL = 'Raising permissions works only at this computer.';
 
-/** What a Wi-Fi sign-in reads when it tries to undo a permission change. */
+/** What a network sign-in reads when it tries to undo a permission change. */
 export const WIFI_UNDO_REFUSAL = 'Undo permission changes at this computer.';
 
-/** The refusal body for a raise from Wi-Fi. */
+/** The refusal body for a raise from the network. */
 export function wifiRaiseRefusal(): { error: string; code: typeof NOT_FROM_WIFI } {
   return { error: WIFI_RAISE_REFUSAL, code: NOT_FROM_WIFI };
 }

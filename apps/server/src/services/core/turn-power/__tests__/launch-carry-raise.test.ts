@@ -1,5 +1,5 @@
 /**
- * A Wi-Fi hold on an agent's turn rides onto the chat it starts, over the API
+ * A network hold on an agent's turn rides onto the chat it starts, over the API
  * (`POST /:id/messages`) and with `session_start`, as a mark, never a ceiling
  * (DOR-3561, Security on #3280): the new chat keeps its level, and is refused a
  * raise. Driven through the real launch spreads, the real level record and the
@@ -35,7 +35,7 @@ vi.mock('../../runtime-registry.js', () => ({
     getSessionSettings: async () => null,
   },
 }));
-// The request is not from Wi-Fi: only the agent's own turn can carry a hold.
+// The request is not from the network: only the agent's own turn can carry a hold.
 vi.mock('../../auth/sessions/wifi-turn-ceiling.js', () => ({ wifiTurnCeiling: () => ({}) }));
 vi.mock('../../auth/index.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../auth/index.js')>()),
@@ -83,7 +83,7 @@ async function startedMayRaise(sessionId: string, opts: MessageOpts): Promise<bo
 
 afterEach(() => resetLiveOutsiderTurns());
 
-describe('POST /:id/messages from an agent whose turn holds a Wi-Fi mark', () => {
+describe('POST /:id/messages from an agent whose turn holds a network mark', () => {
   it('starts a chat that keeps its level and is refused a raise', async () => {
     const held = countWhileRunning(
       { forAgent: BO },
@@ -109,7 +109,7 @@ describe('POST /:id/messages from an agent whose turn holds a Wi-Fi mark', () =>
   });
 });
 
-describe('session_start from a chat whose turn holds a Wi-Fi mark', () => {
+describe('session_start from a chat whose turn holds a network mark', () => {
   it('starts a chat that keeps its level and is refused a raise', async () => {
     await runTurn('held-starter', { permissionCeiling: 'runtime-default' });
 

@@ -1,5 +1,5 @@
 /**
- * The orderings the Wi-Fi checks share (DOR-3037): a mode, a permission state,
+ * The orderings the network checks share (DOR-3037): a mode, a permission state,
  * a Files & commands stop and a settings patch, each judged raise or not by
  * the product's own ranks. Where a result cannot be told, it is a raise.
  */

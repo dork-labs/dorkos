@@ -141,7 +141,7 @@ function isUnanswered(
 ): boolean {
   if (own.includes(entry.authorId)) return false;
   // Strangers never shape a beat (§3.3), and neither does a post written from
-  // Wi-Fi: a beat runs at the agent's own level, and the post's own turn was
+  // the network: a beat runs at the agent's own level, and the post's own turn was
   // held to the default (DOR-3037).
   if (isExternalNaturalKey(entry.naturalKey) || entry.heldToDefault) return false;
   const addressed = seat.kind === 'dm' || mentionIds(entry.mentions).some((id) => own.includes(id));

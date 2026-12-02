@@ -1,6 +1,6 @@
 /**
  * An agent whose access was turned off meets the gate's own refusal
- * (`permission_blocked`, not approvable) on the doors Wi-Fi batch 1 moved onto
+ * (`permission_blocked`, not approvable) on the doors network batch 1 moved onto
  * the capability mount (DOR-4978), before any handler runs. On purpose: a
  * revoked token reaches nothing above reading. The hand routes answered it
  * `operator_only`, or ran the crash report, the port check, a window's

@@ -73,6 +73,8 @@ To move one:
 
 An allowlisted route keeps its hand route and a hand `registerPath` in `services/core/openapi-registry.ts`; validate the body with `Schema.safeParse(readJsonBody(c))` and answer `validationProblem(c, error)` (a 400 problem). Every failure is a problem document; see [Errors](#errors).
 
+**Kept out of the document on purpose.** A few allowlisted routes are never a callable API: a page a browser renders (`html-page`), a callback in another side's shape (`callback`), the document itself (`health-docs`), or a sign-in step with no session yet (`sign-in-handshake`). Their entry carries `keptOut`, set to its category; the entry's reason says why, once. `undocumented-route` skips them, and fails outright when one is documented or no longer served. Only api-lint reads `keptOut`: it never changes the session gate, a rate limit or which tools an agent sees (`http/__tests__/kept-out-census.test.ts` pins each entry and that rule). Adding one is a change Security reads.
+
 ## Operation ids
 
 Every operation in the document has an `operationId`. It is the name a generated client calls the operation by, so **changing one is an API change**, even when the path stays put. The docs site still files its pages by path and method (`name: { algorithm: 'v1' }` in `apps/site/scripts/generate-api-docs.ts`), so an id change moves no page URL.
@@ -371,17 +373,17 @@ Every rule is counted per **route group**, the first path segment under `/api` (
 
 Every rule blocks except `hand-registered-path`, which is **advisory** (`blocking: false` in `RULES`, `rules.ts`). It is still measured, written to the baseline and lowered by `--update`, but it prints as an advisory line and never fails the check. A call that documents a route on the hand-route allowlist is not counted. It flips to blocking in the PR that empties the pending list (`hand-routes/pending.json`): until then hand routes still wait to move, and blocking would freeze them.
 
-| Rule                   | A finding is                                                                                                                                                                                                                                                                                                                                                                      | The fix                                                                                                          |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `operation-id`         | An operation with no `operationId`. Two operations sharing one id **always fail**, whatever the baseline says; ids that match once lowercased with underscores removed count as shared, as they do for the generator.                                                                                                                                                             | Give each new operation a unique `operationId`.                                                                  |
-| `verb-path`            | A static path segment that is a command word (`COMMAND_WORDS` in `rules.ts`, or any segment ending in `-all`). `pause`, `resume`, `halt`, `install`, `fork`, `merge` and `trigger` are allowed (`ALLOWED_VERBS`).                                                                                                                                                                 | Name the resource and let the method be the action: `POST /things`, not `POST /things/create`.                   |
-| `param-name`           | A resource whose `{param}` goes by more than one name in its group (`/rooms/{id}` beside `/rooms/{roomId}`): distinct names minus one.                                                                                                                                                                                                                                            | Use the name the group already uses.                                                                             |
-| `error-missing`        | An operation with no 4xx or 5xx response.                                                                                                                                                                                                                                                                                                                                         | Declare the error responses the handler can send.                                                                |
-| `error-shape`          | A 4xx or 5xx response with no body, or whose body is not a shared error schema (`SHARED_ERROR_SCHEMAS`: `Problem`, `AuthRequired`, `StepUpRequired`, `PasskeyCheckRequired`), an extension of one, or a choice between them.                                                                                                                                                      | Declare it with `problemResponse()`.                                                                             |
-| `list-paging`          | A GET whose last segment is static and whose 200 body is a list, but which lacks a `cursor` and `limit` query parameter or a `nextCursor` in its body.                                                                                                                                                                                                                            | Page the list: accept `cursor` and `limit`, return `nextCursor`.                                                 |
-| `undocumented-route`   | A served route (from the census) with no documented operation. `ALL` middleware, wildcards, `/api/test` and `/api/ext/{id}` are left out; parameter names are ignored when matching. Known gap: an `ALL` or `/*` route answers requests but is never counted here, so a route served only that way can stay undocumented without a finding.                                       | Document the route, then regenerate the docs (above).                                                            |
-| `unserved-operation`   | A documented operation no served route answers.                                                                                                                                                                                                                                                                                                                                   | Serve it, or remove it from the document.                                                                        |
-| `hand-registered-path` | Advisory. A `registerPath(` call site in the hand registry: `openapi-registry.ts`, `services/core/openapi/*.ts`, and any `*-openapi.ts` or `openapi.ts` under `apps/server/src`, less calls whose literal method and path are on the hand-route allowlist. It counts call sites, not paths, so a loop that registers several paths counts once (`computer-openapi.ts` does this). | Move the route onto a capability `http` surface ([Moving a hand route](#moving-a-hand-route-onto-a-capability)). |
+| Rule                   | A finding is                                                                                                                                                                                                                                                                                                                                                                                                                                      | The fix                                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `operation-id`         | An operation with no `operationId`. Two operations sharing one id **always fail**, whatever the baseline says; ids that match once lowercased with underscores removed count as shared, as they do for the generator.                                                                                                                                                                                                                             | Give each new operation a unique `operationId`.                                                                  |
+| `verb-path`            | A static path segment that is a command word (`COMMAND_WORDS` in `rules.ts`, or any segment ending in `-all`). `pause`, `resume`, `halt`, `install`, `fork`, `merge` and `trigger` are allowed (`ALLOWED_VERBS`).                                                                                                                                                                                                                                 | Name the resource and let the method be the action: `POST /things`, not `POST /things/create`.                   |
+| `param-name`           | A resource whose `{param}` goes by more than one name in its group (`/rooms/{id}` beside `/rooms/{roomId}`): distinct names minus one.                                                                                                                                                                                                                                                                                                            | Use the name the group already uses.                                                                             |
+| `error-missing`        | An operation with no 4xx or 5xx response.                                                                                                                                                                                                                                                                                                                                                                                                         | Declare the error responses the handler can send.                                                                |
+| `error-shape`          | A 4xx or 5xx response with no body, or whose body is not a shared error schema (`SHARED_ERROR_SCHEMAS`: `Problem`, `AuthRequired`, `StepUpRequired`, `PasskeyCheckRequired`), an extension of one, or a choice between them.                                                                                                                                                                                                                      | Declare it with `problemResponse()`.                                                                             |
+| `list-paging`          | A GET whose last segment is static and whose 200 body is a list, but which lacks a `cursor` and `limit` query parameter or a `nextCursor` in its body.                                                                                                                                                                                                                                                                                            | Page the list: accept `cursor` and `limit`, return `nextCursor`.                                                 |
+| `undocumented-route`   | A served route (from the census) with no documented operation. `ALL` middleware, wildcards, `/api/test`, `/api/ext/{id}` and the allowlist's `keptOut` routes are left out (a `keptOut` route that is documented or not served fails outright); parameter names are ignored when matching. Known gap: an `ALL` or `/*` route answers requests but is never counted here, so a route served only that way can stay undocumented without a finding. | Document the route, then regenerate the docs (above).                                                            |
+| `unserved-operation`   | A documented operation no served route answers.                                                                                                                                                                                                                                                                                                                                                                                                   | Serve it, or remove it from the document.                                                                        |
+| `hand-registered-path` | Advisory. A `registerPath(` call site in the hand registry: `openapi-registry.ts`, `services/core/openapi/*.ts`, and any `*-openapi.ts` or `openapi.ts` under `apps/server/src`, less calls whose literal method and path are on the hand-route allowlist. It counts call sites, not paths, so a loop that registers several paths counts once (`computer-openapi.ts` does this).                                                                 | Move the route onto a capability `http` surface ([Moving a hand route](#moving-a-hand-route-onto-a-capability)). |
 
 **What `list-paging` counts as a list.** The 200 body, or any one member of its `oneOf`, `anyOf` or `allOf` judged on its own (so an `allOf` errs toward counting), is a top-level array, or an object that wraps a collection. An object wraps one when at least one property is an array whose items are not plain values, or when every property is an array (`{ files: string[] }`: paths, ids and tags grow without bound). Items are plain when they are an `enum`, directly or through a `$ref`, or every listed type is `string`, `number`, `integer`, `boolean` or `null`; an array with no item schema is not plain. An `id` property makes the object one resource that holds arrays (an agent manifest), except when the segment before the last is a parameter (`/rooms/{id}/members`), where the `id` names the parent and the body is judged as a list. The object's other properties are not judged, because real lists carry `warnings` or counts beside their rows (`GET /api/sessions`).
 
@@ -1381,51 +1383,34 @@ Get a single binding by ID.
 
 ### POST /api/relay/bindings
 
-Create a new adapter-agent binding. Zod-validated via `CreateBindingRequestSchema`.
+Create a new adapter-agent binding (`relay.create_binding`, the `binding_create` tool's own act). Takes the fields of `CreateBindingRequestSchema`; `adapterId` and `agentId` are required, everything else defaults to the narrowest new route (`permissionMode: 'default'`, `canInitiate: false`, `bridge: 'off'`).
 
-**Request body:**
-
-```json
-{
-  "adapterId": "telegram",
-  "agentId": "my-agent",
-  "projectPath": "/path/to/project",
-  "chatId": "12345",
-  "channelType": "telegram",
-  "sessionStrategy": "per-chat",
-  "label": "Telegram to project agent"
-}
-```
-
-`adapterId`, `agentId`, and `projectPath` are required. `sessionStrategy` defaults to `per-chat`. `permissionMode` defaults to `acceptEdits` (controls the Claude Code permission mode for sessions created by this binding). `chatId`, `channelType`, and `label` are optional.
+A route wider than those defaults is refused whole with `403 chat_route_widens`: send it to `POST /api/relay/bindings/widenings`. The server decides what widens (`lib/relay/chat-route-widening.ts`).
 
 **Responses:**
 
 - `201` - `{ binding: AdapterBinding }`
-- `400` - Validation error
+- `400` - Validation error, or an unknown connection or agent
+- `403` - `chat_route_widens`
+- `409` - `chat_already_bound`, with `conflict`
 - `503` - Binding subsystem not available
 
 ### PATCH /api/relay/bindings/:id
 
-Update an existing binding's fields.
-
-**Request body:** Partial update — all fields optional:
-
-```json
-{
-  "sessionStrategy": "per-chat",
-  "label": "Updated label",
-  "chatId": "67890",
-  "channelType": "telegram"
-}
-```
+Change a binding (`relay.update_binding`), in ways that let no more people outside reach the agent: a rename, a stricter mode, turning something off, adding a chat filter. A change that widens (a looser mode, turning receiving, replying, starting chats or the route on, clearing or changing its chat, a room channel, a room) or a move (`agentId`) is refused whole with `403 chat_route_widens`, nothing applied.
 
 **Responses:**
 
 - `200` - `{ binding: AdapterBinding }`
-- `400` - Validation error
+- `400` - Validation error, or `agentId` sent with other fields
+- `403` - `chat_route_widens`
 - `404` - Binding not found
+- `412` - The route changed since the change was judged
 - `503` - Binding subsystem not available
+
+### POST /api/relay/bindings/widenings
+
+A change that widens a binding, a wider new binding (no `bindingId`), or a move (`{ bindingId, agentId }` alone): `relay.widen_binding`. A person's door, held for "Confirm it's you" at the front door (`428`). A confirm on a route that changed while the sheet was up answers `412`. An agent's widening change to a stored route goes on the owner's card (`428 agent_raise_card`); an agent's new route or move is refused `person_only`.
 
 ### DELETE /api/relay/bindings/:id
 

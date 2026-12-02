@@ -2,8 +2,10 @@ import { CircleAlert, Trash2 } from 'lucide-react';
 import type { AccountUsage } from '@dorkos/shared/account-usage';
 import type { ServerConfig } from '@dorkos/shared/types';
 import { accountWindow, cn, shortenHomePath } from '@/layers/shared/lib';
+import { useIsMobile } from '@/layers/shared/model';
 import { Button, buttonVariants, UsageBar } from '@/layers/shared/ui';
-import { AccountSigninIdentity } from '@/layers/entities/runtime';
+import { AccountSigninIdentity, SignInAgain, useAccountRowState } from '@/layers/entities/runtime';
+import { AccountSignedOutLine } from './AccountSignedOut';
 import { AccountColorControl } from './AccountColorControl';
 import { AccountRowRules, type AccountRule } from './AccountRowRules';
 
@@ -12,7 +14,8 @@ type Account = NonNullable<ServerConfig['claudeCode']>['accounts'][number];
 /**
  * One account: what it is called, where it lives, and whether DorkOS can read
  * it. A registered account can be removed; this computer's own sign-in (Main,
- * passed without `onRemove`) cannot.
+ * passed without `onRemove`) cannot. Signed out, it says who waits on it and
+ * puts "Sign in again" where its usage bars stand (DOR-3115).
  */
 export function ClaudeAccountRow({
   name,
@@ -42,6 +45,10 @@ export function ClaudeAccountRow({
   /** The account's identity and usage, present only while the identity gate is open. */
   identity: { usage: AccountUsage | undefined } | null;
 }) {
+  const signedOut = useAccountRowState(rule?.accountId, signInState).kind === 'signed-out';
+  // On a phone the button goes under the status line, so the name keeps its width.
+  const signInBeside = !useIsMobile();
+  const signIn = <SignInAgain accountRoot={account.path} name={name} />;
   return (
     <div className="flex items-start gap-3" data-testid="claude-account-row">
       {identity && (
@@ -63,12 +70,19 @@ export function ClaudeAccountRow({
         <p className="text-muted-foreground truncate font-mono text-xs" title={account.path}>
           {shortenHomePath(account.path)}
         </p>
-        <AccountSigninIdentity
-          accountId={rule?.accountId}
-          accountRoot={account.path}
-          name={name}
-          signInState={signInState}
-        />
+        {signedOut ? (
+          <>
+            <AccountSignedOutLine accountId={rule?.accountId} name={name} />
+            {!signInBeside && <div className="mt-2">{signIn}</div>}
+          </>
+        ) : (
+          <AccountSigninIdentity
+            accountId={rule?.accountId}
+            accountRoot={account.path}
+            name={name}
+            signInState={signInState}
+          />
+        )}
         {rule && <AccountRowRules name={name} rule={rule} disabled={disabled} />}
         {!account.isAccountRoot && (
           <p
@@ -80,12 +94,14 @@ export function ClaudeAccountRow({
           </p>
         )}
       </div>
-      {identity && (
-        <div className="w-36 shrink-0 space-y-1 pt-0.5">
-          <UsageBar window={accountWindow(identity.usage, 'five_hour')} label="5h" compact />
-          <UsageBar window={accountWindow(identity.usage, 'seven_day')} label="wk" compact />
-        </div>
-      )}
+      {signedOut
+        ? signInBeside && <div className="w-36 shrink-0 pt-0.5">{signIn}</div>
+        : identity && (
+            <div className="w-36 shrink-0 space-y-1 pt-0.5">
+              <UsageBar window={accountWindow(identity.usage, 'five_hour')} label="5h" compact />
+              <UsageBar window={accountWindow(identity.usage, 'seven_day')} label="wk" compact />
+            </div>
+          )}
       {onRemove ? (
         <Button
           variant="ghost"

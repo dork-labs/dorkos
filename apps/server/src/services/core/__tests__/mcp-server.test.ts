@@ -131,7 +131,7 @@ describe('createExternalMcpServer', () => {
     expect(server.version).toBe('1.0.0');
   });
 
-  it('registers all 59 tools', () => {
+  it('registers all 60 tools', () => {
     // Purpose: regression guard against accidental tool omissions or additions.
     // This count changes intentionally when new MCP tools are added: 40 legacy
     // hand-registered + 10 operator capabilities + `list_capabilities` from the
@@ -181,9 +181,10 @@ describe('createExternalMcpServer', () => {
     // `memory_read` (ADR 261017-153539). 57 -> 58 for `agent_instructions`, the
     // template every agent is told (spec `context-viewer` phase 3). 58 -> 59
     // for `update_agent_config`, one setup file under an agent's `.claude/`
-    // (DOR-4266).
+    // (DOR-4266). 59 -> 60 for `accounts_usage_breakdown`, who used an
+    // account's window (DOR-3590).
     createExternalMcpServer(createMinimalDeps());
-    expect(registeredTools).toHaveLength(59);
+    expect(registeredTools).toHaveLength(60);
   });
 
   it('registers all expected tool names', () => {

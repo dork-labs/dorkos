@@ -65,7 +65,7 @@ function isCredentialAttempt(method: string, path: string): boolean {
 }
 
 /**
- * The endpoints that try a credential: the two password ones, a Wi-Fi
+ * The endpoints that try a credential: the two password ones, a network
  * device's one-time code, and the owner's passkey (DOR-4744, DOR-3647).
  */
 const CREDENTIAL_PATHS: ReadonlySet<string> = new Set([
@@ -157,7 +157,7 @@ export function buildAuthRateLimiter(
  * gives its count back.
  *
  * So that a guesser can never lock the owner out, the count is kept apart for
- * each way in (the tunnel, Wi-Fi, managed remote access, ...), and a sign-in at
+ * each way in (the tunnel, the network, managed remote access, ...), and a sign-in at
  * this computer is never counted or refused here at all.
  */
 const DEFAULT_MAX_ACCOUNT_FAILURES = 20;

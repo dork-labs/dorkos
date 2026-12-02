@@ -69,7 +69,7 @@ export const NEVER_ASK_HOOK_TIMEOUT_MS = 5_000;
 
 /** Tools refused outright in a held or marked turn: the accounts. */
 const NEVER_IN_A_HELD_OR_MARKED_TURN: ReadonlySet<string> = new Set(
-  ['accounts_usage', 'accounts_probe'].map(inSessionToolName)
+  ['accounts_usage', 'accounts_probe', 'accounts_usage_breakdown'].map(inSessionToolName)
 );
 
 /** `chat_send`, refused only in a turn held for a stranger (DOR-3390). */
@@ -139,7 +139,7 @@ export async function neverAskAllows(
   if (mcpServer?.source !== 'sdk') return false;
   if (!DORKOS_AGENT_TOOLS.has(toolName)) return false;
   if (toolName === CHAT_SEND_QUALIFIED) {
-    // A held turn (a Wi-Fi sign-in's) passes nothing on.
+    // A held turn (a network sign-in's) passes nothing on.
     if (heldForOutsider(session)) return false;
   } else if (NEVER_IN_A_HELD_OR_MARKED_TURN.has(toolName)) {
     if (ceilingOn(session) !== 'none') return false;

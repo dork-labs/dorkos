@@ -127,7 +127,7 @@ export class RoomPosting {
    * @param input - The post itself; see {@link RoomPostInput}, which documents each field.
    * @param authorLevel - The level the turns this post starts are held to, for
    *   a tool post a verified session made (see {@link RoomPosting.postFromTool}),
-   *   or `'runtime-default'` for a person's post from Wi-Fi (DOR-3037).
+   *   or `'runtime-default'` for a person's post from the network (DOR-3037).
    * @returns The committed entry, carrying what writing it asked of the room —
    *   see {@link PostedEntry}.
    */
@@ -139,7 +139,7 @@ export class RoomPosting {
     carryWordsFrom?: readonly (string | null | undefined)[],
     postBind?: (entryId: string, tx: DbTransaction, seq: number) => void
   ): PostedEntry {
-    const room = this.visibility.requireVisibleRoom(roomId, viewer.authorId);
+    const room = this.visibility.requireVisibleRoom(roomId, viewer);
     if (room.archived) throw new RoomError('ROOM_ARCHIVED', 'This room is archived');
     // Seeing a room is not being in it. The owner can see every room but still
     // has to join one before speaking in it; for everybody else the visibility
@@ -260,7 +260,7 @@ export class RoomPosting {
     },
     postBind?: (entryId: string, tx: DbTransaction, seq: number) => void
   ): PostedEntry {
-    const room = this.visibility.requireVisibleRoom(roomId, viewer.authorId);
+    const room = this.visibility.requireVisibleRoom(roomId, viewer);
     // The turn this post is being made from inside, when there is one. Read
     // once, before every refusal below, because two separate things need it: the
     // ceiling, and the answer/session pointers a tool post has never carried.
@@ -384,7 +384,7 @@ export class RoomPosting {
     },
     postBind: (entryId: string, tx: DbTransaction, seq: number) => void
   ): PostedEntry {
-    this.visibility.requireVisibleRoom(roomId, viewer.authorId);
+    this.visibility.requireVisibleRoom(roomId, viewer);
     if (this.triggers.stoppedIn(roomId, input.authorId)) {
       throw new RoomError('TURN_WAS_STOPPED', 'This conversation was stopped.');
     }

@@ -971,7 +971,7 @@ describe('dispatchMessage — the degradation ladder (task 4.4)', () => {
   // Red when: the carried-mark half of the guard in `dispatchMessage` is removed (Security M1 on
   // #3280). A held agent's words over the API carry the hold as a mark, with no ceiling, so only
   // that half keeps them out of an unmarked running turn in another of its chats.
-  it('queues a steer or stage that carries a Wi-Fi hold rather than join an unmarked turn (DOR-3561)', async () => {
+  it('queues a steer or stage that carries a network hold rather than join an unmarked turn (DOR-3561)', async () => {
     withCapabilities({ supportsSteer: true, supportsContextStaging: true });
     const first = gate();
     runtime.withScenarios([heldTurn(first.wait), quickTurn(), quickTurn()]);

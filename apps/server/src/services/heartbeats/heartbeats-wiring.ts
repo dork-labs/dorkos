@@ -26,7 +26,6 @@ import { configManager } from '../core/config-manager.js';
 import { runsSchedules } from '../core/agent-computer/sealed.js';
 import { runtimeRegistry } from '../core/runtime-registry.js';
 import type { TodoPromiseService } from '../todos/index.js';
-import { resolveAgentIdForPath } from '../mesh/agent-path-lookup.js';
 import { resolveSessionCwd } from '../workspace/resolve-session-cwd.js';
 import { auditTrail } from '../audit/audit-trail.js';
 import { liveWakersOffReader } from './wakers-off/live-wakers-off.js';
@@ -215,7 +214,7 @@ export function startHeartbeats(deps: HeartbeatsWiringDeps): HeartbeatsHandle {
     agentOf: agents.get,
     enabled,
   });
-  const openWork = createOpenWorkReader(db, { agentIdForCwd: resolveAgentIdForPath });
+  const openWork = createOpenWorkReader(db, { runs: port });
   // "Nothing is running" (DOR-3675): one notice in the team room when no chat has run for 30 min
   // while work is open. It reads the same activity and lanes the beats do.
   const idleAlert = createIdleAlert({
@@ -238,7 +237,7 @@ export function startHeartbeats(deps: HeartbeatsWiringDeps): HeartbeatsHandle {
     launcher: createBeatTurnLauncher(deps.turnPort),
     outbox,
     reports: { raises, managerOf, isAgent, presenceOf, nameOf },
-    ownTurnRunning: (agentId) => ownTurnRunning(resolveAgentIdForPath, agentId),
+    ownTurnRunning: (agentId) => ownTurnRunning(port, agentId),
     resolveCwd: async (agent) => (await resolveSessionCwd({ agentPath: agent.projectPath })).cwd,
     triage: triage.port,
     accounts: createBeatAccounts(

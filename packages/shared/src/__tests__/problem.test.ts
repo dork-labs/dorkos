@@ -98,6 +98,7 @@ describe('PROBLEM_CODE_LIST', () => {
       ['room_conversation', 403],
       ['broadcast_not_bridgeable', 400],
       ['chat_type_unknown', 400],
+      ['chat_route_widens', 403],
       ['chat_route_paused', 409],
       ['invalid_signature', 401],
       ['connection_id_taken', 409],

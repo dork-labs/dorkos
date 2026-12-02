@@ -288,7 +288,7 @@ describe('every agent mutation entry point broadcasts agents_changed exactly onc
     const adopted = path.join(agentsHome, 'adopted');
     await fs.mkdir(adopted, { recursive: true });
     await writeManifest(adopted, {
-      id: '01JKADOPTED00000000000000',
+      id: '01JKAD0PTED000000000000000',
       name: 'adopted',
       description: '',
       runtime: 'claude-code',
@@ -306,7 +306,7 @@ describe('every agent mutation entry point broadcasts agents_changed exactly onc
     await vi.waitFor(() => expect(broadcasts).toHaveLength(1), { timeout: 5_000 });
     expect(broadcasts[0]).toMatchObject({
       kind: 'registered',
-      agentId: '01JKADOPTED00000000000000',
+      agentId: '01JKAD0PTED000000000000000',
       name: 'adopted',
     });
 

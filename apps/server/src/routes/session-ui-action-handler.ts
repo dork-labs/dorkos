@@ -108,7 +108,7 @@ export async function sessionUiActionHandler(c: Context<ApiEnv>): Promise<Respon
       tier: 'owner',
       // Not late: a widget action answers the turn it was rendered in (see the module doc).
       notAfter: Date.now() + WAKE_NOT_LATE_MS,
-      // From Wi-Fi, the turn runs at the runtime's default at most (DOR-3037), and an unproven
+      // From the network, the turn runs at the runtime's default at most (DOR-3037), and an unproven
       // action in a Direct chat's own session is held the same way (DOR-3088 G2).
       ...uiActionCeiling(facts, sessionId),
     },

@@ -193,7 +193,7 @@ export function createExtensionDecisionsRoutes(
         return validationProblem(c, body.error, { detail: 'Send { accept: true | false }.' });
       const wifi = body.data.accept ? refuseApprovalYesFromWifi(honoRequestFacts(c)) : undefined;
       if (wifi) return problem(c, 'not_from_wifi', { detail: wifi.error });
-      // "Next time, on its own" is a standing yes: never from Wi-Fi (DOR-2969).
+      // "Next time, on its own" is a standing yes: never from the network (DOR-2969).
       const standing = refuseStandingYesFromWifi(honoRequestFacts(c), body.data.accept);
       if (standing) return problem(c, 'not_from_wifi', { detail: standing.error });
       const inbox = getExtensionInbox();

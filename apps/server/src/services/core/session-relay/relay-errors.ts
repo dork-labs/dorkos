@@ -74,7 +74,7 @@ export const RELAY_APPROVAL_TOO_LARGE: RelayError = {
 /**
  * A card the web may not answer (`relay-approvable.ts`, Security Must 4): it
  * is decided at this computer only, whatever proof comes with it. The same
- * sentence a Wi-Fi sign-in reads for the same refusal (DOR-3037).
+ * sentence a network sign-in reads for the same refusal (DOR-3037).
  */
 export const RELAY_APPROVAL_AT_COMPUTER: RelayError = {
   ...RELAY_APPROVAL_NO_PASSKEY,

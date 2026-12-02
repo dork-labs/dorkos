@@ -19,8 +19,9 @@ const REVIEWED: Record<string, string> = {
   'routes/front-door-step-up.ts': 'routes/__tests__/agent-raise-cards.test.ts',
   // DOR-4595: an agent adding an approver or DM id, or opening DMs, on a saved connection.
   'routes/relay-adapter-setting-routes.ts': 'routes/__tests__/agent-raise-cards.test.ts',
-  // A chat-route raise (PATCH only); create and move stay 403 for agents.
-  'routes/relay-binding-step-up.ts': 'routes/__tests__/agent-raise-cards.test.ts',
+  // A chat-route raise on the widening door, through the mount's card port (A1 ruling R6):
+  // a change to a stored route only; a new route and a move stay refused for agents.
+  'routes/relay-binding-agent-card.ts': 'routes/__tests__/agent-raise-cards.test.ts',
 };
 
 /** Every non-test source file under the server's `src`. */

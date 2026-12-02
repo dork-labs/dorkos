@@ -1,7 +1,8 @@
 /**
  * A person's review of a canvas document's unfinished work, under `/api/canvas/docs`.
+ * The list of work waiting on a person (`GET /:id/work`, a page at a time) is a
+ * capability the mount serves (`canvas.list_doc_work`, `services/canvas/doc-channel/doors/`).
  *
- * - `GET  /:id/work` — work that expired or ended in doubt, waiting on a person, a page at a time
  * - `POST /:id/work/:batchId/replay` — run it again as new work (`confirmRepeat` for in-doubt)
  * - `PATCH /:id/work/:batchId` `{ status: 'set-aside' }` — set it aside without running it
  *
@@ -13,7 +14,7 @@
  * person's decision about what an agent is asked to do, and that history is
  * kept past the retention prune.
  *
- * Wi-Fi keeps both writes: a replay is one run under a route that is already
+ * The network keeps both writes: a replay is one run under a route that is already
  * allowed (by a person, or the opener's own route), clearing only narrows, and
  * allowing a route stays refused there. Both are network-reachable by design
  * (`http/hand-routes/allowlist.ts`, Security's ruling, DOR-5267). A replay from
@@ -25,9 +26,7 @@
  */
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
-import { INVALID_CURSOR_DETAIL, pageCursorInput, pageLimitInput } from '@dorkos/shared/paging';
 import {
-  CANVAS_DOC_WORK_PAGE_MAX,
   DOC_WORK_REVIEWED_EVENT,
   type CanvasDocWorkChange,
   type DocWorkReviewedMetadata,
@@ -43,70 +42,22 @@ import {
   type DocRoutePersonDecision,
 } from '../services/canvas/doc-channel/route-controls/person-decision.js';
 import { logger } from '../lib/logger.js';
-import { encodePageCursor, openPageCursor } from '../lib/paging/keyset-page.js';
 import { writerFor } from './canvas-doc-route-controls.js';
 import type { DocChannelHttpSource } from './canvas-doc-events.js';
 import { docRefusalProblem } from './canvas-doc-refusal.js';
+import { workRefusal } from '../services/canvas/doc-channel/doors/doc-refusals.js';
 
 const IdSchema = z.string().min(1).max(200);
-
-/** The work list's query: a page of at most {@link CANVAS_DOC_WORK_PAGE_MAX}, nothing else. */
-const WorkPageQuerySchema = z
-  .object({ cursor: pageCursorInput, limit: pageLimitInput(CANVAS_DOC_WORK_PAGE_MAX) })
-  .strict();
-
-/** A cursor the work list did not give. */
-class BadCursorError extends Error {}
-const badCursor = () => new BadCursorError();
 
 /** What a held device reads when it asks to run document work again. */
 export const HELD_DEVICE_REPLAY =
   'Run this work again at this computer, or from a device allowed to run agents.';
 
-/** One honest sentence per refusal code; a code not listed falls back by status. */
-const CODE_MESSAGES: Record<string, string> = {
-  INVALID_DOC_WORK_REQUEST: 'The request is not valid.',
-  PERSON_REQUIRED: 'Only a person in DorkOS can run or clear document work.',
-  WORK_NOT_FOUND: 'That work is not on this document.',
-  WORK_NOT_REVIEWABLE: 'That work is not waiting on review.',
-  WORK_ALREADY_REVIEWED: 'That work was already run again or cleared.',
-  WORK_STILL_RUNNING: 'This work may still be running. Try again once it stops.',
-  CONFIRM_REPEAT_REQUIRED: 'This may already have run. Confirm before running it again.',
-  GRANT_REQUIRED: 'This route is off. Allow it before running the work again.',
-  ROUTE_CHANGED: 'The route changed. It no longer takes this work.',
-  INPUTS_GONE: 'Some of this work’s events are no longer kept.',
-  ROUTE_BUSY: 'Newer work is waiting on this route, so this can’t run again now.',
-  GRANT_REVOKED: 'This route is off. Allow it before running the work again.',
-  GRANT_EXPIRED: 'This route’s approval ended. Allow it again first.',
-  MANIFEST_CHANGED: 'The document’s app changed. Allow the route again first.',
-  CANVAS_DOCUMENT_NOT_FOUND: 'The document is not available.',
-  DOC_CHANNEL_UNAVAILABLE: 'Document work is not available yet.',
-};
-const STATUS_MESSAGES: Record<number, string> = {
-  400: 'The request is not valid.',
-  401: 'Sign in to review document work.',
-  403: 'This work cannot be changed right now.',
-  404: 'The document or work is not available.',
-  409: 'The work changed. Refresh and try again.',
-  503: 'Document work is not available yet.',
-};
-
 /** Translate a refusal without echoing payloads, paths or authority evidence. */
 function failure(c: Context<ApiEnv>, error: unknown): Response {
-  const refusal = error as { code?: unknown; status?: unknown };
-  let status =
-    typeof refusal?.status === 'number' && refusal.status >= 400 && refusal.status <= 599
-      ? refusal.status
-      : 500;
-  let code = typeof refusal?.code === 'string' ? refusal.code : 'DOC_WORK_FAILED';
-  if (error instanceof z.ZodError) {
-    status = 400;
-    code = 'INVALID_DOC_WORK_REQUEST';
-  } else if (refusal?.code === 'AGENT_IDENTITY_UNVERIFIED') status = 401;
-  if (status === 500) logger.error('[canvas-doc-work-review] request failed', error);
-  const message =
-    CODE_MESSAGES[code] ?? STATUS_MESSAGES[status] ?? 'The request could not be completed.';
-  return docRefusalProblem(c, { status, refusal: code, detail: message });
+  const refusal = workRefusal(error);
+  if (refusal.status === 500) logger.error('[canvas-doc-work-review] request failed', error);
+  return docRefusalProblem(c, refusal);
 }
 
 /**
@@ -184,29 +135,6 @@ export function createCanvasDocWorkReviewRoutes(
       metadata: metadata as unknown as Record<string, unknown>,
     });
   }
-
-  // A page at a time, oldest first by when each item last changed (a key that
-  // can move, so an item can repeat across pages), cut in SQL (DOR-4982). Only
-  // the operator reads it, so the cursor is plain, bound to its document.
-  router.get('/:id/work', async (c) => {
-    c.header('Cache-Control', 'no-store');
-    try {
-      const { cursor, limit } = WorkPageQuerySchema.parse(readQuery(c));
-      const id = IdSchema.parse(c.req.param('id'));
-      const list = `canvas-doc-work:${id}`;
-      const after = cursor === undefined ? undefined : openPageCursor(list, cursor, badCursor);
-      const { review: service, actor } = review();
-      const { next, ...work } = await service.list(id, actor(honoRequestFacts(c), 'read'), {
-        ...(after && { after }),
-        limit,
-      });
-      return c.json({ ...work, nextCursor: next ? encodePageCursor(list, next) : null });
-    } catch (error) {
-      if (error instanceof BadCursorError)
-        return problem(c, 'invalid_request', { detail: INVALID_CURSOR_DETAIL });
-      return failure(c, error);
-    }
-  });
 
   const reviewWork = (action: 'replay' | 'clear') => async (c: Context<ApiEnv>) => {
     c.header('Cache-Control', 'no-store');

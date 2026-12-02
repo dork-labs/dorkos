@@ -10,11 +10,7 @@ import {
 import { z } from 'zod';
 import { CommunityShortNameSchema } from '@dork-labs/cloud-api';
 import { DoeInferenceConfigSchema } from '@dorkos/shared/config-schema';
-import {
-  AdapterTestRequestSchema,
-  CreateBindingRequestSchema,
-  UpdateBindingRequestSchema,
-} from '@dorkos/shared/relay-schemas';
+import { AdapterTestRequestSchema } from '@dorkos/shared/relay-schemas';
 
 import { problemResponse } from '../../openapi/problem-openapi.js';
 
@@ -44,8 +40,9 @@ export const HELD_WRITES = new Set([
   // Making a program, and giving one more (DOR-5313).
   'post /api/programs',
   'patch /api/programs/{programId}',
-  // Removing a chat connection (A1 ruling R6, DOR-4978).
+  // Removing a chat connection, and widening a chat route (A1 ruling R6, DOR-4978).
   'delete /api/relay/adapters/{id}',
+  'post /api/relay/bindings/widenings',
   'post /api/tasks',
   'patch /api/tasks/{id}',
   'patch /api/mesh/agents/{id}',
@@ -123,8 +120,6 @@ export const HELD_WRITES = new Set([
   'put /api/community-connections/{ref}/answer-in',
   'put /api/canvas/docs/{id}/routes/{routeId}/grant',
   'put /api/extensions/{id}/secrets/{key}',
-  'post /api/relay/bindings',
-  'patch /api/relay/bindings/{id}',
   'post /api/relay/adapters/config-tests',
   'post /api/relay/adapters',
   'patch /api/relay/adapters/{id}/config',
@@ -145,14 +140,12 @@ const HELD_OPERATION_IDS: Readonly<Record<string, string>> = {
 };
 
 /**
- * The bodies the chat-route and key routes read (`routes/relay-adapters.ts`,
- * `routes/relay-adapter-setting-routes.ts`, `routes/runtimes.ts`,
+ * The bodies the connection and key routes read (`routes/relay-adapter-setting-routes.ts`,
+ * `routes/runtimes.ts`,
  * `routes/runtimes-doe-setup.ts`), documented as they are sent. The key bodies
  * mirror the routes' own schemas, which the routes keep.
  */
 const READ_BODIES: Readonly<Record<string, z.ZodType>> = {
-  '/api/relay/bindings': CreateBindingRequestSchema,
-  '/api/relay/bindings/{id}': UpdateBindingRequestSchema,
   '/api/relay/adapters/config-tests': AdapterTestRequestSchema,
   '/api/runtimes/opencode/openrouter/key': z.object({ key: z.string().min(1) }),
   '/api/runtimes/opencode/provider/credential': z.object({

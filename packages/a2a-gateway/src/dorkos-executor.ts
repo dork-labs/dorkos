@@ -27,6 +27,7 @@ import type { ExecutorDeps } from './types.js';
 import { a2aMessageToRelayPayload } from './schema-translator.js';
 import { parseReplyEvent } from './reply-events.js';
 import { buildMessage } from './a2a-model.js';
+import { wireAgent } from './wire-agent.js';
 
 /** Response subscription timeout in milliseconds (2 minutes). */
 const RESPONSE_TIMEOUT_MS = 120_000;
@@ -262,7 +263,7 @@ export class DorkOSAgentExecutor implements AgentExecutor {
     // rejects untargeted requests before they reach the executor; this path
     // still covers follow-up turns whose stored task lost its agentId.
     const requestedAgentId = extractAgentId(requestContext);
-    const agent = requestedAgentId ? this.agentRegistry.get(requestedAgentId) : undefined;
+    const agent = requestedAgentId ? wireAgent(this.agentRegistry, requestedAgentId) : undefined;
 
     // Persist the task before anything else — including error paths — so
     // failure diagnostics land in the task store instead of vanishing.

@@ -86,7 +86,7 @@ afterEach(async () => {
 async function pinAgentTo(runtime: string): Promise<void> {
   await writeManifest(agentProject, {
     workspace: { mode: 'home' },
-    id: 'pinned-agent',
+    id: '01JQXYZP1NNEDAGENT00000000',
     name: 'pinned-agent',
     description: '',
     runtime,

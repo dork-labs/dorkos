@@ -11,7 +11,8 @@
  * | `relay.get_chat_route`       | `GET /api/relay/bindings/{id}`    |
  *
  * Its domain also carries removing a connection, the person's own door behind
- * "Confirm it's you" (`relay-connection-removal.ts`).
+ * "Confirm it's you" (`relay-connection-removal.ts`), and changing and widening
+ * a chat route (`../chat-routes/chat-route-capabilities.ts`).
  *
  * ## Who may read them: the hand routes' readers
  *
@@ -27,7 +28,7 @@
  *
  * Each list keeps its hand route's order (`routes/relay-adapter-lists.ts` until
  * now): connections in config-file order, kinds in the catalog's order, chat
- * routes newest first. A Wi-Fi sign-in reads them as before.
+ * routes newest first. A network sign-in reads them as before.
  *
  * @module services/relay/setup-reads/relay-setup-read-capabilities
  */
@@ -51,6 +52,10 @@ import { assertPageCursor, keysetPage, listPosition } from '../../../lib/paging/
 import { logger } from '../../../lib/logger.js';
 import type { AdapterManager } from '../adapter-manager.js';
 import { removeConnectionCapability } from './relay-connection-removal.js';
+import {
+  updateChatRouteCapability,
+  widenChatRouteCapability,
+} from '../chat-routes/chat-route-capabilities.js';
 
 /** What the setup reads read: the chat-connection manager the hand routes held. */
 export interface RelaySetupReadDeps {
@@ -64,6 +69,8 @@ export interface RelaySetupReadDeps {
     | 'listUnparsedEntryIds'
     | 'removeAdapter'
     | 'resolveAdapterName'
+    | 'getMeshCore'
+    | 'getBridgeLifecycle'
   >;
 }
 
@@ -287,7 +294,8 @@ export const getChatRouteCapability = defineCapability({
 });
 
 /**
- * The setup reads and removing a connection, served on `/api/relay` by the mount.
+ * The setup reads, removing a connection and changing a chat route, served on
+ * `/api/relay` by the mount.
  * The kinds come before one connection, so `/adapters/catalog` is never read as a
  * connection's id.
  */
@@ -301,5 +309,8 @@ export const relaySetupReadDomain: CapabilityDomain = {
     listChatRoutesCapability,
     getChatRouteCapability,
     removeConnectionCapability,
+    // Changing and widening a chat route (A1 ruling R6): `../chat-routes/`.
+    updateChatRouteCapability,
+    widenChatRouteCapability,
   ],
 };

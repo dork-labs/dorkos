@@ -91,7 +91,7 @@ export async function patchConfig(
 ): Promise<Response> {
   try {
     const patch = readJsonBody(c);
-    // From Wi-Fi, a Files & commands stop may tighten, never loosen (DOR-3037).
+    // From the network, a Files & commands stop may tighten, never loosen (DOR-3037).
     if (
       isFromWifi(honoRequestFacts(c)) &&
       trustStopPatchRaises(patch, configManager.get('runtimes'))

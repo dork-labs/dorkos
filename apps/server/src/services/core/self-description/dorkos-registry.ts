@@ -68,6 +68,7 @@ import { workbenchPortCheckDomain } from '../runtime-doors/port-check-capability
 import { terminalCloseDomain } from '../runtime-doors/terminal-close-capability.js';
 import { profileDoorDomain } from '../../identity/doors/profile-capabilities.js';
 import { readStateDoorDomain } from '../../identity/doors/read-state-capability.js';
+import { canvasDocReadDomain } from '../../canvas/doc-channel/doors/doc-read-capabilities.js';
 import { workClaimDomain } from '../../session/claims/work-claim-capabilities.js';
 import { programClaimDomain } from '../../session/claims/program-claim-capabilities.js';
 import { programClaimNotes } from '../../session/claims/program-claim-service.js';
@@ -92,6 +93,7 @@ import {
   agentsCreateAgentToolsDomain,
   runtimesAccountToolsDomain,
 } from '../operator/agent-tools/account-agent-capabilities.js';
+import { runtimesUsageBreakdownDomain } from '../operator/agent-tools/usage-breakdown-capability.js';
 import {
   CAPABILITY_SERVICES,
   type CapabilityService,
@@ -287,6 +289,7 @@ export function composeDorkOsCapabilityRegistry(
   // The person's profile writes and read cursors, each on the caller's room author (DOR-4978).
   if (deps.profileDoorDeps) domains.push(profileDoorDomain);
   if (deps.readStateDoorDeps) domains.push(readStateDoorDomain);
+  if (deps.canvasDocReadDeps) domains.push(canvasDocReadDomain);
   // Chat from the web, on `/api/session-relay` (DOR-4978).
   if (deps.sessionRelayDeps) domains.push(sessionRelayDomain);
   // The chat-connection setup reads on `/api/relay`, while chat connections run (DOR-4978).
@@ -363,8 +366,13 @@ export function composeDorkOsCapabilityRegistry(
   // Unconditional too (C9b): the agent directory tools. Mesh has no switch, so they need no
   // service; with no registry (a failed start) each answers that the directory is off.
   domains.push(meshAgentToolsDomain);
-  // Unconditional too (C9b): the account tools and `create_agent`, which refuse with nothing wired.
-  domains.push(runtimesAccountToolsDomain, agentsCreateAgentToolsDomain);
+  // Unconditional too (C9b): the account tools and `create_agent`, which refuse with nothing wired,
+  // and who used an account's window (DOR-3590), which refuses the same way.
+  domains.push(
+    runtimesAccountToolsDomain,
+    runtimesUsageBreakdownDomain,
+    agentsCreateAgentToolsDomain
+  );
   // Unconditional too (C9b): the mini app builder tools. The extension system has no switch, so
   // they need no service; with no extension manager each answers that it is not available.
   domains.push(extensionBuilderToolsDomain);
@@ -459,6 +467,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     relayTraceAgentToolsDomain,
     meshAgentToolsDomain,
     runtimesAccountToolsDomain,
+    runtimesUsageBreakdownDomain,
     agentsCreateAgentToolsDomain,
     extensionBuilderToolsDomain,
     relayMessageAgentToolsDomain,
@@ -482,6 +491,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     pushDoorDomain,
     profileDoorDomain,
     readStateDoorDomain,
+    canvasDocReadDomain,
     sessionRelayDomain,
     relaySetupReadDomain,
     claimFeedDomain,
@@ -566,6 +576,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     terminalCloseDeps: {} as CapabilityDeps['terminalCloseDeps'],
     profileDoorDeps: {} as CapabilityDeps['profileDoorDeps'],
     readStateDoorDeps: {} as CapabilityDeps['readStateDoorDeps'],
+    canvasDocReadDeps: {} as CapabilityDeps['canvasDocReadDeps'],
     sessionRelayDeps: {} as CapabilityDeps['sessionRelayDeps'],
     relaySetupReadDeps: {} as CapabilityDeps['relaySetupReadDeps'],
     claimFeedDeps: {} as CapabilityDeps['claimFeedDeps'],

@@ -85,7 +85,7 @@ export function sessionQueueUpdateHandler(meshCore: MeshCore | undefined) {
     const message = editQueuedMessage(sessionId, messageId, {
       ...(content !== undefined ? { content } : {}),
       ...(move !== undefined ? { move } : {}),
-      // Words reworded from Wi-Fi run at the runtime's default at most, unless they
+      // Words reworded from the network run at the runtime's default at most, unless they
       // are the owner's own (DOR-3037, DOR-3242).
       ...(content !== undefined && wifiTurnHeld(honoRequestFacts(c))
         ? { holdToDefault: true }

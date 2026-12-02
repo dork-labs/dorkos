@@ -103,10 +103,10 @@ describe('isLocalNetworkPeer', () => {
     });
 
     it('cuts a 100.x peer that arrived on another interface while Tailscale is up', () => {
-      // Reached at the Wi-Fi address, or with no local address known: not the tailnet.
+      // Reached at the network address, or with no local address known: not the tailnet.
       expect(isLocalNetworkPeer('100.101.7.12', withTailnet, '192.168.86.201')).toBe(false);
       expect(isLocalNetworkPeer('100.101.7.12', withTailnet)).toBe(false);
-      // The Wi-Fi peer is still let in, whatever address it reached.
+      // The network peer is still let in, whatever address it reached.
       expect(isLocalNetworkPeer('192.168.86.40', withTailnet, '192.168.86.201')).toBe(true);
     });
 

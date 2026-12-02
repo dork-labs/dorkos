@@ -115,7 +115,7 @@ function meshWithAgent(
 ): AgentRegistryPort {
   return {
     getByPath: (cwd: string) =>
-      cwd === agentPath ? { id: '01JAGENT0000000000000000', ...agent } : undefined,
+      cwd === agentPath ? { id: '01JAGENT000000000000000000', ...agent } : undefined,
     listWithPaths: () => [],
     updateLastSeen: () => {},
   } as unknown as AgentRegistryPort;
@@ -144,7 +144,7 @@ describe('what a Codex turn carries', () => {
     await writeFile(
       path.join(agentDir, '.dork', 'agent.json'),
       JSON.stringify({
-        id: '01JAGENT0000000000000000',
+        id: '01JAGENT000000000000000000',
         name: 'researcher',
         description: 'Reads things carefully.',
         runtime: 'codex',

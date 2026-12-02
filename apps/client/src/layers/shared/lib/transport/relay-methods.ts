@@ -25,6 +25,26 @@ import { createTransportApiClient } from './api-client';
 import { fetchJSON, buildQueryString } from './http-client';
 import { responseError } from '../response-error';
 
+/**
+ * Run a chat route write on its plain door, and when the server says it widens
+ * the route (`chat_route_widens`), send it again to the widening door, which
+ * asks the owner first. Any other refusal is thrown as it came.
+ *
+ * @param plain - The write on its plain door.
+ * @param widen - The same write on the widening door.
+ */
+async function widenWhenRefused(
+  plain: () => Promise<unknown>,
+  widen: () => Promise<unknown>
+): Promise<unknown> {
+  try {
+    return await plain();
+  } catch (err) {
+    if ((err as { code?: unknown } | null)?.code !== 'chat_route_widens') throw err;
+    return widen();
+  }
+}
+
 /** Create all Relay methods bound to a base URL. */
 export function createRelayMethods(baseUrl: string, getClientId: () => string) {
   const api = createTransportApiClient(baseUrl);
@@ -261,8 +281,13 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       );
     },
 
+    // A route that would let more people outside reach the agent is refused here, and
+    // sent again to the widening door, which asks the owner first. The server decides.
     async createBinding(input: CreateBindingRequest): Promise<AdapterBinding> {
-      const answer = await api.call('relay.createBindings', { body: input });
+      const answer = await widenWhenRefused(
+        () => api.call('relay.create_binding', { body: input }),
+        () => api.call('relay.widen_binding', { body: input })
+      );
       return (answer as { binding: AdapterBinding }).binding;
     },
 
@@ -271,7 +296,10 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
     },
 
     async updateBinding(id: string, updates: UpdateBindingRequest): Promise<AdapterBinding> {
-      const answer = await api.call('relay.updateBindings', { path: { id }, body: updates });
+      const answer = await widenWhenRefused(
+        () => api.call('relay.update_binding', { path: { id }, body: updates }),
+        () => api.call('relay.widen_binding', { body: { bindingId: id, ...updates } })
+      );
       return (answer as { binding: AdapterBinding }).binding;
     },
 
@@ -284,9 +312,9 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       );
     },
 
-    // A move is the route's own PATCH with `{ agentId }` alone; it always waits for the owner.
+    // A move always widens, so it goes straight to the widening door, which asks the owner.
     async moveBinding(id: string, agentId: string): Promise<AdapterBinding> {
-      const r = (await api.call('relay.updateBindings', { path: { id }, body: { agentId } })) as {
+      const r = (await api.call('relay.widen_binding', { body: { bindingId: id, agentId } })) as {
         binding: AdapterBinding;
       };
       return r.binding;

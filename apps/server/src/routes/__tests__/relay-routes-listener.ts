@@ -2,7 +2,7 @@
  * The Relay routes on the real `/api` chain, for a test that hands them its
  * own fakes: mounted at `/api/relay` with the signed webhook's raw-bytes body
  * rule, as `http/hono-api.ts` mounts them, and, with a chat-connection manager,
- * the setup reads, connection removal and chat route removal the capability
+ * the setup reads, connection removal and the chat route writes the capability
  * mount serves beside them (DOR-4978).
  */
 import type { RequestListener } from 'node:http';
@@ -15,9 +15,11 @@ import { relaySetupReadDomain } from '../../services/relay/setup-reads/relay-set
 import { createRelayRoutes, type RelayRouteDeps } from '../relay.js';
 import { relayWebhookBodyRule } from '../relay-webhooks.js';
 import {
+  chatRouteChangedRecorder,
   chatRouteRemovedRecorder,
   connectionRemovedRecorder,
 } from '../../startup/steps/capability-wiring/route-door-deps.js';
+import { chatRouteAgentCard } from '../relay-binding-agent-card.js';
 import { relayMessageAgentToolsDomain } from '../../services/relay/agent-tools/relay-message-capabilities.js';
 
 /**
@@ -37,17 +39,40 @@ export function relayRoutesListener(
     [
       ...(adapterManager
         ? [
-            capabilityGroup(relaySetupReadDomain, {
-              relaySetupReadDeps: { adapterManager },
-              ...(activity ? { recordConnectionRemoved: connectionRemovedRecorder(activity) } : {}),
-            }),
-            // Removing a chat route is the `binding_delete` tool's HTTP door (DOR-4978).
+            capabilityGroup(
+              relaySetupReadDomain,
+              {
+                relaySetupReadDeps: { adapterManager },
+                ...(activity
+                  ? {
+                      recordConnectionRemoved: connectionRemovedRecorder(activity),
+                      recordChatRouteChanged: chatRouteChangedRecorder(activity),
+                    }
+                  : {}),
+              },
+              // An agent's widening change goes on the owner's card, as boot wires it.
+              {
+                agentCards: {
+                  'relay.widen_binding': chatRouteAgentCard(adapterManager, {
+                    manager: adapterManager,
+                    ...(activity ? { record: chatRouteChangedRecorder(activity) } : {}),
+                  }),
+                },
+              }
+            ),
+            // Adding and removing a chat route are the `binding_create` and `binding_delete`
+            // tools' HTTP doors (DOR-4978).
             capabilityGroup(relayMessageAgentToolsDomain, {
               // Chat connections run wherever these routes do, as boot's registry counts them.
               runningServices: () => new Set(['chat-connections'] as const),
               // The HTTP routes' own manager, as boot hands it in: the chat routes run.
               relaySetupReadDeps: { adapterManager },
-              ...(activity ? { recordChatRouteRemoved: chatRouteRemovedRecorder(activity) } : {}),
+              ...(activity
+                ? {
+                    recordChatRouteRemoved: chatRouteRemovedRecorder(activity),
+                    recordChatRouteChanged: chatRouteChangedRecorder(activity),
+                  }
+                : {}),
             }),
           ]
         : []),

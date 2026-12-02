@@ -126,7 +126,7 @@ describe('POST /api/extensions/approve-set, part-way', () => {
       setTestOwner(null);
     }
   });
-  it('tells a Wi-Fi "Allow all" of two to answer at the computer, applying nothing', async () => {
+  it('tells a network "Allow all" of two to answer at the computer, applying nothing', async () => {
     vi.mocked(approveExtensionSet).mockClear();
     const routes = new Hono<ApiEnv>();
     registerExtensionApprovalSetRoutes(routes, { get: () => null } as never, BAR);

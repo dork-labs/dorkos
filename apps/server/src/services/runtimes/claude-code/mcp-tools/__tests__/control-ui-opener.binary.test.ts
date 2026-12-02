@@ -8,7 +8,7 @@
  *
  * Two rows. A plain turn: the page's opener is this agent and configure passes.
  * A turn held to the runtime default in a chat set below Full, exactly as the launch
- * holds a Wi-Fi sign-in's (the one hold left, DOR-3440; every other origin runs at
+ * holds a network sign-in's (the one hold left, DOR-3440; every other origin runs at
  * the agent's set level): the page still binds its opener, and configure
  * is put in front of a person (DorkOS's own `canUseTool` raises the card) rather
  * than run.
@@ -33,7 +33,10 @@ import type { PermissionModeId, StreamEvent } from '@dorkos/shared/types';
 import { composeRegistry } from '../../../../core/capabilities/index.js';
 import { peekCanvasService, setCanvasService } from '../../../../canvas/index.js';
 import { uiDomain } from '../../../../session/browser-seat/ui-capabilities.js';
-import { runtimeDocMcpFixture } from '../../../../canvas/doc-channel/__tests__/runtime-doc-mcp-fixture.js';
+import {
+  DOC_FIXTURE_AGENT_ID,
+  runtimeDocMcpFixture,
+} from '../../../../canvas/doc-channel/__tests__/runtime-doc-mcp-fixture.js';
 import { resolveBundledClaudeBinary } from '../../sdk/sdk-utils.js';
 import { ClaudeConnectorTurnContext } from '../../connector-turn-context.js';
 import { createCanUseTool } from '../../messaging/interactive-handlers.js';
@@ -195,7 +198,7 @@ async function runTurn(row: Row) {
     // A chat set to Full asks nobody, whoever started the turn (DOR-3394), so the
     // row that must ask is a chat set below it.
     permissionMode: (row === 'held' ? 'default' : 'bypassPermissions') as PermissionModeId,
-    // What the launch sets on a held turn (a Wi-Fi sign-in's).
+    // What the launch sets on a held turn (a network sign-in's).
     ...(row === 'held' ? { turnPermissionCeiling: 'runtime-default' as const } : {}),
     pendingInteractions: new Map<string, PendingInteraction>(),
     eventQueue: [] as StreamEvent[],
@@ -313,14 +316,14 @@ describe.skipIf(BINARY === null)('real Claude Code: control_ui then configure_do
     expect(configureResult).toBeDefined();
     expect(configureResult).not.toContain('OPENER_REQUIRED');
     expect(JSON.parse(configureResult!)).toEqual({ configured: true });
-    expect(channel?.openerAgentId).toBe('agent-1');
+    expect(channel?.openerAgentId).toBe(DOC_FIXTURE_AGENT_ID);
     expect(channel?.declaration).toMatchObject({ routes: [{ id: 'own-route' }] });
   }, 90_000);
 
   it('a held turn below Full still binds the opener, and configure asks a person', async () => {
     const { session, pageDoc, channel, configureResult } = await runTurn('held');
     expect(pageDoc).toBeDefined();
-    expect(channel?.openerAgentId).toBe('agent-1');
+    expect(channel?.openerAgentId).toBe(DOC_FIXTURE_AGENT_ID);
     // Configure never ran: a card was up for it when the turn stopped, and
     // nothing was declared. (The CLI reports the stopped card as its result.)
     expect(configureResult ?? '').not.toContain('configured');

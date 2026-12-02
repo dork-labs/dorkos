@@ -1187,6 +1187,24 @@
       "terms": ["connection"],
       "contains": "Couldn’t remove that connection.",
       "reason": "Removing a chat connection (A1 ruling R6, DOR-4978): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
+    },
+    {
+      "path": "apps/server/src/services/relay/agent-tools/relay-message-capabilities.ts",
+      "terms": ["connection"],
+      "contains": "an unknown connection or agent.",
+      "reason": "The chat route writes (A1 ruling R6, DOR-4978): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
+    },
+    {
+      "path": "apps/server/src/services/relay/chat-routes/chat-route-capabilities.ts",
+      "terms": ["connection"],
+      "contains": "an unknown connection or agent, a move sent",
+      "reason": "The chat route writes (A1 ruling R6, DOR-4978): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
+    },
+    {
+      "path": "apps/server/src/services/relay/chat-routes/chat-route-words.ts",
+      "terms": ["connection"],
+      "contains": "That connection doesn’t exist.",
+      "reason": "The chat route writes (A1 ruling R6, DOR-4978): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
     }
   ]
 }

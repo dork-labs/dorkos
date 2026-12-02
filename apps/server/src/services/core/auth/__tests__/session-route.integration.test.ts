@@ -60,7 +60,7 @@ function buildApp(): RequestListener {
 
 /** Sign in through one route; returns the cookie pairs it set. */
 async function signInVia(ingress: RequestIngress, body: Record<string, unknown> = {}) {
-  // Wi-Fi takes no password; a device signs in by code (DOR-4744).
+  // The network takes no password; a device signs in by code (DOR-4744).
   if (ingress === 'wifi') return { status: 200, cookie: await wifiSignInCookie(getAuth()!, LOCAL) };
   let req = request(target.server)
     .post('/api/auth/sign-in/email')
@@ -162,7 +162,7 @@ describe('a sign-in works only on the route it was made on', () => {
     expect((await rowOf(db, cookie)).route).toBe('local');
   });
 
-  it('refuses a Wi-Fi cookie replayed at the tunnel or managed address', async () => {
+  it('refuses a network cookie replayed at the tunnel or managed address', async () => {
     const { status, cookie } = await signInVia('wifi');
     expect(status).toBe(200);
     expect((await rowOf(db, cookie)).route).toBe('wifi');
@@ -196,7 +196,7 @@ describe('a sign-in works only on the route it was made on', () => {
       body: undefined,
       ...factsVia('wifi', cookie),
     });
-    // On its own route a Wi-Fi sign-in is still no identity at `/mcp`: only a
+    // On its own route a network sign-in is still no identity at `/mcp`: only a
     // key speaks for an agent tool there (DOR-2969 part 3).
     expect(mcp.allowed).toBe(false);
   });
@@ -241,7 +241,7 @@ describe('a sign-in works only on the route it was made on', () => {
       ).toBe(401);
     }
 
-    // On Wi-Fi only reading and ending your own sign-in reach Better Auth (DOR-4744).
+    // On the network only reading and ending your own sign-in reach Better Auth (DOR-4744).
     expect((await authCall('get', 'list-sessions', 'wifi', cookie)).status).toBe(403);
     const who = await authCall('get', 'get-session', 'wifi', cookie);
     expect(who.body).toMatchObject({ session: { route: 'wifi' } });
@@ -277,7 +277,7 @@ describe('a sign-in works only on the route it was made on', () => {
     }
   });
 
-  it('holds key changes on encrypted routes and refuses Wi-Fi', async () => {
+  it('holds key changes on encrypted routes and refuses the network', async () => {
     const local = await signInVia('direct');
     const keys = () => db.select().from(apikey).all().length;
     const before = keys();
@@ -357,7 +357,7 @@ describe('a sign-in works only on the route it was made on', () => {
     expect(mayWriteApiKeys({ kind: 'relayed', route: 'relay' })).toBe(false);
   });
 
-  it('signs in at the tunnel while holding a Wi-Fi cookie, for the tunnel', async () => {
+  it('signs in at the tunnel while holding a network cookie, for the tunnel', async () => {
     const wifi = await signInVia('wifi');
     const res = await request(target.server)
       .post('/api/auth/sign-in/email')
@@ -372,11 +372,11 @@ describe('a sign-in works only on the route it was made on', () => {
       .join('; ');
     expect((await rowOf(db, tunnel)).route).toBe('tunnel');
     expect((await callVia('post', 'own-tunnel', tunnel)).status).toBe(200);
-    // The Wi-Fi sign-in is untouched.
+    // The network sign-in is untouched.
     expect((await callVia('post', 'wifi', wifi.cookie)).status).toBe(200);
   });
 
-  it('refuses a cookie from this computer replayed over Wi-Fi', async () => {
+  it('refuses a cookie from this computer replayed over the network', async () => {
     const { cookie } = await signInVia('direct');
     expect((await callVia('post', 'direct', cookie)).status).toBe(200);
     expect((await callVia('get', 'wifi', cookie)).status).toBe(401);
@@ -400,7 +400,7 @@ describe('a sign-in works only on the route it was made on', () => {
     }
   });
 
-  it('holds a Wi-Fi sign-in to 7 days from when it was made', async () => {
+  it('holds a network sign-in to 7 days from when it was made', async () => {
     const { cookie } = await signInVia('wifi');
     const row = await rowOf(db, cookie);
     const week = WIFI_SESSION_MAX_SECONDS * 1000;

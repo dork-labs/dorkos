@@ -56,7 +56,7 @@ type RouteCaller = MemberCaller & { readonly door: 'route' };
  *    `PERSON_SESSION_REQUIRED`, and the person's one step-up at this computer
  *    is what answers it. Reads stay free, but only for a request the session
  *    gate classifies as this computer with login off (DOR-5534): the gate
- *    refuses a request from Wi-Fi or a tunnel with no sign-in, branch 0 refuses
+ *    refuses a request from the network or a tunnel with no sign-in, branch 0 refuses
  *    an agent header that does not verify, and a valid one reads as its agent
  *    (`__tests__/room-entries-read-this-computer-only.test.ts`; the agent
  *    rows: V7 in `room-caller-person-session.test.ts`).

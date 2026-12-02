@@ -24,6 +24,7 @@ import { eventFanOut } from '../../services/core/event-fan-out.js';
 import { notify } from '../../services/notifications/notification-service.js';
 import { deadLetterPayload } from '../../services/notifications/emitters/dead-letter.js';
 import { MeshCore } from '@dorkos/mesh';
+import { recordAgentIdSet } from './boot-upgrades/fold-agent-ids.js';
 import { registerConnectorAgentCleanup } from '../../services/connectors/agent-access-cleanup.js';
 import {
   createAgentIdentityUnregisterCascade,
@@ -242,6 +243,7 @@ export async function startSearchRelayAndMesh(
       // A room's files are never an agent's home (spec `agent-home-desk` §3.3).
       roomFilesDir: path.join(dorkHome, 'rooms'),
       logger,
+      onAgentIdSet: recordAgentIdSet(activityService),
     });
     logger.info('[Mesh] MeshCore initialized');
 

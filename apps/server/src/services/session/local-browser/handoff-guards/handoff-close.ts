@@ -1,5 +1,6 @@
 import { LocalBrowserError } from '../errors.js';
 import type { BrowserPageClosing } from '../leases/page-closing.js';
+import { HANDOFF_CLOSE_TIMEOUT_MS } from '../lifecycle.js';
 
 interface Identity {
   lifecycle: number;
@@ -18,7 +19,7 @@ interface Host {
 /** Server-only close proof for one admitted Page; a disconnected state alone proves nothing. */
 export interface HandoffCloseProof {
   completed(): boolean;
-  close(): Promise<void>;
+  close(signal?: AbortSignal): Promise<void>;
   assertClosed(): void;
 }
 
@@ -57,7 +58,7 @@ export function captureHandoffClose(
       assertClosed();
       return true;
     },
-    async close() {
+    async close(signal?: AbortSignal) {
       if (!receipt) {
         const current = host.identity();
         if (
@@ -72,7 +73,12 @@ export function captureHandoffClose(
         const closing = host.disconnect();
         receipt = host.closing.capture();
         lifecycle = admitted.lifecycle + 1;
-        await closing;
+        await closing.catch(async (error: unknown) => {
+          // The person-facing 2 s answer ran out, but this handoff started the close and nobody
+          // waits on it: keep waiting on the same close, still holding the profile (DOR-4820).
+          if (!host.closing.stillClosing) throw error;
+          await host.closing.settle(HANDOFF_CLOSE_TIMEOUT_MS, signal);
+        });
       }
       assertClosed();
     },

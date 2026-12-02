@@ -28,7 +28,7 @@ import chokidar, { type FSWatcher } from 'chokidar';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { matchesPattern } from './subject-matcher.js';
+import { matchesThroughFold } from './agent-subject-fold.js';
 import { RelayAccessRuleSchema } from '@dorkos/shared/relay-schemas';
 import type { RelayAccessRule } from '@dorkos/shared/relay-schemas';
 import type { AccessResult, RelayLogger } from './types.js';
@@ -197,7 +197,7 @@ export class AccessControl {
     }
 
     for (const rule of this.rules) {
-      if (matchesPattern(from, rule.from) && matchesPattern(to, rule.to)) {
+      if (matchesThroughFold(from, rule.from) && matchesThroughFold(to, rule.to)) {
         return {
           allowed: rule.action === 'allow',
           matchedRule: rule,

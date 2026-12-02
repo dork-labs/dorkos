@@ -114,6 +114,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'ui.record_stop',
       // Whether a dev server listens on a port, before the canvas frames it (DOR-4978).
       'workbench.check_port',
+      // A document's reads (DOR-5595) ride here with no words of their own: the app's doors,
+      // where an agent reads only its own documents, as through its own tools.
+      'canvas.',
     ],
     areas: [],
     gate: 'always on',
@@ -186,6 +189,10 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'relay.get_chat_route',
       // Removing a connection: a person's door behind "Confirm it's you"; an agent is refused.
       'relay.remove_connection',
+      // Changing a chat route (A1 ruling R6): only a change that lets no more people outside
+      // reach the agent; widening one is the person's, an agent's ask going on the owner's card.
+      'relay.update_binding',
+      'relay.widen_binding',
       // The claim feed's list, Ignore, Block and Leave (DOR-4978), the same way.
       'relay.list_unclaimed_chats',
       'relay.ignore_unclaimed_chat',
@@ -267,6 +274,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'list_extensions',
       'get_extension_errors',
       'accounts_',
+      // Who used a Claude account's window (DOR-3590) is Claude usage too, by its capability id.
+      'runtimes.read_account_usage_breakdown',
       // Opening a /r/ link is a read that names nothing new, so it rides here with no words of its
       // own (DOR-5046): the block has no room left under its token cap.
       'link.resolve',

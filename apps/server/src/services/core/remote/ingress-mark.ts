@@ -3,7 +3,7 @@
  *
  * Three listeners besides the main one hand their requests to the same front
  * door (and their upgrades to the same upgrade router): the managed
- * remote-access ingress, the person's own-tunnel ingress, and the Wi-Fi
+ * remote-access ingress, the person's own-tunnel ingress, and the network
  * listener. The first two forward from an ngrok agent on loopback, so the
  * socket alone would make a phone on either look like a person at this
  * machine. Each listener marks every request it admits, and the request

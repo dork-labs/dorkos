@@ -5,7 +5,7 @@
  * Every HTTP door onto a capability comes through here: the generic invoke
  * endpoint (`POST /api/capabilities/{id}/invoke`, `routes/capabilities-invoke.ts`)
  * and each capability's own REST path (`capability-http.ts`). So a
- * caller meets the same gate, the same Wi-Fi rule, the same approval header and
+ * caller meets the same gate, the same network rule, the same approval header and
  * the same statuses whichever door it used.
  *
  * ## What it answers
@@ -16,6 +16,7 @@
  * | A person must approve first | `202`, the approval payload (not an error) |
  * | A declared precheck refused (`http.precheck`): a part of DorkOS not started, spaces off, a hub | its problem (`503`, `404`, `409`), first |
  * | A caller that is not a person called a person-only capability (`http.audience: 'person'`) | `403` problem, `person_only` (from `registry.invoke`) |
+ * | An agent asked a person's capability whose card port takes it (`ports.agentCards`) | `428` card, or its refusal |
  * | The account-decision bar refused (`http.callerBar: 'account-decision'`) | its `403`/`401` problem, before the input is read |
  * | The person bar refused (`http.callerBar: 'person'`) | its `403` problem, before the input is read |
  * | The chat-turn bar refused (`http.callerBar: 'chat-turn'`, run in `registry.invoke`) | `403` problem, `chat_token_required`, before the input is read |
@@ -76,6 +77,7 @@ import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import { heldWifiOwner, personProof } from '../services/todos/caller.js';
 import { gateResponse, loggableRefusal, toolRefusalProblem } from './capability-refusals.js';
 import { holdConfirmFirst } from './capability-confirm-first.js';
+import { agentCardAnswer, type AgentCardPort } from './capability-agent-card.js';
 import { mountRefusesWifi } from './capability-wifi.js';
 import { requestAbortSignal } from './connector-owner-boundary.js';
 import { isDocOperatorAccount } from '../services/canvas/doc-channel/doc-source-policy.js';
@@ -98,6 +100,7 @@ import {
 import { assessPerson, isMarkedCrossSite, isTrustedRequestOrigin } from '../lib/http/person-bar.js';
 import { callerOfRequest } from './capability-caller.js';
 import { roomAuthorPassFor, roomAuthorRefusal } from './room-author-pass.js';
+import { callerBindingPassFor } from '../services/core/capabilities/context/caller-binding.js';
 import { sessionAccountFacts } from '../services/core/member-checks/member-directory.js';
 
 /** What a request answers while boot has not handed the registry over. */
@@ -162,6 +165,12 @@ export interface CapabilityDoorPorts {
   accountDecision?: AccountDecisionPolicy;
   /** Each declared precheck (`http.precheck`): its problem, or `undefined` to go on. */
   prechecks?: Partial<Record<HttpPrecheck, () => Problem | undefined>>;
+  /**
+   * By capability id, the owner's card an agent's ask on a person's capability
+   * goes on instead of `person_only`, where its hand route did that
+   * (`capability-agent-card.ts`): today only `relay.widen_binding`.
+   */
+  agentCards?: Readonly<Partial<Record<string, AgentCardPort>>>;
 }
 
 /**
@@ -214,20 +223,24 @@ export async function dispatchCapability(
     const refusal = refuseFrontDoorChange(facts, hold.subject);
     if (refusal) return frontDoorProblem(c, refusal);
   }
-  // A Wi-Fi sign-in reads through capabilities, but acts at the computer
+  // A network sign-in reads through capabilities, but acts at the computer
   // (DOR-2969): an `act` or `destructive` one is refused before it runs,
   // unless it declares a network mode (ADR 261125-114705, decision 3): it only
   // lowers an agent's power (`lowers-power`, a pause), it is a person's own
   // write (`person-held`), which only a person reaches (`audience: 'person'`,
-  // asserted at compose) and which the request facts below hold to the Wi-Fi
+  // asserted at compose) and which the request facts below hold to the network
   // hold: a held device never proves the owner, and is named as held; or it
-  // is a hand route that answered Wi-Fi on purpose (`handler-rules`), whose
-  // handler keeps its own Wi-Fi rules through `fromWifi` and `wifiTurnHeld`.
+  // is a hand route that answered the network on purpose (`handler-rules`), whose
+  // handler keeps its own network rules through `fromWifi` and `wifiTurnHeld`.
   // The person bar does not depend on this line: `registry.invoke` re-checks
   // the audience on every call, whatever door or network it came through.
   if (isFromWifi(facts) && mountRefusesWifi(capability)) {
     return problem(c, 'not_from_wifi', { detail: WIFI_ACTION_REFUSAL });
   }
+  // An agent's ask on a person's capability goes on the owner's card where its
+  // hand route put it there (DOR-4355 M4, A1 ruling R6), before `person_only`.
+  const card = agentCardAnswer(c, capability, dispatch.ports?.agentCards?.[id], input, facts);
+  if (card) return card;
 
   // An account-owner confirm-first capability runs the account owner bar first,
   // held or not, as the account writes always did (ADR 261125-114705, decision 4).
@@ -443,6 +456,8 @@ async function invokeAs(
     call.rest === true && capability
       ? roomAuthorPassFor(facts, capability.roomAuthorAccess ?? 'write', callerPass)
       : undefined;
+  // A verified agent's binding, beside the caller (amendment 16): only on its own REST path.
+  const bindingPass = call.rest === true ? callerBindingPassFor(facts, callerPass) : undefined;
   const active =
     confirmed === undefined && FOLLOWS_CLIENT.has(id) ? requestAbortSignal(c) : undefined;
   try {
@@ -453,6 +468,7 @@ async function invokeAs(
       ...sessionAccountFacts(user),
       ...(callerPass ? { callerPass } : {}),
       ...(authorPass ? { roomAuthorPass: authorPass } : {}),
+      ...(bindingPass ? { callerBindingPass: bindingPass } : {}),
       ...(approvalToken ? { approvalToken } : {}),
       ...(person ? { person } : {}),
       ...(call.accountDecision ? { accountDecision: call.accountDecision } : {}),

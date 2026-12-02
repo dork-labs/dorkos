@@ -11,10 +11,19 @@
  * the mount serves, so it is folded in here: an agent caller gets the same
  * 404 for a chat it may not read as for one that does not exist.
  *
+ * `runs.account_waits` (DOR-3115), on `GET /api/runs/account-waits`, is the
+ * person's read of which agents wait on which account, for a signed-out
+ * account's row in Settings and the sign-in banner.
+ *
  * @module services/runs/run-capabilities
  */
 import { z } from 'zod';
-import { ChatRunsPageSchema, type ChatRunsPage } from '@dorkos/shared/run-schemas';
+import {
+  AccountWaitsSchema,
+  ChatRunsPageSchema,
+  type AccountWaits,
+  type ChatRunsPage,
+} from '@dorkos/shared/run-schemas';
 import { type CapabilityInvocationContext } from '../core/capabilities/index.js';
 import {
   CapabilityToolError,
@@ -79,6 +88,30 @@ export function chatRunsPage(
   };
 }
 
+/**
+ * The agents waiting on each account (DOR-3115): runs that wait as
+ * `account_out`, grouped by the account each would use, so a signed-out
+ * account's row can say how many agents wait on it. A run with no agent, or
+ * one that began waiting before the account was recorded, is left out.
+ */
+export function accountWaits(): AccountWaits {
+  const record = getRunRecord();
+  if (!record) {
+    throw new CapabilityToolError({ code: 'NOT_READY', error: 'DorkOS is still starting.' });
+  }
+  const byAccount = new Map<string, Set<string>>();
+  for (const run of record.store.accountWaits()) {
+    const accountId = run.endingDetail.waitsOn;
+    if (accountId === undefined || run.agentId === null) continue;
+    const agents = byAccount.get(accountId) ?? new Set<string>();
+    agents.add(run.agentId);
+    byAccount.set(accountId, agents);
+  }
+  return {
+    accounts: [...byAccount].map(([accountId, agents]) => ({ accountId, agentIds: [...agents] })),
+  };
+}
+
 /** The run record's domain: what integrations read of a chat's runs. */
 export const runsDomain: CapabilityDomain = {
   name: 'runs',
@@ -105,6 +138,22 @@ export const runsDomain: CapabilityDomain = {
         },
       },
       invoke: async (_deps, input, context) => chatRunsPage(input, context),
+    }),
+    defineCapability({
+      id: 'runs.account_waits',
+      title: 'List the agents waiting on each account',
+      description:
+        'The agents whose runs wait because no account had room (`account_out`), grouped by ' +
+        'the account each run would use. Ids only, never what was said.',
+      tier: 'observe',
+      area: null,
+      areaNote: 'a person’s own runtime settings screen and sign-in banner',
+      input: z.object({}),
+      output: AccountWaitsSchema,
+      surfaces: {
+        http: { method: 'get', path: '/api/runs/account-waits', audience: 'person' },
+      },
+      invoke: async () => accountWaits(),
     }),
   ],
 };

@@ -66,7 +66,7 @@ export function agentDir(sandbox: EvalSandbox, slug: string): string {
  */
 function seededAgentId(slug: string): string {
   const body = slug.toUpperCase().replace(/[^0-9A-HJKMNP-TV-Z]/g, '');
-  return `01JQXEVAL${body}${'0'.repeat(26)}`.slice(0, 26);
+  return `01JQXEVA1${body}${'0'.repeat(26)}`.slice(0, 26);
 }
 
 /**

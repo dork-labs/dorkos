@@ -260,6 +260,9 @@ interface MeshSyncLike extends Partial<ReportsToMesh> {
  * @param opts.meshCore - Optional MeshCore for the post-write DB sync.
  * @param opts.byPerson - Whether the door checked that a person is asking
  *   (`clearsTheAgentBar`). Only a person may turn `readsOutsideText` off.
+ * @param opts.accountApproved - Set only by `update_agent_execution`, once a
+ *   person said yes to this exact account on its card and the account passed the
+ *   shared filter again (DOR-3591): lets `account` past the operator-only refusal.
  * @returns The updated manifest as written to disk.
  * @throws {AgentUpdateError} On validation, missing agent, or a blocked field.
  */
@@ -268,8 +271,9 @@ export async function updateAgentManifest(opts: {
   body: unknown;
   meshCore?: MeshSyncLike;
   byPerson?: boolean;
+  accountApproved?: boolean;
 }): Promise<AgentManifest> {
-  const { agentPath, body, meshCore, byPerson = false } = opts;
+  const { agentPath, body, meshCore, byPerson = false, accountApproved = false } = opts;
 
   const rawBody = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
 
@@ -300,7 +304,9 @@ export async function updateAgentManifest(opts: {
   // field must use that route.** An agent's `permissions` are refused here too
   // and have their own routes (spec `agent-permissions` D10), and so are the two
   // retired fields that used to answer the same question.
-  const refusedPaths = findOperatorOnlyAgentPaths(rawBody);
+  const refusedPaths = findOperatorOnlyAgentPaths(rawBody).filter(
+    (field) => !(accountApproved && field === 'account')
+  );
   if (refusedPaths.length > 0) {
     throw new AgentUpdateError('OPERATOR_ONLY', describeAgentOperatorOnlyRefusal(refusedPaths));
   }

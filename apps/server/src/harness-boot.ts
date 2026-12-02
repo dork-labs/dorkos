@@ -32,6 +32,7 @@ import { MainRequestAdmission } from './services/core/lifecycle/main-request-adm
 import { initBoundary } from './lib/boundary.js';
 import { logger } from './lib/logger.js';
 import { registerClaudeCodeFacts } from './startup/register-claude-code-facts.js';
+import { foldAgentIdsOnBoot } from './startup/steps/boot-upgrades/fold-agent-ids.js';
 import { wireComputerAsks } from './startup/computer-asks.js';
 import { wirePersonGate } from './startup/person-gate.js';
 import { wireComputerOwner } from './startup/steps/computer-owner.js';
@@ -59,6 +60,7 @@ import {
   setRoomInternals,
   setRoomService,
 } from './services/rooms/index.js';
+import { finishTargetedTurnsAtRunEnd } from './services/rooms/canvas/targeted-turn-end.js';
 import { LocalRoomAttachmentStore } from './services/rooms/attachments/local-room-attachment-store.js';
 import { wireScheduledChatMoves, wireSessionListSpaceView } from './startup/space-views.js';
 import { ulid } from 'ulidx';
@@ -129,6 +131,8 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
   // Consolidated DB + migrations, scoped to the sandbox.
   const db: Db = createDb(path.join(dorkHome, 'dork.db'));
   runMigrations(db);
+  // The agent id fold reads this install's id, as in `start()` (DOR-5604).
+  await foldAgentIdsOnBoot(undefined, { db, dorkHome });
 
   // The log-backed turn path (test-mode IS log-backed) persists + hydrates
   // through the durable session-event store and the registry's DB handle.
@@ -212,6 +216,10 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
       },
     },
   });
+  // A one-on-one chat's targeted canvas writes close when its run ends, as in `start()`.
+  const harnessTurns = turnPort();
+  if (!harnessTurns) throw new Error('Harness: the run record did not install.');
+  finishTargetedTurnsAtRunEnd(harnessTurns, rooms.service.canvas);
   // Turn code that reports records needs a sink that takes them, before any turn starts (R4).
   requireRecordSink();
   setComputerTurnPort(

@@ -70,6 +70,8 @@ export function readClaudeToolTurn(
     effectiveMode,
     chosenMode,
     neverAsks: neverAsks(choice),
+    // Nobody to answer: the values Claude Code's own hold reads (C10-5b).
+    unattended: session.unattendedApprovals === true || session.unattendedTurn === true,
     session: claudeHoldSessionView(session, ownsCurrentTurn),
     signal,
   };

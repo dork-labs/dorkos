@@ -121,7 +121,7 @@ export async function updateTaskHttp(
   const { refusal, review, approvedPromptHash, approvalSurface, data } = prepared;
   if (refusal) return taskProblem(c, refusal.body, refusal.status);
   const approval = taskApprovalActor.personTaskApprovalForTask(caller, existing, approvalSurface);
-  // From Wi-Fi a schedule runs at Default at most (DOR-3037).
+  // From the network a schedule runs at Default at most (DOR-3037).
   const wifiRefusal = wifiScheduleRefusal(caller, body, existing);
   if (wifiRefusal) return taskProblem(c, wifiRefusal, 403);
   // An agent changes only its own schedule, or a global one no other agent

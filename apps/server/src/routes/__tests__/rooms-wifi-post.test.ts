@@ -1,5 +1,5 @@
 /**
- * A person's room post or thread reply from Wi-Fi is written held to the
+ * A person's room post or thread reply from the network is written held to the
  * runtime's default, so every turn it starts runs at Default at most
  * (DOR-3037), unless it is the owner's own (DOR-3242). Where the hold goes from
  * there is pinned in
@@ -35,7 +35,7 @@ vi.mock('../../services/core/config-manager.js', () => ({
 vi.mock('../../services/core/auth/index.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../services/core/auth/index.js')>()),
   readOwnerAccount: () => ({ id: 'owner' }),
-  // The owner allowed this Wi-Fi sign-in to run agents, at the computer (DOR-4744).
+  // The owner allowed this network sign-in to run agents, at the computer (DOR-4744).
   readAuthDb: await (async () => {
     const { allowedWifiDeviceDb } =
       await import('../../services/core/auth/__tests__/wifi-allowed-device.js');
@@ -60,7 +60,7 @@ let rootEntryId: string;
 /**
  * A person who is not the owner, signed in on their phone and a member here.
  * A write needs a person's session once an owner exists (DOR-3330), and a
- * Wi-Fi request only ever arrives with one, so the held case is theirs.
+ * network request only ever arrives with one, so the held case is theirs.
  */
 const PHONE_PERSON = 'phone-person';
 
@@ -89,7 +89,7 @@ beforeEach(() => {
       {
         before: async (c, next) => {
           if (c.req.header('x-test-via') === 'wifi') markIngress(c.env.incoming, 'wifi');
-          // Whose sign-in the gate verified on the Wi-Fi route, when one did.
+          // Whose sign-in the gate verified on the network route, when one did.
           const signedIn = c.req.header('x-test-signed-in');
           if (signedIn) {
             c.set('user', {
@@ -111,7 +111,7 @@ afterEach(() => {
 });
 
 describe('a person’s room post', () => {
-  it('is held to the runtime default from Wi-Fi, and unbounded at this computer', async () => {
+  it('is held to the runtime default from the network, and unbounded at this computer', async () => {
     const wifi = await request(target.server)
       .post(`/api/rooms/${roomId}/entries`)
       .set('x-test-via', 'wifi')
@@ -129,7 +129,7 @@ describe('a person’s room post', () => {
     expect(calls[1]![4]).toBeUndefined();
   });
 
-  it('holds a thread reply from Wi-Fi the same way', async () => {
+  it('holds a thread reply from the network the same way', async () => {
     const res = await request(target.server)
       .post(`/api/rooms/${roomId}/threads`)
       .set('x-test-via', 'wifi')
@@ -151,8 +151,8 @@ describe('a person’s room post', () => {
     expect(vi.mocked(getRoomService().post)).not.toHaveBeenCalled();
   });
 
-  // DOR-3242: the owner's own words from Wi-Fi are theirs; a teammate's are not.
-  it('is not held when the owner posts or replies from Wi-Fi', async () => {
+  // DOR-3242: the owner's own words from the network are theirs; a teammate's are not.
+  it('is not held when the owner posts or replies from the network', async () => {
     for (const [path, body] of [
       ['entries', { text: 'from my phone' }],
       ['threads', { rootEntryId, text: 'replying from my phone' }],
@@ -171,7 +171,7 @@ describe('a person’s room post', () => {
 
   // The teammate is not a member here, so the service refuses the post itself;
   // what this pins is the bound the route asked it to write with.
-  it('is still held when a teammate posts from Wi-Fi', async () => {
+  it('is still held when a teammate posts from the network', async () => {
     await request(target.server)
       .post(`/api/rooms/${roomId}/entries`)
       .set('x-test-via', 'wifi')

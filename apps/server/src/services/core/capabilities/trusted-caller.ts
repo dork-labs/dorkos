@@ -187,6 +187,22 @@ export function isTrustedCaller(value: unknown): value is TrustedCaller {
   return value instanceof TrustedCallerMarker;
 }
 
+/**
+ * Whether a person is behind THIS call: a card they answered for it
+ * (`via: 'approval'`), or a caller proven to be one. A standing Allowed
+ * permission or a waited-out hold is no person (DOR-3068). What moves an
+ * agent's folder settings pin with a write, and what lets an approved
+ * `update_agent_execution` write an agent's account (DOR-3591).
+ *
+ * @param context - The handler's context, as the gate set it.
+ */
+export function personIsBehind(context: {
+  readonly approval?: { readonly via: string };
+  readonly trusted?: unknown;
+}): boolean {
+  return context.approval?.via === 'approval' || isTrustedCaller(context.trusted);
+}
+
 /** The proof that a caller is a person, for a person-only capability. Minted only by {@link personCaller}. */
 class PersonCallerMarker {
   /** What it proves, for a reader of a logged context. */

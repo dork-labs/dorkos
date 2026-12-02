@@ -216,7 +216,7 @@ async function waitingSession(
   await waitForReset(id, { autoResume: opts.autoResume ?? true });
 }
 
-/** Record that the session's last turn ran held to the runtime default, as a Wi-Fi turn does. */
+/** Record that the session's last turn ran held to the runtime default, as a network turn does. */
 async function ranHeld(id: string, held = true): Promise<void> {
   const seam = recordTurnLevels(
     {

@@ -32,7 +32,7 @@ export const roomEventsRoute: UpgradeRoute = {
   // The router runs the credential gate before this is called.
   credential: 'required',
 
-  authorize({ url, headers, match, locals }): UpgradeDecision {
+  authorize({ url, headers, match, locals, facts }): UpgradeDecision {
     const roomId = decodeURIComponent(match[1]!);
 
     // Refusals go out as a close frame rather than a failed handshake, because
@@ -106,10 +106,8 @@ export const roomEventsRoute: UpgradeRoute = {
           roomId,
           viewer,
           sinceCursor,
-          documentNotifications: docScopeNotifications(
-            `room:${roomId}`,
-            upgradeCaller(headers, locals)
-          ),
+          // The upgrade's whole facts: the document channel names its caller by the person rule.
+          documentNotifications: docScopeNotifications(`room:${roomId}`, facts),
         });
       },
     };

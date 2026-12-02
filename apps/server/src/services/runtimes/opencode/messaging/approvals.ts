@@ -42,7 +42,7 @@
  */
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
-import type { DirectoryGrant } from '@dorkos/shared/agent-runtime';
+import type { DirectoryGrant, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { ApprovalEvent, PermissionModeId, StreamEvent } from '@dorkos/shared/types';
 import { logger, logError } from '../../../../lib/logger.js';
 import { logRefusal } from '../../../observability/refusals.js';
@@ -764,4 +764,28 @@ async function* decideApproval(
     }
   }
   yield event;
+}
+
+/**
+ * What a send says about asks in its turn: whether it runs at Full, the mode it requested,
+ * and whether nobody is there to answer one (`unattendedApprovals` or `unattended`), so a
+ * held DorkOS tool answers at once (C10-5b).
+ *
+ * @param opts - The send's options.
+ * @param storedMode - The chat's stored permission mode.
+ */
+export function sendAskFacts(
+  opts:
+    | Pick<
+        MessageOpts,
+        'permissionMode' | 'permissionCeiling' | 'unattended' | 'unattendedApprovals'
+      >
+    | undefined,
+  storedMode: PermissionModeId | undefined
+): { full: boolean; sendPermissionMode: PermissionModeId | undefined; unattended: boolean } {
+  return {
+    full: effectiveApprovalMode(storedMode, opts?.permissionCeiling) === 'bypassPermissions',
+    sendPermissionMode: opts?.permissionMode,
+    unattended: opts?.unattended === true || opts?.unattendedApprovals === true,
+  };
 }

@@ -135,7 +135,7 @@ describe('connection confirmation', () => {
     }
   );
 
-  it('keeps connecting an account from Wi-Fi refused', async () => {
+  it('keeps connecting an account from the network refused', async () => {
     const res = await owner
       .call('post', '/api/connectors/connections', 'wifi')
       .send({ providerInstanceId: 'provider-a', toolkit: 'gmail', idempotencyKey: 'connect-b' });

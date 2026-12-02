@@ -18,7 +18,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import '@testing-library/jest-dom/vitest';
 import type { NotificationDTO } from '@dorkos/shared/notification-schemas';
-import { createMockTransport } from '@dorkos/test-utils/mock-factories';
+import { createMockAccountUsage, createMockTransport } from '@dorkos/test-utils/mock-factories';
 import {
   CreditsOfferProvider,
   TransportProvider,
@@ -262,5 +262,27 @@ describe('account-targeted sign-in', () => {
     expect(login).toHaveBeenCalledTimes(1);
     expect(await screen.findByText(reason)).toBeInTheDocument();
     expect(screen.queryByText('Try again.')).not.toBeInTheDocument();
+  });
+
+  it('names who waits on the signed-out account (DOR-3115)', async () => {
+    const transport = createMockTransport({
+      getAccountUsage: vi.fn().mockResolvedValue({
+        accounts: [createMockAccountUsage({ accountId: 'four', path: '/accounts/four' })],
+      }),
+      getAccountWaits: vi.fn().mockResolvedValue({
+        accounts: [{ accountId: 'four', agentIds: ['a-scribe', 'a-ledger', 'a-gone'] }],
+      }),
+      listMeshAgents: vi.fn().mockResolvedValue({
+        agents: [
+          { id: 'a-scribe', name: 'scribe' },
+          { id: 'a-ledger', name: 'ledger' },
+        ],
+      }),
+    });
+    rtlRender(<RuntimeSigninBanner runtimes={['claude-code:/accounts/four']} />, {
+      wrapper: harness(transport),
+    });
+    // An agent the registry no longer lists is left out of the count.
+    expect(await screen.findByText(/scribe and 1 other agent are waiting\./)).toBeInTheDocument();
   });
 });

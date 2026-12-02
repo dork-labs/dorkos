@@ -14,7 +14,7 @@ import { chatMessageFenceNonces } from '@dorkos/shared/chat-messages';
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 
 vi.mock('../../../audit/audit-trail.js', () => ({ recordAudit: vi.fn() }));
-// Which chats' turns hold a Wi-Fi mark, as `marksOf` reads them. In production the levels a chat
+// Which chats' turns hold a network mark, as `marksOf` reads them. In production the levels a chat
 // hands on (`passedOnLevelOf`) never carry the hold, so this is the only place it shows.
 const heldChats = vi.hoisted(() => new Set<string>());
 vi.mock('../../../core/turn-power/turn-levels.js', async (importOriginal) => {
@@ -579,7 +579,7 @@ describe('send — steer', () => {
   });
 
   // Red when: the hold check in `maySteer` is removed. The levels a chat hands on never carry a
-  // Wi-Fi hold, so only `marksOf` sees it; a held sender's words wait for the next turn, which
+  // network hold, so only `marksOf` sees it; a held sender's words wait for the next turn, which
   // its row marks (DOR-3561).
   it('never steers a held sender’s words into a turn that holds none, and marks its row', async () => {
     levels.set(ANA.sessionId, MIDDLE);

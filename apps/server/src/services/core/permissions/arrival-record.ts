@@ -19,6 +19,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { dropOldNames, foldAgentId, namesAgent } from '@dorkos/shared/agent-id-fold';
 
 /** What the record needs. */
 export interface ArrivalRecordDeps {
@@ -26,11 +27,18 @@ export interface ArrivalRecordDeps {
   file: string;
   /** Where a failure to read or save is reported. */
   logger: { warn: (...args: unknown[]) => void };
+  /**
+   * Agents held pending in memory: the boot fold could not move a record that
+   * keeps them narrowed (DOR-5604). Nothing is written for them, so the hold
+   * cannot fail the way the move did, and no screen rewrites their file.
+   */
+  held?: Iterable<string>;
 }
 
 /** The pending arrivals, read once and kept current. */
 export class ArrivalRecord {
   private pending = new Set<string>();
+  private readonly held: ReadonlySet<string>;
   /** True when the record could not be read or saved: every agent is pending. */
   private broken = false;
 
@@ -40,6 +48,7 @@ export class ArrivalRecord {
    * @param deps - Where it lives and where to report.
    */
   constructor(private readonly deps: ArrivalRecordDeps) {
+    this.held = new Set(deps.held ?? []);
     this.load();
   }
 
@@ -117,7 +126,9 @@ export class ArrivalRecord {
    */
   clear(agentId: string): void {
     this.recover();
-    if (!this.pending.delete(agentId)) return;
+    // Cleared through the fold: a mark left under its old name goes too.
+    const dropped = dropOldNames(this.pending, agentId);
+    if (!this.pending.delete(agentId) && !dropped) return;
     this.save();
   }
 
@@ -127,11 +138,21 @@ export class ArrivalRecord {
    * @param agentId - The agent.
    */
   isPending(agentId: string): boolean {
-    return this.broken || this.pending.has(agentId);
+    if (this.broken || this.held.has(agentId) || this.pending.has(agentId)) return true;
+    // A mark still under an agent's old name holds it (DOR-5604).
+    return [...this.pending].some((id) => namesAgent(id, agentId));
   }
 
-  /** Every agent still waiting for its screen, for a retry at boot. */
+  /**
+   * Every agent still waiting for its screen, for a retry at boot: a mark under
+   * an old name is its agent's id now (N-c), and an agent the fold holds is
+   * never screened, so its file is not rewritten while a record is unmoved.
+   */
   pendingIds(): string[] {
-    return [...this.pending];
+    const ids = [...this.pending].map((id) => {
+      const now = foldAgentId(id);
+      return now !== null && now !== id && namesAgent(id, now) ? now : id;
+    });
+    return [...new Set(ids)].filter((id) => !this.held.has(id));
   }
 }

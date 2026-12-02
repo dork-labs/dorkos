@@ -73,7 +73,7 @@ async function writeManifest(manifest: Record<string, unknown>, dir = agentDir):
   await writeFile(
     path.join(dir, '.dork', 'agent.json'),
     JSON.stringify({
-      id: 'ana',
+      id: '01JQXYZANA0000000000000000',
       name: 'Ana',
       runtime: 'claude-code',
       registeredAt: '2026-08-18T10:00:00.000Z',
@@ -196,7 +196,10 @@ describe('createTurnExecutionSettingsResolver', () => {
   it("reads the chat's own agent when the turn names none, and the subject's agent when it does", async () => {
     await writeManifest({ model: 'claude-haiku-4-5' });
     const other = await mkdtemp(path.join(tmpdir(), 'dorkos-relay-other-'));
-    await writeManifest({ id: 'rio', name: 'Rio', model: 'claude-opus-4-1' }, other);
+    await writeManifest(
+      { id: '01JQXYZR100000000000000000', name: 'Rio', model: 'claude-opus-4-1' },
+      other
+    );
     const { RuntimeRegistry } = await vi.importActual<
       typeof import('../../core/runtime-registry.js')
     >('../../core/runtime-registry.js');

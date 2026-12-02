@@ -10,7 +10,7 @@
  * - `POST /hub-link`, `PATCH /level` and `POST /resume`: behind
  *   {@link requirePersonAtThisComputer}, the owner using the app at this
  *   computer or signed in on an encrypted connection (DOR-3172), so neither
- *   the relay itself nor a plain-`http` Wi-Fi sign-in can link a computer,
+ *   the relay itself nor a plain-`http` network sign-in can link a computer,
  *   raise what the web may do, or undo a pause. Linking also needs an owner
  *   account, since the relay only ever serves one.
  * - `/passkeys`: adding and removing the approvals passkeys a web approval is

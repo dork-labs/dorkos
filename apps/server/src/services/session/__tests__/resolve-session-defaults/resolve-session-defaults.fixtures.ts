@@ -15,7 +15,7 @@ import { resolveSessionDefaults } from '../../resolution/resolve-session-default
 /** The least manifest that validates, for the on-disk half of the ladder. */
 export const BASE_MANIFEST: AgentManifest = {
   workspace: { mode: 'home' },
-  id: 'agent-defaults-fixture',
+  id: '01JQXYZAGENTDEFAV1TSF1XTVR',
   name: 'defaults-fixture',
   description: '',
   runtime: 'claude-code',

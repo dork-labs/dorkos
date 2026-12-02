@@ -9,7 +9,7 @@
  * only while the file still hashes to exactly that. With no cap standing yet,
  * the body names the hash alone (`{ hash }`, `Task.fileReview.hash`) and
  * approves the file as it is now (DOR-5060). A person's action only, behind
- * the bar `PATCH /api/tasks/:id` holds `status` to (`clearsTheAgentBar`), and refused from Wi-Fi like any
+ * the bar `PATCH /api/tasks/:id` holds `status` to (`clearsTheAgentBar`), and refused from the network like any
  * approval of a schedule (DOR-3037). It then waits for the owner to confirm
  * it's them (DOR-4355), since the approval lasts for every later run.
  *

@@ -112,13 +112,13 @@ const fixtureTarget = swappableServer();
 const fixtureServer = fixtureTarget.server;
 
 /** The agent id the manifest-backed cases file their schedule under. */
-const AGENT_ID = 'codex-agent';
+const AGENT_ID = '01JQXYZC0DEXAGENT000000000';
 
 /** A manifest with everything but the one field a case is about. */
 function baseManifest(): Parameters<typeof writeManifest>[1] {
   return {
     id: AGENT_ID,
-    name: AGENT_ID,
+    name: 'codex-agent',
     description: '',
     runtime: 'codex',
     workspace: { mode: 'home' },

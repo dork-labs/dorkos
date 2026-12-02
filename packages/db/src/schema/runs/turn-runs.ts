@@ -92,6 +92,14 @@ export const turnRuns = sqliteTable(
     /** The agent's Mesh id, when known. */
     agentId: text('agent_id'),
     /**
+     * The agent whose home the turn's folder belongs to, as the computer
+     * resolved it when the turn started (spec `turns-survive-restarts`
+     * §3.4.1). For labels and grouping only: nothing that decides what a turn
+     * may do reads it. NULL when the folder is in no agent's home, and on rows
+     * written before it existed.
+     */
+    folderAgentId: text('folder_agent_id'),
+    /**
      * The caller's `TurnOrigin`, JSON. NULL when the runtime opened the turn
      * itself, or for a queue row an earlier build accepted, whose caller nobody
      * recorded.

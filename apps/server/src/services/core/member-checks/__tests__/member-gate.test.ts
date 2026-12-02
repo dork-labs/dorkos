@@ -27,7 +27,11 @@ const TEAM: SpaceInCall = { private: false, ref: 'dork:space:example' };
 const OWNER: Member = { kind: 'person', level: 'owner' };
 const MEMBER_PERSON: Member = { kind: 'person', level: 'member' };
 const OWNER_AGENT: Member = { kind: 'agent', level: 'owner', ownerLevel: 'owner', agentId: null };
-const NOBODY: MemberCaller = { door: 'capability', agentTokenPresented: false };
+const NOBODY: MemberCaller = {
+  door: 'capability',
+  named: 'capability',
+  agentTokenPresented: false,
+};
 
 /** A directory that answers one member (or none) for every caller, counting its asks. */
 function fixedDirectory(member: Member | null, login = false) {
@@ -137,6 +141,7 @@ describe('the member gate', () => {
     const identity = { agentPath: '/agents/example', displayName: 'Example' };
     expect(capabilityCaller({ identity, sessionId: 'session-1', userId: 'account-1' })).toEqual({
       door: 'capability',
+      named: 'capability',
       agent: { agentId: null, roomsHandle: identity },
       agentTokenPresented: true,
       chatSessionId: 'session-1',
@@ -144,10 +149,12 @@ describe('the member gate', () => {
     });
     expect(capabilityCaller({ identity: { ...identity, inactive: 'revoked' } })).toEqual({
       door: 'capability',
+      named: 'capability',
       agentTokenPresented: true,
     });
     expect(capabilityCaller({ agentIdentityPresented: true })).toEqual({
       door: 'capability',
+      named: 'capability',
       agentTokenPresented: true,
     });
     expect(capabilityCaller({})).toEqual(NOBODY);

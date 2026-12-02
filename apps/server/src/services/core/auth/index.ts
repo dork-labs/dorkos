@@ -268,10 +268,10 @@ function buildAuthOptions(db: Db, dorkHome: string, port: number): AuthOptions {
         // works on (`./sessions/session-route.ts`). Server-only: stamped by the
         // session-create hook below, never taken from a request.
         route: { type: 'string', required: false, input: false },
-        // When a request last used a Wi-Fi sign-in, for its idle limit
+        // When a request last used a network sign-in, for its idle limit
         // (`./sessions/wifi-activity.ts`). Server-only.
         lastActiveAt: { type: 'date', required: false, input: false },
-        // When the owner, at this computer, let this Wi-Fi sign-in run agents
+        // When the owner, at this computer, let this network sign-in run agents
         // at their own level (`./sessions/wifi-agent-turns.ts`). Server-only,
         // and never set at sign-in.
         wifiAgentTurnsAt: { type: 'date', required: false, input: false },
@@ -468,7 +468,7 @@ export function initAuth(db: Db, dorkHome: string): Auth {
 /**
  * The database auth was initialized over, or `undefined` before
  * {@link initAuth}. For the auth modules that keep their own rows beside
- * Better Auth's (the Wi-Fi sign-in fields, the owner's second factors).
+ * Better Auth's (the network sign-in fields, the owner's second factors).
  */
 export function readAuthDb(): Db | undefined {
   return activeDb;

@@ -21,6 +21,7 @@ import type { RoomStore } from '../room-store.js';
 import type { RoomUpdates } from './room-updates.js';
 import type { RoomVisibility } from '../service/room-visibility.js';
 import type { RoomIntroductions } from '../introductions/introducer.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 
 /** Every way a room comes into existence. */
 export class RoomLifecycle {
@@ -104,11 +105,11 @@ export class RoomLifecycle {
    *   where it was.
    *
    * @param request - The validated create request.
-   * @param creatorAuthorId - The author opening the room; joined automatically.
+   * @param viewer - The author opening the room; joined automatically.
    * @returns The room with its roster and whether this call created it — new, or
    *   the one that already held these exact members.
    */
-  createRoom(request: CreateRoomRequest, creatorAuthorId: string): OpenedRoom {
+  createRoom(request: CreateRoomRequest, viewer: RoomViewer): OpenedRoom {
     const slug = request.kind === 'channel' ? (request.slug ?? slugify(request.title ?? '')) : null;
     if (request.kind === 'channel' && !slug) {
       throw new RoomError(
@@ -130,7 +131,7 @@ export class RoomLifecycle {
     // yet — otherwise the caller gets a 404 for a room that is sitting in the
     // table holding its slug.
     const joinedAt = draft.createdAt;
-    const creator = this.roster.requireAuthor(creatorAuthorId);
+    const creator = this.roster.requireAuthor(viewer.authorId);
     const resolved = new Map<string, AuthorRecord>([[creator.id, creator]]);
     for (const authorId of request.members) {
       const author = this.roster.resolve({ authorId });
@@ -181,7 +182,7 @@ export class RoomLifecycle {
     // the gate refuses learns exactly what it learned about every other room:
     // nothing.
     const slugHolder = slug ? this.store.findLiveChannelBySlug(slug) : null;
-    if (slug && slugHolder) this.visibility.refuseSlugTaken(slug, slugHolder.id, creatorAuthorId);
+    if (slug && slugHolder) this.visibility.refuseSlugTaken(slug, slugHolder.id, viewer);
 
     // Deliberately AFTER that gate, not before. A caller the gate refuses gets
     // the same 403 whether or not the room it named exists, so this stays a
@@ -189,7 +190,7 @@ export class RoomLifecycle {
     // to probe for one.
     if (request.kind === 'dm') {
       const existing = this.store.findDmByMemberSet([...resolved.keys()]);
-      if (existing) return this.adoptExistingDm(existing, creatorAuthorId);
+      if (existing) return this.adoptExistingDm(existing, viewer);
     }
 
     const members = [...resolved.values()].map((author) => ({
@@ -218,7 +219,7 @@ export class RoomLifecycle {
       if (!isDmMemberSetTaken(err)) throw err;
       const won = this.store.findDmByMemberSet([...resolved.keys()]);
       if (!won) throw err;
-      return this.adoptExistingDm(won, creatorAuthorId);
+      return this.adoptExistingDm(won, viewer);
     }
 
     eventFanOut.broadcast(
@@ -229,8 +230,8 @@ export class RoomLifecycle {
     // The agents it opened with introduce themselves (DOR-2106) — never on the
     // adopted-DM paths above, which open nothing.
     return this.introductions.opened(
-      { ...this.projection.withRoster(room, creatorAuthorId), created: true },
-      creatorAuthorId
+      { ...this.projection.withRoster(room, viewer.authorId), created: true },
+      viewer.authorId
     );
   }
 
@@ -255,14 +256,14 @@ export class RoomLifecycle {
    * they are in by construction.
    *
    * @param existing - The DM holding exactly this member set.
-   * @param creatorAuthorId - Whoever asked to open it.
+   * @param viewer - Whoever asked to open it.
    */
-  adoptExistingDm(existing: Room, creatorAuthorId: string): OpenedRoom {
+  adoptExistingDm(existing: Room, viewer: RoomViewer): OpenedRoom {
     // Broadcasts `room_updated`, which is what a sidebar holding a stale list
     // needs to hear. The slug-reclaim branch is channel-only, so it is inert here.
     const reopened = existing.archived
-      ? this.updates.applyRoomPatch(existing, creatorAuthorId, { archived: false })
-      : this.projection.withRoster(existing, creatorAuthorId);
+      ? this.updates.applyRoomPatch(existing, viewer, { archived: false })
+      : this.projection.withRoster(existing, viewer.authorId);
     return { ...reopened, created: false };
   }
 
@@ -282,13 +283,13 @@ export class RoomLifecycle {
    * @internal Reachable only from the `ensureTeamRoom` boot hook and the
    *   default-agent watcher beside it. Not a route and not a tool.
    * @param roomId - The room.
-   * @param operatorAuthorId - The install owner.
+   * @param viewer - The install owner.
    * @param authorId - The member taking the seat, or `null` to empty it.
    * @returns The updated room.
    */
-  setLead(roomId: string, operatorAuthorId: string, authorId: string | null): Room {
-    this.visibility.requireVisibleRoom(roomId, operatorAuthorId);
-    this.authority.requireOperator(operatorAuthorId, 'which agent answers what nobody addressed');
+  setLead(roomId: string, viewer: RoomViewer, authorId: string | null): Room {
+    this.visibility.requireVisibleRoom(roomId, viewer);
+    this.authority.requireOperator(viewer.authorId, 'which agent answers what nobody addressed');
     const room = this.store.setLead(roomId, authorId);
     if (!room) throw new RoomError('ROOM_NOT_FOUND', 'No such room');
     return room;

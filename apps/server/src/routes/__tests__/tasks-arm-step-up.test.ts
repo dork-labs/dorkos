@@ -110,7 +110,7 @@ describe('letting a scheduled task do more waits for the owner', () => {
     });
   });
 
-  it('keeps a Wi-Fi raise refused, with nothing held', async () => {
+  it('keeps a network raise refused, with nothing held', async () => {
     const task = northwindTask('default');
     const res = await owner
       .call('patch', `/api/tasks/${task.id}`, 'wifi')

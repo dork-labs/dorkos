@@ -4,7 +4,7 @@
  * route's access, behind the real `/api` chain. It takes the same caller as
  * every other route (the order `context.caller` is built by, and the room routes' ladder):
  *
- * - the person and the owner's Wi-Fi device act as the owner;
+ * - the person and the owner's network device act as the owner;
  * - an agent token acts as its own agent, bound to that token;
  * - a revoked agent token is refused: `401` on the document routes, and the
  *   file-save routes' own "not available", as they always answered it;
@@ -26,12 +26,15 @@ import { randomUUID } from 'node:crypto';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createDb, runMigrations, agents, sessionMetadata, user, type Db } from '@dorkos/db';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withCanvasDocReads } from '../../http/__tests__/composed-listener.js';
 import type { HonoApiDeps } from '../../http/hono-api.js';
 import { createRoomSubsystem, setRoomService } from '../../services/rooms/index.js';
 import { RoomRepoStore } from '../../services/rooms/repo/room-repo-store.js';
 import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
-import { composeDocChannelHttp } from '../../services/canvas/doc-channel/__tests__/doc-channel-http.js';
+import {
+  composeDocChannelHttp,
+  wireCallerLookups,
+} from '../../services/canvas/doc-channel/__tests__/doc-channel-http.js';
 import { ApprovalService } from '../../services/core/approvals/approval-service.js';
 import { getAuth, initAuth, readOwnerAccount } from '../../services/core/auth/index.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
@@ -71,6 +74,7 @@ interface Caller {
 type Answer = { status: number; code?: string; reason?: string | null };
 
 const fixture = swappableServer();
+let undoNames: () => void = () => undefined;
 const deps: HonoApiDeps = {};
 let dir: string;
 let db: Db;
@@ -123,6 +127,14 @@ async function routes(caller: Caller): Promise<Record<string, Answer>> {
   };
 }
 
+/** The channel read through `/invoke`, which sets no agent binding (amendment 16). */
+async function invokeChannel(caller: Caller): Promise<Answer> {
+  const res = await send('post', '/api/capabilities/canvas.read_doc_channel/invoke', caller, {
+    id: documentId,
+  });
+  return res.status < 400 ? { status: res.status } : { status: res.status, code: res.body.code };
+}
+
 /** Refused as the caller it is, before anything about the document is read. */
 const REFUSED = { status: 404, code: 'not_found' };
 const SAVES_REFUSED = { ...REFUSED, reason: 'not_operator' };
@@ -164,7 +176,7 @@ async function install(): Promise<void> {
     installationId: 'test-install',
   });
   deps.docChannel = http;
-  const listener = composedListener(new MainRequestAdmission(), deps);
+  const listener = composedListener(new MainRequestAdmission(), withCanvasDocReads(deps));
   const marked: RequestListener = (req, res) => {
     if (req.headers[INGRESS] === 'wifi') markIngress(req, 'wifi');
     listener(req, res);
@@ -187,6 +199,8 @@ async function install(): Promise<void> {
     tokens[name] = await identity.mint({ agentPath: projects[name], displayName: name });
   }
   await identity.revoke(projects.revoked);
+  // The mount names the owner and an agent token's agent as boot does.
+  undoNames = wireCallerLookups(db);
   const sessionId = randomUUID();
   db.insert(sessionMetadata)
     .values({ sessionId, runtime: 'claude-code', agentPath: projects.own, createdAt: now })
@@ -256,6 +270,7 @@ function approvalTokens(): { unused: string; used: string } {
 }
 
 function teardown(): void {
+  undoNames();
   configManager.set('auth', { enabled: false });
   resetAgentIdentityService();
   db.$client.close();
@@ -308,6 +323,11 @@ describe('canvas document callers, before anyone owns this install', () => {
       recover: SAVES_REFUSED,
     });
   });
+
+  it('reads through /invoke as the person at this computer, and refuses a revoked token', async () => {
+    expect(await invokeChannel({})).toEqual({ status: 200 });
+    expect(await invokeChannel({ agent: tokens.revoked })).toEqual(UNVERIFIED);
+  });
 });
 
 describe('canvas document callers, once an owner exists', () => {
@@ -353,7 +373,7 @@ describe('canvas document callers, once an owner exists', () => {
     expect(await routes({ loginOn: true, cookie })).toEqual(OWNER_ANSWERS);
   });
 
-  it("lets the owner's Wi-Fi device read and write the document", async () => {
+  it("lets the owner's network device read and write the document", async () => {
     const wifi = await routes({ loginOn: true, cookie: wifiCookie, wifi: true });
     expect(wifi.channel).toEqual({ status: 200 });
     expect(wifi.events).toEqual({ status: 201 });
@@ -415,5 +435,12 @@ describe('canvas document callers, once an owner exists', () => {
       fileSaves: SAVES_REFUSED,
       recover: SAVES_REFUSED,
     });
+  });
+
+  it('answers /invoke with no session and with a revoked token', async () => {
+    // `/invoke` is a POST: with an owner and no session the person rule names nobody there
+    // (DOR-3330), so the read is refused, where its own GET reads.
+    expect(await invokeChannel({})).toEqual(REFUSED);
+    expect(await invokeChannel({ agent: tokens.revoked })).toEqual(UNVERIFIED);
   });
 });

@@ -17,7 +17,7 @@
  * in `owner-accounts/`, the other paged
  * lists in `owner-lists/`. The rest of the groups stay hand routes for now
  * (`routes/connector-resources.ts`, `routes/connector-management.ts`): the
- * reads that set their own caching, the writes a Wi-Fi sign-in may make, and
+ * reads that set their own caching, the writes a network sign-in may make, and
  * every write that waits on "Confirm it's you" with more than its input bound.
  *
  * @module services/connectors/resources/owner-capabilities

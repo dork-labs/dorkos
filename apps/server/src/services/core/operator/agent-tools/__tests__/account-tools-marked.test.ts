@@ -16,7 +16,7 @@ import {
 } from '../../../turn-power/full-autonomy.js';
 
 vi.mock('../../../turn-power/turn-levels.js', () => ({
-  // A turn a Wi-Fi sign-in's hold bound.
+  // A turn a network sign-in's hold bound.
   marksOf: (sessionId: string | undefined) =>
     sessionId?.startsWith('marked-turn')
       ? marksForTurn({ permissionCeiling: 'runtime-default' })

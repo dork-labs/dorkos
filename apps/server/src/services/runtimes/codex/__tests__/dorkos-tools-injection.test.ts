@@ -153,7 +153,7 @@ function meshWithAgent(agentPath: string): AgentRegistryPort {
   return {
     getByPath: (cwd: string) =>
       cwd === agentPath
-        ? { id: '01JAGENT0000000000000000', name: 'researcher', displayName: 'Researcher' }
+        ? { id: '01JAGENT000000000000000000', name: 'researcher', displayName: 'Researcher' }
         : undefined,
     listWithPaths: () => [],
     updateLastSeen: () => {},
@@ -190,7 +190,7 @@ describe('the dorkos tool server on a Codex turn', () => {
     await writeFile(
       path.join(agentDir, '.dork', 'agent.json'),
       JSON.stringify({
-        id: '01JAGENT0000000000000000',
+        id: '01JAGENT000000000000000000',
         name: 'researcher',
         description: 'Reads things carefully.',
         runtime: 'codex',
@@ -267,8 +267,8 @@ describe('the dorkos tool server on a Codex turn', () => {
       await drain(makeRuntime().sendMessage('s1', 'hello', { cwd: agentDir }));
 
       const dorkos = lastMcpServers()['dorkos'];
-      expect(dorkos).toBeDefined();
       expect(dorkos?.['url']).toBe('http://127.0.0.1:4341/agent-mcp');
+      expect(dorkos?.['tool_timeout_sec']).toBe(CONNECTOR_RUNTIME_TOOL_TIMEOUT_MS / 1000);
       // `env_http_headers`, never `http_headers` — see the argv case below.
       expect(dorkos?.['http_headers']).toBeUndefined();
       expect(dorkos?.['env_http_headers']).toEqual({
@@ -381,7 +381,7 @@ describe('the dorkos tool server on a Codex turn', () => {
           description: 'test',
           prompt: 'Read mail',
           filePath,
-          agentId: '01JAGENT0000000000000000',
+          agentId: '01JAGENT000000000000000000',
           runtime: 'codex',
         });
         store.approvals.patchAgentModeColumn(task.id, {

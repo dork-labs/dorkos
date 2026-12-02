@@ -105,6 +105,11 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
     "One agent's queue: at most 200 waiting, what runs, and the last 20 ended."
   ),
   e(
+    '/api/canvas/docs/{id}/channel',
+    'small-fixed',
+    "One document's channel: at most 200 events a read, read on from `since` (DOR-5595)."
+  ),
+  e(
     '/api/canvas/docs/{id}/file-saves',
     'small-fixed',
     "One document file's latest 25 saves: a fixed window, read under the file's lock."
@@ -133,6 +138,11 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
   e('/api/models', 'small-fixed', 'The models a runtime offers: a short fixed list.'),
   e('/api/owner-factors', 'small-fixed', "The owner's few sign-in factors."),
   e('/api/permissions', 'small-fixed', 'The default permissions: one view per area.'),
+  e(
+    '/api/runs/account-waits',
+    'small-fixed',
+    'One row per account with agents waiting; each agent once per account.'
+  ),
   e('/api/runtimes/{type}/accounts/usage', 'small-fixed', RUNTIME),
   e('/api/runtimes/claude-code/account-eligibility', 'small-fixed', RUNTIME),
   e('/api/runtimes/claude-code/accounts/found', 'small-fixed', RUNTIME),

@@ -1,5 +1,5 @@
 /**
- * Only the person routes reach what approves a Wi-Fi device, lets one run
+ * Only the person routes reach what approves a network device, lets one run
  * agents, signs a checked account in, or adds a sign-in check (DOR-4744,
  * DOR-3647). No MCP tool, capability, agent route or other module may call
  * them, so no agent, API key or approval token has a way in except those
@@ -65,7 +65,7 @@ describe('device trust census', () => {
     expect(callers.sort()).toEqual([...GUARDED[name]!].sort());
   });
 
-  it('no MCP tool or capability names the Wi-Fi sign-in or a sign-in check', () => {
+  it('no MCP tool or capability names the network sign-in or a sign-in check', () => {
     const offenders = files
       .filter(({ rel }) => /(^|\/)(mcp|capabilities|mcp-tools|marketplace-mcp)\//.test(rel))
       .filter(({ text }) =>

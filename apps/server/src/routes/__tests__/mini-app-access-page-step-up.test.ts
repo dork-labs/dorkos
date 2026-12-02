@@ -96,7 +96,7 @@ describe('mini app access confirmation', () => {
     expect(access.approve).not.toHaveBeenCalled();
   });
 
-  it('keeps a yes from Wi-Fi refused', async () => {
+  it('keeps a yes from the network refused', async () => {
     const res = await owner.call('post', DECISION, 'wifi').send(APPROVE);
     expect(res.status).toBe(403);
     expect(res.body.heldActionId).toBeUndefined();

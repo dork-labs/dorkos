@@ -1,14 +1,13 @@
 /**
  * Ordinary authenticated operator recovery: content/path/authority never come from this body.
+ * The save evidence it recovers from (`GET .../file-saves`) is a capability the mount serves
+ * (`canvas.list_doc_file_saves`, `services/canvas/doc-channel/doors/`).
  * Who may ask is the document channel's one caller function (`DocChannelHttp.actor`), at the
  * route's access, exactly as for the other document routes: only the operator it answers
  * reaches the writer.
  */
 import { Hono, type Context } from 'hono';
-import {
-  DocChannelNotFoundError,
-  disclosableRefusalReason,
-} from '../../services/canvas/doc-channel/authorization.js';
+import { DocChannelNotFoundError } from '../../services/canvas/doc-channel/authorization.js';
 import { logger } from '../../lib/logger.js';
 import { z } from 'zod';
 import {
@@ -20,14 +19,14 @@ import { honoRequestFacts, type RequestFacts } from '../../http/request-facts.js
 import type { DocChannelHttpSource } from '../canvas-doc-events.js';
 import type { DocChannelAccess } from '../../services/canvas/doc-channel/http-composition.js';
 import type { DocumentFileSaveCaller } from '../../services/canvas/doc-channel/writes/document-file-save.js';
-import { problem, readJsonBody } from '@dorkos/http-kit';
+import { readJsonBody } from '@dorkos/http-kit';
 import { readQuery } from '../../http/request-query.js';
 import {
-  discoverOriginalDocumentFileSaves,
   recoverOriginalDocumentFileSave,
   type InstallationFileWrites,
 } from '../../services/canvas/doc-channel/writes/installation-file-writes.js';
-import { REFUSED_BECAUSE } from '../../services/core/directory/file-refusals.js';
+import { fileSaveRefusal } from '../../services/canvas/doc-channel/doors/doc-refusals.js';
+import { docRefusalProblem } from '../canvas-doc-refusal.js';
 
 /**
  * Whether the document channel's caller function answers the operator. An agent token that
@@ -75,38 +74,13 @@ export function createFileSaveRecoveryRoutes(source: DocChannelHttpSource) {
    * Never a path; anything else stays in the log.
    */
   const failure = (c: Context<ApiEnv>, error: unknown): Response => {
-    if (error instanceof z.ZodError)
-      return problem(c, 'invalid_request', { detail: 'That save recovery request isn’t valid.' });
-    const refusal = (error as { code?: unknown; status?: unknown } | null) ?? undefined;
-    if (refusal?.code === 'PERSON_SESSION_REQUIRED')
-      return problem(c, 'person_session_required', {
-        detail: 'Enter your password to confirm it’s you, then try again.',
-      });
-    if (error instanceof DocChannelNotFoundError) {
+    const refusal = fileSaveRefusal(error);
+    if (error instanceof DocChannelNotFoundError)
       logger.info('[file-saves] a document save check refused', { reason: error.reason ?? null });
-      const reason = disclosableRefusalReason(error);
-      return problem(c, 'not_found', {
-        detail: reason ? REFUSED_BECAUSE[reason] : 'The document save evidence is not available.',
-      });
-    }
-    if (error !== undefined) logger.warn('[file-saves] save evidence failed', { error });
-    return problem(c, 'temporarily_unavailable', {
-      detail: 'Save evidence isn’t available right now. Try again soon.',
-    });
+    else if (error !== undefined && !(error instanceof z.ZodError) && refusal.status === 503)
+      logger.warn('[file-saves] save evidence failed', { error });
+    return docRefusalProblem(c, refusal);
   };
-  router.get('/:id/file-saves', async (c) => {
-    c.header('Cache-Control', 'no-store');
-    try {
-      if (Object.keys(readQuery(c)).length) throw new z.ZodError([]);
-      const { owner, caller } = operatorWrites(c, 'read');
-      if (!owner) return failure(c, undefined);
-      return c.json(
-        await discoverOriginalDocumentFileSaves(owner, documentId(c.req.param('id')), caller)
-      );
-    } catch (error) {
-      return failure(c, error);
-    }
-  });
   router.post('/:id/file-saves/:eventId/recover', async (c) => {
     c.header('Cache-Control', 'no-store');
     try {

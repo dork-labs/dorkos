@@ -38,7 +38,7 @@
  *
  * - the send names no mode of its own (a schedule's, a new chat's seed) and is
  *   not unattended: schedules are never raised (DOR-3153);
- * - the turn is not held to the runtime's default (a Wi-Fi sign-in's) and is no
+ * - the turn is not held to the runtime's default (a network sign-in's) and is no
  *   teammate's;
  * - the chat follows its agent (`chat-rise-facts.ts`): a person never set its
  *   mode. Where its messages came from does not count (DOR-3440);
@@ -247,7 +247,7 @@ async function agentOfTurn(
   return resolveLevelAgent(cwd, opts, recorded);
 }
 
-/** Whether the turn is held: only a Wi-Fi sign-in's (the runtime's default) holds one. */
+/** Whether the turn is held: only a network sign-in's (the runtime's default) holds one. */
 function turnIsMarked(opts: MessageOpts | undefined): boolean {
   const ceiling = opts?.permissionCeiling;
   return ceiling !== undefined && ceilingHoldsForOutsider(ceiling);

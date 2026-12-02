@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  *
- * Signing a device in over Wi-Fi with a one-time code from this computer, what
+ * Signing a device in over the network with a one-time code from this computer, what
  * that device may do, and how long it lasts (DOR-4744), through real Better
  * Auth and the real chain. Passkeys come from a software authenticator; no
  * real authenticator is ever reached.
@@ -140,7 +140,7 @@ async function newestRequestId(): Promise<string> {
   return listed.body.requests[0].id as string;
 }
 
-/** A device on Wi-Fi asks, the desk approves, the device signs in. Returns its cookie. */
+/** A device on the network asks, the desk approves, the device signs in. Returns its cookie. */
 async function signInOverWifi(): Promise<string> {
   const started = await post('/api/wifi-sign-in/start', 'wifi').send({});
   expect(started.status).toBe(200);
@@ -191,7 +191,7 @@ beforeEach(() => {
   resetWifiActivityForTests();
 });
 
-describe('Wi-Fi takes no password', () => {
+describe('The network takes no password', () => {
   it.each(['/api/auth/sign-in/email', '/api/auth/sign-up/email'])('refuses %s', async (url) => {
     const res = await post(url, 'wifi').send({ email: EMAIL, password: PASSWORD, name: 'x' });
     expect(res.status).toBe(403);
@@ -209,7 +209,7 @@ describe('Wi-Fi takes no password', () => {
 });
 
 describe('a one-time code from this computer', () => {
-  it('signs the device in once, as a Wi-Fi sign-in', async () => {
+  it('signs the device in once, as a network sign-in', async () => {
     const started = await post('/api/wifi-sign-in/start', 'wifi').send({});
     const code = await approveAtDesk(await newestRequestId());
     const finish = () =>
@@ -274,7 +274,7 @@ describe('a one-time code from this computer', () => {
     }
   });
 
-  it('is never made for a Wi-Fi caller, an agent or a program', async () => {
+  it('is never made for a network caller, an agent or a program', async () => {
     await post('/api/wifi-sign-in/start', 'wifi').send({});
     const viewId = await newestRequestId();
     const url = `/api/devices/sign-in-requests/${viewId}/decision`;
@@ -395,7 +395,7 @@ describe('a one-time code from this computer', () => {
   });
 });
 
-describe('what a Wi-Fi device may do', () => {
+describe('what a network device may do', () => {
   /** A turn from the device, with the app page's own headers. */
   const turnFrom = (cookie: string, pageHeaders: boolean) => {
     let req = post('/api/sessions', 'wifi', cookie);
@@ -536,7 +536,7 @@ describe('what a Wi-Fi device may do', () => {
     expect((await turnFrom(device, true)).status).toBe(200);
   });
 
-  it('a Wi-Fi sign-in with no use time is signed out at once, and is not opted in again', async () => {
+  it('a network sign-in with no use time is signed out at once, and is not opted in again', async () => {
     const device = await signInOverWifi();
     const id = (await turnFrom(device, true)).body.user.sessionId as string;
     // As a sign-in made before the code sign-in existed: no use time, opted in.
@@ -557,7 +557,7 @@ describe('what a Wi-Fi device may do', () => {
     expect((await turnFrom(again, true)).body.held).toBe(true);
   });
 
-  it('a Wi-Fi sign-in older than 7 days ends, however recently used', async () => {
+  it('a network sign-in older than 7 days ends, however recently used', async () => {
     const device = await signInOverWifi();
     const id = (await turnFrom(device, true)).body.user.sessionId as string;
     db.update(session)
@@ -577,7 +577,7 @@ describe('what a Wi-Fi device may do', () => {
 
 describe('each step only where it belongs', () => {
   it.each(['direct', 'own-tunnel'] as const)(
-    'a code is typed only on the Wi-Fi listener: over %s it is not there',
+    'a code is typed only on the network listener: over %s it is not there',
     async (via) => {
       const started = await post('/api/wifi-sign-in/start', 'wifi').send({});
       const code = await approveAtDesk(await newestRequestId());
@@ -661,7 +661,7 @@ describe('each step only where it belongs', () => {
 });
 
 describe('the first sign-in check that works from other devices', () => {
-  it('ends Wi-Fi sign-ins too, and keeps the one at this computer', async () => {
+  it('ends network sign-ins too, and keeps the one at this computer', async () => {
     const device = await signInOverWifi();
     const turnFrom = (cookie: string) =>
       post('/api/sessions', 'wifi', cookie).set('Sec-Fetch-Site', 'same-origin').send({});

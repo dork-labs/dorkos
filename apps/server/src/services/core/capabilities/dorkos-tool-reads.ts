@@ -319,6 +319,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'relay.list_chat_routes': 'local',
   // Removing a connection answers `{ ok }` only (DOR-4978, R6).
   'relay.remove_connection': 'local',
+  // Changing and widening a chat route answer the route as stored (A1 ruling R6), as
+  // `relay.get_chat_route` reads it.
+  'relay.update_binding': 'local',
+  'relay.widen_binding': 'local',
   'relay.get_chat_route': 'local',
   // The claim feed (DOR-4978): ids, counts and the chat's and sender's names the platform gave,
   // never a message body.
@@ -352,6 +356,14 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'profile.link_identity': 'local',
   'profile.unlink_identity': 'local',
   'read-cursors.advance': 'local',
+  // A canvas document's reads (DOR-5595): its channel holds the events its page sent, and a
+  // page may be any site, so it is outside text; a receipt, the routes, the waiting work and the
+  // save evidence are ids, statuses and labels DorkOS or the team wrote.
+  'canvas.read_doc_channel': 'outside',
+  'canvas.get_doc_event': 'local',
+  'canvas.list_doc_routes': 'local',
+  'canvas.list_doc_work': 'local',
+  'canvas.list_doc_file_saves': 'local',
   'mcp.list': 'local',
   'mcp.add': 'local',
   'mcp.import': 'local',
@@ -471,6 +483,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // A chat's run records: statuses, ids, endings and fixed DorkOS lines. A
   // turn's words stay in its queue row and its runtime's transcript (§4.1).
   'runs.chat_runs': 'local',
+  // Account and agent ids of the runs waiting for an account: no words.
+  'runs.account_waits': 'local',
   // The computer record: names a person set and ids the home minted (W5).
   'space-computers.list': 'local',
   'space-computers.get': 'local',
@@ -552,6 +566,9 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   get_session_count: 'local',
   get_agent: 'local',
   accounts_usage: 'local',
+  // Who used an account's window (DOR-3590): counts, ids and chat titles; marks the turn itself
+  // when a listed title may quote outside words.
+  'runtimes.read_account_usage_breakdown': 'self',
   accounts_probe: 'local',
   session_start: 'local',
   tasks_list: 'local',

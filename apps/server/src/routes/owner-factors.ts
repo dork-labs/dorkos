@@ -13,7 +13,7 @@
  *   confirms the setup `setupId` names.
  * - `DELETE /:id`: after "Confirm it's you", removes one.
  *
- * Every route is the owner in person, never Wi-Fi, an agent, an API key or an
+ * Every route is the owner in person, never the network, an agent, an API key or an
  * approval token ({@link refuseFrontDoorChange}), reads included. Every change
  * is at this computer only, by the request classifier's verdict: a sign-in
  * check is added or removed only where the owner sits, never from another

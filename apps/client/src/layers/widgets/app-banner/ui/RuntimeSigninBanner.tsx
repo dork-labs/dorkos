@@ -20,7 +20,10 @@ import {
   ResponsivePopoverTitle,
   ResponsivePopoverTrigger,
 } from '@/layers/shared/ui';
+import { useAgentsWaitingOnAccount } from '@/layers/entities/agent';
+import { whoWaitsSentence } from '../lib/who-waits';
 import {
+  useAccountUsage,
   useClaudeAccounts,
   useCloudCredits,
   useCreditsOfferSlot,
@@ -95,7 +98,12 @@ export function RuntimeSigninBanner({ runtimes }: RuntimeSigninBannerProps) {
       }
     >
       <span className="font-medium">{subject}</span> {targets.length === 1 ? 'is' : 'are'} signed
-      out. {targets.length === 1 ? 'Its' : 'Their'} agents and tasks wait until you sign in.
+      out.{' '}
+      {singleAccount ? (
+        <WhoWaits accountRoot={singleAccount} />
+      ) : (
+        `${targets.length === 1 ? 'Its' : 'Their'} agents and tasks wait until you sign in.`
+      )}
     </Banner>
   );
 }
@@ -145,6 +153,18 @@ function CreditsLeadAction({
       </ResponsivePopoverContent>
     </ResponsivePopover>
   );
+}
+
+/**
+ * Who waits on the one signed-out account (DOR-3115): "scribe and 3 other
+ * agents are waiting.", or today's sentence while nobody is known to wait.
+ */
+function WhoWaits({ accountRoot }: { accountRoot: string }) {
+  const accountId = useAccountUsage('claude-code', { path: accountRoot }).byPath.get(
+    accountRoot
+  )?.accountId;
+  const waiting = useAgentsWaitingOnAccount(accountId);
+  return <>{whoWaitsSentence(waiting.map((agent) => agent.name))}</>;
 }
 
 /** Join names the way a person says them aloud: "A", "A and B", "A, B and C". */

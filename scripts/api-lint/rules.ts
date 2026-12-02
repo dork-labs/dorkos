@@ -425,7 +425,13 @@ export function isJudgedPath(path: string): boolean {
   return erased.startsWith('/api/') && !under(erased, '/api/test') && !under(erased, '/api/ext/{}');
 }
 
-function servedRoutes(census: readonly CensusRoute[]): CensusRoute[] {
+/**
+ * The census routes the route rules judge: real routes under a judged path,
+ * not `ALL` entries (middleware) or `/*` wildcards.
+ *
+ * @param census - The route census.
+ */
+export function servedRoutes(census: readonly CensusRoute[]): CensusRoute[] {
   return census.filter(
     (route) => route.method !== 'ALL' && !route.path.includes('*') && isJudgedPath(route.path)
   );
@@ -434,18 +440,23 @@ function servedRoutes(census: readonly CensusRoute[]): CensusRoute[] {
 /**
  * Served production routes with no documented operation, compared with
  * parameter names erased so a naming mismatch is `param-name`'s business.
+ * A route the document leaves out on purpose (`keptOut` on the hand-route
+ * allowlist, see `kept-out.ts`) is not counted.
  *
  * @param doc - The OpenAPI document.
  * @param census - The route census.
+ * @param keptOut - Erased `METHOD /path` keys of the routes kept out on purpose.
  */
 export function undocumentedRouteItems(
   doc: OpenApiDocument,
-  census: readonly CensusRoute[]
+  census: readonly CensusRoute[],
+  keptOut: ReadonlySet<string> = new Set()
 ): Items {
   const documented = new Set(operations(doc).map((o) => label({ ...o, path: erasedPath(o.path) })));
   const items: Items = {};
   for (const route of servedRoutes(census)) {
-    if (!documented.has(`${route.method} ${erasedPath(route.path)}`)) {
+    const key = `${route.method} ${erasedPath(route.path)}`;
+    if (!documented.has(key) && !keptOut.has(key)) {
       add(items, groupOf(route.path), `${route.method} ${route.path}`);
     }
   }

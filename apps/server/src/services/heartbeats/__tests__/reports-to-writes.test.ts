@@ -31,6 +31,11 @@ import type { MeshCore } from '@dorkos/mesh';
 const OWNER = 'acct-owner';
 
 /** A minimal manifest for one agent. */
+/** Made-up agent ids: every agent id is a ULID (DOR-5604). */
+const A_ID = '01JQXYZAGENTA0000000000000';
+const B_ID = '01JQXYZAGENTB0000000000000';
+const C_ID = '01JQXYZAGENTC0000000000000';
+
 function manifest(id: string, extra: Partial<AgentManifest> = {}): AgentManifest {
   return {
     id,
@@ -107,61 +112,65 @@ function changeRows() {
 describe('the agent edit path (profile picker route and update_agent)', () => {
   it('refuses a loop with REPORTS_TO_CYCLE and writes nothing', async () => {
     const mesh = meshOverDisk();
-    await seed(mesh, manifest('A'));
-    await seed(mesh, manifest('B', { reportsTo: 'A' }));
+    await seed(mesh, manifest(A_ID));
+    await seed(mesh, manifest(B_ID, { reportsTo: A_ID }));
 
     const attempt = updateAgentManifest({
-      agentPath: paths.A!,
-      body: { reportsTo: 'B' },
+      agentPath: paths[A_ID]!,
+      body: { reportsTo: B_ID },
       meshCore: mesh,
     });
     await expect(attempt).rejects.toBeInstanceOf(AgentUpdateError);
     await expect(attempt).rejects.toMatchObject({ code: 'REPORTS_TO_CYCLE' });
-    expect((await readManifest(paths.A!))?.reportsTo).toBeUndefined();
+    expect((await readManifest(paths[A_ID]!))?.reportsTo).toBeUndefined();
     expect(changeRows()).toHaveLength(0);
   });
 
   it('refuses an agent reporting to itself even with no mesh to ask', async () => {
     const mesh = meshOverDisk();
-    await seed(mesh, manifest('A'));
+    await seed(mesh, manifest(A_ID));
     await expect(
-      updateAgentManifest({ agentPath: paths.A!, body: { reportsTo: 'A' } })
+      updateAgentManifest({ agentPath: paths[A_ID]!, body: { reportsTo: A_ID } })
     ).rejects.toMatchObject({ code: 'REPORTS_TO_CYCLE' });
   });
 
   it('stores a valid manager and records the change with before and after', async () => {
     const mesh = meshOverDisk();
-    await seed(mesh, manifest('A'));
-    await seed(mesh, manifest('C'));
+    await seed(mesh, manifest(A_ID));
+    await seed(mesh, manifest(C_ID));
 
     const updated = await updateAgentManifest({
-      agentPath: paths.A!,
-      body: { reportsTo: 'C' },
+      agentPath: paths[A_ID]!,
+      body: { reportsTo: C_ID },
       meshCore: mesh,
     });
-    expect(updated.reportsTo).toBe('C');
-    expect((await readManifest(paths.A!))?.reportsTo).toBe('C');
+    expect(updated.reportsTo).toBe(C_ID);
+    expect((await readManifest(paths[A_ID]!))?.reportsTo).toBe(C_ID);
 
     const rows = changeRows();
     expect(rows).toHaveLength(1);
     expect(rows[0]?.operation).toBe('modify');
     expect(rows[0]?.visibility).toBe('space');
-    expect(rows[0]?.targetId).toBe('A');
+    expect(rows[0]?.targetId).toBe(A_ID);
     expect(JSON.parse(rows[0]!.change!)).toEqual([
-      { field: 'reportsTo', before: null, after: 'C' },
+      { field: 'reportsTo', before: null, after: C_ID },
     ]);
 
     // Clearing it goes back to the default chain, and is recorded too.
-    await updateAgentManifest({ agentPath: paths.A!, body: { reportsTo: null }, meshCore: mesh });
-    expect((await readManifest(paths.A!))?.reportsTo).toBeUndefined();
+    await updateAgentManifest({
+      agentPath: paths[A_ID]!,
+      body: { reportsTo: null },
+      meshCore: mesh,
+    });
+    expect((await readManifest(paths[A_ID]!))?.reportsTo).toBeUndefined();
     expect(changeRows()).toHaveLength(2);
   });
 
   it('accepts the owner as a manager', async () => {
     const mesh = meshOverDisk();
-    await seed(mesh, manifest('A'));
+    await seed(mesh, manifest(A_ID));
     const updated = await updateAgentManifest({
-      agentPath: paths.A!,
+      agentPath: paths[A_ID]!,
       body: { reportsTo: OWNER },
       meshCore: mesh,
     });
@@ -170,34 +179,34 @@ describe('the agent edit path (profile picker route and update_agent)', () => {
 
   it('stores the owner’s canonical id when a write names an owner alias', async () => {
     const mesh = meshOverDisk();
-    await seed(mesh, manifest('A'));
+    await seed(mesh, manifest(A_ID));
     for (const alias of ['install:1', 'owner']) {
       const updated = await updateAgentManifest({
-        agentPath: paths.A!,
+        agentPath: paths[A_ID]!,
         body: { reportsTo: alias },
         meshCore: mesh,
       });
       expect(updated.reportsTo).toBe(OWNER);
-      expect((await readManifest(paths.A!))?.reportsTo).toBe(OWNER);
+      expect((await readManifest(paths[A_ID]!))?.reportsTo).toBe(OWNER);
     }
   });
 
   it('never writes createdBy', async () => {
     const mesh = meshOverDisk();
-    await seed(mesh, manifest('A', { createdBy: OWNER }));
+    await seed(mesh, manifest(A_ID, { createdBy: OWNER }));
     await updateAgentManifest({
-      agentPath: paths.A!,
+      agentPath: paths[A_ID]!,
       body: { displayName: 'Atlas', createdBy: 'forged' },
       meshCore: mesh,
     });
-    expect((await readManifest(paths.A!))?.createdBy).toBe(OWNER);
+    expect((await readManifest(paths[A_ID]!))?.createdBy).toBe(OWNER);
   });
 
   it('update_agent refuses a loop with the same code', async () => {
     const mesh = meshOverDisk();
-    await seed(mesh, manifest('A'));
+    await seed(mesh, manifest(A_ID));
     // B reports to A by default: A created it.
-    await seed(mesh, manifest('B', { createdBy: 'A' }));
+    await seed(mesh, manifest(B_ID, { createdBy: A_ID }));
 
     const deps = {
       transcriptReader: {} as AgentToolDeps['transcriptReader'],
@@ -205,16 +214,16 @@ describe('the agent edit path (profile picker route and update_agent)', () => {
       dorkHome: root,
       meshCore: mesh as unknown as MeshCore,
     } satisfies AgentToolDeps;
-    const result = await createUpdateAgentHandler(deps)({ agent_id: 'A', reportsTo: 'B' });
+    const result = await createUpdateAgentHandler(deps)({ agent_id: A_ID, reportsTo: B_ID });
 
     expect(result.isError).toBe(true);
     expect(JSON.parse(result.content[0]!.text)).toMatchObject({ code: 'REPORTS_TO_CYCLE' });
-    expect((await readManifest(paths.A!))?.reportsTo).toBeUndefined();
+    expect((await readManifest(paths[A_ID]!))?.reportsTo).toBeUndefined();
   });
 
   it('update_agent never writes createdBy', async () => {
     const mesh = meshOverDisk();
-    await seed(mesh, manifest('A', { createdBy: OWNER }));
+    await seed(mesh, manifest(A_ID, { createdBy: OWNER }));
     const deps = {
       transcriptReader: {} as AgentToolDeps['transcriptReader'],
       defaultCwd: root,
@@ -222,10 +231,10 @@ describe('the agent edit path (profile picker route and update_agent)', () => {
       meshCore: mesh as unknown as MeshCore,
     } satisfies AgentToolDeps;
     await createUpdateAgentHandler(deps)({
-      agent_id: 'A',
+      agent_id: A_ID,
       description: 'x',
       ...({ createdBy: 'forged' } as object),
     });
-    expect((await readManifest(paths.A!))?.createdBy).toBe(OWNER);
+    expect((await readManifest(paths[A_ID]!))?.createdBy).toBe(OWNER);
   });
 });

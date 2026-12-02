@@ -50,6 +50,11 @@ updates:
       day: monday
       time: '06:00'
       timezone: Etc/UTC
+    # Only versions at least a day old (DOR-5609): the packed-CLI installs in CI
+    # use `npm install --before=<now - 24h>`, so a fresher version cannot install
+    # there yet. Security advisories are not delayed by this.
+    cooldown:
+      default-days: 1
     # One PR for everything, or it's 30 PRs x one queue build each.
     #
     # This single catch-all group is also what keeps the OTHER two lockstep

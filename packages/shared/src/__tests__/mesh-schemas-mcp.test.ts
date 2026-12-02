@@ -7,7 +7,7 @@ import {
 
 // Minimal valid manifest fixture (mirrors mesh-schemas.test.ts).
 const baseManifest = {
-  id: 'agent-001',
+  id: '01JQXYZAGENT00000000000001',
   name: 'test-agent',
   runtime: 'claude-code' as const,
   registeredAt: new Date().toISOString(),

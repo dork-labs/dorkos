@@ -107,7 +107,7 @@ async function agentWith(manifest: Record<string, unknown>): Promise<string> {
   await writeFile(
     path.join(agentDir, '.dork', 'agent.json'),
     JSON.stringify({
-      id: 'ana',
+      id: '01JQXYZANA0000000000000000',
       name: 'Ana',
       runtime: 'claude-code',
       registeredAt: '2026-08-18T10:00:00.000Z',

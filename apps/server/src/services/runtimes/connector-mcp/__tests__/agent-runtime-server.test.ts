@@ -31,7 +31,7 @@ const principal = createServerPrincipal({
   bindingId: 'binding-a',
   runtime: 'opencode',
   canonicalSessionId: 'session-a',
-  agentId: 'agent-a',
+  agentId: '01JQXYZAGENTA0000000000000',
   agentPath: '/agents/a',
   canonicalCwd: '/work/a',
 });
@@ -44,7 +44,7 @@ function runtimePrincipal(runtime: 'codex' | 'opencode', sessionId: string) {
     bindingId: `binding-${sessionId}`,
     runtime,
     canonicalSessionId: sessionId,
-    agentId: 'agent-a',
+    agentId: '01JQXYZAGENTA0000000000000',
     agentPath: '/agents/a',
     canonicalCwd: '/work/a',
   });

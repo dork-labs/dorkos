@@ -34,7 +34,7 @@ describe('trusted source confirmation', () => {
     });
     expect(trustSource).toHaveBeenCalledWith('northwind/tools');
   });
-  it('keeps the Wi-Fi refusal', async () => {
+  it('keeps the network refusal', async () => {
     expect(
       (
         await owner

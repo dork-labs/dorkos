@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// Which sending chats hold a Wi-Fi mark, as `marksOf` reads them.
+// Which sending chats hold a network mark, as `marksOf` reads them.
 const heldChats = vi.hoisted(() => new Set<string>());
 vi.mock('../../../core/turn-power/turn-levels.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../core/turn-power/turn-levels.js')>();
@@ -69,7 +69,7 @@ describe('the bound a message row stores', () => {
   });
 });
 
-describe('the Wi-Fi hold a message row carries on (DOR-3561)', () => {
+describe('the network hold a message row carries on (DOR-3561)', () => {
   afterEach(() => heldChats.clear());
 
   it('stores a held sender’s hold as a mark, which caps nothing', () => {

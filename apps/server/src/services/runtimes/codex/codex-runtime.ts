@@ -105,7 +105,7 @@ import { creditsIsDefaultFor } from '../../core/cloud/credits-defaults.js';
 import { captureCodexMedia } from './media-capture.js';
 import type { SessionAttachmentStore } from '../../session/attachments/index.js';
 import { prepareCodexTurnSettings } from './tool-turn/prepared-turn-settings.js';
-import { CodexToolTurnContext } from './tool-turn/tool-turn-context.js';
+import { CodexToolTurnContext, codexToolTurnModes } from './tool-turn/tool-turn-context.js';
 import { CodexSessionRegistry } from './session-registry.js';
 import { CodexNativeSessionReader } from './native-session-reader.js';
 import { CodexThreadMap, codexThreadMetadata, type CodexThreadRecord } from './thread-map.js';
@@ -903,7 +903,7 @@ export class CodexRuntime implements AgentRuntime {
     this.activeTurns.set(sessionId, controller);
     const toolTurn = new CodexToolTurnContext(
       () => this.activeTurns.get(sessionId) === controller,
-      () => ({ effectiveMode: settings.permissionMode, chosenMode: prepared.chosenMode }),
+      () => codexToolTurnModes(settings.permissionMode, prepared.chosenMode, opts),
       controller.signal
     );
     Object.assign(controller, { toolTurn });

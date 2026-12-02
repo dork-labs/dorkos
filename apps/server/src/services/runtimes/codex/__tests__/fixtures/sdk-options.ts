@@ -170,6 +170,9 @@ function buildMcpServersConfig(
       // the environment variables holding all three, and Codex resolves their
       // values inside the subprocess. `buildCodexOptions` puts them there.
       env_http_headers: dorkosHeaderEnvNames(dorkosTools),
+      // A DorkOS tool that asks holds for the person's answer (C10-5b), as in
+      // `policy/load-overrides.ts`.
+      tool_timeout_sec: CONNECTOR_RUNTIME_TOOL_TIMEOUT_MS / 1000,
     };
   }
   if (connectorTools) {

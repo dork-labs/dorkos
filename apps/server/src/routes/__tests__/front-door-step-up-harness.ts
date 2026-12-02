@@ -23,7 +23,7 @@ import { createPersonSessionRoutes } from '../person-session.js';
 import { wifiSignInCookie } from '../../services/core/auth/__tests__/wifi-test-sign-in.js';
 import '../../__tests__/wire-member-directory.js';
 
-/** The `Host` a Wi-Fi sign-in is made under here; the listener's mark decides the route. */
+/** The `Host` a network sign-in is made under here; the listener's mark decides the route. */
 const HOST_FOR_WIFI = `localhost:${env.DORKOS_PORT}`;
 
 const PASSWORD = 'made-up-correct-horse-battery';
@@ -101,7 +101,7 @@ export function frontDoorStepUpHarness(
     expect(created.status).toBe(200);
     for (const ingress of ['direct', 'own-tunnel', 'managed', 'wifi'] as const) {
       for (const suffix of ['', '-other']) {
-        // Wi-Fi takes no password; a device signs in by code (DOR-4744).
+        // The network takes no password; a device signs in by code (DOR-4744).
         if (ingress === 'wifi') {
           cookies.set(`${ingress}${suffix}`, await wifiSignInCookie(getAuth()!, HOST_FOR_WIFI));
           continue;

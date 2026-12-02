@@ -12,7 +12,16 @@ const IN_ONE_HOUR = '2026-11-30T13:00:00Z';
 const IN_TWO_HOURS = '2026-11-30T14:00:00Z';
 
 function account(id: string, extra: Partial<AccountFact> = {}): AccountFact {
-  return { id, label: id, main: false, room: 'ok', usableAgainAt: null, liveRuns: 0, ...extra };
+  return {
+    id,
+    label: id,
+    main: false,
+    room: 'ok',
+    usableAgainAt: null,
+    liveRuns: 0,
+    subscription: true,
+    ...extra,
+  };
 }
 
 function facts(
@@ -180,6 +189,45 @@ describe('decideTurnAccount', () => {
     expect(
       decideTurnAccount(facts(OUT, others), { ...agentTurn, mainForAgents: true })
     ).toMatchObject({ kind: 'continue', to: { id: 'home' } });
+  });
+
+  // DOR-3248: an automatic move never lands on anything that bills.
+  it.each([
+    ['an existing chat', agentTurn, 'continue'],
+    ['a new chat', { ...agentTurn, opensChat: true }, 'start-on'],
+  ] as const)(
+    'never moves %s onto an account billed per token, however much room it has',
+    (_, question, kind) => {
+      const others = [
+        account('keyed', { subscription: false }),
+        account('quarry', { liveRuns: 3 }),
+      ];
+      expect(decideTurnAccount(facts(OUT, others), question)).toMatchObject({
+        kind,
+        to: { id: 'quarry' },
+      });
+    }
+  );
+
+  it('waits rather than move onto an account billed per token, and counts neither its reset nor main', () => {
+    const others = [
+      account('keyed', { subscription: false }),
+      account('metered', { room: 'out', usableAgainAt: IN_ONE_HOUR, subscription: false }),
+      account('home', { main: true, subscription: false }),
+    ];
+    expect(
+      decideTurnAccount(facts(OUT, others), { ...agentTurn, opensChat: true, mainForAgents: true })
+    ).toEqual({
+      kind: 'wait',
+      retryAt: Date.parse(IN_TWO_HOURS),
+      resetKnown: true,
+      why: 'out',
+      onlyMainHadRoom: false,
+    });
+    expect(decideTurnAccount(facts(OUT, others), agentTurn)).toMatchObject({
+      kind: 'wait',
+      onlyMainHadRoom: false,
+    });
   });
 
   it('never moves a run onto the account it is already on', () => {

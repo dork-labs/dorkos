@@ -9,6 +9,7 @@
 /** Every capability the mount serves, in the order it mounts them. */
 export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'operator.activity_list',
+  'relay.create_binding',
   'relay.delete_binding',
   'marketplace.list_sources',
   'marketplace.cache_status',
@@ -88,6 +89,12 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'profile.link_identity',
   'profile.unlink_identity',
   'read-cursors.advance',
+  // A canvas document's reads (DOR-5595).
+  'canvas.read_doc_channel',
+  'canvas.get_doc_event',
+  'canvas.list_doc_routes',
+  'canvas.list_doc_work',
+  'canvas.list_doc_file_saves',
   'session-relay.status',
   'session-relay.presence',
   'session-relay.devices',
@@ -101,6 +108,9 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'relay.list_chat_routes',
   'relay.get_chat_route',
   'relay.remove_connection',
+  // Changing and widening a chat route (A1 ruling R6).
+  'relay.update_binding',
+  'relay.widen_binding',
   // The claim feed, right after the setup reads (DOR-4978).
   'relay.list_unclaimed_chats',
   'relay.ignore_unclaimed_chat',
@@ -162,6 +172,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'heartbeat.wakers_off',
   'heartbeat.choose_triage_credits',
   'runs.chat_runs',
+  'runs.account_waits',
   'sessions.runtime_move_targets',
   'sessions.continue_on_runtime',
   'sessions.links',

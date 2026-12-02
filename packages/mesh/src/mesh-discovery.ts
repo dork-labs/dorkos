@@ -17,6 +17,7 @@ import type { DenialList } from './denial-list.js';
 import { subjectForAgent, type RelayBridge } from './relay-bridge.js';
 import { resolveNamespace, normalizeNamespace } from './namespace-resolver.js';
 import { unifiedScan } from './discovery/unified-scanner.js';
+import { writeBackFoldedId, type AgentIdWriteBackDeps } from './agent-id-write-back.js';
 import type { ScanEvent, UnifiedScanOptions } from './discovery/types.js';
 import {
   writeManifest,
@@ -38,7 +39,8 @@ export const DEFAULT_REGISTRAR = 'mesh';
  * - `duplicate-id` — another directory still holds this manifest (or its state
  *   could not be read), so nothing was written anywhere.
  */
-export type AutoImportResult = 'registered' | 'relocated' | 'duplicate-id' | 'inside-room-files';
+export type AutoImportResult =
+  'registered' | 'relocated' | 'duplicate-id' | 'inside-room-files' | 'awaiting-fold';
 
 /**
  * Every duplicate manifest one scan refused, so the scan says it once.
@@ -106,7 +108,7 @@ export interface AdoptedAgent {
 }
 
 /** Dependencies required by discovery and registration functions. */
-export interface DiscoveryDeps {
+export interface DiscoveryDeps extends AgentIdWriteBackDeps {
   registry: AgentRegistry;
   denialList: DenialList;
   relayBridge: RelayBridge;
@@ -123,7 +125,6 @@ export interface DiscoveryDeps {
    * it registers — see {@link isInsideRoomFiles}.
    */
   roomFilesDir?: string;
-  logger: import('@dorkos/shared/logger').Logger;
   generateUlid: ReturnType<typeof monotonicFactory>;
   /**
    * Called once for each agent a scan adopts that this machine had never
@@ -364,7 +365,14 @@ async function adoptExistingManifest(
     );
   }
 
-  if ((await upsertAutoImported(manifest, projectPath, deps, scanRoot)) === 'duplicate-id') {
+  const imported = await upsertAutoImported(manifest, projectPath, deps, scanRoot);
+  if (imported === 'awaiting-fold') {
+    throw new Error(
+      `Refusing to register ${projectPath} now: its agent's id is moved to a new one the next ` +
+        `time DorkOS starts.`
+    );
+  }
+  if (imported === 'duplicate-id') {
     const incumbent = deps.registry.get(manifest.id);
     throw new Error(
       `Refusing to register ${projectPath}: ${manifestPath} names agent ${manifest.id}, which is ` +
@@ -726,7 +734,16 @@ export async function upsertAutoImported(
   // Upsert handles both new and existing agents — and refuses, writing nothing,
   // when this id already belongs to another directory.
   let outcome: AutoImportResult = 'registered';
-  if (deps.registry.upsert(entry) === 'duplicate-id') {
+  const upserted = deps.registry.upsert(entry);
+  if (upserted === 'awaiting-fold') {
+    deps.logger.warn('[mesh] an agent waits for its id to be moved at the next start', {
+      event: 'mesh.identity.awaiting_fold',
+      agentId: manifest.id,
+      projectPath,
+    });
+    return 'awaiting-fold';
+  }
+  if (upserted === 'duplicate-id') {
     const incumbent = deps.registry.get(manifest.id);
     // The row is what made `upsert` refuse, so it is there. Belt-and-braces
     // against a concurrent unregister between the two reads: with no incumbent
@@ -758,8 +775,9 @@ export async function upsertAutoImported(
     }
   }
 
-  // Ensure Relay endpoint exists
+  // Ensure Relay endpoint exists; then a folded id is written back to its file, once (DOR-5604).
   await deps.relayBridge.registerAgent(manifest, projectPath, namespace, effectiveScanRoot);
+  await writeBackFoldedId(manifest, projectPath, deps);
 
   // The new identity is live before the old one is taken down, so the agent is
   // never momentarily unaddressable.

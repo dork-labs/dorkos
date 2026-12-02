@@ -13,7 +13,18 @@ export const FEEDBACK_SECTIONS: PlaygroundSection[] = [
     title: 'Account sign-in recovery',
     page: 'components',
     category: 'Feedback',
-    keywords: ['account', 'sign-in', 'signin', 'login', 'claude', 'banner', 'runtimes', 'recovery'],
+    keywords: [
+      'account',
+      'sign-in',
+      'signin',
+      'login',
+      'claude',
+      'banner',
+      'runtimes',
+      'recovery',
+      'waiting',
+      'main sign-in',
+    ],
   },
   // FeedbackShowcases
   {

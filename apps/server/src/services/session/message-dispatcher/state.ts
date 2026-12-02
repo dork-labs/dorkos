@@ -96,7 +96,7 @@ export function setQueuedChatCeilingResolver(
   queuedChatCeiling = resolver;
 }
 
-/** Whether a chat-sent queue row carries its sender's Wi-Fi hold on (DOR-3561). */
+/** Whether a chat-sent queue row carries its sender's network hold on (DOR-3561). */
 export type QueuedChatHoldResolver = (messageId: string) => boolean;
 
 let queuedChatHold: QueuedChatHoldResolver | undefined;
@@ -111,7 +111,7 @@ export function setQueuedChatHoldResolver(resolver: QueuedChatHoldResolver | und
 }
 
 /**
- * Whether a launching message carries a sender's Wi-Fi hold on, as a mark: read like
+ * Whether a launching message carries a sender's network hold on, as a mark: read like
  * {@link launchCeiling}, from the chat's own record of the send at launch.
  *
  * @param clientId - Who queued the row.
@@ -156,9 +156,9 @@ export function launchCarriesWords(clientId: string, messageId: string): boolean
  * read from who queued the row.
  *
  * - A row another chat sent adds a teammate's chain its sender carried, if any.
- * - A row marked held to the default (a Wi-Fi sign-in's words, DOR-3037) adds
+ * - A row marked held to the default (a network sign-in's words, DOR-3037) adds
  *   the runtime's default, for the same reason: after a restart, or after
- *   somebody on Wi-Fi rewords a row a person queued here, no plan carries it.
+ *   somebody on the network rewords a row a person queued here, no plan carries it.
  *
  * @param clientId - Who queued the row.
  * @param messageId - The row's id.

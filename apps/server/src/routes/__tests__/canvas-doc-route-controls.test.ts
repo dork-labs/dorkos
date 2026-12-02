@@ -18,7 +18,7 @@ import {
   type Db,
 } from '@dorkos/db';
 import type { CanvasChannelRoute } from '@dorkos/shared/canvas-channel-schemas';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withCanvasDocReads } from '../../http/__tests__/composed-listener.js';
 import type { HonoApiDeps } from '../../http/hono-api.js';
 import {
   createRoomSubsystem,
@@ -154,8 +154,8 @@ beforeAll(async () => {
   runMigrations(db);
   initAuth(db, dir);
   configManager.set('auth', { enabled: false });
-  const listener = composedListener(new MainRequestAdmission(), deps);
-  // A test-only header stands in for the Wi-Fi listener's own ingress mark.
+  const listener = composedListener(new MainRequestAdmission(), withCanvasDocReads(deps, db));
+  // A test-only header stands in for the network listener's own ingress mark.
   fixture.mount((req, res) => {
     if (req.headers['x-test-ingress'] === 'wifi') markIngress(req, 'wifi');
     // With no password asked here, a request naming no caller is the owner in
@@ -380,10 +380,10 @@ describe('document route controls over the mounted app', () => {
     ).toBe(400);
   });
 
-  it('refuses allowing a route from Wi-Fi, but still reviews and turns off there', async () => {
+  it('refuses allowing a route from the network, but still reviews and turns off there', async () => {
     declare();
-    // A real Wi-Fi sign-in: the session it mints is held to the Wi-Fi level.
-    // Wi-Fi takes no password; a device signs in by code (DOR-4744).
+    // A real network sign-in: the session it mints is held to the network level.
+    // The network takes no password; a device signs in by code (DOR-4744).
     const wifi = (await wifiSignInCookie(getAuth()!, 'localhost')).split('; ');
     const reviewed = await request(server)
       .post(`${endpoint()}/routes/helper/review`)

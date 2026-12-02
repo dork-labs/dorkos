@@ -30,7 +30,7 @@ import type { TurnNotices } from './effects/turn-notices.js';
 import { createRunBackgroundWork } from './run-background-work.js';
 import { createRunFactsSink, type HandedStarts } from './run-facts-sink.js';
 import { isUniqueViolation, type RunStore } from './run-store.js';
-import type { TurnRun } from './run-types.js';
+import type { RunRuleView, TurnRun } from './run-types.js';
 
 type BoundFact = Extract<RunFact, { kind: 'bound' }>;
 
@@ -62,12 +62,13 @@ export interface RunBindings {
  */
 export function createRunBindings(db: Db, store: RunStore): RunBindings {
   /** The one run this fact may link to, or why there is none. */
-  function candidate(fact: BoundFact): TurnRun | string {
+  function candidate(fact: BoundFact): RunRuleView | string {
     // Retire what a gone boot left live first, as every live read does.
     store.liveRunOf(fact.sessionId);
     const live = store.listForChat(fact.sessionId).filter((run) => LIVE.has(run.status));
     if (live.length !== 1) return live.length === 0 ? 'no live run' : 'more than one live run';
-    const run = live[0]!;
+    // Read as the run rule reads it: its folder agent is out of reach by type (§3.4.1).
+    const run: RunRuleView = live[0]!;
     if (run.status === 'starting') return 'a run still starting';
     // A run the dispatcher launched may not record its agent (its `started` fact carries
     // none): that is an unknown agent, not another one. The chat and the live run still decide.

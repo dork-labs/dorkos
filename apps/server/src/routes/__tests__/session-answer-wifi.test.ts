@@ -1,5 +1,5 @@
 /**
- * From Wi-Fi, answering a turn that runs above Default may only pick what it
+ * From the network, answering a turn that runs above Default may only pick what it
  * offered (DOR-3037): option labels, listed values, yes or no. Typed words, and
  * a Deny's reason, are refused there; a turn held to the default, a request
  * at this computer, or the owner's own sign-in (DOR-3242) takes any answer.
@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../services/core/auth/index.js', async () => ({
   readOwnerAccount: () => ({ id: 'owner' }),
-  // The owner allowed this Wi-Fi sign-in to run agents, at the computer (DOR-4744).
+  // The owner allowed this network sign-in to run agents, at the computer (DOR-4744).
   readAuthDb: await (async () => {
     const { allowedWifiDeviceDb } =
       await import('../../services/core/auth/__tests__/wifi-allowed-device.js');
@@ -57,7 +57,7 @@ const HERE = {
   headers: {},
   ingress: 'direct',
 } as unknown as RequestFacts;
-/** The owner's own sign-in, verified on the Wi-Fi route (DOR-3242). */
+/** The owner's own sign-in, verified on the network route (DOR-3242). */
 const OWNER_ON_WIFI = {
   ...WIFI,
   user: { userId: 'owner', credential: 'cookie', sessionId: 'phone', route: 'wifi' },
@@ -112,7 +112,7 @@ afterEach(() => {
   for (const id of ['full', 'held', 'unknown']) disposeProjector(id);
 });
 
-describe('a question from Wi-Fi into a turn above Default', () => {
+describe('a question from the network into a turn above Default', () => {
   it('takes an offered label, and refuses typed words', async () => {
     await session('full');
     expect(refuseTypedAnswers(WIFI, runtime, 'full', 'q-1', { '0': 'release' })).toBeUndefined();
@@ -133,7 +133,7 @@ describe('a question from Wi-Fi into a turn above Default', () => {
   });
 });
 
-describe('an elicitation from Wi-Fi into a turn above Default', () => {
+describe('an elicitation from the network into a turn above Default', () => {
   it('takes a listed value or a decline, and refuses free text', async () => {
     await session('full');
     expect(
@@ -157,7 +157,7 @@ describe('an elicitation from Wi-Fi into a turn above Default', () => {
   });
 });
 
-describe('a Deny from Wi-Fi into a turn above Default', () => {
+describe('a Deny from the network into a turn above Default', () => {
   it('takes no reason, and refuses a typed one', async () => {
     await session('full');
     expect(refuseDenyReason(WIFI, runtime, 'full', undefined)).toBeUndefined();
@@ -165,7 +165,7 @@ describe('a Deny from Wi-Fi into a turn above Default', () => {
   });
 });
 
-describe("the owner's own sign-in on Wi-Fi (DOR-3242)", () => {
+describe("the owner's own sign-in on the network (DOR-3242)", () => {
   it('types any answer, form value or Deny reason, as at this computer', async () => {
     await session('full');
     const owner = OWNER_ON_WIFI;
