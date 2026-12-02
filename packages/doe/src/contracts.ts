@@ -84,6 +84,8 @@ export interface ExecutionResult {
 export interface SkillRoot {
   path: string;
   namespace?: string;
+  /** Leave this root's skills out of user-facing pickers. */
+  userInvocable?: false;
 }
 /** Supplied resources; no vendor or home-directory discovery is implied. */
 export interface ResourceConfig {
@@ -101,6 +103,8 @@ export interface SkillMetadata {
   description: string;
   location: string;
   disableModelInvocation: boolean;
+  /** A root or file that the host should leave out of user-facing pickers. */
+  userInvocable?: false;
 }
 /** Context assembled by the resource module, with path-specific instructions loaded on demand. */
 export interface Resources {
