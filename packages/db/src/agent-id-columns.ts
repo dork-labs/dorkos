@@ -160,7 +160,7 @@ export const AGENT_ID_REKEY: readonly AgentIdTable[] = [
       { column: 'chain_agents', form: 'json-array' },
     ],
   },
-  { table: 'turn_runs', columns: [id('agent_id')] },
+  { table: 'turn_runs', columns: [id('agent_id'), id('folder_agent_id')] },
   { table: 'unclaimed_chats', columns: [id('decided_agent_id')] },
   { table: 'work_claims', columns: [id('agent_id')] },
   { table: 'work_queue_item_authority', columns: [id('author_agent_id')] },
