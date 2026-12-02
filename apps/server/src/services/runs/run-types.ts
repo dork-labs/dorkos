@@ -90,6 +90,12 @@ export interface TurnRun {
   chatSeq: number;
   chainId: string;
   agentId: string | null;
+  /**
+   * The agent whose home the turn's folder belongs to, as the computer
+   * resolved it at the start (§3.4.1). Labels and grouping only, read through
+   * `runAgentForDisplay`; nothing that decides what a turn may do reads it.
+   */
+  folderAgentId: string | null;
   /** Who asked, as a `dork:` reference (§4.1), when the caller named one. */
   askedByRef: string | null;
   /** What started it; `null` for a runtime's own turn or an unrecorded caller. */
@@ -183,6 +189,7 @@ export interface NewRun {
   /** Who asked, as a `dork:` reference (§4.1 `asked_by_ref`), when the caller named one. */
   askedByRef?: string;
   agentId?: string;
+  folderAgentId?: string;
   runtime?: string;
   runtimeTurnRef?: number;
   /** The key its source made it under (§6.4): a second create with it fails on the unique index. */
@@ -208,6 +215,7 @@ export type RunPatch = Partial<
     | 'endedAt'
     | 'settledAt'
     | 'agentId'
+    | 'folderAgentId'
     | 'originJson'
     | 'queueMessageId'
     | 'warningsJson'
@@ -217,6 +225,16 @@ export type RunPatch = Partial<
     | 'notAfter'
   >
 > & { endingDetail?: RunEndingDetail };
+
+/**
+ * A run as the run rule reads it (spec `turns-survive-restarts` §3.4.1): the
+ * tools port's check and the binding link compare these fields and nothing
+ * else. `folderAgentId` is left out on purpose, so neither can read it.
+ */
+export type RunRuleView = Pick<
+  TurnRun,
+  'id' | 'sessionId' | 'agentId' | 'status' | 'startedAt' | 'endingDetail'
+>;
 
 /** Options for {@link RunStore}. */
 export interface RunStoreOptions {

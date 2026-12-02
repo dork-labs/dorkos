@@ -79,7 +79,7 @@ import { tapEachEvent, warnOnRuntimeError } from '../turn-stream/tap-each-event.
 import { noteDispatchedTurn, noteRuntimeTurnSettled } from './late-turns.js';
 import { reportRun } from '../message-dispatcher/run-feed.js';
 import { watchPersonWaits } from '../message-dispatcher/person-wait.js';
-import { holdRun, releaseRun } from '../turn-port/facts.js';
+import { folderAgentField, holdRun, releaseRun } from '../turn-port/facts.js';
 import { failureLine } from '../turn-port/failure-line.js';
 import { queueKeyOf } from '../resolution/session-key-registry.js';
 
@@ -290,6 +290,7 @@ async function projectRuntimeTurn(
           openedBy: 'runtime',
           runtime: runtime.type,
           runtimeTurnRef: seq,
+          ...folderAgentField(projector.cwd),
         });
         stopWaits = watchPersonWaits(runId, projector.sessionId);
       },
