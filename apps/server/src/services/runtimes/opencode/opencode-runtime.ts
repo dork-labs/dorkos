@@ -105,8 +105,8 @@ import { OpenCodeGlobalEventHub } from './events/global-event-hub.js';
 import { OpenCodeSessionRegistry } from './sessions/session-registry.js';
 import {
   enforceApprovals,
-  effectiveApprovalMode,
   PendingApprovalStore,
+  sendAskFacts,
   respondPermission,
   type ApprovalGateDeps,
   type ApprovalRouting,
@@ -453,16 +453,13 @@ export class OpenCodeRuntime implements AgentRuntime {
       {
         connectorTurn: true,
         packageCommand: opts?.packageCommand,
-        full:
-          effectiveApprovalMode(settings.permissionMode, opts?.permissionCeiling) ===
-          'bypassPermissions',
         ...(forAgent !== undefined ? { forAgent } : {}),
         grants: validatedGrants(opts?.additionalDirectories, cwd),
         // Held per ask, like the grants: a turn another agent's post or a
         // stranger's message started is answered at no looser a level than its
         // sender's (spec `trusted-by-default-flip` §4). Stored settings stay as they are.
         permissionCeiling: opts?.permissionCeiling,
-        sendPermissionMode: opts?.permissionMode,
+        ...sendAskFacts(opts, settings.permissionMode),
       }
     );
   }
@@ -623,7 +620,7 @@ export class OpenCodeRuntime implements AgentRuntime {
     const toolTurn = new OpenCodeToolTurnContext(
       () => this.activeTurns.get(sessionId) === turn && turn.phase === 'running',
       () => readOpenCodeTurnMode(this.registry, sessionId, opts?.sendPermissionMode),
-      opts?.permissionCeiling,
+      opts,
       controller.signal
     );
     turn.toolTurn = toolTurn;

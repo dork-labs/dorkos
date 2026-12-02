@@ -1,11 +1,11 @@
 /** One existing OpenCode active turn's live policy and tool lifetime. */
-import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import { chosenModeWithinOwnBounds } from '../../../core/turn-power/full-autonomy.js';
 import { effectiveApprovalMode } from '../messaging/approvals.js';
 import { OPENCODE_CAPABILITIES } from '../runtime-constants.js';
 import type { RuntimeToolTurnFacts } from '../../../core/connections-lease/index.js';
 import type { CapabilityHoldSession } from '../../../core/capabilities/capability-approval-hold.js';
 import { hostTurnEvent, type OpenCodeHostEvent } from './host-events.js';
+import type { OpenCodeTurnOptions } from '../messaging/turn-options.js';
 
 /** Transient host delivery into the existing wire queue, not another reader. */
 export class OpenCodeToolTurnContext {
@@ -25,7 +25,8 @@ export class OpenCodeToolTurnContext {
   constructor(
     private readonly isCurrent: () => boolean,
     private readonly readMode: () => string | undefined,
-    private readonly ceiling: MessageOpts['permissionCeiling'],
+    private readonly turn:
+      Pick<OpenCodeTurnOptions, 'permissionCeiling' | 'unattended'> | undefined,
     signal: AbortSignal
   ) {
     this.signal = AbortSignal.any([signal, this.lifetime.signal]);
@@ -41,14 +42,16 @@ export class OpenCodeToolTurnContext {
     if (!this.delivery || !this.isCurrent() || this.signal.aborted) return undefined;
     const mode = this.readMode();
     return {
-      effectiveMode: effectiveApprovalMode(mode, this.ceiling),
+      effectiveMode: effectiveApprovalMode(mode, this.turn?.permissionCeiling),
       chosenMode: chosenModeWithinOwnBounds(
         OPENCODE_CAPABILITIES.permissionModes,
         mode,
-        this.ceiling
+        this.turn?.permissionCeiling
       ),
       // OpenCode declares no person-only Never ask selector; Full is distinct.
       neverAsks: false,
+      // Nobody to answer: a scheduled run or an event's turn (C10-5b).
+      unattended: this.turn?.unattended === true,
       session: this.session,
       signal: this.signal,
     };

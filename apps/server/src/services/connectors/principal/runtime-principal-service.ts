@@ -406,6 +406,7 @@ export class ConnectorRuntimePrincipalService
         (facts.effectiveMode !== undefined && typeof facts.effectiveMode !== 'string') ||
         (facts.chosenMode !== undefined && typeof facts.chosenMode !== 'string') ||
         typeof facts.neverAsks !== 'boolean' ||
+        typeof facts.unattended !== 'boolean' ||
         !facts.session ||
         !Array.isArray(facts.session.eventQueue) ||
         (facts.session.eventQueueNotify !== undefined &&
