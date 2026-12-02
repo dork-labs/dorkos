@@ -32,7 +32,8 @@
  *   the caller's model cannot do counts as Default.
  * - **No account the operator has not opened to agents.** A named account is
  *   checked by `checkAccountLaunch`: the account advisor (the Flow extension)
- *   decides when one is registered; otherwise core's own opt-in rule does
+ *   decides when one is registered, though never the main sign-in unless the
+ *   person lets agents use it; otherwise core's own opt-in rule does
  *   (DOR-5033): only an account a person let agents pick in Settings, and never
  *   the main sign-in, DorkOS credits, or an account kept out of automatic moves.
  *   Leaving it out walks the usual ladder, exactly as a person's launch does.
