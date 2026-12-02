@@ -67,11 +67,11 @@ type Caller = 'person' | 'agent' | 'program' | 'lan' | 'no session';
 /** Callers beyond the parity five, for the agent computer's doors. */
 type VmCaller =
   | Caller
-  | 'wifi, no session'
+  | 'lan, no session'
   | 'not the owner'
-  | 'not the owner, on wifi'
-  | 'agent, on wifi'
-  | 'program, on wifi';
+  | 'not the owner, on lan'
+  | 'agent, on lan'
+  | 'program, on lan';
 const CALLERS: readonly Caller[] = ['person', 'agent', 'program', 'lan', 'no session'];
 
 const MCP_WRITE: Record<Caller, string> = {
@@ -196,15 +196,15 @@ function headersOf(caller: VmCaller): Record<string, string> {
       return { ...base, ...network, cookie: networkCookie };
     case 'no session':
       return base;
-    case 'wifi, no session':
+    case 'lan, no session':
       return { ...base, ...network };
     case 'not the owner':
       return { ...base, cookie: strangerCookie };
-    case 'not the owner, on wifi':
+    case 'not the owner, on lan':
       return { ...base, ...network, cookie: strangerNetworkCookie };
-    case 'agent, on wifi':
+    case 'agent, on lan':
       return { ...base, ...network, 'x-dorkos-agent': agentToken };
-    case 'program, on wifi':
+    case 'program, on lan':
       return { ...base, ...network, authorization: `Bearer ${apiKey}` };
   }
 }
@@ -302,12 +302,12 @@ const VM_DOORS = [
 
 describe('the agent computer doors', () => {
   it.each(VM_DOORS)('%s refuses a network device with no session', async (door) => {
-    expect(await answerOf(door, 'wifi, no session')).toBe('401 AUTH_REQUIRED');
+    expect(await answerOf(door, 'lan, no session')).toBe('401 AUTH_REQUIRED');
   });
 
   it.each(VM_DOORS)('%s refuses a signed-in person who is not the owner', async (door) => {
     expect(await answerOf(door, 'not the owner')).toMatch(/^403 /);
-    expect(await answerOf(door, 'not the owner, on wifi')).toMatch(/^403 /);
+    expect(await answerOf(door, 'not the owner, on lan')).toMatch(/^403 /);
   });
 
   it.each(VM_DOORS)(
@@ -316,9 +316,9 @@ describe('the agent computer doors', () => {
       // A program gets the door's own refusal on both routes. An agent's token alone
       // is no session on the network, so the gate refuses it there before the door does.
       expect(await answerOf(door, 'program')).toBe('403 person_only');
-      expect(await answerOf(door, 'program, on wifi')).toBe('403 person_only');
+      expect(await answerOf(door, 'program, on lan')).toBe('403 person_only');
       expect(await answerOf(door, 'agent')).toBe('403 person_only');
-      expect(await answerOf(door, 'agent, on wifi')).toBe('401 AUTH_REQUIRED');
+      expect(await answerOf(door, 'agent, on lan')).toBe('401 AUTH_REQUIRED');
     }
   );
 

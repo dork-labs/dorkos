@@ -67,7 +67,7 @@ interface Caller {
   bearer?: string;
   agent?: string;
   approval?: string;
-  wifi?: boolean;
+  lan?: boolean;
 }
 
 const app = swappableServer();
@@ -80,7 +80,7 @@ let undoNames: () => void;
 let documentId: string;
 let ownerId: string;
 const tokens: Record<'own' | 'other' | 'revoked', string> = { own: '', other: '', revoked: '' };
-const cookies = { owner: '', wifi: '', other: '' };
+const cookies = { owner: '', lan: '', other: '' };
 const keys = { owner: '', other: '', legacy: '' };
 
 /** Mark a request that came from the network, as the network listener does. */
@@ -110,7 +110,7 @@ function send(server: 'app' | 'streams', method: 'get' | 'post', url: string, ca
   if (caller.bearer) req.set('Authorization', `Bearer ${caller.bearer}`);
   if (caller.agent) req.set('X-DorkOS-Agent', caller.agent);
   if (caller.approval) req.set('X-DorkOS-Approval', caller.approval);
-  if (caller.wifi) req.set(INGRESS, 'lan');
+  if (caller.lan) req.set(INGRESS, 'lan');
   return req;
 }
 
@@ -203,7 +203,7 @@ beforeAll(async () => {
     .map((value) => value.split(';')[0])
     .join('; ');
   keys.other = (await auth.api.createApiKey({ body: { userId: 'user_other', name: 'other' } })).key;
-  cookies.wifi = await networkSignInCookie(auth, HOST);
+  cookies.lan = await networkSignInCookie(auth, HOST);
 
   // A room's document the agent `own` is in: an agent reaches a document over HTTP only so.
   const author = rooms.authors.bindOwner(owner.id).id;
@@ -236,7 +236,7 @@ describe('the document stream and the moved channel read name the same caller (S
       stream: OPERATOR,
       channel: 200,
     });
-    expect(await both({ loginOn: true, cookie: cookies.wifi, wifi: true })).toEqual({
+    expect(await both({ loginOn: true, cookie: cookies.lan, lan: true })).toEqual({
       stream: OPERATOR,
       channel: 200,
     });

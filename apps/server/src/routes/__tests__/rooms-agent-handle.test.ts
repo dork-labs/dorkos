@@ -59,7 +59,7 @@ vi.mock('../../services/core/config-manager.js', () => ({
 vi.mock('../../services/core/auth/sessions/network-level.js', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('../../services/core/auth/sessions/network-level.js')>();
-  return { ...actual, isFromNetwork: vi.fn(() => via.wifi) };
+  return { ...actual, isFromNetwork: vi.fn(() => via.lan) };
 });
 
 vi.mock('../../http/request-facts.js', async (importOriginal) => {
@@ -74,7 +74,7 @@ vi.mock('../../http/request-facts.js', async (importOriginal) => {
 });
 
 /** How the next request arrives: from the network or not, over an encrypted socket or not. */
-const via = { wifi: false, encrypted: false };
+const via = { lan: false, encrypted: false };
 
 import { composedListener } from '../../http/__tests__/composed-listener.js';
 import { createRoomSubsystem, getRoomService, setRoomService } from '../../services/rooms/index.js';
@@ -172,7 +172,7 @@ describe('a person renaming an agent (DOR-3156)', () => {
     fakeRuntime = new FakeAgentRuntime();
     vi.clearAllMocks();
     resetAgentIdentityService();
-    via.wifi = false;
+    via.lan = false;
     via.encrypted = false;
     db = createTestDb();
     registerAgent(db, 'ana', ANA_PATH);
@@ -312,7 +312,7 @@ describe('a person renaming an agent (DOR-3156)', () => {
 
   it('refuses renaming an agent over plain-http network, and keeps your own handle open there', async () => {
     const { roomId, me, ana } = await channelWithAgents('Plain Wi-Fi');
-    via.wifi = true;
+    via.lan = true;
 
     const agent = await request(testServer)
       .patch(`/api/rooms/authors/${ana}/handle`)
@@ -333,7 +333,7 @@ describe('a person renaming an agent (DOR-3156)', () => {
 
   it('renames an agent from the network once the connection is encrypted (DOR-3173)', async () => {
     const { ana } = await channelWithAgents('Secure Wi-Fi');
-    via.wifi = true;
+    via.lan = true;
     via.encrypted = true;
 
     const res = await request(testServer)

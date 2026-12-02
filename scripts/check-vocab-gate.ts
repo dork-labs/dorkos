@@ -180,6 +180,7 @@ import { readSpaceServer } from './lib/space-server.mjs';
 import { exitOnHelp } from './lib/gate-help.mjs';
 import { buttonLabel } from './vocab-gate/button-label.mjs';
 import { codeProseRoots, runCodeProseScan } from './vocab-gate/code-prose.js';
+import { CODE_NAMES_WAVE, runCodeNamesScan } from './vocab-gate/code-names.js';
 
 /** `relative()`'s output with OS separators normalized to `/`, for portable path matching. */
 function toPosixRelative(from: string, to: string): string {
@@ -981,7 +982,7 @@ const MDX_SCANNED_WAVES = new Set(['wave-4', 'wave-5', 'wave-7', 'wave-8', 'wave
  * @param repoRoot - Repo root to scan from. Defaults to the current working directory.
  * @param scanRoots - Workspace-relative source roots to scan. Defaults to {@link DEFAULT_SCAN_ROOTS}.
  * @param docsRoots - Workspace-relative docs roots to scan. Defaults to {@link DEFAULT_MDX_SCAN_ROOTS}.
- * @param codeRoots - Roots for the code-prose scope. Defaults to every app's and package's `src`.
+ * @param codeRoots - Roots for the code-prose and code-names scopes. Defaults to every app's and package's `src`.
  */
 export function runVocabGate(
   repoRoot: string = process.cwd(),
@@ -1020,6 +1021,7 @@ export function runVocabGate(
 
   const allowed = (v: Violation) => isAllowlisted(v.file, v.term, allowlist, v.snippet);
   violations.push(...runCodeProseScan(repoRoot, codeRoots, terms, allowed));
+  violations.push(...runCodeNamesScan(repoRoot, codeRoots));
   return violations;
 }
 
@@ -1061,6 +1063,12 @@ if (isMain) {
       console.error(
         '\nA wave-8 hit is "Wi-Fi" (DOR-5135): say "network". In a comment or test title, ' +
           'put a name that holds the word in backticks (`allowFromWifi`).'
+      );
+    }
+    if (violations.some((v) => v.wave === CODE_NAMES_WAVE)) {
+      console.error(
+        '\nA code-names hit is a name that says "wifi" (DOR-5598): name it network, or lan ' +
+          "for the listener's route. The names kept, with reasons: scripts/vocab-gate/code-names.ts."
       );
     }
     if (violations.some((v) => v.wave === 'wave-12')) {

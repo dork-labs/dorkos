@@ -63,7 +63,7 @@ interface Caller {
   bearer?: string;
   agent?: string;
   approval?: string;
-  wifi?: boolean;
+  lan?: boolean;
 }
 
 /**
@@ -94,7 +94,7 @@ function send(method: 'get' | 'post', url: string, caller: Caller, body?: object
   if (caller.bearer) req.set('Authorization', `Bearer ${caller.bearer}`);
   if (caller.agent) req.set('X-DorkOS-Agent', caller.agent);
   if (caller.approval) req.set('X-DorkOS-Approval', caller.approval);
-  if (caller.wifi) req.set(INGRESS, 'lan');
+  if (caller.lan) req.set(INGRESS, 'lan');
   return body ? req.send(body) : req;
 }
 
@@ -374,7 +374,7 @@ describe('canvas document callers, once an owner exists', () => {
   });
 
   it("lets the owner's network device read and write the document", async () => {
-    const network = await routes({ loginOn: true, cookie: networkCookie, wifi: true });
+    const network = await routes({ loginOn: true, cookie: networkCookie, lan: true });
     expect(network.channel).toEqual({ status: 200 });
     expect(network.events).toEqual({ status: 201 });
   });

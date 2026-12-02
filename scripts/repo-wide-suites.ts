@@ -58,6 +58,8 @@ export const REPO_WIDE_SUITES = [
   '__tests__/check-test-ratio.test.ts',
   // Reads apps/server/src/services and the turn port's baseline (DOR-5232).
   '__tests__/check-turn-port-boundary.test.ts',
+  // Scans every app's and package's src, and git greps the kept names (DOR-5598).
+  '__tests__/check-vocab-gate-code-names.test.ts',
   // Imports check-vocab-gate.ts, which reads ci/space-server.env as it loads (DOR-5598).
   '__tests__/check-vocab-gate-code-prose.test.ts',
   '__tests__/check-vocab-gate-voice.test.ts',
