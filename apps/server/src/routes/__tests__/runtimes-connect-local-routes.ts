@@ -46,9 +46,9 @@ export function localOnlyRoutes(secret: string): LocalOnlyRoute[] {
       action: 'readOpenCodeDirectSetup',
     },
     {
-      name: 'POST /opencode/provider/credential/check',
+      name: 'POST /opencode/provider/credential/checks',
       method: 'post',
-      path: '/api/runtimes/opencode/provider/credential/check',
+      path: '/api/runtimes/opencode/provider/credential/checks',
       body: { providerId: 'openai', secret: secret },
       action: 'checkProviderCredential',
       carriesSecret: true,
@@ -60,9 +60,9 @@ export function localOnlyRoutes(secret: string): LocalOnlyRoute[] {
       action: 'readRuntimeKeyStatus',
     },
     {
-      name: 'POST /:type/credential/check',
+      name: 'POST /:type/credential/checks',
       method: 'post',
-      path: '/api/runtimes/claude-code/credential/check',
+      path: '/api/runtimes/claude-code/credential/checks',
       body: { secret: secret },
       action: 'checkRuntimeCredential',
       carriesSecret: true,

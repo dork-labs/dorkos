@@ -523,7 +523,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
     'runtime sign-ins are the hub’s',
     [
       'POST /api/runtimes/:type/credential',
-      'POST /api/runtimes/:type/credential/check',
+      'POST /api/runtimes/:type/credential/checks',
       'POST /api/runtimes/:type/login',
       'POST /api/runtimes/claude-code/accounts/:id/usage-checks',
       'POST /api/runtimes/claude-code/accounts/found/dismiss',
@@ -536,7 +536,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/runtimes/opencode/openrouter/key',
       'POST /api/runtimes/opencode/openrouter/oauth-flows',
       'POST /api/runtimes/opencode/provider/credential',
-      'POST /api/runtimes/opencode/provider/credential/check',
+      'POST /api/runtimes/opencode/provider/credential/checks',
       'POST /api/runtimes/opencode/provision',
       'PUT /api/runtimes/claude-code/accounts/:id/only-projects',
       'PUT /api/runtimes/claude-code/project-accounts',
