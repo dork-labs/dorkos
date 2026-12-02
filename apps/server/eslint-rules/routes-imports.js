@@ -51,7 +51,6 @@ export const RUNTIME_ALLOWED = [
   'src/routes/config.ts',
   'src/routes/mesh-agent-patch-http.ts',
   'src/routes/onboarding.ts',
-  'src/routes/relay-binding-step-up.ts',
   'src/routes/runtime-settings-reader.ts',
   'src/routes/runtimes-account-eligibility.ts',
   'src/routes/runtimes.ts',

@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(api): chat route changes that let more people reach an agent go through their own door'
+  - 'fix(server): drop a route import entry the relay step-up no longer needs'
 ---
 
 ### Changed
