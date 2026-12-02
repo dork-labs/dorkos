@@ -40,7 +40,7 @@ vi.mock('../../services/core/auth/index.js', async (importOriginal) => ({
   readOwnerAccount: () => ({ id: 'user_owner', name: 'Owner' }),
 }));
 
-import cloudRouter from '../cloud.js';
+import { cloudGroups } from './cloud-account-doors.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import {
@@ -67,7 +67,7 @@ const server = listeningServer(
           spacesEnabled: () => false,
         })
       ),
-      { path: '/api/cloud', routes: cloudRouter },
+      ...cloudGroups(),
       stepUpFixtureRoutes({
         ownerId: () => 'user_owner',
         checkPassword: async (password) => (password === OWNER_PASSWORD ? 'ok' : 'wrong'),
@@ -105,6 +105,12 @@ describe('linking on a hub', () => {
       const res = await request(server)[method](path).set('Host', 'localhost:4242');
       expect(res.status).toBe(409);
       expect(res.body.code).toBe('hub_linked_by_cloud');
+      // First, before the owner bar: an agent hears the same (the mount's `hub-account-link` precheck).
+      const agent = await request(server)
+        [method](path)
+        .set('Host', 'localhost:4242')
+        .set('x-dorkos-agent', 'not-a-real-token');
+      expect([agent.status, agent.body.code]).toEqual([409, 'hub_linked_by_cloud']);
       expect(effect).not.toHaveBeenCalled();
     }
   );

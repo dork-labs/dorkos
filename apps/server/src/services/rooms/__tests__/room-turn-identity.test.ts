@@ -148,7 +148,7 @@ describe('a room turn, standing at home', () => {
     });
     roomId = harness.service.createRoom(
       { kind: 'channel', title: 'Structure', members: [], agentPaths: [ANA, BEN] },
-      harness.human
+      harness.viewer
     ).id;
     // The registry, read live, so a test that unregisters an agent is seen at once.
     setAgentHomeRegistry({
@@ -254,7 +254,7 @@ describe('a room turn, standing at home', () => {
 
   /** Who wrote the room's most recent entry. */
   function lastAuthor(): string | undefined {
-    return harness.service.readHistory(roomId, harness.human, { limit: 50 }).at(-1)?.authorId;
+    return harness.service.readHistory(roomId, harness.viewer, { limit: 50 }).at(-1)?.authorId;
   }
 
   /** Ana's author row in the room. */

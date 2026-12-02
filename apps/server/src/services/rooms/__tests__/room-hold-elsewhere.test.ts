@@ -166,7 +166,7 @@ const CEILING_MS = 60_000;
 describe('a message for an agent working elsewhere', () => {
   let service: RoomService;
   let authors: AuthorRegistry;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let ana: string;
   let runner: GatedRunner;
   let record: RunRecord;
@@ -187,7 +187,7 @@ describe('a message for an agent working elsewhere', () => {
         ? {}
         : { maxConcurrentTurnsPerAgent: opts.maxConcurrentTurnsPerAgent }),
     });
-    ({ service, authors, human, record } = harness);
+    ({ service, authors, human, record, viewer } = harness);
     published = [];
     const broadcaster = service.stream;
     const deliver = broadcaster.publish.bind(broadcaster);
@@ -198,26 +198,21 @@ describe('a message for an agent working elsewhere', () => {
     const rooms: RoomWithRoster[] = [];
     for (let index = 0; index < count; index += 1) {
       const room = service.createRoom(
-        {
-          kind: 'channel',
-          title: `Room ${index + 1}`,
-          members: [],
-          agentPaths: ['/agents/ana'],
-        },
-        human
+        { kind: 'channel', title: `Room ${index + 1}`, members: [], agentPaths: ['/agents/ana'] },
+        viewer
       );
       // `mention-only` everywhere, so who runs is a property of the message
       // rather than of an engagement window nobody in the test set up.
       rooms.push(room);
     }
     ana = authors.resolveAgent('/agents/ana', 'Ana').id;
-    for (const room of rooms) service.updateMembership(room.id, human, ana, 'mention-only');
+    for (const room of rooms) service.updateMembership(room.id, viewer, ana, 'mention-only');
     return rooms;
   }
 
   /** Every entry in one room, oldest first. */
   function log(roomId: string): RoomEntry[] {
-    return service.listEntries(roomId, human, { limit: 200 });
+    return service.listEntries(roomId, viewer, { limit: 200 });
   }
 
   /** Just the notices — the room speaking in its own voice. */
@@ -249,10 +244,10 @@ describe('a message for an agent working elsewhere', () => {
     // Case 1. Red before this change: `collectOne` refused here and wrote
     // `agent_busy` with the line that asked for a resend.
     const [a, b] = open();
-    service.post(a.id, { authorId: human, text: '@ana check the build' });
+    service.post(a.id, viewer, { authorId: human, text: '@ana check the build' });
     await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana mid-turn in room A');
 
-    service.post(b.id, { authorId: human, text: '@ana and the styles?' });
+    service.post(b.id, viewer, { authorId: human, text: '@ana and the styles?' });
     await quiet();
 
     expect(notices(b.id)).toEqual([]);
@@ -267,9 +262,9 @@ describe('a message for an agent working elsewhere', () => {
     // Case 2. The whole promise, and the half that a scheduler would get wrong:
     // the turn belongs to the room that asked, not to the room that was busy.
     const [a, b] = open();
-    service.post(a.id, { authorId: human, text: '@ana check the build' });
+    service.post(a.id, viewer, { authorId: human, text: '@ana check the build' });
     await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana mid-turn in room A');
-    service.post(b.id, { authorId: human, text: '@ana and the styles?' });
+    service.post(b.id, viewer, { authorId: human, text: '@ana and the styles?' });
     await quiet();
 
     runner.release(ana, 'build is green');
@@ -288,9 +283,9 @@ describe('a message for an agent working elsewhere', () => {
     // one room still owes an answer in another, and the room that asked must not
     // be punished for a failure it cannot see.
     const [a, b] = open();
-    service.post(a.id, { authorId: human, text: '@ana check the build' });
+    service.post(a.id, viewer, { authorId: human, text: '@ana check the build' });
     await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana mid-turn in room A');
-    service.post(b.id, { authorId: human, text: '@ana and the styles?' });
+    service.post(b.id, viewer, { authorId: human, text: '@ana and the styles?' });
     await quiet();
 
     runner.failOldest(ana);
@@ -310,11 +305,11 @@ describe('a message for an agent working elsewhere', () => {
     // ceiling still doing its job, and is what makes this ordering rather than
     // scheduling.
     const [a, b, c] = open(3);
-    service.post(a.id, { authorId: human, text: '@ana check the build' });
+    service.post(a.id, viewer, { authorId: human, text: '@ana check the build' });
     await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana mid-turn in room A');
-    service.post(b.id, { authorId: human, text: '@ana and the styles?' });
+    service.post(b.id, viewer, { authorId: human, text: '@ana and the styles?' });
     await quiet();
-    service.post(c!.id, { authorId: human, text: '@ana and the docs?' });
+    service.post(c!.id, viewer, { authorId: human, text: '@ana and the docs?' });
     await quiet();
 
     runner.release(ana);
@@ -337,14 +332,14 @@ describe('a message for an agent working elsewhere', () => {
     // room goes first, and the room that was passed over is next rather than
     // last forever.
     const [a, b, c] = open(3);
-    service.post(a.id, { authorId: human, text: '@ana check the build' });
+    service.post(a.id, viewer, { authorId: human, text: '@ana check the build' });
     await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana mid-turn in room A');
-    service.post(b.id, { authorId: human, text: '@ana and the styles?' });
+    service.post(b.id, viewer, { authorId: human, text: '@ana and the styles?' });
     await quiet();
-    service.post(c!.id, { authorId: human, text: '@ana and the docs?' });
+    service.post(c!.id, viewer, { authorId: human, text: '@ana and the docs?' });
     await quiet();
 
-    expect(service.promoteHold(c!.id, ana, human)).toBe(true);
+    expect(service.promoteHold(c!.id, ana, viewer)).toBe(true);
     // Nothing was interrupted to do it.
     expect(runner.interrupted).toEqual([]);
     expect(runner.turns).toHaveLength(1);
@@ -364,7 +359,7 @@ describe('a message for an agent working elsewhere', () => {
     // The stale-button case, which is a normal answer and not an error: the wait
     // ended between the control being drawn and being pressed.
     const [, b] = open();
-    expect(service.promoteHold(b.id, ana, human)).toBe(false);
+    expect(service.promoteHold(b.id, ana, viewer)).toBe(false);
   });
 
   it('gives up after the late ceiling, and says so once, in the past tense', async () => {
@@ -373,9 +368,9 @@ describe('a message for an agent working elsewhere', () => {
     // being a promise. `rooms.lateReplyCeilingMinutes` is reused rather than a new
     // setting invented: it already means "when the room stops listening".
     const [a, b] = open(2, { holdCeilingMs: CEILING_MS });
-    service.post(a.id, { authorId: human, text: '@ana check the build' });
+    service.post(a.id, viewer, { authorId: human, text: '@ana check the build' });
     await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana mid-turn in room A');
-    service.post(b.id, { authorId: human, text: '@ana and the styles?' });
+    service.post(b.id, viewer, { authorId: human, text: '@ana and the styles?' });
     await quiet();
     expect(notices(b.id)).toEqual([]);
 
@@ -405,13 +400,13 @@ describe('a message for an agent working elsewhere', () => {
     // worth stating: the person stopped one chat, not the other, and the
     // other one's question still deserves an answer.
     const [a, b] = open();
-    service.post(a.id, { authorId: human, text: '@ana check the build' });
+    service.post(a.id, viewer, { authorId: human, text: '@ana check the build' });
     await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana mid-turn in room A');
-    service.post(b.id, { authorId: human, text: '@ana and the styles?' });
+    service.post(b.id, viewer, { authorId: human, text: '@ana and the styles?' });
     await quiet();
     expect(signalsIn(b.id, ana).at(-1)?.state).toBe('held');
 
-    await service.haltRoom(b.id, human);
+    await service.haltRoom(b.id, viewer);
     // The waiting message is dropped, its indicator released, and the room's own
     // `halted` line is the durable sibling.
     expect(signalsIn(b.id, ana).at(-1)?.state).toBe('done');
@@ -424,12 +419,12 @@ describe('a message for an agent working elsewhere', () => {
 
     // Now the other direction, from a fresh pair.
     const [c, d] = open();
-    service.post(c.id, { authorId: human, text: '@ana check the build' });
+    service.post(c.id, viewer, { authorId: human, text: '@ana check the build' });
     await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana mid-turn in room C');
-    service.post(d.id, { authorId: human, text: '@ana and the styles?' });
+    service.post(d.id, viewer, { authorId: human, text: '@ana and the styles?' });
     await quiet();
 
-    await service.haltRoom(c.id, human);
+    await service.haltRoom(c.id, viewer);
     await settleUntil(() => runner.turns.length === 2, "room D's question to run after all");
     expect(runner.turns[1]!.roomId).toBe(d.id);
     runner.release(ana);
@@ -447,13 +442,13 @@ describe('a message for an agent working elsewhere', () => {
     // indicator stays up, and when the blocking turn ends the agent runs a turn
     // in — and posts into — a room it is not in.
     const [a, b] = open();
-    service.post(a.id, { authorId: human, text: '@ana check the build' });
+    service.post(a.id, viewer, { authorId: human, text: '@ana check the build' });
     await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana mid-turn in room A');
-    service.post(b.id, { authorId: human, text: '@ana and the styles?' });
+    service.post(b.id, viewer, { authorId: human, text: '@ana and the styles?' });
     await quiet();
     expect(signalsIn(b.id, ana).at(-1)?.state).toBe('held');
 
-    service.removeMember(b.id, human, ana);
+    service.removeMember(b.id, viewer, ana);
     // The promise is withdrawn the moment it stops being keepable.
     expect(signalsIn(b.id, ana).at(-1)?.state).toBe('done');
     // **And the room says so, which reverses what this test used to pin**
@@ -487,13 +482,13 @@ describe('a message for an agent working elsewhere', () => {
     // into it anyway — and a lane going on promising one is the room saying
     // something that has stopped being true. Only the TRANSITION drops it.
     const [a, b] = open();
-    service.post(a.id, { authorId: human, text: '@ana check the build' });
+    service.post(a.id, viewer, { authorId: human, text: '@ana check the build' });
     await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana mid-turn in room A');
-    service.post(b.id, { authorId: human, text: '@ana and the styles?' });
+    service.post(b.id, viewer, { authorId: human, text: '@ana and the styles?' });
     await quiet();
     expect(signalsIn(b.id, ana).at(-1)?.state).toBe('held');
 
-    service.updateRoom(b.id, human, { archived: true });
+    service.updateRoom(b.id, viewer, { archived: true });
     expect(signalsIn(b.id, ana).at(-1)?.state).toBe('done');
 
     runner.release(ana);
@@ -511,15 +506,15 @@ describe('a message for an agent working elsewhere', () => {
     // Two messages per room, because the mark rides the messages a turn GATHERED
     // behind its trigger — with one message there is nothing behind it to mark.
     const [a, b] = open();
-    service.post(a.id, { authorId: human, text: '@ana check the build' });
+    service.post(a.id, viewer, { authorId: human, text: '@ana check the build' });
     await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana mid-turn in room A');
 
     // Here: these really did land while Ana was working in this room.
-    service.post(a.id, { authorId: human, text: '@ana and the tests?' });
-    service.post(a.id, { authorId: human, text: '@ana and the linter?' });
+    service.post(a.id, viewer, { authorId: human, text: '@ana and the tests?' });
+    service.post(a.id, viewer, { authorId: human, text: '@ana and the linter?' });
     // Elsewhere: Ana is not working in room B at all.
-    service.post(b.id, { authorId: human, text: '@ana one' });
-    service.post(b.id, { authorId: human, text: '@ana two' });
+    service.post(b.id, viewer, { authorId: human, text: '@ana one' });
+    service.post(b.id, viewer, { authorId: human, text: '@ana two' });
     await quiet();
 
     runner.release(ana);
@@ -554,25 +549,25 @@ describe('a message for an agent working elsewhere', () => {
       runner,
       collect: { debounceMs: 0, maxEntries: 2 },
     });
-    ({ service, authors, human } = harness);
+    ({ service, authors, human, viewer } = harness);
     published = [];
     const rooms = [1, 2].map((index) =>
       service.createRoom(
         { kind: 'channel', title: `Room ${index}`, members: [], agentPaths: ['/agents/ana'] },
-        harness.human
+        harness.viewer
       )
     );
     ana = authors.resolveAgent('/agents/ana', 'Ana').id;
-    for (const room of rooms) service.updateMembership(room.id, human, ana, 'mention-only');
+    for (const room of rooms) service.updateMembership(room.id, viewer, ana, 'mention-only');
     const a = rooms[0]!;
     const b = rooms[1]!;
 
-    service.post(a.id, { authorId: human, text: '@ana check the build' });
+    service.post(a.id, viewer, { authorId: human, text: '@ana check the build' });
     await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana mid-turn in room A');
-    const first = service.post(b.id, { authorId: human, text: '@ana one' });
+    const first = service.post(b.id, viewer, { authorId: human, text: '@ana one' });
     await quiet();
-    service.post(b.id, { authorId: human, text: '@ana two' });
-    service.post(b.id, { authorId: human, text: '@ana three' });
+    service.post(b.id, viewer, { authorId: human, text: '@ana two' });
+    service.post(b.id, viewer, { authorId: human, text: '@ana three' });
     await quiet();
 
     runner.release(ana);
@@ -595,10 +590,10 @@ describe('a message for an agent working elsewhere', () => {
     // no title, no topic, no text — because the reader may not be in that room,
     // and the client resolves the name against what it can already see.
     const [a, b, c] = open(3);
-    service.post(a.id, { authorId: human, text: '@ana check the build' });
+    service.post(a.id, viewer, { authorId: human, text: '@ana check the build' });
     await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana mid-turn in room A');
 
-    service.post(b.id, { authorId: human, text: '@ana and the styles?' });
+    service.post(b.id, viewer, { authorId: human, text: '@ana and the styles?' });
     await quiet();
     const alone = signalsIn(b.id, ana)
       .filter((event) => event.state === 'held')
@@ -611,7 +606,7 @@ describe('a message for an agent working elsewhere', () => {
 
     // A second room starts waiting on the same agent, and now "answer here
     // first" would actually change something.
-    service.post(c!.id, { authorId: human, text: '@ana and the docs?' });
+    service.post(c!.id, viewer, { authorId: human, text: '@ana and the docs?' });
     await quiet();
     const shared = signalsIn(c!.id, ana)
       .filter((event) => event.state === 'held')
@@ -650,11 +645,11 @@ describe('a message for an agent working elsewhere', () => {
     // naming the conversation that finished is a lane telling the reader to go
     // and look at something that is over.
     const [a, b, c] = open(3);
-    service.post(a.id, { authorId: human, text: '@ana check the build' });
+    service.post(a.id, viewer, { authorId: human, text: '@ana check the build' });
     await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana mid-turn in room A');
-    service.post(b.id, { authorId: human, text: '@ana and the styles?' });
+    service.post(b.id, viewer, { authorId: human, text: '@ana and the styles?' });
     await quiet();
-    service.post(c!.id, { authorId: human, text: '@ana and the docs?' });
+    service.post(c!.id, viewer, { authorId: human, text: '@ana and the docs?' });
     await quiet();
 
     runner.release(ana);
@@ -678,13 +673,13 @@ describe('a message for an agent working elsewhere', () => {
     // never shipped. It is set unconditionally, because a reader cannot tell from
     // the outside which answers waited.
     const [a, b] = open();
-    service.post(a.id, { authorId: human, text: '@ana check the build' });
+    service.post(a.id, viewer, { authorId: human, text: '@ana check the build' });
     await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana mid-turn in room A');
-    const asked = service.post(b.id, { authorId: human, text: '@ana and the styles?' });
+    const asked = service.post(b.id, viewer, { authorId: human, text: '@ana and the styles?' });
     await quiet();
     // Somebody else says something in the meantime, so the answer will not land
     // next to the question.
-    service.post(b.id, { authorId: human, text: 'never mind, I will look' });
+    service.post(b.id, viewer, { authorId: human, text: 'never mind, I will look' });
     await quiet();
 
     runner.release(ana);
@@ -701,9 +696,9 @@ describe('a message for an agent working elsewhere', () => {
   describe('how many chats one agent may work in at once (DOR-2104)', () => {
     it('at a limit of one, holds the second room behind the first — the old behaviour', async () => {
       const [a, b] = open(2, { maxConcurrentTurnsPerAgent: 1 });
-      service.post(a.id, { authorId: human, text: '@ana check the build' });
+      service.post(a.id, viewer, { authorId: human, text: '@ana check the build' });
       await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana mid-turn in room A');
-      service.post(b.id, { authorId: human, text: '@ana and the styles?' });
+      service.post(b.id, viewer, { authorId: human, text: '@ana and the styles?' });
       await quiet();
 
       expect(runner.turns).toHaveLength(1);
@@ -718,12 +713,12 @@ describe('a message for an agent working elsewhere', () => {
     it('at a limit of three, runs three rooms side by side and holds the fourth', async () => {
       const [a, b, c, d] = open(4, { maxConcurrentTurnsPerAgent: 3 });
       for (const room of [a!, b!, c!]) {
-        service.post(room.id, { authorId: human, text: '@ana what is left here?' });
+        service.post(room.id, viewer, { authorId: human, text: '@ana what is left here?' });
       }
       await settleUntil(() => runner.holdsFor(ana) === 3, 'Ana working in three rooms at once');
       expect(service.listHolds()).toEqual([]);
 
-      service.post(d!.id, { authorId: human, text: '@ana and here?' });
+      service.post(d!.id, viewer, { authorId: human, text: '@ana and here?' });
       await quiet();
       expect(runner.turns).toHaveLength(3);
       const [hold] = service.listHolds();
@@ -754,9 +749,9 @@ describe('a message for an agent working elsewhere', () => {
       // The per-(room, agent) ceiling is one transcript, and no setting buys a
       // second turn on it: the follow-up waits and becomes her next turn there.
       const [a] = open(1, { maxConcurrentTurnsPerAgent: 3 });
-      service.post(a!.id, { authorId: human, text: '@ana check the build' });
+      service.post(a!.id, viewer, { authorId: human, text: '@ana check the build' });
       await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana mid-turn in room A');
-      service.post(a!.id, { authorId: human, text: '@ana and the tests too' });
+      service.post(a!.id, viewer, { authorId: human, text: '@ana and the tests too' });
       await quiet();
 
       expect(runner.turns).toHaveLength(1);
@@ -774,12 +769,12 @@ describe('a message for an agent working elsewhere', () => {
       let limit = 3;
       const [a, b, c, d] = open(4, { maxConcurrentTurnsPerAgent: () => limit });
       for (const room of [a!, b!, c!]) {
-        service.post(room.id, { authorId: human, text: '@ana what is left here?' });
+        service.post(room.id, viewer, { authorId: human, text: '@ana what is left here?' });
       }
       await settleUntil(() => runner.holdsFor(ana) === 3, 'Ana working in three rooms at once');
 
       limit = 1;
-      service.post(d!.id, { authorId: human, text: '@ana and here?' });
+      service.post(d!.id, viewer, { authorId: human, text: '@ana and here?' });
       await quiet();
       expect(runner.turns).toHaveLength(3);
       expect(runner.interrupted).toEqual([]);
@@ -806,9 +801,9 @@ describe('a message for an agent working elsewhere', () => {
       // freed slot: no turn ended, so nothing else would re-arm the wait.
       let limit = 1;
       const [a, b] = open(2, { maxConcurrentTurnsPerAgent: () => limit });
-      service.post(a!.id, { authorId: human, text: '@ana check the build' });
+      service.post(a!.id, viewer, { authorId: human, text: '@ana check the build' });
       await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana mid-turn in room A');
-      service.post(b!.id, { authorId: human, text: '@ana and the styles?' });
+      service.post(b!.id, viewer, { authorId: human, text: '@ana and the styles?' });
       await quiet();
       expect(runner.turns).toHaveLength(1);
 
@@ -833,9 +828,9 @@ describe('a message for an agent working elsewhere', () => {
       // room B kept waiting.
       let limit = 1;
       const [a, b, c] = open(3, { maxConcurrentTurnsPerAgent: () => limit });
-      service.post(a!.id, { authorId: human, text: '@ana check the build' });
+      service.post(a!.id, viewer, { authorId: human, text: '@ana check the build' });
       await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana mid-turn in room A');
-      service.post(b!.id, { authorId: human, text: '@ana and the styles?' });
+      service.post(b!.id, viewer, { authorId: human, text: '@ana and the styles?' });
       await quiet();
       expect(service.listHolds().map((hold) => hold.roomId)).toEqual([b!.id]);
 
@@ -848,7 +843,7 @@ describe('a message for an agent working elsewhere', () => {
       let tick = real.call(Date);
       const clock = vi.spyOn(Date, 'now').mockImplementation(() => (tick += 1));
       try {
-        service.post(c!.id, { authorId: human, text: '@ana and here?' });
+        service.post(c!.id, viewer, { authorId: human, text: '@ana and here?' });
       } finally {
         clock.mockRestore();
       }

@@ -7,6 +7,9 @@ import {
   settleUntil,
 } from '../../../../rooms/__tests__/room-test-harness.js';
 import { CommunityAgentEnrollmentStore } from '../../agent-enrollment-store.js';
+import { mirrorOwnerRoomViewer } from '../../../../core/member-checks/member-gate.js';
+import { readOwnerAccount } from '../../../../core/auth/index.js';
+import { openOwnerAccountWorld } from '../../../../../__tests__/owner-account-unreadable.js';
 import { RemoteRoomSubscriptionBridge } from '../../remote-room-subscription-bridge.js';
 
 describe('RemoteMirrorStore', () => {
@@ -185,6 +188,26 @@ describe('RemoteMirrorStore', () => {
     expect(harness.store.getRoom(localRoomId)).toBeNull();
   });
 
+  // Purpose (member checks G8a, Security C2): a mirror's stop takes the connection's stored
+  // owner and reads no owner account, so it runs while that account cannot be read. It fails if
+  // the revocation throws, or its turn keeps running, with the owner read throwing.
+  it('stops a turn in a revoked mirror while the owner account cannot be read', async () => {
+    const world = openOwnerAccountWorld();
+    try {
+      const { harness, runner, bridge } = await heldTurnInMirror();
+      world.breakRead();
+      expect(() => readOwnerAccount()).toThrow();
+
+      await expect(bridge.revokeConnection(REF_A, harness.human)).resolves.toBeUndefined();
+      await harness.service.triggersIdle();
+
+      expect(runner.interrupted).toHaveLength(1);
+      expect(harness.service.listActiveClaims()).toEqual([]);
+    } finally {
+      world.close();
+    }
+  });
+
   // Purpose (DOR-2339 review): membership is per room, so an agent's owner can hold readable
   // mirrors it never joined. Revoking its enrollment must skip those rather than refuse the
   // whole revocation, or its memberships are never removed and the turn it does have keeps
@@ -213,38 +236,77 @@ describe('RemoteMirrorStore', () => {
 
     // Still readable: the revocation's stop refuses it, and the ordinary Stop is the way in.
     await expect(
-      harness.service.haltAgentInRevokedMirror(localRoomId, agent.id, harness.human)
+      harness.service.haltAgentInRevokedMirror(
+        localRoomId,
+        agent.id,
+        mirrorOwnerRoomViewer({ ownerAuthorId: harness.human })
+      )
     ).rejects.toMatchObject({ code: 'ROOM_NOT_FOUND' });
     // An ordinary local room is never a revoked mirror.
     const local = harness.service.createRoom(
       { kind: 'channel', slug: 'local', title: '#local', members: [], agentPaths: ['/agents/ana'] },
-      harness.human
+      harness.viewer
     );
     await expect(
-      harness.service.haltAgentInRevokedMirror(local.id, agent.id, harness.human)
+      harness.service.haltAgentInRevokedMirror(
+        local.id,
+        agent.id,
+        mirrorOwnerRoomViewer({ ownerAuthorId: harness.human })
+      )
     ).rejects.toMatchObject({ code: 'ROOM_NOT_FOUND' });
 
     mirrors.revoke(REF_A, harness.human);
     // Revoked: nobody sees it, so the ordinary Stop refuses everyone, its owner included.
     await expect(
-      harness.service.haltAgent(localRoomId, agent.id, harness.human)
+      harness.service.haltAgent(localRoomId, agent.id, harness.viewer)
     ).rejects.toMatchObject({ code: 'ROOM_NOT_FOUND' });
     // And the revocation's stop answers only to the mirror's own owner.
     const stranger = harness.authors.human('someone-else');
     await expect(
-      harness.service.haltAgentInRevokedMirror(localRoomId, agent.id, stranger.id)
+      harness.service.haltAgentInRevokedMirror(
+        localRoomId,
+        agent.id,
+        mirrorOwnerRoomViewer({ ownerAuthorId: stranger.id })
+      )
     ).rejects.toMatchObject({ code: 'ROOM_NOT_FOUND' });
     await expect(
-      harness.service.haltAgentInRevokedMirror(localRoomId, agent.id, agent.id)
+      harness.service.haltAgentInRevokedMirror(
+        localRoomId,
+        agent.id,
+        mirrorOwnerRoomViewer({ ownerAuthorId: agent.id })
+      )
     ).rejects.toMatchObject({ code: 'ROOM_NOT_FOUND' });
     expect(runner.interrupted).toEqual([]);
     expect(runner.holdsFor(agent.id)).toBe(1);
 
     await expect(
-      harness.service.haltAgentInRevokedMirror(localRoomId, agent.id, harness.human)
+      harness.service.haltAgentInRevokedMirror(
+        localRoomId,
+        agent.id,
+        mirrorOwnerRoomViewer({ ownerAuthorId: harness.human })
+      )
     ).resolves.toBe(1);
     await harness.service.triggersIdle();
     expect(runner.interrupted).toHaveLength(1);
+  });
+
+  // Purpose (member checks G8a, Security stop 1 condition 1): a mirror owner's viewer acts only in
+  // a mirror. It fails if that viewer is matched against a local room's roster, where the same
+  // author is a member and the owner.
+  it('refuses a mirror owner’s viewer in a local room its author is a member of', async () => {
+    const { harness, agent } = await heldTurnInMirror();
+    const local = harness.service.createRoom(
+      { kind: 'channel', slug: 'local', title: '#local', members: [], agentPaths: ['/agents/ana'] },
+      harness.viewer
+    );
+    expect(
+      harness.service.getRoom(local.id, harness.viewer)?.members.map((m) => m.authorId)
+    ).toContain(harness.human);
+    const mirrorOwner = mirrorOwnerRoomViewer({ ownerAuthorId: harness.human });
+    await expect(harness.service.haltAgent(local.id, agent.id, mirrorOwner)).rejects.toMatchObject({
+      code: 'ROOM_NOT_FOUND',
+    });
+    await expect(harness.service.haltAgent(local.id, agent.id, harness.viewer)).resolves.toBe(0);
   });
 
   it('returns the real RoomService count when stopping one qualified mirrored agent', async () => {

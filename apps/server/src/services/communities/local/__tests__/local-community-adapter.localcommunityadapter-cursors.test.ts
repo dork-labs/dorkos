@@ -16,6 +16,7 @@ import {
 } from '@dorkos/shared/community-adapter';
 import { STREAM_EPOCH } from '../../../../lib/stream-cursor.js';
 import { LocalCommunityAdapter } from '../local-community-adapter.js';
+import { viewerOf } from '../../../rooms/__tests__/room-viewers.js';
 
 describe('LocalCommunityAdapter cursors', () => {
   it('refuses a cursor another community minted', async () => {
@@ -84,6 +85,7 @@ describe('LocalCommunityAdapter room visibility', () => {
       service: harness.service,
       store,
       resolveIdentity: () => stranger,
+      resolveViewer: () => viewerOf(harness.service, stranger),
     });
     await asStranger.connect();
 
@@ -155,7 +157,7 @@ describe('LocalCommunityAdapter projection', () => {
     await adapter.connect();
     const created = harness.service.createRoom(
       { kind: 'channel', title: 'Bound', members: [], agentPaths: [AGENT_PATH] },
-      harness.human
+      harness.viewer
     );
 
     const room = await adapter.getRoom(created.id);

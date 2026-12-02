@@ -8,6 +8,7 @@ import {
   agentLookupFor,
   createRoomHarness,
   settleUntil,
+  viewerOf,
 } from '../../../../rooms/__tests__/room-test-harness.js';
 import { CommunityAgentEnrollmentStore } from '../../agent-enrollment-store.js';
 import { CommunityOutboxStore } from '../../community-outbox-store.js';
@@ -52,7 +53,7 @@ describe('RemoteRoomSubscriptionRuntime', () => {
         accessors: [{ authorId: agent.id, responseMode: 'always' }],
         authorizedAt: '2026-09-16T00:00:00.000Z',
       });
-      const localEntry = harness.service.post(localRoom.id, {
+      const localEntry = harness.service.post(localRoom.id, viewerOf(harness.service, agent.id), {
         authorId: agent.id,
         text: 'A persisted reply must not escape after deletion.',
       });
@@ -190,7 +191,7 @@ describe('RemoteRoomSubscriptionRuntime', () => {
         accessors: [{ authorId: agent.id, responseMode: 'always' }],
         authorizedAt: '2026-09-16T00:00:00.000Z',
       });
-      const localEntry = harness.service.post(localRoom.id, {
+      const localEntry = harness.service.post(localRoom.id, viewerOf(harness.service, agent.id), {
         authorId: agent.id,
         text: 'This post is held while the manifest is deleted.',
       });

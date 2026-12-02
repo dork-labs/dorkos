@@ -13,7 +13,8 @@
  *   network answers stops it; only a change on this computer does.
  * - Every way in reads the same facts (`dialable`): the pin, and an owner
  *   account (ADR 261015-042933 rule 5, `exposure-guard.ts`). It dials only the
- *   pinned origin and `dialPath`, as `wss://`, with the pinned relay secret;
+ *   pinned origin and `dialPath`, as `wss://` (or `ws://` only where the
+ *   signed pipe allows, `relayDialUrl`), with the pinned relay secret;
  *   at most one connection at a time, which a second dial joins.
  * - Nothing is served before the hub has proved itself and the `finish` has
  *   gone out. A frame that fails to open, parse or verify ends the connection,
@@ -25,6 +26,7 @@
 import type { KeyObject } from 'node:crypto';
 import type { RemoteCommandOutcome } from '@dork-labs/cloud-api';
 import type { RelayCall } from '@dorkos/shared/session-relay-agent-computer';
+import { relayDialUrl } from '@dorkos/shared/wire/link';
 import type { AgentComputerFeature } from '@dorkos/shared/wire/features';
 import {
   RelaySealedFrameSchema,
@@ -45,7 +47,12 @@ import type { RelayPin } from './pin-store.js';
 import type { RelayHomeProblem } from './dialer/relay-backoff.js';
 import type { RelayDialerDeps, RelaySocket } from './dialer/relay-dialer-types.js';
 import { RELAY_BACKLOGGED, RELAY_FRAME_TOO_LARGE } from './relay-errors.js';
-import { RelayKeepUp, relayProblemLine, unrefTimer } from './dialer/relay-keep-up.js';
+import {
+  RelayKeepUp,
+  handshakeFailure,
+  relayProblemLine,
+  unrefTimer,
+} from './dialer/relay-keep-up.js';
 import {
   HubFeatureLink,
   RELAY_HUB_OFFLINE,
@@ -102,7 +109,11 @@ export class RelayDialer {
    */
   constructor(private readonly deps: RelayDialerDeps) {
     const clock = { now: () => this.now(), random: deps.random ?? Math.random };
-    this.keep = new RelayKeepUp(clock, (refusal) => deps.onHomeProblem?.(refusal));
+    this.keep = new RelayKeepUp(
+      clock,
+      (refusal) => deps.onHomeProblem?.(refusal),
+      () => deps.onRefusedDial?.()
+    );
   }
 
   /**
@@ -209,8 +220,10 @@ export class RelayDialer {
   private dial(pin: RelayPin, computerKey: KeyObject): void {
     // All its server serves (§4.1), and what it reports itself with (W7): the home uses only the overlap.
     const features = helloFeatures(this.deps.server.features(), pin.role, this.deps.report);
+    // `wss:`, or `ws:` only for a pipe its signed link allows (§4.7); else never dialled.
+    const url = relayDialUrl(pin);
+    if (url === null) throw new Error('The pinned home origin is not one this pin may dial');
     const handshake = startComputerHandshake(pin.computerId, features, this.deps.appVersion);
-    const url = `${pin.hubOrigin.replace(/^https:/, 'wss:')}${pin.dialPath}`;
     const socket = this.deps.connect(url, { Authorization: `Bearer ${pin.relaySecret}` });
     this.current = { state: 'dialing', socket, failure: 'unreachable', role: pin.role };
 
@@ -291,9 +304,7 @@ export class RelayDialer {
         computerKey,
       });
       if (!finished.ok) {
-        // A refusal the pinned hub signed names a newer version; anything else
-        // failed the pinned key.
-        current.failure = finished.reason === 'refused' ? 'outdated' : 'unproved';
+        current.failure = handshakeFailure(finished.reason);
         this.failed();
         this.drop(socket);
         return;
@@ -315,7 +326,7 @@ export class RelayDialer {
       this.keep.proved();
       this.startIdleTimer();
       this.heardFromHub(socket);
-      logger.info('[SessionRelay] Connected to this computer’s own DorkOS in the cloud');
+      logger.info('[SessionRelay] Connected to this computer’s home');
       this.reportLinkState();
       return;
     }

@@ -62,7 +62,7 @@ it('M9: launch budget charges only actual batches after slow placement and curre
           members: [],
           agentPaths: [...new Set([agentPath, '/agents/ana'])],
         },
-        h.human
+        h.viewer
       );
       const session = `budget-slow-${action}-${suffix}`;
       h.store.bindRoomSession(room.id, seatAuthor, session, new Date().toISOString());
@@ -277,7 +277,7 @@ it.each(['native-rekey', 'leave/rejoin'] as const)(
     });
     const room = h.service.createRoom(
       roomSpec('channel', 'Rekey', ['/agents/bo', '/agents/ana']),
-      h.human
+      h.viewer
     );
     const authorId = h.authors.resolveAgent('/agents/bo', 'Bo').id;
     h.store.bindRoomSession(room.id, authorId, 'placement-old', new Date().toISOString());

@@ -9,11 +9,12 @@ import { turnAgentOf } from '@dorkos/shared/agent-facts';
 import { takeNewSinceForTurn } from '../new-since/turn-note.js';
 import { restoreContextWarning } from '../agent-compaction/context-warning.js';
 import { restoreTurnCutoff, takeTurnCutoff } from '../turn-cutoff/turn-cutoff.js';
+import { restoreTimersStopped, type takeTimersStopped } from '../turn-cutoff/timers-stopped.js';
 import {
-  restoreTimersStopped,
-  type takeTimersStopped,
-  takeTimersStoppedForTurn,
-} from '../turn-cutoff/timers-stopped.js';
+  restoreBackgroundStopped,
+  takeStoppedNotesForTurn,
+  type takeBackgroundStoppedForTurn,
+} from '../turn-cutoff/background-stopped.js';
 import { uiTurnFacts } from '../browser-seat/ui-turn-facts.js';
 
 interface CleanupOwner {
@@ -28,6 +29,7 @@ export class DispatchContextCleanup {
   owedWarning: number | null = null;
   owedCutoff: ReturnType<typeof takeTurnCutoff> = null;
   owedTimers: ReturnType<typeof takeTimersStopped> = null;
+  owedBackground: ReturnType<typeof takeBackgroundStoppedForTurn> = null;
   settleNewSince: (delivered?: boolean) => void = () => {};
   runtimeAttempted = false;
   private staged: ReturnType<typeof takeStagedContext> = [];
@@ -35,7 +37,7 @@ export class DispatchContextCleanup {
 
   constructor(private readonly owner: CleanupOwner) {}
 
-  /** Keep warning, cutoff, timers and catch-up notes until the attempt is handed off. */
+  /** Keep warning, cutoff, stopped-work and catch-up notes until the attempt is handed off. */
   async takeNotes(bag: AdditionalContext, opts: TriggerTurnOpts): Promise<void> {
     const key = this.owner.turnKey();
     const { cwd } = opts;
@@ -48,7 +50,11 @@ export class DispatchContextCleanup {
     this.owedCutoff = takeTurnCutoff(key);
     if (this.owedCutoff !== null)
       bag.push({ kind: 'turn_cutoff', scope: 'per-turn', data: this.owedCutoff });
-    this.owedTimers = takeTimersStoppedForTurn(bag, key);
+    // The stopped timers (DOR-3755), and that a person stopped all its background work since
+    // (DOR-3844): each in its own slot, so a cutoff owed beside them still rides too.
+    const stopped = takeStoppedNotesForTurn(bag, key);
+    this.owedTimers = stopped.owedTimers;
+    this.owedBackground = stopped.owedBackground;
     this.settleNewSince = await takeNewSinceForTurn(bag, cwd, opts);
   }
 
@@ -82,6 +88,7 @@ export class DispatchContextCleanup {
       if (this.owedWarning !== null) restoreContextWarning(turnKey(), this.owedWarning);
       if (this.owedCutoff !== null) restoreTurnCutoff(turnKey(), this.owedCutoff);
       if (this.owedTimers !== null) restoreTimersStopped(turnKey(), this.owedTimers);
+      if (this.owedBackground !== null) restoreBackgroundStopped(turnKey(), this.owedBackground);
       this.settleNewSince();
     } finally {
       uiTurnFacts.endTurn(turnKey());

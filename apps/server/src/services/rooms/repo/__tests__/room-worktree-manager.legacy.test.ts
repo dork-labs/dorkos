@@ -24,6 +24,7 @@ import {
   useWorktreeWorld,
   worktreeFor,
 } from './room-worktree-manager.fixtures.js';
+import { viewerOfId } from '../../__tests__/room-viewers.js';
 
 describe('RoomWorktreeManager', () => {
   useWorktreeWorld();
@@ -77,7 +78,7 @@ describe('RoomWorktreeManager', () => {
     ].join('\n');
 
     it('TR-05: removes what DorkOS wrote, leaves the tree clean, and drops the block when it was the last', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const dir = await legacyWorktree('ana');
       // The fixture is real: the tree holds the pack, a link and the projection,
       // and reads clean only because the block hides them.
@@ -109,7 +110,7 @@ describe('RoomWorktreeManager', () => {
     });
 
     it('keeps a modified skill and a real file at a projection path, and keeps the block for them', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const dir = await legacyWorktree('ana');
       const edited = path.join(dir, '.agents', 'skills', 'working-in-room-repos', 'SKILL.md');
       await writeFile(edited, `${await readFile(edited, 'utf-8')}\nMy own note.\n`, 'utf-8');
@@ -132,7 +133,7 @@ describe('RoomWorktreeManager', () => {
     });
 
     it('keeps the block while ANOTHER worktree of the room still holds what it hides', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const ana = await legacyWorktree('ana');
       const bo = await legacyWorktree('bo');
 
@@ -150,7 +151,7 @@ describe('RoomWorktreeManager', () => {
     it('keeps the block while the room`s MAIN checkout still holds something it hides', async () => {
       // `repo/` reads the same `info/exclude`, and `repo/` found dirty stops
       // every write to the room — so the block is not the worktrees' alone.
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const dir = await legacyWorktree('ana');
       const repoDir = store.repoPath(ROOM_ID);
       await mkdir(path.join(repoDir, PROJECTED_ATTACHMENTS_ROOT), { recursive: true });
@@ -167,7 +168,7 @@ describe('RoomWorktreeManager', () => {
       // An exclude cannot hide a TRACKED file, so a room that committed its own
       // copy of a pack skill is somebody's work, even when it is byte for byte
       // what the seeder writes.
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const repoDir = store.repoPath(ROOM_ID);
       await seedOperatingSkills(repoDir);
       await commitAll(
@@ -187,7 +188,7 @@ describe('RoomWorktreeManager', () => {
     });
 
     it('runs once per worktree per process', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const dir = await legacyWorktree('ana');
       const restarted = makeManager();
       await restarted.retireLegacyPlumbing(ROOM_ID, dir, agentPath('ana'));
@@ -205,12 +206,12 @@ describe('RoomWorktreeManager', () => {
 
   describe('worktreeStatus', () => {
     it('is null for a worktree that was never made', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       await expect(manager.worktreeStatus(ROOM_ID, 'nobody-00000000')).resolves.toBeNull();
     });
 
     it('reports a fresh tree as clean, merged and touched just now', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const handle = await manager.ensureWorktree(ROOM_ID, agentPath('ana'), 'Ana');
 
       const status = await manager.worktreeStatus(ROOM_ID, handle.slug);
@@ -220,7 +221,7 @@ describe('RoomWorktreeManager', () => {
     });
 
     it('reports uncommitted edits and unmerged commits', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const handle = await manager.ensureWorktree(ROOM_ID, agentPath('ana'), 'Ana');
       await writeFile(path.join(handle.path, 'done.md'), 'finished', 'utf-8');
       await commitAll(
@@ -248,7 +249,7 @@ describe('RoomWorktreeManager', () => {
     });
 
     it('names both trees and measures the branch against main', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const handle = await manager.ensureWorktree(ROOM_ID, agentPath('ana'), 'Ana');
 
       const files = await manager.turnFilesContext(ROOM_ID, agentPath('ana'), 'Ana', handle.path);
@@ -265,7 +266,7 @@ describe('RoomWorktreeManager', () => {
     });
 
     it('counts the commits each side has that the other has not', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const handle = await manager.ensureWorktree(ROOM_ID, agentPath('ana'), 'Ana');
       await writeFile(path.join(handle.path, 'mine.md'), 'mine', 'utf-8');
       await commitAll(
@@ -295,7 +296,7 @@ describe('RoomWorktreeManager', () => {
       // branch name are derived, not measured, so the one-writer prohibition the
       // block builds on them survives. Nulling the whole section would drop that
       // rule exactly when the repo is in a state nobody understands.
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
 
       const files = await manager.turnFilesContext(
         ROOM_ID,

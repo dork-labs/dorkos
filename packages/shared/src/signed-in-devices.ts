@@ -71,7 +71,7 @@ export const SignedInDeviceListSchema = z.object({
 /** See {@link SignedInDeviceListSchema}. */
 export type SignedInDeviceList = z.infer<typeof SignedInDeviceListSchema>;
 
-/** `POST /api/devices/sign-out-all`: how many other sign-ins ended. */
+/** `DELETE /api/devices/sessions`: how many other sign-ins ended. */
 export const SignOutEverywhereElseResultSchema = z.object({
   /** Sign-ins ended. The asking one is kept. */
   signedOut: z.number().int().nonnegative(),

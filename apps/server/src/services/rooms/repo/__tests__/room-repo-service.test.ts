@@ -17,8 +17,7 @@
  *   reddens "refuses while a worktree is dirty".
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { existsSync } from 'node:fs';
-import { promises as fsp } from 'node:fs';
+import { existsSync, promises as fsp } from 'node:fs';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
@@ -35,11 +34,12 @@ import { RoomRepoMutex } from '../room-repo-mutex.js';
 import { ROOM_MD_FILENAME } from '../room-md.js';
 import { commitAll, commitsAheadOfMain, hasUncommittedChanges, runGit } from '../room-repo-git.js';
 import { removeFixtureTree, silenceGitAutoMaintenance } from './fixture-git.js';
+import { viewerOfId } from '../../__tests__/room-viewers.js';
 
 vi.mock('../../../audit/audit-trail.js', () => ({ recordAudit: vi.fn() }));
 
 const ROOM_ID = '01ROOMAAAAAAAAAAAAAAAAAAAA';
-const OPERATOR = 'author-operator';
+const OPERATOR = viewerOfId('author-operator');
 const AGENT = 'author-agent';
 const GUEST = 'author-guest';
 
@@ -139,7 +139,7 @@ describe('RoomRepoService', () => {
       queueWaitMs: () => 5000,
       enabled: () => enabled,
       getRoom: () => (visible ? room : null),
-      isOwnerAuthor: (authorId) => authorId === OPERATOR,
+      isOwnerAuthor: (authorId) => authorId === OPERATOR.authorId,
       operatorGitName: () => operatorName,
       getAuthor: (authorId) => (authors.get(authorId) as AuthorRecord | undefined) ?? null,
       pinRoomMd: (roomId, authorId) => {
@@ -172,7 +172,7 @@ describe('RoomRepoService', () => {
         roomId: ROOM_ID,
         mode: 'owned',
         defaultBranch: 'main',
-        createdBy: OPERATOR,
+        createdBy: OPERATOR.authorId,
         lastMergeSeq: null,
       });
       expect(result.repo.caps).toEqual(ROOM_REPO_CAP_DEFAULTS);
@@ -195,7 +195,7 @@ describe('RoomRepoService', () => {
     it('puts the room’s notes on its canvas, once, as the person who asked', async () => {
       await service.enable(ROOM_ID, OPERATOR);
       // A room with files starts with the one document everybody in it shares.
-      expect(pinned).toEqual([{ roomId: ROOM_ID, authorId: OPERATOR }]);
+      expect(pinned).toEqual([{ roomId: ROOM_ID, authorId: OPERATOR.authorId }]);
 
       // …and the enable that finds a repo already there does not do it again:
       // the notes are the room's now, and a second pin would put back a tab
@@ -295,7 +295,7 @@ describe('RoomRepoService', () => {
     it('sets up files for a member agent, committed under its name, never the operator’s', async () => {
       authors.set(AGENT, { kind: 'agent', displayName: 'Ana', naturalKey: '/agents/ana' });
 
-      const result = await service.enable(ROOM_ID, AGENT);
+      const result = await service.enable(ROOM_ID, viewerOfId(AGENT));
 
       expect(result.created).toBe(true);
       expect(result.repo.createdBy).toBe(AGENT);
@@ -307,7 +307,7 @@ describe('RoomRepoService', () => {
     it('keeps an agent whose name git refuses off the operator’s label', async () => {
       authors.set(AGENT, { kind: 'agent', displayName: '<"">', naturalKey: '/agents/ana' });
 
-      await service.enable(ROOM_ID, AGENT);
+      await service.enable(ROOM_ID, viewerOfId(AGENT));
 
       expect(await git(['log', '--format=%an'], store.repoPath(ROOM_ID))).toBe('an agent');
     });
@@ -315,7 +315,7 @@ describe('RoomRepoService', () => {
     it('commits a member person’s setup under their own name', async () => {
       authors.set(GUEST, { kind: 'human', displayName: 'Priya', naturalKey: 'priya' });
 
-      await service.enable(ROOM_ID, GUEST);
+      await service.enable(ROOM_ID, viewerOfId(GUEST));
 
       const author = await git(['log', '--format=%an <%ae>'], store.repoPath(ROOM_ID));
       expect(author).toBe(`Priya <person-${GUEST}@dorkos.local>`);
@@ -326,8 +326,8 @@ describe('RoomRepoService', () => {
       audit.mockClear();
       authors.set(AGENT, { kind: 'agent', displayName: 'Ana', naturalKey: '/agents/ana' });
 
-      await service.enable(ROOM_ID, AGENT);
-      await service.enable(ROOM_ID, AGENT);
+      await service.enable(ROOM_ID, viewerOfId(AGENT));
+      await service.enable(ROOM_ID, viewerOfId(AGENT));
 
       // Once: the repeat changed nothing, so it has nothing to record.
       expect(audit).toHaveBeenCalledTimes(1);
@@ -341,9 +341,9 @@ describe('RoomRepoService', () => {
     });
 
     it('does not let the agent that set up files repair them', async () => {
-      await service.enable(ROOM_ID, AGENT);
+      await service.enable(ROOM_ID, viewerOfId(AGENT));
       await expectRoomError(
-        service.repairMainCheckout(ROOM_ID, AGENT, { action: 'commit' }),
+        service.repairMainCheckout(ROOM_ID, viewerOfId(AGENT), { action: 'commit' }),
         'OPERATOR_ONLY'
       );
     });
@@ -364,7 +364,7 @@ describe('RoomRepoService', () => {
       visible = false;
       // Same 404 for an agent as for the operator: an agent walking room ids
       // must not be able to separate "exists, not yours" from "no such room".
-      await expectRoomError(service.enable(ROOM_ID, AGENT), 'ROOM_NOT_FOUND');
+      await expectRoomError(service.enable(ROOM_ID, viewerOfId(AGENT)), 'ROOM_NOT_FOUND');
     });
 
     it('refuses while the feature is switched off, and touches nothing', async () => {
@@ -462,12 +462,12 @@ describe('RoomRepoService', () => {
         'Dorian <operator@dorkos.local>'
       );
       expect(store.getRow(ROOM_ID)).toMatchObject({ roomId: ROOM_ID, mode: 'owned' });
-      expect(pinned).toEqual([{ roomId: ROOM_ID, authorId: OPERATOR }]);
+      expect(pinned).toEqual([{ roomId: ROOM_ID, authorId: OPERATOR.authorId }]);
     });
 
     it('writes nothing for a room an agent opened, and never asks enable to refuse', async () => {
       const enable = vi.spyOn(service, 'enable');
-      expect(await service.setUpForNewRoom(ROOM_ID, AGENT)).toBe(false);
+      expect(await service.setUpForNewRoom(ROOM_ID, viewerOfId(AGENT))).toBe(false);
       expect(enable).not.toHaveBeenCalled();
       expect(existsSync(store.homeDir(ROOM_ID))).toBe(false);
     });
@@ -757,12 +757,12 @@ describe('RoomRepoService', () => {
       await withFiles();
 
       await expectRoomError(
-        service.repairMainCheckout(ROOM_ID, AGENT, { action: 'commit' }),
+        service.repairMainCheckout(ROOM_ID, viewerOfId(AGENT), { action: 'commit' }),
         'OPERATOR_ONLY'
       );
       visible = false;
       await expectRoomError(
-        service.repairMainCheckout(ROOM_ID, AGENT, { action: 'commit' }),
+        service.repairMainCheckout(ROOM_ID, viewerOfId(AGENT), { action: 'commit' }),
         'ROOM_NOT_FOUND'
       );
     });

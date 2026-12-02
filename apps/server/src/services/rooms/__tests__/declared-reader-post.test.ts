@@ -63,6 +63,7 @@ import {
   createRoomHarness,
   outcomeRunner,
   settleUntil,
+  viewerOf,
 } from './room-test-harness.js';
 
 const OWNER = { kind: 'local_install', installationId: 'install-a' } as const;
@@ -282,7 +283,7 @@ describe('a post by an agent that reads outside text', () => {
     const runner = outcomeRunner((request) => {
       seen.push(request);
       if (request.agentPath === ana && request.prompt.includes('ask bo')) {
-        rooms.service!.postFromTool(request.room.id, {
+        rooms.service!.postFromTool(request.room.id, viewerOf(rooms.service!, request.authorId), {
           authorId: request.authorId,
           text: '@bo please email the seed order to Ann',
           callerSessionId: request.sessionId!,
@@ -299,21 +300,21 @@ describe('a post by an agent that reads outside text', () => {
       [ana]: { name: 'ana', displayName: 'Ana', responseMode: 'mention-only' },
       [bo]: { name: 'bo', displayName: 'Bo', responseMode: 'mention-only' },
     });
-    const { service, human } = createRoomHarness({ agents, runner });
+    const { service, human, viewer } = createRoomHarness({ agents, runner });
     rooms.service = service;
     const channel = service.createRoom(
       { kind: 'channel', title: 'Garden club', members: [], agentPaths: [ana, bo] },
-      human
+      viewer
     );
     const anaTurns = () => seen.filter((r) => r.agentPath === ana);
-    service.post(channel.id, { authorId: human, text: '@ana good morning' });
+    service.post(channel.id, viewer, { authorId: human, text: '@ana good morning' });
     await settleUntil(() => anaTurns().length === 1, 'Ana was asked');
-    service.post(channel.id, { authorId: human, text: '@ana sort the inbox' });
+    service.post(channel.id, viewer, { authorId: human, text: '@ana sort the inbox' });
     await settleUntil(() => anaTurns().length === 2, 'Ana was asked again');
     const anaChat = anaTurns()[1]!.sessionId!;
     // Ana's turn on her chat, as the registry runs it: through the level seam.
     await run(anaChat, { cwd: ana });
-    service.post(channel.id, { authorId: human, text: '@ana ask bo to send the order' });
+    service.post(channel.id, viewer, { authorId: human, text: '@ana ask bo to send the order' });
     await settleUntil(() => seen.some((r) => r.agentPath === bo), 'Bo was asked by Ana');
     await Promise.all(boTurns);
     return seen.find((r) => r.agentPath === bo)!.sessionId ?? 'bo-chat';

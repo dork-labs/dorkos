@@ -16,6 +16,8 @@ import { useProjectForCwd } from '@/layers/entities/project';
 import {
   useCapabilitiesForRuntime,
   useRuntimeCapabilities,
+  useRuntimeRequirements,
+  isRuntimeReady,
   getRuntimeDescriptor,
 } from '@/layers/entities/runtime';
 import {
@@ -174,6 +176,7 @@ export function ChatStatusSection({
   );
   const extensionItems = useExtensionStatusItems(extensionCtx);
   const { data: runtimeCaps } = useRuntimeCapabilities();
+  const { data: requirements } = useRuntimeRequirements();
 
   // Running, not available: the fold keeps a row per subagent for the whole turn,
   // terminal ones included, so "in the list" never means "in flight" (DOR-462).
@@ -371,6 +374,10 @@ export function ChatStatusSection({
             type: runtimeChip.runtime,
             isDefault: runtimeChip.runtime === runtimeCaps.defaultRuntime,
             canSelect: runtimeChip.canSelect,
+            // A started chat can continue on another ready runtime (ADR 261130-135004).
+            canMove: Object.keys(runtimeCaps.capabilities).some(
+              (t) => t !== runtimeChip.runtime && isRuntimeReady(requirements, t)
+            ),
           },
     // `null` whenever the chip draws nothing, which is also what lets the usage
     // item show (`isUsageAbsorbed`).

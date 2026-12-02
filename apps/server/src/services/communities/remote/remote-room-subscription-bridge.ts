@@ -12,6 +12,7 @@ import {
 import { logRefusal } from '../../observability/refusals.js';
 import { RoomError } from '../../rooms/room-errors.js';
 import type { RoomService } from '../../rooms/room-service.js';
+import { mirrorOwnerRoomViewer } from '../../core/member-checks/member-gate.js';
 import type { CommunityAgentEnrollmentStore } from './agent-enrollment-store.js';
 import type { CommunityOutboxStore } from './community-outbox-store.js';
 import { RemoteMirrorStore, type MirrorRoomInput, type NativeMirrorEntry } from './mirror-store.js';
@@ -428,9 +429,7 @@ export class RemoteRoomSubscriptionBridge {
           .activeLocalAgentIds(communityRef, ownerAuthorId)
           .flatMap((localAgentId) => {
             const authorId = this.resolveLocalAgentAuthor(localAgentId);
-            return authorId
-              ? [this.service.haltAgentInRevokedMirror(localRoomId, authorId, ownerAuthorId)]
-              : [];
+            return authorId ? [this.halt(localRoomId, authorId, 'revoked')] : [];
           });
       })
     );
@@ -450,14 +449,31 @@ export class RemoteRoomSubscriptionBridge {
     ownerAuthorId: string
   ): Promise<number> {
     if (this.mirrors.isRevokedMirrorOf(localRoomId, ownerAuthorId)) {
-      return this.service.haltAgentInRevokedMirror(localRoomId, authorId, ownerAuthorId);
+      return this.halt(localRoomId, authorId, 'revoked');
     }
     try {
-      return await this.service.haltAgent(localRoomId, authorId, ownerAuthorId);
+      return await this.halt(localRoomId, authorId);
     } catch (error) {
       if (error instanceof RoomError && error.code === 'MEMBER_NOT_FOUND') return 0;
       throw error;
     }
+  }
+
+  /**
+   * Stop one agent's turn in a mirror (member checks G8a), as a viewer with no powers for the
+   * owner the mirror store recorded for the room's connection: never an owner read, never the
+   * caller's or an event's word. A room the store mirrors for nobody is refused as missing.
+   *
+   * @param localRoomId - The mirror's local room.
+   * @param authorId - The agent to stop.
+   * @param revoked - `'revoked'` for the revocation's own stop in a mirror it just revoked.
+   */
+  private async halt(localRoomId: string, authorId: string, revoked?: 'revoked'): Promise<number> {
+    const connection = this.mirrors.connectionOf(localRoomId);
+    if (!connection) throw new RoomError('ROOM_NOT_FOUND', 'No such room');
+    const owner = mirrorOwnerRoomViewer(connection);
+    if (revoked) return this.service.haltAgentInRevokedMirror(localRoomId, authorId, owner);
+    return this.service.haltAgent(localRoomId, authorId, owner);
   }
 
   /** Apply a successful owner-qualified room discovery before any stream frame can dispatch. */
@@ -492,7 +508,7 @@ export class RemoteRoomSubscriptionBridge {
     const stops = await Promise.all(
       this.enrollments.activeLocalAgentIds(communityRef, ownerAuthorId).flatMap((localAgentId) => {
         const authorId = this.resolveLocalAgentAuthor(localAgentId);
-        return authorId ? [this.service.haltAgent(localRoomId, authorId, ownerAuthorId)] : [];
+        return authorId ? [this.halt(localRoomId, authorId)] : [];
       })
     );
     return stops.reduce((total, stopped) => total + stopped, 0);
@@ -531,7 +547,7 @@ export class RemoteRoomSubscriptionBridge {
         ownerAuthorId
       );
     }
-    return this.service.haltAgent(localRoomId, authorId, ownerAuthorId);
+    return this.halt(localRoomId, authorId);
   }
 
   /**
@@ -572,9 +588,7 @@ export class RemoteRoomSubscriptionBridge {
         ownerAuthorId
       );
     }
-    const stopped = wasAuthorized
-      ? await this.service.haltAgent(localRoomId, authorId, ownerAuthorId)
-      : 0;
+    const stopped = wasAuthorized ? await this.halt(localRoomId, authorId) : 0;
     this.mirrors.removeRoomAgentMembership(communityRef, remoteRoomId, ownerAuthorId, authorId);
     return stopped;
   }
@@ -593,7 +607,7 @@ export class RemoteRoomSubscriptionBridge {
     const stops = await Promise.all(
       this.mirrors
         .roomIdsForOwner(communityRef, ownerAuthorId)
-        .map((roomId) => this.service.haltAgent(roomId, authorId, ownerAuthorId))
+        .map((roomId) => this.halt(roomId, authorId))
     );
     return stops.reduce((total, stopped) => total + stopped, 0);
   }

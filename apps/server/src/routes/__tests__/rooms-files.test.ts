@@ -99,6 +99,7 @@ import { runGit } from '../../services/rooms/repo/room-repo-git.js';
 import { ROOM_REPO_CONFIG_UNSAFE_MEMBER_MESSAGE } from '../../services/rooms/room-errors.js';
 import { LocalRoomAttachmentStore } from '../../services/rooms/attachments/local-room-attachment-store.js';
 import { AttachmentRowStore } from '../../services/rooms/attachments/attachment-row-store.js';
+import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -143,12 +144,9 @@ function registerAgent(db: Db, name: string, projectPath: string): void {
 }
 
 describe('room files routes', () => {
-  let db: Db;
-  let dorkHome: string;
-  let store: RoomRepoStore;
-  let maxFileBytes: number;
-  let attachmentRows: AttachmentRowStore;
-  let roomSubsystem: ReturnType<typeof createRoomSubsystem>;
+  let db: Db, dorkHome: string;
+  let store: RoomRepoStore, maxFileBytes: number;
+  let attachmentRows: AttachmentRowStore, roomSubsystem: ReturnType<typeof createRoomSubsystem>;
   let attachmentStore: LocalRoomAttachmentStore;
   /** Whether rooms may have files; only ever switched off to make a plain room. */
   let filesOn: boolean;
@@ -176,7 +174,7 @@ describe('room files routes', () => {
       mutex,
       queueWaitMs: () => 5000,
       enabled: () => filesOn,
-      getRoom: (roomId, viewerAuthorId) => rooms.service.getRoom(roomId, viewerAuthorId),
+      getRoom: (roomId, viewer) => rooms.service.getRoom(roomId, viewer),
       isOwnerAuthor: (authorId) => rooms.authors.isOwner(authorId, readOwnerAccount()?.id ?? null),
       operatorGitName: () => 'Dorian',
       getAuthor: () => null,
@@ -197,8 +195,7 @@ describe('room files routes', () => {
         mutex,
         enabled: () => true,
         queueWaitMs: () => 5000,
-        assertCanWriteFiles: (roomId, authorId) =>
-          rooms.service.assertCanWriteFiles(roomId, authorId),
+        assertCanWriteFiles: (id, author) => rooms.service.assertCanWriteFiles(id, author),
         operatorGitName: () => 'Dorian',
         personName: () => null,
         announce: (roomId, input) => rooms.service.postFileChangeEvent(roomId, input),
@@ -536,10 +533,7 @@ describe('room files routes', () => {
     async function readFileAt(
       roomId: string,
       filePath: string
-    ): Promise<{
-      commit: string;
-      text: string;
-    }> {
+    ): Promise<{ commit: string; text: string }> {
       const res = await request(testServer)
         .get(`/api/rooms/${roomId}/files/content`)
         .query({ path: filePath });
@@ -983,7 +977,9 @@ describe('room files routes', () => {
         const owner = resolveOperatorAuthor(roomSubsystem.authors).id;
         const people = ['user-one', 'user-two'].map((userId) => {
           const author = roomSubsystem.authors.human(userId);
-          roomSubsystem.service.addMember(roomId, owner, { authorId: author.id });
+          roomSubsystem.service.addMember(roomId, viewerOf(roomSubsystem.service, owner), {
+            authorId: author.id,
+          });
           return { userId, authorId: author.id };
         });
 
@@ -1039,7 +1035,9 @@ describe('room files routes', () => {
         const { roomId } = await armed();
         const owner = resolveOperatorAuthor(roomSubsystem.authors).id;
         const person = roomSubsystem.authors.human('user-member');
-        roomSubsystem.service.addMember(roomId, owner, { authorId: person.id });
+        roomSubsystem.service.addMember(roomId, viewerOf(roomSubsystem.service, owner), {
+          authorId: person.id,
+        });
         signedInUserId = 'user-member';
         const token = await anaToken();
 

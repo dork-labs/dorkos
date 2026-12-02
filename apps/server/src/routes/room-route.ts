@@ -19,12 +19,16 @@ import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import type { AuthorRecord } from '../services/rooms/index.js';
 import { callerAccessOf } from './caller-access.js';
-import { resolveCaller } from './room-caller.js';
+import type { RoomViewer } from '../services/core/member-checks/member-gate.js';
+import { resolveCallerViewer } from './room-caller.js';
 import { isOwnerCaller, sendRoomError } from './room-error-response.js';
 import { validationProblem } from '@dorkos/http-kit';
 
-/** The caller of one room request, resolved the first time it is asked for. */
-export type RoomCaller = () => AuthorRecord;
+/**
+ * The caller of one room request, resolved the first time it is asked for; `viewer()` is the
+ * same caller's room viewer (spec `member-checks` §8.4), made the first time it is asked for.
+ */
+export type RoomCaller = (() => AuthorRecord) & { readonly viewer: () => RoomViewer };
 
 /**
  * Answer a room refusal for a caller that may or may not have been resolved.
@@ -45,15 +49,15 @@ export function roomErrorResponse(
 }
 
 /**
- * Who a room request is: `resolveCaller` over the request's facts. For a route
- * that answers its own refusals; every other route asks {@link roomRoute}.
+ * Who a room request is, and their room viewer: `resolveCallerViewer` over the request's facts.
+ * For a route that answers its own refusals; every other route asks {@link roomRoute}.
  *
  * @param c - The Hono context.
- * @returns The caller.
+ * @returns The caller, and their viewer at the route's access.
  * @throws {RoomError} `AGENT_IDENTITY_UNVERIFIED`, as `resolveCaller` does.
  */
-export function resolveRoomCaller(c: Context<ApiEnv>): AuthorRecord {
-  return resolveCaller(honoRequestFacts(c), callerAccessOf(c.req.method));
+export function resolveRoomCaller(c: Context<ApiEnv>): ReturnType<typeof resolveCallerViewer> {
+  return resolveCallerViewer(honoRequestFacts(c), callerAccessOf(c.req.method));
 }
 
 /**
@@ -69,12 +73,16 @@ export async function roomRoute(
   context: string,
   run: (caller: RoomCaller) => Response | Promise<Response>
 ): Promise<Response> {
-  let resolved: AuthorRecord | undefined;
-  const caller: RoomCaller = () => (resolved ??= resolveRoomCaller(c));
+  let resolved: ReturnType<typeof resolveCallerViewer> | undefined;
+  const resolve = () =>
+    (resolved ??= resolveCallerViewer(honoRequestFacts(c), callerAccessOf(c.req.method)));
+  const caller: RoomCaller = Object.assign(() => resolve().author, {
+    viewer: () => resolve().viewer(),
+  });
   try {
     return await run(caller);
   } catch (err) {
-    return roomErrorResponse(c, err, context, resolved);
+    return roomErrorResponse(c, err, context, resolved?.author);
   }
 }
 

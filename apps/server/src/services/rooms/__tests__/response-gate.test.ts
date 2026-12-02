@@ -34,6 +34,7 @@ import {
   gatedRunner,
   scriptedRunner,
   type ScriptedTurnRunner,
+  viewerOf,
 } from './room-test-harness.js';
 import { routeAmbient } from '../response-gate/routing-rules.js';
 import type { RoomTurnRequest } from '../room-turn-port.js';
@@ -97,7 +98,7 @@ function open(
       members: [],
       agentPaths: opts.roster ?? ['/agents/ana', '/agents/nova'],
     },
-    harness.human
+    harness.viewer
   );
   return {
     db: harness.db,
@@ -113,7 +114,10 @@ function open(
 
 /** One message from the person, settled. */
 async function say(w: Wired, text: string): Promise<RoomEntry> {
-  const entry = w.service.post(w.room.id, { authorId: w.human, text });
+  const entry = w.service.post(w.room.id, viewerOf(w.service, w.human), {
+    authorId: w.human,
+    text,
+  });
   await w.service.triggersIdle();
   return entry;
 }
@@ -174,9 +178,11 @@ describe('a message that named somebody else', () => {
   it('T2 — writes nothing into the room', async () => {
     const w = open();
     await engageAna(w);
-    const before = w.service.listEntries(w.room.id, w.human, { limit: 200 }).length;
+    const before = w.service.listEntries(w.room.id, viewerOf(w.service, w.human), {
+      limit: 200,
+    }).length;
     await say(w, '@nova can you ship the release?');
-    const after = w.service.listEntries(w.room.id, w.human, { limit: 200 });
+    const after = w.service.listEntries(w.room.id, viewerOf(w.service, w.human), { limit: 200 });
     // The person's message and Nova's reply. No notice about Ana: nobody asked
     // her, so there is no obligation to discharge, and a line per overheard
     // message is the over-participation the whole domain damps.
@@ -207,7 +213,7 @@ describe('T4 — a skipped message never counts against a turn limit', () => {
     // Nova is silenced so that the ONLY turn any of this could buy is Ana's.
     // With Nova answering, her own spend would sit in every number below and
     // the invariant would be measured through a second agent's behaviour.
-    w.service.updateMembership(w.room.id, w.human, w.nova, 'silent');
+    w.service.updateMembership(w.room.id, viewerOf(w.service, w.human), w.nova, 'silent');
     await say(w, '@ana one more thing');
     // The room's headroom as the LAST turn was told it — the number an agent
     // decides how freely to answer against.
@@ -239,13 +245,16 @@ describe('T4 — a skipped message never counts against a turn limit', () => {
     // Nova is silenced, so the ONLY thing these fifty messages could buy is
     // Ana's overhearing. Without that, Nova's own answers would spend the
     // ceiling and the case would prove nothing about the gate.
-    w.service.updateMembership(w.room.id, w.human, w.nova, 'silent');
+    w.service.updateMembership(w.room.id, viewerOf(w.service, w.human), w.nova, 'silent');
     // Fifty messages that all named Nova. Under the old behaviour each one bought
     // Ana a turn as well, and the ceiling was gone inside three of them — the
     // failure this ticket exists to prevent, made worse by DOR-1434 raising the
     // ceilings that used to be the accidental brake.
     for (let i = 0; i < 50; i += 1) {
-      w.service.post(w.room.id, { authorId: w.human, text: `@nova item ${i}` });
+      w.service.post(w.room.id, viewerOf(w.service, w.human), {
+        authorId: w.human,
+        text: `@nova item ${i}`,
+      });
       await w.service.triggersIdle();
     }
     expect(turnsFor(w, w.ana)).toBe(0);
@@ -269,12 +278,12 @@ describe('T6 — an addressed trigger is never gated', () => {
     const harness = createRoomHarness({ agents: AGENTS, runner });
     const dm = harness.service.createRoom(
       { kind: 'dm', title: 'Ana', members: [], agentPaths: ['/agents/ana', '/agents/nova'] },
-      harness.human
+      harness.viewer
     );
     const ana = harness.authors.resolveAgent('/agents/ana', 'ana').id;
     // Names Nova, in a DM. Ana is addressed anyway, because outside a channel a
     // person's message addresses whoever is there.
-    harness.service.post(dm.id, { authorId: harness.human, text: '@nova ship it' });
+    harness.service.post(dm.id, harness.viewer, { authorId: harness.human, text: '@nova ship it' });
     await harness.service.triggersIdle();
     expect(runner.turns.filter((turn) => turn.authorId === ana).length).toBe(1);
   });
@@ -284,8 +293,14 @@ describe('T6 — an addressed trigger is never gated', () => {
     await engageAna(w);
     // Posted inside one collect window, so they become ONE turn. A single
     // `mention` anywhere in it makes the whole burst addressed.
-    w.service.post(w.room.id, { authorId: w.human, text: '@nova ship the release' });
-    w.service.post(w.room.id, { authorId: w.human, text: '@ana and check the migration' });
+    w.service.post(w.room.id, viewerOf(w.service, w.human), {
+      authorId: w.human,
+      text: '@nova ship the release',
+    });
+    w.service.post(w.room.id, viewerOf(w.service, w.human), {
+      authorId: w.human,
+      text: '@ana and check the migration',
+    });
     await w.service.triggersIdle();
     expect(turnsFor(w, w.ana)).toBe(1);
   });
@@ -294,7 +309,7 @@ describe('T6 — an addressed trigger is never gated', () => {
 describe('T7 — modes the gate does not reach', () => {
   it('leaves an `always` member answering everything', async () => {
     const w = open();
-    w.service.updateMembership(w.room.id, w.human, w.ana, 'always');
+    w.service.updateMembership(w.room.id, viewerOf(w.service, w.human), w.ana, 'always');
     await say(w, '@nova can you ship the release?');
     // `always` means always. Widening the gate to it is deferred (spec §12 F3)
     // precisely because a false skip there makes an agent mute to its owner.
@@ -347,7 +362,7 @@ describe('T12 — the audit trail', () => {
       authorId: w.ana,
     });
     const novaAnswer = w.service
-      .listEntries(w.room.id, w.human, { limit: 50 })
+      .listEntries(w.room.id, viewerOf(w.service, w.human), { limit: 50 })
       .find((entry) => entry.authorId === w.nova);
     expect(asked.id).not.toBe(novaAnswer?.id);
     expect(skips[0]!.entryId).toBe(novaAnswer!.id);
@@ -394,14 +409,20 @@ describe('T5 — a skipped message shows nobody working', () => {
         members: [],
         agentPaths: ['/agents/ana', '/agents/nova'],
       },
-      harness.human
+      harness.viewer
     );
     const ana = harness.authors.resolveAgent('/agents/ana', 'ana').id;
-    harness.service.post(room.id, { authorId: harness.human, text: '@ana is the build green?' });
+    harness.service.post(room.id, harness.viewer, {
+      authorId: harness.human,
+      text: '@ana is the build green?',
+    });
     await harness.service.triggersIdle();
     published.length = 0;
 
-    harness.service.post(room.id, { authorId: harness.human, text: '@nova ship the release' });
+    harness.service.post(room.id, harness.viewer, {
+      authorId: harness.human,
+      text: '@nova ship the release',
+    });
     await harness.service.triggersIdle();
 
     const aboutAna = published
@@ -493,13 +514,16 @@ describe('T9 — busy is a park, never a skip', () => {
         members: [],
         agentPaths: ['/agents/ana', '/agents/nova'],
       },
-      harness.human
+      harness.viewer
     );
     const ana = harness.authors.resolveAgent('/agents/ana', 'ana').id;
     const nova = harness.authors.resolveAgent('/agents/nova', 'nova').id;
 
     // Ana is mid-turn and holding.
-    harness.service.post(room.id, { authorId: harness.human, text: '@ana is the build green?' });
+    harness.service.post(room.id, harness.viewer, {
+      authorId: harness.human,
+      text: '@ana is the build green?',
+    });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(runner.holdsFor(ana)).toBe(1);
 
@@ -512,7 +536,7 @@ describe('T9 — busy is a park, never a skip', () => {
     // A person's post naming Nova is Nova's conversation and never reaches Ana
     // at all (DOR-2823). What Ana overhears is Nova's ANSWER, written inside
     // Nova's own turn while Ana is still working.
-    const ask = harness.service.post(room.id, {
+    const ask = harness.service.post(room.id, harness.viewer, {
       authorId: harness.human,
       text: '@nova ship the release',
     });
@@ -544,7 +568,7 @@ describe('S4 — a room or roster that moved on writes no refusal', () => {
   it('says nothing about an agent that has left the room', async () => {
     const w = open();
     await engageAna(w);
-    w.service.removeMember(w.room.id, w.human, w.ana);
+    w.service.removeMember(w.room.id, viewerOf(w.service, w.human), w.ana);
     await say(w, '@nova ship the release');
     // Ana is gone, so she is never SELECTED and no collection is opened for her
     // — which is why S4 is not what makes this pass. What it pins is the outcome
@@ -596,7 +620,7 @@ describe('what the 202 promised when the gate later chose silence (DOR-786)', ()
     const w = open();
     await engageAna(w);
 
-    const posted = w.service.post(w.room.id, {
+    const posted = w.service.post(w.room.id, viewerOf(w.service, w.human), {
       authorId: w.human,
       text: '@nova can you ship the release?',
     });
@@ -606,7 +630,9 @@ describe('what the 202 promised when the gate later chose silence (DOR-786)', ()
     await w.service.triggersIdle();
     expect(turnsFor(w, w.ana)).toBe(0);
     expect(
-      w.service.listEntries(w.room.id, w.human, { limit: 200 }).some((e) => e.kind === 'notice')
+      w.service
+        .listEntries(w.room.id, viewerOf(w.service, w.human), { limit: 200 })
+        .some((e) => e.kind === 'notice')
     ).toBe(false);
   });
 
@@ -618,7 +644,7 @@ describe('what the 202 promised when the gate later chose silence (DOR-786)', ()
     const w = open();
     await engageAna(w);
 
-    const posted = w.service.post(w.room.id, {
+    const posted = w.service.post(w.room.id, viewerOf(w.service, w.human), {
       authorId: w.human,
       text: '@nova can you ship the release?',
     });

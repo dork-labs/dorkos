@@ -21,6 +21,7 @@ import {
   createRoomHarness,
   outcomeRunner,
   settleUntil,
+  viewerOf,
 } from './room-test-harness.js';
 
 const agents = agentLookupFor({
@@ -47,7 +48,7 @@ async function ranAt(sessionId: string, mode: string, opts?: MessageOpts): Promi
 
 describe('a held turn’s own room post', () => {
   let service: RoomService;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let channel: RoomWithRoster;
   const seen: RoomTurnRequest[] = [];
   const turnsOf = (agentPath: string) => seen.filter((r) => r.agentPath === agentPath);
@@ -60,7 +61,7 @@ describe('a held turn’s own room post', () => {
         return { text: null };
       }
       const said = (text: string, replyTo?: string) =>
-        service.postFromTool(request.room.id, {
+        service.postFromTool(request.room.id, viewerOf(service, request.authorId), {
           authorId: request.authorId,
           text,
           callerSessionId: request.sessionId ?? undefined,
@@ -71,16 +72,16 @@ describe('a held turn’s own room post', () => {
       if (request.prompt.includes('bo')) said('@bo can you check the build?');
       return { text: null };
     });
-    ({ service, human } = createRoomHarness({ agents, runner, turnLimitsEnabled: false }));
+    ({ service, human, viewer } = createRoomHarness({ agents, runner, turnLimitsEnabled: false }));
     channel = service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: ['/agents/ana', '/agents/bo'] },
-      human
+      viewer
     );
   });
 
   /** Bind Ana's chat, then run its next turn held, as one answering a Wi-Fi post does. */
   async function holdAna(): Promise<void> {
-    service.post(channel.id, { authorId: human, text: '@ana hello' });
+    service.post(channel.id, viewer, { authorId: human, text: '@ana hello' });
     await settleUntil(() => turnsOf('/agents/ana').length === 1, 'Ana was asked');
     const anaSession = turnsOf('/agents/ana')[0]!.sessionId!;
     await ranAt(anaSession, 'bypassPermissions', { permissionCeiling: 'runtime-default' });
@@ -89,7 +90,13 @@ describe('a held turn’s own room post', () => {
 
   it('wakes no seat of its own agent, through a self-@mention or its own thread', async () => {
     await holdAna();
-    service.post(channel.id, { authorId: human, text: '@ana go' }, false, 'runtime-default');
+    service.post(
+      channel.id,
+      viewer,
+      { authorId: human, text: '@ana go' },
+      false,
+      'runtime-default'
+    );
     await settleUntil(() => turnsOf('/agents/ana').length === 2, 'Ana answered held');
     await service.triggersIdle();
 
@@ -101,6 +108,7 @@ describe('a held turn’s own room post', () => {
     await holdAna();
     service.post(
       channel.id,
+      viewer,
       { authorId: human, text: '@ana go, ask bo' },
       false,
       'runtime-default'

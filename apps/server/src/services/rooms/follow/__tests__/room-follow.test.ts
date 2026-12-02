@@ -33,6 +33,7 @@ import {
   createRoomHarness,
   scriptedRunner,
   type RoomHarness,
+  viewerOf,
 } from '../../__tests__/room-test-harness.js';
 
 const ANA = '/agents/ana';
@@ -58,7 +59,7 @@ describe('following somebody in a room', () => {
   /** Mint a person and put them in the room. */
   const person = (key: string, name: string): string => {
     const id = harness.authors.resolve({ kind: 'human', naturalKey: key, displayName: name }).id;
-    harness.service.addMember(roomId, owner, { authorId: id });
+    harness.service.addMember(roomId, viewerOf(harness.service, owner), { authorId: id });
     return id;
   };
 
@@ -72,7 +73,7 @@ describe('following somebody in a room', () => {
     owner = harness.human;
     roomId = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA] },
-      owner
+      viewerOf(harness.service, owner)
     ).id;
     kai = person('person:kai', 'Kai');
     ana = harness.authors.resolveAgent(ANA, 'Ana').id;
@@ -235,7 +236,9 @@ describe('following somebody in a room', () => {
     harness.service.follow.publishView(roomId, kai, { documentId: 'doc-1', scrollY: 9 });
     harness.service.follow.unfollow(roomId, owner);
     expect(frames.filter((f) => f.type === 'entry')).toEqual([]);
-    expect(harness.service.readHistory(roomId, owner, { limit: 50 })).toEqual([]);
+    expect(
+      harness.service.readHistory(roomId, viewerOf(harness.service, owner), { limit: 50 })
+    ).toEqual([]);
     expect(harness.runner.turns).toEqual([]);
   });
 

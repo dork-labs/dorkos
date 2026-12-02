@@ -55,14 +55,14 @@ function openRoom(
       members: [],
       agentPaths: opts.withAna === false ? [] : ['/agents/ana'],
     },
-    harness.human
+    harness.viewer
   );
   // No lead: this case is about the ambient window, and a lead would answer the
   // unaddressed post (DOR-2823).
-  harness.service.updateRoom(room.id, harness.human, { leadAuthorId: null });
+  harness.service.updateRoom(room.id, harness.viewer, { leadAuthorId: null });
   const ana = harness.authors.resolveAgent('/agents/ana', 'Ana').id;
   if (opts.withAna !== false) {
-    harness.service.updateMembership(room.id, harness.human, ana, 'mention-only');
+    harness.service.updateMembership(room.id, harness.viewer, ana, 'mention-only');
   }
   return { ...harness, roomId: room.id, ana };
 }
@@ -70,7 +70,7 @@ function openRoom(
 describe('the ambient window a room turn is shown', () => {
   /** Post as the person and wait for every turn it sets off. */
   async function say(harness: RoomHarness & { roomId: string }, text: string): Promise<void> {
-    harness.service.post(harness.roomId, { authorId: harness.human, text });
+    harness.service.post(harness.roomId, harness.viewer, { authorId: harness.human, text });
     await harness.service.triggersIdle();
   }
 
@@ -89,11 +89,11 @@ describe('the ambient window a room turn is shown', () => {
     const harness = openRoom({ withAna: false });
     for (let i = 1; i <= 40; i += 1) await say(harness, `m${i}`);
 
-    harness.service.addMember(harness.roomId, harness.human, { agentPath: '/agents/ana' });
+    harness.service.addMember(harness.roomId, harness.viewer, { agentPath: '/agents/ana' });
     // The first agent into a channel with no lead becomes it; clear it again
     // for the same reason as `openRoom` (DOR-2823).
-    harness.service.updateRoom(harness.roomId, harness.human, { leadAuthorId: null });
-    harness.service.updateMembership(harness.roomId, harness.human, harness.ana, 'mention-only');
+    harness.service.updateRoom(harness.roomId, harness.viewer, { leadAuthorId: null });
+    harness.service.updateMembership(harness.roomId, harness.viewer, harness.ana, 'mention-only');
     expect(harness.store.getMember(harness.roomId, harness.ana)?.joinedSeq).toBe(40);
 
     for (let i = 41; i <= 49; i += 1) await say(harness, `m${i}`);
@@ -190,7 +190,7 @@ describe('the ambient window a room turn is shown', () => {
     const harness = openRoom({ runner: outcomeRunner(() => ({ text: 'on it' })) });
     await say(harness, 'one');
     await say(harness, 'two');
-    const firstTrigger = harness.service.post(harness.roomId, {
+    const firstTrigger = harness.service.post(harness.roomId, harness.viewer, {
       authorId: harness.human,
       text: '@ana first?',
     });
@@ -225,7 +225,7 @@ describe('the ambient window a room turn is shown', () => {
       runner: outcomeRunner(() => ({ text: null, unanswered: 'failed' as const })),
     });
     await say(harness, 'one');
-    const trigger = harness.service.post(harness.roomId, {
+    const trigger = harness.service.post(harness.roomId, harness.viewer, {
       authorId: harness.human,
       text: '@ana first?',
     });
@@ -258,7 +258,7 @@ describe('the ambient window a room turn is shown', () => {
       });
       await say(harness, 'one');
       await say(harness, 'two');
-      const refused = harness.service.post(harness.roomId, {
+      const refused = harness.service.post(harness.roomId, harness.viewer, {
         authorId: harness.human,
         text: '@ana first?',
       });

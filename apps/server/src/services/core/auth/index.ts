@@ -59,7 +59,8 @@ import { user, session, account, verification, apikey, eq, type Db } from '@dork
 import { env } from '../../../env.js';
 import { logger } from '../../../lib/logger.js';
 import { resolveAuthTrustedOrigins } from '../../../lib/trusted-origins.js';
-import { findOwnerAccount, type Account } from './accounts.js';
+import { findOwnerAccount, OwnerAccountUnreadableError, type Account } from './accounts.js';
+export { OwnerAccountUnreadableError } from './accounts.js';
 import { noticeProjectSecretRetired, resolveBetterAuthSecret } from './secret.js';
 import {
   currentRegistrationCaller,
@@ -572,11 +573,15 @@ export function hasAnyUser(): boolean {
  * read off the retained db handle. The rooms subsystem is what turns on it: it
  * is how `isOwnerAuthor` decides which author id IS this owner, which is the
  * question room authorization asks instead of "is this author a human"
- * (DOR-598).
+ * (DOR-598). A failed read throws `OwnerAccountUnreadableError`.
  */
 export function readOwnerAccount(): Account | null {
   if (!activeDb) return null;
-  return findOwnerAccount(activeDb);
+  try {
+    return findOwnerAccount(activeDb);
+  } catch (cause) {
+    throw new OwnerAccountUnreadableError({ cause });
+  }
 }
 
 /**

@@ -271,4 +271,19 @@ describe('projector activity fan-out', () => {
 
     disposeProjector('act-8');
   });
+
+  it('announces a background job starting or ending after the turn, with nothing else moving (DOR-3844)', () => {
+    const p = getOrCreateProjector('act-jobs', '/work/alpha');
+    const updates: ProjectorStatusUpdate[] = [];
+    p.ingest({ type: 'turn_start' });
+    p.ingest({ type: 'turn_end' } as RawSessionEvent);
+    listen((u) => updates.push(u));
+
+    p.ingest({ type: 'subagent_update', taskId: 'watch', status: 'running' } as RawSessionEvent);
+    expect(updates.at(-1)?.status).toMatchObject({ lifecycle: 'idle', runningSubagentCount: 1 });
+    p.ingest({ type: 'subagent_update', taskId: 'watch', status: 'completed' } as RawSessionEvent);
+    expect(updates.at(-1)?.status.runningSubagentCount).toBe(0);
+    expect(updates).toHaveLength(2);
+    disposeProjector('act-jobs');
+  });
 });

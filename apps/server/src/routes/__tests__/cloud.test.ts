@@ -91,7 +91,7 @@ vi.mock('../../services/core/config-manager.js', () => ({
   },
 }));
 
-import cloudRouter from '../cloud.js';
+import { cloudGroups } from './cloud-account-doors.js';
 import {
   CLOUD_FOLDER_READS,
   createCloudReadDomain,
@@ -112,7 +112,7 @@ const server = listeningServer(
         spacesEnabled: () => true,
       })
     ),
-    { path: '/api/cloud', routes: cloudRouter },
+    ...cloudGroups(),
   ])
 );
 

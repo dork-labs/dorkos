@@ -6,7 +6,8 @@
 #   scripts/daily-release.sh pick <version>
 #   scripts/daily-release.sh pin <version> <P-sha>
 #   scripts/daily-release.sh commits <checkout> <previous> <P-sha>
-#   scripts/daily-release.sh summary <state.json>
+#   scripts/daily-release.sh summary <state.json> | step-outputs
+#   scripts/daily-release.sh plan|cut|inputs|inputs-cut|inputs-pin ...   (release/daily-release-cut.sh)
 #   scripts/daily-release.sh surfaces|homebrew <version>
 #   scripts/daily-release.sh backmerge <version> <checkout of main at B> <B>
 #   scripts/daily-release.sh rebackmerge <version>
@@ -20,7 +21,8 @@
 #   native artifact run, npm version, GitHub release and back-merge PR; the
 #   oldest open issue labelled HOLD_LABEL (release-hold); and, for a rollback,
 #   npm's versions and the commit the release before BAD_VERSION was cut at.
-#   ACTION (cut|advance|rollback), BAD_VERSION and DAILY_RELEASE_HOLD come
+#   When a cut could be next, `previous`: npm's latest, and `previousWhy` when
+#   its tag disagrees (scripts/release/daily-release-previous.sh). ACTION (cut|advance|rollback), BAD_VERSION and DAILY_RELEASE_HOLD come
 #   from the env. The release PR counts only from this repository's
 #   release-commit/vX.Y.Z branch, and the back-merge PR only from its
 #   release-backmerge/vX.Y.Z into main (backmerge_prs). REHEARSE=true marks a
@@ -31,8 +33,13 @@
 #   dispatch on main started at or after the release was published.
 # `decide` prints exactly one line:
 #   CUT                    pick P and cut release/vX.Y.Z there
+#   RESUME <X.Y.Z> <P>     release/vX.Y.Z is at a main commit P with no
+#                          release PR (a cut that stopped half way): the gate
+#                          must still ship P, then the cut job redoes the rest
 #   ROLLBACK <bad> <prev> <P_prev>   cut release/v<bad+1> at P_prev, the
-#                          commit v<prev> was cut at (design §6)
+#                          commit v<prev> was cut at (design §6). A cut or advance
+#                          decides it again for that branch left at P_prev with no
+#                          release PR, held only by DAILY_RELEASE_HOLD (DOR-5605)
 #   TAG|PUBLISH|SURFACES|HOMEBREW|BACKMERGE <X.Y.Z>   advance the release in
 #                          flight. HOMEBREW also finishes the latest release
 #                          after its back-merge, when its desktop release was
@@ -55,8 +62,7 @@
 #   it ships, otherwise `NONE <why>`. A rollback names P_prev this way.
 # `commits` prints release-commit.ts's --commits file: `<sha> <subject>`, then
 #   a tab and the tab-separated paths each commit added, for v<previous>..P.
-# `summary` renders the step summary from the state the workflow assembled:
-#   {live, decision, pick, plan, planExit, planError}.
+# `summary` renders the step summary (scripts/release/daily-release-summary.sh).
 #
 # THE STEPS AFTER NPM (DOR-5574). Each writes only what it names, and any
 # refusal writes nothing and opens one issue (GH_TOKEN, issues: write):
@@ -121,6 +127,8 @@ ISO_RE='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
 # The surface runs' titles (each workflow's run-name), followed by " vX.Y.Z".
 DESKTOP_RUN='Desktop Release'
 DOCKER_RUN='Publish Docker Image'
+# shellcheck source=release/daily-release-previous.sh
+. "$(dirname "${BASH_SOURCE[0]}")/release/daily-release-previous.sh"
 
 usage() {
   sed -n '4,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
@@ -148,6 +156,13 @@ decide() {
   jq -r '
     def semver: type == "string" and test("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$");
     def sha: type == "string" and test("^[0-9a-f]{40}$");
+    # What stops a cut, or a RESUME: the hold, PREVIOUS refused, a hand release.
+    def stop($f): if ($f.hold // "") != "" then "WAIT DAILY_RELEASE_HOLD is set: \($f.hold)"
+      elif $f.holdIssue != null then "WAIT the release-hold issue #\($f.holdIssue.number) is open: \($f.holdIssue.title)"
+      elif ($f.previousWhy // "") != "" then "REFUSE \($f.previousWhy)"
+      elif $f.mainVersion != $f.previous then
+        "WAIT main VERSION \($f.mainVersion) is not v\($f.previous), the latest dorkos on npm, and no release branch is in flight (a release by hand is in progress)"
+      else null end;
     . as $f
     | ($f.inflight) as $i
     | ($f.rollback // {}) as $r
@@ -168,7 +183,12 @@ decide() {
       elif $i != null then
         ("v" + $i.version) as $v
         | if $i.pr == "open" then "WAIT the release PR #\($i.prNumber) for \($v) is open"
-          elif $i.pr != "merged" then "WAIT release/\($v) has no merged release PR (cut by hand, or a cut that stopped half way)"
+          elif $i.pr != "merged" then
+            if ($i.branchSha | sha | not) or $i.branchSha != $i.base then
+              "WAIT release/\($v) has no merged release PR and is not at a main commit (cut by hand?)"
+            elif $r.pPrev == $i.branchSha and $r.newest == $r.bad and $r.aheadBy == 1 and ($r.prev | semver) then (if ($f.hold // "") != "" then "WAIT DAILY_RELEASE_HOLD is set: \($f.hold)" else "ROLLBACK \($r.bad) \($r.prev) \($r.pPrev)" end)
+            elif ($r.bad // "") != "" and ($f.holdIssue.title // "") == "Release hold: v\($r.bad) was rolled back" then "REFUSE release/\($v) is the rollback of v\($r.bad), but the branch is not at the commit of v\($r.prev // "?") (\($r.pPrev // "?")) with v\($r.bad) the newest on npm and v\($r.prev // "?") one commit on main; a rollback ships only that commit"
+            else stop($f) // "RESUME \($i.version) \($i.branchSha)" end
           elif $i.tag | not then "TAG \($i.version)"
           elif $i.onNpm | not then
             if $i.artifact == "success" then
@@ -188,11 +208,7 @@ decide() {
           else "WAIT \($v) is back-merged but main VERSION reads \($f.mainVersion)" end
       elif ($f.homebrewOwed | semver) then "HOMEBREW \($f.homebrewOwed)"
       elif $f.action == "advance" then "NONE no release in flight"
-      elif ($f.hold // "") != "" then "WAIT DAILY_RELEASE_HOLD is set: \($f.hold)"
-      elif $f.holdIssue != null then "WAIT the release-hold issue #\($f.holdIssue.number) is open: \($f.holdIssue.title)"
-      elif $f.mainVersion != $f.previous then
-        "WAIT main VERSION \($f.mainVersion) is not the latest release v\($f.previous) (a release by hand is in progress)"
-      else "CUT"
+      else stop($f) // "CUT"
       end' "$f" || err "could not decide"
 }
 
@@ -202,20 +218,11 @@ semver_gt() {
 }
 
 facts() {
-  local unreadable=() raw main='' previous='' inflight='null'
+  local unreadable=() raw main='' previous='' inflight='null' rollback
   mark() { unreadable+=("$1"); }
 
   if raw=$("$GH" api "repos/$REPO/contents/VERSION?ref=main" --jq '.content | @base64d | gsub("\\s"; "")') &&
     [[ "$raw" =~ $SEMVER ]]; then main=$raw; else mark 'main VERSION'; fi
-  local latestAt='' latestDmg=0
-  if raw=$("$GH" api "repos/$REPO/releases/latest" \
-    --jq '"\(.tag_name | ltrimstr("v")) \(.published_at // "-") \([.assets[]?.name | select(endswith(".dmg"))] | length)"') &&
-    read -r previous latestAt latestDmg <<<"$raw" && [[ "$previous" =~ $SEMVER ]] && [[ "$latestDmg" =~ ^[0-9]+$ ]]; then :
-  else
-    previous='' latestAt='' latestDmg=0
-    mark 'latest release'
-  fi
-
   # The newest release/vX.Y.Z branch newer than main's VERSION is in flight:
   # main's VERSION moves only when the back-merge lands (design §4).
   local version='' sha=''
@@ -306,13 +313,25 @@ facts() {
         backmergePr: $bmPr, backmergeMergeable: $bmMergeable, backmergeClosed: $bmClosed}')
   fi
 
-  # The latest release, back-merged (main VERSION reads it) and published with
-  # its .dmg after the back-merge landed: its Homebrew dispatch is still owed.
-  local homebrewOwed=''
-  if [ "$inflight" = null ] && [ -n "$main" ] && [ "$main" = "$previous" ] && [ "$latestDmg" -gt 0 ]; then
-    if raw=$(homebrew_since "$latestAt"); then
-      [ "$raw" = none ] && homebrewOwed=$previous
-    else mark 'Homebrew runs'; fi
+  # PREVIOUS (scripts/release/daily-release-previous.sh), read only when the
+  # next step could be a cut: nothing in flight, or a release branch at a main
+  # commit with no release PR (RESUME).
+  local previousWhy=''
+  if [ "$inflight" = null ] || jq -e '.pr == "none" and .branchSha == .base' <<<"$inflight" >/dev/null; then
+    if previous_facts; then previous=$PREV previousWhy=$PREV_WHY; else mark "$PREV_WHY"; fi
+  fi
+
+  # The release of PREVIOUS, back-merged (main VERSION reads it) and published
+  # with its .dmg after the back-merge landed: its Homebrew dispatch is owed.
+  local homebrewOwed='' latestAt latestDmg
+  if [ "$inflight" = null ] && [ -n "$main" ] && [ "$main" = "$previous" ] && [ -z "$previousWhy" ]; then
+    if raw=$("$GH" api "repos/$REPO/releases?per_page=30" --jq "[.[] | select(.tag_name == \"v$previous\" and .draft == false)]
+      | first | if . == null then \"- 0\" else \"\\(.published_at // \"-\") \\([.assets[]?.name | select(endswith(\".dmg\"))] | length)\" end") &&
+      read -r latestAt latestDmg <<<"$raw" && [[ "$latestDmg" =~ ^[0-9]+$ ]]; then
+      if [ "$latestDmg" -gt 0 ]; then
+        if raw=$(homebrew_since "$latestAt"); then [ "$raw" = none ] && homebrewOwed=$previous; else mark 'Homebrew runs'; fi
+      fi
+    else mark 'GitHub releases'; fi
   fi
 
   # The hold a rollback opens: the oldest open issue with the label. Pull
@@ -327,17 +346,15 @@ facts() {
     holdIssue=$(jq -c . <<<"$raw")
   else mark 'release-hold issues'; fi
 
-  local rollback='null'
-  if [ "${ACTION:-cut}" = rollback ] && ! rollback=$(rollback_facts); then
-    rollback='null'
-    mark 'npm versions'
-  fi
+  rollback=$(rollback_for "$inflight") || { rollback='null'; mark 'npm versions'; }
 
   jq -n --arg now "$(now_iso)" --arg action "${ACTION:-cut}" --arg hold "${DAILY_RELEASE_HOLD:-}" \
     --argjson rehearse "$([ "${REHEARSE:-}" = true ] && echo true || echo false)" \
     --arg main "$main" --arg previous "$previous" --argjson inflight "$inflight" \
-    --argjson holdIssue "$holdIssue" --argjson rollback "$rollback" --arg homebrewOwed "$homebrewOwed" --args \
+    --argjson holdIssue "$holdIssue" --argjson rollback "$rollback" --arg homebrewOwed "$homebrewOwed" \
+    --arg previousWhy "$previousWhy" --args \
     '{now: $now, action: $action, rehearse: $rehearse, hold: $hold, holdIssue: $holdIssue, mainVersion: $main, previous: $previous,
+      previousWhy: (if $previousWhy == "" then null else $previousWhy end),
       unreadable: $ARGS.positional, inflight: $inflight, rollback: $rollback,
       homebrewOwed: (if $homebrewOwed == "" then null else $homebrewOwed end)}' ${unreadable[@]+"${unreadable[@]}"}
 }
@@ -487,73 +504,6 @@ commits() {
     done
     printf '\n'
   done
-}
-
-summary() {
-  local f=$1
-  jq -e 'type == "object"' "$f" >/dev/null 2>&1 || err "unreadable state: $f"
-  jq -r '
-    def code: "`" + . + "`";
-    . as $s
-    | ($s.decision // "REFUSE no decision") as $d
-    | ($d | split(" ")) as $w
-    | ($s.plan) as $plan
-    | (($s.pick // "") | if startswith("P ") then .[2:] else null end) as $p
-    | (if $s.live then "LIVE" else "DRY RUN: nothing was written" end) as $mode
-    | ($w[0] == "ROLLBACK") as $rb
-    | ($w[0] == "CUT" or $rb) as $cutting
-    | (if $rb then "no rollback" else "no release today" end) as $none
-    | [ "## Daily release (\($mode))", "" ]
-      + (if $cutting and $p != null and $s.planExit == 0 and $plan != null then
-          ("v" + $plan.version) as $v
-          | [ (if $rb then "Decision: **roll back v\($w[1])**: cut \($v) at P, the commit v\($w[2]) was cut at, with the notes of v\($w[2]) under \("Rolled back \($w[1])." | code)."
-               else "Decision: **cut \($v)**." end), "",
-              "| | |", "|---|---|",
-              "| Release point P | \($p | code) |",
-              "| Version | \($plan.previous) → \($plan.version) (\($plan.bump): \($plan.bumpReason)) |",
-              "| Breaking | \(if $plan.breaking then "yes, shipped as a flagged 0.x minor" else "no" end) |",
-              "| Fragments | \($plan.fragments | length) |",
-              "| Files in the release commit | \($plan.files | length) |",
-              "| feat/fix commits with no fragment | \($plan.unfragmentedCommits | length) |",
-              "",
-              (if $s.live then "### What it does now" else "### What it would do" end) ]
-            + ((if $rb then
-                 ["Open an issue labelled `release-hold` (unless one is open): no daily cut runs while it is open. Close it once the fix for v\($w[1]) is on main."]
-               else [] end)
-               + [ "Create branch \("release/" + $v | code) at P.",
-                   "Commit \($plan.subject | code) on \("release-commit/" + $v | code) through the Git Data API (signed by GitHub).",
-                   "Open the release PR \("release-commit/" + $v | code) → \("release/" + $v | code), titled \($plan.subject | code), labelled `skip-changelog`, auto-merge by rebase.",
-                   "Once it merges: tag \($v | code) at the tip and dispatch `browser-native-release-artifact.yml --ref \($v)`.",
-                   "Once that run is green: dispatch `release-publish.yml` on main with `version=\($plan.version)`, `expected_sha=<the merged tip>`, `mode=routine`, `base=\($p)`.",
-                   "Once npm has it: the GitHub release from the changelog section, the other surfaces, and the back-merge PR \("release-backmerge/" + $v | code) to main." ]
-               | to_entries | map("\(.key + 1). \(.value)"))
-            + (if ($plan.unfragmentedCommits | length) > 0 then
-                ["", "Commits with no fragment (listed in the release PR body):"]
-                + [$plan.unfragmentedCommits[] | "- \(.sha[0:12] | code) \(.subject)"]
-              else [] end)
-        elif $cutting and $p == null then
-          [ "Decision: **\($none)**. \(($s.pick // "NONE no pick") | sub("^NONE "; ""))." ]
-        elif $cutting and $s.planExit == 3 then
-          [ "Decision: **\($none)**. P \($p | code) has no new changelog fragments." ]
-        elif $cutting then
-          [ "Decision: **\($none)**. The release commit for P \($p | code) was refused: \($s.planError // "unknown error")" ]
-        elif $w[0] == "TAG" then
-          [ "Decision: **tag v\($w[1])** at the merged release PR tip and dispatch `browser-native-release-artifact.yml --ref v\($w[1])`." ]
-        elif $w[0] == "PUBLISH" then
-          [ "Decision: **publish v\($w[1])**: dispatch `release-publish.yml` on main with `version=\($w[1])`, `expected_sha=<release/v\($w[1]) tip>`, `mode=routine`, `base=<P>`." ]
-        elif $w[0] == "SURFACES" then
-          [ "Decision: **surfaces for v\($w[1])**: the draft GitHub release v\($w[1]) with the \("## [" + $w[1] + "]" | code) section of CHANGELOG.md at the tag (checked by `release_mentions.py`), then dispatch `desktop-release.yml` (it publishes the draft, and marks it Latest when newest) and `publish-docker.yml` on main with `tag=v\($w[1])`, each only while it has no run for the tag. Homebrew follows once the release is published with its .dmg." ]
-        elif $w[0] == "HOMEBREW" then
-          [ "Decision: **Homebrew for v\($w[1])**: the release is published with its .dmg; dispatch `update-homebrew.yml` on main with `tag=v\($w[1])`." ]
-        elif $w[0] == "REBACKMERGE" then
-          [ "Decision: **re-back-merge v\($w[1])**: the back-merge PR the app opened conflicts with main. Close it with a fixed comment and delete \("release-backmerge/v" + $w[1] | code), so the next run back-merges onto the new tip of main. When two of its back-merge PRs were already closed, open the back-merge issue instead and close nothing." ]
-        elif $w[0] == "BACKMERGE" then
-          [ "Decision: **back-merge v\($w[1])**: pick the tagged release commit onto the tip of main, stamp the agent release notes, commit through the Git Data API onto \("release-backmerge/v" + $w[1] | code), and open its PR to main (`skip-changelog`, auto-merge at that commit, through the merge queue). A conflict or a failed check writes nothing and opens one issue." ]
-        else
-          [ "Decision: **\($w[0] | ascii_downcase)**. \($w[1:] | join(" "))" ]
-        end)
-      + (if $s.live then [] else ["", "Writes are off until the repository variable `DAILY_RELEASE_LIVE` is `on` (design build order row 11)."] end)
-    | .[]' "$f" || err "could not render the summary"
 }
 
 # --- The steps after npm (DOR-5574) ---------------------------------------
@@ -756,7 +706,17 @@ case "${1:-}" in
   pick) [ $# -eq 2 ] && [[ "$2" =~ $SEMVER ]] || usage; pick "$2" ;;
   pin) [ $# -eq 3 ] && [[ "$2" =~ $SEMVER ]] && [[ "$3" =~ ^[0-9a-f]{40}$ ]] || usage; pin "$2" "$3" ;;
   commits) [ $# -eq 4 ] || usage; commits "$2" "$3" "$4" ;;
-  summary) [ $# -eq 2 ] || usage; summary "$2" ;;
+  summary | step-outputs)
+    { [ "$1" = summary ] && [ $# -eq 2 ]; } || { [ "$1" = step-outputs ] && [ $# -eq 1 ]; } || usage
+    # shellcheck source=release/daily-release-summary.sh
+    . "$(dirname "${BASH_SOURCE[0]}")/release/daily-release-summary.sh"
+    if [ "$1" = summary ]; then summary "$2"; else step_outputs; fi
+    ;;
+  plan | cut | inputs | inputs-cut | inputs-pin)
+    # shellcheck source=release/daily-release-cut.sh
+    . "$(dirname "${BASH_SOURCE[0]}")/release/daily-release-cut.sh"
+    cut_command "$@"
+    ;;
   surfaces) [ $# -eq 2 ] && [[ "$2" =~ $SEMVER ]] || usage; surfaces "$2" ;;
   homebrew) [ $# -eq 2 ] && [[ "$2" =~ $SEMVER ]] || usage; homebrew "$2" ;;
   backmerge) [ $# -eq 4 ] && [[ "$2" =~ $SEMVER ]] && [ -d "$3" ] && [[ "$4" =~ $SHA_RE ]] || usage; backmerge "$2" "$3" "$4" ;;

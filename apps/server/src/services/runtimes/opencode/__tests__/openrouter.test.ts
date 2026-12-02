@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createHash } from 'node:crypto';
-import type { UserConfig } from '@dorkos/shared/config-schema';
+import { UserConfigSchema, type UserConfig } from '@dorkos/shared/config-schema';
 import type { CredentialStore } from '../../../core/credential-provider.js';
 import {
   generatePkce,
@@ -39,7 +39,7 @@ function fakeConfig(): ConfigReadWrite & { state: Partial<UserConfig> } {
     providers: {},
     runtimes: {
       doe: { enabled: true, inference: null, defaultModel: null, defaultTrustStop: null },
-      environment: { inherit: { claudeCode: [], codex: [], opencode: [], doe: [] } },
+      environment: UserConfigSchema.shape.runtimes.parse(undefined).environment,
       default: 'claude-code',
       defaultTrustStop: null,
       maxAgentChats: 8,

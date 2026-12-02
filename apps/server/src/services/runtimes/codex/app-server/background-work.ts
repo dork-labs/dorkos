@@ -324,10 +324,19 @@ export class CodexBackgroundWork {
    * @param sessionId - The session.
    */
   running(sessionId: string): boolean {
-    for (const tracked of this.tasks.values()) {
-      if (tracked.task.sessionId === sessionId && tracked.stopping === undefined) return true;
-    }
-    return false;
+    return this.runningTasks(sessionId).length > 0;
+  }
+
+  /**
+   * The session's background tasks nobody asked to stop yet ("Stop all
+   * background work", DOR-3844).
+   *
+   * @param sessionId - The session.
+   */
+  runningTasks(sessionId: string): BackgroundTask[] {
+    return [...this.tasks.values()]
+      .filter((tracked) => tracked.task.sessionId === sessionId && tracked.stopping === undefined)
+      .map((tracked) => tracked.task);
   }
 
   /**

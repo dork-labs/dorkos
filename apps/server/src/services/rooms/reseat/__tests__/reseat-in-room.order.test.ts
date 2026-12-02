@@ -15,7 +15,10 @@ describe('when each frame finishes before its run is recorded ended (productionâ
   /** Post, let every frame finish, then record the runs ended and run the outbox. */
   async function postInOrder(w: ReturnType<typeof open>): Promise<void> {
     w.harness.computer!.deferEnds = 'later';
-    w.harness.service.post(w.room.id, { authorId: w.harness.human, text: '@ana go' });
+    w.harness.service.post(w.room.id, w.harness.viewer, {
+      authorId: w.harness.human,
+      text: '@ana go',
+    });
     await w.harness.service.triggersIdle();
     await new Promise((resolve) => setTimeout(resolve, 5));
     await w.harness.record.worker.runOnce();

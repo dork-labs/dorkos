@@ -97,7 +97,7 @@ it('M9: the global pending bound cannot be bypassed by creating more seats', asy
   for (let n = 0; n < 5; n++) {
     const room = harness.service.createRoom(
       roomSpec('channel', `Queue ${n}`, ['/agents/bo', '/agents/ana']),
-      harness.human
+      harness.viewer
     );
     const session = `global-seat-${n}`;
     harness.store.bindRoomSession(room.id, bo, session, new Date().toISOString());
@@ -294,7 +294,7 @@ it('M9: an exhausted automatic-turn budget refuses without a row or trace', asyn
   });
   const room = h.service.createRoom(
     roomSpec('channel', 'Budget', ['/agents/bo', '/agents/ana']),
-    h.human
+    h.viewer
   );
   const author = h.authors.resolveAgent('/agents/bo', 'Bo').id;
   h.store.bindRoomSession(room.id, author, 'budget-seat', new Date().toISOString());

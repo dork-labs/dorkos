@@ -15,14 +15,22 @@ import {
   resolveOperatorAuthor,
   type AuthorRecord,
 } from '../services/rooms/index.js';
-import { memberDirectory } from '../services/core/member-checks/member-directory.js';
+import {
+  memberDirectory,
+  type MemberCaller,
+} from '../services/core/member-checks/member-directory.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import type { RequestFacts } from '../http/request-facts.js';
+import { memberGateRuns } from '../services/core/agent-computer/hub-owned.js';
+import { spaceInCall } from '../services/core/capabilities/index.js';
+import { roomViewerFor, type RoomViewer } from '../services/core/member-checks/member-gate.js';
 import type { CallerAccess } from './caller-access.js';
 import { notePersonSessionMissing } from '../lib/person-without-session.js';
 
 /** What {@link resolveCaller} reads: the raw agent header and what the chain resolved. */
 type CallerFacts = Pick<RequestFacts, 'headers' | 'agentIdentity' | 'user'>;
+/** The route door's caller, as the ladder builds it from the request's facts. */
+type RouteCaller = MemberCaller & { readonly door: 'route' };
 
 /**
  * Who this request is.
@@ -129,6 +137,28 @@ export function resolveCaller(facts: CallerFacts, access: CallerAccess = 'write'
 }
 
 /**
+ * {@link resolveCaller}, with the caller's room viewer (spec `member-checks` §8.4): the route
+ * door's maker over the same caller the ladder resolved, at the same access, made the first
+ * time it is asked for. The ladder runs once; the maker asks the directory for the member. On
+ * an agent computer, where the member gate does not run, the viewer has no member and so no
+ * powers.
+ *
+ * @param facts - As for {@link resolveCaller}.
+ * @param access - As for {@link resolveCaller}.
+ * @throws {RoomError} As {@link resolveCaller} does.
+ */
+export function resolveCallerViewer(
+  facts: CallerFacts,
+  access: CallerAccess = 'write'
+): { author: AuthorRecord; viewer: () => RoomViewer } {
+  const { author, caller } = ladderAnswer(facts, access);
+  const space = memberGateRuns() ? (spaceInCall() ?? undefined) : undefined;
+  const door = { door: 'route', caller, space } as const;
+  let made: RoomViewer | undefined;
+  return { author, viewer: () => (made ??= roomViewerFor(door, access, { authorId: author.id })) };
+}
+
+/**
  * {@link resolveCaller}'s ladder, with whether its last rung answered: the
  * person at the keyboard (the operator). The room author on the capability
  * mount reads it (`routes/room-author-pass.ts`).
@@ -139,7 +169,7 @@ export function resolveCaller(facts: CallerFacts, access: CallerAccess = 'write'
 export function ladderAnswer(
   facts: CallerFacts,
   access: CallerAccess
-): { author: AuthorRecord; operatorRung: boolean } {
+): { author: AuthorRecord; operatorRung: boolean; caller: RouteCaller } {
   // The ladder lives in the member directory (member-checks §6.3); this builds its caller
   // from the request's facts and maps the answer back to an author and today's words.
   // `!identity.inactive` keeps a revoked or expired token out of the agent rung (DOR-486):
@@ -149,28 +179,26 @@ export function ladderAnswer(
   const session = facts.user;
   const registry = getRoomService().authorRegistry;
   const verified = identity ? agentCaller(registry, identity) : undefined;
-  const answer = memberDirectory().resolveMember(
-    {
-      door: 'route',
-      ...(verified ? { agent: verified.agent } : {}),
-      agentTokenPresented: presentsAgentIdentity(facts),
-      ...(session
-        ? {
-            account: {
-              userId: session.userId,
-              browserSession: session.credential === 'cookie',
-              ...(session.credentialId !== undefined ? { keyId: session.credentialId } : {}),
-            },
-          }
-        : {}),
-    },
-    access
-  );
+  const caller: RouteCaller = {
+    door: 'route',
+    ...(verified ? { agent: verified.agent } : {}),
+    agentTokenPresented: presentsAgentIdentity(facts),
+    ...(session
+      ? {
+          account: {
+            userId: session.userId,
+            browserSession: session.credential === 'cookie',
+            ...(session.credentialId !== undefined ? { keyId: session.credentialId } : {}),
+          },
+        }
+      : {}),
+  };
+  const answer = memberDirectory().resolveMember(caller, access);
   // The directory only reads; the note for a write with no session is this door's.
   if ('reason' in answer && answer.reason === 'no-session-write') notePersonSessionMissing(facts);
   // The operator through the rooms barrel, as before, so this door reads the same seam.
   if ('actsAs' in answer && 'operator' in answer.actsAs) {
-    return { author: resolveOperatorAuthor(registry), operatorRung: true };
+    return { author: resolveOperatorAuthor(registry), operatorRung: true, caller };
   }
-  return { author: authorOf(registry, answer, verified?.author), operatorRung: false };
+  return { author: authorOf(registry, answer, verified?.author), operatorRung: false, caller };
 }

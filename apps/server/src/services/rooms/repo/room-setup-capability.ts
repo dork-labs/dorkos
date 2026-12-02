@@ -18,7 +18,7 @@ import {
   isOwnerCaller,
   requireRoomDeps,
 } from '../service/room-capability-answers.js';
-import { callerAuthor } from '../service/room-caller-author.js';
+import { callerViewer } from '../service/room-caller-author.js';
 import type { RoomService } from '../room-service.js';
 
 /**
@@ -82,8 +82,9 @@ export const setUpRoomFilesCapability = defineCapability({
     let caller: AuthorRecord | undefined;
     const result = await answeringAsync(
       () => {
-        caller = callerAuthor(rooms, context);
-        return repos.enable(input.roomId, caller.id);
+        const called = callerViewer(rooms, context, 'write');
+        caller = called.author;
+        return repos.enable(input.roomId, called.viewer);
       },
       () => isOwnerCaller(caller)
     );

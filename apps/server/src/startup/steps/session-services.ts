@@ -157,6 +157,8 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       accountFacts: readTurnAccountFacts,
       // A stored or inherited API key bills every launch per token: then no move is safe.
       billsPerToken: () => predictLaunchBillsPerToken(),
+      // "Stop all background work" reaches the chat's own runtime (DOR-3844).
+      runtimeOf: (sessionId) => runtimeRegistry.resolveForSession(sessionId),
     })
   );
   // A room turn's worktree refresh, run when the turn launches, by name (`room-files`).

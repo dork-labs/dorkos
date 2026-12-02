@@ -58,6 +58,7 @@ import type {
 } from '@dorkos/shared/chat-messages';
 import { pausedChatMessageNote } from './chat-message-receipt.js';
 import { chatStopByLine, stopChatTurn } from './stops/chat-stop-record.js';
+import { backgroundStopNotice } from './stops/background-stop-record.js';
 import { onDispatchLifecycle, type DispatchLifecycleEvent } from '../message-dispatcher.js';
 import { getMessageQueueStore } from '../message-queue-store.js';
 import { queueKeyOf } from '../resolution/session-key-registry.js';
@@ -652,7 +653,9 @@ export class ChatMessageService {
           at: row.createdAt,
         };
       });
-    return { sent, stops };
+    // A person's "Stop all background work" lines sit beside them, in time order (DOR-3844).
+    const background = this.deps.store.listBackgroundStopsOf(sessionId).map(backgroundStopNotice);
+    return { sent, stops: [...stops, ...background].sort((a, b) => a.at.localeCompare(b.at)) };
   }
 
   /** Follow a sent message through the receiving chat's queue and turn. */

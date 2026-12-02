@@ -16,16 +16,17 @@ import { env } from '../../../../env.js';
 import { joinCeilings, withRoomMarks } from '../seat-carry.js';
 
 function roomWith(marked: boolean) {
-  const { service, human, authors } = createRoomHarness({
+  const { service, human, authors, viewer } = createRoomHarness({
     agents: agentLookupFor({}),
     runner: outcomeRunner(() => ({ text: null })),
   });
   const room = service.createRoom(
     { kind: 'channel', title: 'Backend', members: [], agentPaths: [] },
-    human
+    viewer
   );
   const posted = service.post(
     room.id,
+    viewer,
     { authorId: human, text: 'take birch off Linear' },
     false,
     marked ? { marks: MINI_APP_REPLY_MARKS } : undefined

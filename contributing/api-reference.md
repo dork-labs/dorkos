@@ -79,7 +79,7 @@ Every operation in the document has an `operationId`. It is the name a generated
 
 - **A capability-projected path** uses its capability id (`audit.get`). The REST path and `POST /api/capabilities/:id/invoke` are two documented doors onto one capability definition, so they share its name. Capability ids keep their own style: snake_case words, and sometimes a group other than the path's (`audit.running_chats` on `GET /api/sessions/running`).
 - **A hand-set id wins.** Pass `operationId` to `registerPath` and the generator keeps it.
-- **Every other operation gets a derived id**, `${group}.${verb}${Resource}`, from its method, the document's paths and the operation's query parameters, never from a response schema, so adding a field to a body renames nothing. The rule and a table of examples are in the module doc of `services/core/openapi/operation-ids.ts`. In short: a last segment that is a command word is the verb (`POST /api/devices/sign-out-all` is `devices.signOutAll`), and so is a hyphenated last segment led by one on any method but `GET` (`POST /api/auth/revoke-session` is `auth.revokeSession`); a `GET` is `list` on a collection path, one the document also has with a `{param}` added (`GET /api/sessions` beside `/api/sessions/{sessionId}` is `sessions.list`), and also when it pages, declaring a `limit` or `cursor` query parameter (`GET /api/rooms/{id}/entries` is `rooms.listEntries`); every list pages by cursor, so every list ends up `list`. Otherwise a `GET` is `get` (`sessions.get`, `health.getDeep`); `POST`, `PUT`/`PATCH` and `DELETE` are `create`, `update` and `delete` (`sessions.createMessages`).
+- **Every other operation gets a derived id**, `${group}.${verb}${Resource}`, from its method, the document's paths and the operation's query parameters, never from a response schema, so adding a field to a body renames nothing. The rule and a table of examples are in the module doc of `services/core/openapi/operation-ids.ts`. In short: a last segment that is a command word is the verb (`POST /api/agents/{agentId}/pause` is `agents.pause`), and so is a hyphenated last segment led by one on any method but `GET` (`POST /api/auth/revoke-session` is `auth.revokeSession`); a `GET` is `list` on a collection path, one the document also has with a `{param}` added (`GET /api/sessions` beside `/api/sessions/{sessionId}` is `sessions.list`), and also when it pages, declaring a `limit` or `cursor` query parameter (`GET /api/rooms/{id}/entries` is `rooms.listEntries`); every list pages by cursor, so every list ends up `list`. Otherwise a `GET` is `get` (`sessions.get`, `health.getDeep`); `POST`, `PUT`/`PATCH` and `DELETE` are `create`, `update` and `delete` (`sessions.createMessages`).
 
 **Every id is pinned.** `services/core/openapi/__tests__/operation-ids.snapshot.json` maps every `METHOD path` to its id, and `operation-ids-snapshot.test.ts` beside it fails with a line diff when any id changes, appears or goes. A new route changes it too, so commit the snapshot with the route. To accept a change on purpose:
 
@@ -305,15 +305,25 @@ One page for how a route is named. The lint rules enforce most of it; this says 
 
 **An action that is not create, read, update or delete becomes a noun under the thing.** The method says what happens; the last segment says what it happens to. Never end a path in a verb. Real changes (DOR-4982):
 
-| Before                                       | After                                       | Why                                                        |
-| -------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------- |
-| `POST /api/tasks/runs/{id}/cancel`           | `DELETE /api/tasks/runs/{id}`               | A cancel is the run going away: `DELETE` on the thing.     |
-| `POST /api/connectors/holds/{holdId}/cancel` | `DELETE /api/connectors/holds/{holdId}`     | The same cancel, on a hold.                                |
-| `POST /api/cloud/link/cancel`                | `DELETE /api/cloud/link-flows/current`      | The sign-in in progress is a thing you can remove.         |
-| `POST /api/workbench/probe`                  | `POST /api/workbench/port-checks`           | A check is made, so it is created: `POST` on `.../checks`. |
-| `POST /api/todo-promises/{id}/confirm`       | `POST /api/todo-promises/{id}/confirmation` | A confirmation is a thing that comes to exist.             |
+| Before                                       | After                                            | Why                                                        |
+| -------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------- |
+| `POST /api/tasks/runs/{id}/cancel`           | `DELETE /api/tasks/runs/{id}`                    | A cancel is the run going away: `DELETE` on the thing.     |
+| `POST /api/connectors/holds/{holdId}/cancel` | `DELETE /api/connectors/holds/{holdId}`          | The same cancel, on a hold.                                |
+| `POST /api/cloud/link/cancel`                | `DELETE /api/cloud/link-flows/current`           | The sign-in in progress is a thing you can remove.         |
+| `POST /api/workbench/probe`                  | `POST /api/workbench/port-checks`                | A check is made, so it is created: `POST` on `.../checks`. |
+| `POST /api/todo-promises/{id}/confirm`       | `POST /api/todo-promises/{id}/confirmation`      | A confirmation is a thing that comes to exist.             |
+| `POST /api/devices/sign-out-all`             | `DELETE /api/devices/sessions`                   | Signing out everywhere else removes the other sign-ins.    |
+| `POST /api/session-relay/passkeys/finish`    | `POST /api/session-relay/passkeys/registrations` | The passkey's registration is what is made.                |
+
+The second passkey path is not `POST .../passkeys` because the login gate lets that one path through with no session, by path alone: a shorter path would let the list and the removals through too.
 
 The command words the lint refuses are in `COMMAND_WORDS` in `scripts/api-lint/rules.ts` (`verb-path`).
+
+**A few paths keep a command word on purpose.** Each is in `scripts/api-lint/verb-path-exceptions.ts` with its reason, and `verb-path` never counts it:
+
+- `POST /api/capabilities/{id}/invoke`: the documented RPC door onto every capability (ADR `261123-170830`).
+- `POST /api/auth/api-key/create` and `POST /api/auth/api-key/update`: Better Auth's own API key plugin paths. The library names them; this API serves them as they are.
+- `POST /api/hub/link`: a cloud-api contract path between a computer and its hub, which can run different versions. Renaming it is a contract change on both sides, not a rename here.
 
 **Every list pages by cursor.** `cursor` and `limit` go in, `nextCursor` comes out (`null` on the last page). A cursor the list did not give is a `400`, never read as page one. Paging must not change the order the app shows: write down today's order first and test that all pages read in that order.
 
@@ -420,7 +430,7 @@ The marketplace routes are mounted at `/api/marketplace` and backed by injected 
 | `POST`   | `/api/marketplace/cache/prune`                  | Remove cached packages no install needs (no options)                                                |
 | `GET`    | `/api/marketplace/packages`                     | Aggregate packages from all enabled sources                                                         |
 | `GET`    | `/api/marketplace/packages/:name`               | Fetch and validate a single package entry (`?marketplace=` to pin source)                           |
-| `POST`   | `/api/marketplace/packages/:name/preview`       | Build a `PermissionPreview` without installing                                                      |
+| `POST`   | `/api/marketplace/packages/:name/previews`      | Build a `PermissionPreview` without installing                                                      |
 | `POST`   | `/api/marketplace/packages/:name/install`       | Install a package (`{ marketplace?, source?, force?, yes?, projectPath? }`)                         |
 | `POST`   | `/api/marketplace/packages/:name/uninstall`     | Uninstall a package (`{ purge?, projectPath? }`)                                                    |
 | `POST`   | `/api/marketplace/packages/:name/update-checks` | Advisory update check; applying one goes through `POST /updates`                                    |
@@ -604,7 +614,7 @@ Fetch the current task list (task state, built from `TaskCreate`/`TaskUpdate` to
 - `304` - Not Modified (when `If-None-Match` matches current `ETag`)
 - `404` - Session not found
 
-### POST /api/sessions/:sessionId/tasks/:taskId/stop
+### DELETE /api/sessions/:sessionId/tasks/:taskId
 
 Stop a running background task (subagent or bash command). Delegates to the active runtime's `stopTask`. A capability the mount serves (`sessions.stop_task`), person-only: an agent or a program with an `Authorization` header gets `403 person_only`. Works from a sign-in on your network, since it only lowers power.
 
@@ -615,6 +625,18 @@ Stop a running background task (subagent or bash command). Delegates to the acti
 - `404` - `session_not_found`.
 - `409` - `task_not_running`: that task already stopped.
 - `500` - The runtime threw.
+
+### POST /api/sessions/:sessionId/background-stops
+
+Stop every background task the chat holds, whichever reply started it: background commands, helper agents and watchers ("Stop all background work", DOR-3844). It stops what it can see was started by the chat. The computer face's `stopBackgroundWork` asks the chat's runtime. A capability the mount serves (`chat.stop_background_work`), person-only: an agent or a program with an `Authorization` header gets `403 person_only`. Works from a sign-in on your network, since it only lowers power.
+
+Body: `{ requestId?: uuid }`, a fresh id per press, so a retried request saves one line.
+
+**Responses:**
+
+- `200` - `{ answer }`, one of `none` (nothing was running), `ended` (everything it could see stopped), `may-remain` (some may still be running) or `unsupported` (this chat's runtime cannot say what it runs in the background: OpenCode, Doe). Never a count. On `ended` and `may-remain` the chat shows a line, saved as a chat-message `stop` row with no sender chat, and its next turn is told once. On Codex, work started in a reply that is still open is reached by that reply's own Stop.
+- `400` - Invalid session ID.
+- `404` - `session_not_found`.
 
 ### POST /api/sessions/:sessionId/interrupt
 
@@ -1067,7 +1089,7 @@ Grouped request/response exchanges with human-readable labels. Builds structured
 - `200` - `{ conversations: Conversation[] }`
 - `500` - Server error
 
-### GET /api/relay/messages/:id
+### GET /api/relay/messages/:messageId
 
 Get a single message by ID.
 
@@ -1144,7 +1166,7 @@ Relay system metrics.
 
 - `200` - `{ totalMessages: number, totalEndpoints: number, totalDeadLetters: number }`
 
-### GET /api/relay/messages/:id/trace
+### GET /api/relay/messages/:messageId/trace
 
 Get delivery trace for a specific message. Available only when Relay is on.
 

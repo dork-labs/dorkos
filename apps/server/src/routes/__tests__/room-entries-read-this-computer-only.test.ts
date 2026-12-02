@@ -29,6 +29,7 @@ import { createRoomSubsystem, getRoomService, setRoomService } from '../../servi
 import { env } from '../../env.js';
 import roomsRouter from '../rooms.js';
 import '../../__tests__/wire-member-directory.js';
+import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 
 const HOST = `localhost:${env.DORKOS_PORT}`;
 const INGRESS = 'x-test-front-door-ingress';
@@ -82,9 +83,9 @@ beforeAll(async () => {
   const owner = service.authorRegistry.localHuman().id;
   roomId = service.createRoom(
     { kind: 'channel', title: 'Launch', members: [], agentPaths: [] },
-    owner
+    viewerOf(service, owner)
   ).id;
-  service.post(roomId, { authorId: owner, text: ENTRY_TEXT });
+  service.post(roomId, viewerOf(service, owner), { authorId: owner, text: ENTRY_TEXT });
 }, 60_000);
 
 afterAll(() => {

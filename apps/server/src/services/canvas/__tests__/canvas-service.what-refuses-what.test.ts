@@ -2,7 +2,11 @@ import { ANA, agents, jsonContent, applyAs, st } from './canvas-service.fixtures
 import { describe, it, expect } from 'vitest';
 import type { UiCommand } from '@dorkos/shared/schemas';
 import { RoomError } from '../../rooms/room-errors.js';
-import { createRoomHarness, scriptedRunner } from '../../rooms/__tests__/room-test-harness.js';
+import {
+  createRoomHarness,
+  scriptedRunner,
+  viewerOf,
+} from '../../rooms/__tests__/room-test-harness.js';
 import {
   MAX_ROOM_CANVAS_DOCUMENTS,
   NOT_IN_A_ROOM_MESSAGE,
@@ -60,7 +64,7 @@ describe('RoomCanvasService.apply', () => {
 
     it('refuses every write on an archived room BEFORE the table is touched', () => {
       applyAs(st.ana, 'turn-1', { action: 'open_canvas', content: jsonContent('before') });
-      st.service.updateRoom(st.room.id, st.human, { archived: true });
+      st.service.updateRoom(st.room.id, viewerOf(st.service, st.human), { archived: true });
 
       const result = applyAs(st.ana, 'turn-2', {
         action: 'open_canvas',
@@ -253,7 +257,7 @@ describe('RoomCanvasService.apply', () => {
       });
       const clockedRoom = clocked.service.createRoom(
         { kind: 'channel', title: 'Clocked', members: [], agentPaths: [ANA] },
-        clocked.human
+        clocked.viewer
       );
       const clockedAna = clocked.authors.resolveAgent(ANA, 'Ana').id;
       const doc = clocked.service.canvas.open(clockedRoom.id, clocked.human, jsonContent('plan'));

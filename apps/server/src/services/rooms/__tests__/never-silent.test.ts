@@ -34,6 +34,7 @@ import {
   scriptedRunner,
   settleUntil,
   type ScriptedTurnRunner,
+  viewerOf,
 } from './room-test-harness.js';
 import type { HarnessComputer } from './room-test-record.js';
 import type { TurnRun } from '../../runs/index.js';
@@ -80,7 +81,7 @@ function open(
       members: [],
       agentPaths: opts.agentPaths ?? ['/agents/ana', '/agents/bo'],
     },
-    harness.human
+    harness.viewer
   );
   const ana = harness.authors.resolveAgent('/agents/ana', 'ana').id;
   return {
@@ -104,7 +105,7 @@ function receiptsOn(w: Wired, entry: RoomEntry): string[] {
 
 function notices(w: Wired): string[] {
   return w.service
-    .listEntries(w.room.id, w.human, { limit: 200 })
+    .listEntries(w.room.id, viewerOf(w.service, w.human), { limit: 200 })
     .filter((e) => e.kind === 'notice')
     .map((e) => e.body.text);
 }
@@ -113,7 +114,10 @@ describe('the 👀 receipt', () => {
   it('goes on the moment an agent is picked, and comes off when its turn ends', async () => {
     const runner = gatedRunner();
     const w = open(runner);
-    const asked = w.service.post(w.room.id, { authorId: w.human, text: '@ana what is next?' });
+    const asked = w.service.post(w.room.id, viewerOf(w.service, w.human), {
+      authorId: w.human,
+      text: '@ana what is next?',
+    });
     expect(receiptsOn(w, asked)).toEqual([w.ana]);
 
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -127,10 +131,19 @@ describe('the 👀 receipt', () => {
 
   it('is the room’s alone: an agent cannot put 👀 on a message itself', () => {
     const w = open(scriptedRunner(() => null));
-    const asked = w.service.post(w.room.id, { authorId: w.human, text: 'hello' });
+    const asked = w.service.post(w.room.id, viewerOf(w.service, w.human), {
+      authorId: w.human,
+      text: 'hello',
+    });
     let code: string | undefined;
     try {
-      w.service.toggleReaction(w.room.id, asked.id, w.ana, ROOM_RECEIPT_EMOJI, true);
+      w.service.toggleReaction(
+        w.room.id,
+        asked.id,
+        viewerOf(w.service, w.ana),
+        ROOM_RECEIPT_EMOJI,
+        true
+      );
     } catch (err) {
       code = (err as { code?: string }).code;
     }
@@ -139,7 +152,10 @@ describe('the 👀 receipt', () => {
 
   it('is never put on an agent’s message', async () => {
     const w = open(scriptedRunner(() => null));
-    const said = w.service.post(w.room.id, { authorId: w.bo, text: '@ana deploy is out' });
+    const said = w.service.post(w.room.id, viewerOf(w.service, w.bo), {
+      authorId: w.bo,
+      text: '@ana deploy is out',
+    });
     await w.service.triggersIdle();
     expect(receiptsOn(w, said)).toEqual([]);
   });
@@ -150,7 +166,10 @@ describe('a busy chat is a wait, not a retry (T10b)', () => {
     const runner = scriptedRunner(() => 'done');
     const w = open(runner, { agentPaths: ['/agents/ana'] });
     w.computer.refuseAsBusy(1);
-    w.service.post(w.room.id, { authorId: w.human, text: '@ana what is next?' });
+    w.service.post(w.room.id, viewerOf(w.service, w.human), {
+      authorId: w.human,
+      text: '@ana what is next?',
+    });
     await settleUntil(() => waiting(w), 'the run waiting');
     expect(runner.turns).toHaveLength(0);
     // Its next try is the worker's backoff away; nothing is said meanwhile.
@@ -164,7 +183,10 @@ describe('a busy chat is a wait, not a retry (T10b)', () => {
     const runner = scriptedRunner(() => 'done');
     const w = open(runner, { agentPaths: ['/agents/ana'] });
     w.computer.refuseAsBusy(Number.POSITIVE_INFINITY);
-    const asked = w.service.post(w.room.id, { authorId: w.human, text: '@ana what is next?' });
+    const asked = w.service.post(w.room.id, viewerOf(w.service, w.human), {
+      authorId: w.human,
+      text: '@ana what is next?',
+    });
     await settleUntil(() => waiting(w), 'the run waiting');
     expect(receiptsOn(w, asked)).toEqual([w.ana]);
   });
@@ -173,9 +195,12 @@ describe('a busy chat is a wait, not a retry (T10b)', () => {
     const runner = scriptedRunner(() => 'done');
     const w = open(runner, { agentPaths: ['/agents/ana'] });
     w.computer.refuseAsBusy(Number.POSITIVE_INFINITY);
-    const asked = w.service.post(w.room.id, { authorId: w.human, text: '@ana what is next?' });
+    const asked = w.service.post(w.room.id, viewerOf(w.service, w.human), {
+      authorId: w.human,
+      text: '@ana what is next?',
+    });
     await settleUntil(() => waiting(w), 'the run waiting');
-    await w.service.haltRoom(w.room.id, w.human);
+    await w.service.haltRoom(w.room.id, viewerOf(w.service, w.human));
     await w.service.triggersIdle();
     expect(receiptsOn(w, asked)).toEqual([]);
     expect(w.run()).toMatchObject({
@@ -194,8 +219,11 @@ function waiting(w: Wired): boolean {
 describe('when nobody can answer', () => {
   it('stays quiet in a channel whose person chose no lead', async () => {
     const w = open(scriptedRunner(() => null));
-    w.service.updateRoom(w.room.id, w.human, { leadAuthorId: null });
-    w.service.post(w.room.id, { authorId: w.human, text: 'what is next?' });
+    w.service.updateRoom(w.room.id, viewerOf(w.service, w.human), { leadAuthorId: null });
+    w.service.post(w.room.id, viewerOf(w.service, w.human), {
+      authorId: w.human,
+      text: 'what is next?',
+    });
     await w.service.triggersIdle();
     expect(notices(w)).toEqual([]);
   });
@@ -206,17 +234,21 @@ describe('when nobody can answer', () => {
       scriptedRunner(() => null),
       { agentPaths: [] }
     );
-    const first = w.service.post(w.room.id, { authorId: w.human, text: 'hello?' });
+    const first = w.service.post(w.room.id, viewerOf(w.service, w.human), {
+      authorId: w.human,
+      text: 'hello?',
+    });
     await w.service.triggersIdle();
-    w.service.post(w.room.id, { authorId: w.human, text: 'anyone?' });
+    w.service.post(w.room.id, viewerOf(w.service, w.human), { authorId: w.human, text: 'anyone?' });
     await w.service.triggersIdle();
 
     // A stored line would bump unread counts in people-only channels, so the
     // app shows the hint instead and the log carries the reason.
-    expect(w.service.listEntries(w.room.id, w.human, { limit: 50 }).map((e) => e.kind)).toEqual([
-      'post',
-      'post',
-    ]);
+    expect(
+      w.service
+        .listEntries(w.room.id, viewerOf(w.service, w.human), { limit: 50 })
+        .map((e) => e.kind)
+    ).toEqual(['post', 'post']);
     expect(reported).toHaveBeenCalledWith('[rooms] nobody was picked to answer a person', {
       roomId: w.room.id,
       entryId: first.id,
@@ -226,9 +258,12 @@ describe('when nobody can answer', () => {
 
   it('says nothing about a message that named only a person', async () => {
     const w = open(scriptedRunner(() => null));
-    w.service.updateRoom(w.room.id, w.human, { leadAuthorId: null });
+    w.service.updateRoom(w.room.id, viewerOf(w.service, w.human), { leadAuthorId: null });
     w.setHandle(w.human, 'dorian');
-    const posted = w.service.post(w.room.id, { authorId: w.human, text: '@dorian note to self' });
+    const posted = w.service.post(w.room.id, viewerOf(w.service, w.human), {
+      authorId: w.human,
+      text: '@dorian note to self',
+    });
     expect(posted.mentions).toEqual([w.human]);
     await w.service.triggersIdle();
     expect(notices(w)).toEqual([]);
@@ -236,7 +271,10 @@ describe('when nobody can answer', () => {
 
   it('says nothing when the message was for somebody', async () => {
     const w = open(scriptedRunner(() => 'on it'));
-    w.service.post(w.room.id, { authorId: w.human, text: '@ana what is next?' });
+    w.service.post(w.room.id, viewerOf(w.service, w.human), {
+      authorId: w.human,
+      text: '@ana what is next?',
+    });
     await w.service.triggersIdle();
     expect(notices(w)).toEqual([]);
   });
@@ -254,7 +292,10 @@ describe('out of usage', () => {
         return sessionId === runner.turns[0]?.sessionId ? { resetsAt } : null;
       },
     });
-    w.service.post(w.room.id, { authorId: w.human, text: '@ana what is next?' });
+    w.service.post(w.room.id, viewerOf(w.service, w.human), {
+      authorId: w.human,
+      text: '@ana what is next?',
+    });
     await w.service.triggersIdle();
     expect(asked).toHaveLength(1);
     const line = notices(w).at(-1) ?? '';
@@ -266,7 +307,10 @@ describe('out of usage', () => {
     const resetsAt = new Date(Date.now() - 60_000).toISOString();
     const runner = outcomeRunner(() => ({ text: null, unanswered: 'failed' }));
     const w = open(runner, { agentPaths: ['/agents/ana'], usageLimitFor: () => ({ resetsAt }) });
-    w.service.post(w.room.id, { authorId: w.human, text: '@ana what is next?' });
+    w.service.post(w.room.id, viewerOf(w.service, w.human), {
+      authorId: w.human,
+      text: '@ana what is next?',
+    });
     await w.service.triggersIdle();
     expect(notices(w).at(-1)).toContain('ran into a problem');
   });

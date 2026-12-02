@@ -35,6 +35,7 @@ import { ROOM_REPO_CAP_DEFAULTS } from '@dorkos/shared/room-repo';
 import type { RoomEntry, RoomWithRoster } from '@dorkos/shared/room-schemas';
 import { USER_CONFIG_DEFAULTS } from '@dorkos/shared/config-schema';
 import type { RoomTurnRequest } from '../room-trigger.js';
+import { viewerOfId } from './room-viewers.js';
 
 vi.mock('../../core/runtime-registry.js', () => ({
   runtimeRegistry: {
@@ -392,7 +393,7 @@ describe('the production wiring', () => {
     // A real enable: the sidecar, `git init -b main`, and the seeded `ROOM.md`
     // committed as the operator. Nothing here writes the file by hand, so what
     // the turn carries is what the enable route really produces.
-    const enabled = await service.enable(ROOM_ID, 'author-operator');
+    const enabled = await service.enable(ROOM_ID, viewerOfId('author-operator'));
     expect(enabled.created).toBe(true);
     setRoomRepoService(service);
 

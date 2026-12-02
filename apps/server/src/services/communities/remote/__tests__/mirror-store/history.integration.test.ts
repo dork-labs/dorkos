@@ -4,7 +4,7 @@ import type { CommunityEntry } from '@dorkos/shared/community-adapter';
 import { describe, expect, it } from 'vitest';
 import { authorOrigin } from '../../../../rooms/author-registry.js';
 import { RoomStore } from '../../../../rooms/room-store.js';
-import { agentLookupFor } from '../../../../rooms/__tests__/room-test-harness.js';
+import { agentLookupFor, viewerOf } from '../../../../rooms/__tests__/room-test-harness.js';
 import { RemoteMirrorStore } from '../../mirror-store.js';
 import { CommunityAgentEnrollmentStore } from '../../agent-enrollment-store.js';
 import { CommunityOutboxStore } from '../../community-outbox-store.js';
@@ -202,7 +202,7 @@ describe('RemoteMirrorStore', () => {
     const room = mirrors.ensureRoom(roomInput(REF_A, 'general', harness.human));
     mirrors.importEntries(REF_A, 'general', [nativeEntry(REF_A, 'general', 1)]);
     for (const text of ['local one', 'local two', 'local three']) {
-      harness.service.post(room.id, { authorId: harness.human, text });
+      harness.service.post(room.id, harness.viewer, { authorId: harness.human, text });
     }
     mirrors.importEntries(REF_A, 'general', [nativeEntry(REF_A, 'general', 2)]);
 
@@ -220,12 +220,12 @@ describe('RemoteMirrorStore', () => {
 
     // The public history tool reverses each backward page for the reader, but
     // uses the same anchor contract; combining the pages still keeps every row.
-    const historyNewest = harness.service.readHistory(room.id, harness.human, { limit: 2 });
-    const historyMiddle = harness.service.readHistory(room.id, harness.human, {
+    const historyNewest = harness.service.readHistory(room.id, harness.viewer, { limit: 2 });
+    const historyMiddle = harness.service.readHistory(room.id, harness.viewer, {
       before: historyNewest.at(-1)!.seq,
       limit: 2,
     });
-    const historyOldest = harness.service.readHistory(room.id, harness.human, {
+    const historyOldest = harness.service.readHistory(room.id, harness.viewer, {
       before: historyMiddle.at(-1)!.seq,
       limit: 2,
     });
@@ -256,11 +256,11 @@ describe('RemoteMirrorStore', () => {
     mirrors.importEntries(REF_A, 'general', [nativeEntry(REF_A, 'general', 1)]);
     mirrors.revoke(REF_A, harness.human);
 
-    expect(harness.service.listRooms(harness.human).map((item) => item.id)).not.toContain(room.id);
-    expect(harness.service.listMemberRooms(harness.human).map((item) => item.roomId)).not.toContain(
-      room.id
-    );
-    expect(() => harness.service.readHistory(room.id, harness.human, { limit: 10 })).toThrow(
+    expect(harness.service.listRooms(harness.viewer).map((item) => item.id)).not.toContain(room.id);
+    expect(
+      harness.service.listMemberRooms(harness.viewer).map((item) => item.roomId)
+    ).not.toContain(room.id);
+    expect(() => harness.service.readHistory(room.id, harness.viewer, { limit: 10 })).toThrow(
       'No such room'
     );
   });
@@ -271,16 +271,16 @@ describe('RemoteMirrorStore', () => {
     mirrors.importEntries(REF_A, 'general', [nativeEntry(REF_A, 'general', 1)]);
     mirrors.markStale(REF_A, harness.human);
 
-    expect(harness.service.readHistory(room.id, harness.human, { limit: 10 })).toHaveLength(1);
+    expect(harness.service.readHistory(room.id, harness.viewer, { limit: 10 })).toHaveLength(1);
     const other = harness.authors.resolveExternal({
       platformType: 'community',
       instanceId: REF_A,
       platformUserId: 'other',
       displayName: 'Other',
     });
-    expect(() => harness.service.readHistory(room.id, other.id, { limit: 10 })).toThrow(
-      'No such room'
-    );
+    expect(() =>
+      harness.service.readHistory(room.id, viewerOf(harness.service, other.id), { limit: 10 })
+    ).toThrow('No such room');
   });
 
   it('keeps authorized mirror caches readable but out of generic room lists', () => {
@@ -293,19 +293,25 @@ describe('RemoteMirrorStore', () => {
     });
 
     mirrors.importEntries(REF_A, 'general', [nativeEntry(REF_A, 'general', 1)]);
-    expect(harness.service.listRooms(harness.human).map((item) => item.id)).not.toContain(room.id);
-    expect(harness.service.listRooms(agent.id).map((item) => item.id)).not.toContain(room.id);
-    expect(harness.service.readHistory(room.id, harness.human, { limit: 10 })).toHaveLength(1);
+    expect(harness.service.listRooms(harness.viewer).map((item) => item.id)).not.toContain(room.id);
+    expect(
+      harness.service.listRooms(viewerOf(harness.service, agent.id)).map((item) => item.id)
+    ).not.toContain(room.id);
+    expect(harness.service.readHistory(room.id, harness.viewer, { limit: 10 })).toHaveLength(1);
 
     mirrors.markStale(REF_A, harness.human);
-    expect(harness.service.listRooms(agent.id).map((item) => item.id)).not.toContain(room.id);
+    expect(
+      harness.service.listRooms(viewerOf(harness.service, agent.id)).map((item) => item.id)
+    ).not.toContain(room.id);
 
     mirrors.ensureRoom({
       ...roomInput(REF_A, 'general', harness.human),
       accessors: [{ authorId: agent.id, responseMode: 'always' }],
     });
     mirrors.revoke(REF_A, harness.human);
-    expect(harness.service.listRooms(agent.id).map((item) => item.id)).not.toContain(room.id);
+    expect(
+      harness.service.listRooms(viewerOf(harness.service, agent.id)).map((item) => item.id)
+    ).not.toContain(room.id);
   });
 
   it('keeps a reply’s opaque remote entry data and repairs its parent after backfill', () => {
@@ -405,7 +411,10 @@ describe('RemoteMirrorStore', () => {
     ).toEqual(Array.from({ length: 150 }, (_, index) => `remote ${index + 1}`));
     expect(harness.runner.turns).toEqual([]);
 
-    harness.service.post(room.id, { authorId: harness.human, text: 'local question' });
+    harness.service.post(room.id, harness.viewer, {
+      authorId: harness.human,
+      text: 'local question',
+    });
     await harness.service.triggersIdle();
     const context = harness.runner.turns[0]?.roomContext;
     expect(context?.pending.map((entry) => entry.text)).toEqual(

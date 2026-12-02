@@ -15,6 +15,7 @@ import {
   createRoomHarness,
   outcomeRunner,
   settleUntil,
+  viewerOf,
 } from './room-test-harness.js';
 import { withStrangerMarkFlag as withFlag } from './stranger-mark-flag.js';
 
@@ -72,16 +73,25 @@ async function roomTurns(enabled: boolean): Promise<ObservedTurn[]> {
     harness.authors.linkToOwner(bridged.id, 'owner-account');
     const room = harness.service.createRoom(
       { kind: 'channel', title: 'Launch', members: [], agentPaths: ['/agents/ana'] },
-      harness.human
+      harness.viewer
     );
-    harness.service.addMember(room.id, harness.human, { authorId: teammate.id });
-    harness.service.addMember(room.id, harness.human, { authorId: bridged.id });
+    harness.service.addMember(room.id, harness.viewer, { authorId: teammate.id });
+    harness.service.addMember(room.id, harness.viewer, { authorId: bridged.id });
 
-    harness.service.post(room.id, { authorId: harness.human, text: '@ana owner message' });
+    harness.service.post(room.id, harness.viewer, {
+      authorId: harness.human,
+      text: '@ana owner message',
+    });
     await settleUntil(() => observed.length === 1, 'owner turn');
-    harness.service.post(room.id, { authorId: teammate.id, text: '@ana teammate message' });
+    harness.service.post(room.id, viewerOf(harness.service, teammate.id), {
+      authorId: teammate.id,
+      text: '@ana teammate message',
+    });
     await settleUntil(() => observed.length === 2, 'teammate turn');
-    harness.service.post(room.id, { authorId: bridged.id, text: '@ana bridged message' });
+    harness.service.post(room.id, viewerOf(harness.service, bridged.id), {
+      authorId: bridged.id,
+      text: '@ana bridged message',
+    });
     await settleUntil(() => observed.length === 3, 'bridged turn');
 
     return observed;

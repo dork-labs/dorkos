@@ -7,11 +7,14 @@ import type { CallerPrincipal } from '../../../lib/caller-principal.js';
 import { readOwnerAccount } from '../../core/auth/index.js';
 import { resolveOperatorAuthor } from '../operator-author.js';
 import type { RoomService } from '../room-service.js';
+import { authorRoomViewer, type RoomViewer } from '../../core/member-checks/member-gate.js';
+import { roomAuthorFacts } from './room-author-facts.js';
+import { roomWorkSpace } from './room-work-space.js';
 
 /** The two room facts an audience reads, at delivery time. */
 type RoomAudienceSource = {
   authorRegistry: RoomService['authorRegistry'];
-  requireMembership(roomId: string, authorId: string): unknown;
+  requireMembership(roomId: string, viewer: RoomViewer): unknown;
 };
 
 /**
@@ -32,7 +35,7 @@ export function roomAudience(
     try {
       const author = personAuthor(principal, rooms.authorRegistry);
       if (author.id === removedAuthorId) return true;
-      rooms.requireMembership(roomId, author.id);
+      rooms.requireMembership(roomId, authorRoomViewer(roomAuthorFacts(author), roomWorkSpace()));
       return true;
     } catch {
       return false;

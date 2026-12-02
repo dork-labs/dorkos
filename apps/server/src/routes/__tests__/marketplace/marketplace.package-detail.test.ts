@@ -132,8 +132,8 @@ describe('GET /packages/:name', () => {
   });
 });
 
-describe('POST /packages/:name/preview', () => {
-  const preview = (body: object = {}) => h.post('/packages/sample-plugin/preview', body);
+describe('POST /packages/:name/previews', () => {
+  const preview = (body: object = {}) => h.post('/packages/sample-plugin/previews', body);
 
   it('returns the preview, and what an install is held to', async () => {
     const pkgDir = staged({ 'run.sh': 'echo hi' });

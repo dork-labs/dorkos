@@ -393,11 +393,11 @@ async function fixture(variant: Variant = 'positive', projectPolicy?: 'eligible'
     turnLimitsEnabled: false,
     seatMover: () => mover,
   });
-  const { service, store, authors, human } = harness;
+  const { service, store, authors, human, viewer } = harness;
   service.handoffs.initializeDurable(() => {});
   const room = service.createRoom(
     { kind: 'channel', title: 'Recovery', members: [], agentPaths: [home] },
-    human
+    viewer
   );
   const roomId = room.id;
   const authorId = authors.resolveAgent(home, 'Fixture').id;

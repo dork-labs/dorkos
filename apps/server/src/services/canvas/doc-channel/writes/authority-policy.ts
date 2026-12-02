@@ -12,6 +12,7 @@ import type { DocChannelActor, DocChannelAuthorization } from '../authorization.
 import type { DocChannelGrants } from '../grants.js';
 import type { DocChannelStore, DocWriteIntentRow } from '../store.js';
 import { RoomError } from '../../../rooms/room-errors.js';
+import { authorRoomViewer } from '../../../core/member-checks/member-gate.js';
 import { DocChannelArchivedError } from '../authorization.js';
 import { DocRouteGrantError } from '../grant-policy.js';
 import { declaredRoute } from '../grant-policy.js';
@@ -144,7 +145,18 @@ export function requireCheckboxEditor(
     if (!author || (agent && author.mintedForManifestId !== claims.agentId))
       throw new CheckboxAuthorityRefusal('EDITOR_AUTHORITY_LOST');
     authorId = author.id;
-    checkboxAuthoritySync(deps.rooms.assertCanWriteFiles(scope.id, authorId));
+    // The claim-built author, a named author (member checks G8a): no route facts reach here.
+    // Its facts: an agent, or the person whose account (or none, the local person) the natural
+    // key above was built from.
+    const facts = agent
+      ? ({ authorId, kind: 'agent', account: null } as const)
+      : ({
+          authorId,
+          kind: 'human',
+          account: owner.kind === 'user' ? owner.userId : null,
+        } as const);
+    const viewer = authorRoomViewer(facts, deps.rooms.workSpace());
+    checkboxAuthoritySync(deps.rooms.assertCanWriteFiles(scope.id, viewer));
   } else throw new CheckboxAuthorityRefusal('DOCUMENT_SCOPE_CHANGED');
   const held = canvasEditorLockHolder(physical, time);
   if (held && held !== authorId) throw new CheckboxAuthorityRefusal('EDITOR_LOCKED');

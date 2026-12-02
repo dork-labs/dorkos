@@ -20,6 +20,7 @@ import {
   eq,
   inArray,
   isNull,
+  ne,
   or,
   type ChatMessageRow,
   type Db,
@@ -345,7 +346,35 @@ export class ChatMessageStore {
     return this.db
       .select()
       .from(chatMessages)
-      .where(and(eq(chatMessages.toSessionId, toSessionId), eq(chatMessages.kind, 'stop')))
+      .where(
+        and(
+          eq(chatMessages.toSessionId, toSessionId),
+          eq(chatMessages.kind, 'stop'),
+          // A person's "Stop all background work" has no sender chat (DOR-3844).
+          ne(chatMessages.fromSessionId, '')
+        )
+      )
+      .orderBy(asc(chatMessages.createdAt))
+      .all();
+  }
+
+  /**
+   * The times a person stopped all of a chat's background work (DOR-3844),
+   * oldest first: the lines its windows draw.
+   *
+   * @param toSessionId - The chat.
+   */
+  listBackgroundStopsOf(toSessionId: string): ChatMessageRow[] {
+    return this.db
+      .select()
+      .from(chatMessages)
+      .where(
+        and(
+          eq(chatMessages.toSessionId, toSessionId),
+          eq(chatMessages.kind, 'stop'),
+          eq(chatMessages.fromSessionId, '')
+        )
+      )
       .orderBy(asc(chatMessages.createdAt))
       .all();
   }

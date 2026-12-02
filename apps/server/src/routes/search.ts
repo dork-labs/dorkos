@@ -62,7 +62,7 @@ import { getRoomService } from '../services/rooms/index.js';
 import type { SearchAnswerer, SearchScope } from '../services/search/index.js';
 import { readableSessionIds } from '../services/audit/session-visibility.js';
 import { readerOfRequest } from './audit-reader.js';
-import { resolveCaller } from './room-caller.js';
+import { resolveCallerViewer } from './room-caller.js';
 import { sendRoomError } from './room-error-response.js';
 
 /** What the search router reads. It writes nothing and holds no state. */
@@ -86,7 +86,7 @@ export function createSearchRoutes(deps: SearchRouterDeps): Hono<ApiEnv> {
     let member: GateMember | undefined;
     try {
       const rooms = getRoomService();
-      const caller = resolveCaller(facts, 'read');
+      const caller = resolveCallerViewer(facts, 'read');
       const gate = memberGateForRoute(
         c,
         'GET /api/search',
@@ -116,7 +116,10 @@ export function createSearchRoutes(deps: SearchRouterDeps): Hono<ApiEnv> {
           }
         : memberMayAtRoute(c, member, 'search.all_sessions');
 
-      const answer = deps.answer({ rooms: rooms.searchScope(caller.id), sessions }, readQuery(c));
+      const answer = deps.answer(
+        { rooms: rooms.searchScope(caller.viewer()), sessions },
+        readQuery(c)
+      );
       if (!answer.ok) return problem(c, 'invalid_request', { detail: answer.detail });
       return c.json(answer.response);
     } catch (err) {

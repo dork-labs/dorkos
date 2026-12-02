@@ -154,7 +154,10 @@ describe('a stranger in a space (D10)', () => {
   it('frames the owner’s own turn there the same way, since strangers post in the room', async () => {
     const { harness, localRoom } = space();
 
-    harness.service.post(localRoom.id, { authorId: harness.human, text: 'local question' });
+    harness.service.post(localRoom.id, harness.viewer, {
+      authorId: harness.human,
+      text: 'local question',
+    });
     await harness.service.triggersIdle();
 
     const turn = harness.runner.turns[0]!;
@@ -169,7 +172,10 @@ describe('a stranger in a space (D10)', () => {
     // stranger's turn is this flag, never the row the owner's turn left behind.
     const { harness, bridge, room, localRoom } = space();
 
-    harness.service.post(localRoom.id, { authorId: harness.human, text: 'owner first' });
+    harness.service.post(localRoom.id, harness.viewer, {
+      authorId: harness.human,
+      text: 'owner first',
+    });
     await harness.service.triggersIdle();
     bridge.importLive(room, liveEntry(STRANGER, ['remote-ana']), LIVE);
     await harness.service.triggersIdle();
@@ -189,10 +195,16 @@ describe('a stranger in a space (D10)', () => {
     const runner = gatedRunner();
     const { harness, bridge, room, localRoom, agent } = space(undefined, runner);
 
-    harness.service.post(localRoom.id, { authorId: harness.human, text: 'owner, first turn' });
+    harness.service.post(localRoom.id, harness.viewer, {
+      authorId: harness.human,
+      text: 'owner, first turn',
+    });
     await settleUntil(() => runner.holdsFor(agent.id) === 1, 'the owner’s turn to be running');
     bridge.importLive(room, liveEntry(STRANGER, ['remote-ana']), LIVE);
-    harness.service.post(localRoom.id, { authorId: harness.human, text: 'owner, while busy' });
+    harness.service.post(localRoom.id, harness.viewer, {
+      authorId: harness.human,
+      text: 'owner, while busy',
+    });
 
     // Nothing reaches the running turn: both wait for a turn of their own.
     expect(runner.turns).toHaveLength(1);
@@ -211,7 +223,10 @@ describe('a stranger in a space (D10)', () => {
     const runner = gatedRunner();
     const { harness, bridge, room, localRoom, agent } = space(undefined, runner);
 
-    harness.service.post(localRoom.id, { authorId: harness.human, text: 'owner first' });
+    harness.service.post(localRoom.id, harness.viewer, {
+      authorId: harness.human,
+      text: 'owner first',
+    });
     await settleUntil(() => runner.holdsFor(agent.id) === 1, 'the owner’s turn to be running');
     bridge.importLive(room, liveEntry(STRANGER, ['remote-ana']), LIVE);
 

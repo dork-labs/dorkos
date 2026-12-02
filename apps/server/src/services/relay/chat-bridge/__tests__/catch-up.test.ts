@@ -14,7 +14,17 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { createRoomHarness, scriptedRunner } from '../../../rooms/__tests__/room-test-harness.js';
 import { buildBusyNotice } from '../../../rooms/notices/notice-copy.js';
 import { BridgeCatchUp, type ChatBridgeDelivery } from '../index.js';
-import { AGENT_PATH, agentLookup, bindingRow, useDeliveryFixture } from './deliver.fixtures.js';
+import {
+  AGENT_PATH,
+  BINDING_ID,
+  agentLookup,
+  bindingRow,
+  useDeliveryFixture,
+} from './deliver.fixtures.js';
+import {
+  openOwnerAccountWorld,
+  UNREADABLE_OWNER_ACCOUNT,
+} from '../../../../__tests__/owner-account-unreadable.js';
 
 describe('BridgeCatchUp (chats-as-channels §6.1)', () => {
   const t = useDeliveryFixture();
@@ -25,7 +35,7 @@ describe('BridgeCatchUp (chats-as-channels §6.1)', () => {
 
   /** A bridged DM on chat 555 with one inbound message to answer. */
   function bridgedDm() {
-    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'));
+    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'), t.harness.viewer);
     delivery = makeDelivery(bindingRow(room.id, '555'));
     catchUp = new BridgeCatchUp({
       bridges: t.harness.bridges,
@@ -123,5 +133,36 @@ describe('BridgeCatchUp (chats-as-channels §6.1)', () => {
     expect(t.harness.bridges.findRefByEntry(repeat.id)).toBeNull();
     expect(t.harness.bridges.findRefByEntry(behind.id)?.direction).toBe('outbound');
     expect(cursor(room.id)).toBe(behind.seq);
+  });
+
+  it('redoes a forced unbridge the owner account kept from running, once it reads (G8a)', async () => {
+    // Purpose (member checks G8a; Security and t1m on the unbridge): fails if an unbridge skipped
+    // while the owner account cannot be read is not redone from saved state by the next scan.
+    const world = openOwnerAccountWorld();
+    try {
+      t.harness = createRoomHarness({
+        agents: agentLookup,
+        runner: scriptedRunner(() => null),
+        ownerUserId: UNREADABLE_OWNER_ACCOUNT,
+      });
+      const { room } = bridgedDm();
+      t.operatorPost(room.id, 'to a chat that blocked the bot');
+      t.nextAdapterResult = () => ({
+        success: false,
+        code: 'chat_unavailable',
+        error: 'Forbidden: bot was blocked by the user',
+      });
+      world.breakRead();
+      await catchUp.scanRoom(room.id);
+      expect(t.bindingRows.get(BINDING_ID)?.bridge).toBe('room');
+      expect(t.harness.store.getRoom(room.id)?.archived).toBe(false);
+
+      world.mendRead();
+      await catchUp.scanRoom(room.id);
+      expect(t.bindingRows.get(BINDING_ID)).toMatchObject({ bridge: 'off', roomId: null });
+      expect(t.harness.store.getRoom(room.id)?.archived).toBe(true);
+    } finally {
+      world.close();
+    }
   });
 });

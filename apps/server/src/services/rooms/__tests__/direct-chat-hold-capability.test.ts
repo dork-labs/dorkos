@@ -53,7 +53,7 @@ async function postIntoDirectChat(ctx: { userId?: string }) {
   });
   const dm = h.service.createRoom(
     { kind: 'dm', title: 'Ana', members: [], agentPaths: ['/agents/ana'] },
-    h.human
+    h.viewer
   );
   const out = await registry.invoke(
     'rooms.post',

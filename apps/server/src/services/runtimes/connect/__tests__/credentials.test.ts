@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { EventEmitter } from 'node:events';
-import { USER_CONFIG_DEFAULTS, type UserConfig } from '@dorkos/shared/config-schema';
+import { UserConfigSchema, type UserConfig } from '@dorkos/shared/config-schema';
 import {
   DefaultCredentialProvider,
   type CredentialProvider,
@@ -38,12 +38,19 @@ function fakeConfig(): ConfigReadWrite & { state: Partial<UserConfig> } {
     providers: {},
     runtimes: {
       doe: { enabled: true, inference: null, defaultModel: null, defaultTrustStop: null },
-      environment: { inherit: { claudeCode: [], codex: [], opencode: [], doe: [] } },
+      environment: UserConfigSchema.shape.runtimes.parse(undefined).environment,
       default: 'claude-code',
       defaultTrustStop: null,
       maxAgentChats: 8,
       agentsUseMainSignIn: false,
-      loadGate: USER_CONFIG_DEFAULTS.runtimes.loadGate,
+      loadGate: {
+        enabled: true,
+        maxLoad: 16,
+        slots: 1,
+        maxWaitMinutes: 60,
+        hardCapMinutes: 240,
+        heavyCommands: { add: [], remove: [] },
+      },
       claudeCode: {
         defaultAccount: null,
         accounts: [],

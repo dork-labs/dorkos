@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RoomWithRoster } from '@dorkos/shared/room-schemas';
 import { RUN_LEASE_MS } from '../../runs/index.js';
 import { RUNS } from '../../../config/constants.js';
-import { gatedRunner, outcomeRunner, settleUntil } from './room-test-harness.js';
+import { gatedRunner, outcomeRunner, settleUntil, viewerOf } from './room-test-harness.js';
 import { boot, hops, type World } from './room-waiting-runs.fixtures.js';
 
 afterEach(() => {
@@ -20,7 +20,7 @@ afterEach(() => {
 /** The room's lines about Ana: notice code and text. */
 function linesAboutAna(w: World, room: RoomWithRoster): Array<{ notice?: string; text: string }> {
   return w.h.service
-    .listEntries(room.id, w.h.human, { limit: 100 })
+    .listEntries(room.id, w.h.viewer, { limit: 100 })
     .filter((entry) => entry.kind === 'notice' && entry.body.subjectAuthorId === w.ana)
     .map((entry) => ({ notice: entry.body.notice, text: entry.body.text }));
 }
@@ -46,7 +46,10 @@ async function dieMidTurn(opts: {
   before.ask(room, '@ana is the build green?');
   await settleUntil(() => runner.holdsFor(before.ana) === 1, 'Ana mid-turn');
   if (opts.posted) {
-    before.h.service.postFromTool(room.id, { authorId: before.ana, text: 'Green.' });
+    before.h.service.postFromTool(room.id, viewerOf(before.h.service, before.ana), {
+      authorId: before.ana,
+      text: 'Green.',
+    });
   }
   const run = before.runOf(room)!;
   if (opts.ending) before.h.computer!.end(run.id, opts.ending);
@@ -118,7 +121,7 @@ describe('a turn DorkOS restarted under, carried on by nothing', () => {
 
   it('past the age bound still writes its line once, starts and notifies nothing, and counts as unread', async () => {
     const summaryOf = (w: World) =>
-      w.h.service.listRooms(w.h.human).find((r) => r.id === w.rooms[0]!.id)!;
+      w.h.service.listRooms(w.h.viewer).find((r) => r.id === w.rooms[0]!.id)!;
     let before = { unread: 0, mentions: 0 };
     const { room, after, run } = await dieMidTurn({
       downMs: RUNS.RESTART_AGE_BOUND_MS,
@@ -236,7 +239,7 @@ describe('the one key a turn’s line is written under', () => {
     const first = w.h.service.postNotice(room.id, body, undefined, undefined, 'room-outcome:c1');
     const second = w.h.service.postNotice(room.id, body, undefined, undefined, 'room-outcome:c1');
     expect(second.id).toBe(first.id);
-    const notices = w.h.service.listEntries(room.id, w.h.human, { limit: 50 });
+    const notices = w.h.service.listEntries(room.id, w.h.viewer, { limit: 50 });
     expect(notices.filter((entry) => entry.kind === 'notice')).toHaveLength(1);
   });
 });

@@ -309,7 +309,18 @@ async function requestAccess(
     );
   }
   const registry = requireRegistry(deps);
-  const target = findRequestedAction(registry, input.action, callingSurface(context));
+  const found = findRequestedAction(registry, input.action, callingSurface(context));
+  // A tool this caller's runtime is not shown is not callable (security M3), so asking for it
+  // reads exactly like asking for one that does not exist (C10-5, W1). A Blocked tool is not
+  // in this set: asking past Blocked is this tool's job (W1b).
+  const hidden = context.runtimeHiddenToolNames;
+  const target = found && hidden?.has(found.surfaces.mcp?.toolName ?? '') ? undefined : found;
+  if (!target && hidden?.has(bareToolName(input.action))) {
+    refuse(
+      'UNKNOWN_ACTION',
+      `There is no action called "${input.action}". Name the tool you were told about.`
+    );
+  }
   if (!target) {
     const bare = bareToolName(input.action);
     // A DorkOS tool by its old name, moved onto the registry and gated by that name (C9a, C9b),

@@ -136,7 +136,7 @@ describe('runInstall', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const [previewUrl] = fetchMock.mock.calls[0];
     const [installUrl] = fetchMock.mock.calls[1];
-    expect(previewUrl).toContain('/api/marketplace/packages/demo-pkg/preview');
+    expect(previewUrl).toContain('/api/marketplace/packages/demo-pkg/previews');
     expect(installUrl).toContain('/api/marketplace/packages/demo-pkg/install');
 
     const allLogs = logSpy.mock.calls.map((c) => String(c[0])).join('\n');

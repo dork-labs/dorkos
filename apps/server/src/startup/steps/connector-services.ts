@@ -1,4 +1,7 @@
 import { HandoffTerminalSource } from '../../services/rooms/handoff/handoff-terminal-source.js';
+import { OwnerAccountUnreadableError } from '../../services/core/auth/index.js';
+import { ownerRoomViewerOrWait } from '../../services/rooms/service/owner-room-viewer-or-wait.js';
+import type { RoomService } from '../../services/rooms/room-service.js';
 import { HandoffOutboxStore } from '../../services/rooms/handoff/outbox/handoff-outbox-store.js';
 /**
  * The connector services built on the registered providers: sign-in refresh,
@@ -55,6 +58,43 @@ import type { WireRoomsResult } from './rooms.js';
 import type { ClaimDataDirectoryResult } from './data-directory.js';
 import type { ServerRefs } from '../server-refs.js';
 
+/**
+ * What the connector-event room destination check answers while the owner account cannot be
+ * read: "try again later", never "no" (member checks G8a; t1m and Security t2d). It throws the
+ * typed failed read, so the event's own capped retry (`ConnectorEventDelivery`, before dispatch)
+ * tries it again, and the event reaches no room meanwhile. The helper never keeps or re-runs it.
+ * The one spot to change if this should answer "no": return `false` instead.
+ */
+function roomDestinationWhileOwnerUnreadable(): never {
+  throw new OwnerAccountUnreadableError();
+}
+
+/**
+ * Whether a connector event may go to a room: the room, as the owner sees it, is live and holds
+ * the subscribing agent. While the owner account cannot be read it answers "try again later"
+ * ({@link roomDestinationWhileOwnerUnreadable}), never "no".
+ *
+ * @param rooms - The room service.
+ * @param roomId - The destination room.
+ * @param agentPath - The subscribing agent's directory, when Mesh knows it.
+ * @throws {OwnerAccountUnreadableError} While the owner account cannot be read.
+ */
+export function authorizeRoomDestination(
+  rooms: Pick<RoomService, 'authorRegistry' | 'getRoom' | 'listAgentMembers'>,
+  roomId: string,
+  agentPath: string | undefined
+): boolean {
+  const viewer =
+    ownerRoomViewerOrWait(rooms.authorRegistry) ?? roomDestinationWhileOwnerUnreadable();
+  const room = rooms.getRoom(roomId, viewer);
+  return Boolean(
+    room &&
+    !room.archived &&
+    agentPath &&
+    rooms.listAgentMembers(roomId).some((member) => member.agentPath === agentPath)
+  );
+}
+
 /** What {@link wireConnectorServices} reads from the startup steps before it. */
 export interface WireConnectorServicesInput {
   connectorRegistry: WireCoreStoresResult['connectorRegistry'];
@@ -66,7 +106,6 @@ export interface WireConnectorServicesInput {
   connectorAuthorityCleanup: WireCoreStoresResult['connectorAuthorityCleanup'];
   connectorOwner: WireCoreStoresResult['connectorOwner'];
   roomService: WireRoomsResult['roomService'];
-  resolveOperatorAuthorId: WireRoomsResult['resolveOperatorAuthorId'];
   connectorEventSubscriptions: WireConnectorEventsAndApprovalsResult['connectorEventSubscriptions'];
   connectorEventSettings: WireConnectorEventsAndApprovalsResult['connectorEventSettings'];
   connectorEventIngress: WireConnectorEventsAndApprovalsResult['connectorEventIngress'];
@@ -95,7 +134,6 @@ export async function wireConnectorServices(refs: ServerRefs, built: WireConnect
     connectorAuthorityCleanup,
     connectorOwner,
     roomService,
-    resolveOperatorAuthorId,
     connectorEventSubscriptions,
     connectorEventSettings,
     connectorEventIngress,
@@ -266,16 +304,8 @@ export async function wireConnectorServices(refs: ServerRefs, built: WireConnect
       if (!connectorOwnsAgent(owner, agentId)) return false;
       if (destination.kind === 'agent') return destination.id === agentId;
       if (destination.kind === 'room') {
-        const room = roomService.getRoom(destination.id, resolveOperatorAuthorId());
         const agentPath = refs.meshCore?.getProjectPath(agentId);
-        return Boolean(
-          room &&
-          !room.archived &&
-          agentPath &&
-          roomService
-            .listAgentMembers(destination.id)
-            .some((member) => member.agentPath === agentPath)
-        );
+        return authorizeRoomDestination(roomService, destination.id, agentPath);
       }
       const binding = refs.adapterManager?.getBindingStore()?.getById(destination.id);
       return Boolean(

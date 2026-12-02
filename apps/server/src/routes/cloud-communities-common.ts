@@ -2,7 +2,6 @@
 import type { IncomingMessage } from 'node:http';
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import type { Context } from 'hono';
-import type { CloudCommunityRefusal } from '@dorkos/shared/cloud-schemas';
 import { problem } from '@dorkos/http-kit';
 import type { ProblemCode } from '@dorkos/shared/problem';
 import { noRoomSentence } from '@dorkos/shared/move-sizes';
@@ -10,36 +9,23 @@ import type { ApiEnv } from '../http/api-chain.js';
 import type { AccountOwnerWording } from './cloud-owner-bar.js';
 import { problemOf } from '../services/core/cloud/v1-client.js';
 import { StagingError } from '../services/core/cloud/community-move-upload.js';
+import {
+  SPACE_UNREACHABLE,
+  spaceWriteRefusal,
+} from '../services/core/cloud/cloud-write-refusals.js';
 import { logger, logError } from '../lib/logger.js';
 
-/** What a person reads when the hosting service could not be reached. */
-export const UNREACHABLE = 'Couldn’t reach your DorkOS account. Try again.';
-
-/** What a person reads when this DorkOS is not linked to an account. */
-export const NOT_LINKED = 'This DorkOS is not linked to a DorkOS account.';
-
 /**
- * What each hosted-space write says when it refuses a caller that is not the
- * person who owns this install. Each one acts as the DorkOS account (it may
- * use the account's space allowance, or hand out the link that makes someone a
- * space's owner), so each runs the owner bar before anything else.
+ * What moving a space says when it refuses a caller that is not the person who
+ * owns this install: a move acts as the DorkOS account, so each move write runs
+ * the owner bar before anything else. Starting, keeping and reopening a space
+ * and its claim link are account doors on the capability mount
+ * (`services/core/cloud/cloud-account-capabilities.ts`).
  */
 export const OWNER_ONLY = {
-  start: {
-    personOnly: 'Only you can start a space on your DorkOS account, from the DorkOS app.',
-    action: 'start a space on the DorkOS account',
-  },
   move: {
     personOnly: 'Only you can move a space to your DorkOS account, from the DorkOS app.',
     action: 'move a space to the DorkOS account',
-  },
-  claimLink: {
-    personOnly: 'Only you can open the link that makes you a space’s owner, from the DorkOS app.',
-    action: 'open the link that makes someone a space’s owner',
-  },
-  keep: {
-    personOnly: 'Only you can choose which spaces stay open, from the DorkOS app.',
-    action: 'choose which spaces stay open',
   },
 } as const satisfies Record<string, AccountOwnerWording>;
 
@@ -131,34 +117,15 @@ export function stagingProblem(c: Context, error: StagingError): Response {
 }
 
 /**
- * Answer a failed write in words a person can act on.
- *
- * The service's own problem envelope when it described the refusal; otherwise
- * one plain sentence, never the error's own text. Marked `mayExist` when the
- * write may still have gone through: the service could not be reached, or it
- * answered with a server error (5xx), which does not say nothing was made.
- * A refusal it described with a 4xx made nothing.
+ * Answer a failed write in words a person can act on, with HTTP 200
+ * (`spaceWriteRefusal`).
  *
  * @param c - The request's context.
  * @param error - What the write rejected with.
  * @param what - What was being done, for the log line.
  */
 export function writeFailed(c: Context<ApiEnv>, error: unknown, what: string) {
-  const problem = problemOf(error);
-  if (problem !== null) {
-    return c.json({
-      ok: false,
-      problem,
-      ...(problem.status >= 500 ? { mayExist: true as const } : {}),
-    } satisfies CloudCommunityRefusal);
-  }
-  // A Problem was answered above, so this is a failure with no code to name.
-  logger.warn(`[Cloud] Could not ${what}`, logError(error));
-  return c.json({
-    ok: false,
-    message: UNREACHABLE,
-    mayExist: true,
-  } satisfies CloudCommunityRefusal);
+  return c.json(spaceWriteRefusal(error, what));
 }
 
 /**
@@ -175,7 +142,7 @@ export function readFailed(c: Context<ApiEnv>, error: unknown, what: string) {
     code: cause?.code,
     status: cause?.status,
   });
-  return problem(c, 'upstream_unavailable', { detail: UNREACHABLE });
+  return problem(c, 'upstream_unavailable', { detail: SPACE_UNREACHABLE });
 }
 
 /**

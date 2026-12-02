@@ -7,6 +7,7 @@
  *
  * @module scripts/api-lint/rules
  */
+import { VERB_PATH_EXCEPTIONS } from './verb-path-exceptions.ts';
 import {
   erasedPath,
   groupOf,
@@ -131,13 +132,6 @@ export const ALLOWED_VERBS: readonly string[] = [
 ];
 
 /**
- * Whole paths that end in a command word on purpose. `POST /api/capabilities/{id}/invoke`
- * is the documented RPC projection of every capability (ADR 261123-170830), not a
- * resource that lost its noun, so `verb-path` never counts it. Keep this list short.
- */
-export const ALLOWED_VERB_PATHS: readonly string[] = ['/api/capabilities/{id}/invoke'];
-
-/**
  * Schemas a 4xx or 5xx body may reference: the RFC 9457 `Problem` every route
  * answers with (ADR 261123-170831), and the few shared answers that are not
  * problems on purpose: the login gate's `AuthRequired` 401, and the two 428
@@ -236,7 +230,7 @@ export function duplicateOperationIds(doc: OpenApiDocument): Record<string, stri
 export function verbPathItems(doc: OpenApiDocument): Items {
   const items: Items = {};
   for (const path of Object.keys(doc.paths)) {
-    if (ALLOWED_VERB_PATHS.includes(path)) continue;
+    if (VERB_PATH_EXCEPTIONS.has(path)) continue;
     for (const segment of segments(path)) {
       if (!isParam(segment) && isCommandWord(segment)) {
         add(items, groupOf(path), `${path} (${segment})`);

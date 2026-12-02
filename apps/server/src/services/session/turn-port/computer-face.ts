@@ -6,6 +6,7 @@
  *
  * @module services/session/turn-port/computer-face
  */
+import type { BackgroundStopAnswer } from '@dorkos/shared/agent-runtime';
 import type { InterruptReceipt } from '@dorkos/shared/schemas';
 import type { HandOverReceipt, HandOverRefusal } from '@dorkos/shared/turn-hand-over';
 import type { TurnAccountFacts, TurnAccountFactsQuestion } from '@dorkos/shared/turn-account';
@@ -82,6 +83,15 @@ export interface ComputerTurnPort {
    * @param question - The run's chat, runtime, folder and hinted account.
    */
   accountFacts?(question: TurnAccountFactsQuestion): Promise<TurnAccountFacts>;
+  /**
+   * Stop every background task one chat holds, whichever reply started it
+   * ("Stop all background work", DOR-3844). The one per-chat verb on this
+   * face. Plain data both ways; a face or runtime that cannot do it answers
+   * `unsupported`, never silence and never a count.
+   *
+   * @param sessionId - The chat.
+   */
+  stopBackgroundWork(sessionId: string): Promise<BackgroundStopAnswer>;
 }
 
 let installed: ComputerTurnPort | undefined;

@@ -231,7 +231,8 @@
         "codex": [],
         "doe": [],
         "opencode": []
-      }
+      },
+      "pathPrepend": []
     },
     "loadGate": {
       "enabled": true,

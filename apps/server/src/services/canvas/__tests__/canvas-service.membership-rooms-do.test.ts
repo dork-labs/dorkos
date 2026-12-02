@@ -11,7 +11,11 @@ import {
 import { describe, it, expect } from 'vitest';
 import type { UiCommand } from '@dorkos/shared/schemas';
 import { RoomError } from '../../rooms/room-errors.js';
-import { createRoomHarness, scriptedRunner } from '../../rooms/__tests__/room-test-harness.js';
+import {
+  createRoomHarness,
+  scriptedRunner,
+  viewerOf,
+} from '../../rooms/__tests__/room-test-harness.js';
 import { canvasChangeSentence } from '../../rooms/canvas/room-canvas-service.js';
 import { registerClaudeCodeFacts } from '../../../startup/register-claude-code-facts.js';
 
@@ -66,7 +70,7 @@ describe('RoomCanvasService.apply', () => {
       // A room archived mid-turn is the reachable case, and it must not reject
       // out of a collector whose `closed` promise never rejects.
       applyAs(st.ana, 'turn-1', { action: 'open_canvas', content: jsonContent('one') });
-      st.service.updateRoom(st.room.id, st.human, { archived: true });
+      st.service.updateRoom(st.room.id, viewerOf(st.service, st.human), { archived: true });
       expect(() => st.canvas.finishTurn('turn-1')).not.toThrow();
       // Only the line is lost.
       expect(st.canvas.list(st.room.id)).toHaveLength(1);
@@ -129,7 +133,7 @@ describe('RoomCanvasService.apply', () => {
       });
       const project = harness.service.createRoom(
         { kind: 'channel', title: 'Project', members: [], agentPaths: [ANA, BEN] },
-        harness.human
+        harness.viewer
       );
       const author = harness.authors.resolveAgent(ANA, 'Ana').id;
       const open = (

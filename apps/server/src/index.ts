@@ -59,6 +59,8 @@ import { setAccountUsageStore } from './services/core/usage/current-usage-store.
 import { shutdownObservability } from './services/observability/index.js';
 import { sessionListBroadcaster } from './services/session/catalog/session-list-broadcaster.js';
 import { stopAgentMessageServices } from './startup/stop-agent-messages.js';
+import { stopMacHome } from './startup/mac-home/mac-home.js';
+import { macHomePathsUpgradeRoute } from './routes/mac-home-paths.js';
 import * as heartbeats from './services/heartbeats/index.js';
 import { aggregateSessionList } from './services/session/catalog/aggregate-session-list.js';
 import { env } from './env.js';
@@ -366,6 +368,8 @@ async function start() {
         ...durableStreamRoutes,
         terminalUpgradeRoute(refs.terminalManager!),
         hubRelayComputerRoute(),
+        // A Mac home's dial path is served only on its pipes' own listeners (W6).
+        macHomePathsUpgradeRoute(),
       ];
       attachUpgradeRouter(server, upgradeRoutes, mainRequestAdmission, upgradeGuards);
       logger.info('[DorkOS] WebSocket upgrade router attached');
@@ -520,6 +524,8 @@ async function shutdownServices(reason: 'authority' | 'shutdown' = 'shutdown') {
   stopAgentMessageServices();
   // Kill any live PTYs so shutdown never leaves an orphaned shell.
   refs.terminalManager?.destroyAll();
+  // A Mac home's pipes close with the main listener: every listener and connection (W6).
+  await stopMacHome();
   // A hub's linked computers redial on their next viewer.
   closeAllComputerConnections();
   // Give back every port an open dev-server preview is holding.
