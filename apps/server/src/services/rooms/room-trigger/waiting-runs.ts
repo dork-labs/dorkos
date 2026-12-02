@@ -105,11 +105,16 @@ export function holdTrigger(
   }
   let sessionId: string;
   try {
+    const existing = self.deps.store.getRoomSession(room.id, candidate.authorId);
+    // A seat minted here records its birth with it (DOR-1692). A person's first
+    // send to a direct chat has its own admission path.
+    const birth = existing === null && room.kind === 'channel' ? 'minted' : undefined;
     sessionId = self.deps.store.bindRoomSession(
       room.id,
       candidate.authorId,
-      self.deps.store.getRoomSession(room.id, candidate.authorId) ?? randomUUID(),
-      new Date(arrivedAt).toISOString()
+      existing ?? randomUUID(),
+      new Date(arrivedAt).toISOString(),
+      birth
     );
   } catch (err) {
     logger.warn('[rooms] could not bind a room session, so this agent was not triggered', {

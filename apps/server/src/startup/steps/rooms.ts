@@ -301,11 +301,14 @@ export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
   // (chats-as-channels §3.5, §10.9).
   const resolveOperatorAuthorId = (): string => resolveOperatorAuthor(roomAuthors).id;
   // Each agent's standing Direct chat with the person (rule S12, DOR-2997).
+  const turns = turnPort();
+  // Without it the notes cursor would never move and notes would repeat every turn.
+  if (!turns) throw new Error('Startup: the run record is not installed before wireRooms().');
   const directChats = wireDirectChats({
     store: roomStore,
     authors: roomAuthors,
     rooms: roomService,
-    turns: turnPort(),
+    turns,
   });
 
   // The REAL name a bridged group sees prefixed on an operator's post (chats-

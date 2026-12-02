@@ -63,11 +63,30 @@ export function isDorkosWindowId(id: string): boolean {
 }
 
 /**
+ * A room seat's pending birth, as the room's store recorded it: the exact seat
+ * generation a first write consumes (DOR-1692). `delivery: 'person-http'` only
+ * once the ordinary HTTP route has checked a person, as a person-chat birth is.
+ */
+export const RoomSeatSourceSchema = z.strictObject({
+  kind: z.literal('room-seat'),
+  allocationCreatedAt: z.string(),
+  roomId: z.string(),
+  authorId: z.string(),
+  agentPath: z.string(),
+  seatCreatedAt: z.string(),
+  delivery: z.literal('person-http').optional(),
+});
+
+/** A room seat's pending birth. See {@link RoomSeatSourceSchema}. */
+export type RoomSeatSource = z.infer<typeof RoomSeatSourceSchema>;
+
+/**
  * A person's chat source as the route prepared it (the launch path's
- * `PersonChatBinding`): the birth context of a chat started from a saved
- * folder or an agent, or the stored draft, with every column as stored, nulls
- * included. A claim the launch path's own write compares with the stored row,
- * never an instruction.
+ * `ChatBirthSource`): the birth context of a chat started from a saved
+ * folder or an agent, the stored draft, with every column as stored, nulls
+ * included, or the room seat a person is opening for the first time.
+ * A claim the launch path's own write compares with the stored row, never an
+ * instruction.
  */
 export const ChatBoxPersonSourceSchema = z.union([
   z.strictObject({
@@ -114,6 +133,7 @@ export const ChatBoxPersonSourceSchema = z.union([
       }),
     ]),
   }),
+  z.strictObject({ roomSeat: RoomSeatSourceSchema }),
 ]);
 
 /** A person's chat source. See {@link ChatBoxPersonSourceSchema}. */

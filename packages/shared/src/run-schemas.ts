@@ -114,6 +114,11 @@ export const LIVE_RUN_STATUSES: readonly RunStatus[] = ['starting', 'started', '
  * by itself carried no message, so it never counts; a caller's run and a
  * continuation recovery started both do.
  *
+ * It reads a state, not a moment: it stays true for every reading of a run
+ * while it runs, and `watch` may hand a hearer more than one (T17b adds
+ * `waitingOnPerson` changes). A hearer acts once per attempt, keyed by
+ * {@link attemptKey}.
+ *
  * @param run - The run, as the space face's `watch` hands it over.
  */
 export function wordsReachedAgent(run: {
@@ -125,6 +130,17 @@ export function wordsReachedAgent(run: {
   if (run.openedBy === 'runtime') return false;
   if (run.status === 'running') return true;
   return run.status === 'ended' && run.startedAt !== null && run.deliveredAt === null;
+}
+
+/**
+ * One attempt of a run: its id and when that attempt started. A run sent back
+ * in line and started again is a new attempt, so a hearer of
+ * {@link wordsReachedAgent} acts again for it, and never twice for one.
+ *
+ * @param run - The run, as the space face's `watch` hands it over.
+ */
+export function attemptKey(run: { id: string; startedAt: string | null }): string {
+  return `${run.id}@${run.startedAt ?? ''}`;
 }
 
 /**

@@ -54,4 +54,16 @@ it('moves the read cursor only when a caller’s run got its message to the agen
   // This time the message reached the agent, and the notes with it.
   moved({ id: 'r1', status: 'running', startedAt: 'c', deliveredAt: 'c' });
   expect(chats.takeUnseen(chat.sessionId)).toBeNull();
+
+  // Notes taken for the next message while r1 still runs: a second reading of
+  // r1 moves no cursor; the next run's delivery does.
+  h.service.post(chat.roomId, viewerOf(h.service, chat.agentAuthorId), {
+    authorId: chat.agentAuthorId,
+    text: 'and the docs',
+  });
+  expect(chats.takeUnseen(chat.sessionId)?.notes).toHaveLength(1);
+  moved({ id: 'r1', status: 'running', startedAt: 'c', deliveredAt: 'c' });
+  expect(chats.takeUnseen(chat.sessionId)?.notes).toHaveLength(1);
+  moved({ id: 'r2', status: 'running', startedAt: 'd', deliveredAt: 'd' });
+  expect(chats.takeUnseen(chat.sessionId)).toBeNull();
 });

@@ -30,8 +30,8 @@
 import { isDorkosWindowId, type ChatBoxPersonSource } from '@dorkos/shared/turn-chat-box';
 import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 import { ClientContextSchema } from '@dorkos/shared/additional-context';
-import type { PersonChatBinding } from '../../core/runtime-seam/person-draft-settings.js';
 import type { DispatchSessionMessageOpts } from '../launch/launch-session.js';
+import type { ChatBirthSource } from '../launch/resolve-chat-place.js';
 import type { MessageDispatchResult } from '../message-dispatcher.js';
 
 /** What a chat box hands the launch path beside what every run hands it. */
@@ -46,12 +46,12 @@ export interface ChatBoxLaunch {
     'disposition' | 'context' | 'workspaceKey' | 'workspaceProvider' | 'packageCommand'
   >;
   /** Who asked for a new workspace, and the person's chat source. */
-  launch: Pick<DispatchSessionMessageOpts, 'workspaceCaller' | 'personChatSource'>;
+  launch: Pick<DispatchSessionMessageOpts, 'workspaceCaller' | 'chatBirthSource'>;
 }
 
 /** The person's chat source is the launch path's own type, both ways (never evaluated). */
-const _sourceIn: (source: PersonChatBinding) => ChatBoxPersonSource = (source) => source;
-const _sourceOut: (source: ChatBoxPersonSource) => PersonChatBinding = (source) => source;
+const _sourceIn: (source: ChatBirthSource) => ChatBoxPersonSource = (source) => source;
+const _sourceOut: (source: ChatBoxPersonSource) => ChatBirthSource = (source) => source;
 void _sourceIn;
 void _sourceOut;
 
@@ -99,7 +99,7 @@ export function chatBoxLaunchOf(request: TurnStartRequest): ChatBoxLaunch | unde
       // Absent means not a person, as the launch path reads it: every caller
       // that does not say gets the workspace's approval card.
       ...(workspace ? { workspaceCaller: workspace.caller } : {}),
-      ...(box.personSource !== undefined ? { personChatSource: box.personSource } : {}),
+      ...(box.personSource !== undefined ? { chatBirthSource: box.personSource } : {}),
     },
   };
 }

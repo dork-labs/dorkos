@@ -32,6 +32,9 @@ import { wakeAgent } from '../event-wakes.js';
 import { isBeatTurn, registerBeatTurn, resetBeatTurns } from '../beat-turns.js';
 import type { SpaceTurnPort, TurnRun } from '../../runs/index.js';
 
+/** A space face that hears nothing, for the cases about timers. */
+const quietPort = { watch: () => () => undefined } as unknown as SpaceTurnPort;
+
 /** Tell the wiring the setting changed. */
 function changed(): void {
   for (const listener of config.listeners)
@@ -63,7 +66,7 @@ describe('startHeartbeats', () => {
       origins: {},
       db: createTestDb(),
       meshCore: () => undefined,
-      turnPort: () => undefined,
+      turnPort: () => quietPort,
       rooms: { postFromTool: vi.fn() } as never,
       roomAuthors: { resolveAgent: vi.fn() } as never,
       notifyDm: undefined,
@@ -102,7 +105,7 @@ describe('startHeartbeats', () => {
       origins: {},
       db: createTestDb(),
       meshCore: () => undefined,
-      turnPort: () => undefined,
+      turnPort: () => quietPort,
       rooms: { postFromTool: vi.fn() } as never,
       roomAuthors: { resolveAgent: vi.fn() } as never,
       notifyDm: undefined,
@@ -113,6 +116,22 @@ describe('startHeartbeats', () => {
     await settle();
     expect(vi.getTimerCount()).toBe(0);
     expect(handle.runner.armedTimers).toBe(0);
+  });
+
+  it('refuses to start without the run record, rather than never ending a beat', () => {
+    expect(() =>
+      startHeartbeats({
+        origins: {},
+        db: createTestDb(),
+        meshCore: () => undefined,
+        turnPort: () => undefined,
+        rooms: { postFromTool: vi.fn() } as never,
+        roomAuthors: { resolveAgent: vi.fn() } as never,
+        notifyDm: undefined,
+        relay: () => undefined,
+        todoPromises: { observe: () => () => undefined, list: () => [] } as never,
+      })
+    ).toThrow(/run record/);
   });
 
   it("treats a turn started by another message in a beat chat as that message's, not the beat's", () => {
@@ -174,7 +193,7 @@ describe('startHeartbeats', () => {
           getProjectPath: () => '/agents/juno',
           getByPath: () => manifest,
         }) as never,
-      turnPort: () => undefined,
+      turnPort: () => quietPort,
       rooms: { postFromTool: vi.fn() } as never,
       roomAuthors: { resolveAgent: vi.fn() } as never,
       notifyDm: undefined,
