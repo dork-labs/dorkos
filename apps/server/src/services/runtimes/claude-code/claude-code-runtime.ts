@@ -50,7 +50,6 @@ import type {
   RuntimeDeliveryResult,
   SessionUpdateResult,
   InterruptReceipt,
-  LiveSessionRef,
 } from '@dorkos/shared/agent-runtime';
 import type {
   SessionSnapshot,
@@ -1506,8 +1505,8 @@ export class ClaudeCodeRuntime implements AgentRuntime {
    * at once, as an unlink ends a credits session: its turn interrupted, its
    * process evicted (`end-sessions.ts`).
    */
-  async endSessionsWhere(belongs: (session: LiveSessionRef) => boolean): Promise<string[]> {
-    return endSessionsWhere(this.ending, belongs);
+  async endSessionsWhere(...args: Parameters<AgentRuntime['endSessionsWhere']>) {
+    return endSessionsWhere(this.ending, ...args);
   }
 
   /** @inheritdoc */

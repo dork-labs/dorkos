@@ -207,6 +207,7 @@ export type RunPatch = Partial<
     | 'endedAt'
     | 'settledAt'
     | 'agentId'
+    | 'originJson'
     | 'queueMessageId'
     | 'warningsJson'
     | 'lostBackgroundJson'

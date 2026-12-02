@@ -22,7 +22,10 @@ const task = (taskId: string, over: Partial<BackgroundTask> = {}): BackgroundTas
 
 const trackers: CodexBackgroundWork[] = [];
 function tracker(tasks: BackgroundTask[]) {
-  const background = new CodexBackgroundWork({ onWake: () => true, terminate: async () => true });
+  const background = new CodexBackgroundWork({
+    onWake: () => true,
+    terminate: async () => ({ stopped: true, mayRemain: false }),
+  });
   trackers.push(background);
   background.track(tasks);
   return background;

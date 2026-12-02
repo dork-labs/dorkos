@@ -54,7 +54,10 @@ const commandDone = (id: string) => ({
 });
 
 function tracker() {
-  return new CodexBackgroundWork({ onWake: () => true, terminate: async () => true });
+  return new CodexBackgroundWork({
+    onWake: () => true,
+    terminate: async () => ({ stopped: true, mayRemain: false }),
+  });
 }
 
 beforeEach(() => {

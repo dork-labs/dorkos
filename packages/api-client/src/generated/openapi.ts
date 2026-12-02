@@ -12975,6 +12975,9 @@ export interface components {
             by?: components["schemas"]["ChatMessageSender"];
             /** @enum {string} */
             background?: "ended" | "may-remain";
+            /** @enum {string} */
+            ending?: "ceiling" | "reclaim" | "pause" | "credits";
+            jobs?: number;
             reason?: string;
             at: string;
         };

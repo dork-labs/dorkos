@@ -535,7 +535,7 @@ export class AgentPauseService {
       // On the turn's run before the runtime is asked (spec `turns-survive-restarts` §4.4).
       const stoppedRun = recordStopRequest(sessionId, { via: 'pause' });
       recordStopReceipt(stoppedRun, await runtime.interruptQuery(sessionId));
-      await runtime.endSessionsWhere((session) => session.sessionId === sessionId);
+      await runtime.endSessionsWhere((session) => session.sessionId === sessionId, 'pause');
     } catch (err) {
       logger.warn('[agent-pause] could not stop a turn the agent started', {
         agentId: agent.id,
@@ -660,7 +660,10 @@ export class AgentPauseService {
     };
     for (const runtime of this.deps.runtimes?.() ?? []) {
       try {
-        for (const sessionId of await runtime.endSessionsWhere(belongs)) ended.add(sessionId);
+        // `pause`: a chat whose background work this ends says why (DOR-3844).
+        for (const sessionId of await runtime.endSessionsWhere(belongs, 'pause')) {
+          ended.add(sessionId);
+        }
       } catch (err) {
         logger.warn('[agent-pause] a runtime could not end the agent’s sessions', {
           agentId,

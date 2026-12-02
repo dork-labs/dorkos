@@ -36,6 +36,7 @@ import type { InterruptReceipt, StreamEvent } from '@dorkos/shared/types';
 import type {
   DeliverIntoTurnOpts,
   RuntimeDeliveryResult,
+  SessionEndReason,
   SessionWarmth,
 } from '@dorkos/shared/agent-runtime';
 import { logger } from '../../../../lib/logger.js';
@@ -46,7 +47,12 @@ import { CreditsUnavailableError } from '../../../core/cloud/credits-protocols.j
 import { creditsCodexHome } from '../codex-home.js';
 import { buildSteerText } from '../turn-input.js';
 import { stopCommands, stopTasks } from './command-tree.js';
-import { interruptHelperTurn, stopSessionBackground } from './stop-background-work.js';
+import {
+  endChatBackground,
+  endChatsIn,
+  interruptHelperTurn,
+  stopSessionBackground,
+} from './stop-background-work.js';
 import {
   CodexAppServerPool,
   codexAppServerPool,
@@ -68,6 +74,7 @@ import {
   type BackgroundCompletion,
   type BackgroundTask,
   type BackgroundWake,
+  type CeilingStop,
 } from '../app-server/background-work.js';
 import { CodexProcessExitedError, isCodexRpcError } from '../app-server/protocol/errors.js';
 import type { ServerNotification, ServerRequest } from '../app-server/protocol/methods.js';
@@ -895,19 +902,16 @@ export class AppServerCodexTransport implements CodexTransport {
    * stays. Called after the runtime interrupted the session's turn.
    *
    * @param sessionId - The session.
+   * @param reason - Why DorkOS ends it, for the chat's line (DOR-3844).
    * @returns Whether anything was running that this stopped or released.
    */
-  async endSession(sessionId: string): Promise<boolean> {
-    const tasks = this.background.all().filter((task) => task.sessionId === sessionId);
-    const receipts = await Promise.all(
-      tasks.map((task) =>
-        this.stopTask(sessionId, task.taskId).catch(() => ({ outcome: 'failed' as const }))
-      )
-    );
+  async endSession(sessionId: string, reason?: SessionEndReason): Promise<boolean> {
+    const stop = () => this.stopBackgroundWork(sessionId);
+    const answer = await endChatBackground(sessionId, reason, this.background, stop);
     const loaded = this.loader.threadsOf(sessionId).length > 0;
     await this.reapSession(sessionId);
     const released = loaded && this.loader.threadsOf(sessionId).length === 0;
-    return released || receipts.some((receipt) => receipt.outcome === 'acked');
+    return released || answer !== 'none';
   }
 
   /** Stop every app-server process (server shutdown); the pool first runs the stop below. */
@@ -999,7 +1003,7 @@ export class AppServerCodexTransport implements CodexTransport {
     try {
       const stopped =
         task.kind === 'bash'
-          ? await this.terminate(task, this.stopAckMs)
+          ? (await this.terminate(task, this.stopAckMs)).stopped
           : await this.interruptHelper(task);
       if (stopped) {
         this.background.markTerminated(taskId);
@@ -1023,13 +1027,15 @@ export class AppServerCodexTransport implements CodexTransport {
 
   /**
    * `terminate` one background command, then end what it started that
-   * outlived that (`command-tree.ts`); `true` when Codex stopped it.
+   * outlived that (`command-tree.ts`): whether Codex stopped it, and whether
+   * something it started may still run.
    */
-  private async terminate(task: BackgroundTask, timeoutMs: number): Promise<boolean> {
+  private async terminate(task: BackgroundTask, timeoutMs: number): Promise<CeilingStop> {
     const process = this.liveProcess(task.processKey);
-    if (!process || task.processId === undefined) return false;
+    if (!process || task.processId === undefined) return { stopped: false, mayRemain: true };
     const command = { threadId: task.threadId, processId: task.processId };
-    return (await stopCommands(process, [command], timeoutMs)).terminated[0]!;
+    const { terminated, leftovers } = await stopCommands(process, [command], timeoutMs);
+    return { stopped: terminated[0]!, mayRemain: leftovers === 'may-remain' };
   }
 
   /**
@@ -1049,25 +1055,11 @@ export class AppServerCodexTransport implements CodexTransport {
     });
   }
 
-  /** The ceiling's stop: `true` when Codex stopped it, `false` when it had just ended. */
-  private async terminateForCeiling(task: BackgroundTask): Promise<boolean> {
+  /** The ceiling's stop; `stopped` is false when it had just ended. */
+  private async terminateForCeiling(task: BackgroundTask): Promise<CeilingStop> {
     return task.kind === 'bash'
       ? await this.terminate(task, this.stopAckMs)
-      : await this.interruptHelper(task);
-  }
-
-  /** Terminate every tracked command in some processes, marking those Codex stopped. */
-  private async terminateCommandsIn(
-    processKeys: ReadonlySet<string>,
-    timeoutMs: number
-  ): Promise<void> {
-    const commands = this.background
-      .all()
-      .filter((task) => task.kind === 'bash' && processKeys.has(task.processKey));
-    for (const task of commands) this.background.markStopping(task.taskId);
-    await stopTasks(commands, this.hostOf, timeoutMs, (task) =>
-      this.background.markTerminated(task.taskId)
-    );
+      : { stopped: await this.interruptHelper(task), mayRemain: false };
   }
 
   private liveProcess(processKey: string): CodexAppServerProcess | undefined {
@@ -1130,20 +1122,22 @@ export class AppServerCodexTransport implements CodexTransport {
 
   /**
    * Stop the credits-home process (an unlink), revoking its relay key. Its
-   * background commands are terminated first, as at shutdown, with what they
-   * started: a grandchild in its own process group outlives the stopped
-   * process (measured on 0.163), still running in nobody's view.
+   * chats' background work is stopped first, commands with what they started:
+   * a grandchild in its own process group outlives the stopped process
+   * (measured on 0.163), still running in nobody's view.
    */
   async closeCreditsProcess(): Promise<void> {
-    const home = creditsCodexHome();
+    const onCredits = (process: CodexAppServerProcess) =>
+      process.spec.codexHome === creditsCodexHome();
     const keys = new Set(
       this.pool
         .list()
-        .filter((process) => process.spec.codexHome === home)
+        .filter(onCredits)
         .map((process) => process.key)
     );
-    await this.terminateCommandsIn(keys, 2_000);
-    await this.pool.closeWhere((process) => process.spec.codexHome === home);
+    // Each chat's line says the unlink ended its work (DOR-3844).
+    await endChatsIn(keys, 'credits', this.background, (id) => this.stopBackgroundWork(id));
+    await this.pool.closeWhere(onCredits);
   }
 
   /** Per-process bookkeeping, once: relay key and rate-limit cleanup, warnings. */

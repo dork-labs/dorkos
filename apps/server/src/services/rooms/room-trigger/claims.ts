@@ -179,10 +179,7 @@ export function releaseClaim(
   // costs nothing because the fact was already over.
   self.publishPresence(claim, 'done', PRESENCE_OUTCOMES[outcome]);
   self.publishWorkingCount(claim.roomId, before);
-  if (self.republishing !== null && self.claimed.size === 0) {
-    clearInterval(self.republishing);
-    self.republishing = null;
-  }
+  self.stopBeatingIfIdle();
   // What this agent was asked while it worked, here or in its other rooms, is
   // a waiting run (T10b): it goes when the run's slot frees, not here.
   // An aside's slot, or the one a trigger's fresh chat at home took
@@ -304,9 +301,9 @@ export function disarmActivityFlush(self: RoomTriggerDispatcher, claim: ActiveCl
  *
  * Holds ride the same tick, and must: the client expires an indicator it has
  * not heard about for 30 s, so a hold that was not restated would blink off
- * the lane while it was still true. The tick runs whenever any claim exists;
- * a hold whose blocking turn runs in another process is restated when its run
- * is next met by admission.
+ * the lane while it was still true. The tick runs while any claim or hold
+ * exists, so a hold restored from its saved run after a restart, with no
+ * claim in this process, is restated for as long as it waits (T10b-2).
  */
 export function republishPresence(self: RoomTriggerDispatcher): void {
   // A raised `rooms.maxConcurrentTurnsPerAgent` frees a place with no turn
