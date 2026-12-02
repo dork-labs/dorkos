@@ -243,7 +243,7 @@ static void record_free(napi_env env, RecordWork *task) {
 static void record_complete(napi_env env, napi_status status, void *data) {
   RecordWork *task = data;
   task->lease->pending--;
-  napi_value result;
+  napi_value result = NULL;
   if (status != napi_ok && task->error == ERROR_SUCCESS) task->error = ERROR_OPERATION_ABORTED;
   if (task->error == ERROR_SUCCESS && task->record.read_length != 0) {
     if (napi_create_buffer_copy(env, task->record.read_length, task->record.bytes, NULL, &result) !=
