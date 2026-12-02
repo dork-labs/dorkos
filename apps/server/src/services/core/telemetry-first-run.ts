@@ -99,7 +99,9 @@ export function formatFirstRunTelemetryNotice(): string {
     '  - or open Settings and use the Privacy & Data tab',
     'Running dorkos telemetry enable with no channel also turns on crash reports.',
     '',
-    'If you do nothing, no usage data is ever sent.',
+    // Not "ever": the decided build-channel defaults (ADR 261122-133041) will
+    // change this for published builds, and that change ships its own notice.
+    'If you do nothing, no usage data is sent.',
     'Managing this computer for someone else? Set DO_NOT_TRACK=1 to keep it off.',
   ].join('\n');
 }
