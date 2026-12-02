@@ -62,6 +62,7 @@ export function routeCaller(
     facts.agentIdentity && !facts.agentIdentity.inactive ? facts.agentIdentity : undefined;
   return {
     door: 'route',
+    named: 'member-gate-route',
     ...(identity
       ? {
           agent: {

@@ -63,13 +63,16 @@ const refusal = (reason: RefusalReason, refusalCode: string): Resolution => ({
   reason,
 });
 
+// Each caller names its door: a door off the rule lists unless a row names a room door.
 const route = (rest: Partial<MemberCaller> = {}): MemberCaller => ({
   door: 'route',
+  named: 'member-gate-route',
   agentTokenPresented: false,
   ...rest,
 });
 const capability = (rest: Partial<MemberCaller> = {}): MemberCaller => ({
   door: 'capability',
+  named: 'capability',
   agentTokenPresented: false,
   ...rest,
 });

@@ -101,11 +101,10 @@ export function createPrivateSpaceDirectory(reads: PrivateSpaceReads): MemberDir
       return refused('chat-without-agent');
     }
     // Before any account or operator rung, so neither can answer for them (DOR-5597).
-    const named = caller.named;
-    if (caller.approvalTokenPresented && named && APPROVAL_RETRY_REFUSED_AT.has(named)) {
+    if (caller.approvalTokenPresented && APPROVAL_RETRY_REFUSED_AT.has(caller.named)) {
       return refused('approval-retry');
     }
-    if (caller.account?.legacyMcpKey && named && LEGACY_KEY_REFUSED_AT.has(named)) {
+    if (caller.account?.legacyMcpKey && LEGACY_KEY_REFUSED_AT.has(caller.named)) {
       return refused('legacy-key');
     }
     const owner = reads.ownerAccountId();
