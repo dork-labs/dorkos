@@ -65,7 +65,6 @@ import {
   type SpaceTurnPort,
   type TurnRun,
 } from '../runs/index.js';
-import { listProjectorStatuses } from '../session/session-state-projector.js';
 import type {
   SessionStartedByStore,
   StartedByInsert,
@@ -81,8 +80,8 @@ const HOUR_MS = 60 * 60 * 1000;
 /** How far back saved starts are read for the running count. */
 const DAY_MS = 24 * HOUR_MS;
 
-/** A projector lifecycle that means a turn is in flight. */
-const RUNNING_LIFECYCLES = new Set(['streaming', 'blocked']);
+/** A live run whose turn has begun: a turn in flight (spec `turns-survive-restarts` §3.4.1). */
+const TURN_BEGUN: ReadonlySet<string> = new Set(['started', 'running']);
 
 /**
  * How a start arrived, which decides which projects it may name:
@@ -163,9 +162,9 @@ export class StartWorkService {
     this.runningSessionIds =
       deps.runningSessionIds ??
       (() =>
-        listProjectorStatuses()
-          .filter((entry) => RUNNING_LIFECYCLES.has(entry.status.lifecycle))
-          .map((entry) => entry.sessionId));
+        (this.attach()?.liveRuns() ?? [])
+          .filter((run) => TURN_BEGUN.has(run.status))
+          .map((run) => run.sessionId));
     this.defaultRuntime = deps.defaultRuntime ?? (() => runtimeRegistry.getDefaultType());
     this.rename =
       deps.rename ??

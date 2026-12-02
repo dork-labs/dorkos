@@ -23,7 +23,6 @@ import type { RunStatus } from '@dorkos/shared/turn-port';
 import { runAgentForDisplay } from '@dorkos/shared/run-schemas';
 import type { SpaceTurnPort, TurnRun } from '../runs/index.js';
 import { runtimeRegistry } from '../core/runtime-registry.js';
-import { listProjectorStatuses } from '../session/session-state-projector.js';
 import { resolveSessionCwd } from '../workspace/resolve-session-cwd.js';
 
 /** What starting a beat turn answered: its turn began, or it never will. */
@@ -79,9 +78,6 @@ export interface BeatTurnLauncher {
     title: string
   ): Promise<void>;
 }
-
-/** Lifecycles that mean a chat is mid-turn. */
-const RUNNING = new Set(['streaming', 'blocked']);
 
 /** A live run whose turn has begun: what the projector read as streaming or blocked. */
 const TURN_BEGUN: ReadonlySet<RunStatus> = new Set(['started', 'running']);
@@ -196,14 +192,14 @@ function launchOnPort(
 export function createBeatTurnLauncher(port: () => SpaceTurnPort | undefined): BeatTurnLauncher {
   return {
     launch: (request) => launchOnPort(port(), request),
+    // Both read the run record (spec `turns-survive-restarts` §3.4.1).
     isBusy(sessionId) {
-      return listProjectorStatuses().some(
-        (entry) => entry.sessionId === sessionId && RUNNING.has(entry.status.lifecycle)
-      );
+      return (port()?.list(sessionId) ?? []).some((run) => TURN_BEGUN.has(run.status));
     },
     lastError(sessionId) {
-      const entry = listProjectorStatuses().find((status) => status.sessionId === sessionId);
-      return entry?.status.lastError?.message ?? null;
+      // The chat's newest run: after a failed beat, the beat's own, with its runtime's line.
+      const newest = port()?.list(sessionId).at(-1);
+      return newest?.ending === 'failed' ? (newest.endingDetail.failure?.text ?? null) : null;
     },
     async rename(agent, sessionId, title) {
       if (!runtimeRegistry.has(agent.runtime)) return;

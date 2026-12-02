@@ -13,11 +13,13 @@ const LIVE: ReadonlySet<string> = new Set(LIVE_RUN_STATUSES);
 /**
  * Registered runtime instances and current grant authority are mandatory.
  *
- * Whether the chat is busy is read from the run record (`turns.list`, spec
- * `turns-survive-restarts` §3.4.1). A chat busy with no run behind it (a
- * summary, an open ask) is not seen here, and need not be: a page's delivery
- * starts through the turn port, whose computer face parks it until that busy
- * state ends. Absent the run record, nothing is delivered.
+ * Three checks. Whether a turn is in flight is read from the run record
+ * (`turns.list`, spec `turns-survive-restarts` §3.4.1); absent the record,
+ * nothing is delivered. A chat busy with no run behind it (a summary) is not
+ * seen by that check, and need not be: a page's delivery starts through the
+ * turn port, whose computer face parks it until that busy state ends. An open
+ * ask is checked on the projector, since an ask can stay open after its turn
+ * ended (DOR-5621), and a pending segment on the runtime, its own state.
  */
 export function createPrivateDocPumpGates(options: {
   grants: DocChannelGrants;

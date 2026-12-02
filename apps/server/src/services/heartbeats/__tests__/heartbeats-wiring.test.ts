@@ -33,7 +33,11 @@ import { isBeatTurn, registerBeatTurn, resetBeatTurns } from '../beat-turns.js';
 import type { SpaceTurnPort, TurnRun } from '../../runs/index.js';
 
 /** A space face that hears nothing, for the cases about timers. */
-const quietPort = { watch: () => () => undefined } as unknown as SpaceTurnPort;
+const quietPort = {
+  watch: () => () => undefined,
+  liveRuns: () => [],
+  list: () => [],
+} as unknown as SpaceTurnPort;
 
 /** Tell the wiring the setting changed. */
 function changed(): void {
@@ -142,6 +146,8 @@ describe('startHeartbeats', () => {
         hearers.push(hear);
         return () => undefined;
       },
+      liveRuns: () => [],
+      list: () => [],
     } as unknown as SpaceTurnPort;
     const moved = (run: Partial<TurnRun>): void => {
       const full = {
