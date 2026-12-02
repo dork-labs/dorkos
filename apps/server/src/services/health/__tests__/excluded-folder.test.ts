@@ -126,7 +126,11 @@ describe('zero-touch excluded folder', () => {
       usage,
     };
     expect(
-      pickReseatAccount([row], { runtime: 'claude-code', currentAccountId: 'other' }).kind
+      pickReseatAccount(
+        [row],
+        { runtime: 'claude-code', currentAccountId: 'other' },
+        { mainForAgents: false }
+      ).kind
     ).toBe('none');
     const store = {
       listAccounts: () => [{ ...row, path: root, canonicalPath: root, routable: true }],

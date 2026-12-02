@@ -308,13 +308,14 @@ describe('automatic moves and a sign-in that needs a look', () => {
 
   it('room reseat never picks it', () => {
     const seat = { runtime: 'claude-code', currentAccountId: 'main' };
+    const AGENT = { mainForAgents: false };
     // Control: with its sign-in confirmed, `spare` is the seat's next account.
-    expect(pickReseatAccount(coreRanking('claude-code', null), seat)).toMatchObject({
+    expect(pickReseatAccount(coreRanking('claude-code', null), seat, AGENT)).toMatchObject({
       kind: 'move',
       account: { id: 'spare' },
     });
     unconfirmed.add(SPARE);
-    const pick = pickReseatAccount(coreRanking('claude-code', null), seat);
+    const pick = pickReseatAccount(coreRanking('claude-code', null), seat, AGENT);
     expect(pick.kind === 'move' ? pick.account.id : null).not.toBe('spare');
   });
 });
