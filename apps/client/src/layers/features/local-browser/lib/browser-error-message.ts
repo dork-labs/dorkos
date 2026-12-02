@@ -7,7 +7,7 @@ import { browserRefusalCode } from '@/layers/entities/local-browser';
  */
 const SERVER_WORDED: Record<string, string> = {
   operator_only: 'Use DorkOS on this computer to control its browser.',
-  // A write from Wi-Fi, refused by the capability mount before the route's own check.
+  // A write from the network, refused by the capability mount before the route's own check.
   not_from_wifi: 'Use DorkOS on this computer to control its browser.',
   person_only: 'Only you can do this, from DorkOS.',
   owner_only: 'Only this DorkOS owner can choose its browser.',

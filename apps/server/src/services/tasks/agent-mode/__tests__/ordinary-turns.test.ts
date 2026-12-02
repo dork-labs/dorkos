@@ -3,14 +3,17 @@
  * turn of the agent's own counts. A heartbeat beat, a scheduled run, and a
  * spin-off or a message a run started never do.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-const sessions = vi.hoisted(() => [] as { id: string; updatedAt: string }[]);
-vi.mock('../../../session/catalog/recent-sessions.js', () => ({
-  listRecentSessions: async () => ({ sessions, agentActivity: {}, warnings: [] }),
-}));
+import type { Session } from '@dorkos/shared/types';
+import {
+  liveOrdinaryTurns,
+  setBeatSessionSource,
+  setRecentChatsSource,
+} from '../file-cap/ordinary-turns.js';
 
-import { liveOrdinaryTurns, setBeatSessionSource } from '../file-cap/ordinary-turns.js';
+/** The agent's chats, as the list read answers them. */
+const sessions: { id: string; updatedAt: string }[] = [];
 import {
   noteChatTurnStarted,
   resetChatStartedTurns,
@@ -26,8 +29,10 @@ const store = {
 } as never;
 
 describe('ordinary turns for the row note', () => {
+  beforeEach(() => setRecentChatsSource(async () => sessions as Session[]));
   afterEach(() => {
     sessions.length = 0;
+    setRecentChatsSource(null);
     setBeatSessionSource(null);
     resetChatStartedTurns();
   });
@@ -48,5 +53,11 @@ describe('ordinary turns for the row note', () => {
     expect(await liveOrdinaryTurns(store, () => NOW)('/agents/a', 'agent-a')).toBe(false);
     sessions.push({ id: 'ses-person', updatedAt: recent });
     expect(await liveOrdinaryTurns(store, () => NOW)('/agents/a', 'agent-a')).toBe(true);
+  });
+
+  it('says no ordinary turn when no chat list can be read', async () => {
+    setRecentChatsSource(null);
+    sessions.push({ id: 'ses-person', updatedAt: recent });
+    expect(await liveOrdinaryTurns(store, () => NOW)('/agents/a', 'agent-a')).toBe(false);
   });
 });

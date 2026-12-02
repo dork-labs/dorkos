@@ -46,7 +46,7 @@ export function createRemoteAccessReport(
 }
 
 /**
- * Wi-Fi access as a fresh install has it (DOR-2930): off, nothing listening,
+ * Network access as a fresh install has it (DOR-2930): off, nothing listening,
  * `DORKOS_HOST` not set. Pass what a test is about.
  *
  * @param overrides - Fields to replace.

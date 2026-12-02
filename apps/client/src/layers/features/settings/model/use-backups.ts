@@ -16,7 +16,7 @@ export function useBackups() {
   return useQuery({
     queryKey: BACKUPS_QUERY_KEY,
     queryFn: () => transport.listBackups(),
-    // Localhost answers whatever the wifi is doing (see `useConfig`, DOR-2103).
+    // Localhost answers whatever the network is doing (see `useConfig`, DOR-2103).
     networkMode: 'always',
   });
 }

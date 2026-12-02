@@ -709,7 +709,7 @@ export const roomEntries = sqliteTable(
 
     /**
      * Whether the turns this post starts, and the beats that read it, are held
-     * to the runtime's default: a person wrote it from Wi-Fi (DOR-3037). Kept on
+     * to the runtime's default: a person wrote it from the network (DOR-3037). Kept on
      * the row so the hold outlives a restart. Off the wire, like `dispatchId`.
      */
     heldToDefault: integer('held_to_default', { mode: 'boolean' }).notNull().default(false),

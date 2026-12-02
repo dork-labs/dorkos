@@ -66,7 +66,23 @@ export interface HandOverRefusal {
  * - `refused`: the computer face refused it at the door; the run is cancelled.
  */
 export type HandOverNowAnswer =
-  | { kind: 'handed'; runId: string; receipt?: HandOverReceipt }
+  | {
+      kind: 'handed';
+      runId: string;
+      receipt?: HandOverReceipt;
+      /**
+       * The run's chat was on an account that could not take the turn, so its
+       * work went on in a new chat (DOR-5190, admission's `continue`): the chat
+       * it left, the new one, the accounts and why.
+       */
+      continued?: {
+        fromChat: string;
+        toChat: string;
+        from: { id: string; label: string | null };
+        to: { id: string; label: string | null };
+        why: 'out' | 'nearly-out' | 'signed-out';
+      };
+    }
   | {
       kind: 'waiting';
       runId: string;

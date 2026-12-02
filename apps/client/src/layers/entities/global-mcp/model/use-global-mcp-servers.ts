@@ -7,7 +7,7 @@ export const GLOBAL_MCP_KEY = ['global-mcp-servers'] as const;
 
 /**
  * What every change here shares. DorkOS runs on this computer, so `navigator.onLine` says nothing
- * about reaching it, and TanStack's default would pause a change on dropped Wi-Fi. Refusals show
+ * about reaching it, and TanStack's default would pause a change on a dropped network. Refusals show
  * inline, where the change was asked for, with no toast on top.
  */
 const CHANGE_OPTIONS = {

@@ -54,6 +54,14 @@ function readsSettledAccount(runtime: unknown): runtime is SettledAccountReader 
   );
 }
 
+/** The test runtime's type: its chats stand in for Claude Code's under a test world. */
+const TEST_RUNTIME = 'test-mode';
+
+/** Whether a run on this runtime reads the test world's accounts, when one is set. */
+function worldRuntime(runtime: string): boolean {
+  return runtime === RUNTIME || runtime.startsWith(TEST_RUNTIME);
+}
+
 /**
  * The facts under the forced-limit seam's test world (DOR-3143, test runtime
  * only): its accounts, in its order, stand in for Claude Code's, a session
@@ -93,10 +101,13 @@ export async function readTurnAccountFacts(
   question: ResolvedAccountFactsQuestion,
   liveRunsOn: (accountId: string) => number
 ): Promise<TurnAccountFacts> {
-  if (question.runtime !== RUNTIME) return NO_ACCOUNT_LEDGER;
-  const world = testWorldFacts(question.sessionId, liveRunsOn);
+  // Under the test world a test-runtime chat stands in for a Claude Code one,
+  // since the world's accounts are Claude Code's (as the seat mover reads it).
+  const world = worldRuntime(question.runtime)
+    ? testWorldFacts(question.sessionId, liveRunsOn)
+    : undefined;
   if (world) return world;
-  if (!runtimeRegistry.has(RUNTIME)) return NO_ACCOUNT_LEDGER;
+  if (question.runtime !== RUNTIME || !runtimeRegistry.has(RUNTIME)) return NO_ACCOUNT_LEDGER;
   const runtime = runtimeRegistry.get(RUNTIME);
   if (!readsSettledAccount(runtime)) return NO_ACCOUNT_LEDGER;
   try {

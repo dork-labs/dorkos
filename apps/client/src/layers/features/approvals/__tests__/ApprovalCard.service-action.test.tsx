@@ -108,7 +108,7 @@ describe('a connected-app action says what it does (DOR-2504)', () => {
   });
 
   // DOR-3242: an extra card at the desk must not read as a bug.
-  it('says why it asks instead of waiting 60 seconds while Wi-Fi access is on', () => {
+  it('says why it asks instead of waiting 60 seconds while network access is on', () => {
     renderCard(connectorApproval({ ...GMAIL_DELETE, keptCardBecause: 'wifi-open' }));
     expect(screen.getByText(NETWORK_KEPT_CARD_LINE)).toBeInTheDocument();
   });
@@ -252,10 +252,10 @@ describe('a connected-app action says what it does (DOR-2504)', () => {
   });
 });
 
-describe('on Wi-Fi (DOR-2969)', () => {
+describe('on the network (DOR-2969)', () => {
   const wifi = { getConfig: vi.fn().mockResolvedValue({ callerRoute: 'wifi' }) } as never;
 
-  it('offers only Deny on Wi-Fi and explains where to allow', async () => {
+  it('offers only Deny on the network and explains where to allow', async () => {
     const { transport } = renderCard(
       buildApproval({ alwaysOffered: true, suggestAlways: true }),
       wifi

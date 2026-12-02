@@ -37,7 +37,7 @@ export interface WebAccess {
   atThisComputer: boolean;
   /**
    * Whether the owner may change the link here: at that computer or over an
-   * encrypted connection (DOR-3172), never plain-`http` Wi-Fi.
+   * encrypted connection (DOR-3172), never plain-`http` network.
    */
   canChange: boolean;
   /** Where the link stands; `undefined` until loaded. */

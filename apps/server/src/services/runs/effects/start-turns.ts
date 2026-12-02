@@ -326,9 +326,13 @@ export class StartTurns implements HandedStarts {
    * @param runId - The run, `queued`.
    * @param chatKey - The new chat.
    * @param move - The accounts and why.
-   * @returns The run as it was, or `undefined` when it did not move.
+   * @returns The run as it was, with the seed its start now carries, or `undefined` when it did not move.
    */
-  continueIn(runId: string, chatKey: string, move: ContinuedRun): TurnRun | undefined {
+  continueIn(
+    runId: string,
+    chatKey: string,
+    move: ContinuedRun
+  ): { run: TurnRun; seedContext?: string } | undefined {
     const port = this.port();
     return continueRunInChat(
       {

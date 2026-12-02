@@ -115,7 +115,7 @@ export const RemoteAccessConfigSchema = z
   .object({
     /**
      * Whether another device may reach DorkOS at all: the own tunnel, managed
-     * remote access, Wi-Fi, a proxy or any other non-loopback route. Off
+     * remote access, the network, a proxy or any other non-loopback route. Off
      * refuses every such request at the server, on its next request; this
      * computer is never refused. On by default, so an upgrade changes nothing:
      * each way in still needs its own setup. Operator-only: only a person may

@@ -34,7 +34,7 @@ import { WRAPPING_ACTION_CLASS } from '../lib/wrapping-action';
 /** Every answer button on the card: it wraps a long tool name rather than overflow (DOR-4247). */
 const ACTION_CLASS = cn('transition-opacity duration-150', WRAPPING_ACTION_CLASS);
 
-/** What a card on Wi-Fi says in place of Always allow (DOR-2969). */
+/** What a card on the network says in place of Always allow (DOR-2969). */
 export const NETWORK_ALWAYS_ALLOW_LINE = 'Answer at your computer or over Remote Access.';
 
 // --- Animation constants (module-scope to avoid per-render allocation) ---
@@ -175,7 +175,7 @@ export function ApprovalPrompt({
   const label = approvalDisplayName || rawLabel;
   // What one press of "Always Allow" would actually grant, in words.
   const scopeLabel = alwaysAllowScopeLabel(approvalAlwaysAllowScope);
-  // From Wi-Fi an answer is Allow once or Deny, never a standing yes: the
+  // From the network an answer is Allow once or Deny, never a standing yes: the
   // server refuses one (DOR-2969), so the card neither offers it nor answers
   // its shortcut, and says once where it lives instead.
   const onWifi = useOnNetwork();

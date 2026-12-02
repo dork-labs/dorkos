@@ -53,7 +53,7 @@ const mockCapabilitiesForRuntime = vi.fn<
   (runtimeType: string | null | undefined) => RuntimeCapabilities | undefined
 >(() => undefined);
 
-// At this computer, not over Wi-Fi: the chip shows the chat's own level (DOR-3037).
+// At this computer, not over the network: the chip shows the chat's own level (DOR-3037).
 vi.mock('@/layers/entities/config', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useOnNetwork: () => false,

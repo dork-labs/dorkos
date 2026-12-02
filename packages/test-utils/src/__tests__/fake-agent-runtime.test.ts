@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { StreamEvent } from '@dorkos/shared/types';
-import type { RuntimeSettingsCapability, SseResponse } from '@dorkos/shared/agent-runtime';
+import type { RuntimeSettingsCapability, LockHolder } from '@dorkos/shared/agent-runtime';
 import { FakeAgentRuntime } from '../fake-agent-runtime.js';
 
 describe('FakeAgentRuntime', () => {
@@ -148,8 +148,8 @@ describe('FakeAgentRuntime', () => {
 
   it('acquireLock defaults to true', () => {
     const runtime = new FakeAgentRuntime();
-    // SseResponse mock — only needs the on() method signature
-    const mockRes: SseResponse = { on: vi.fn() };
+    // LockHolder mock — only needs the on() method signature
+    const mockRes: LockHolder = { on: vi.fn() };
     expect(runtime.acquireLock('s1', 'client-1', mockRes)).toBe(true);
   });
 });

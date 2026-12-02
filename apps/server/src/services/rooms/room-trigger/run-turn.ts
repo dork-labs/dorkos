@@ -27,7 +27,7 @@ import { buildRoomContext } from '../room-context.js';
 import { roomLaunchStepFor } from '../repo/room-launch-step.js';
 import { type LateRoomReply, type RoomTurnReply } from '../room-turn-port.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
-import { prepareSeat, reseatAfterLimit, settleSeatLaunch } from './reseat.js';
+import { announceContinued, prepareSeat, reseatAfterLimit, settleSeatLaunch } from './reseat.js';
 import { frameDecided, outcomeKeyOf } from './outcome.js';
 
 /**
@@ -224,6 +224,9 @@ export async function runOneInDispatch(
     if (result.sessionId !== target.sessionId) {
       self.deps.store.rebindRoomSession(room.id, target.authorId, result.sessionId);
     }
+    // Its account could not take the turn, so the turn went on in a new chat
+    // on another account (DOR-5190): said once, keyed by that chat.
+    if (result.continued) announceContinued(self, room, entry, target, result.continued);
 
     // Armed BEFORE this dispatch settles, so `idle()` cannot report a room
     // quiet while an answer is still on its way to it.

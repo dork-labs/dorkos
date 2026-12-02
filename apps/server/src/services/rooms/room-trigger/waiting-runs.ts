@@ -314,7 +314,26 @@ export function heardHandOver(
   }
   const { answer } = result;
   if ('accepted' in answer) {
-    tell({ kind: 'handed', runId, ...(result.receipt ? { receipt: result.receipt } : {}) });
+    // Its seat's account could not take the turn, so admission carried it on in
+    // a new chat (DOR-5190): the frame says so once, and keeps the seat there.
+    const now = self.line?.get(runId);
+    const from = now?.endingDetail.continuedFrom;
+    tell({
+      kind: 'handed',
+      runId,
+      ...(result.receipt ? { receipt: result.receipt } : {}),
+      ...(now && from
+        ? {
+            continued: {
+              fromChat: from.chat,
+              toChat: now.sessionId,
+              from: from.from,
+              to: from.to,
+              why: from.why,
+            },
+          }
+        : {}),
+    });
     return;
   }
   // The runner starts a fresh chat at home for a conversation its runtime kept

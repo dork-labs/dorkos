@@ -48,7 +48,7 @@ import type {
   SessionOpts,
   MessageOpts,
   CommandIntentOpts,
-  SseResponse,
+  LockHolder,
   SessionSettingsPort,
   ManagedMcpServerResolver,
   SessionUpdateResult,
@@ -334,7 +334,7 @@ export class CodexRuntime implements AgentRuntime {
   /** Whether the open turn has helper agents working (inside the ceiling). */
   isHelperWorking?: (sessionId: string) => boolean;
   /** Take a session for a turn the agent started (the reserved holder). */
-  acquireRuntimeLock?: (sessionKey: string, res: SseResponse, token?: symbol) => boolean;
+  acquireRuntimeLock?: (sessionKey: string, res: LockHolder, token?: symbol) => boolean;
 
   /**
    * Wire the background-work members over a transport that has them. Each
@@ -1549,7 +1549,7 @@ export class CodexRuntime implements AgentRuntime {
 
   // --- Session locking ---
 
-  acquireLock(sessionId: string, clientId: string, res: SseResponse, token?: symbol): boolean {
+  acquireLock(sessionId: string, clientId: string, res: LockHolder, token?: symbol): boolean {
     return this.locks.acquireLock(sessionId, clientId, res, token);
   }
 

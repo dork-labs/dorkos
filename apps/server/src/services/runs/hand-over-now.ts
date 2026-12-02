@@ -35,11 +35,13 @@ import type { StartTurnInput, WaitReason } from '@dorkos/shared/turn-port';
 import { logger } from '../../lib/logger.js';
 import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 import type { ComputerTurnPort, HandOverResult } from '../session/turn-port/index.js';
-import { admitAccount, type admit, type AdmissionDeps } from './admission.js';
+import type { admit, AdmissionDeps } from './admission.js';
 import type { EffectStore } from './effects/effect-store.js';
 import {
   accountFactsOf,
-  accountSettingsOf,
+  accountVerdictOf,
+  continueRefusedWait,
+  continueRunElsewhere,
   goOnAccount,
   requestOf,
   waitForAccount,
@@ -47,7 +49,7 @@ import {
 } from './effects/handlers/start-turn.js';
 import { StartPayloadSchema } from './effects/start-payload.js';
 import type { StartTurns } from './effects/start-turns.js';
-import type { RunStore } from './run-store.js';
+import type { RunStore, TurnRun } from './run-store.js';
 import { chatRunsOf } from './run-view.js';
 import type { SpaceTurnPort } from './turn-port.js';
 
@@ -90,6 +92,19 @@ export async function handOverNow(
     ...opts,
     handOverAt: deps.now() + HAND_OVER_NOW_GRACE_MS,
   });
+  return letGoNow(deps, input, saved, false);
+}
+
+/**
+ * Admission and the hand-over for a saved run; once more in its new chat when
+ * admission carried its work on there (`continue`), and never a second time.
+ */
+async function letGoNow(
+  deps: HandOverNowDeps,
+  input: StartTurnInput,
+  saved: { runId: string; queuePosition: number },
+  movedOnce: boolean
+): Promise<HandOverNowAnswer> {
   const { runId } = saved;
   const run = deps.runs.get(runId)!;
   const waiting = (reason?: WaitReason): HandOverNowAnswer => {
@@ -116,13 +131,7 @@ export async function handOverNow(
   const account =
     'wait' in opened
       ? undefined
-      : admitAccount(
-          { ...run, origin: run.origin! },
-          start,
-          facts,
-          deps.now(),
-          accountSettingsOf(deps)
-        );
+      : accountVerdictOf(deps, { ...run, origin: run.origin! }, start, facts, deps.now());
   if (account && 'wait' in account)
     waitForAccount(deps.runs, deps.starts, run, account, deps.now());
   const verdict = account ?? opened;
@@ -144,9 +153,20 @@ export async function handOverNow(
     deps.starts.cancel(runId, verdict.refuse, { account: verdict.account });
     return { kind: 'refused', runId, reason: 'account_not_allowed' };
   }
-  // Its chat's account is out: the worker carries it on in a new chat, which
-  // takes a summary first, so this call does not wait on it.
-  if ('continueIn' in verdict) return waiting();
+  // Its chat's account is out: the work goes on in a new chat made now, and this
+  // hand-over goes on there; a run already moved once is never moved again.
+  if ('continueIn' in verdict) {
+    const moved = movedOnce ? undefined : await continueRunElsewhere(deps, run, verdict.continueIn);
+    if (moved) return letGoNow(deps, input, saved, true);
+    waitForAccount(
+      deps.runs,
+      deps.starts,
+      run,
+      continueRefusedWait(verdict.continueIn, deps.now()),
+      deps.now()
+    );
+    return waiting('account_out');
+  }
   goOnAccount(deps, run, verdict);
   const computer = deps.computer();
   if (!computer) return waiting();
@@ -183,7 +203,12 @@ export async function handOverNow(
         error: err instanceof Error ? err.message : String(err),
       });
     }
-    return { kind: 'handed', runId, ...(handed.receipt ? { receipt: handed.receipt } : {}) };
+    return {
+      kind: 'handed',
+      runId,
+      ...(handed.receipt ? { receipt: handed.receipt } : {}),
+      ...continuedOf(run),
+    };
   }
   deps.slots.release(runId);
   if (handed.capFull) return waiting('machine_full');
@@ -208,4 +233,28 @@ function toWorker(deps: Pick<HandOverNowDeps, 'effects' | 'now'>, runId: string)
   if (deps.effects.openStartOf(runId)?.state === 'pending') {
     deps.effects.reopenStartOf(runId, deps.now());
   }
+}
+
+/**
+ * Where a run's work came from when admission carried it on in a new chat
+ * (DOR-5190), for the caller's answer: a room says the move once, keyed by the
+ * new chat.
+ *
+ * @param run - The run, as handed over.
+ */
+export function continuedOf(run: Pick<TurnRun, 'sessionId' | 'endingDetail'>): {
+  continued?: NonNullable<Extract<HandOverNowAnswer, { kind: 'handed' }>['continued']>;
+} {
+  const from = run.endingDetail.continuedFrom;
+  return from
+    ? {
+        continued: {
+          fromChat: from.chat,
+          toChat: run.sessionId,
+          from: from.from,
+          to: from.to,
+          why: from.why,
+        },
+      }
+    : {};
 }

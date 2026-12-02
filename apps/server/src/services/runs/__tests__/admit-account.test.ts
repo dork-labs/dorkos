@@ -35,18 +35,28 @@ describe('admitAccount', () => {
   const KEPT = { mainForAgents: false };
   const outFacts = facts(OUT);
   const runOf = (
-    kind: 'schedule' | 'room' | 'interactive' | 'chat-message' | 'heartbeat',
+    kind: 'schedule' | 'room' | 'interactive' | 'chat-message' | 'heartbeat' | 'account-handoff',
     accountRef: string | null = null
   ) =>
     ({ origin: { kind }, accountRef }) as unknown as TurnRun & { origin: TurnRun['origin'] & {} };
 
   it.each([
-    ['a turn the rule does not decide yet (a room seat, a protected start)', 'room'],
+    ['a turn the rule does not decide (a carry-over’s own start)', 'account-handoff'],
     ["a person's own turn", 'interactive'],
   ] as const)('never moves %s: its hint passes through', (_, kind) => {
     expect(admitAccount(runOf(kind), { accountHint: 'meadow' }, outFacts, NOW, KEPT)).toEqual({
       go: true,
       accountRef: 'meadow',
+    });
+  });
+
+  // DOR-5190: a room seat's turn goes through the rule like any agent turn.
+  it('starts a room seat’s new chat on another account when its own is out', () => {
+    expect(
+      admitAccount(runOf('room'), { accountHint: 'meadow' }, outFacts, NOW, KEPT)
+    ).toMatchObject({
+      go: true,
+      accountRef: 'orchard',
     });
   });
 

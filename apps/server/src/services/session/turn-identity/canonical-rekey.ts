@@ -38,7 +38,7 @@
  * @module services/session/turn-identity/canonical-rekey
  */
 import { RequiredSessionIdentityError } from '../../../lib/replay/required-session-identity-error.js';
-import type { SseResponse } from '@dorkos/shared/agent-runtime';
+import type { LockHolder } from '@dorkos/shared/agent-runtime';
 
 /**
  * The part of a turn chain a rekey touches.
@@ -58,7 +58,7 @@ export interface CanonicalRekeyPort {
   /** Move the session's projector (and every store keyed with it) to a new id. */
   rekeyProjector(oldId: string, newId: string): void;
   /** Take the session write-lock under an id. */
-  acquireLock(sessionId: string, clientId: string, res: SseResponse, token?: symbol): boolean;
+  acquireLock(sessionId: string, clientId: string, res: LockHolder, token?: symbol): boolean;
   /** Give back a lock this holder took. */
   releaseLock(sessionId: string, clientId: string, token?: symbol): void;
 }
@@ -70,7 +70,7 @@ export interface CanonicalRekeyOpts {
   /** The lock identity holding the turn. */
   clientId: string;
   /** The lifecycle the lock is bound to. */
-  holder: SseResponse;
+  holder: LockHolder;
   /** This turn's lock token, so a move re-acquires as the same turn. */
   lockToken: symbol;
   /** The runtime seams. */

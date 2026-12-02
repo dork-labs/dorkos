@@ -291,7 +291,7 @@ describe('isTrustNoticeEligible', () => {
     expect(isTrustNoticeEligible(config({ seenAt: '2026-10-13T09:00:00.000Z' }))).toBe(false);
   });
 
-  it('is held on Wi-Fi and offered again from this computer', () => {
+  it('is held on the network and offered again from this computer', () => {
     // Held, not retired: nothing is stamped, so the next visit from this
     // computer still sees it.
     const onWifi = { ...config(), callerRoute: 'wifi' } as unknown as ServerConfig;

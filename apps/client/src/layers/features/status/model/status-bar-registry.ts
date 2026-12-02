@@ -112,10 +112,10 @@ export interface StatusPromotionContext {
    */
   permissionPickerOpen?: boolean;
   /**
-   * Whether this browser reached DorkOS over Wi-Fi, where every turn runs at
+   * Whether this browser reached DorkOS over the network, where every turn runs at
    * the runtime's default at most (DOR-3037). The Permissions item then stays
    * on the line whatever the chat's own mode: it is what a person acts on
-   * there. Absent reads as not Wi-Fi.
+   * there. Absent reads as not the network.
    */
   onWifi?: boolean;
   /**
@@ -626,7 +626,7 @@ export const STATUS_BAR_REGISTRY: readonly StatusBarItemConfig[] = [
     // that rank can push a lower item off while the picker is open; keeping
     // the popover under the cursor is worth it.
     //
-    // On Wi-Fi it shows whatever the mode (DOR-3037): the chip says the level
+    // On the network it shows whatever the mode (DOR-3037): the chip says the level
     // every turn sent from here runs at, and is how a person changes it.
     promote: (ctx) =>
       isElevatedPermissionMode(ctx) || ctx.permissionPickerOpen === true || ctx.onWifi === true,

@@ -572,7 +572,7 @@ describe('Always allow on an MCP card that offers its whole server (DOR-4101)', 
     await waitFor(() => expect(mockApproveTool).toHaveBeenCalledWith('session-1', 'tc-1', 'tool'));
   });
 
-  it('on Wi-Fi there is no Always allow, so no step', () => {
+  it('on the network there is no Always allow, so no step', () => {
     wifi.on = true;
     render(<ApprovalPrompt {...mcpProps} approvalAlwaysAllowBreadth="server" />);
     expect(screen.queryByRole('button', { name: /always allow/i })).toBeNull();
@@ -642,8 +642,8 @@ describe('a routine ask is calm and says who and what (DOR-4117)', () => {
   });
 });
 
-describe('ApprovalPrompt on Wi-Fi (DOR-2969)', () => {
-  it('shows only Deny on Wi-Fi and says where to allow', () => {
+describe('ApprovalPrompt on the network (DOR-2969)', () => {
+  it('shows only Deny on the network and says where to allow', () => {
     wifi.on = true;
     render(<ApprovalPrompt {...baseProps} approvalHasSuggestions />);
     expect(screen.queryByRole('button', { name: /always allow/i })).toBeNull();
@@ -652,7 +652,7 @@ describe('ApprovalPrompt on Wi-Fi (DOR-2969)', () => {
     expect(screen.getByText('Answer at your computer or over Remote Access.')).toBeInTheDocument();
   });
 
-  it('ignores both Allow shortcuts on Wi-Fi', async () => {
+  it('ignores both Allow shortcuts on the network', async () => {
     wifi.on = true;
     const ref = createRef<ApprovalPromptHandle>();
     render(<ApprovalPrompt {...baseProps} approvalHasSuggestions ref={ref} />);
@@ -662,7 +662,7 @@ describe('ApprovalPrompt on Wi-Fi (DOR-2969)', () => {
     expect(mockApproveTool).not.toHaveBeenCalled();
   });
 
-  it('denies from Wi-Fi', async () => {
+  it('denies from the network', async () => {
     wifi.on = true;
     const ref = createRef<ApprovalPromptHandle>();
     render(<ApprovalPrompt {...baseProps} ref={ref} />);

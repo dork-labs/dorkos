@@ -35,7 +35,7 @@ export interface DecisionRefusal {
 const SHOW_SERVER_MESSAGE = new Set([
   // Answered by something that is not a signed-in person while login is on.
   'person_only',
-  // A Wi-Fi answer needs the desk or Remote Access; it must never open a password sheet.
+  // A network answer needs the desk or Remote Access; it must never open a password sheet.
   'not_from_wifi',
   // Always allow on a request that does not offer it.
   'always_not_offered',

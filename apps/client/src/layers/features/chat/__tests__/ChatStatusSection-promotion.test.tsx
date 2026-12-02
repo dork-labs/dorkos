@@ -178,7 +178,7 @@ describe('ChatStatusSection — lineHidden', () => {
     expect(screen.getByTestId('usage-reveal')).toBeInTheDocument();
   });
 
-  it('keeps why every turn asks on Wi-Fi in view in a DM', () => {
+  it('keeps why every turn asks on the network in view in a DM', () => {
     render(<ChatStatusSection {...props} lineHidden />);
     expect(screen.getByTestId('dm-safety-line')).toContainElement(
       screen.getByTestId('network-cap')

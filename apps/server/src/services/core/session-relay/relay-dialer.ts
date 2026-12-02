@@ -46,6 +46,7 @@ import {
 import type { RelayPin } from './pin-store.js';
 import type { RelayHomeProblem } from './dialer/relay-backoff.js';
 import type { RelayDialerDeps, RelaySocket } from './dialer/relay-dialer-types.js';
+import { drained } from './dialer/relay-drain.js';
 import { RELAY_BACKLOGGED, RELAY_FRAME_TOO_LARGE } from './relay-errors.js';
 import {
   RelayKeepUp,
@@ -219,7 +220,8 @@ export class RelayDialer {
 
   private dial(pin: RelayPin, computerKey: KeyObject): void {
     // All its server serves (§4.1), and what it reports itself with (W7): the home uses only the overlap.
-    const features = helloFeatures(this.deps.server.features(), pin.role, this.deps.report);
+    const reads = this.deps.reads?.features() ?? [];
+    const features = helloFeatures(this.deps.server.features(), pin.role, this.deps.report, reads);
     // `wss:`, or `ws:` only for a pipe its signed link allows (§4.7); else never dialled.
     const url = relayDialUrl(pin);
     if (url === null) throw new Error('The pinned home origin is not one this pin may dial');
@@ -352,6 +354,12 @@ export class RelayDialer {
       this.emit(socket, read.frame);
       return;
     }
+    if (read.kind === 'read') {
+      const emit = (out: RelayComputerFrame) => this.emit(socket, out);
+      const open = () => this.current.state === 'open' && this.current.socket === socket;
+      this.deps.reads?.handle(read.frame, emit, () => drained(socket, open));
+      return;
+    }
     const frame = read.frame;
     switch (frame.type) {
       case 'viewers':
@@ -370,6 +378,7 @@ export class RelayDialer {
           const device = frame.device;
           this.tell(() => this.deps.onDevice?.(device));
         }
+        if (frame.type === 'stream.close') this.deps.reads?.stop(frame.streamId);
         this.deps.server.handle(frame, (out) => this.emit(socket, out));
     }
   }
@@ -414,6 +423,7 @@ export class RelayDialer {
   /** End one stream on both sides: the server stops it and tells the hub once. */
   private endStream(socket: RelaySocket, streamId: string, error: RelayError): void {
     if (!this.deps.server.endStream(streamId, error)) {
+      this.deps.reads?.stop(streamId);
       this.emit(socket, { type: 'stream.end', streamId, error });
     }
   }
@@ -493,6 +503,7 @@ export class RelayDialer {
     this.viewerCount = 0;
     if (wasOpen) {
       this.deps.server.closeAll();
+      this.deps.reads?.closeAll();
       this.reportLinkState();
     }
   }

@@ -36,7 +36,7 @@ export function useConfig(
     // is not on it.** TanStack's default `networkMode: 'online'` PAUSES a fetch
     // whenever `navigator.onLine` is false — which on the desktop app would
     // freeze the one request that asks whether the local child process is
-    // answering, on a machine where it certainly still is. Dropped wifi is not
+    // answering, on a machine where it certainly still is. A dropped network is not
     // a reason to stop asking localhost, and a paused query reports neither an
     // answer nor a failure, so the shell's unreachable gate would have had
     // nothing to go on either.

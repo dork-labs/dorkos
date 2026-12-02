@@ -23,7 +23,7 @@ vi.mock('@/layers/entities/runtime', () => ({
     mockCapabilitiesForRuntime(runtimeType),
 }));
 
-// Which route this browser came in on: Wi-Fi caps what a turn sent from here
+// Which route this browser came in on: the network caps what a turn sent from here
 // may do (DOR-3037).
 const onWifi = vi.hoisted(() => ({ value: false }));
 vi.mock('@/layers/entities/config', () => ({ useOnNetwork: () => onWifi.value }));
@@ -383,7 +383,7 @@ function stopLabels(): string[] {
 // ---------------------------------------------------------------------------
 
 describe('PermissionModeItem', () => {
-  describe('on Wi-Fi (DOR-3037)', () => {
+  describe('on the network (DOR-3037)', () => {
     const WITH_DEFAULT: RuntimeCapabilities = {
       ...CLAUDE_CAPABILITIES,
       permissionModes: { ...CLAUDE_CAPABILITIES.permissionModes, default: 'default' },

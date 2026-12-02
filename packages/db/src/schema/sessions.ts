@@ -50,7 +50,7 @@ export const sessionMetadata = sqliteTable(
     // `turn_start` deletes that row. NULL = never resumed automatically.
     lastAutoResumeFor: text('last_auto_resume_for'),
     // Whether this chat's latest turn read words DorkOS cannot vouch for, such
-    // as a Wi-Fi sign-in's, so it ran at the runtime's default at most
+    // as a network sign-in's, so it ran at the runtime's default at most
     // (DOR-3037). Every turn that picks the chat up on its own (an approval's
     // answer, a resume, a wake) is held the same way, after a restart too.
     // NULL = no turn recorded since this column existed: read as held.
@@ -137,7 +137,7 @@ export const sessionMessageQueue = sqliteTable(
     // The `ClientContext` captured at enqueue time, JSON. NULL = none was sent.
     contextJson: text('context_json'),
     // Whether the turn this row starts is held to the runtime's default level,
-    // because the words came from somewhere DorkOS cannot vouch for (a Wi-Fi
+    // because the words came from somewhere DorkOS cannot vouch for (a network
     // sign-in, DOR-3037). Kept on the row so the hold survives a restart and an
     // edit, when no in-memory plan carries the turn's ceiling.
     heldToDefault: integer('held_to_default', { mode: 'boolean' }).notNull().default(false),

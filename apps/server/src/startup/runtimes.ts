@@ -20,11 +20,11 @@ import { logger, logError } from '../lib/logger.js';
 import { configManager } from '../services/core/config-manager.js';
 import { initCloudLinkManager } from '../services/core/auth/cloud-link.js';
 import { startCreditsRelay, type CreditsRelay } from '../services/core/cloud/credits-relay.js';
+import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import {
-  runtimeRegistry,
   applyAndWatchConfiguredDefaultRuntime,
   registerOptionalRuntime,
-} from '../services/core/runtime-registry.js';
+} from '../services/core/runtime-seam/runtime-defaults.js';
 import { ClaudeCodeRuntime } from '../services/runtimes/claude-code/claude-code-runtime.js';
 import { CodexRuntime, CodexThreadMap } from '../services/runtimes/codex/index.js';
 import { resolveCodexTransport } from '../services/runtimes/codex/transport/index.js';

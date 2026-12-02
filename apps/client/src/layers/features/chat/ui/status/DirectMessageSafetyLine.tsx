@@ -1,6 +1,6 @@
 /**
  * The two readings a chat drawn as a DM keeps under its box when the status
- * line is gone (DOR-3074): why every turn asks first on Wi-Fi, and a context
+ * line is gone (DOR-3074): why every turn asks first on the network, and a context
  * nearly full, with the way to compact it.
  *
  * @module features/chat/ui/status/DirectMessageSafetyLine

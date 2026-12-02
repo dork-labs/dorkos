@@ -1,7 +1,7 @@
 /**
  * Signed-in devices Transport method factory (F4 part 2, DOR-2969): the
- * person's own sign-ins, and signing them out (`/api/devices`). Also the Wi-Fi
- * sign-in requests this computer approves, and what one Wi-Fi device may do
+ * person's own sign-ins, and signing them out (`/api/devices`). Also the network
+ * sign-in requests this computer approves, and what one network device may do
  * (DOR-4744).
  *
  * @module shared/lib/transport/device-methods

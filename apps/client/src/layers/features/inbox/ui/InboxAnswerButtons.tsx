@@ -24,7 +24,7 @@ export interface InboxAnswerButtonsProps {
   onReject(): void;
   /** Whether either answer is in flight. */
   disabled: boolean;
-  /** Wi-Fi may lower access, but may not grant it. */
+  /** The network may lower access, but may not grant it. */
   canApprove?: boolean;
   /** The no button, so a closed note field can hand focus back to it. */
   rejectRef?: Ref<HTMLButtonElement>;

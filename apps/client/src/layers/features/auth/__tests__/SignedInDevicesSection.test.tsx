@@ -118,7 +118,7 @@ describe('SignedInDevicesSection', () => {
     ).toBeInTheDocument();
   });
 
-  it('at this computer, lets a Wi-Fi device run agents only after a passkey check', async () => {
+  it('at this computer, lets a network device run agents only after a passkey check', async () => {
     const list = listWith(true);
     list.sessions[1] = { ...list.sessions[1]!, runsAgents: false };
     const { transport } = setup(list);
