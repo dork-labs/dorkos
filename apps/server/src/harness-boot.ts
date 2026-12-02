@@ -58,6 +58,7 @@ import {
   setRoomInternals,
   setRoomService,
 } from './services/rooms/index.js';
+import { finishTargetedTurnsAtRunEnd } from './services/rooms/canvas/targeted-turn-end.js';
 import { LocalRoomAttachmentStore } from './services/rooms/attachments/local-room-attachment-store.js';
 import { wireScheduledChatMoves, wireSessionListSpaceView } from './startup/space-views.js';
 import { ulid } from 'ulidx';
@@ -210,6 +211,10 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
       },
     },
   });
+  // A one-on-one chat's targeted canvas writes close when its run ends, as in `start()`.
+  const harnessTurns = turnPort();
+  if (!harnessTurns) throw new Error('Harness: the run record did not install.');
+  finishTargetedTurnsAtRunEnd(harnessTurns, rooms.service.canvas);
   // Turn code that reports records needs a sink that takes them, before any turn starts (R4).
   requireRecordSink();
   setComputerTurnPort(

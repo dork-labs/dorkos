@@ -379,7 +379,7 @@
     "rooms -> relay": 3,
     "rooms -> runtimes": 8,
     "rooms -> search": 1,
-    "rooms -> session": 32,
+    "rooms -> session": 31,
     "rooms -> workspace": 1,
     "runs -> audit": 3,
     "runs -> notifications": 2,

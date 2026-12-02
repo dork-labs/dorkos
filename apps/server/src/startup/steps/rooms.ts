@@ -29,6 +29,7 @@ import {
   setRoomWorktreeManager,
   setRoomMergeService,
 } from '../../services/rooms/index.js';
+import { finishTargetedTurnsAtRunEnd } from '../../services/rooms/canvas/targeted-turn-end.js';
 import { CommunityOutboxRuntime } from '../../services/communities/remote/community-outbox-runtime.js';
 import {
   getRemoteCommunityAdapter,
@@ -304,6 +305,8 @@ export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
   const turns = turnPort();
   // Without it the notes cursor would never move and notes would repeat every turn.
   if (!turns) throw new Error('Startup: the run record is not installed before wireRooms().');
+  // A one-on-one chat's targeted canvas writes close when its run ends.
+  finishTargetedTurnsAtRunEnd(turns, roomService.canvas);
   const directChats = wireDirectChats({
     store: roomStore,
     authors: roomAuthors,
