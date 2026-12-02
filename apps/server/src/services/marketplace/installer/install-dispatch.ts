@@ -416,15 +416,19 @@ export class InstallDispatcher {
   }
 
   /**
-   * `name` when it is a configured marketplace, else `undefined`. A check that
-   * fails counts as not configured, so telemetry can never fail the install.
+   * `name` and its address when it is a configured marketplace, else
+   * `undefined`. A lookup that fails counts as not configured, so telemetry can
+   * never fail the install.
    *
    * @param name - The marketplace the request named.
    * @internal
    */
-  private async configuredMarketplace(name: string): Promise<string | undefined> {
+  private async configuredMarketplace(
+    name: string
+  ): Promise<{ name: string; address: string } | undefined> {
     try {
-      return (await this.deps.resolver.isConfiguredMarketplace(name)) ? name : undefined;
+      const address = await this.deps.resolver.configuredMarketplaceAddress(name);
+      return address === undefined ? undefined : { name, address };
     } catch {
       return undefined;
     }

@@ -1,6 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { company } from '@dorkos/shared/company';
+import {
+  HEARTBEAT_PAYLOAD_EXAMPLE,
+  INSTALL_PAYLOAD_EXAMPLE,
+} from '@dorkos/shared/telemetry-payloads';
 import { siteConfig } from '@/config/site';
 import { rssFeedAlternateTypes, twitterFromOpenGraph } from '@/lib/metadata';
 
@@ -19,16 +23,6 @@ export const metadata: Metadata = {
   },
   twitter: twitterFromOpenGraph({ title: 'Telemetry — DorkOS', description }),
 };
-
-const HEARTBEAT_PAYLOAD = `{
-  "instanceId": "a1b2c3d4-e5f6-...",
-  "dorkosVersion": "0.47.0",
-  "os": "darwin-arm64",
-  "runtimesConfigured": ["claude-code", "codex"],
-  "tunnelEnabled": false,
-  "cloudLinked": false,
-  "counts": { "agents": 4, "tasks": 2, "relayAdapters": 1 }
-}`;
 
 /**
  * The planned per-build defaults (ADR 261122-133041, proposed), not yet built. "Today"
@@ -121,7 +115,8 @@ export default function TelemetryPage() {
             roughly count how many people are actively running DorkOS. Here is the whole thing:
           </p>
           <pre className="border-warm-gray-light/30 text-charcoal overflow-x-auto rounded-xl border bg-black/[0.03] p-4 text-sm">
-            <code>{HEARTBEAT_PAYLOAD}</code>
+            {/* Made up, and the same example the app's consent card shows. */}
+            <code>{JSON.stringify(HEARTBEAT_PAYLOAD_EXAMPLE, null, 2)}</code>
           </pre>
           <p className="text-warm-gray leading-relaxed">Field by field:</p>
           <ul className="text-warm-gray ml-5 list-disc space-y-1.5 leading-relaxed">
@@ -195,8 +190,60 @@ export default function TelemetryPage() {
             >
               marketplace privacy page
             </Link>
-            .
+            . DorkOS sends one small message after each install or update. Here is an example:
           </p>
+          <pre className="border-warm-gray-light/30 text-charcoal overflow-x-auto rounded-xl border bg-black/[0.03] p-4 text-sm">
+            {/* Made up, and the same example the app's consent card shows. */}
+            <code>{JSON.stringify(INSTALL_PAYLOAD_EXAMPLE, null, 2)}</code>
+          </pre>
+          <p className="text-warm-gray leading-relaxed">Field by field:</p>
+          <ul className="text-warm-gray ml-5 list-disc space-y-1.5 leading-relaxed">
+            <li>
+              <span className="text-charcoal font-mono">packageName</span>: the package’s name, for
+              packages from the public marketplaces DorkOS ships with: the DorkOS marketplace and
+              the official Claude plugins marketplace, checked by name and web address. A package
+              from any other marketplace, or one installed from a direct link, sends a one-way hash
+              instead: a scrambled code that starts with <span className="font-mono">h:</span>,
+              never the real name. Someone who already knows a name could check it against this
+              code. A folder on your computer sends <span className="font-mono">&lt;local&gt;</span>
+              . An install that fails before DorkOS finds the package sends{' '}
+              <span className="font-mono">&lt;unresolved&gt;</span>. A public name longer than 64
+              characters sends <span className="font-mono">&lt;too-long&gt;</span>.
+            </li>
+            <li>
+              <span className="text-charcoal font-mono">marketplace</span>: the same rule. A public
+              marketplace DorkOS ships with is sent by name, any other marketplace as a hash, and a
+              direct link as <span className="font-mono">&lt;direct&gt;</span>.
+            </li>
+            <li>
+              <span className="text-charcoal font-mono">type</span>: the kind of package, like an
+              agent or a plugin.
+            </li>
+            <li>
+              <span className="text-charcoal font-mono">outcome</span>: whether the install worked,
+              failed, or was cancelled.
+            </li>
+            <li>
+              <span className="text-charcoal font-mono">durationMs</span>: how long it took, in
+              milliseconds.
+            </li>
+            <li>
+              <span className="text-charcoal font-mono">errorCode</span>: only when an install
+              fails, the name of the kind of error. Never the error message.
+            </li>
+            <li>
+              <span className="text-charcoal font-mono">installId</span>: the same random id the
+              heartbeat sends.
+            </li>
+            <li>
+              <span className="text-charcoal font-mono">dorkosVersion</span>: which version of
+              DorkOS you are running.
+            </li>
+            <li>
+              <span className="text-charcoal font-mono">sourceType</span>: where the package came
+              from, like GitHub or npm. Only the kind, never the link.
+            </li>
+          </ul>
         </section>
 
         <section className="space-y-4">
@@ -226,8 +273,10 @@ export default function TelemetryPage() {
             </li>
           </ul>
           <p className="text-warm-gray leading-relaxed">
-            Each event also asks our analytics tool (PostHog) not to build a profile from it, unless
-            you linked this install to a DorkOS account and chose to link your usage data to it.
+            Each event also carries{' '}
+            <span className="font-mono">$process_person_profile: false</span>, which tells our
+            analytics tool (PostHog) not to build a profile of you, unless you linked this install
+            to a DorkOS account and chose to link your usage data to it.
           </p>
           <p className="text-warm-gray leading-relaxed">
             The install tag comes from a command copied on dorkos.ai by a visitor who allowed

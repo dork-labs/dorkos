@@ -6,10 +6,10 @@ import { TelemetryPayloadBlock } from './TelemetryPayloadBlock';
 import { TelemetryPayloadToggle } from './TelemetryPayloadToggle';
 
 /**
- * Progressive-disclosure control for the heartbeat payload: a "See what's sent"
- * toggle that expands to reveal the exact payload ({@link TelemetryPayloadBlock}).
- * Collapsed by default so the payload is one click away rather than a wall of
- * JSON, and identical everywhere it appears (onboarding step, privacy settings).
+ * Progressive-disclosure control for the anonymous channels' payloads: a "See
+ * what's sent" toggle that expands to reveal an example of each
+ * ({@link TelemetryPayloadBlock}). Collapsed by default so the payloads are one
+ * click away rather than a wall of JSON, and identical everywhere they appear.
  * Manages its own open state.
  *
  * @param className - Optional classes for the outer wrapper.

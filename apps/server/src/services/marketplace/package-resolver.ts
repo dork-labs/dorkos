@@ -136,14 +136,16 @@ export class PackageResolver {
   ) {}
 
   /**
-   * Whether `name` is a marketplace this install has configured. Lets the
-   * install telemetry report a requested marketplace only when it is a real one,
-   * never free text a person typed (DOR-4988).
+   * The configured address of marketplace `name`, or `undefined` when this
+   * install has not configured it. Lets the install telemetry report a
+   * requested marketplace only when it is a real one, never free text a person
+   * typed (DOR-4988), and tell a public default from a private source that
+   * took its name (DOR-4993).
    *
-   * @param name - The marketplace name to check.
+   * @param name - The marketplace name to look up.
    */
-  async isConfiguredMarketplace(name: string): Promise<boolean> {
-    return (await this.sourceManager.get(name)) != null;
+  async configuredMarketplaceAddress(name: string): Promise<string | undefined> {
+    return (await this.sourceManager.get(name))?.source;
   }
 
   /**

@@ -389,7 +389,7 @@ DorkOS can report anonymous install events to dorkos.ai to power the public inst
 
 When telemetry is on, each successful install sends a single event containing:
 
-- The package name and marketplace source
+- The package name and marketplace source. Names from any marketplace other than the public ones DorkOS ships with, and from direct links, are sent as a one-way hash, never as written
 - The package type (`agent`, `plugin`, `skill-pack`, `adapter`, `shape`)
 - The outcome (`success`, `failure`, `cancelled`) and duration
 - A random per-install UUID, not tied to you or your machine

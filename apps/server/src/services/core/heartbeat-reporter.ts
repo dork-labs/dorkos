@@ -27,6 +27,7 @@
  */
 
 import { siteUrl } from '@dorkos/shared/links';
+import type { HeartbeatCounts, HeartbeatPayload } from '@dorkos/shared/telemetry-payloads';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { getOrCreateInstanceId } from '../../lib/instance-id.js';
@@ -60,38 +61,6 @@ export function heartbeatCheckDelay(random: () => number = Math.random): number 
 
 /** File (under dorkHome) recording when the last heartbeat was sent (epoch ms as text). */
 export const LAST_SENT_FILENAME = 'heartbeat-last-sent';
-
-/** Rough activity counts included in the heartbeat. Best-effort; may undercount. */
-export interface HeartbeatCounts {
-  /** Registered mesh agents. */
-  agents: number;
-  /** Scheduled tasks. */
-  tasks: number;
-  /** Configured relay adapters (e.g. Telegram). */
-  relayAdapters: number;
-}
-
-/**
- * The exact wire-format payload POSTed to the heartbeat endpoint. Every field
- * is anonymous and aggregate-safe by construction — this is the complete set
- * of what may ever be sent, and the privacy test asserts nothing else leaks.
- */
-export interface HeartbeatPayload {
-  /** Anonymous per-install UUID (shared with install telemetry). NOT a user id. */
-  instanceId: string;
-  /** DorkOS version that produced the heartbeat (e.g. `0.46.0`). */
-  dorkosVersion: string;
-  /** Platform and CPU architecture, e.g. `darwin-arm64`. */
-  os: string;
-  /** Runtime ids the user has enabled, e.g. `["claude-code", "codex"]`. */
-  runtimesConfigured: string[];
-  /** Whether the public tunnel is enabled (the mobile-access signal). */
-  tunnelEnabled: boolean;
-  /** Whether this instance is device-linked to a DorkOS cloud account (the multi-instance/fleet signal). */
-  cloudLinked: boolean;
-  /** Rough activity counts. */
-  counts: HeartbeatCounts;
-}
 
 /** Inputs needed to build a {@link HeartbeatPayload}, minus the derived OS string. */
 export interface HeartbeatInput {
