@@ -153,8 +153,9 @@ export function createAccountMethods(baseUrl: string) {
       });
     },
 
+    // The generated result type is wider than the shared contract, which is what callers read.
     async getAccountWaits(): Promise<AccountWaits> {
-      return await api.call('runs.account_waits', {});
+      return (await api.call('runs.account_waits', {})) as AccountWaits;
     },
   };
 }
