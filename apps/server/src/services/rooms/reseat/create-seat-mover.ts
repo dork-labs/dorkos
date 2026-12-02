@@ -28,6 +28,7 @@ import {
   runGitForSummary,
 } from '../../session/fleet/carry-over-summary.js';
 import { claudeTranscriptPath } from '../../runtimes/claude-code/sessions/project-slug.js';
+import type { SpaceTurnPort } from '../../runs/index.js';
 import type { RoomStore } from '../room-store.js';
 import {
   probeRoomBindingTranscript,
@@ -60,7 +61,7 @@ export function setRoomSeatMover(mover: RoomSeatMover | null): void {
 /** What a move's Activity entry says it was for. */
 const TRIGGER_WORDS: Record<ReseatActivity['trigger'], string> = {
   limit: 'its account ran out of usage',
-  'nearly-out': 'its account was almost out of usage',
+  out: 'its account was out of usage or signed out',
   stranded: 'its earlier session had expired',
   person: 'a person moved it',
   failed: 'its earlier room chat stopped on a server error',
@@ -136,17 +137,40 @@ function capabilitiesOf(runtime: string): RuntimeCapabilities | undefined {
  * @param opts.transcripts - The transcript probe the boot sweep uses; absent
  *   when Claude Code is not in this process, and then no seat reads as expired.
  * @param opts.activity - Reads the Activity feed writer when a move is recorded.
- * @param opts.mainForAgents - The person's `runtimes.agentsUseMainSignIn`, read at each move.
+ * @param opts.mainForAgents - The person's `runtimes.agentsUseMainSignIn`, read at each agent's own move.
+ * @param opts.turns - The space face, once the run record is wired: the turn
+ *   account rule a seat's automatic move asks (DOR-5190).
  */
 export function createRoomSeatMover(opts: {
   store: Pick<RoomStore, 'rebindRoomSession' | 'sessionLedger'>;
   transcripts: RoomBindingTranscriptDeps | undefined;
   activity: () => ActivityService | undefined;
-  /** Whether an automatic or agent's move may land agent work on the main sign-in (DOR-5190). */
+  /** Whether an agent's own move may land its work on the main sign-in (DOR-5190). */
   mainForAgents?: () => boolean;
+  turns?: () => Pick<SpaceTurnPort, 'previewAccount'> | undefined;
 }): RoomSeatMover {
+  const turns = opts.turns;
   return new RoomSeatMover({
     ...(opts.mainForAgents ? { mainForAgents: opts.mainForAgents } : {}),
+    // The turn account rule decides an automatic move, as admission decides
+    // every other turn's account: the seat's open chat is carried on in a new
+    // one only when its account is out or signed out.
+    ...(turns
+      ? {
+          accountOutlook: async (
+            seat: { sessionId: string; agentPath: string },
+            outlook: { afterLimit: boolean }
+          ) =>
+            (await turns()?.previewAccount({
+              sessionId: seat.sessionId,
+              runtime: RESEAT_RUNTIME,
+              cwd: seat.agentPath,
+              pinned: false,
+              afterLimit: outlook.afterLimit,
+              carriesOn: true,
+            })) ?? { kind: 'stay' as const },
+        }
+      : {}),
     recoveryCandidate: failedSeatCandidate,
     requiredLaunches: runtimeRegistry.requiredLaunches(),
     signinHealthy: (root) => {

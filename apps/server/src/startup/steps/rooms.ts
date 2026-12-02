@@ -564,6 +564,7 @@ export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
       transcripts: refs.roomBindingTranscripts,
       activity: continueActivity,
       mainForAgents: () => configManager.get('runtimes')?.agentsUseMainSignIn === true,
+      turns: () => turnPort(),
     })
   );
 

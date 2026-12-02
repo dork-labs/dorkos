@@ -15,7 +15,8 @@ import {
   outcomeRunner,
   type ScriptedTurnRunner,
 } from '../../__tests__/room-test-harness.js';
-import { RoomSeatMover, type ReseatActivity } from '../seat-mover.js';
+import { RoomSeatMover, type ReseatActivity, type SeatMoverDeps } from '../seat-mover.js';
+import { ruleOutlook } from './seat-mover.fixture.js';
 
 const AGENTS = agentLookupFor({
   '/agents/ana': { name: 'ana' },
@@ -114,6 +115,17 @@ export function open(setup: Setup) {
     hit.add(accountOfSession(request.sessionId ?? ''));
     return { text: null, unanswered: 'failed' };
   });
+  const accounts: Pick<SeatMoverDeps, 'accountOf' | 'ranking'> = {
+    accountOf: async (_runtime, sessionId) => {
+      const id = accountOfSession(sessionId);
+      const row = ranked(
+        setup.accounts.find((a) => a.id === id)!,
+        hit.has(id)
+      );
+      return { id, label: row.label, usage: row.usage };
+    },
+    ranking: async () => setup.accounts.map((a) => ranked(a, hit.has(a.id))),
+  };
   // eslint-disable-next-line prefer-const
   let harness: ReturnType<typeof createRoomHarness>;
   const mover = new RoomSeatMover({
@@ -127,15 +139,8 @@ export function open(setup: Setup) {
     },
     declaredModes: () => CLAUDE_CODE_CAPABILITIES.permissionModes,
     effectiveModeOf: async () => undefined,
-    accountOf: async (_runtime, sessionId) => {
-      const id = accountOfSession(sessionId);
-      const row = ranked(
-        setup.accounts.find((a) => a.id === id)!,
-        hit.has(id)
-      );
-      return { id, label: row.label, usage: row.usage };
-    },
-    ranking: async () => setup.accounts.map((a) => ranked(a, hit.has(a.id))),
+    ...accounts,
+    accountOutlook: ruleOutlook(accounts),
     transcriptState: async (seat) =>
       seat.sessionId === null
         ? 'unknown'
