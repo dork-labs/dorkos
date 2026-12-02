@@ -59,7 +59,7 @@ describe('allowing a document route waits for the owner', () => {
 
   it('keeps allowing a route from the network refused', async () => {
     const res = await owner
-      .call('put', '/api/canvas/docs/northwind-doc/routes/northwind-orders/grant', 'wifi')
+      .call('put', '/api/canvas/docs/northwind-doc/routes/northwind-orders/grant', 'lan')
       .send(body);
     expect(res.status).toBe(403);
     expect(res.body.heldActionId).toBeUndefined();

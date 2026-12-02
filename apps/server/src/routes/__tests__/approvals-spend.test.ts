@@ -81,7 +81,7 @@ describe('a paid-run card', () => {
         {
           before: async (c, next) => {
             // Marked as the network listener marks a request it accepted.
-            if (network.on) markIngress(c.env.incoming, 'wifi');
+            if (network.on) markIngress(c.env.incoming, 'lan');
             await next();
           },
         }

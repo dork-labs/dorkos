@@ -69,7 +69,7 @@ function renderSection(
     ],
     serverRole: 'computer',
     isLocalCaller: options.local ?? true,
-    ...(options.wifi ? { callerRoute: 'wifi' } : {}),
+    ...(options.wifi ? { callerRoute: 'lan' } : {}),
   };
   const transport = createMockTransport({
     getConfig: vi.fn().mockResolvedValue(config),

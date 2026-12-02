@@ -157,7 +157,7 @@ beforeAll(async () => {
   const listener = composedListener(new MainRequestAdmission(), withCanvasDocReads(deps, db));
   // A test-only header stands in for the network listener's own ingress mark.
   fixture.mount((req, res) => {
-    if (req.headers['x-test-ingress'] === 'wifi') markIngress(req, 'wifi');
+    if (req.headers['x-test-ingress'] === 'lan') markIngress(req, 'lan');
     // With no password asked here, a request naming no caller is the owner in
     // their own browser, which holds their session once an owner exists
     // (DOR-3330). With the password on, it stays nobody.
@@ -387,14 +387,14 @@ describe('document route controls over the mounted app', () => {
     const network = (await networkSignInCookie(getAuth()!, 'localhost')).split('; ');
     const reviewed = await request(server)
       .post(`${endpoint()}/routes/helper/review`)
-      .set('x-test-ingress', 'wifi')
+      .set('x-test-ingress', 'lan')
       .set('Cookie', network)
       .send({ expiresAt: hour() });
     expect(reviewed.status).toBe(200);
     const approvalsBefore = db.select().from(approvalRows).all().length;
     const refused = await request(server)
       .put(`${endpoint()}/routes/helper/grant`)
-      .set('x-test-ingress', 'wifi')
+      .set('x-test-ingress', 'lan')
       .set('Cookie', network)
       .send({ expiresAt: reviewed.body.expiresAt, reviewHash: reviewed.body.reviewHash });
     expect(refused.status).toBe(403);
@@ -404,7 +404,7 @@ describe('document route controls over the mounted app', () => {
     await allow('helper');
     const off = await request(server)
       .delete(`${endpoint()}/routes/helper/grant`)
-      .set('x-test-ingress', 'wifi')
+      .set('x-test-ingress', 'lan')
       .set('Cookie', network)
       .send({});
     expect(off.status).toBe(200);

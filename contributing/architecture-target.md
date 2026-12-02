@@ -17,7 +17,7 @@
 | Playbook        | A setting of a space that says how its agents work together (epic DOR-5156). Not built.                                                          |
 | Kernel          | One of four small groups of server code that features build on and that import no feature.                                                       |
 | Hub             | The code's word for a person's own DorkOS in the cloud. The app says "Private".                                                                  |
-| `wifi` in code  | Names the network listener, which also carries wired and Tailscale traffic (until DOR-5598 renames it).                                          |
+| `lan` in code   | The network listener's route and ingress value (DOR-5598). It carries wired and Tailscale traffic too; copy says "network".                      |
 
 ## How to read this
 

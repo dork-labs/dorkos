@@ -30,7 +30,7 @@ function seedSessions(allowed: readonly string[]): void {
         id,
         token: `token-${id}`,
         userId: 'owner-1',
-        route: 'wifi',
+        route: 'lan',
         expiresAt: new Date(now.getTime() + 60 * 60 * 1000),
         updatedAt: now,
         lastActiveAt: now,
@@ -55,18 +55,18 @@ const OWNER_ON_NETWORK: RequestUser = {
   userId: 'owner-1',
   credential: 'cookie',
   sessionId: 'phone',
-  route: 'wifi',
+  route: 'lan',
 };
 
 /** A request's facts: from the network unless `ingress` says otherwise. */
 function facts(
   user: RequestUser | undefined,
   headers: Record<string, string> = {},
-  ingress: RequestFacts['ingress'] = 'wifi'
+  ingress: RequestFacts['ingress'] = 'lan'
 ): RequestFacts {
   return {
-    headers: { host: ingress === 'wifi' ? HOST : 'localhost:4242', ...headers },
-    peerAddress: ingress === 'wifi' ? '192.168.1.31' : '127.0.0.1',
+    headers: { host: ingress === 'lan' ? HOST : 'localhost:4242', ...headers },
+    peerAddress: ingress === 'lan' ? '192.168.1.31' : '127.0.0.1',
     forwardedAddress: undefined,
     connectionEncrypted: false,
     ingress,

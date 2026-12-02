@@ -89,7 +89,7 @@ export function frontDoorStepUpHarness(
     const chain = frontDoorListener(app);
     const listener: RequestListener = (req, res) => {
       const via = req.headers[INGRESS];
-      if (via === 'own-tunnel' || via === 'managed' || via === 'wifi') markIngress(req, via);
+      if (via === 'own-tunnel' || via === 'managed' || via === 'lan') markIngress(req, via);
       chain(req, res);
     };
     target.mount(listener);
@@ -99,10 +99,10 @@ export function frontDoorStepUpHarness(
       name: 'Northwind owner',
     });
     expect(created.status).toBe(200);
-    for (const ingress of ['direct', 'own-tunnel', 'managed', 'wifi'] as const) {
+    for (const ingress of ['direct', 'own-tunnel', 'managed', 'lan'] as const) {
       for (const suffix of ['', '-other']) {
         // The network takes no password; a device signs in by code (DOR-4744).
-        if (ingress === 'wifi') {
+        if (ingress === 'lan') {
           cookies.set(
             `${ingress}${suffix}`,
             await networkSignInCookie(getAuth()!, HOST_FOR_NETWORK)
@@ -142,7 +142,7 @@ export function frontDoorStepUpHarness(
       call('post', '/api/auth/sign-in/email', ingress).send({ email: EMAIL, password: PASSWORD }),
     currentCookie: (ingress: RequestIngress = 'direct') => cookies.get(ingress)!,
     renew: async (ingress: RequestIngress, otherSession = false) => {
-      if (ingress === 'wifi') {
+      if (ingress === 'lan') {
         cookies.set(
           `${ingress}${otherSession ? '-other' : ''}`,
           await networkSignInCookie(getAuth()!, HOST_FOR_NETWORK)

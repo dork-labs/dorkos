@@ -381,7 +381,7 @@ export function authRequiredBody(
   ingress?: RequestFacts['ingress']
 ): typeof AUTH_REQUIRED_BODY & { signInWith?: 'dorkos' | 'network-code' } {
   if (currentServerRole() === 'hub') return { ...AUTH_REQUIRED_BODY, signInWith: 'dorkos' };
-  if (ingress === 'wifi') return { ...AUTH_REQUIRED_BODY, signInWith: 'network-code' };
+  if (ingress === 'lan') return { ...AUTH_REQUIRED_BODY, signInWith: 'network-code' };
   return AUTH_REQUIRED_BODY;
 }
 
@@ -542,7 +542,7 @@ async function verifySessionCookie(
         !sessionRecentlyEnded(result.session.id)
       ) {
         // Its idle limit counts from here (`./sessions/network-activity.ts`).
-        if (route === 'wifi') noteNetworkSessionUsed(result.session.id);
+        if (route === 'lan') noteNetworkSessionUsed(result.session.id);
         return {
           userId: result.user.id,
           credential: 'cookie',

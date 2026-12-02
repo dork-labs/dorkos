@@ -207,7 +207,7 @@ beforeEach(async () => {
       {
         before: async (c, next) => {
           if (signedInUser) c.set('user', signedInUser as never);
-          if (c.req.header('x-test-via') === 'wifi') markIngress(c.env.incoming, 'wifi');
+          if (c.req.header('x-test-via') === 'lan') markIngress(c.env.incoming, 'lan');
           await next();
         },
       }
@@ -269,7 +269,7 @@ describe('forwarding a comment', () => {
     const res = await request(server)
       .post(FORWARD)
       .set(APP)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ text: 'From the phone.', itemId: 'item-1' });
     await service.triggersIdle();
 

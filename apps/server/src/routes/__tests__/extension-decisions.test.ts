@@ -100,9 +100,9 @@ let fx: InboxFixture;
 let dorkHome: string;
 let emitted: Array<{ summary: string }>;
 let signedInUser:
-  | { userId: string; credential: 'cookie'; sessionId?: string; route?: 'tunnel' | 'wifi' }
+  | { userId: string; credential: 'cookie'; sessionId?: string; route?: 'tunnel' | 'lan' }
   | undefined;
-let remoteIngress: false | 'own-tunnel' | 'wifi' = false;
+let remoteIngress: false | 'own-tunnel' | 'lan' = false;
 let extRouter: Router;
 
 beforeEach(() => {
@@ -593,8 +593,8 @@ describe('remote extension confirmation', () => {
     const handler = vi.fn(() => ({ resolve: 'rejected' as const }));
     fx.inbox.setHandler('flow', handler);
     const id = await raised();
-    remoteIngress = 'wifi';
-    signedInUser = { userId: 'u1', credential: 'cookie', sessionId: 'phone', route: 'wifi' };
+    remoteIngress = 'lan';
+    signedInUser = { userId: 'u1', credential: 'cookie', sessionId: 'phone', route: 'lan' };
     const refused = await yes(id);
     expect(refused.status).toBe(403);
     expect(refused.body).toMatchObject({

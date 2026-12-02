@@ -347,7 +347,7 @@ describe('the DorkOS account owner bar', () => {
 });
 
 describe('DorkOS account confirmation', () => {
-  let via: 'direct' | 'own-tunnel' | 'managed' | 'wifi' = 'direct';
+  let via: 'direct' | 'own-tunnel' | 'managed' | 'lan' = 'direct';
   let browser = 'owner-browser';
   let confirmer = OWNER_ID;
   let asKey = false;
@@ -436,7 +436,7 @@ describe('DorkOS account confirmation', () => {
       }
     );
     it('keeps the network refusal', async () => {
-      via = 'wifi';
+      via = 'lan';
       // The mount refuses the network before the hold; a hand route's front-door half refused it there.
       const code = HELD.get(write.name) ? 'not_from_network' : 'operator_only';
       expect((await sendConfirmed(write)).body).toMatchObject({ status: 403, code });
@@ -467,8 +467,8 @@ describe('DorkOS account confirmation', () => {
     ['another signed-in account', 'direct', true, 403, 'owner_only'],
     ['the owner at this computer', 'direct', true, 428, 'step_up_required'],
     ['the owner at this computer', 'direct', false, 200, undefined],
-    ['the owner on the network', 'wifi', true, 403, 'operator_only'],
-    ['the owner on the network', 'wifi', false, 200, undefined],
+    ['the owner on the network', 'lan', true, 403, 'operator_only'],
+    ['the owner on the network', 'lan', false, 200, undefined],
   ] as const)('credits default: %s via %s, credits on %s', async (who, route, on, status, code) => {
     via = route;
     posture.authEnabled =

@@ -12,5 +12,5 @@ import { useConfig } from './use-config';
  * @returns `true` only when the server said this request came over the network.
  */
 export function useOnNetwork(): boolean {
-  return useConfig().data?.callerRoute === 'wifi';
+  return useConfig().data?.callerRoute === 'lan';
 }

@@ -30,7 +30,7 @@ function listWith(canSignOutOthers: boolean): SignedInDeviceList {
       },
       {
         id: 'phone',
-        route: 'wifi',
+        route: 'lan',
         createdAt: NOW,
         lastSeenAt: NOW,
         current: false,

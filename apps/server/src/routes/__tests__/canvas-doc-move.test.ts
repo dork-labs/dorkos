@@ -86,7 +86,7 @@ const keys = { owner: '', other: '', legacy: '' };
 /** Mark a request that came from the network, as the network listener does. */
 function marked(listener: RequestListener): RequestListener {
   return (req, res) => {
-    if (req.headers[INGRESS] === 'wifi') markIngress(req, 'wifi');
+    if (req.headers[INGRESS] === 'lan') markIngress(req, 'lan');
     listener(req, res);
   };
 }
@@ -110,7 +110,7 @@ function send(server: 'app' | 'streams', method: 'get' | 'post', url: string, ca
   if (caller.bearer) req.set('Authorization', `Bearer ${caller.bearer}`);
   if (caller.agent) req.set('X-DorkOS-Agent', caller.agent);
   if (caller.approval) req.set('X-DorkOS-Approval', caller.approval);
-  if (caller.wifi) req.set(INGRESS, 'wifi');
+  if (caller.wifi) req.set(INGRESS, 'lan');
   return req;
 }
 

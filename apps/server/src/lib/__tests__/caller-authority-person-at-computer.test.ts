@@ -75,7 +75,7 @@ describe('requirePersonAtThisComputer', () => {
 
   it.each([
     ['the session relay', 'relay'],
-    ['plain-http Wi-Fi', 'wifi'],
+    ['plain-http Wi-Fi', 'lan'],
   ] as const)(
     'refuses a request through %s, even with the owner’s session',
     async (_l, ingress) => {
@@ -126,7 +126,7 @@ describe('requirePersonAtThisComputer', () => {
       headers: { ...remote, 'x-forwarded-proto': 'https' },
     });
     expect(requirePersonAtThisComputer(forged)).toBe('not-at-this-computer');
-    const networkForged = await through('wifi', {
+    const networkForged = await through('lan', {
       user: OWNER_COOKIE,
       headers: { 'x-forwarded-proto': 'https' },
     });
@@ -216,7 +216,7 @@ describe('refuseFrontDoorChange (DOR-2969)', () => {
   });
 
   it.each([
-    ['plain-http Wi-Fi', 'wifi'],
+    ['plain-http Wi-Fi', 'lan'],
     ['the session relay', 'relay'],
   ] as const)('refuses %s, with a sentence that says where to do it', async (_l, ingress) => {
     const refusal = refuseFrontDoorChange(

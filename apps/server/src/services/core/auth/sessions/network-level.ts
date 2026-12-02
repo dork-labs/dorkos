@@ -413,7 +413,7 @@ export interface NetworkLevelRequest {
  * @param facts - The request's TCP peer, raw headers and ingress.
  */
 export function isFromNetwork(facts: ClassifierFacts): boolean {
-  return classifyRequest(facts, currentServerRole()).route === 'wifi';
+  return classifyRequest(facts, currentServerRole()).route === 'lan';
 }
 
 /**

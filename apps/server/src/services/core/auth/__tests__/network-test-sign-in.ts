@@ -24,7 +24,7 @@ export async function networkSignInCookie(
   const owner = readOwnerAccount();
   if (!owner) throw new Error('No owner to sign in.');
   const requestClass = classifyRequest(
-    { headers: { host }, peerAddress: '127.0.0.1', ingress: 'wifi' },
+    { headers: { host }, peerAddress: '127.0.0.1', ingress: 'lan' },
     currentServerRole()
   );
   const { headers } = await withRegistrationCaller(requestClass, () =>

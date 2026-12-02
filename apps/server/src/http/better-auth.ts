@@ -90,7 +90,7 @@ export function mountBetterAuth(app: Hono<ApiEnv>, options: BetterAuthOptions): 
       .replace(/\/$/, '');
     // Over the network a device signs in with a code from this computer, never a
     // password (`sessions/network-auth-paths.ts`, DOR-4744). The listener's own mark decides.
-    if (ingressOf(c.env.incoming) === 'wifi' && !networkAuthPathAllowed(authPath)) {
+    if (ingressOf(c.env.incoming) === 'lan' && !networkAuthPathAllowed(authPath)) {
       return problem(c, 'not_from_network', {
         detail: 'On your network, sign in with a code from the computer DorkOS runs on.',
       });
@@ -267,7 +267,7 @@ function explainDroppedSignIn(
   // carries a cookie the browser already kept, so it is never the loop.
   if (!/^\/api\/auth\/sign-(in|up)\//.test(pathname)) return undefined;
   const { incoming } = c.env;
-  if (ingressOf(incoming) === 'wifi') return undefined;
+  if (ingressOf(incoming) === 'lan') return undefined;
   if (requestScheme(incoming) === 'https') return undefined;
   // The page itself says https: a proxy that forgot X-Forwarded-Proto, not a
   // plain-http browser. Never refuse a sign-in the browser would keep.

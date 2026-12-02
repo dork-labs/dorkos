@@ -90,7 +90,7 @@ export interface RoomAuthorInstall {
   asNoSessionLoginOn(method: 'get' | 'post' | 'put' | 'patch' | 'delete', url: string): Test;
   /** A request with no session over the network or a tunnel, login off. */
   asUnsignedFrom(
-    via: 'wifi' | 'own-tunnel',
+    via: 'lan' | 'own-tunnel',
     method: 'get' | 'post' | 'put' | 'patch' | 'delete',
     url: string
   ): Test;
@@ -138,7 +138,7 @@ export function roomAuthorInstall(groups: () => readonly MountedGroup[]): RoomAu
     });
     const listener: RequestListener = (req, res) => {
       const via = req.headers[INGRESS];
-      if (via === 'wifi' || via === 'own-tunnel') markIngress(req, via);
+      if (via === 'lan' || via === 'own-tunnel') markIngress(req, via);
       chain(req, res);
     };
     target.mount(listener);
@@ -149,7 +149,7 @@ export function roomAuthorInstall(groups: () => readonly MountedGroup[]): RoomAu
     configManager.set('auth', { enabled: loginOn });
     const req = request(target.server)[method](url).set('Host', HOST).set('Origin', ORIGIN);
     if (kind === 'person, login on') req.set('Cookie', cookie);
-    if (kind === 'Wi-Fi') req.set('Cookie', networkCookie).set(INGRESS, 'wifi');
+    if (kind === 'Wi-Fi') req.set('Cookie', networkCookie).set(INGRESS, 'lan');
     if (kind === 'program key') req.set('Authorization', `Bearer ${apiKey}`);
     if (kind === 'verified agent') req.set(AS_AGENT, 'ana');
     if (kind === 'unverified token') req.set('X-DorkOS-Agent', UNVERIFIABLE);

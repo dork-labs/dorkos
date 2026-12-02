@@ -126,9 +126,9 @@ describe('context.request', () => {
       'X-DorkOS-Ingress': 'local',
     };
     const viaNetwork: MiddlewareHandler<ApiEnv> = async (c, next) => {
-      markIngress(c.env.incoming, 'wifi');
+      markIngress(c.env.incoming, 'lan');
       // A network caller the gate asked a credential of: the owner's own sign-in.
-      c.set('user', { userId: 'owner', credential: 'cookie', sessionId: 's', route: 'wifi' });
+      c.set('user', { userId: 'owner', credential: 'cookie', sessionId: 's', route: 'lan' });
       await next();
     };
     const atThisComputer: MiddlewareHandler<ApiEnv> = async (c, next) => {
@@ -187,8 +187,8 @@ describe('context.request', () => {
 
   it('works out fromNetwork and networkTurnHeld from the gate on the REST path and /invoke, never from the input (DOR-4978)', async () => {
     const viaNetwork: MiddlewareHandler<ApiEnv> = async (c, next) => {
-      markIngress(c.env.incoming, 'wifi');
-      c.set('user', { userId: 'teammate', credential: 'cookie', sessionId: 's', route: 'wifi' });
+      markIngress(c.env.incoming, 'lan');
+      c.set('user', { userId: 'teammate', credential: 'cookie', sessionId: 's', route: 'lan' });
       await next();
     };
     const registry = composeRegistry([probeDomain], { logger: noopLogger });

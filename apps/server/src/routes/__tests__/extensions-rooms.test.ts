@@ -199,7 +199,7 @@ beforeEach(async () => {
       {
         before: async (c, next) => {
           if (signedInUser) c.set('user', signedInUser as never);
-          if (c.req.header('x-test-via') === 'wifi') markIngress(c.env.incoming, 'wifi');
+          if (c.req.header('x-test-via') === 'lan') markIngress(c.env.incoming, 'lan');
           await next();
         },
       }
@@ -364,7 +364,7 @@ describe('replying as the person', () => {
     const sent = await request(server)
       .post(`${base(roomId, thread)}/replies`)
       .set(APP)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ text: 'from the phone' });
     expect(sent.status).toBe(201);
     expect(heldOf(sent.body.id)).toBe(true);

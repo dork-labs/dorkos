@@ -32,7 +32,7 @@ describe('Relay routes', () => {
         { relayCore },
         {
           before: async (c, next) => {
-            markIngress(c.env.incoming, 'wifi');
+            markIngress(c.env.incoming, 'lan');
             c.set('user', { userId: 'owner', credential: 'cookie' });
             await next();
           },

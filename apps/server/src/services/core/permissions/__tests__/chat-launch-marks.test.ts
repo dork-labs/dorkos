@@ -181,9 +181,9 @@ describe('chatLaunchMarks', () => {
   it('a room chat in a room holding a post held to the default (a network sign-in’s) stays', () => {
     addHeldColumn();
     author('me', 'user:local');
-    room('wifi', 'network-chat');
-    post('wifi', 'me', null);
-    const held = post('wifi', 'me', null);
+    room('lan', 'network-chat');
+    post('lan', 'me', null);
+    const held = post('lan', 'me', null);
     db.run(sql`UPDATE room_entries SET held_to_default = 1 WHERE id = ${held}`);
     room('local', 'local-chat');
     post('local', 'me', null);
@@ -223,7 +223,7 @@ describe('chatLaunchMarks', () => {
   });
 
   it('a chat a person opened during a live network sign-in stays, and so do the chats it opens', () => {
-    signIn('wifi', '2026-10-19T11:00:00.000Z', '2026-10-19T13:00:00.000Z');
+    signIn('lan', '2026-10-19T11:00:00.000Z', '2026-10-19T13:00:00.000Z');
     chat('during', 'interactive');
     chat('during-legacy', null);
     opener('child', 'during', 'runtime-default');
@@ -235,8 +235,8 @@ describe('chatLaunchMarks', () => {
   });
 
   it('a chat a person opened outside any network sign-in’s life still rises', () => {
-    signIn('wifi', '2026-10-19T08:00:00.000Z', '2026-10-19T09:00:00.000Z');
-    signIn('wifi', '2026-10-19T14:00:00.000Z', '2026-10-19T15:00:00.000Z');
+    signIn('lan', '2026-10-19T08:00:00.000Z', '2026-10-19T09:00:00.000Z');
+    signIn('lan', '2026-10-19T14:00:00.000Z', '2026-10-19T15:00:00.000Z');
     chat('between', 'interactive');
     const marked = chatLaunchMarks(db);
 

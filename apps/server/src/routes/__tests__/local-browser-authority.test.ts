@@ -119,7 +119,7 @@ const listener = honoGroupListener(
 );
 const markedListener: RequestListener = (incoming, response) => {
   if (managed) markIngress(incoming, 'managed');
-  else if (network) markIngress(incoming, 'wifi');
+  else if (network) markIngress(incoming, 'lan');
   listener(incoming, response);
 };
 const server = listeningServer(markedListener);
@@ -206,11 +206,11 @@ describe('person page selection', () => {
 });
 
 describe.each(endpoints)('%s %s authority', (method, path, body, effect) => {
-  it.each(['owner', 'managed', 'wifi', 'non-owner', 'api-key', 'agent'] as const)(
+  it.each(['owner', 'managed', 'lan', 'non-owner', 'api-key', 'agent'] as const)(
     '%s caller',
     async (caller) => {
       managed = caller === 'managed';
-      network = caller === 'wifi';
+      network = caller === 'lan';
       if (caller === 'non-owner') user.userId = 'user_guest';
       if (caller === 'api-key') user.credential = 'api-key';
       const call = request(server)
@@ -227,7 +227,7 @@ describe.each(endpoints)('%s %s authority', (method, path, body, effect) => {
         expect(response.status).toBe(403);
         expect(response.headers['content-type']).toContain('application/problem+json');
         expect(response.body.code).toBe(
-          caller === 'managed' || caller === 'wifi' ? 'operator_only' : 'owner_only'
+          caller === 'managed' || caller === 'lan' ? 'operator_only' : 'owner_only'
         );
         for (const spy of Object.values(spies)) expect(spy).not.toHaveBeenCalled();
       }

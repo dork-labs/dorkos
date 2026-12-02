@@ -39,9 +39,9 @@ describe('signed-in device confirmation', () => {
   );
 
   it('keeps signing other devices out from the network refused', async () => {
-    const list = await owner.call('get', '/api/devices/sessions', 'wifi');
+    const list = await owner.call('get', '/api/devices/sessions', 'lan');
     const other = list.body.sessions.find((device: { current: boolean }) => !device.current);
-    expect((await owner.call('delete', `/api/devices/sessions/${other.id}`, 'wifi')).status).toBe(
+    expect((await owner.call('delete', `/api/devices/sessions/${other.id}`, 'lan')).status).toBe(
       403
     );
   });

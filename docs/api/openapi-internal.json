@@ -9425,7 +9425,7 @@
                             "type": "string",
                             "enum": [
                               "local",
-                              "wifi",
+                              "lan",
                               "tunnel",
                               "managed",
                               "network",

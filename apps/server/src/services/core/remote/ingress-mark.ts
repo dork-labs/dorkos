@@ -22,7 +22,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 /** A listener that marks what it admits: everything except the main one. */
-export type IngressKind = 'managed' | 'own-tunnel' | 'wifi' | 'relay';
+export type IngressKind = 'managed' | 'own-tunnel' | 'lan' | 'relay';
 
 /** Where a request came in: a marked listener, or `direct` for the main one. */
 export type RequestIngress = IngressKind | 'direct';

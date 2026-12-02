@@ -76,7 +76,7 @@ describe('extension secret confirmation', () => {
 
   it('keeps saving a secret from the network refused', async () => {
     const res = await owner
-      .call('put', '/api/extensions/northwind-tool/secrets/api_key', 'wifi')
+      .call('put', '/api/extensions/northwind-tool/secrets/api_key', 'lan')
       .send({ value: SECRET });
     expect(res.status).toBe(403);
     expect(res.body.heldActionId).toBeUndefined();

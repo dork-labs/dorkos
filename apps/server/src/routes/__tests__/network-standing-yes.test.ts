@@ -72,7 +72,7 @@ beforeEach(() => {
 
 describe('a tool prompt in a chat', () => {
   it('refuses always-allow from the network, and runs nothing', async () => {
-    const res = await request(app('wifi'))
+    const res = await request(app('lan'))
       .post(`/api/sessions/${SESSION_ID}/answers`)
       .send({ kind: 'approve', toolCallId: 'tc-1', alwaysAllow: true });
     expect(res.status).toBe(403);
@@ -85,7 +85,7 @@ describe('a tool prompt in a chat', () => {
   });
 
   it('refuses Allow once with guidance but accepts Deny from the network', async () => {
-    const once = await request(app('wifi'))
+    const once = await request(app('lan'))
       .post(`/api/sessions/${SESSION_ID}/answers`)
       .send({ kind: 'approve', toolCallId: 'tc-1' });
     expect(once.status).toBe(403);
@@ -95,7 +95,7 @@ describe('a tool prompt in a chat', () => {
     });
     expect(once.body.heldActionId).toBeUndefined();
     expect(fakeRuntime.approveTool).not.toHaveBeenCalled();
-    const deny = await request(app('wifi'))
+    const deny = await request(app('lan'))
       .post(`/api/sessions/${SESSION_ID}/answers`)
       .send({ kind: 'deny', toolCallId: 'tc-2' });
     expect(deny.status).toBe(200);
@@ -128,13 +128,13 @@ describe('a tool prompt in a chat', () => {
 
 describe("an extension's next-time offer", () => {
   it('refuses yes from the network, and takes no', async () => {
-    const yes = await request(app('wifi'))
+    const yes = await request(app('lan'))
       .post(`/api/extension-decisions/${DECISION_ID}/offer`)
       .send({ accept: true });
     expect(yes.status).toBe(403);
     expect(yes.body.code).toBe('not_from_network');
     expect(inbox.answerOffer).not.toHaveBeenCalled();
-    const no = await request(app('wifi'))
+    const no = await request(app('lan'))
       .post(`/api/extension-decisions/${DECISION_ID}/offer`)
       .send({ accept: false });
     expect(no.status).toBe(200);

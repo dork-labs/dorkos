@@ -19,7 +19,7 @@ import { z } from 'zod';
  */
 export const SignedInDeviceRouteSchema = z.enum([
   'local',
-  'wifi',
+  'lan',
   'tunnel',
   'managed',
   'network',

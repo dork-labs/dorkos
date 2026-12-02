@@ -27,6 +27,6 @@ export function isTrustNoticeEligible(config: ServerConfig | undefined): boolean
   // first, so "agents now work without asking" would be untrue. Never offered
   // means never marked seen: it shows on the first visit from this computer.
   // The same read as `useOnNetwork`, taken from the config this rule is given.
-  if (config.callerRoute === 'wifi') return false;
+  if (config.callerRoute === 'lan') return false;
   return trustPosture(config.permissions?.preset) === 'trusted';
 }

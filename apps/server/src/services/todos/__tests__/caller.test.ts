@@ -93,7 +93,7 @@ describe('personProof from the network (DOR-5070)', () => {
           id,
           token: `token-${id}`,
           userId: 'user_owner',
-          route: 'wifi',
+          route: 'lan',
           expiresAt: new Date(now.getTime() + 60 * 60 * 1000),
           updatedAt: now,
           lastActiveAt: now,
@@ -111,8 +111,8 @@ describe('personProof from the network (DOR-5070)', () => {
       peerAddress: '192.168.1.31',
       forwardedAddress: undefined,
       connectionEncrypted: false,
-      ingress: 'wifi',
-      user: { userId: 'user_owner', credential: 'cookie', sessionId, route: 'wifi' },
+      ingress: 'lan',
+      user: { userId: 'user_owner', credential: 'cookie', sessionId, route: 'lan' },
       agentIdentity: undefined,
     };
   }

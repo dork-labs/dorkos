@@ -41,7 +41,7 @@ let db: Db;
 let roomId: string;
 
 /** A cookie-less read of the room's entries, arriving the way `via` says. */
-function read(via: 'direct' | 'wifi' | 'own-tunnel' | 'managed') {
+function read(via: 'direct' | 'lan' | 'own-tunnel' | 'managed') {
   const req = request(target.server).get(`/api/rooms/${roomId}/entries`).set('Host', HOST);
   return via === 'direct' ? req : req.set(INGRESS, via);
 }
@@ -61,7 +61,7 @@ beforeAll(async () => {
   const chain = frontDoorListener(app);
   const listener: RequestListener = (req, res) => {
     const via = req.headers[INGRESS];
-    if (via === 'own-tunnel' || via === 'managed' || via === 'wifi') markIngress(req, via);
+    if (via === 'own-tunnel' || via === 'managed' || via === 'lan') markIngress(req, via);
     chain(req, res);
   };
   target.mount(listener);
@@ -100,7 +100,7 @@ describe('a room read with no sign-in, login off', () => {
     expect(JSON.stringify(res.body)).toContain(ENTRY_TEXT);
   });
 
-  it.each(['wifi', 'own-tunnel', 'managed'] as const)(
+  it.each(['lan', 'own-tunnel', 'managed'] as const)(
     'is refused from %s, with no entry in the answer',
     async (via) => {
       const res = await read(via);

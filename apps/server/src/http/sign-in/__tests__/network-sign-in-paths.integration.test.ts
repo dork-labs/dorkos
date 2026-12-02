@@ -34,7 +34,7 @@ import '../../../startup/__tests__/wire-person-gate.js';
 const INGRESS_HEADER = 'x-test-ingress';
 const LOCAL = `localhost:${env.DORKOS_PORT}`;
 const ORIGIN = `http://${LOCAL}`;
-const NETWORK: RequestIngress = 'wifi';
+const NETWORK: RequestIngress = 'lan';
 const target = swappableServer();
 
 /** Every caller kind, and the headers it sends. */

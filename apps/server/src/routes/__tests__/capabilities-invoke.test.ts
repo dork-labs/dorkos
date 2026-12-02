@@ -486,8 +486,8 @@ describe('a network sign-in and capabilities (DOR-2969)', () => {
       ],
       {
         before: async (c, next) => {
-          markIngress(c.env.incoming, 'wifi');
-          c.set('user', { userId, credential: 'cookie', sessionId: 'sign-in', route: 'wifi' });
+          markIngress(c.env.incoming, 'lan');
+          c.set('user', { userId, credential: 'cookie', sessionId: 'sign-in', route: 'lan' });
           await next();
         },
       }

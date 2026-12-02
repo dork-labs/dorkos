@@ -134,7 +134,7 @@ describe('AddMcpServerForm', () => {
     const add = vi.fn();
     const transport = createMockTransport({
       addAgentMcpServer: add,
-      getConfig: vi.fn().mockResolvedValue({ callerRoute: 'wifi' }),
+      getConfig: vi.fn().mockResolvedValue({ callerRoute: 'lan' }),
     });
     renderForm(transport, TRANSPORTS);
     fireEvent.click(screen.getByRole('button', { name: /add server/i }));

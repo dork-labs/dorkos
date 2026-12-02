@@ -114,7 +114,7 @@ function app() {
       {
         before: async (c, next) => {
           const via = c.req.header('x-test-via');
-          if (via === 'wifi' || via === 'own-tunnel' || via === 'managed') {
+          if (via === 'lan' || via === 'own-tunnel' || via === 'managed') {
             markIngress(c.env.incoming, via);
           }
           // The desk with no password asked: no sign-in at all. `x-test-signed-in`
@@ -126,7 +126,7 @@ function app() {
               userId: signedIn ?? 'owner',
               credential: 'cookie',
               sessionId: SIGN_IN,
-              ...(signedIn ? { route: 'wifi' as const } : {}),
+              ...(signedIn ? { route: 'lan' as const } : {}),
             });
           }
           await next();
@@ -189,7 +189,7 @@ describe('a message sent from the network', () => {
     fakeRuntime.withScenarios([doneTurn]);
     const res = await request(app())
       .post(`/api/sessions/${SESSION_ID}/messages`)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ content: 'clean up the build folder' });
     expect(res.status).toBe(202);
 
@@ -208,7 +208,7 @@ describe('a message sent from the network', () => {
     fakeRuntime.withScenarios([doneTurn]);
     await request(app())
       .post(`/api/sessions/${SESSION_ID}/messages`)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ content: 'sent with no Wi-Fi sign-in' });
     const ceiling = optsFor('sent with no Wi-Fi sign-in')?.permissionCeiling;
     expect(clampClaudeMode('bypassPermissions', ceiling!)).toBe('default');
@@ -226,7 +226,7 @@ describe('a message sent from the network', () => {
   it('holds a widget action from the network to the runtime default', async () => {
     const res = await request(app())
       .post(`/api/sessions/${SESSION_ID}/ui-action`)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ actionId: 'approve', label: 'Approve' });
     expect(res.status).toBe(202);
     expect(savedClick()).toMatchObject({ permissionCeiling: 'runtime-default' });
@@ -236,7 +236,7 @@ describe('a message sent from the network', () => {
 describe("the owner's own sign-in on the network (DOR-3242)", () => {
   /** A request from the owner's phone page on the network. */
   const fromOwner = (req: ReturnType<ReturnType<typeof request>['post']>) =>
-    req.set('x-test-via', 'wifi').set('x-test-signed-in', 'owner');
+    req.set('x-test-via', 'lan').set('x-test-signed-in', 'owner');
 
   it('runs a message at the agent’s own level, as at the desk: Full asks nothing', async () => {
     fakeRuntime.withScenarios([doneTurn]);
@@ -260,7 +260,7 @@ describe("the owner's own sign-in on the network (DOR-3242)", () => {
     fakeRuntime.withScenarios([doneTurn]);
     await request(app())
       .post(`/api/sessions/${SESSION_ID}/messages`)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .set('x-test-signed-in', 'teammate')
       .send({ content: 'from a teammate' });
     expect(optsFor('from a teammate')?.permissionCeiling).toBe('runtime-default');
@@ -280,7 +280,7 @@ describe("the owner's own sign-in on the network (DOR-3242)", () => {
     storedMode.value = 'default';
     const res = await request(app())
       .patch(`/api/sessions/${SESSION_ID}`)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .set('x-test-signed-in', 'owner')
       .send({ permissionMode: 'bypassPermissions' });
     expect(res.status).toBe(403);
@@ -430,7 +430,7 @@ describe('a queued message', () => {
       .send({ content: 'typed at this computer' });
     const edited = await request(app())
       .patch(`/api/sessions/${SESSION_ID}/queue/${queued.body.messageId}`)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ content: 'reworded from the phone' });
     expect(edited.status).toBe(200);
     expect(store.get(queued.body.messageId)?.heldToDefault).toBe(true);
@@ -458,7 +458,7 @@ describe('a queued message', () => {
       .send({ content: 'typed at this computer' });
     const edited = await request(app())
       .patch(`/api/sessions/${SESSION_ID}/queue/${queued.body.messageId}`)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .set('x-test-signed-in', 'owner')
       .send({ content: 'reworded by the owner' });
     expect(edited.status).toBe(200);
@@ -474,7 +474,7 @@ describe("a chat's permission mode from the network", () => {
     storedMode.value = 'default';
     const res = await request(app())
       .patch(`/api/sessions/${SESSION_ID}`)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ permissionMode: 'bypassPermissions' });
     expect(res.status).toBe(403);
     expect(res.body).toMatchObject({ detail: NETWORK_RAISE_REFUSAL, code: 'not_from_network' });
@@ -485,7 +485,7 @@ describe("a chat's permission mode from the network", () => {
     storedMode.value = 'bypassPermissions';
     const lower = await request(app())
       .patch(`/api/sessions/${SESSION_ID}`)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ permissionMode: 'plan' });
     expect(lower.status).toBe(200);
     storedMode.value = 'default';

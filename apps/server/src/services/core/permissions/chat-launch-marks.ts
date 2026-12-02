@@ -55,7 +55,7 @@ import { isOwnLaunchOrigin, openingMessageMarked } from './existing-chats-raise.
 const EXTERNAL_AUTHOR_PREFIX = 'platform:';
 
 /** The route a network sign-in's session records (`session.route`, DOR-2969). */
-const NETWORK_ROUTE = 'wifi';
+const NETWORK_ROUTE = 'lan';
 
 /**
  * Whether `room_entries` has the `held_to_default` column (DOR-3037), which a

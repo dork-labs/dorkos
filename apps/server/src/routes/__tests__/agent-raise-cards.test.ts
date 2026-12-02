@@ -78,7 +78,7 @@ const manager = {
 };
 
 /** The server: relay, approvals and step-up routes. An agent header names Porter. */
-function app(ingress: 'own-tunnel' | 'wifi' | 'desk' = 'own-tunnel') {
+function app(ingress: 'own-tunnel' | 'lan' | 'desk' = 'own-tunnel') {
   return target.mount(
     honoGroupListener(
       [
@@ -127,7 +127,7 @@ function app(ingress: 'own-tunnel' | 'wifi' | 'desk' = 'own-tunnel') {
               userId: 'owner',
               credential: 'cookie',
               sessionId: 'owner-browser',
-              route: ingress === 'wifi' ? 'wifi' : ingress === 'desk' ? 'local' : 'tunnel',
+              route: ingress === 'lan' ? 'lan' : ingress === 'desk' ? 'local' : 'tunnel',
             });
           }
           await next();
@@ -378,7 +378,7 @@ describe('an agent adding someone who may approve on a chat connection', () => {
 
   it('takes no yes from the network', async () => {
     const asked = await agentAddsApprover();
-    const res = await request(app('wifi'))
+    const res = await request(app('lan'))
       .post(`/api/approvals/${asked.body.approvalId}/decision`)
       .set('Origin', ORIGIN)
       .send({ answer: 'once' });

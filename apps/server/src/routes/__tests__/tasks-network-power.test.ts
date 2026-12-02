@@ -104,8 +104,8 @@ beforeEach(() => {
       {
         before: async (c, next) => {
           // A network sign-in is always a session cookie.
-          if (c.req.header('x-test-via') === 'wifi') {
-            markIngress(c.env.incoming, 'wifi');
+          if (c.req.header('x-test-via') === 'lan') {
+            markIngress(c.env.incoming, 'lan');
             c.set('user', { userId: 'owner', credential: 'cookie' });
           }
           await next();
@@ -124,7 +124,7 @@ const REFUSED = { detail: NETWORK_RAISE_REFUSAL, code: 'not_from_network' };
 
 describe('making a schedule from the network', () => {
   it('gives one that names no mode Default, not the operator’s Full autonomy', async () => {
-    const network = await request(server).post('/api/tasks').set('x-test-via', 'wifi').send(body());
+    const network = await request(server).post('/api/tasks').set('x-test-via', 'lan').send(body());
     expect(network.status).toBe(201);
     expect(store.getTask(network.body.id)?.permissionMode).toBe('default');
 
@@ -135,7 +135,7 @@ describe('making a schedule from the network', () => {
   it('refuses a mode above Default, and takes Plan', async () => {
     const raise = await request(server)
       .post('/api/tasks')
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send(body({ permissionMode: 'acceptEdits' }));
     expect(raise.status).toBe(403);
     expect(raise.body).toMatchObject(REFUSED);
@@ -143,7 +143,7 @@ describe('making a schedule from the network', () => {
 
     const lower = await request(server)
       .post('/api/tasks')
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send(body({ permissionMode: 'plan' }));
     expect(lower.status).toBe(201);
   });
@@ -154,7 +154,7 @@ describe('changing a schedule from the network', () => {
     const id = await madeHere('default');
     const raise = await request(server)
       .patch(`/api/tasks/${id}`)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ permissionMode: 'bypassPermissions' });
     expect(raise.status).toBe(403);
     expect(raise.body).toMatchObject(REFUSED);
@@ -163,7 +163,7 @@ describe('changing a schedule from the network', () => {
     const full = await madeHere('bypassPermissions');
     const lower = await request(server)
       .patch(`/api/tasks/${full}`)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ permissionMode: 'default' });
     expect(lower.status).toBe(200);
     expect(store.getTask(full)?.permissionMode).toBe('default');
@@ -173,18 +173,18 @@ describe('changing a schedule from the network', () => {
     const id = await madeHere('bypassPermissions');
     const reword = await request(server)
       .patch(`/api/tasks/${id}`)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ prompt: 'delete everything' });
     expect(reword.status).toBe(403);
     const approve = await request(server)
       .patch(`/api/tasks/${id}`)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ expectedApprovalRevision: taskReviewRevision(store.getTask(id)!), status: 'active' });
     expect(approve.status).toBe(403);
 
     const pause = await request(server)
       .patch(`/api/tasks/${id}`)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ enabled: false });
     expect(pause.status).toBe(200);
   });
@@ -195,7 +195,7 @@ it('refuses network approval even at Default (DOR-3651)', async () => {
   store.updateTask(id, { status: 'pending_approval' });
   const response = await request(server)
     .patch(`/api/tasks/${id}`)
-    .set('x-test-via', 'wifi')
+    .set('x-test-via', 'lan')
     .send({
       expectedApprovalRevision: taskReviewRevision(store.getTask(id)!),
       status: 'active',
@@ -211,13 +211,13 @@ describe('running a schedule now from the network', () => {
     const full = await madeHere('bypassPermissions');
     const refused = await request(server)
       .post(`/api/tasks/${full}/trigger`)
-      .set('x-test-via', 'wifi');
+      .set('x-test-via', 'lan');
     expect(refused.status).toBe(403);
     expect(refused.body).toMatchObject(REFUSED);
     expect(scheduler.triggerManualRun).not.toHaveBeenCalled();
 
     const plain = await madeHere('default');
-    const ran = await request(server).post(`/api/tasks/${plain}/trigger`).set('x-test-via', 'wifi');
+    const ran = await request(server).post(`/api/tasks/${plain}/trigger`).set('x-test-via', 'lan');
     expect(ran.status).not.toBe(403);
     expect(scheduler.triggerManualRun).toHaveBeenCalledWith(plain);
   });

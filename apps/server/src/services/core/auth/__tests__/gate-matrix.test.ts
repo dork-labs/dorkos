@@ -117,7 +117,7 @@ const CALLERS: CallerKind[] = [
   {
     name: 'Wi-Fi',
     atThisComputer: false,
-    facts: { headers: { host: '192.168.1.20:4243' }, peerAddress: '192.168.1.31', ingress: 'wifi' },
+    facts: { headers: { host: '192.168.1.20:4243' }, peerAddress: '192.168.1.31', ingress: 'lan' },
     expected: () => 'credential',
   },
   {
@@ -301,7 +301,7 @@ describe('who counts as at this computer', () => {
 
   it('never counts a tunnel, the network, managed or relayed request, even under the container flag', () => {
     posture.insecureBind = true;
-    for (const ingress of ['wifi', 'own-tunnel', 'managed', 'relay'] as const) {
+    for (const ingress of ['lan', 'own-tunnel', 'managed', 'relay'] as const) {
       expect(
         isAtThisComputer({ headers: LOCAL_HEADERS, peerAddress: '127.0.0.1', ingress }),
         ingress

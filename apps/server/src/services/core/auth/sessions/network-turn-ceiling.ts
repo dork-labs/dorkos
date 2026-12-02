@@ -71,7 +71,7 @@ function fromOwnPage(headers: RequestFacts['headers']): boolean {
  */
 export function isOwnerSignInOnNetwork(facts: NetworkTurnFacts): boolean {
   const { user } = facts;
-  if (user?.credential !== 'cookie' || user.route !== 'wifi') return false;
+  if (user?.credential !== 'cookie' || user.route !== 'lan') return false;
   if (user.sessionId === undefined) return false;
   if (presentsAgentIdentity(facts) || !fromOwnPage(facts.headers)) return false;
   const owner = readOwnerAccount();

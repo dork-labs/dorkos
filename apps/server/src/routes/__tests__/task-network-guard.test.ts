@@ -9,7 +9,7 @@ const NETWORK_CALLER: RequestFacts = {
   peerAddress: '192.168.1.31',
   forwardedAddress: '192.168.1.31',
   connectionEncrypted: false,
-  ingress: 'wifi',
+  ingress: 'lan',
   user: undefined,
   agentIdentity: undefined,
   method: 'PATCH',

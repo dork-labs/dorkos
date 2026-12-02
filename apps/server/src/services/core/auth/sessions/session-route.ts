@@ -19,6 +19,11 @@
  *   scope the session came from code in this process and gets no route.
  * - **No route means this computer.** A session made before routes were
  *   recorded, or by in-process code, works only on `local`.
+ * - **A route this version does not know works nowhere.** The network
+ *   listener's route is `lan` (DOR-5598); the database migration moved every
+ *   stored row to it. A row or a signed cookie snapshot still naming any other
+ *   value, the one before included, is never read as another route: the
+ *   person signs in again, and the log says so once ({@link isSessionRoute}).
  * - **Network sign-ins last 7 days at most**, counted from the sign-in, whatever
  *   use renews, and end after 12 hours unused (DOR-4744). **Every other device's sign-in lasts 90 days at most**
  *   (DOR-3172): use keeps one alive for 30 days at a time, but never past
@@ -37,14 +42,45 @@ import {
   type ClassifierFacts,
   type RequestRoute,
 } from '../../../../lib/request-classifier.js';
+import { logger } from '../../../../lib/logger.js';
 import { currentServerRole } from '../../../../lib/server-role.js';
 import { currentRegistrationCaller } from '../registration-policy.js';
 
 /** Every route a person session can be bound to. */
-export const SESSION_ROUTES = ['local', 'wifi', 'tunnel', 'managed', 'network', 'hub'] as const;
+export const SESSION_ROUTES = ['local', 'lan', 'tunnel', 'managed', 'network', 'hub'] as const;
 
 /** The route a person session was made on, and the only one it works on. */
 export type SessionRoute = (typeof SESSION_ROUTES)[number];
+
+let warnedUnknownRoute = false;
+
+/**
+ * Whether a stored route is one this version knows. Any other value works
+ * nowhere; the first one seen is logged, once per process, without the value
+ * or whose it is.
+ *
+ * @param stored - A stored route, never `null` (no route means this computer).
+ */
+export function isSessionRoute(stored: string): stored is SessionRoute {
+  if ((SESSION_ROUTES as readonly string[]).includes(stored)) return true;
+  if (!warnedUnknownRoute) {
+    warnedUnknownRoute = true;
+    logger.warn(
+      '[Auth] A sign-in names a route this version does not know, so it works nowhere. ' +
+        'Its device signs in again.'
+    );
+  }
+  return false;
+}
+
+/**
+ * Forget that the unknown-route line was logged.
+ *
+ * @internal Exported for testing only.
+ */
+export function resetUnknownRouteNoteForTests(): void {
+  warnedUnknownRoute = false;
+}
 
 /** How long a network sign-in lasts at most, from the moment it was made: 7 days. */
 export const NETWORK_SESSION_MAX_SECONDS = 7 * 24 * 60 * 60;
@@ -69,7 +105,7 @@ export const OTHER_DEVICE_SESSION_MAX_SECONDS = 90 * 24 * 60 * 60;
  */
 export function sessionMaxSeconds(route: SessionRoute): number | null {
   if (route === 'local') return null;
-  return route === 'wifi' ? NETWORK_SESSION_MAX_SECONDS : OTHER_DEVICE_SESSION_MAX_SECONDS;
+  return route === 'lan' ? NETWORK_SESSION_MAX_SECONDS : OTHER_DEVICE_SESSION_MAX_SECONDS;
 }
 
 /** Refusal code when a session would be made on a route that never makes one. */
@@ -167,7 +203,7 @@ export function sessionWorksOn(
   if (requestRoute === null) return false;
   const stored = session.route ?? null;
   if (stored === null) return requestRoute === 'local';
-  if (stored !== requestRoute) return false;
+  if (!isSessionRoute(stored) || stored !== requestRoute) return false;
   const max = sessionMaxSeconds(requestRoute);
   if (max !== null) {
     // No sign-in time to count from reads as too old.
@@ -175,7 +211,7 @@ export function sessionWorksOn(
     const age = now - new Date(session.createdAt).getTime();
     if (!(age <= max * 1000)) return false;
   }
-  if (requestRoute === 'wifi' && networkSessionIdle(session, now)) return false;
+  if (requestRoute === 'lan' && networkSessionIdle(session, now)) return false;
   return true;
 }
 

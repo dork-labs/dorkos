@@ -133,7 +133,7 @@ beforeEach(() => {
       },
       {
         before: async (c, next) => {
-          if (c.req.header('x-test-via') === 'wifi') markIngress(c.env.incoming, 'wifi');
+          if (c.req.header('x-test-via') === 'lan') markIngress(c.env.incoming, 'lan');
           if (signedInUser) c.set('user', signedInUser as never);
           await next();
         },
@@ -170,7 +170,7 @@ describe('POST /api/extensions/:id/start-work', () => {
     const network = await request(server)
       .post('/api/extensions/hello/start-work')
       .set('Origin', TRUSTED_ORIGIN)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send(BODY);
     expect(network.status).toBe(200);
     expect(launches[0]!.permissionCeiling).toBe('runtime-default');

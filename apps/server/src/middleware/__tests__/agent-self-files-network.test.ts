@@ -40,7 +40,7 @@ function app() {
       { path: '/api/agents', routes },
       {
         before: async (c, next) => {
-          if (c.req.header('x-test-via') === 'wifi') markIngress(c.env.incoming, 'wifi');
+          if (c.req.header('x-test-via') === 'lan') markIngress(c.env.incoming, 'lan');
           c.set('user', { userId: 'owner', credential: 'cookie' });
           await next();
         },
@@ -62,7 +62,7 @@ describe('PATCH /api/agents/current from the network', () => {
   ])('refuses %s', async (field, value) => {
     const res = await request(app())
       .patch('/api/agents/current')
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ [field]: value });
     expect(res.status).toBe(403);
     expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
@@ -75,7 +75,7 @@ describe('PATCH /api/agents/current from the network', () => {
   it('takes any other field from the network, and every field at this computer', async () => {
     const name = await request(app())
       .patch('/api/agents/current')
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ displayName: 'Ana' });
     expect(name.status).toBe(200);
     const here = await request(app())

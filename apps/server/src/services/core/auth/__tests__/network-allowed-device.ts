@@ -24,7 +24,7 @@ export function allowedNetworkDeviceDb(userId: string, ...sessionIds: string[]):
         id,
         token: `token-${id}`,
         userId,
-        route: 'wifi',
+        route: 'lan',
         expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
         updatedAt: now,
         lastActiveAt: now,

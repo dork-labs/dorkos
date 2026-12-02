@@ -71,12 +71,12 @@ describe("an agent's promise from a held network device", () => {
         // Stand in for the network listener and the session gate: the owner's own sign-in, on a
         // network device they did not let run agents.
         before: (c, next) => {
-          markIngress(c.env.incoming, 'wifi');
+          markIngress(c.env.incoming, 'lan');
           c.set('user', {
             userId: 'user_owner',
             credential: 'cookie',
             sessionId: 'phone',
-            route: 'wifi',
+            route: 'lan',
           });
           return next();
         },

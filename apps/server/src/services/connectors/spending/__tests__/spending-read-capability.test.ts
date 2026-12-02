@@ -91,7 +91,7 @@ function app(policy: Partial<AccountDecisionPolicy> = {}) {
     honoGroupListener(capabilityGroup(spendingReadDomain, {}, ports), {
       before: async (c, next) => {
         if (user) c.set('user', user);
-        if (network) markIngress(c.env.incoming, 'wifi');
+        if (network) markIngress(c.env.incoming, 'lan');
         await next();
       },
     })

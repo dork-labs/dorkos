@@ -69,7 +69,7 @@ describe('permission raise confirmation', () => {
   });
 
   // Each request judges the move against what it read; one made meanwhile is refused.
-  it.each(['own-tunnel', 'wifi'] as const)(
+  it.each(['own-tunnel', 'lan'] as const)(
     'keeps a Blocked when two Careful moves from %s arrive at once',
     async (via) => {
       world = createPermissionWorld({

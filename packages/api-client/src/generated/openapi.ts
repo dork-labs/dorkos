@@ -68719,7 +68719,7 @@ export interface operations {
                         sessions: {
                             id: string;
                             /** @enum {string} */
-                            route: "local" | "wifi" | "tunnel" | "managed" | "network" | "hub";
+                            route: "local" | "lan" | "tunnel" | "managed" | "network" | "hub";
                             createdAt: string;
                             lastSeenAt: string;
                             current: boolean;

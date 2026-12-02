@@ -67,7 +67,7 @@ const THIS_COMPUTER: Origin = { peerAddress: '127.0.0.1', headers: { host: 'loca
 const NETWORK: Origin = {
   peerAddress: '192.168.1.31',
   headers: { host: '192.168.1.20:4243' },
-  ingress: 'wifi',
+  ingress: 'lan',
 };
 /** The own tunnel: a loopback socket, but marked by its listener. */
 const OWN_TUNNEL: Origin = { ...THIS_COMPUTER, ingress: 'own-tunnel' };

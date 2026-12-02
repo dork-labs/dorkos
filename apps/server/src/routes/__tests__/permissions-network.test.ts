@@ -46,8 +46,8 @@ function build(options: Parameters<typeof createPermissionWorld>[0] = { preset: 
     },
     {
       before: async (c, next) => {
-        if (c.req.header('x-test-via') === 'wifi') {
-          markIngress(c.env.incoming, 'wifi');
+        if (c.req.header('x-test-via') === 'lan') {
+          markIngress(c.env.incoming, 'lan');
           c.set('user', { userId: 'owner', credential: 'cookie' });
         }
         await next();
@@ -62,7 +62,7 @@ describe('the preset from the network', () => {
     const { app } = build();
     const res = await request(app)
       .put('/api/permissions/preset')
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ preset: 'careful', surface: 'settings' });
     expect(res.status).toBe(200);
   });
@@ -71,13 +71,13 @@ describe('the preset from the network', () => {
     const { app, world } = build();
     const trusted = await request(app)
       .put('/api/permissions/preset')
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ preset: 'trusted', surface: 'settings' });
     expect(trusted.status).toBe(403);
     expect(trusted.body).toEqual(REFUSED);
     const along = await request(app)
       .put('/api/permissions/preset')
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ preset: 'careful', applyToAgents: ['agent-test'], surface: 'settings' });
     expect(along.status).toBe(403);
     expect(world.events).toEqual([]);
@@ -90,7 +90,7 @@ describe('the preset from the network', () => {
     const { app, world } = build({ preset, defaults: { areas: { ...areas }, actions: {} } });
     const res = await request(app)
       .put('/api/permissions/preset')
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ preset: 'careful', surface: 'settings' });
     expect(res.status).toBe(403);
     expect(res.body).toEqual(REFUSED);
@@ -111,20 +111,20 @@ describe('everyone’s defaults from the network', () => {
     const { app } = build();
     const tighten = await request(app)
       .patch('/api/permissions/defaults')
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ areas: { rooms: 'blocked' }, surface: 'settings' });
     expect(tighten.status).toBe(200);
 
     const loosen = await request(app)
       .patch('/api/permissions/defaults')
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ areas: { rooms: 'allowed' }, surface: 'settings' });
     expect(loosen.status).toBe(403);
     expect(loosen.body).toEqual(REFUSED);
 
     const removed = await request(app)
       .patch('/api/permissions/defaults')
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ areas: { rooms: null }, surface: 'settings' });
     expect(removed.status).toBe(403);
 
@@ -141,20 +141,20 @@ describe('one agent’s permissions from the network', () => {
     const path = '/api/agents/agent-test/permissions';
     const block = await request(app)
       .patch(path)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ areas: { rooms: 'blocked' }, filesAndCommands: 'ask', surface: 'agent-page' });
     expect(block.status).toBe(200);
 
     const allow = await request(app)
       .patch(path)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ areas: { rooms: 'allowed' }, surface: 'agent-page' });
     expect(allow.status).toBe(403);
     expect(allow.body).toEqual(REFUSED);
 
     const autonomy = await request(app)
       .patch(path)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ filesAndCommands: 'autonomy', surface: 'agent-page' });
     expect(autonomy.status).toBe(403);
   });
@@ -165,7 +165,7 @@ describe('Undo from the network', () => {
     const { app } = build();
     const res = await request(app)
       .post('/api/permissions/history/evt-1/reversal')
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({});
     expect(res.status).toBe(403);
     expect(res.body).toMatchObject({ code: 'not_from_network', detail: NETWORK_UNDO_REFUSAL });

@@ -4969,12 +4969,12 @@ export const ServerConfigSchema = z
     }),
     approvalAnswerContext: ApprovalAnswerContextSchema.optional(),
     callerRoute: z
-      .enum(['local', 'wifi', 'tunnel', 'managed', 'network', 'hub'])
+      .enum(['local', 'lan', 'tunnel', 'managed', 'network', 'hub'])
       .nullable()
       .optional()
       .openapi({
         description:
-          'The way THIS request reached DorkOS, as the server classified it: `local` at the computer DorkOS runs on, `wifi` over the network listener (any network this computer is on, wired or wireless, or a VPN such as Tailscale), and so on. Read only. A network request answers approvals with Allow once or Deny, never Always allow, so the app hides that choice there. Null for the relay; absent from an older server',
+          'The way THIS request reached DorkOS, as the server classified it: `local` at the computer DorkOS runs on, `lan` over the network listener (any network this computer is on, wired or wireless, or a VPN such as Tailscale), and so on. Read only. A network request answers approvals with Allow once or Deny, never Always allow, so the app hides that choice there. Null for the relay; absent from an older server',
       }),
     capacity: z
       .object({

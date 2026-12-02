@@ -139,7 +139,7 @@ describe('Your browser metadata route', () => {
     expect(scan).not.toHaveBeenCalled();
   });
 
-  it.each(['wifi', 'relay'] as const)(
+  it.each(['lan', 'relay'] as const)(
     'refuses an owner on the unencrypted %s ingress',
     async (kind) => {
       ingress = kind;

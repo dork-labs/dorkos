@@ -50,7 +50,7 @@ const runtime = {
 const NETWORK = {
   remoteAddress: '192.168.1.20',
   headers: {},
-  ingress: 'wifi',
+  ingress: 'lan',
 } as unknown as RequestFacts;
 const HERE = {
   remoteAddress: '127.0.0.1',
@@ -60,12 +60,12 @@ const HERE = {
 /** The owner's own sign-in, verified on the network route (DOR-3242). */
 const OWNER_ON_NETWORK = {
   ...NETWORK,
-  user: { userId: 'owner', credential: 'cookie', sessionId: 'phone', route: 'wifi' },
+  user: { userId: 'owner', credential: 'cookie', sessionId: 'phone', route: 'lan' },
 } as unknown as RequestFacts;
 /** A teammate's, verified the same way. */
 const TEAMMATE_ON_NETWORK = {
   ...NETWORK,
-  user: { userId: 'teammate', credential: 'cookie', sessionId: 'tm', route: 'wifi' },
+  user: { userId: 'teammate', credential: 'cookie', sessionId: 'tm', route: 'lan' },
 } as unknown as RequestFacts;
 const REFUSED = { error: NETWORK_FREE_TEXT_REFUSAL, code: NOT_FROM_NETWORK };
 

@@ -17,7 +17,7 @@ function answer(line: string) {
   const facts = {
     headers: { host: '192.168.1.20:4243' },
     peerAddress: '192.168.1.31',
-    ingress: 'wifi' as const,
+    ingress: 'lan' as const,
   };
   const refusal = networkLevelRefusal({ method, paths: [path], facts });
   expect(refusal?.surface).toBe(matchNetworkRefusedRoute(method, [path], false)?.surface);

@@ -135,12 +135,12 @@ describe('POST /api/extensions/approve-set, part-way', () => {
         { path: '/api/extensions', routes },
         {
           before: async (c, next) => {
-            markIngress(c.env.incoming, 'wifi');
+            markIngress(c.env.incoming, 'lan');
             c.set('user', {
               userId: 'owner',
               credential: 'cookie',
               sessionId: 'phone',
-              route: 'wifi',
+              route: 'lan',
             });
             await next();
           },

@@ -65,7 +65,7 @@ function networkApp() {
     },
     {
       before: async (c, next) => {
-        markIngress(c.env.incoming, 'wifi');
+        markIngress(c.env.incoming, 'lan');
         c.set('user', { userId: 'owner', credential: 'cookie' });
         await next();
       },
@@ -146,7 +146,7 @@ describe('a held device on a network-reachable document review route', () => {
           id,
           token: `token-${id}`,
           userId: 'user_owner',
-          route: 'wifi',
+          route: 'lan',
           expiresAt: new Date(now.getTime() + 60 * 60 * 1000),
           updatedAt: now,
           lastActiveAt: now,
@@ -164,12 +164,12 @@ describe('a held device on a network-reachable document review route', () => {
         { path: '/api/canvas/docs', routes: createCanvasDocWorkReviewRoutes(source) },
         {
           before: async (c, next) => {
-            markIngress(c.env.incoming, 'wifi');
+            markIngress(c.env.incoming, 'lan');
             c.set('user', {
               userId: 'user_owner',
               credential: 'cookie',
               sessionId: device,
-              route: 'wifi',
+              route: 'lan',
             });
             await next();
           },

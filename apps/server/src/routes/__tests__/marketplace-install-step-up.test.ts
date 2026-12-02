@@ -155,7 +155,7 @@ describe('marketplace install and update confirmation', () => {
 
   it('keeps an install from the network refused', async () => {
     const res = await owner
-      .call('post', `/api/marketplace/packages/${PACKAGE}/install`, 'wifi')
+      .call('post', `/api/marketplace/packages/${PACKAGE}/install`, 'lan')
       .send({});
     expect(res.status).toBe(403);
     expect(res.body.heldActionId).toBeUndefined();

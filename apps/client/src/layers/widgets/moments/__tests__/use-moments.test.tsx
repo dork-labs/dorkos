@@ -102,7 +102,7 @@ function setConfig(
     trustNoticeSeenAt?: string | null;
     preset?: string | null;
     telemetryDecided?: boolean;
-    callerRoute?: 'local' | 'wifi';
+    callerRoute?: 'local' | 'lan';
   } | null
 ) {
   vi.mocked(useConfig).mockReturnValue({
@@ -164,7 +164,7 @@ describe('useTrustNoticeMomentDescriptor', () => {
   });
 
   it('holds it on the network, where agents still ask, and offers it from this computer', () => {
-    setConfig({ callerRoute: 'wifi' });
+    setConfig({ callerRoute: 'lan' });
     const { result, rerender } = renderHook(() => useTrustNoticeMomentDescriptor());
     // Never offered on the network, so nothing there can mark it seen.
     expect(result.current).toBeNull();

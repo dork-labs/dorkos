@@ -44,7 +44,7 @@ export function networkAgentTurnsAllowed(sessionId: string, now = Date.now()): b
     .from(session)
     .where(eq(session.id, sessionId))
     .get();
-  if (!row || row.route !== 'wifi' || row.on === null) return false;
+  if (!row || row.route !== 'lan' || row.on === null) return false;
   if (row.expiresAt.getTime() <= now) return false;
   return !networkSessionIdle(row, now);
 }
@@ -70,7 +70,7 @@ export function setNetworkAgentTurns(
   const result = db
     .update(session)
     .set({ networkAgentTurnsAt: on ? new Date(now) : null })
-    .where(and(eq(session.id, sessionId), eq(session.userId, userId), eq(session.route, 'wifi')))
+    .where(and(eq(session.id, sessionId), eq(session.userId, userId), eq(session.route, 'lan')))
     .run();
   return result.changes > 0;
 }

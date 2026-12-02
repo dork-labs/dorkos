@@ -28,7 +28,7 @@ import { TrustNote, NetworkSignInRequests } from './NetworkSignInRequests';
  */
 const ROUTE_LABELS: Record<SignedInDeviceRoute, string | null> = {
   local: null,
-  wifi: 'Your network',
+  lan: 'Your network',
   tunnel: 'Remote access',
   managed: 'Remote access',
   network: 'Another network',
@@ -161,7 +161,7 @@ function DeviceRow({
         signingOut={signingOut}
         onSignOut={onSignOut}
       />
-      {device.route === 'wifi' && device.runsAgents !== undefined && (
+      {device.route === 'lan' && device.runsAgents !== undefined && (
         <RunsAgentsSwitch device={device} trust={trust} />
       )}
     </div>
@@ -252,7 +252,7 @@ function DeviceSummary({
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <p className="text-sm font-medium break-words sm:truncate">{device.name}</p>
           {device.current && <Badge variant="secondary">This device</Badge>}
-          {device.route === 'wifi' && (
+          {device.route === 'lan' && (
             <Badge
               variant="outline"
               className="hidden sm:inline-flex"

@@ -92,8 +92,8 @@ export function registerApprovalStepUpCases(): void {
                       route:
                         ingress === 'own-tunnel'
                           ? 'tunnel'
-                          : ingress === 'wifi'
-                            ? 'wifi'
+                          : ingress === 'lan'
+                            ? 'lan'
                             : ingress === 'managed'
                               ? 'managed'
                               : 'local',
@@ -444,7 +444,7 @@ export function registerApprovalStepUpCases(): void {
 
     it('keeps the network’s destructive and standing refusals', async () => {
       const once = ask();
-      const always = await request(app('wifi'))
+      const always = await request(app('lan'))
         .post(`/api/approvals/${once.approvalId}/decision`)
         .set('Origin', ORIGIN)
         .send({ answer: 'always' });
@@ -454,7 +454,7 @@ export function registerApprovalStepUpCases(): void {
         .set({ tier: 'destructive' })
         .where(eq(approvalRows.id, once.approvalId))
         .run();
-      expect((await grant(once.approvalId, 'wifi')).status).toBe(403);
+      expect((await grant(once.approvalId, 'lan')).status).toBe(403);
     });
 
     it('allows nothing when a held yes is finished on the network', async () => {
@@ -462,7 +462,7 @@ export function registerApprovalStepUpCases(): void {
       const held = await grant(ticket.approvalId, 'own-tunnel');
       expect(held.status).toBe(428);
       // Refused by the sheet (no password over plain network) or by the commit's own network rule.
-      const finished = await confirm(held.body.heldActionId, 'wifi');
+      const finished = await confirm(held.body.heldActionId, 'lan');
       expect(finished.body.ok === true ? finished.body.result.code : finished.body.code).toMatch(
         /^(not_from_network|insecure_connection)$/
       );
@@ -471,7 +471,7 @@ export function registerApprovalStepUpCases(): void {
 
     it('keeps passwords off plain-http network', async () => {
       const ticket = ask();
-      const refused = await grant(ticket.approvalId, 'wifi');
+      const refused = await grant(ticket.approvalId, 'lan');
       expect(refused.status).toBe(403);
       expect(refused.body).toMatchObject({
         code: 'not_from_network',

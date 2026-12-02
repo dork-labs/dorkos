@@ -53,7 +53,7 @@ export function mountNetworkSignIn(app: Hono<ApiEnv>, auth: Auth): void {
     });
 
   app.post('/api/network-sign-in/start', async (c) => {
-    if (ingressOf(c.env.incoming) !== 'wifi') return apiNotFound(c);
+    if (ingressOf(c.env.incoming) !== 'lan') return apiNotFound(c);
     const facts = honoRequestFacts(c);
     if (!isOwnOriginJsonWrite(facts.headers)) return refused(c, 'origin_not_allowed');
     const deviceName = describeUserAgent(facts.headers['user-agent']);
@@ -69,7 +69,7 @@ export function mountNetworkSignIn(app: Hono<ApiEnv>, auth: Auth): void {
   });
 
   app.post('/api/network-sign-in/finish', async (c) => {
-    if (ingressOf(c.env.incoming) !== 'wifi') return apiNotFound(c);
+    if (ingressOf(c.env.incoming) !== 'lan') return apiNotFound(c);
     const facts = honoRequestFacts(c);
     c.header('Cache-Control', 'no-store');
     if (!isOwnOriginJsonWrite(facts.headers)) return refused(c, 'origin_not_allowed');
@@ -92,7 +92,7 @@ export function mountNetworkSignIn(app: Hono<ApiEnv>, auth: Auth): void {
         ? problem(c, 'rate_limited', { detail: 'Too many tries. Ask for a new code.' })
         : refused(c, 'unauthenticated');
     }
-    // Inside the request's class, so the session is stamped `wifi`.
+    // Inside the request's class, so the session is stamped `lan`.
     const requestClass = classifyRequest(facts, currentServerRole());
     const { headers } = await withRegistrationCaller(requestClass, () =>
       auth.api.signInCheckedAccount({

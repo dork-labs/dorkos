@@ -113,7 +113,7 @@ describe('Security’s four conditions for the front-door bar (DOR-4978, t1j)', 
     expect(bars).toEqual(['front-door', 'front-door']);
   });
 
-  it.each(['own-tunnel', 'wifi'] as const)(
+  it.each(['own-tunnel', 'lan'] as const)(
     '2. held at this computer, a confirmation over %s with the same session is refused, and nothing is written',
     async (via) => {
       const body = server();
@@ -139,7 +139,7 @@ describe('Security’s four conditions for the front-door bar (DOR-4978, t1j)', 
       peerAddress: '192.0.2.10',
       forwardedAddress: '192.0.2.10',
       connectionEncrypted: false,
-      ingress: 'wifi',
+      ingress: 'lan',
       user: {
         userId: owner.db().select().from(user).get()!.id,
         credential: 'cookie',
@@ -154,7 +154,7 @@ describe('Security’s four conditions for the front-door bar (DOR-4978, t1j)', 
 
   it('2. the asking request runs the bar on its own: nothing is held from the network', async () => {
     const body = server();
-    const res = await owner.call('post', PATH, 'wifi').send(body);
+    const res = await owner.call('post', PATH, 'lan').send(body);
     // Refused before any route, as the hand route was: this path acts only at this computer.
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('not_from_network');

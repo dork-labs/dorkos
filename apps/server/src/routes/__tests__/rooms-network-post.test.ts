@@ -88,7 +88,7 @@ beforeEach(() => {
       { path: '/api/rooms', routes: roomsRouter },
       {
         before: async (c, next) => {
-          if (c.req.header('x-test-via') === 'wifi') markIngress(c.env.incoming, 'wifi');
+          if (c.req.header('x-test-via') === 'lan') markIngress(c.env.incoming, 'lan');
           // Whose sign-in the gate verified on the network route, when one did.
           const signedIn = c.req.header('x-test-signed-in');
           if (signedIn) {
@@ -96,7 +96,7 @@ beforeEach(() => {
               userId: signedIn,
               credential: 'cookie',
               sessionId: 's',
-              route: 'wifi',
+              route: 'lan',
             });
           }
           await next();
@@ -114,7 +114,7 @@ describe('a person’s room post', () => {
   it('is held to the runtime default from the network, and unbounded at this computer', async () => {
     const network = await request(target.server)
       .post(`/api/rooms/${roomId}/entries`)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .set(signedIn(PHONE_PERSON))
       .send({ text: 'from the phone' });
     expect(network.status).toBe(202);
@@ -132,7 +132,7 @@ describe('a person’s room post', () => {
   it('holds a thread reply from the network the same way', async () => {
     const res = await request(target.server)
       .post(`/api/rooms/${roomId}/threads`)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .set(signedIn(PHONE_PERSON))
       .send({ rootEntryId, text: 'replying from the phone' });
     expect(res.status).toBe(202);
@@ -144,7 +144,7 @@ describe('a person’s room post', () => {
   it('is refused, not held, when nobody is signed in', async () => {
     const res = await request(target.server)
       .post(`/api/rooms/${roomId}/entries`)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .send({ text: 'from nobody' });
     expect(res.status).toBe(401);
     expect(res.body.code).toBe('person_session_required');
@@ -159,7 +159,7 @@ describe('a person’s room post', () => {
     ] as const) {
       const res = await request(target.server)
         .post(`/api/rooms/${roomId}/${path}`)
-        .set('x-test-via', 'wifi')
+        .set('x-test-via', 'lan')
         .set('x-test-signed-in', 'owner')
         .set('sec-fetch-site', 'same-origin')
         .send(body);
@@ -174,7 +174,7 @@ describe('a person’s room post', () => {
   it('is still held when a teammate posts from the network', async () => {
     await request(target.server)
       .post(`/api/rooms/${roomId}/entries`)
-      .set('x-test-via', 'wifi')
+      .set('x-test-via', 'lan')
       .set('x-test-signed-in', 'teammate')
       .send({ text: 'from a teammate' });
     expect(vi.mocked(getRoomService().post).mock.calls[0]![4]).toBe('runtime-default');

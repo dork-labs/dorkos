@@ -148,7 +148,7 @@ beforeAll(async () => {
   const listener = composedListener(new MainRequestAdmission(), withCanvasDocReads(deps, db));
   // A test-only header stands in for the network listener's own ingress mark.
   fixture.mount((req, res) => {
-    if (req.headers['x-test-ingress'] === 'wifi') markIngress(req, 'wifi');
+    if (req.headers['x-test-ingress'] === 'lan') markIngress(req, 'lan');
     // With no password asked here, a request naming no caller is the owner in
     // their own browser, which holds their session once an owner exists
     // (DOR-3330). With the password on, it stays nobody.
@@ -459,8 +459,8 @@ describe('document work review over the mounted app', () => {
     // The network takes no password; a device signs in by code (DOR-4744).
     const jar = (await networkSignInCookie(getAuth()!, 'localhost')).split('; ');
     // A replay asks an agent to run, so the device must be one the owner let run agents.
-    db.update(session).set(LET_RUN_AGENTS).where(eq(session.route, 'wifi')).run();
-    const replayed = await act(expired, 'replay').set('x-test-ingress', 'wifi').set('Cookie', jar);
+    db.update(session).set(LET_RUN_AGENTS).where(eq(session.route, 'lan')).run();
+    const replayed = await act(expired, 'replay').set('x-test-ingress', 'lan').set('Cookie', jar);
     expect(replayed.status).toBe(200);
     const pending = replayed.body.nextBatchId as string;
     // The replayed work becomes in-doubt work in its turn, and the network can clear it.
@@ -468,7 +468,7 @@ describe('document work review over the mounted app', () => {
       .set({ status: 'in_doubt' })
       .where(eq(canvasDocBatches.batchId, pending))
       .run();
-    const cleared = await act(pending, 'clear').set('x-test-ingress', 'wifi').set('Cookie', jar);
+    const cleared = await act(pending, 'clear').set('x-test-ingress', 'lan').set('Cookie', jar);
     expect(cleared.status).toBe(200);
   });
 
@@ -478,12 +478,12 @@ describe('document work review over the mounted app', () => {
     // The network takes no password; a device signs in by code (DOR-4744).
     const jar = (await networkSignInCookie(getAuth()!, 'localhost')).split('; ');
     // A replay asks an agent to run, so the device must be one the owner let run agents.
-    db.update(session).set(LET_RUN_AGENTS).where(eq(session.route, 'wifi')).run();
-    const asked = await act(uncertain, 'replay').set('x-test-ingress', 'wifi').set('Cookie', jar);
+    db.update(session).set(LET_RUN_AGENTS).where(eq(session.route, 'lan')).run();
+    const asked = await act(uncertain, 'replay').set('x-test-ingress', 'lan').set('Cookie', jar);
     expect(asked.status).toBe(409);
     expect(asked.body.detail).toBe('This may already have run. Confirm before running it again.');
     const confirmed = await act(uncertain, 'replay', { confirmRepeat: true })
-      .set('x-test-ingress', 'wifi')
+      .set('x-test-ingress', 'lan')
       .set('Cookie', jar);
     expect(confirmed.status).toBe(200);
     expect(confirmed.body).toMatchObject({ action: 'replayed', previousStatus: 'in_doubt' });

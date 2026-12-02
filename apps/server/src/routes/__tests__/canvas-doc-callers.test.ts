@@ -94,7 +94,7 @@ function send(method: 'get' | 'post', url: string, caller: Caller, body?: object
   if (caller.bearer) req.set('Authorization', `Bearer ${caller.bearer}`);
   if (caller.agent) req.set('X-DorkOS-Agent', caller.agent);
   if (caller.approval) req.set('X-DorkOS-Approval', caller.approval);
-  if (caller.wifi) req.set(INGRESS, 'wifi');
+  if (caller.wifi) req.set(INGRESS, 'lan');
   return body ? req.send(body) : req;
 }
 
@@ -178,7 +178,7 @@ async function install(): Promise<void> {
   deps.docChannel = http;
   const listener = composedListener(new MainRequestAdmission(), withCanvasDocReads(deps));
   const marked: RequestListener = (req, res) => {
-    if (req.headers[INGRESS] === 'wifi') markIngress(req, 'wifi');
+    if (req.headers[INGRESS] === 'lan') markIngress(req, 'lan');
     listener(req, res);
   };
   fixture.mount(marked);

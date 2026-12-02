@@ -62,7 +62,7 @@ const RENAMES = [
   ['POST /api/computers/sign-in', 'POST /api/computers/sign-in-window'],
 ] as const;
 
-type Caller = 'person' | 'agent' | 'program' | 'wifi' | 'no session';
+type Caller = 'person' | 'agent' | 'program' | 'lan' | 'no session';
 
 /** Callers beyond the parity five, for the agent computer's doors. */
 type VmCaller =
@@ -72,34 +72,34 @@ type VmCaller =
   | 'not the owner, on wifi'
   | 'agent, on wifi'
   | 'program, on wifi';
-const CALLERS: readonly Caller[] = ['person', 'agent', 'program', 'wifi', 'no session'];
+const CALLERS: readonly Caller[] = ['person', 'agent', 'program', 'lan', 'no session'];
 
 const MCP_WRITE: Record<Caller, string> = {
   person: '200 -',
   agent: '200 -',
   program: '200 -',
-  wifi: '403 not_from_network',
+  lan: '403 not_from_network',
   'no session': '401 AUTH_REQUIRED',
 };
 const REMOVE_LISTING: Record<Caller, string> = {
   person: '403 person_only',
   agent: '403 person_only',
   program: '403 person_only',
-  wifi: '403 not_from_network',
+  lan: '403 not_from_network',
   'no session': '401 AUTH_REQUIRED',
 };
 const STOP_TASK: Record<Caller, string> = {
   person: '400 invalid_request',
   agent: '403 person_only',
   program: '403 person_only',
-  wifi: '400 invalid_request',
+  lan: '400 invalid_request',
   'no session': '401 AUTH_REQUIRED',
 };
 const COMPUTER: Record<Caller, string> = {
   person: '200 -',
   agent: '403 person_only',
   program: '403 person_only',
-  wifi: '200 -',
+  lan: '200 -',
   'no session': '401 AUTH_REQUIRED',
 };
 
@@ -184,7 +184,7 @@ let home = '';
 /** The headers one caller sends. */
 function headersOf(caller: VmCaller): Record<string, string> {
   const base = { host: LOCAL, origin: ORIGIN, 'x-client-id': 'web-tab-a' };
-  const network = { [INGRESS_HEADER]: 'wifi' satisfies RequestIngress };
+  const network = { [INGRESS_HEADER]: 'lan' satisfies RequestIngress };
   switch (caller) {
     case 'person':
       return { ...base, cookie: localCookie };
@@ -192,7 +192,7 @@ function headersOf(caller: VmCaller): Record<string, string> {
       return { ...base, 'x-dorkos-agent': agentToken };
     case 'program':
       return { ...base, authorization: `Bearer ${apiKey}` };
-    case 'wifi':
+    case 'lan':
       return { ...base, ...network, cookie: networkCookie };
     case 'no session':
       return base;
@@ -271,7 +271,7 @@ beforeAll(async () => {
     .values({ id: 'stranger', name: 'Stranger', email: 'stranger' + '@' + 'dork.test' })
     .run();
   strangerCookie = await signInAs('stranger', 'direct');
-  strangerNetworkCookie = await signInAs('stranger', 'wifi');
+  strangerNetworkCookie = await signInAs('stranger', 'lan');
 });
 
 afterAll(() => fs.rmSync(home, { recursive: true, force: true }));
@@ -323,6 +323,6 @@ describe('the agent computer doors', () => {
   );
 
   it.each(VM_DOORS)('%s lets the signed-in owner on a network device in', async (door) => {
-    expect(await answerOf(door, 'wifi')).toBe('200 -');
+    expect(await answerOf(door, 'lan')).toBe('200 -');
   });
 });

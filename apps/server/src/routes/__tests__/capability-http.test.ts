@@ -363,9 +363,9 @@ describe('a person-only capability (audience: person)', () => {
     /** Mark the request as one the gate asked for a credential, with this caller. */
     function gated(credential?: 'cookie' | 'api-key'): MiddlewareHandler<ApiEnv> {
       return async (c, next) => {
-        markIngress(c.env.incoming, 'wifi');
+        markIngress(c.env.incoming, 'lan');
         if (credential === 'cookie') {
-          c.set('user', { userId: 'owner', credential, sessionId: 'sess-1', route: 'wifi' });
+          c.set('user', { userId: 'owner', credential, sessionId: 'sess-1', route: 'lan' });
         }
         // A program: a per-user key, with its record id, as the gate resolves one.
         if (credential === 'api-key') {
@@ -531,12 +531,12 @@ describe('turning a request into input', () => {
       const listener = serve(
         [demo('demo.act', { method: 'post', path: '/api/demo/{agentId}' }, 'act')],
         async (c, next) => {
-          markIngress(c.env.incoming, 'wifi');
+          markIngress(c.env.incoming, 'lan');
           c.set('user', {
             userId: 'owner',
             credential: 'cookie',
             sessionId: 'network-sign-in',
-            route: 'wifi',
+            route: 'lan',
           });
           await next();
         }
@@ -671,12 +671,12 @@ describe('agent pause from a network sign-in, through both doors', () => {
         ],
         {
           before: async (c, next) => {
-            markIngress(c.env.incoming, 'wifi');
+            markIngress(c.env.incoming, 'lan');
             c.set('user', {
               userId: 'owner',
               credential: 'cookie',
               sessionId: 'network-sign-in',
-              route: 'wifi',
+              route: 'lan',
             });
             await next();
           },

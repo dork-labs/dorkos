@@ -187,13 +187,13 @@ const ALLOWED: readonly [string, string][] = [
 const NETWORK = {
   headers: { host: '192.168.1.20:4243' },
   peerAddress: '192.168.1.31',
-  ingress: 'wifi' as const,
+  ingress: 'lan' as const,
 };
 
 /** A caller's facts, with any extra headers. */
 function via(ingress: RequestIngress, headers: Record<string, string> = {}) {
-  const host = ingress === 'wifi' ? NETWORK.headers.host : 'localhost:4242';
-  const peer = ingress === 'wifi' ? NETWORK.peerAddress : '127.0.0.1';
+  const host = ingress === 'lan' ? NETWORK.headers.host : 'localhost:4242';
+  const peer = ingress === 'lan' ? NETWORK.peerAddress : '127.0.0.1';
   return { headers: { host, ...headers }, peerAddress: peer, ingress };
 }
 
@@ -208,7 +208,7 @@ describe('the network level', () => {
   });
 
   it.each(REFUSED)('refuses %s: %s %s over the network', (surface, method, path) => {
-    const refusal = networkLevelRefusal({ method, paths: [path], facts: via('wifi') });
+    const refusal = networkLevelRefusal({ method, paths: [path], facts: via('lan') });
     expect(refusal).toMatchObject({ status: 403, code: NOT_FROM_NETWORK, surface });
     expect(refusal!.error).toMatch(/[.]$/);
   });
@@ -222,7 +222,7 @@ describe('the network level', () => {
   });
 
   it.each(ALLOWED)('keeps %s %s for a network sign-in', (method, path) => {
-    expect(networkLevelRefusal({ method, paths: [path], facts: via('wifi') })).toBe(undefined);
+    expect(networkLevelRefusal({ method, paths: [path], facts: via('lan') })).toBe(undefined);
   });
 
   it('refuses every spelling a lenient router might accept', () => {
@@ -234,7 +234,7 @@ describe('the network level', () => {
       '/api/auth/API-KEY/list',
     ]) {
       expect(
-        networkLevelRefusal({ method: 'POST', paths: [path], facts: via('wifi') }),
+        networkLevelRefusal({ method: 'POST', paths: [path], facts: via('lan') }),
         path
       ).toMatchObject({
         code: NOT_FROM_NETWORK,
@@ -246,24 +246,24 @@ describe('the network level', () => {
     const refusal = networkLevelRefusal({
       method: 'POST',
       paths: ['/api/%74erminal', '/api/terminal'],
-      facts: via('wifi'),
+      facts: via('lan'),
     });
     expect(refusal).toMatchObject({ surface: 'terminal' });
   });
 
   it('leaves /mcp and A2A to their own key, and refuses them by cookie alone', () => {
     for (const path of ['/mcp', '/a2a', '/a2a/agents/a1']) {
-      const bearer = via('wifi', { authorization: 'Bearer key' });
+      const bearer = via('lan', { authorization: 'Bearer key' });
       expect(networkLevelRefusal({ method: 'POST', paths: [path], facts: bearer })).toBe(undefined);
       // A bearer riding beside a session cookie is no key-only request.
-      const both = via('wifi', {
+      const both = via('lan', {
         authorization: 'Bearer x',
         cookie: 'better-auth.session_token=x',
       });
       expect(networkLevelRefusal({ method: 'POST', paths: [path], facts: both })).toMatchObject({
         code: NOT_FROM_NETWORK,
       });
-      const cookie = via('wifi', { cookie: 'better-auth.session_token=x' });
+      const cookie = via('lan', { cookie: 'better-auth.session_token=x' });
       expect(networkLevelRefusal({ method: 'POST', paths: [path], facts: cookie })).toMatchObject({
         code: NOT_FROM_NETWORK,
       });
@@ -271,7 +271,7 @@ describe('the network level', () => {
   });
 
   it('holds an API key on the network listener to the same level everywhere else', () => {
-    const key = via('wifi', { authorization: 'Bearer key' });
+    const key = via('lan', { authorization: 'Bearer key' });
     expect(
       networkLevelRefusal({ method: 'POST', paths: ['/api/terminal'], facts: key })
     ).toMatchObject({
