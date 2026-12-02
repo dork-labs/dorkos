@@ -6,6 +6,7 @@ covers:
   - 'fix(shell-guard): the sqlite3 program reads a protected database only with -safe and a read-only open'
   - "fix(shell-guard): a call's folder is known only from its full input, and an unknown one is judged from each word"
   - "fix(shell-guard): a climb out of a link with .. is found as the word's variables spell it too"
+  - "fix(shell-guard): a shell's network file counts whatever runs, every guard path gets the same temp folder in tests, and the census lists CLAUDE_CODE_SHELL"
 ---
 
 ### Fixed

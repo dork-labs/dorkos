@@ -38,7 +38,12 @@ const roots: ShellGuardRoots = {
   agentHomes: () => [agent],
 };
 
+// OpenCode and Doe read the agent's shell env from this process; give it the same temp folder
+// Claude Code's launch has, so every path answers the same rows alike on every system.
+vi.stubEnv('TMPDIR', roots.env.TMPDIR);
+
 afterAll(() => {
+  vi.unstubAllEnvs();
   rmSync(root, { recursive: true, force: true });
 });
 
