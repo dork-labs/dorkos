@@ -23,6 +23,7 @@
  * @module services/runtimes/claude-code/tooling/claude-cli-auth
  */
 import { isNeverUseClaudeFolder } from '../../../health/account-signin-policy.js';
+import { expandClaudeAccountHome, inheritedClaudeRoot } from '../claude-config-dir.js';
 import { resolveClaudeBinaryBeforePath } from '../sdk/sdk-utils.js';
 import { resolveRuntimeBinary } from '../../shared/resolve-binary.js';
 import {
@@ -116,6 +117,20 @@ function parseAuthStatus(statusJson: string): ClaudeAuthStatus | null {
 }
 
 /**
+ * The Claude folder `claude auth status` reads with this environment: the
+ * folder `env` names, `~/.claude` when `env` clears or empties the variable, or, with no
+ * pin at all, the folder a bare `claude` uses ({@link inheritedClaudeRoot}).
+ *
+ * @param env - The overrides the probe runs with, if any.
+ */
+function probedClaudeRoot(env?: NodeJS.ProcessEnv): string {
+  if (env && Object.hasOwn(env, 'CLAUDE_CONFIG_DIR')) {
+    return env.CLAUDE_CONFIG_DIR || expandClaudeAccountHome('~/.claude');
+  }
+  return inheritedClaudeRoot();
+}
+
+/**
  * Ask the CLI whether it is authenticated by ANY means a spawned subprocess
  * would also honor: the host's own `claude` sign-in (read platform-appropriately
  * from the macOS Keychain service "Claude Code-credentials", or
@@ -147,8 +162,9 @@ export async function readClaudeAuthStatus(
   binary: string | null,
   env?: NodeJS.ProcessEnv
 ): Promise<ClaudeAuthStatus | null> {
-  if (!binary || (env?.CLAUDE_CONFIG_DIR && isNeverUseClaudeFolder(env.CLAUDE_CONFIG_DIR)))
-    return null;
+  // Every probe is checked, the ambient one included (DOR-3418): an excluded
+  // folder is never read, whichever way the probe reaches it.
+  if (!binary || isNeverUseClaudeFolder(probedClaudeRoot(env))) return null;
   try {
     const out = await runBinaryProbe(
       binary,

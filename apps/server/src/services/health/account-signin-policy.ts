@@ -25,9 +25,17 @@ const IdentitySchema = z.object({
   maskedEmail: z.string().max(254),
 });
 const FolderSchema = z.object({ accountId: z.string(), path: z.string(), label: z.string() });
+/**
+ * A stored folder entry: the folder as the person chose it, and its real path
+ * at that moment (DOR-3418). Matching on both means a symlink to the folder, or
+ * the same folder spelled in another case on a case-insensitive disk, cannot
+ * miss the exclusion. Absent on entries written before it existed, and on a
+ * folder that did not exist when it was added.
+ */
+const StoredFolderSchema = FolderSchema.extend({ realPath: z.string().optional() });
 const PolicySchema = z.object({
   deniedOrganizations: z.array(z.object({ id: z.uuid(), label: z.string().min(1).max(80) })),
-  neverUseFolders: z.array(FolderSchema),
+  neverUseFolders: z.array(StoredFolderSchema),
   bindings: z.record(z.string(), IdentitySchema),
   /** Folders known at the first boot whose sign-in could not be read then. */
   grandfatheredUnread: z.array(z.string()).default([]),
@@ -92,7 +100,7 @@ export class AccountSigninPolicy {
       // Kept on disk for the person to fix; nothing pauses while it is broken.
       logger.warn('[account-signin] The sign-in list could not be read; nothing is excluded');
     }
-    this.value = parsed ?? empty();
+    this.value = withRealPaths(parsed ?? empty());
   }
   /** Whether the first-boot seed has written this install's bindings. */
   isSeeded(): boolean {
@@ -106,16 +114,26 @@ export class AccountSigninPolicy {
   snapshot(): { deniedOrganizations: Policy['deniedOrganizations']; folders: NeverUseFolder[] } {
     return structuredClone({
       deniedOrganizations: this.value.deniedOrganizations,
-      folders: this.value.neverUseFolders,
+      folders: this.value.neverUseFolders.map(({ accountId, path: folder, label }) => ({
+        accountId,
+        path: folder,
+        label,
+      })),
     });
   }
-  /** Pure path comparison: no realpath/stat of an off-limits folder. */
+  /**
+   * Pure path comparison against each folder as the person chose it and its
+   * real path when it was added: no realpath/stat here.
+   */
   neverUses(root: string): boolean {
     const key = path.resolve(root);
-    return this.value.neverUseFolders.some((folder) => {
-      const denied = path.resolve(folder.path);
-      return key === denied || key.startsWith(denied + path.sep);
-    });
+    return this.value.neverUseFolders.some((folder) =>
+      [folder.path, folder.realPath].some((spelling) => {
+        if (spelling === undefined) return false;
+        const denied = path.resolve(spelling);
+        return key === denied || key.startsWith(denied + path.sep);
+      })
+    );
   }
   /** Whether an organization is on the person's deny list. */
   deniesOrganization(organizationUuid: string): boolean {
@@ -221,8 +239,17 @@ export class AccountSigninPolicy {
       deniedOrganizations: this.value.deniedOrganizations.filter((item) => item.id !== id),
     });
   }
+  /**
+   * Exclude a folder, stored as chosen and by its real path (DOR-3418), so a
+   * symlink to it or a case variant of it is excluded too.
+   */
   addFolder(folder: NeverUseFolder): void {
-    const entry = FolderSchema.parse({ ...folder, path: path.resolve(folder.path) });
+    const resolved = path.resolve(folder.path);
+    const real = realPathOf(resolved);
+    const entry = StoredFolderSchema.parse({
+      ...FolderSchema.parse({ ...folder, path: resolved }),
+      ...(real !== null && real !== resolved ? { realPath: real } : {}),
+    });
     this.save({
       ...this.value,
       neverUseFolders: [
@@ -254,6 +281,32 @@ function safeParse(raw: string): Policy | null {
   } catch {
     return null;
   }
+}
+
+/** A folder's real path, or `null` when it does not resolve (missing, unreadable). */
+function realPathOf(folder: string): string | null {
+  try {
+    return fs.realpathSync.native(folder);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fill the real path of entries written before it was stored (DOR-3418), in
+ * memory; the next write keeps it. Resolving a folder's name reads nothing
+ * inside it.
+ */
+function withRealPaths(value: Policy): Policy {
+  return {
+    ...value,
+    neverUseFolders: value.neverUseFolders.map((folder) => {
+      if (folder.realPath !== undefined) return folder;
+      const resolved = path.resolve(folder.path);
+      const real = realPathOf(resolved);
+      return real !== null && real !== resolved ? { ...folder, realPath: real } : folder;
+    }),
+  };
 }
 
 /**

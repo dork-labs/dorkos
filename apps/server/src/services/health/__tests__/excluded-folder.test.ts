@@ -16,7 +16,10 @@ import {
 import { resolveClaudeRootSet } from '../../runtimes/claude-code/claude-config-dir.js';
 import { checkClaudeDependencies } from '../../runtimes/claude-code/tooling/check-dependency.js';
 import { readClaudeSignInDeadlines } from '../../runtimes/claude-code/tooling/claude-sign-in-expiry.js';
-import { readClaudeAuthStatus } from '../../runtimes/claude-code/tooling/claude-cli-auth.js';
+import {
+  isClaudeCliAuthenticated,
+  readClaudeAuthStatus,
+} from '../../runtimes/claude-code/tooling/claude-cli-auth.js';
 import { runBinaryProbe } from '../../runtimes/shared/run-probe.js';
 import { probeAccount } from '../../runtimes/claude-code/accounts/account-probe.js';
 import { pickReseatAccount } from '../../rooms/reseat/reseat-accounts.js';
@@ -45,6 +48,7 @@ beforeEach(() => {
   initAccountSigninPolicy(home);
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
   fs.rmSync(home, { recursive: true, force: true });
 });
@@ -140,5 +144,16 @@ describe('zero-touch excluded folder', () => {
           ([binary, args]) => String(binary).includes('security') || args.includes('auth')
         )
     ).toEqual([]);
+  });
+
+  it('never runs the ambient probe when the folder a bare claude uses is excluded (DOR-3418)', async () => {
+    const root = path.join(home, 'excluded-ambient');
+    accountSigninPolicy()!.addFolder({ accountId: 'ambient', path: root, label: 'Ambient' });
+    vi.stubEnv('CLAUDE_CONFIG_DIR', root);
+    vi.mocked(runBinaryProbe).mockClear();
+    expect(await readClaudeAuthStatus('/fake/claude')).toBeNull();
+    expect(await isClaudeCliAuthenticated('/fake/claude')).toBe(false);
+    expect(await readClaudeAuthStatus('/fake/claude', {})).toBeNull();
+    expect(vi.mocked(runBinaryProbe)).not.toHaveBeenCalled();
   });
 });

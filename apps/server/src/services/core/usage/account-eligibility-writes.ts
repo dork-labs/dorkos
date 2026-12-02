@@ -13,8 +13,9 @@
  *
  * Only a person reaches these: the `PUT /api/runtimes/claude-code/...` routes
  * sit behind the person bar, the `noAutoMove` write is otherwise reached only
- * by a permission-history Undo (whose route clears the person bar), and no
- * extension `ctx` member calls them (invariant 9).
+ * by a permission-history Undo (whose route clears the person bar) or by a
+ * person confirming a new sign-in (`routes/account-signin.ts`, which only
+ * turns it on), and no extension `ctx` member calls them (invariant 9).
  *
  * @module services/core/usage/account-eligibility-writes
  */
@@ -150,6 +151,28 @@ export function writeNoAutoMove(store: RuntimesStore, accountId: string, on: boo
   if (!found) return false;
   writeBlock(store, runtimes, { ...block, accounts: next });
   return true;
+}
+
+/**
+ * Keep an account whose sign-in a person has just confirmed for the first time
+ * out of automatic moves (DOR-3418): `noAutoMove: true` on its row. Confirming
+ * who a folder signs in as is not a yes to DorkOS moving agents there; the
+ * person gives that with the Settings switch.
+ *
+ * Writes only when the row says nothing either way, so a choice a person
+ * already made on that row is kept. A tightening, so it needs no step-up.
+ *
+ * @param store - The config.
+ * @param accountId - A registry id.
+ * @returns True when it wrote the flag; false when no registry row has the
+ *   id, or the row already carries one.
+ */
+export function keepNewAccountOutOfAutoMoves(store: RuntimesStore, accountId: string): boolean {
+  const { block } = readBlock(store);
+  const rows = Array.isArray(block.accounts) ? block.accounts : [];
+  const row = rows.find((candidate: unknown) => isRecord(candidate) && candidate.id === accountId);
+  if (!isRecord(row) || 'noAutoMove' in row) return false;
+  return writeNoAutoMove(store, accountId, true);
 }
 
 /**
