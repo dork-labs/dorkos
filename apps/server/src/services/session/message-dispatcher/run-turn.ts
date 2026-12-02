@@ -19,6 +19,7 @@ import { getMessageQueueStore } from '../message-queue-store.js';
 import { queueKeyOf } from '../resolution/session-key-registry.js';
 import { TURN_NO_ANSWER } from '../launch/turn-not-started.js';
 import { runAgentOf } from '../turn-port/index.js';
+import { failureLine } from '../turn-port/failure-line.js';
 import { feedRun, reportRun } from './run-feed.js';
 import type { DispatchPlan } from './types.js';
 
@@ -96,13 +97,18 @@ export function recordTurnSettled(
   reason: string | undefined
 ): void {
   const refused = reason !== undefined && reason !== TURN_NO_ANSWER && reason.length > 0;
+  const ending = refused ? 'refused' : outcome === 'ok' ? 'completed' : 'failed';
+  // A failed turn's line, from the error its projector last held (§3.4.1).
+  const failure =
+    ending === 'failed' ? failureLine(plan.projector.getStatus().lastError) : undefined;
   together(() => {
     if (plan.runId !== undefined) {
       reportRun({
         kind: 'ended',
         runId: plan.runId,
-        ending: refused ? 'refused' : outcome === 'ok' ? 'completed' : 'failed',
+        ending,
         ...(refused ? { refusal: reason } : {}),
+        ...(failure !== undefined ? { failure } : {}),
       });
     }
     if (getMessageQueueStore()?.get(plan.messageId)?.inTurn === true) {

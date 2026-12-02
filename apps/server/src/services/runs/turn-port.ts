@@ -547,6 +547,15 @@ export class SpaceTurnPort {
   }
 
   /**
+   * Every live run, in every chat, oldest first (§3.4.1, T17b): each carries
+   * its chat, agent, status and `waitingOnPerson`. For a reader that counts
+   * across chats; one chat's runs are {@link list}.
+   */
+  liveRuns(): TurnRun[] {
+    return this.deps.runs.liveRuns();
+  }
+
+  /**
    * Take back a run that has not started, because its caller is gone (a mini
    * app stopped or was removed): its queue row leaves the chat's queue, or a
    * run with no row is cancelled, even while its hand-over is under way (the
@@ -678,7 +687,9 @@ export class SpaceTurnPort {
 
   /**
    * Hear every committed status change of the runs `filter` names (all, when
-   * absent), as the run reads after the transaction that changed it. A
+   * absent), and every change of a run's `waitingOnPerson`, as the run reads
+   * after the transaction that changed it. One run may be heard more than once
+   * in one status. A
    * listener that throws is logged and never stops the others.
    *
    * @param hear - Called with the run.
@@ -1047,6 +1058,17 @@ export class SpaceTurnPort {
     // After the synchronous transaction it was called inside: a rolled-back
     // move is then read as it really stands, never as it was asked for.
     queueMicrotask(() => this.tell(run.id));
+  }
+
+  /**
+   * A run's `waitingOnPerson` changed though its status did not (§3.4.1):
+   * tell the watchers after the transaction commits, as {@link moved} does.
+   *
+   * @param runId - The run.
+   */
+  waitingChanged(runId: string): void {
+    if (this.watchers.size === 0) return;
+    queueMicrotask(() => this.tell(runId));
   }
 
   /** Tell the watchers how a run reads now. */
