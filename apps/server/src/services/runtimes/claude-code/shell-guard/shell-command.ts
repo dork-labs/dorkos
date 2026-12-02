@@ -393,6 +393,7 @@ export function readCommand(
   // Whether each word is read exactly (`word-exactness.ts`): what the parse saw, and the names
   // the command sets in ways this doesn't follow.
   const facts = factsByWord(parsed);
+  const redirected = new Set(parsed.flatMap((segment) => segment.redirects));
   // Each name the command sets in a way this doesn't follow, and which way, for counting.
   const runTime = new Map<string, RunTimeSetter>();
   // Each name given more than one exact value, and every value it was given.
@@ -408,7 +409,7 @@ export function readCommand(
   const known = (text: string) => withKnownOutputs(text, vars.TMPDIR ?? '/tmp');
   // Sticky: once part of the command couldn't be read, nothing about the rest can be trusted. A
   // `cd` that couldn't be opened used to mean "stayed put", which hid a write to a setup file.
-  let unreadable = false;
+  let unreadable = parsed.some((segment) => segment.unreadable);
   for (const segment of parsed) {
     const { words } = segment;
     const { verb, args } = commandOf(segment);
@@ -590,13 +591,11 @@ export function readCommand(
           all.push(result);
           continue;
         }
-        const globbed = openGlob(
-          result,
-          { dotFiles: !writingFrom, ...(keep ? { keep } : {}) },
-          budget
-        );
+        const globbing = { dotFiles: !writingFrom, ...(keep ? { keep } : {}) };
+        const globbed = openGlob(result, globbing, budget);
         if (globbed === null) return null;
-        all.push(...globbed);
+        // A redirect to a wildcard that matches nothing writes the word as it stands, as bash does.
+        all.push(...(globbed.length || !writingFrom || !redirected.has(word) ? globbed : [result]));
       }
       const form = unclear === 'unmodelled-form' ? unmodelledForm(word, own) : undefined;
       const setter = unclear === 'set-at-run-time' ? setterIn(word, runTime) : undefined;
