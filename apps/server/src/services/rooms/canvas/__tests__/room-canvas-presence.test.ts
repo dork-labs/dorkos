@@ -47,11 +47,11 @@ describe('who is looking at a room’s canvas', () => {
   let broadcaster: RoomBroadcaster;
   let authors: AuthorRegistry;
   let room: RoomWithRoster;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let ana: string;
 
   beforeEach(() => {
-    ({ service, authors, human, broadcaster } = createRoomHarness({
+    ({ service, authors, human, broadcaster, viewer } = createRoomHarness({
       agents,
       runner: scriptedRunner(() => null),
     }));
@@ -185,7 +185,7 @@ describe('who is looking at a room’s canvas', () => {
     expect(JSON.stringify(canvas.get(room.id, doc.id))).not.toContain('presence');
     // Not in the log: a room's record is what somebody should be able to read
     // later, and "Ana was on tab 2" is not that.
-    expect(service.listEntries(room.id, human, { limit: 50 })).toEqual([]);
+    expect(service.listEntries(room.id, viewer, { limit: 50 })).toEqual([]);
     // And not replayed. A reader that connects now hears nothing at all —
     // signals carry no `seq`, so there is nothing for a resume to come back for.
     const late = await frames(() => {});

@@ -175,7 +175,7 @@ describe('control_ui target through the real MCP layer', () => {
   /** The canvas lines in one room's log. */
   function canvasLines(roomId: string) {
     return harness.service
-      .listEntries(roomId, harness.human, { limit: 100 })
+      .listEntries(roomId, harness.viewer, { limit: 100 })
       .filter((entry) => entry.body.canvas !== undefined);
   }
 

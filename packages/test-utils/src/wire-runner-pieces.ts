@@ -83,7 +83,7 @@ export function wireIdentity(options: WireStart): WireIdentity {
 
 /** One home process: its call server, its view of its computers, and what it wrote. */
 export class HomeProcess {
-  readonly records: WireRecordLog = { seen: [], hello: [], duplicate: [] };
+  readonly records: WireRecordLog = { seen: [], hello: [], duplicate: [], refused: [] };
   readonly state: WireHomeState;
   readonly fake: FakeHome;
 

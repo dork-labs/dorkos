@@ -30,10 +30,10 @@ describe('a group message named after its roster keeps up with it (DOR-772)', ()
   let service: RoomService;
   let store: RoomStore;
   let authors: AuthorRegistry;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
 
   beforeEach(() => {
-    ({ db, service, store, authors, human } = createRoomHarness({ agents: agentLookup }));
+    ({ db, service, store, authors, human, viewer } = createRoomHarness({ agents: agentLookup }));
   });
 
   /** What the room is called right now, read from the store rather than a response. */
@@ -71,7 +71,7 @@ describe('a group message named after its roster keeps up with it (DOR-772)', ()
       { kind: 'dm', title: 'seeded', members: [], agentPaths: ['/agents/ana', '/agents/bo'] },
       human
     );
-    const rosterOrder = dmTitleNames(service.getRoom(room.id, human)?.members ?? []);
+    const rosterOrder = dmTitleNames(service.getRoom(room.id, viewer)?.members ?? []);
     expect(rosterOrder).toHaveLength(2);
     const written = directMessageTitle([...rosterOrder].reverse());
     expect(written).not.toBe(directMessageTitle(rosterOrder));

@@ -43,14 +43,14 @@ describe('acknowledgments in the room context', () => {
   let authors: AuthorRegistry;
   let runner: ScriptedTurnRunner;
   let room: RoomWithRoster;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let ana: string;
   /** What Ana says every time she is triggered, so a test can vary her log. */
   let anaSays: string[];
 
   beforeEach(() => {
     anaSays = [];
-    ({ service, authors, runner, human } = createRoomHarness({
+    ({ service, authors, runner, human, viewer } = createRoomHarness({
       agents,
       runner: scriptedRunner(() => anaSays.shift() ?? null),
     }));
@@ -89,7 +89,7 @@ describe('acknowledgments in the room context', () => {
   async function anaSaid(text: string): Promise<string> {
     anaSays = [text];
     await say('status?');
-    const page = service.listEntries(room.id, human, { limit: 50 });
+    const page = service.listEntries(room.id, viewer, { limit: 50 });
     const written = page.find((entry) => entry.authorId === ana && entry.body.text === text);
     if (!written) throw new Error('Ana did not say that');
     return written.id;

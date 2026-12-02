@@ -63,6 +63,34 @@ describe('a binding links to its chat’s one live run', () => {
     expect(bindings.runOf('binding-b')?.id).toBe(run.id);
   });
 
+  it('links a run that records no agent: the dispatcher launched it (first-run DorkBot)', () => {
+    const run = runIn('running');
+    db.update(turnRuns).set({ agentId: null }).where(eq(turnRuns.id, run.id)).run();
+    expect(bindings.link(bound('binding-a'))).toBe(true);
+    expect(bindings.runOf('binding-a')?.id).toBe(run.id);
+  });
+
+  it('never links to a run that records no agent in another chat', () => {
+    const other = store.create({
+      chatKey: 'chat-other-9',
+      status: 'queued',
+      openedBy: 'caller',
+      origin: null,
+    });
+    db.update(turnRuns)
+      .set({
+        status: 'running',
+        agentId: null,
+        ownerEpoch: EPOCH,
+        leaseUntil: STARTED + 60 * 60_000,
+        startedAt: new Date(STARTED).toISOString(),
+      })
+      .where(eq(turnRuns.id, other.id))
+      .run();
+    expect(bindings.link(bound('binding-a'))).toBe(false);
+    expect(bindings.runOf('binding-a')).toBeUndefined();
+  });
+
   it('arrives through the run record’s facts sink', () => {
     const run = runIn('started');
     linkingFactsSink(db, store).report(bound('binding-a'));

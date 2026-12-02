@@ -40,13 +40,13 @@ describe('reactions', () => {
   let authors: AuthorRegistry;
   let runner: ScriptedTurnRunner;
   let room: RoomWithRoster;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let ana: string;
   /** Everything the room fanned out, recorded at the one seam it all passes. */
   let published: RoomEvent[] = [];
 
   beforeEach(() => {
-    ({ db, service, store, reactions, authors, runner, human } = createRoomHarness({
+    ({ db, service, store, reactions, authors, runner, human, viewer } = createRoomHarness({
       agents,
       // Silent by default: most of these tests are about a reaction causing
       // nothing, and an agent that answers every post would fill the log with
@@ -236,11 +236,7 @@ describe('reactions', () => {
       }
 
       expect(reactions.listForEntry(room.id, entry.id)).toEqual([
-        {
-          emoji: '👍',
-          authorIds: [priya, human],
-          firstAt: '2026-07-30T09:00:00.000Z',
-        },
+        { emoji: '👍', authorIds: [priya, human], firstAt: '2026-07-30T09:00:00.000Z' },
       ]);
     });
 
@@ -304,7 +300,7 @@ describe('reactions', () => {
   describe('costless — what a reaction does NOT do (§2.5)', () => {
     it('runs no turn, writes no entry, and does not move the room', async () => {
       // Ana answers everything, so a trigger of any kind would be visible.
-      ({ db, service, store, reactions, authors, runner, human } = createRoomHarness({
+      ({ db, service, store, reactions, authors, runner, human, viewer } = createRoomHarness({
         agents,
         runner: scriptedRunner(() => 'on it'),
       }));
@@ -332,7 +328,7 @@ describe('reactions', () => {
     });
 
     it('spends none of the room budget', async () => {
-      ({ service, authors, runner, human } = createRoomHarness({
+      ({ service, authors, runner, human, viewer } = createRoomHarness({
         agents,
         runner: scriptedRunner(() => null),
         // One automatic turn in the whole hour: if a reaction spent it, the post
@@ -476,7 +472,7 @@ describe('reactions', () => {
       anaSaid('two');
       service.toggleReaction(room.id, first.id, human, '👍');
 
-      const page = service.listEntries(room.id, human, { limit: 50 });
+      const page = service.listEntries(room.id, viewer, { limit: 50 });
       const byText = new Map(page.map((entry) => [entry.body.text, entry.reactions]));
       expect(byText.get('one')?.map((pill) => pill.emoji)).toEqual(['👍']);
       expect(byText.get('two'), 'an entry with no reactions carries [], not undefined').toEqual([]);
@@ -487,7 +483,7 @@ describe('reactions', () => {
       for (const entry of entries) service.toggleReaction(room.id, entry.id, human, '👍');
 
       const statements = selectsDuring(db, () => {
-        service.listEntries(room.id, human, { limit: 50 });
+        service.listEntries(room.id, viewer, { limit: 50 });
       });
       const reactionReads = statements.filter((sql) => /from "room_entry_reactions"/i.test(sql));
       expect(
@@ -500,7 +496,7 @@ describe('reactions', () => {
       const entry = anaSaid();
       service.toggleReaction(room.id, entry.id, human, '🎉');
 
-      const snapshot = service.snapshot(room.id, human, 100);
+      const snapshot = service.snapshot(room.id, viewer, 100);
       expect(snapshot.entries.at(-1)?.reactions?.map((pill) => pill.emoji)).toEqual(['🎉']);
     });
 
@@ -628,8 +624,8 @@ describe('reactions', () => {
       const entry = anaSaid();
       service.toggleReaction(room.id, entry.id, human, '🔥');
 
-      expect(service.getRoom(room.id, human)?.reactionFrequents).toEqual(['🔥', '👍', '❤️']);
-      expect(service.snapshot(room.id, human, 100).room.reactionFrequents).toEqual([
+      expect(service.getRoom(room.id, viewer)?.reactionFrequents).toEqual(['🔥', '👍', '❤️']);
+      expect(service.snapshot(room.id, viewer, 100).room.reactionFrequents).toEqual([
         '🔥',
         '👍',
         '❤️',
@@ -671,7 +667,7 @@ describe('reactions', () => {
       );
 
       expect(reactions.listForEntry(room.id, entry.id).map((pill) => pill.emoji)).toEqual(['👍']);
-      const page = service.listEntries(room.id, human, { limit: 50 });
+      const page = service.listEntries(room.id, viewer, { limit: 50 });
       expect(page.find((listed) => listed.id === entry.id)?.reactions).toEqual([
         { emoji: '👍', authorIds: [human], firstAt: at },
       ]);

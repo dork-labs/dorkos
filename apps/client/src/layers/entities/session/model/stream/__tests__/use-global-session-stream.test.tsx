@@ -2,9 +2,15 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query';
 import type { Session } from '@dorkos/shared/types';
+import { createMockTransport } from '@dorkos/test-utils/mock-factories';
 import { sessionKeys } from '../../../api/query-keys';
+import { sessionListQueryOptions } from '../../../api/session-list-query';
+import {
+  noteSessionListsResetStamp,
+  resetSessionListResetMarker,
+} from '../../../lib/session-list-reset';
 
 // Stub the StreamManager so the hook's `connectList()` never opens a real fetch
 // in jsdom. The binding stays real (it only wires listeners), and we drive the
@@ -25,6 +31,7 @@ vi.mock('@/layers/shared/lib/transport', () => ({
 import { useSessionListStore } from '../session-list-store';
 import { resetSessionStreamBinding } from '../session-stream-binding';
 import {
+  RECENT_REFRESH_MIN_GAP_MS,
   reconcileRetiredSessions,
   reconcileSessionsCache,
   useGlobalSessionStream,
@@ -70,12 +77,71 @@ describe('reconcileSessionsCache', () => {
     expect(list[0].title).toBe('Renamed');
   });
 
+  it('updates and removes a row already listed through a project alias', () => {
+    const projectAlias = sessionKeys.list('/project-link');
+    const unrelatedProject = sessionKeys.list('/unrelated-project');
+    const native = session({ id: 'native', runtime: 'codex' });
+    const renamed = { ...native, title: 'Renamed' };
+    const unrelated = session({ id: 'unrelated', cwd: '/unrelated-project' });
+    queryClient.setQueryData(projectAlias, [native]);
+    queryClient.setQueryData(unrelatedProject, [unrelated]);
+
+    reconcileSessionsCache(queryClient, { native: renamed }, {});
+
+    expect(queryClient.getQueryData(projectAlias)).toEqual([renamed]);
+    expect(queryClient.getQueryData(unrelatedProject)).toEqual([unrelated]);
+
+    reconcileSessionsCache(queryClient, {}, { native: renamed });
+
+    expect(queryClient.getQueryData(projectAlias)).toEqual([]);
+    expect(queryClient.getQueryData(unrelatedProject)).toEqual([unrelated]);
+  });
+
   it('removes a session present in prev but absent in next', () => {
     const s = session();
     reconcileSessionsCache(queryClient, { s1: s }, {});
     reconcileSessionsCache(queryClient, {}, { s1: s });
 
     expect(queryClient.getQueryData<Session[]>(sessionKeys.list('/test/cwd'))).toEqual([]);
+  });
+
+  it('rejects pre-move and removed rows from the old directory and accepts a newer server row', async () => {
+    const original = session({ id: 'moved', cwd: '/before' });
+    const removed = session({ id: 'removed', cwd: '/before' });
+    const moved = { ...original, cwd: '/after' };
+    const newer = { ...moved, title: 'Newer on disk', updatedAt: '2026-06-11T00:00:00.000Z' };
+    const before = { moved: original, removed };
+    reconcileSessionsCache(queryClient, before, {});
+    reconcileSessionsCache(queryClient, { moved }, before);
+    const transport = createMockTransport({
+      listSessions: async (cwd) => ({
+        sessions: cwd === '/before' ? [original, removed] : [newer],
+        nextCursor: null,
+      }),
+    });
+
+    expect(await sessionListQueryOptions({ queryClient, transport }, '/before').queryFn()).toEqual(
+      []
+    );
+    expect(await sessionListQueryOptions({ queryClient, transport }, '/after').queryFn()).toEqual([
+      newer,
+    ]);
+  });
+
+  it('discards a live row from before an account switch reported on reconnect', async () => {
+    const original = session();
+    reconcileSessionsCache(queryClient, { s1: original }, {});
+    try {
+      noteSessionListsResetStamp('2026-06-10T01:00:00.000Z');
+      const transport = createMockTransport({
+        listSessions: async () => ({ sessions: [], nextCursor: null }),
+      });
+      expect(
+        await sessionListQueryOptions({ queryClient, transport }, original.cwd!).queryFn()
+      ).toEqual([]);
+    } finally {
+      resetSessionListResetMarker();
+    }
   });
 
   it('skips an entry whose object reference is unchanged (idempotent)', () => {
@@ -110,7 +176,7 @@ describe('reconcileRetiredSessions', () => {
     queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   });
 
-  it('re-ids a retired placeholder to the canonical id in EVERY sessions cache (NF-3)', () => {
+  it('re-ids a retired placeholder to the canonical id in EVERY sessions cache (NF-3)', async () => {
     // The optimistic placeholder is keyed by the operator's selectedCwd while
     // the retire announce's cwd is optional — so the sweep must not depend on
     // matching a specific cwd key. The canonical row has not landed yet, so the
@@ -128,6 +194,14 @@ describe('reconcileRetiredSessions', () => {
     expect(queryClient.getQueryData<Session[]>(sessionKeys.list(null))!.map((s) => s.id)).toEqual([
       'canonical-id',
     ]);
+    const transport = createMockTransport({
+      listSessions: async () => ({ sessions: [placeholder], nextCursor: null }),
+    });
+    const listedThroughAlias = await sessionListQueryOptions(
+      { queryClient, transport },
+      null
+    ).queryFn();
+    expect(listedThroughAlias.map((row) => row.id)).toEqual(['canonical-id']);
   });
 
   it('drops the retired placeholder when the canonical row already landed (duplicate)', () => {
@@ -198,7 +272,9 @@ describe('useGlobalSessionStream', () => {
     expect(queryClient.getQueryData<Session[]>(sessionKeys.list('/test/cwd'))).toEqual([]);
   });
 
-  it('surfaces an externally-created session (e.g. Claude Code CLI) live, without polling', () => {
+  it('surfaces new sessions live and refreshes lists fetched through an alias', () => {
+    const aliasKey = sessionKeys.list('/alias/cwd');
+    queryClient.setQueryData<Session[]>(aliasKey, []);
     renderHook(() => useGlobalSessionStream(), { wrapper });
 
     const external = session({ id: 'cli-1', title: 'CLI session' });
@@ -210,6 +286,63 @@ describe('useGlobalSessionStream', () => {
 
     const list = queryClient.getQueryData<Session[]>(sessionKeys.list('/test/cwd'))!;
     expect(list.map((s) => s.id)).toContain('cli-1');
+    expect(queryClient.getQueryState(sessionKeys.list('/test/cwd'))?.isInvalidated).toBe(false);
+    expect(queryClient.getQueryState(aliasKey)?.isInvalidated).toBe(true);
+  });
+
+  it('keeps both exact rows when batched directories also need server membership', async () => {
+    vi.useFakeTimers();
+    const { unmount } = renderHook(() => useGlobalSessionStream(), { wrapper });
+    const store = useSessionListStore.getState();
+    const project = '/project';
+    const subproject = '/project/sub';
+    const parent = session({ id: 'parent', cwd: project });
+    const child = session({ id: 'child', cwd: subproject });
+    const alias = '/project-link';
+    const serverLists = new Map<string, Session[]>([
+      [project, [child]], // This directory is also a containing project.
+      [alias, [parent]],
+    ]);
+    const listSessions = vi.fn(async (cwd?: string) => ({
+      sessions: serverLists.get(cwd ?? '') ?? [],
+      nextCursor: null,
+    }));
+    const transport = createMockTransport({ listSessions });
+    const unsubscribers: (() => void)[] = [];
+    try {
+      // Consume the leading refresh so both real events share the trailing one.
+      act(() => store.upsertSession(session({ id: 'first', cwd: '/elsewhere' })));
+      for (const cwd of [project, subproject, alias]) {
+        queryClient.setQueryData(sessionKeys.list(cwd), []);
+        const observer = new QueryObserver(queryClient, {
+          ...sessionListQueryOptions({ queryClient, transport }, cwd),
+          staleTime: Infinity,
+        });
+        unsubscribers.push(observer.subscribe(() => {}));
+      }
+      act(() => {
+        store.upsertSession(parent);
+        store.upsertSession(child);
+      });
+      expect(listSessions).not.toHaveBeenCalled();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(RECENT_REFRESH_MIN_GAP_MS);
+      });
+
+      expect(listSessions.mock.calls.flat().sort()).toEqual([alias, project, subproject].sort());
+      expect(queryClient.getQueryData(sessionKeys.list(project))).toEqual([child, parent]);
+      expect(queryClient.getQueryData(sessionKeys.list(subproject))).toEqual([child]);
+      expect(queryClient.getQueryData(sessionKeys.list(alias))).toEqual([parent]);
+
+      // A later, independent read can still remove a row absent from the server.
+      await queryClient.refetchQueries({ queryKey: sessionKeys.list(subproject), exact: true });
+      expect(queryClient.getQueryData(sessionKeys.list(subproject))).toEqual([]);
+    } finally {
+      for (const unsubscribe of unsubscribers) unsubscribe();
+      unmount();
+      queryClient.clear();
+      vi.useRealTimers();
+    }
   });
 
   it('a live retire announce re-ids the optimistic placeholder row in the cache (NF-3)', () => {

@@ -17,7 +17,7 @@ const agents = agentLookupFor({
 
 describe('the "nothing is running" notice in a room', () => {
   it('is DorkOS’s notice, names no one, and wakes no agent', async () => {
-    const { service, runner, authors, human } = createRoomHarness({
+    const { service, runner, authors, human, viewer } = createRoomHarness({
       agents,
       runner: scriptedRunner(() => null),
       turnLimitsEnabled: false,
@@ -39,7 +39,7 @@ describe('the "nothing is running" notice in a room', () => {
     await watch.check();
     await service.triggersIdle();
 
-    const entries = service.readHistory(room.id, human, { limit: 10 });
+    const entries = service.readHistory(room.id, viewer, { limit: 10 });
     const notice = entries.find((entry) => entry.body.text.startsWith('No agent chat has run'));
     expect(notice).toMatchObject({ kind: 'notice', authorId: authors.system().id, mentions: [] });
     expect(runner.turns).toEqual([]);

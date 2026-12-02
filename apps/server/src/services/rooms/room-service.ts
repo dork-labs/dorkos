@@ -87,6 +87,10 @@ import type {
 } from './service/room-service-deps.js';
 import type { RoomBroadcaster } from './room-stream.js';
 import type { RoomTriggerDispatcher } from './room-trigger.js';
+import type { RoomViewer } from '../core/member-checks/member-gate.js';
+
+/** What `reseatOptions` takes: the room, the agent whose seat would move, who asks, and how. */
+type ReseatOptionsArgs = [string, string, RoomViewer, { markedTurn?: boolean }?];
 
 // Re-exported so every existing importer of this module keeps resolving
 // exactly what it resolved before the split (DOR-1697). Each symbol now lives
@@ -264,8 +268,8 @@ export class RoomService {
     return this.parts.turnControl.reseatAgent(...args);
   }
   /** The accounts an agent's seat may move to. See {@link RoomTurnControl.reseatOptions}. */
-  reseatOptions(...args: Parameters<RoomTurnControl['reseatOptions']>): Promise<ReseatOptions> {
-    return this.parts.turnControl.reseatOptions(...args);
+  reseatOptions(...[roomId, agentId, viewer, opts]: ReseatOptionsArgs): Promise<ReseatOptions> {
+    return this.parts.turnControl.reseatOptions(roomId, agentId, viewer.authorId, opts);
   }
   /** Stop one agent in a room. See {@link RoomTurnControl.haltAgent}. */
   haltAgent(roomId: string, authorId: string, viewerAuthorId: string): Promise<number> {
@@ -332,22 +336,22 @@ export class RoomService {
   }
   /** The rooms this viewer may list, with unread counts. See {@link RoomDirectory.listRooms}. */
   listRooms(
-    viewerAuthorId: string,
+    viewer: RoomViewer,
     filter: { kind?: RoomKind; includeArchived?: boolean } = {}
   ): RoomSummary[] {
-    return this.parts.directory.listRooms(viewerAuthorId, filter);
+    return this.parts.directory.listRooms(viewer.authorId, filter);
   }
   /** Every thread this reader takes part in. See {@link RoomDirectory.listThreads}. */
-  listThreads(viewerAuthorId: string, limit: number): ThreadSummary[] {
-    return this.parts.directory.listThreads(viewerAuthorId, limit);
+  listThreads(viewer: RoomViewer, limit: number): ThreadSummary[] {
+    return this.parts.directory.listThreads(viewer.authorId, limit);
   }
   /** One room with its roster. See {@link RoomDirectory.getRoom}. */
-  getRoom(roomId: string, viewerAuthorId: string): RoomWithRoster | null {
-    return this.parts.directory.getRoom(roomId, viewerAuthorId);
+  getRoom(roomId: string, viewer: RoomViewer): RoomWithRoster | null {
+    return this.parts.directory.getRoom(roomId, viewer.authorId);
   }
   /** Which session each of a room's agents answers in. See {@link RoomDirectory.listRoomSessions}. */
-  listRoomSessions(roomId: string, viewerAuthorId: string): RoomSessionBinding[] {
-    return this.parts.directory.listRoomSessions(roomId, viewerAuthorId);
+  listRoomSessions(roomId: string, viewer: RoomViewer): RoomSessionBinding[] {
+    return this.parts.directory.listRoomSessions(roomId, viewer.authorId);
   }
   /** Where a session is answering. See {@link RoomDirectory.roomLabelForSession}. */
   roomLabelForSession(sessionId: string): string | null {
@@ -449,8 +453,8 @@ export class RoomService {
     this.parts.membership.leaveRoom(roomId, authorId);
   }
   /** Advance a member's read cursor. See {@link RoomDirectory.setReadCursor}. */
-  setReadCursor(roomId: string, authorId: string, lastReadSeq: number): RoomMember {
-    return this.parts.directory.setReadCursor(roomId, authorId, lastReadSeq);
+  setReadCursor(roomId: string, viewer: RoomViewer, lastReadSeq: number): RoomMember {
+    return this.parts.directory.setReadCursor(roomId, viewer.authorId, lastReadSeq);
   }
   /** Where one member has read up to. See {@link RoomDirectory.readCursorFor}. */
   readCursorFor(roomId: string, authorId: string): number | null {
@@ -459,18 +463,18 @@ export class RoomService {
   /** A page of history, oldest-first. See {@link RoomReads.listEntries}. */
   listEntries(
     roomId: string,
-    viewerAuthorId: string,
+    viewer: RoomViewer,
     opts: { before?: number; limit: number }
   ): RoomEntry[] {
-    return this.parts.reads.listEntries(roomId, viewerAuthorId, opts);
+    return this.parts.reads.listEntries(roomId, viewer.authorId, opts);
   }
   /** A page plus the thread roots it points outside itself. See {@link RoomReads.listEntryPage}. */
   listEntryPage(
     roomId: string,
-    viewerAuthorId: string,
+    viewer: RoomViewer,
     opts: { before?: number; limit: number }
   ): RoomEntryListResponse {
-    return this.parts.reads.listEntryPage(roomId, viewerAuthorId, opts);
+    return this.parts.reads.listEntryPage(roomId, viewer.authorId, opts);
   }
   /**
    * Dispatch one already-imported remote entry through this service's sole dispatcher.
@@ -514,61 +518,58 @@ export class RoomService {
   /** A page of one room's history for a member. See {@link RoomReads.readHistory}. */
   readHistory(
     roomId: string,
-    viewerAuthorId: string,
+    viewer: RoomViewer,
     opts: { limit: number; before?: number; threadRootEntryId?: string }
   ): RoomEntry[] {
-    return this.parts.reads.readHistory(roomId, viewerAuthorId, opts);
+    return this.parts.reads.readHistory(roomId, viewer.authorId, opts);
   }
   /** Whether a room mirrors a Community's. See {@link RoomStore.isRemoteTimelineRoom}. */
   isMirroredRoom(roomId: string): boolean {
     return this.parts.core.store.isRemoteTimelineRoom(roomId);
   }
   /** One entry by id, for a member. See {@link RoomReads.readEntry}. */
-  readEntry(roomId: string, viewerAuthorId: string, entryId: string): RoomEntry | null {
-    return this.parts.reads.readEntry(roomId, viewerAuthorId, entryId);
+  readEntry(roomId: string, viewer: RoomViewer, entryId: string): RoomEntry | null {
+    return this.parts.reads.readEntry(roomId, viewer.authorId, entryId);
   }
   /** The messages in one room that match some words. See {@link RoomSearch.searchHistory}. */
   searchHistory(
     roomId: string,
-    viewerAuthorId: string,
+    viewer: RoomViewer,
     opts: { query: string; limit: number; threadRootEntryId?: string }
   ): RoomEntry[] {
-    return this.parts.search.searchHistory(roomId, viewerAuthorId, opts);
+    return this.parts.search.searchHistory(roomId, viewer.authorId, opts);
   }
   /** How much of the room log one caller may search. See {@link RoomSearch.searchScope}. */
-  searchScope(viewerAuthorId: string): RoomSearchScope {
-    return this.parts.search.searchScope(viewerAuthorId);
+  searchScope(viewer: RoomViewer): RoomSearchScope {
+    return this.parts.search.searchScope(viewer.authorId);
   }
   /** The rooms one member belongs to. See {@link RoomMemberDirectory.listMemberRooms}. */
-  listMemberRooms(viewerAuthorId: string): MemberRoomSummary[] {
-    return this.parts.memberDirectory.listMemberRooms(viewerAuthorId);
+  listMemberRooms(viewer: RoomViewer): MemberRoomSummary[] {
+    return this.parts.memberDirectory.listMemberRooms(viewer.authorId);
   }
   /** One room in full, roster included. See {@link RoomMemberDirectory.describeRoom}. */
-  describeRoom(roomId: string, viewerAuthorId: string): RoomDetail {
-    return this.parts.memberDirectory.describeRoom(roomId, viewerAuthorId);
+  describeRoom(roomId: string, viewer: RoomViewer): RoomDetail {
+    return this.parts.memberDirectory.describeRoom(roomId, viewer.authorId);
   }
   /** The caller's member rooms that match a filter. See {@link RoomMemberDirectory.findMemberRooms}. */
-  findMemberRooms(viewerAuthorId: string, filter: FindMemberRoomsFilter): RoomDetail[] {
-    return this.parts.memberDirectory.findMemberRooms(viewerAuthorId, filter);
+  findMemberRooms(viewer: RoomViewer, filter: FindMemberRoomsFilter): RoomDetail[] {
+    return this.parts.memberDirectory.findMemberRooms(viewer.authorId, filter);
   }
   /** Turn a `@handle` into an author. See {@link RoomMemberDirectory.findAuthorByHandle}. */
   findAuthorByHandle(token: string): AuthorRecord | null {
     return this.parts.memberDirectory.findAuthorByHandle(token);
   }
   /** Search across every room a member belongs to. See {@link RoomSearch.searchMemberRooms}. */
-  searchMemberRooms(
-    viewerAuthorId: string,
-    opts: { query: string; limit: number }
-  ): MemberRoomMatch[] {
-    return this.parts.search.searchMemberRooms(viewerAuthorId, opts);
+  searchMemberRooms(viewer: RoomViewer, opts: { query: string; limit: number }): MemberRoomMatch[] {
+    return this.parts.search.searchMemberRooms(viewer.authorId, opts);
   }
   /** Refuse anyone not on a room's roster. See {@link RoomVisibility.requireMembership}. */
-  requireMembership(roomId: string, viewerAuthorId: string): Room {
-    return this.parts.visibility.requireMembership(roomId, viewerAuthorId);
+  requireMembership(roomId: string, viewer: RoomViewer): Room {
+    return this.parts.visibility.requireMembership(roomId, viewer.authorId);
   }
   /** A room's whole history as JSONL. See {@link RoomReads.exportRoom}. */
-  *exportRoom(roomId: string, viewerAuthorId: string): Generator<RoomExportLine> {
-    yield* this.parts.reads.exportRoom(roomId, viewerAuthorId);
+  *exportRoom(roomId: string, viewer: RoomViewer): Generator<RoomExportLine> {
+    yield* this.parts.reads.exportRoom(roomId, viewer.authorId);
   }
   /** Refuse a caller who is not a person. See {@link RoomVisibility.requirePersonAuthor}. */
   requirePersonAuthor(authorId: string, what: string): void {
@@ -579,8 +580,8 @@ export class RoomService {
     this.parts.visibility.assertCanAttach(roomId, authorId);
   }
   /** Refuse anyone who may not read a room's files. See {@link RoomVisibility.assertCanReadFiles}. */
-  assertCanReadFiles(roomId: string, authorId: string): void {
-    this.parts.visibility.assertCanReadFiles(roomId, authorId);
+  assertCanReadFiles(roomId: string, viewer: RoomViewer): void {
+    this.parts.visibility.assertCanReadFiles(roomId, viewer.authorId);
   }
   /** Refuse anyone who may not save a room's files. See {@link RoomVisibility.assertCanWriteFiles}. */
   assertCanWriteFiles(roomId: string, authorId: string): void {
@@ -589,10 +590,10 @@ export class RoomService {
   /** Whether a caller may read one attachment. See {@link RoomVisibility.canReadAttachment}. */
   canReadAttachment(
     roomId: string,
-    authorId: string,
+    viewer: RoomViewer,
     attachment: { entryId: string | null; authorId: string }
   ): boolean {
-    return this.parts.visibility.canReadAttachment(roomId, authorId, attachment);
+    return this.parts.visibility.canReadAttachment(roomId, viewer.authorId, attachment);
   }
   /** Write a message from outside this machine. See {@link RoomEntryWriter.postExternal}. */
   postExternal(
@@ -703,10 +704,10 @@ export class RoomService {
   /** The snapshot a cold SSE connect opens with. See {@link RoomReads.snapshot}. */
   snapshot(
     roomId: string,
-    viewerAuthorId: string,
+    viewer: RoomViewer,
     historyLimit: number
   ): { room: RoomWithRoster; entries: RoomEntry[]; cursor: number; canvas: CanvasDocument[] } {
-    return this.parts.reads.snapshot(roomId, viewerAuthorId, historyLimit);
+    return this.parts.reads.snapshot(roomId, viewer.authorId, historyLimit);
   }
   /**
    * Every live canvas document as its own frame — the resync a stream resume

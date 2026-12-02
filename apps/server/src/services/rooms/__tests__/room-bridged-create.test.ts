@@ -40,7 +40,7 @@ describe('RoomService.createBridgedRoom', () => {
   let store: RoomStore;
   let bridges: BridgeStore;
   let authors: AuthorRegistry;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
 
   /** A bridge request for Ana's Telegram DM, every field overridable. */
   function bridgeDm(overrides: Partial<CreateBridgedRoomRequest> = {}): CreateBridgedRoomRequest {
@@ -58,7 +58,9 @@ describe('RoomService.createBridgedRoom', () => {
   }
 
   beforeEach(() => {
-    ({ service, store, bridges, authors, human } = createRoomHarness({ agents: agentLookup }));
+    ({ service, store, bridges, authors, human, viewer } = createRoomHarness({
+      agents: agentLookup,
+    }));
   });
 
   describe('kind mapping (§3.3)', () => {
@@ -205,7 +207,7 @@ describe('RoomService.createBridgedRoom', () => {
       expect(after?.id).toBe(before.id);
       expect(after?.archived).toBe(before.archived);
       const afterMembers = service
-        .getRoom(existingDm.id, human)
+        .getRoom(existingDm.id, viewer)
         ?.members.map((m) => m.authorId)
         .sort();
       expect(afterMembers).toEqual(before.members);
@@ -245,7 +247,7 @@ describe('RoomService.createBridgedRoom', () => {
       // Re-read from the store rather than trusting the constructed response —
       // proves the value is what actually committed, not just what the method
       // happened to return.
-      const reread = service.getRoom(room.id, human);
+      const reread = service.getRoom(room.id, viewer);
       expect(reread?.members.find((m) => m.author.kind === 'agent')?.responseMode).toBe(
         'mention-only'
       );
@@ -456,12 +458,12 @@ describe('RoomService.createBridgedRoom', () => {
       );
 
       // The second agent never joined.
-      const reread = service.getRoom(room.id, human);
+      const reread = service.getRoom(room.id, viewer);
       expect(reread?.members.filter((m) => m.author.kind === 'agent')).toHaveLength(1);
 
       // The notice was posted INTO the room, naming why: outbound consent is
       // per binding, not the agent's own fault.
-      const entries = service.listEntries(room.id, human, { limit: 10 });
+      const entries = service.listEntries(room.id, viewer, { limit: 10 });
       const notice = entries.find((e) => e.kind === 'notice');
       expect(notice?.body.notice).toBe('bridge_second_agent_refused');
       expect(notice?.body.text).toMatch(/Bo/);
@@ -475,7 +477,7 @@ describe('RoomService.createBridgedRoom', () => {
       // gate must not turn that into a refusal.
       expect(() => service.addMember(room.id, human, { agentPath: '/agents/ana' })).not.toThrow();
       expect(
-        service.getRoom(room.id, human)?.members.filter((m) => m.author.kind === 'agent')
+        service.getRoom(room.id, viewer)?.members.filter((m) => m.author.kind === 'agent')
       ).toHaveLength(1);
     });
 

@@ -27,9 +27,25 @@ const PROBLEM_SAYS: Record<RelayHomeProblem, string> = {
   unreachable: 'The home could not be reached',
   unrecognised: 'The home does not recognise this computer',
   unproved: 'The server at the home’s address could not prove it is the home',
-  outdated: 'The home needs a newer relay version than this computer has',
+  outdated: 'The home and this computer share no relay version',
   duplicate: 'Another copy of this computer is connected to the home',
 };
+
+/**
+ * What a handshake that failed shows as. Signed by the pinned key, a refusal
+ * or a welcome naming a version this build never offered both mean the two
+ * builds share no version: `outdated`, which starts no run of refusals and
+ * writes no audit entry. Anything else failed the pinned key: `unproved`. The
+ * signature is checked before the version (`finishComputerHandshake`), so an
+ * unsigned version is never `outdated`.
+ *
+ * @param reason - Why `finishComputerHandshake` failed.
+ */
+export function handshakeFailure(
+  reason: 'unverified' | 'refused' | 'bad-version'
+): RelayHomeProblem {
+  return reason === 'unverified' ? 'unproved' : 'outdated';
+}
 
 /**
  * The log line for a failed dial.
@@ -52,10 +68,12 @@ export class RelayKeepUp {
    *
    * @param clock - The clock and random source for the backoff.
    * @param onRefusal - Told once per run of refusals of one kind.
+   * @param onRefusedDial - Told on every dial the home's address refused.
    */
   constructor(
     clock: RelayBackoffClock,
-    private readonly onRefusal: (refusal: RelayHomeRefusal) => void
+    private readonly onRefusal: (refusal: RelayHomeRefusal) => void,
+    private readonly onRefusedDial: () => void = () => undefined
   ) {
     this.backoff = new RelayBackoff(clock);
   }
@@ -111,6 +129,8 @@ export class RelayKeepUp {
    */
   ended(failure: RelayHomeProblem | null, redial: () => void): void {
     if (failure) this.show(failure);
+    // Each dial the home's address refused is counted for the home to hear of (W6).
+    if (failure === 'unrecognised' || failure === 'unproved') this.tell(this.onRefusedDial);
     if (!this.kept) return;
     this.clearTimer();
     this.timer = unrefTimer(
@@ -128,6 +148,15 @@ export class RelayKeepUp {
     if (!isHomeRefusal(problem)) return;
     try {
       this.onRefusal(problem);
+    } catch (error) {
+      logger.warn('[SessionRelay] A relay listener failed', { error: (error as Error).name });
+    }
+  }
+
+  /** Run a listener; its throw is logged, never the dialer's. */
+  private tell(listener: () => void): void {
+    try {
+      listener();
     } catch (error) {
       logger.warn('[SessionRelay] A relay listener failed', { error: (error as Error).name });
     }

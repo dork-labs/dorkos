@@ -29,6 +29,7 @@ import {
   scriptedRunner,
   type RoomHarness,
   type ScriptedTurnRunner,
+  viewerOf,
 } from '../../__tests__/room-test-harness.js';
 import type { RoomTurnRequest, RoomTurnResult } from '../../room-turn-port.js';
 import { RoomRepoStore } from '../room-repo-store.js';
@@ -123,7 +124,8 @@ describe('an agent’s copy of the room’s files is brought up to date at turn 
       mutex,
       enabled: () => true,
       mergeQueueWaitMs: () => 5000,
-      requireMembership: (roomId, authorId) => harness.service.requireMembership(roomId, authorId),
+      requireMembership: (roomId, authorId) =>
+        harness.service.requireMembership(roomId, viewerOf(harness.service, authorId)),
       listAgentMembers: (roomId) => harness.service.listAgentMembers(roomId),
       listStrandedWorktrees: (roomId) => repos.listStrandedWorktrees(roomId),
       announce: (roomId, input) => harness.service.postMergeEvent(roomId, input),

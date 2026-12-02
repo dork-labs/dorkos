@@ -144,6 +144,8 @@ export class AgentComputerLink {
   readonly featuresFrame: RelayFeaturesFrame | null;
   /** Whether both sides agreed `computer.status.runs`. */
   readonly reportsRuns: boolean;
+  /** Whether both sides agreed `computer.status.refusals` (W6). */
+  readonly reportsRefusals: boolean;
   /** The boot the connection's first status named; `null` before one. */
   bootId: string | null = null;
   /** The digest of the boot key the connection's first status named; `null` before one. */
@@ -182,6 +184,7 @@ export class AgentComputerLink {
     this.featuresFrame = homeFeaturesFrameFor(hello.features, home);
     this.agreed = this.featuresFrame ? agreedAgentComputerFeatures(hello.features, home) : [];
     this.reportsRuns = this.agreed.includes('computer.status.runs');
+    this.reportsRefusals = this.agreed.includes('computer.status.refusals');
     this.home = options.home ?? homeComputers;
     this.home.registry.noteLink(end, this);
   }

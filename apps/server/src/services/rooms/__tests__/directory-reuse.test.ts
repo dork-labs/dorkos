@@ -199,7 +199,7 @@ describe('a directory that changes hands starts a fresh author', () => {
     // The operator re-invites the agent that lives there now.
     const bo = harness.service.addMember(seeded.id, harness.human, { agentPath: ANA_PATH });
 
-    const room = harness.service.getRoom(seeded.id, harness.human)!;
+    const room = harness.service.getRoom(seeded.id, harness.viewer)!;
     const rowFor = (id: string) => room.members.find((m) => m.author.id === id)!.author;
     expect(rowFor(ana.id).handle).toBeNull();
     expect(rowFor(bo.author.id).handle).toBe('ana');

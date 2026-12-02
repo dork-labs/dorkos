@@ -607,7 +607,7 @@ describe('read-cursor auto-read', () => {
     await flush();
     expect(stored()[0].readAt).toBeUndefined();
 
-    harness.service.setReadCursor(room.id, harness.human, entry.seq);
+    harness.service.setReadCursor(room.id, harness.viewer, entry.seq);
     await flush();
 
     expect(stored()[0].readAt).toBeDefined();
@@ -638,7 +638,7 @@ describe('read-cursor auto-read', () => {
     harness.service.post(room.id, { authorId: ana, text: '@dorian two' });
     await flush();
 
-    harness.service.setReadCursor(room.id, harness.human, first.seq);
+    harness.service.setReadCursor(room.id, harness.viewer, first.seq);
     await flush();
 
     const rows = stored();

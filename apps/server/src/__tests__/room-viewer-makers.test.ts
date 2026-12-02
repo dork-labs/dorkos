@@ -1,11 +1,12 @@
 /**
  * Who may make a room viewer (member checks G8a; t1m Q4 condition 2, Security t2d S2): the
- * lint ban `ROOM_VIEWER_MAKER_BAN` refuses the makers outside the files it names (none yet)
- * in every block that sets the rule, and every server file that calls one is on Security's
- * path list, so a maker call outside the list fails CI rather than waiting on a read.
+ * lint ban `ROOM_VIEWER_MAKER_BAN` refuses the makers outside the files it names
+ * (`ROOM_VIEWER_MAKERS`) in every block that sets the rule, lets those files make one, and
+ * every server file that calls one is on Security's path list, so a maker call outside the list
+ * fails CI rather than waiting on a read.
  */
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
@@ -36,6 +37,27 @@ describe('the room viewer makers', { timeout: 30_000 }, () => {
   ])('the ban refuses them in %s', async (_where, path, from) => {
     // Purpose: fails if a block that sets the rule stops restating the ban.
     expect(await refused(path, from)).toBe(true);
+  });
+
+  it.each([
+    'src/routes/room-caller.ts',
+    'src/services/canvas/doc-channel/http-composition.ts',
+    'src/services/identity/doors/read-state-capability.ts',
+    'src/services/rooms/attachments/protected-file-checks.ts',
+    'src/services/rooms/ensure-team-room.ts',
+    'src/services/rooms/handles/rename-author-handle.ts',
+    'src/services/rooms/messages/post-reach.ts',
+    'src/services/rooms/messages/room-freshness.ts',
+    'src/services/rooms/operator-author.ts',
+    'src/services/rooms/service/room-audience.ts',
+    'src/services/rooms/service/room-caller-author.ts',
+    'src/services/session/browser-seat/ui-control.ts',
+    'src/startup/steps/connector-services.ts',
+    'src/startup/steps/rooms.ts',
+  ])('the ban lets %s make one', async (path) => {
+    // Purpose: fails if a file named beside the ban loses its block, or the list changes unseen.
+    const from = relative(dirname(`src/${path.slice(4)}`), `src/${GATE}`);
+    expect(await refused(path, from.startsWith('.') ? from : `./${from}`)).toBe(false);
   });
 
   it('lets tests call them', async () => {

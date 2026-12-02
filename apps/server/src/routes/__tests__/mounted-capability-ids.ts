@@ -9,6 +9,7 @@
 /** Every capability the mount serves, in the order it mounts them. */
 export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'operator.activity_list',
+  'relay.delete_binding',
   'marketplace.list_sources',
   'marketplace.cache_status',
   'marketplace.browse',
@@ -72,6 +73,9 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'extensions.list_trusted_sources',
   'extensions.rescan',
   'extensions.follow_folder',
+  'extensions.list_pending_approvals',
+  'extensions.list_stale_approvals',
+  'extensions.list_step_up_risks',
   'notifications.list',
   'notifications.mark_all_read',
   'notifications.mark_read',
@@ -96,6 +100,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'relay.get_connection',
   'relay.list_chat_routes',
   'relay.get_chat_route',
+  'relay.remove_connection',
   // The claim feed, right after the setup reads (DOR-4978).
   'relay.list_unclaimed_chats',
   'relay.ignore_unclaimed_chat',
@@ -156,6 +161,9 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'heartbeat.wakers_off',
   'heartbeat.choose_triage_credits',
   'runs.chat_runs',
+  'sessions.runtime_move_targets',
+  'sessions.continue_on_runtime',
+  'sessions.links',
   'space-computers.list',
   'space-computers.get',
   'space-computers.rename',

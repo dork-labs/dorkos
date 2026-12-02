@@ -95,6 +95,11 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
   ),
   e('/api/agents/{agentId}/permissions', 'small-fixed', "One agent's state per area and action."),
   e(
+    '/api/extensions/step-up-risks',
+    'small-fixed',
+    'The loaded mini apps that keep step-up off: bounded by what this computer runs (A1 R5).'
+  ),
+  e(
     '/api/agents/{agentId}/work-queue',
     'small-fixed',
     "One agent's queue: at most 200 waiting, what runs, and the last 20 ended."
@@ -131,6 +136,11 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
   e('/api/runtimes/{type}/accounts/usage', 'small-fixed', RUNTIME),
   e('/api/runtimes/claude-code/account-eligibility', 'small-fixed', RUNTIME),
   e('/api/runtimes/claude-code/accounts/found', 'small-fixed', RUNTIME),
+  e(
+    '/api/sessions/{sessionId}/continue-on-runtime',
+    'small-fixed',
+    'One row per other registered runtime.'
+  ),
   e('/api/runtimes/claude-code/signins', 'small-fixed', RUNTIME),
   e('/api/session-relay/devices', 'small-fixed', 'Browsers seen at this computer: a few.'),
   e('/api/session-relay/passkeys', 'small-fixed', "The owner's few passkeys."),

@@ -15,7 +15,8 @@ import type { CommunityAdapter } from '@dorkos/shared/community-adapter';
 import { logger } from '../../../lib/logger.js';
 import { currentServerRole } from '../../../lib/server-role.js';
 import type { AuthorRegistry } from '../../rooms/author-registry.js';
-import { resolveOperatorAuthor } from '../../rooms/operator-author.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
+import { operatorRoomViewer, resolveOperatorAuthor } from '../../rooms/operator-author.js';
 import type { RoomService } from '../../rooms/room-service.js';
 import type { RoomStore } from '../../rooms/room-store.js';
 import { communityRegistry, type CommunityRegistry } from '../registry.js';
@@ -57,6 +58,17 @@ export function localCommunityIdentity(authors: AuthorRegistry): () => string {
 }
 
 /**
+ * The local space's room viewer, for its reads: the operator's (spec `member-checks` §8.4),
+ * resolved per call for the reason {@link localCommunityIdentity} gives.
+ *
+ * @param authors - The author registry to resolve through.
+ */
+export function localCommunityViewer(authors: AuthorRegistry): () => RoomViewer {
+  // G8a PR 4: moves to services/rooms/service/owner-room-viewer-or-wait.ts with the writes.
+  return () => operatorRoomViewer(authors);
+}
+
+/**
  * Build the local adapter and register it, so `LOCAL_COMMUNITY` is present from
  * the moment the rooms subsystem is up.
  *
@@ -89,6 +101,7 @@ export async function registerLocalCommunity(deps: {
     service: deps.service,
     store: deps.store,
     resolveIdentity: localCommunityIdentity(deps.authors),
+    resolveViewer: localCommunityViewer(deps.authors),
   });
   // Registration first, and it is what the guarantee is about: after this line
   // `LOCAL_COMMUNITY` is present whatever connecting turns out to do.

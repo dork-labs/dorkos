@@ -206,7 +206,8 @@ export function createRoomCore(
       roomId,
       {
         authorRegistry: deps.authors,
-        requireMembership,
+        // The audience asks as a viewer; the visibility part still takes its author (PR 5).
+        requireMembership: (roomId, viewer) => requireMembership(roomId, viewer.authorId),
       },
       removedAuthorId
     );

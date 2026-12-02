@@ -87,6 +87,21 @@ const handshake = ([method, path, reason]: Handshake): HandRouteAllowlistEntry =
 });
 
 /** Every route that stays a hand route, grouped by category. */
+/**
+ * Why the capability catalog stays here (A1 ruling R14): on the mount, a caller
+ * whose space shows them nothing gets a 403, where this route answers the empty list.
+ */
+const CATALOG_MEMBER_VIEW =
+  'The live list of what can be called; its member view differs on the mount';
+
+/** A `GET` health or docs route, with its reason. */
+const healthDocs = (path: string, reason: string): HandRouteAllowlistEntry => ({
+  method: 'GET',
+  path,
+  category: 'health-docs',
+  reason,
+});
+
 export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   // Streams: a response that stays open and sends events as they happen.
   {
@@ -317,7 +332,11 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
       ],
       ['POST', '/api/owner-sign-in/passkey/finish', "Sets the owner's passkey sign-in cookie."],
       ['POST', '/api/session-relay/passkeys/options', "An approvals passkey's challenge."],
-      ['POST', '/api/session-relay/passkeys/finish', 'Its answer, with no session by design.'],
+      [
+        'POST',
+        '/api/session-relay/passkeys/registrations',
+        'Its answer, with no session by design.',
+      ],
       ['POST', '/api/owner-factors/passkeys/options', "The owner's passkey challenge (R15)."],
       ['POST', '/api/session-relay/resume', "Held for the owner's password (R15)."],
       ['POST', '/api/person-session', "The owner's password step-up; sets its cookie."],
@@ -366,24 +385,10 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   },
 
   // Health and the API's own document.
-  {
-    method: 'GET',
-    path: '/api/health',
-    category: 'health-docs',
-    reason: 'The liveness check, answered before anything else is up.',
-  },
-  {
-    method: 'GET',
-    path: '/api/health/deep',
-    category: 'health-docs',
-    reason: 'The deep health check.',
-  },
-  {
-    method: 'GET',
-    path: '/api/openapi.json',
-    category: 'health-docs',
-    reason: 'The OpenAPI document itself.',
-  },
+  healthDocs('/api/health', 'The liveness check, answered before anything else is up.'),
+  healthDocs('/api/health/deep', 'The deep health check.'),
+  healthDocs('/api/openapi.json', 'The OpenAPI document itself.'),
+  healthDocs('/api/capabilities/catalog', CATALOG_MEMBER_VIEW),
   { method: 'ALL', path: '/api/docs', category: 'health-docs', reason: 'The API reference page.' },
   {
     method: 'ALL',

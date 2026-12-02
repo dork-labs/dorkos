@@ -56,8 +56,11 @@ import { overThePort, scriptedRunner, type ScriptedTurnRunner } from './room-tes
 import { setRoomSlotSeat, type RoomSlotSeat, type RunRecord } from '../../runs/index.js';
 import { createHarnessRecord, type HarnessComputer } from './room-test-record.js';
 import '../../../__tests__/wire-member-directory.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
+import { viewerOf } from './room-viewers.js';
 
 export * from './room-test-runners.js';
+export * from './room-viewers.js';
 export * from './room-test-gated-runner.js';
 
 /** How many macrotask hops a room gets to reach a state before a test gives up. */
@@ -170,6 +173,8 @@ export interface RoomHarness {
   computer: HarnessComputer | undefined;
   /** The owner's human author id — the `'local'` sentinel, or the bound account. */
   human: string;
+  /** The owner's room viewer (spec `member-checks` §8.4), made for {@link human} when read. */
+  readonly viewer: RoomViewer;
   /**
    * Give this install an owner account, the way enabling login does.
    *
@@ -554,6 +559,9 @@ export function createRoomHarness(opts: {
     record,
     computer,
     human: human.id,
+    get viewer() {
+      return viewerOf(service, human.id);
+    },
     setOwner(userId) {
       ownerUserId = userId;
       return authors.bindOwner(userId).id;

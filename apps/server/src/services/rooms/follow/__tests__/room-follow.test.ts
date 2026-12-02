@@ -33,6 +33,7 @@ import {
   createRoomHarness,
   scriptedRunner,
   type RoomHarness,
+  viewerOf,
 } from '../../__tests__/room-test-harness.js';
 
 const ANA = '/agents/ana';
@@ -235,7 +236,9 @@ describe('following somebody in a room', () => {
     harness.service.follow.publishView(roomId, kai, { documentId: 'doc-1', scrollY: 9 });
     harness.service.follow.unfollow(roomId, owner);
     expect(frames.filter((f) => f.type === 'entry')).toEqual([]);
-    expect(harness.service.readHistory(roomId, owner, { limit: 50 })).toEqual([]);
+    expect(
+      harness.service.readHistory(roomId, viewerOf(harness.service, owner), { limit: 50 })
+    ).toEqual([]);
     expect(harness.runner.turns).toEqual([]);
   });
 

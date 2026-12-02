@@ -346,7 +346,7 @@ describe('greeting a person in #team', () => {
   let authors: AuthorRegistry;
   let runner: ScriptedTurnRunner;
   let room: RoomWithRoster;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let ana: string;
   let tangerines: string;
   let settings: WelcomeBackSettings;
@@ -355,7 +355,7 @@ describe('greeting a person in #team', () => {
   let greeter: WelcomeBackGreeter;
 
   beforeEach(() => {
-    ({ service, authors, runner, human } = createRoomHarness({
+    ({ service, authors, runner, human, viewer } = createRoomHarness({
       agents,
       runner: scriptedRunner(() => 'on it'),
     }));
@@ -393,7 +393,7 @@ describe('greeting a person in #team', () => {
 
   /** Every entry in the room, oldest first. */
   function log(): RoomEntry[] {
-    return service.listEntries(room.id, human, { limit: 200 });
+    return service.listEntries(room.id, viewer, { limit: 200 });
   }
 
   const returned = { userId: 'you', awayMs: FOUR_HOURS_MS, awaySince: '2026-08-08T05:00:00.000Z' };

@@ -110,6 +110,7 @@ describe('census 2: only the domain writes the two tables', () => {
       'routes/hub-computer-links.ts',
       'routes/hub-link.ts',
       'services/core/self-description/dorkos-registry.ts',
+      'startup/mac-home/mac-home.ts',
       'startup/space-computers.ts',
     ]);
   });

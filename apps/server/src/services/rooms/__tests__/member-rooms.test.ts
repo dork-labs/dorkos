@@ -90,6 +90,7 @@ import {
   createRoomHarness,
   scriptedRunner,
   type RoomHarness,
+  viewerOf,
 } from './room-test-harness.js';
 
 /**
@@ -708,7 +709,7 @@ describe('who the two lookups act as', () => {
     expect(listed.rooms.map((room) => room.roomId)).not.toContain(theirs.id);
     // The control: that room exists, is not archived, and the owner CAN see it —
     // `listRooms` is the surface that hands it over, and it is a different verb.
-    expect(service.listRooms(owner).map((room) => room.id)).toContain(theirs.id);
+    expect(service.listRooms(viewerOf(service, owner)).map((room) => room.id)).toContain(theirs.id);
   });
 
   it('SEARCHES the operator’s memberships too, not every room on the machine', async () => {

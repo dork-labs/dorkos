@@ -6,7 +6,8 @@
  * @module server/services/rooms/service/room-capability-answers
  */
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
-import { CapabilityToolError } from '../../core/capabilities/index.js';
+import { CapabilityToolError } from './room-work-space.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 import type { AuthorRecord } from '../author-registry.js';
 import type { RoomMergeService } from '../repo/room-merge-service.js';
 import { RoomError, roomRefusalFor } from '../room-errors.js';
@@ -176,7 +177,7 @@ export function resolveHandles(
  *
  * @param rooms - The rooms service.
  * @param roomId - The room being changed.
- * @param callerAuthorId - Who is asking.
+ * @param viewer - Who is asking, as their room viewer.
  * @param handles - The members to apply, by handle.
  * @param apply - The roster write to attempt for one resolved author.
  * @returns Per-member outcomes, in the order the caller listed them.
@@ -184,12 +185,12 @@ export function resolveHandles(
 export function applyPerMember(
   rooms: RoomService,
   roomId: string,
-  callerAuthorId: string,
+  viewer: RoomViewer,
   handles: readonly string[],
   apply: (authorId: string) => void
 ): { applied: string[]; refused: { handle: string; code: string; message: string }[] } {
   // Throws if the caller cannot see the room, before anything is written.
-  answering(() => rooms.describeRoom(roomId, callerAuthorId));
+  answering(() => rooms.describeRoom(roomId, viewer));
 
   const applied: string[] = [];
   const refused: { handle: string; code: string; message: string }[] = [];

@@ -3,11 +3,16 @@
  * fallback Chromium within 30 days of stable (DOR-3876). Every source is canned: the suite never
  * reads the network, and never depends on today's real pin or schedule.
  */
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  cli,
   dashSchedule,
+  pinFileFromArgs,
+  readPinFile,
   runChromiumAge,
   MAX_DAYS_BEHIND,
   measureChromiumAge,
@@ -225,4 +230,47 @@ describe('runChromiumAge exit codes', () => {
       expect(await runChromiumAge(sources, NOW, quiet)).toBe(2);
     }
   );
+});
+
+// The daily release runs main's copy of this check on the release point's pin (DOR-5123 go-live).
+describe('--pin-file', () => {
+  const quiet = { log: () => undefined, error: () => undefined };
+  const dir = mkdtempSync(path.join(tmpdir(), 'chromium-age-'));
+  const pinAt = (name: string, pin: string) => {
+    const file = path.join(dir, name);
+    writeFileSync(file, `export const LOCAL_MANAGED_CHROMIUM_VERSION = '${pin}';\n`);
+    return file;
+  };
+  const canned = dashSchedule(async (url: string) =>
+    url.includes('/fetch_releases')
+      ? [{ milestone: 158 }]
+      : { mstones: [{ mstone: 158, early_stable: '2026-11-04T00:00:00' }] }
+  );
+  const sourcesFor = (file: string) => ({
+    pinned: () => readPinnedVersion(readPinFile(file)),
+    ...canned,
+  });
+
+  it('defaults to this checkout and takes the named file', () => {
+    expect(pinFileFromArgs([])).toMatch(/local-browser\/playwright-backend\.ts$/);
+    expect(pinFileFromArgs(['--pin-file', '/x/y.ts'])).toBe('/x/y.ts');
+  });
+
+  it.each([[['--pin']], [['extra']], [['--pin-file']]])('refuses %j', (argv) => {
+    expect(() => pinFileFromArgs(argv)).toThrow();
+  });
+
+  it('measures the named file: 0 within the limit, 1 over it', async () => {
+    expect(await cli(['--pin-file', pinAt('ok.ts', '158.0.1.1')], NOW, sourcesFor, quiet)).toBe(0);
+    expect(await cli(['--pin-file', pinAt('old.ts', '157.0.1.1')], NOW, sourcesFor, quiet)).toBe(1);
+  });
+
+  it('exits 2, never 0, on a bad argument, a missing file or a symlink', async () => {
+    const ok = pinAt('target.ts', '158.0.1.1');
+    const link = path.join(dir, 'link.ts');
+    symlinkSync(ok, link);
+    expect(await cli(['--pin-fil', ok], NOW, sourcesFor, quiet)).toBe(2);
+    expect(await cli(['--pin-file', path.join(dir, 'none.ts')], NOW, sourcesFor, quiet)).toBe(2);
+    expect(await cli(['--pin-file', link], NOW, sourcesFor, quiet)).toBe(2);
+  });
 });

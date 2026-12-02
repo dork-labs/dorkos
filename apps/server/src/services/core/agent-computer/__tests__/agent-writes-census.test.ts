@@ -287,7 +287,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'DELETE /api/tunnel',
       'ALL /api/devices/*',
       'DELETE /api/devices/sessions/:id',
-      'POST /api/devices/sign-out-all',
+      'DELETE /api/devices/sessions',
       // Wi-Fi sign-in codes, a device's switch and the owner's sign-in checks (DOR-4744, DOR-3647).
       'POST /api/devices/sign-in-requests/:id/decision',
       'PUT /api/devices/sessions/:id/runs-agents',
@@ -303,7 +303,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/wifi-sign-in/start',
       'DELETE /api/session-relay/passkeys',
       'DELETE /api/session-relay/passkeys/:credentialId',
-      'POST /api/session-relay/passkeys/finish',
+      'POST /api/session-relay/passkeys/registrations',
       'POST /api/session-relay/passkeys/options',
     ],
   ],
@@ -322,6 +322,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/sessions/:id/canvas/:documentId/editing',
       'POST /api/sessions/:id/command-intents/:intent',
       'POST /api/sessions/:id/continue',
+      'POST /api/sessions/:sessionId/continue-on-runtime',
       'DELETE /api/sessions/:id/continue',
       'POST /api/sessions/:id/devtools/action',
       'POST /api/sessions/:id/devtools/ingest',
@@ -582,6 +583,8 @@ function requestsFor(route: string): [method: string, path: string][] {
 
 const AS_AGENT = { host: '127.0.0.1:4242', 'x-dorkos-agent': 'agent-live' };
 const refused = REFUSED.flatMap(([, routes]) => routes);
+/** Every write route the census names, open or refused. */
+const classified = [...AGENT_COMPUTER_WRITES.keys(), ...OWN_AUTHORIZER.keys(), ...refused];
 
 beforeEach(() => {
   role.value = 'agent-computer';
@@ -589,7 +592,6 @@ beforeEach(() => {
 
 describe('the write census', () => {
   it('classifies every write route exactly once', () => {
-    const classified = [...AGENT_COMPUTER_WRITES.keys(), ...OWN_AUTHORIZER.keys(), ...refused];
     const unclassified = WRITE_ROUTES.filter((route) => !classified.includes(route));
     // A new write route lands here: add it to AGENT_COMPUTER_WRITES with why an
     // agent needs it, or to REFUSED with why it is the hub's or a person's.
@@ -599,7 +601,6 @@ describe('the write census', () => {
   });
 
   it('names only routes the server serves', () => {
-    const classified = [...AGENT_COMPUTER_WRITES.keys(), ...OWN_AUTHORIZER.keys(), ...refused];
     expect(classified.filter((route) => !WRITE_ROUTES.includes(route))).toEqual([]);
   });
 

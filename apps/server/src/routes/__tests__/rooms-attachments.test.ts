@@ -29,6 +29,7 @@ import path from 'path';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { Db } from '@dorkos/db';
 import type { AuthorRecord } from '../../services/rooms/author-registry.js';
+import { viewerOfAuthor } from '../../services/rooms/__tests__/room-viewers.js';
 import { captureUncaughtExceptions } from './uncaught-exceptions.js';
 
 /**
@@ -63,6 +64,7 @@ let caller: AuthorRecord;
 
 vi.mock('../room-caller.js', () => ({
   resolveCaller: () => caller,
+  resolveCallerViewer: () => ({ author: caller, viewer: () => viewerOfAuthor(caller) }),
 }));
 
 /** The `uploads` block the route builds multer from. Mutable per test. */

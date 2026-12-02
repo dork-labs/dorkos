@@ -44,6 +44,8 @@ export const HELD_WRITES = new Set([
   // Making a program, and giving one more (DOR-5313).
   'post /api/programs',
   'patch /api/programs/{programId}',
+  // Removing a chat connection (A1 ruling R6, DOR-4978).
+  'delete /api/relay/adapters/{id}',
   'post /api/tasks',
   'patch /api/tasks/{id}',
   'patch /api/mesh/agents/{id}',
@@ -65,7 +67,7 @@ export const HELD_WRITES = new Set([
   'post /api/cloud/communities/{communityId}/keep',
   'post /api/cloud/communities/{communityId}/restorations',
   'delete /api/devices/sessions/{id}',
-  'post /api/devices/sign-out-all',
+  'delete /api/devices/sessions',
   // Adding or removing a sign-in check (DOR-3647).
   'post /api/owner-factors/passkeys/options',
   'post /api/owner-factors/authenticator-setups',

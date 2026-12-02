@@ -65,7 +65,7 @@ async function door(cell: ParityCell, path: string) {
   return G8A_ROOMS.map((id) => (body.rooms as { id: string }[]).some((room) => room.id === id));
 }
 
-describe.each(PARITY_CELLS)('the doors: $id', (cell) => {
+describe.each([...PARITY_CELLS, ...G10_EXTRA_CELLS])('the doors: $id', (cell) => {
   it('GET /api/rooms and GET /api/search hand their sites what the route door says', async () => {
     // Purpose: fails if either route lists, scopes or refuses this cell off the route literal, or a
     // cell the session gate answers first gets past its 401 (Security S7).

@@ -63,7 +63,8 @@ import { readQuery } from '../http/request-query.js';
 export const HAND_SERVED_CAPABILITIES: Readonly<Record<string, string>> = Object.freeze({
   'rooms.reseat_options': 'routes/room-reseat.ts; moves onto the mount with the rooms domain',
   'rooms.reseat': 'routes/room-reseat.ts; moves onto the mount with the rooms domain',
-  'capabilities.list': 'routes/capabilities-catalog.ts; moves onto the mount with its page shape',
+  'capabilities.list':
+    'routes/capabilities-catalog.ts; a health-docs hand route (A1 ruling R14): its member view differs on the mount',
 });
 
 /** Why a connection capability may skip the connector group's migration gate. */
@@ -112,6 +113,12 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   'POST /api/sessions/:sessionId/tasks/:taskId/stop skips ALL /api/sessions/:id/*':
     SESSION_READS_FOLD_THE_GUARD,
   'GET /api/sessions/:sessionId/queue skips ALL /api/sessions/:id/*': SESSION_READS_FOLD_THE_GUARD,
+  // A chat continued on another runtime folds it in too (`runtime-doors/runtime-move-capabilities.ts`).
+  'GET /api/sessions/:sessionId/continue-on-runtime skips ALL /api/sessions/:id/*':
+    SESSION_READS_FOLD_THE_GUARD,
+  'POST /api/sessions/:sessionId/continue-on-runtime skips ALL /api/sessions/:id/*':
+    SESSION_READS_FOLD_THE_GUARD,
+  'GET /api/sessions/:sessionId/links skips ALL /api/sessions/:id/*': SESSION_READS_FOLD_THE_GUARD,
   // The chat-window doors (`runtime-doors/chat-window-capabilities.ts`).
   'GET /api/sessions/daily-counts skips ALL /api/sessions/:id/*':
     'The session read guard acts only on a session id, and `daily-counts` is not one.',

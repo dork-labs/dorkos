@@ -566,6 +566,9 @@ export function capabilityRequestFacts(
     get managesNotifications() {
       return (manages ??= notificationEntitlement(readCallerPrincipal(facts)) === 'manage');
     },
+    get notAnAgentCaller() {
+      return readCallerPrincipal(facts).kind !== 'agent';
+    },
     get markedCrossSite() {
       return isMarkedCrossSite(facts.headers);
     },

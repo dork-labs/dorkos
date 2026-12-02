@@ -18,6 +18,7 @@ import { communityOutbox, type Db } from '@dorkos/db';
 import type { CommunityEntry, CommunityRef } from '@dorkos/shared/community-adapter';
 import type { RoomEvent } from '@dorkos/shared/room-schemas';
 import type { AuthorRecord } from '../../services/rooms/author-registry.js';
+import { viewerOfAuthor } from '../../services/rooms/__tests__/room-viewers.js';
 
 const fixtureTarget = swappableServer();
 const fixtureServer = fixtureTarget.server;
@@ -27,6 +28,7 @@ let caller: AuthorRecord;
 
 vi.mock('../room-caller.js', () => ({
   resolveCaller: () => caller,
+  resolveCallerViewer: () => ({ author: caller, viewer: () => viewerOfAuthor(caller) }),
 }));
 
 vi.mock('../../services/core/config-manager.js', () => ({

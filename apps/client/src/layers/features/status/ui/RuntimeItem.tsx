@@ -25,6 +25,7 @@ import {
 } from '@/layers/shared/ui';
 import { useClaudeAccounts } from '@/layers/shared/model';
 import { STATUS_ITEM_TRIGGER_CLASS } from '../lib/status-item-classes';
+import { ContinueOnRuntimeMenu } from './runtime-move/ContinueOnRuntimeMenu';
 
 interface RuntimeItemProps {
   /**
@@ -49,6 +50,11 @@ interface RuntimeItemProps {
    * started — runtime is immutable for a session's lifetime (ADR-0255).
    */
   canSelect: boolean;
+  /**
+   * The chat, so a STARTED one can continue on another runtime as a new chat
+   * (ADR 261130-135004). Without it a started chat's chip is read-only.
+   */
+  sessionId?: string;
   /**
    * Say it in as few pixels as possible. Drops the `· <model>` half (DOR-1971)
    * — the runtime name is what makes this item worth a slot. The composer's
@@ -81,8 +87,9 @@ type SetupDialogState = { open: boolean; runtime?: string };
 /**
  * Status bar chip showing the session's agent runtime.
  *
- * Selectable only in the pre-first-message state. Once a session has started
- * the chip is read-only with a tooltip explaining the immutability.
+ * Selectable in the pre-first-message state. Once a session has started its
+ * runtime never changes: the chip then offers to continue the work on another
+ * runtime, as a new chat with a summary of this one (`ContinueOnRuntimeMenu`).
  *
  * Pre-launch, the dropdown renders whenever it has something actionable:
  * another registered runtime to pick, a registered runtime that needs setup,
@@ -106,6 +113,7 @@ export function RuntimeItem({
   model,
   onChangeRuntime,
   canSelect,
+  sessionId,
   compact,
   iconOnly,
   account: sessionAccount,
@@ -175,6 +183,18 @@ export function RuntimeItem({
   // nothing until they ask for it. `nameFor` falls back to the directory name,
   // so a line is never rendered blank.
   const accountLine = sessionAccount ? `Account: ${accountName(sessionAccount)}` : null;
+
+  if (!canSelect && sessionId) {
+    return (
+      <ContinueOnRuntimeMenu
+        sessionId={sessionId}
+        runtime={runtime}
+        label={iconOnly ? descriptor.label : undefined}
+      >
+        {identity}
+      </ContinueOnRuntimeMenu>
+    );
+  }
 
   if (!canSelect) {
     return (

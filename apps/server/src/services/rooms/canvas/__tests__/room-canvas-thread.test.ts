@@ -33,6 +33,7 @@ import {
   scriptedRunner,
   settleUntil,
   type RoomHarness,
+  viewerOf,
 } from '../../__tests__/room-test-harness.js';
 
 const ANA = '/agents/ana';
@@ -72,7 +73,8 @@ describe('a canvas document’s discussion', () => {
       .get()?.threadRootEntryId ?? null;
 
   /** Every entry the room holds, oldest first. */
-  const entries = () => harness.service.readHistory(roomId, owner, { limit: 100 });
+  const entries = () =>
+    harness.service.readHistory(roomId, viewerOf(harness.service, owner), { limit: 100 });
 
   it('posts one root naming the document and records it on the row', () => {
     const before = entries().length;

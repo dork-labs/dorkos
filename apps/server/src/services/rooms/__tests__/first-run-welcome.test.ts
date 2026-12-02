@@ -65,7 +65,7 @@ beforeEach(() => {
     // `always`, so "nothing ran" is the greeting path and not a closed window.
     harness.service.updateMembership(room.id, harness.human, authorId, 'always');
   }
-  team = harness.service.getRoom(room.id, harness.human)!;
+  team = harness.service.getRoom(room.id, harness.viewer)!;
   config = UserConfigSchema.parse({ version: 1 });
   config.onboarding.firstRunPath = 'dorkos';
   deps = {
@@ -89,7 +89,7 @@ afterEach(() => {
 describe('postFirstRunWelcome', () => {
   it('posts DorkBot’s welcome into #team as DorkBot, and keeps its id', () => {
     const result = postFirstRunWelcome(deps);
-    const entries = harness.service.listEntries(team.id, harness.human, { limit: 50 });
+    const entries = harness.service.listEntries(team.id, harness.viewer, { limit: 50 });
     const welcome = entries.find((entry) => entry.id === result.entryId)!;
     const dorkbot = harness.authors.resolveAgent(DORKBOT, 'DorkBot').id;
     expect(result.roomId).toBe(team.id);
@@ -104,9 +104,9 @@ describe('postFirstRunWelcome', () => {
 
   it('is idempotent: a second call answers with the same entry and posts nothing', () => {
     const first = postFirstRunWelcome(deps);
-    const count = harness.service.listEntries(team.id, harness.human, { limit: 50 }).length;
+    const count = harness.service.listEntries(team.id, harness.viewer, { limit: 50 }).length;
     expect(postFirstRunWelcome(deps)).toEqual(first);
-    expect(harness.service.listEntries(team.id, harness.human, { limit: 50 })).toHaveLength(count);
+    expect(harness.service.listEntries(team.id, harness.viewer, { limit: 50 })).toHaveLength(count);
   });
 
   it('starts no agent turn, in a room where every agent answers everything', async () => {
@@ -140,7 +140,7 @@ describe('postFirstRunWelcome', () => {
     deps.personName = () => null;
     const { entryId } = postFirstRunWelcome(deps);
     const entry = harness.service
-      .listEntries(team.id, harness.human, { limit: 50 })
+      .listEntries(team.id, harness.viewer, { limit: 50 })
       .find((e) => e.id === entryId)!;
     expect(entry.body.text).toBe('Hi there. Agents need AI to reply. Connect DorkOS or your own.');
   });
@@ -163,7 +163,7 @@ describe('postFirstRunWelcome', () => {
   it('marks the welcome as a greeting, which keeps it off chat bridges', () => {
     const { entryId } = postFirstRunWelcome(deps);
     const entry = harness.service
-      .listEntries(team.id, harness.human, { limit: 50 })
+      .listEntries(team.id, harness.viewer, { limit: 50 })
       .find((e) => e.id === entryId)!;
     expect(entry.body.greeting).toBe('first-run');
   });
@@ -173,7 +173,7 @@ describe('postFirstRunWelcome', () => {
     config.onboarding.runtimeDefaultSetAt = null;
     const { entryId } = postFirstRunWelcome(deps);
     const entry = harness.service
-      .listEntries(team.id, harness.human, { limit: 50 })
+      .listEntries(team.id, harness.viewer, { limit: 50 })
       .find((e) => e.id === entryId)!;
     expect(entry.body.text).toBe('Hi Dorian. Sign in to an AI app to start.');
   });

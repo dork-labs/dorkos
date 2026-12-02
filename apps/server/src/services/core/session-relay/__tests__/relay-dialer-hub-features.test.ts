@@ -258,7 +258,12 @@ describe('the computer’s half of the hello', () => {
     };
     const named = (home: ReturnType<typeof rawHome>) =>
       (JSON.parse(home.wire.computer.sent[0]!) as { features: string[] }).features;
-    const REPORTS = ['computer.status', 'computer.status.runs', 'call.cancel'];
+    const REPORTS = [
+      'computer.status',
+      'computer.status.runs',
+      'computer.status.refusals',
+      'call.cancel',
+    ];
 
     const agent = rawHome(RELAY_SERVED_FEATURES, undefined, report);
     expect(named(agent)).toEqual([...RELAY_SERVED_FEATURES, ...REPORTS]);

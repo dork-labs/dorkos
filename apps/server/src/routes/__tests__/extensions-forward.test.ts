@@ -60,7 +60,7 @@ import { eq } from 'drizzle-orm';
 import type { RoomEntry } from '@dorkos/shared/room-schemas';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { createExtensionsRoutes } from '../extensions.js';
-import { recordingRunner } from '../../services/rooms/__tests__/room-test-harness.js';
+import { recordingRunner, viewerOf } from '../../services/rooms/__tests__/room-test-harness.js';
 import {
   createRoomSubsystem,
   setRoomService,
@@ -136,7 +136,7 @@ function pick(...agentIds: string[]): void {
 /** Every post in an agent's Direct chat, oldest first. */
 function dmPosts(agentPath = ANA_PATH, name = 'Ana'): RoomEntry[] {
   const chat = chats.ensureForAgent(agentPath, name);
-  return service.readHistory(chat.roomId, ownerAuthorId, { limit: 200 });
+  return service.readHistory(chat.roomId, viewerOf(service, ownerAuthorId), { limit: 200 });
 }
 
 /** The audit rows forwards wrote. */

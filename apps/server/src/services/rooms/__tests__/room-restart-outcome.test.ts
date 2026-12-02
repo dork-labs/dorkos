@@ -20,7 +20,7 @@ afterEach(() => {
 /** The room's lines about Ana: notice code and text. */
 function linesAboutAna(w: World, room: RoomWithRoster): Array<{ notice?: string; text: string }> {
   return w.h.service
-    .listEntries(room.id, w.h.human, { limit: 100 })
+    .listEntries(room.id, w.h.viewer, { limit: 100 })
     .filter((entry) => entry.kind === 'notice' && entry.body.subjectAuthorId === w.ana)
     .map((entry) => ({ notice: entry.body.notice, text: entry.body.text }));
 }
@@ -118,7 +118,7 @@ describe('a turn DorkOS restarted under, carried on by nothing', () => {
 
   it('past the age bound still writes its line once, starts and notifies nothing, and counts as unread', async () => {
     const summaryOf = (w: World) =>
-      w.h.service.listRooms(w.h.human).find((r) => r.id === w.rooms[0]!.id)!;
+      w.h.service.listRooms(w.h.viewer).find((r) => r.id === w.rooms[0]!.id)!;
     let before = { unread: 0, mentions: 0 };
     const { room, after, run } = await dieMidTurn({
       downMs: RUNS.RESTART_AGE_BOUND_MS,
@@ -236,7 +236,7 @@ describe('the one key a turn’s line is written under', () => {
     const first = w.h.service.postNotice(room.id, body, undefined, undefined, 'room-outcome:c1');
     const second = w.h.service.postNotice(room.id, body, undefined, undefined, 'room-outcome:c1');
     expect(second.id).toBe(first.id);
-    const notices = w.h.service.listEntries(room.id, w.h.human, { limit: 50 });
+    const notices = w.h.service.listEntries(room.id, w.h.viewer, { limit: 50 });
     expect(notices.filter((entry) => entry.kind === 'notice')).toHaveLength(1);
   });
 });

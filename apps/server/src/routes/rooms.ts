@@ -65,7 +65,7 @@ import roomFileRoutes from './room-files.js';
 import roomCanvasRoutes from './room-canvas.js';
 import roomFollowRoutes from './room-follow.js';
 import roomReseatRoutes from './room-reseat.js';
-import { parseOrRefuse, roomRoute } from './room-route.js';
+import { parseOrRefuse, roomRoute, type RoomCaller } from './room-route.js';
 
 const router = new Hono<ApiEnv>();
 
@@ -86,7 +86,7 @@ router.get('/', (c) => {
     c.json(
       await listRoomsAcrossCommunities({
         service: getRoomService(),
-        callerAuthorId: caller().id,
+        viewer: caller.viewer(),
         query,
       })
     )
@@ -137,14 +137,14 @@ router.get('/threads', (c) => {
   const query = parseOrRefuse(c, ListThreadsQuerySchema, readQuery(c));
   if (query instanceof Response) return query;
   return roomRoute(c, 'GET /threads', (caller) =>
-    c.json({ threads: getRoomService().listThreads(caller().id, query.limit) })
+    c.json({ threads: getRoomService().listThreads(caller.viewer(), query.limit) })
   );
 });
 
 /** GET /:id — one room with its roster. 404s unless the caller is a member. */
 router.get('/:id', (c) =>
   roomRoute(c, 'GET /:id', (caller) => {
-    const room = getRoomService().getRoom(c.req.param('id'), caller().id);
+    const room = getRoomService().getRoom(c.req.param('id'), caller.viewer());
     if (!room) return problem(c, 'room_not_found', { detail: 'No such room.' });
     return c.json(room);
   })
@@ -224,7 +224,7 @@ router.get('/:id/sessions', (c) =>
     const viewer = caller();
     // Throws `ROOM_NOT_FOUND` for a room this caller may not see, whoever they
     // are — see the note above on why that comes first.
-    const bindings = getRoomService().listRoomSessions(c.req.param('id'), viewer.id);
+    const bindings = getRoomService().listRoomSessions(c.req.param('id'), caller.viewer());
     if (viewer.kind !== 'human') {
       // A 403 rather than a 404: the visibility check above already passed for
       // whoever this resolved to, so there is nothing left to hide, and telling
@@ -250,7 +250,7 @@ router.get('/:id/entries', (c) => {
   const query = parseOrRefuse(c, ListRoomEntriesQuerySchema, readQuery(c));
   if (query instanceof Response) return query;
   return roomRoute(c, 'GET /:id/entries', (caller) =>
-    c.json(getRoomService().listEntryPage(c.req.param('id'), caller().id, query))
+    c.json(getRoomService().listEntryPage(c.req.param('id'), caller.viewer(), query))
   );
 });
 
@@ -279,7 +279,7 @@ router.get('/:id/entries', (c) => {
  */
 router.get('/:id/history', (c) =>
   roomRoute(c, 'GET /:id/history', (caller) => {
-    const lines = getRoomService().exportRoom(c.req.param('id'), caller().id);
+    const lines = getRoomService().exportRoom(c.req.param('id'), caller.viewer());
     const first = lines.next();
     // Checked rather than cast. The generator's contract is that its first line
     // is the header, and this route depends on it for the filename — so a future
@@ -349,9 +349,13 @@ function accepted(entry: PostedEntry): PostToRoomResponse {
 function postBound(
   roomId: string,
   facts: Parameters<typeof roomPostBound>[0],
-  caller: { id: string; kind: string }
+  caller: RoomCaller
 ): 'runtime-default' | undefined {
-  return roomPostBound(facts, getRoomService().getRoom(roomId, caller.id)?.kind, caller.kind);
+  return roomPostBound(
+    facts,
+    getRoomService().getRoom(roomId, caller.viewer())?.kind,
+    caller().kind
+  );
 }
 
 /**
@@ -372,7 +376,7 @@ router.post('/:id/entries', (c) => {
         attachmentIds: body.attachmentIds,
       },
       caller().kind === 'agent',
-      postBound(c.req.param('id'), honoRequestFacts(c), caller())
+      postBound(c.req.param('id'), honoRequestFacts(c), caller)
     );
     return c.json(accepted(entry), 202);
   });
@@ -549,7 +553,7 @@ router.post('/:id/threads', (c) => {
         attachmentIds: body.attachmentIds,
       },
       caller().kind === 'agent',
-      postBound(c.req.param('id'), honoRequestFacts(c), caller())
+      postBound(c.req.param('id'), honoRequestFacts(c), caller)
     );
     return c.json(accepted(entry), 202);
   });

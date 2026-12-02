@@ -223,6 +223,14 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // `list_extensions` does, and every waiting set is a plugin's.
   'extensions.list': anyExtensionFromPlugin('extensions'),
   'extensions.list_approval_sets': anyRow('sets'),
+  // The approval and step-up lists (DOR-4978, R5): each waiting or risky mini app is named by its
+  // own manifest, and an approval left behind names the plugin that brought it.
+  'extensions.list_pending_approvals': anyRow('approvals'),
+  'extensions.list_stale_approvals': (returned) =>
+    ((returned as { approvals?: { plugin?: unknown }[] } | null)?.approvals ?? []).some(
+      (row) => typeof row.plugin === 'string'
+    ),
+  'extensions.list_step_up_risks': anyRow('risks'),
   // The trusted code sources (DOR-4978): `owner/repo` names a person on this computer chose.
   'extensions.list_trusted_sources': 'local',
   // The rescan answers the same list, bare (DOR-4978).
@@ -309,6 +317,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'relay.list_connections': 'local',
   'relay.get_connection': 'local',
   'relay.list_chat_routes': 'local',
+  // Removing a connection answers `{ ok }` only (DOR-4978, R6).
+  'relay.remove_connection': 'local',
   'relay.get_chat_route': 'local',
   // The claim feed (DOR-4978): ids, counts and the chat's and sender's names the platform gave,
   // never a message body.
@@ -488,6 +498,11 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // A person's own reads (DOR-4978): the accounts a chat could continue on, by their labels,
   // and the folder one of their saved references names.
   'sessions.get_continue_options': 'local',
+  // Continuing a chat on another runtime (DOR-5552): the runtimes it may move to, the new
+  // chat's id, and its links back and on; all the chat's own facts.
+  'sessions.runtime_move_targets': 'local',
+  'sessions.continue_on_runtime': 'local',
+  'sessions.links': 'local',
   // The rest of the registry's doors: ids, health, counts, folders and a person's changes.
   'mesh.status': 'local',
   'mesh.topology': 'local',

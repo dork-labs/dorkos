@@ -27,7 +27,7 @@ router.get('/reseat-options', (c) =>
     const options: ReseatOptions = await getRoomService().reseatOptions(
       c.req.param('id')!,
       c.req.param('authorId')!,
-      caller().id
+      caller.viewer()
     );
     return c.json(options);
   })
