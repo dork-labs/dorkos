@@ -21,6 +21,8 @@
  */
 import { OpenCodeSessionEnvironment } from './session-environment.js';
 import { SidecarCustodyAttempt, type SidecarSpawnPort } from './sidecar-custody.js';
+import { stopDirectSidecar } from './sidecar-owner/direct-stop.js';
+import { SIDECAR_SHUTDOWN_GRACE_MS } from './sidecar-owner/timing.js';
 import { childEnvironment } from '../shared/runtime-environment-config.js';
 import { turnReferenceEnv } from '../shared/references/turn-reference-env.js';
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -91,7 +93,7 @@ export const SIDECAR_TIMING = {
   /** How long a booting sidecar may take to print its ready line. */
   startupTimeoutMs: 15_000,
   /** Grace window between SIGTERM and SIGKILL at shutdown. */
-  shutdownGraceMs: 3_000,
+  shutdownGraceMs: SIDECAR_SHUTDOWN_GRACE_MS,
   /** First crash-restart delay; doubles per consecutive attempt. */
   restartBaseDelayMs: 500,
   /** Ceiling on the exponential restart delay. */
@@ -193,7 +195,7 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
   private restartAttempts = 0;
   private rejectRestart?: (error: Error) => void;
   private restartGeneration = 0;
-  private readonly custody?: SidecarSpawnPort;
+  private custody?: SidecarSpawnPort;
   private attempt?: SidecarCustodyAttempt;
   private retirement?: Promise<void>;
   private readyAt = 0;
@@ -231,6 +233,14 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
     this.planSidecar = planners.planSidecar;
     this.planTurn = planners.planTurn;
     this.relay = planners.relay ?? null;
+  }
+
+  /** Install group ownership before the composition root registers the runtime. */
+  useCustody(custody?: SidecarSpawnPort): void {
+    if (this.attempt || this.child || this.starting || this.isStopped()) {
+      throw new Error('OpenCode sidecar ownership cannot change after startup');
+    }
+    this.custody = custody;
   }
 
   /** The credits relay, once installed. */
@@ -395,7 +405,7 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
     const child = this.child;
     this.child = null;
     if (child) {
-      await this.killChild(child);
+      await stopDirectSidecar(child, SIDECAR_TIMING.shutdownGraceMs);
       logger.info('[OpenCode] sidecar stopped');
     }
     if (this.attempt) await this.confirmCustodyStop('shutdown');
@@ -436,10 +446,12 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
     this.restartAttempts = 0;
     this.phase = 'idle';
     if (child) {
-      await this.killChild(child, opts.immediate === true);
+      await stopDirectSidecar(child, SIDECAR_TIMING.shutdownGraceMs, opts.immediate === true);
       logger.info('[OpenCode] sidecar recycled — next use reboots with fresh provider env');
     }
-    if (this.attempt) await this.confirmCustodyStop('recycle');
+    if (this.attempt) {
+      await this.confirmCustodyStop(opts.immediate ? 'immediate-recycle' : 'recycle');
+    }
   }
 
   private cancelRestart(): void {
@@ -615,7 +627,7 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
         child.pid !== undefined &&
         child.exitCode === null &&
         child.signalCode === null;
-      if (weOwnLiveChild) await this.killChild(child);
+      if (weOwnLiveChild) await stopDirectSidecar(child, SIDECAR_TIMING.shutdownGraceMs);
       if (this.child === child) {
         this.child = null;
         this.clearRunning();
@@ -775,45 +787,6 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
       this.maybeScheduleRestart();
     });
   }
-
-  /**
-   * SIGTERM the child's process group and escalate to SIGKILL after the grace
-   * window, or SIGKILL it at once when `now`.
-   */
-  private async killChild(child: ChildProcess, now = false): Promise<void> {
-    // Nothing to reap when the child already exited, or when spawn failed so no
-    // OS process ever existed (`pid` undefined means no 'exit' will ever fire,
-    // so awaiting one would hang). Returning here keeps this safe to await.
-    if (child.exitCode !== null || child.signalCode !== null || child.pid === undefined) return;
-    const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
-    if (now) {
-      signalGroup(child, 'SIGKILL');
-      await exited;
-      return;
-    }
-    signalGroup(child, 'SIGTERM');
-    const escalation = setTimeout(() => {
-      signalGroup(child, 'SIGKILL');
-    }, SIDECAR_TIMING.shutdownGraceMs);
-    await exited;
-    clearTimeout(escalation);
-  }
-}
-
-/**
- * Signal the sidecar's whole process group (it is spawned detached, so its pid
- * leads one), falling back to the child alone where there is no group.
- */
-function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {
-  try {
-    if (process.platform !== 'win32' && child.pid !== undefined) {
-      process.kill(-child.pid, signal);
-      return;
-    }
-  } catch {
-    // No such group (already gone, or not a leader): signal the child itself.
-  }
-  child.kill(signal);
 }
 
 /**

@@ -1,3 +1,5 @@
+import { SIDECAR_JOIN_MS } from './sidecar-owner/timing.js';
+
 /** Structural subset of the private injected run port. Production needs no test package. */
 export interface SidecarSpawnPort {
   start(
@@ -17,7 +19,8 @@ type Read = { kind: 'bytes'; frame: Uint8Array } | { kind: 'eof' } | { kind: 'er
 interface Reader {
   read(): Promise<Read>;
 }
-interface SidecarRunChild {
+/** The native sidecar and the lifecycle of its exclusively owned process group. */
+export interface SidecarRunChild {
   pid: number;
   spawn: Promise<{ kind: 'spawned'; pid: number }>;
   exit: Promise<
@@ -37,7 +40,6 @@ interface SidecarRunChild {
   }>;
 }
 
-const JOIN_MS = 5_000;
 const READY_LINE = /opencode server listening on\s+(https?:\/\/\S+)\s/;
 
 function cleanupUncertain(error: unknown): boolean {
@@ -173,9 +175,9 @@ export class SidecarCustodyAttempt {
   stop(reason: string): Promise<void> {
     if (this.retirement) return this.retirement;
     this.stopReason = reason;
-    const deadline = Date.now() + JOIN_MS;
+    const deadline = Date.now() + SIDECAR_JOIN_MS;
     this.retirement = this.retire(deadline);
-    this.controller.abort();
+    this.controller.abort(reason);
     this.notifyReadyFailure?.();
     return this.retirement;
   }
@@ -217,7 +219,7 @@ export class SidecarCustodyAttempt {
     const stderr = this.child?.stderr;
     const signal = this.controller.signal;
     const drain = async (reader?: Reader) => {
-      while (reader && !signal.aborted && (await reader.read()).kind === 'bytes') {
+      while (reader && (await reader.read()).kind === 'bytes') {
         // Stderr does not contribute readiness or diagnostic text.
       }
     };
@@ -227,10 +229,10 @@ export class SidecarCustodyAttempt {
         const decoder = new TextDecoder();
         let output = '';
         let ready = false;
-        while (stdout && !signal.aborted) {
+        while (stdout) {
           const item = await stdout.read();
           if (item.kind !== 'bytes') break;
-          if (ready) continue;
+          if (ready || signal.aborted) continue;
           output = (output + decoder.decode(item.frame, { stream: true })).slice(-4096);
           const match = READY_LINE.exec(output);
           if (match?.[1]) {

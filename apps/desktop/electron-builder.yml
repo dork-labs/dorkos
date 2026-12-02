@@ -310,6 +310,7 @@ asarUnpack:
   - 'dist/server/extension-child.cjs'
   # The shell guard's child (DOR-3300) is forked the same way, on the same binary.
   - 'dist/server/shell-guard-child.cjs'
+  - 'dist/server/opencode-sidecar-owner.cjs'
   # The Terminal command (DOR-3105): `~/.local/bin/dorkos` names this file by
   # its absolute path from a person's own shell, so it must be a real file.
   - 'dist/cli/dorkos.mjs'
