@@ -161,6 +161,37 @@ describe('containment (N1)', () => {
   });
 });
 
+describe('the server entry point (DOR-5638)', () => {
+  it('refuses an entry point that is a link to a file outside the plugin folder', async () => {
+    const outside = path.join(project, 'elsewhere.ts');
+    await write(outside, 'export default function register() {}\n');
+    await fs.symlink(outside, path.join(extDir, 'server.ts'));
+
+    const result = await compiler.compileServer(record());
+
+    expect('error' in result && JSON.stringify(result.error)).toContain(
+      `outside this plugin's folder (${pluginRoot})`
+    );
+  });
+
+  it('refuses an entry point named outside the folder, however it got on the record', async () => {
+    await write(path.join(project, 'elsewhere.ts'), 'export default function register() {}\n');
+
+    const result = await compiler.compileServer(
+      record({ serverEntryPath: path.join(project, 'elsewhere.ts') })
+    );
+
+    expect('error' in result && JSON.stringify(result.error)).toContain(
+      "outside this plugin's folder"
+    );
+  });
+
+  it('still builds an entry point inside the folder', async () => {
+    await write(path.join(extDir, 'server.ts'), 'export default function register() {}\n');
+    expect('code' in (await compiler.compileServer(record()))).toBe(true);
+  });
+});
+
 describe('the pinned digest (N3)', () => {
   it('refuses a client bundle whose plugin changed after the scan, and drops the origin', async () => {
     await write(path.join(extDir, 'index.ts'), 'export const x = 1;\n');

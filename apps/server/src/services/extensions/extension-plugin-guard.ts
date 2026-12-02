@@ -85,10 +85,12 @@ function isInside(target: string, root: string): boolean {
 }
 
 /**
- * An esbuild plugin that refuses every import resolving outside `root`.
+ * An esbuild plugin that refuses every file resolving outside `root`: the
+ * entry point and each import.
  *
- * It asks esbuild to resolve each import as it normally would, then checks
- * where the answer is on disk, links followed. Host externals and anything
+ * It asks esbuild to resolve each one as it normally would, then checks
+ * where the answer is on disk, links followed. The entry point is held to the
+ * same rule as its imports (DOR-5638). Host externals and anything
  * esbuild itself marks external (Node built-ins on the server) pass through.
  *
  * @param root - The folder imports must stay inside ({@link containmentRootOf}).
@@ -115,7 +117,6 @@ export function containmentPlugin(
         if ((args.pluginData as { dorkosContained?: boolean } | undefined)?.dorkosContained) {
           return undefined;
         }
-        if (args.kind === 'entry-point') return undefined;
         if (externals.some((name) => args.path === name || args.path.startsWith(`${name}/`))) {
           return undefined;
         }
@@ -138,6 +139,9 @@ export function containmentPlugin(
             ],
           };
         }
+        // An entry point inside goes back to esbuild as it was, so the build
+        // still finds the tsconfig.json above it.
+        if (args.kind === 'entry-point') return undefined;
         return {
           path: resolved.path,
           namespace: resolved.namespace,
