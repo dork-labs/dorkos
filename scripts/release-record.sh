@@ -15,10 +15,15 @@
 #
 # The dispatcher and the inputs come from the cut record: the artifact
 # daily-release-cut-v<X.Y.Z> that daily-release.yml's cut job uploads (its
-# github.actor, the event, and the version, p and confirm it was dispatched
-# with). Only an artifact from a run of .github/workflows/daily-release.yml on
-# main in this repository counts, the newest one; every field is checked for
-# its format. A schedule or backstop cut has no dispatcher and no inputs. With
+# github.actor, github.triggering_actor, the event, and the version, p and
+# confirm it was dispatched with). Only an artifact from a run of
+# .github/workflows/daily-release.yml on main in this repository counts, the
+# newest one; every field is checked for its format. It is used only when its
+# p is this release's P: a record for another P (one left by an earlier cut of
+# the same version) makes the dispatcher and the inputs unknown, with a
+# warning, and its actor is not printed. A re-run by someone other than
+# github.actor is shown as "re-run by". A schedule or backstop cut has no
+# dispatcher and no inputs. With
 # no cut record (a release cut by hand) the body says so; a lookup that fails
 # says so too, with a warning, and the record is still opened. It is a record,
 # not an approval.
@@ -81,16 +86,23 @@ who() {
     [ "$run" = ".github/workflows/daily-release.yml main $REPO" ] || continue
     dir=$(mktemp -d) || return 1
     "$GH" run download "$id" --repo "$REPO" --name "$name" --dir "$dir" >/dev/null 2>&1 || return 1
-    lines=$(jq -r --arg v "$version" --arg id "$id" --arg url "https://github.com/$REPO/actions/runs/$id" '
+    lines=$(jq -r --arg v "$version" --arg point "$point" --arg id "$id" \
+      --arg url "https://github.com/$REPO/actions/runs/$id" '
       def ok($re): type == "string" and test($re);
+      def login: ok("^[A-Za-z0-9](-?[A-Za-z0-9])*(\\[bot\\])?$");
       def shown: if . == "" then "none" else "`\(.)`" end;
-      select(type == "object" and .version == $v and .run == $id
+      select(type == "object" and .version == $v and .run == $id and (.p | ok("^[0-9a-f]{40}$"))
         and (.event | ok("^(schedule|workflow_run|workflow_dispatch)$"))
-        and (.event != "workflow_dispatch" or (.actor | ok("^[A-Za-z0-9](-?[A-Za-z0-9])*(\\[bot\\])?$")))
+        and (.event != "workflow_dispatch" or (.actor | login))
+        and ((.triggering_actor // "") | . == "" or login)
         and (.inputs.version | ok("^$|^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"))
         and (.inputs.p | ok("^$|^[0-9a-f]{40}$")) and (.inputs.confirm | type == "boolean"))
-      | ("cut run [\($id)](\($url))") as $cut
-      | if .event == "workflow_dispatch" then
+      | (.triggering_actor // "") as $by
+      | ("cut run [\($id)](\($url))" + if $by != "" and $by != .actor then ", re-run by `\($by)`" else "" end) as $cut
+      | if .p != $point then
+          "unknown (the newest cut record, cut run [\($id)](\($url)), is for another release point)",
+          "unknown (the newest cut record is for another release point)"
+        elif .event == "workflow_dispatch" then
           "`\(.actor)` (workflow_dispatch, \($cut))",
           "version=\(.inputs.version | shown), p=\(.inputs.p | shown), confirm=`\(.inputs.confirm)`"
         else
@@ -101,6 +113,8 @@ who() {
     [ "$(grep -c . <<<"$lines")" = 2 ] || return 1
     DISPATCHER=$(head -1 <<<"$lines")
     INPUTS=$(tail -1 <<<"$lines")
+    [[ "$DISPATCHER" != unknown* ]] ||
+      echo "::warning::release-record: the newest cut record for v$version is for another release point; the record says the dispatcher is unknown." >&2
     return 0
   done
   return 0

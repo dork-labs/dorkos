@@ -18,8 +18,9 @@ import { DocRouteGrantError } from './grant-policy.js';
  * The document channel's operator rule for a signed-in account: no account, or
  * the install's owner account. With no owner account, any signed-in account is
  * refused. A chat canvas's file save (`files.save`, through the mount's
- * `ownerOrNoAccount` answer) and its recovery (`captureDocumentSaveOperator`)
- * both ask this, whether login is on or off.
+ * `ownerOrNoAccount` answer) asks this, whether login is on or off. Its
+ * recovery routes ask the document channel's caller function
+ * (`DocChannelHttp.actor`), which holds the same account rule.
  *
  * @param user - The request's signed-in account, if any.
  */

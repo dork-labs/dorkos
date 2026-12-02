@@ -94,7 +94,7 @@ import {
   type SessionPumpOptions,
 } from './session-pump.js';
 import { WarmSlotBook } from './warm-slot-book.js';
-import type { PumpTeardownReason } from './session-pump-contract.js';
+import type { PumpStopReason, PumpTeardownReason } from './session-pump-contract.js';
 import { logger } from '../../../../lib/logger.js';
 
 /**
@@ -351,12 +351,17 @@ export class SessionPumpRegistry {
    *
    * @param sessionId - Session going away, in any id it answers to
    * @param reason - Why the pump is ending (`PumpTeardownReason`)
+   * @param stopFor - For a `stop`, a pause or a credits unlink (DOR-3844)
    */
-  async evict(sessionId: string, reason: PumpTeardownReason): Promise<void> {
+  async evict(
+    sessionId: string,
+    reason: PumpTeardownReason,
+    stopFor?: PumpStopReason
+  ): Promise<void> {
     const key = this.sessionKeyOf(sessionId);
     const entry = this.entries.get(key);
     if (!entry) return;
-    await entry.pump.teardown(reason);
+    await entry.pump.teardown(reason, stopFor);
     // Only if it is still this pump: a fresh one acquired under the same key
     // while the teardown ran is not the one going away.
     if (this.entries.get(key) === entry) this.drop(key);

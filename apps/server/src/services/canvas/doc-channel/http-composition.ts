@@ -30,6 +30,7 @@ import type {
   ServerPrincipalProof,
 } from '../../core/connections-lease/index.js';
 import { queueKeyOf } from '../../session/resolution/session-key-registry.js';
+import type { identifyCaller } from '../../core/capabilities/context/caller.js';
 import type { RoomService } from '../../rooms/room-service.js';
 import type { AuthorRecord } from '../../rooms/author-registry.js';
 import type { SpaceInCall } from '@dorkos/shared/permissions';
@@ -67,14 +68,18 @@ export type { DocSourceDescriptor, DocSourceDependencies } from './doc-source-po
 /** A request's caller as the HTTP chain resolved it: its raw headers, agent and account. */
 export type DocChannelCaller = Pick<RequestFacts, 'headers' | 'agentIdentity' | 'user'>;
 
+/** What a caller is about to do to a document: look at it, or change it. */
+export type DocChannelAccess = 'read' | 'write';
+
 /**
  * Who the caller is in a room, as a room author. It throws for a caller that
- * cannot be one, such as an agent whose token does not verify. The composition
- * root passes the room routes' own answer (`resolveCaller`).
+ * cannot be one at this access: an agent whose token does not verify, a key
+ * that writes, or a write with no person session once an owner exists. The
+ * composition root passes the room routes' own answer (`resolveCaller`).
  */
 export type ResolveRoomCaller = (
   caller: DocChannelCaller,
-  access: 'read' | 'write'
+  access: DocChannelAccess
 ) => { readonly id: string };
 
 /** What the composition hands the document channel's HTTP routes and startup. */
@@ -87,8 +92,12 @@ export interface DocChannelHttpComposition {
   authorization: DocChannelAuthorization;
   grantAuthority: DocGrantAuthority;
   routeControls: DocRouteControls;
-  /** Who a request is to the document channel; page envelopes carry no authority. */
-  actor(caller: DocChannelCaller): DocChannelActor;
+  /**
+   * Who a request is to the document channel, at the access it asks for; page
+   * envelopes carry no authority. Every canvas document route, the file-save
+   * recovery routes and the document streams ask this one function.
+   */
+  actor(caller: DocChannelCaller, access: DocChannelAccess): DocChannelActor;
 }
 
 /** Use real server-owned instances; no independent physical document writer or transcript store. */
@@ -112,6 +121,8 @@ export function createDocChannelHttpComposition(deps: {
   revalidateRuntime?: (proof: ServerPrincipalProof) => Promise<boolean>;
   /** Refuses a caller that cannot be anyone in a room, before a principal is minted. */
   resolveRoomCaller: ResolveRoomCaller;
+  /** The server's one caller order, which `context.caller` is built by; boot hands it in. */
+  identifyCaller: typeof identifyCaller;
 }): DocChannelHttpComposition {
   const channels = new DocChannelStore(deps.db);
   const tokens = new WeakMap<ServerPrincipalProof, string>();
@@ -379,19 +390,41 @@ export function createDocChannelHttpComposition(deps: {
       authorization,
       readChannel: (documentId, actor) => service.readChannel(documentId, actor),
     }),
-    actor(caller) {
-      // Only to refuse unknown/revoked agent headers before minting a principal;
-      // its author is discarded. Which callers may write here as the owner is
-      // the doc channel's own question, answered below.
-      deps.resolveRoomCaller(caller, 'read');
-      const identity = caller.agentIdentity;
+    actor(caller, access) {
+      // The room routes' ladder at this access (`resolveCaller`): it refuses an
+      // agent token that does not verify, a key's write and, once an owner
+      // exists, a write with no person session (DOR-3330). Its author is
+      // discarded.
+      try {
+        deps.resolveRoomCaller(caller, access);
+      } catch (error) {
+        if ((error as { code?: unknown } | null)?.code === 'PERSON_SESSION_REQUIRED')
+          throw Object.assign(new Error('A person session is required.'), {
+            code: 'PERSON_SESSION_REQUIRED',
+            status: 401,
+          });
+        throw error;
+      }
       const owner = currentOwner();
-      if (identity) {
-        const agent = deps.db
-          .select()
-          .from(agents)
-          .where(eq(agents.projectPath, identity.agentPath))
-          .get();
+      const ownerAccountId = owner.kind === 'user' ? owner.userId : null;
+      // Then the server's one caller order (`identifyCaller`, the order
+      // `context.caller` is built by): an agent's token; an approval token names nobody; a
+      // key is a program, or a peer for the legacy MCP key; then the person,
+      // whose session rule the ladder above already asked at this access.
+      const who = deps.identifyCaller(caller, {
+        isPerson: () => true,
+        ownerAccountId: () => ownerAccountId,
+        agentIdAt: (agentPath) => {
+          const agent = deps.db
+            .select()
+            .from(agents)
+            .where(eq(agents.projectPath, agentPath))
+            .get();
+          return agent?.status === 'active' ? agent.id : undefined;
+        },
+      });
+      if (who?.kind === 'agent') {
+        const agent = deps.db.select().from(agents).where(eq(agents.id, who.agentId)).get();
         if (!agent || agent.status !== 'active') throw new DocChannelNotFoundError();
         const principal = createServerPrincipal({
           kind: 'agent',
@@ -399,14 +432,17 @@ export function createDocChannelHttpComposition(deps: {
           agentId: agent.id,
           agentPath: agent.projectPath,
         });
+        // The token's digest binds every later check to this same token.
         const raw = caller.headers['x-dorkos-agent'];
         if (typeof raw !== 'string') throw new DocChannelNotFoundError();
         tokens.set(principal, createHash('sha256').update(raw).digest('hex'));
         return { surface: 'http', principal };
       }
-      const user = caller.user;
-      if (user && (owner.kind !== 'user' || owner.userId !== user.userId))
-        throw new DocChannelNotFoundError();
+      // The owner only: the person, or a program key of the owner's account,
+      // which reaches here only to read (the ladder refused its writes). A peer
+      // key, an approval token and nobody are never the owner.
+      if ((who?.kind !== 'person' && who?.kind !== 'program') || who.accountId !== ownerAccountId)
+        throw new DocChannelNotFoundError({ reason: 'not_operator' });
       return { surface: 'http', principal: createServerPrincipal({ kind: 'operator', owner }) };
     },
   };

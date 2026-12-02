@@ -29,11 +29,17 @@
  *
  * A note, not a wake: a wake would relaunch a `/loop` chat for ever.
  *
+ * The same ending owes the chat a line when it took background jobs with it
+ * (DOR-3844, {@link reportWorkEnded}): the pump saves which ending it was (the
+ * ceiling, a slot reclaim, a pause, a credits unlink) and what was running, and
+ * reports it `pending` before the close and settled once the process is gone.
+ *
  * @module services/runtimes/claude-code/sessions/dispatch/session-timers
  */
-import type { PumpState, PumpTeardownReason } from '../session-pump-contract.js';
+import type { PumpState, PumpTeardownReason, PumpWorkEnding } from '../session-pump-contract.js';
 import type { AgentSession } from '../../agent-types.js';
 import { noteTimersStopped } from '../../../../session/turn-cutoff/timers-stopped.js';
+import { reportBackgroundEnded } from '../../../shared/background/background-endings.js';
 
 /** The states a pump reaches when its process has ended. */
 const PROCESS_ENDED: ReadonlySet<PumpState> = new Set(['cold', 'reaped', 'crashed']);
@@ -65,4 +71,14 @@ export function endSessionTimers(
   if (to === 'reaped' || (to === 'cold' && reason === 'sweep')) {
     noteTimersStopped(key, { timers: pending, at: now });
   }
+}
+
+/**
+ * The pump's `onWorkEnded`: report background work DorkOS ended with the
+ * process, under the key its timers note uses, so the next turn takes both.
+ *
+ * @param key - The session's resolved key
+ */
+export function reportWorkEnded(key: string) {
+  return (ending: PumpWorkEnding): void => reportBackgroundEnded({ sessionId: key, ...ending });
 }

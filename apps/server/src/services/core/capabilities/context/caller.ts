@@ -96,10 +96,18 @@ class CallerPassMarker {
 /** An opaque, frozen proof of who is calling, minted by {@link buildCaller}. */
 export type CallerPass = CallerPassMarker;
 
+/**
+ * What {@link buildCaller} reads of a request itself: its headers and what the
+ * chain resolved. The person rule ({@link CallerBuilderPorts.isPerson}) reads
+ * whatever else it needs.
+ */
+export type CallerFacts = Pick<RequestFacts, 'headers'> &
+  Partial<Pick<RequestFacts, 'agentIdentity' | 'user'>>;
+
 /** What the builder asks the server about, so this module imports no store. */
-export interface CallerBuilderPorts {
+export interface CallerBuilderPorts<F extends CallerFacts = RequestFacts> {
   /** Whether the request is the person, by the person rule (`isPersonTurn`). */
-  readonly isPerson: (facts: RequestFacts) => boolean;
+  readonly isPerson: (facts: F) => boolean;
   /** The owner account's id, or `null` while nobody has one. */
   readonly ownerAccountId: () => string | null;
   /** The registered agent rooted at a folder, or `undefined`. */
@@ -118,11 +126,24 @@ export function buildCaller(
   facts: RequestFacts,
   ports: CallerBuilderPorts
 ): CallerPass | undefined {
-  const identity = identify(facts, ports);
+  const identity = identifyCaller(facts, ports);
   return identity ? new CallerPassMarker(identity) : undefined;
 }
 
-function identify(facts: RequestFacts, ports: CallerBuilderPorts): CallerIdentity | undefined {
+/**
+ * Who is calling, in the order the module doc gives, as a plain value and
+ * never a pass: for a door that decides by the same order but hands no
+ * caller to a handler (the canvas document routes, `DocChannelHttp.actor`).
+ * A value this returns is not a {@link CallerPass}, so the registry drops it.
+ *
+ * @param facts - The request's headers and what the chain resolved.
+ * @param ports - See {@link CallerBuilderPorts}; the person rule gets the same facts.
+ * @returns Who is calling, or `undefined` when there is none to name.
+ */
+export function identifyCaller<F extends CallerFacts>(
+  facts: F,
+  ports: CallerBuilderPorts<F>
+): CallerIdentity | undefined {
   const agent = facts.agentIdentity;
   if (agent !== undefined || facts.headers[AGENT_IDENTITY_HEADER] !== undefined) {
     if (!agent || agent.inactive) return undefined;

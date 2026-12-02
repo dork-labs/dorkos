@@ -364,6 +364,11 @@ export interface TriggerTarget {
    * and the hand-over its `start_turn` takes the built words back through.
    */
   port?: { runId: string; handOver: RoomTurnHandOver };
+  /**
+   * A continuation of a turn a restart cut (T10b-2): the words it is asked
+   * instead of the entry's text. The same turn, so no limit counts it again.
+   */
+  continues?: { words: string };
   answers?: readonly (Pick<RoomEntry, 'id' | 'authorId'> & {
     sessionId?: string | null;
     /** Only what says where its words came from: a mini app's forward (DOR-4023). */

@@ -58,7 +58,7 @@ function tracker(onWake: (wake: BackgroundWake) => boolean = () => true) {
     },
     terminate: async (t) => {
       terminated.push(t.taskId);
-      return true;
+      return { stopped: true, mayRemain: false };
     },
     onGateChange: (sessionId) => gateChanges.push(sessionId),
     now: () => now,
@@ -152,7 +152,7 @@ describe('a terminal that never ends', () => {
       },
       terminate: async (t) => {
         terminated.push(t.taskId);
-        return true;
+        return { stopped: true, mayRemain: false };
       },
       ceilingMs: ceiling,
       now: () => now,
@@ -211,7 +211,7 @@ describe('a terminal that never ends', () => {
         wakes.push(wake);
         return true;
       },
-      terminate: async () => false,
+      terminate: async () => ({ stopped: false, mayRemain: false }),
       ceilingMs: 10,
     });
     work.track([task()]);
