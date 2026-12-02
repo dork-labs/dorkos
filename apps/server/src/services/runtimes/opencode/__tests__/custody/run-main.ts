@@ -1,7 +1,8 @@
 /** Main-side filesystem and clock composition for one Vitest generation. */
 import { randomBytes } from 'node:crypto';
 import { createCustodyBroker } from './broker.js';
-import { createOwnedInbox } from './inbox.js';
+import type { CustodyInboxes } from './inbox-backend.js';
+import { posixInboxes } from './inbox.js';
 import { decodeWorker, type RunDescriptor } from './metadata.js';
 
 export type OpenCustodyEndpoint = Parameters<typeof createCustodyBroker>[1]['open'];
@@ -37,7 +38,8 @@ function at(deadline: number, callback: () => void): () => void {
 export async function openCustodyGeneration(
   parent: string,
   runId: string,
-  open: OpenCustodyEndpoint | GenerationEndpoint
+  open: OpenCustodyEndpoint | GenerationEndpoint,
+  inboxes: CustodyInboxes = posixInboxes
 ) {
   const run: RunDescriptor = Object.freeze({
     version: 1,
@@ -45,7 +47,6 @@ export async function openCustodyGeneration(
     generation: randomBytes(16).toString('hex'),
     capability: randomBytes(32).toString('hex'),
   });
-  const inbox = await createOwnedInbox(parent);
   const broker = createCustodyBroker(
     run,
     {
@@ -62,6 +63,8 @@ export async function openCustodyGeneration(
     },
     JOIN_MS
   );
+  // Broker construction is inert and validates the descriptor before allocation.
+  const inbox = await inboxes.create(parent);
   let accepting = true;
   let failure = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -82,18 +85,22 @@ export async function openCustodyGeneration(
         resolve('cleanup-uncertain');
       });
     });
-    const cleanup = Promise.all([joined, activeSweep]).then(async ([result]) => {
-      if (result !== 'closed' || failure || expired) return 'cleanup-uncertain' as const;
-      try {
-        if (typeof open !== 'function' && (await open.remove(deadline)) !== 'closed')
-          return 'cleanup-uncertain' as const;
-        if (expired) return 'cleanup-uncertain' as const;
-        await inbox.remove();
-        return 'closed' as const;
-      } catch {
+    const cleanup = Promise.all([joined, activeSweep])
+      .then(async ([result]) => {
+        try {
+          if (result !== 'closed' || failure || expired) return 'cleanup-uncertain' as const;
+          if (typeof open !== 'function' && (await open.remove(deadline)) !== 'closed')
+            return 'cleanup-uncertain' as const;
+          if (expired) return 'cleanup-uncertain' as const;
+          await inbox.remove(deadline);
+          return 'closed' as const;
+        } finally {
+          await inbox.close();
+        }
+      })
+      .catch(() => {
         return 'cleanup-uncertain' as const;
-      }
-    });
+      });
     closing = Promise.race([cleanup, limit]).finally(() => cancelDeadline?.());
     return closing;
   }

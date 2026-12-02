@@ -1,8 +1,10 @@
-/** Verification for an explicitly prepared Windows inbox addon. The resolver never loads it. */
+/** Verification and explicit loading for the prepared Windows inbox addon. */
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { lstat, readdir, realpath } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { isAbsolute, join } from 'node:path';
+import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 import { TextDecoder } from 'node:util';
 import { checkedBytes, sameEntry } from './artifact-files.mjs';
@@ -166,6 +168,20 @@ export function windowsInboxManifest({ architecture, node, artifact, sources }) 
 /** Locate the explicitly reviewed local files without building or loading a native module. */
 export async function resolveWindowsInboxArtifact(selection) {
   return verifyPreparedWindowsInbox(selection, windowsInboxSourceRoot());
+}
+
+/** Load the locally selected, source-built addon only after verifying it for this process. */
+export async function loadWindowsInboxAddon({ directory, manifestSha256 }) {
+  const { arch, platform, versions } = process;
+  if (platform !== 'win32' || !targets.has(arch))
+    throw new Error('Windows custody inbox requires an eligible Windows Node installation');
+  const { path } = await resolveWindowsInboxArtifact({
+    directory,
+    manifestSha256,
+    architecture: arch,
+    node: versions.node,
+  });
+  return createRequire(import.meta.url)(path);
 }
 
 /** Read a prepared pair against the workspace's authored inputs. */

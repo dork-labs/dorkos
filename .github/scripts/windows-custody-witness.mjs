@@ -16,6 +16,8 @@ import { basename, dirname, join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
+import { readWindowsInboxInputs } from '../../packages/test-utils/src/run-custody/windows/inbox-artifact.mjs';
+import { emitWindowsInboxArtifact } from '../../packages/test-utils/src/run-custody/windows/inbox-build.mjs';
 
 const execute = promisify(execFile);
 const root = resolve('packages/test-utils/native/windows-run-custody');
@@ -173,6 +175,7 @@ async function witness(arch, handoff, evidence) {
 async function inboxWitness(temporary, evidence) {
   const { arch, versions } = process;
   const inbox = join(root, 'inbox');
+  const sources = await readWindowsInboxInputs(inbox);
   const gyp = join(dirname(process.execPath), 'node_modules', 'npm', 'node_modules', 'node-gyp');
   const cache = await mkdtemp(join(temporary, 'custody-inbox-node-sdk-'));
   const build = await child(
@@ -208,9 +211,17 @@ async function inboxWitness(temporary, evidence) {
       .digest('hex');
   const file = 'custody_inbox.node';
   const compiled = join(inbox, 'build', 'Release', file);
+  const prepared = await emitWindowsInboxArtifact({
+    artifact: await readFile(compiled),
+    architecture: arch,
+    node: versions.node,
+    sources,
+    sourceRoot: inbox,
+    parent: evidence,
+  });
   const retained = join(evidence, file);
   await copyFile(compiled, retained, constants.COPYFILE_EXCL);
-  const artifactSha256 = await digest(retained);
+  const { artifactSha256, manifestSha256 } = prepared;
   const inputs = {
     node: versions.node,
     architecture: arch,
@@ -219,12 +230,18 @@ async function inboxWitness(temporary, evidence) {
     nodeApiHeaderSha256: await digest(join(includes, 'node_api.h')),
     nodeLibSha256: await digest(join(sdk, arch, 'node.lib')),
     artifactSha256,
+    manifestSha256,
   };
   await writeFile(join(evidence, 'build.json'), JSON.stringify(inputs, null, 2) + '\n', {
     flag: 'wx',
   });
 
-  const result = await child(join(inbox, 'inbox-witness.mjs'), [], evidence, 'witness');
+  const result = await child(
+    join(inbox, 'inbox-witness.mjs'),
+    ['--prepared', prepared.directory, manifestSha256],
+    evidence,
+    'witness'
+  );
   if (result.error) throw result.error;
   const observed = JSON.parse(result.stdout);
   if (
@@ -233,7 +250,10 @@ async function inboxWitness(temporary, evidence) {
     observed.directory !== 'removed' ||
     observed.workerIdentityMatched !== true ||
     observed.inheritedRecordAcl !== true ||
-    (await digest(compiled)) !== artifactSha256
+    observed.metadataRecordsVerified !== true ||
+    observed.preparedManifestSha256 !== manifestSha256 ||
+    (await digest(compiled)) !== artifactSha256 ||
+    (await digest(retained)) !== artifactSha256
   )
     throw new Error('Windows inbox fixture did not confirm this build and its cleanup');
   await writeFile(join(evidence, 'receipt.json'), JSON.stringify(observed, null, 2) + '\n', {
