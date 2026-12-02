@@ -32,7 +32,7 @@ import {
 } from '../../../core/capabilities/permission-enforcement.js';
 import type { AgentIdentity } from '../../../core/agent-identity/index.js';
 import { createRelayToolReach } from '../../../../startup/agent-tool-reach/relay-tool-reach.js';
-import { bindingCreateRaises as bindingBodyRaises } from '../../../../routes/relay-binding-step-up.js';
+import { createWidens } from '../../../../lib/relay/chat-route-widening.js';
 import {
   BINDING_TOOL_NAMES,
   RELAY_MESSAGE_TOOL_NAMES,
@@ -85,7 +85,24 @@ const HAND: Record<
     area: 'connections',
     title: 'Create a chat route',
     fields: ['connection', 'agentId', 'chat'],
-    input: ['adapterId', 'agentId', 'sessionStrategy', 'chatId', 'channelType', 'label'],
+    // Since A1 ruling R6 it takes every setting `POST /api/relay/bindings` takes.
+    input: [
+      'adapterId',
+      'agentId',
+      'sessionStrategy',
+      'chatId',
+      'channelType',
+      'label',
+      'platformChatType',
+      'permissionMode',
+      'enabled',
+      'canInitiate',
+      'canReply',
+      'canReceive',
+      'notifyOnTaskComplete',
+      'bridge',
+      'roomId',
+    ],
     external: true,
   },
   binding_delete: {
@@ -162,7 +179,15 @@ const bindingRouter = {
   getAllSessions: vi.fn(() => []),
   getSessionsByBinding: vi.fn(() => []),
 };
-const adapterManager = { listAdapters: vi.fn(() => []) };
+const adapterManager = {
+  listAdapters: vi.fn(() => []),
+  // The chat route writes read the store, the connection and the agent through the manager.
+  getBindingStore: vi.fn(() => bindingStore),
+  getBindingRouter: vi.fn(() => bindingRouter),
+  getAdapter: vi.fn(() => ({ config: { id: 'tg-main' } })),
+  getMeshCore: vi.fn(() => undefined),
+  getBridgeLifecycle: vi.fn(() => undefined),
+};
 const meshCore = {
   getSubjectByPath: vi.fn((p: string) =>
     p === AGENT.agentPath
@@ -274,7 +299,7 @@ describe('the relay messaging and chat route tools beside one another (D4)', () 
     });
   });
 
-  it('refuse a note, a chat list and a new route with nothing wired to reach', async () => {
+  it('refuse a note and a chat list with nothing wired to reach', async () => {
     const registry = composeRegistry([relayMessageAgentToolsDomain], {
       logger: noopLogger,
       operatorDeps: deps({ reach: false }),
@@ -283,7 +308,6 @@ describe('the relay messaging and chat route tools beside one another (D4)', () 
     for (const [id, args] of [
       ['relay.notify_user', { message: 'hi' }],
       ['relay.list_binding_chats', {}],
-      ['relay.create_binding', { adapterId: 'tg-main', agentId: 'agent-wren' }],
     ] as const) {
       const result = await invokeCapabilityAsMcpResult(registry, id, args, { identity: AGENT });
       expect(payloadOf(result), id).toMatchObject({ code: 'RELAY_UNWIRED' });
@@ -292,7 +316,7 @@ describe('the relay messaging and chat route tools beside one another (D4)', () 
     expect(bindingStore.create).not.toHaveBeenCalled();
   });
 
-  it('judge a new route by the HTTP door’s own rule: what it would hold, the tool cannot ask for', async () => {
+  it('judge a new route by the HTTP door’s own rule, and refuse a wider one whole', async () => {
     const registry = composeRegistry([relayMessageAgentToolsDomain], {
       logger: noopLogger,
       operatorDeps: deps(),
@@ -302,29 +326,34 @@ describe('the relay messaging and chat route tools beside one another (D4)', () 
       invokeCapabilityAsMcpResult(registry, 'relay.create_binding', args, { identity: AGENT });
     const plain = { adapterId: 'tg-main', agentId: 'agent-wren', chatId: 'chat-1' };
     const looser = { ...plain, canInitiate: true, permissionMode: 'bypassPermissions' };
-    expect(bindingBodyRaises(plain)).toBe(false);
-    expect(bindingBodyRaises(looser)).toBe(true);
-    // The tool drops the fields that loosen `looser`, so it stores what HTTP runs at once.
-    for (const args of [plain, looser]) {
-      bindingStore.create.mockClear();
-      expect((await create(args)).isError).toBeFalsy();
-      const stored = (bindingStore.create.mock.calls[0] as unknown[])[0];
-      expect(stored).not.toHaveProperty('canInitiate');
-      expect(bindingBodyRaises(stored)).toBe(false);
-    }
-    const held = composeRegistry([relayMessageAgentToolsDomain], {
+    expect(createWidens(plain)).toEqual([]);
+    expect(createWidens(looser)).toEqual(['canInitiate', 'permissionMode']);
+    bindingStore.create.mockClear();
+    expect((await create(plain)).isError).toBeFalsy();
+    expect(bindingStore.create).toHaveBeenCalledOnce();
+    // A wider route is refused whole, naming the widening door; nothing is stored.
+    bindingStore.create.mockClear();
+    const refused = await create(looser);
+    expect(payloadOf(refused)).toMatchObject({
+      code: 'RELAY_CHAT_ROUTE_WIDENS',
+      widens: ['canInitiate', 'permissionMode'],
+    });
+    expect(bindingStore.create).not.toHaveBeenCalled();
+  });
+
+  it('refuse a new route while no chat-connection manager is wired', async () => {
+    const registry = composeRegistry([relayMessageAgentToolsDomain], {
       logger: noopLogger,
-      operatorDeps: {
-        ...deps(),
-        relayReach: { ...createRelayToolReach(), bindingCreateRaises: () => true },
-      } as AgentToolDeps,
+      operatorDeps: { ...deps(), adapterManager: undefined } as unknown as AgentToolDeps,
       runningServices: () => new Set(['chat-connections'] as const),
     });
-    bindingStore.create.mockClear();
-    const refused = await invokeCapabilityAsMcpResult(held, 'relay.create_binding', plain, {
-      identity: AGENT,
-    });
-    expect(payloadOf(refused)).toMatchObject({ code: 'ROUTE_NEEDS_OWNER' });
+    const result = await invokeCapabilityAsMcpResult(
+      registry,
+      'relay.create_binding',
+      { adapterId: 'tg-main', agentId: 'agent-wren' },
+      { identity: AGENT }
+    );
+    expect(payloadOf(result)).toMatchObject({ code: 'RELAY_CHAT_ROUTES_STARTING' });
     expect(bindingStore.create).not.toHaveBeenCalled();
   });
 

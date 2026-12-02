@@ -16,7 +16,6 @@ import * as beatTurns from '../../services/heartbeats/beat-turns.js';
 import * as relayChannel from '../../services/notifications/channels/relay.js';
 import * as notificationService from '../../services/notifications/notification-service.js';
 import * as sessionVisibility from '../../services/audit/session-visibility.js';
-import * as bindingStepUp from '../../routes/relay-binding-step-up.js';
 import type { RelayToolReach } from '../../services/relay/agent-tools/relay-tool-reach.js';
 
 /** The relay tools' reach, over this process's live services. */
@@ -31,7 +30,5 @@ export function createRelayToolReach(): RelayToolReach {
     notifyAgentNote: (payload, delivered) =>
       void notificationService.notify('agent.note', payload, { delivered }),
     readableSessionIds: (reader, ids) => sessionVisibility.readableSessionIds(reader, ids),
-    // The HTTP door's own rule, so both doors judge one create the same way.
-    bindingCreateRaises: (body) => bindingStepUp.bindingCreateRaises(body),
   };
 }

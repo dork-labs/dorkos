@@ -842,8 +842,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: 'creates a chat route, which decides what an outside chat may make an agent do',
     call: 'bindingStore.create(',
     allowed: {
-      'routes/relay-adapters.ts':
-        "`POST /api/relay/bindings`: a route that starts looser than the defaults waits for the owner to confirm it's them (DOR-4355)",
+      'services/relay/chat-routes/chat-route-writes.ts':
+        "`POST /api/relay/bindings` and `binding_create` refuse a route that widens; `POST /api/relay/bindings/widenings` waits for the owner to confirm it's them (A1 ruling R6)",
       'routes/unclaimed-chats.ts':
         "`POST /api/relay/unclaimed-chats/:id/binding`: a claim that starts looser than the default mode waits for the owner to confirm it's them (DOR-4355)",
     },
@@ -852,8 +852,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: 'points a chat route at another agent',
     call: 'moveToAgent(',
     allowed: {
-      'routes/relay-adapters.ts':
-        "`PATCH /api/relay/bindings/:id` with `{ agentId }`: a move always waits for the owner to confirm it's them (DOR-4355)",
+      'services/relay/chat-routes/chat-route-writes.ts':
+        "only `POST /api/relay/bindings/widenings` moves a route, and a move always waits for the owner to confirm it's them (A1 ruling R6)",
       'services/relay/binding-store.ts': 'the definition itself',
     },
   },

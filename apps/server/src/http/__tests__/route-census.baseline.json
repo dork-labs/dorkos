@@ -638,6 +638,7 @@
     "POST /api/relay/adapters/reload",
     "POST /api/relay/bindings",
     "POST /api/relay/bindings/:id/test",
+    "POST /api/relay/bindings/widenings",
     "POST /api/relay/endpoints",
     "POST /api/relay/messages",
     "POST /api/relay/unclaimed-chats/:id/binding",

@@ -98,8 +98,9 @@ describe('the file doors', () => {
     }
   });
 
-  it('are the only refusal that carries fields to the caller', () => {
-    expect(codesThatCarry()).toEqual(['FILE_CHANGED_SINCE_OPENED']);
+  it('are one of only two refusals that carry fields to the caller', () => {
+    // The other is a chat route's "another agent answers that chat" (A1 ruling R6).
+    expect(codesThatCarry()).toEqual(['FILE_CHANGED_SINCE_OPENED', 'CHAT_ALREADY_BOUND']);
   });
 
   it('refuse a path out of the folder with the boundary’s code, never naming it', async () => {

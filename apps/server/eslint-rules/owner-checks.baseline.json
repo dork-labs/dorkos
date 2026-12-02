@@ -729,15 +729,6 @@
         }
       ]
     },
-    "routes/relay-adapters.ts": {
-      "refuseUnlessAccountOwner": [
-        {
-          "class": "b",
-          "n": 1,
-          "reason": "front door: connection list/actions by person"
-        }
-      ]
-    },
     "routes/remote-access.ts": {
       "refuseFrontDoorChange": [
         {

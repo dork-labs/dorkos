@@ -263,6 +263,8 @@
   "relay.notify_user tier=act area=messages audience=- mcp=in-session",
   "relay.reload_adapters tier=act area=connections audience=- mcp=in-session,external",
   "relay.remove_connection tier=act area=- audience=person mcp=-",
+  "relay.update_binding tier=act area=connections audience=- mcp=-",
+  "relay.widen_binding tier=act area=- audience=person mcp=-",
   "remote-access.report tier=observe area=- audience=- mcp=-",
   "rooms.add_members tier=act area=rooms audience=- mcp=in-session,external",
   "rooms.archive tier=act area=rooms audience=- mcp=in-session,external",

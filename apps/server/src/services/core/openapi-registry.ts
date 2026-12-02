@@ -93,9 +93,6 @@ import {
   EndpointRegistrationSchema,
   RelayFlowEventSchema,
   RelayFlowDirectionSchema,
-  MoveBindingRequestSchema,
-  BindingResponseSchema,
-  UpdateBindingRequestSchema,
   ClaimUnclaimedChatRequestSchema,
   ClaimUnclaimedChatResponseSchema,
 } from '@dorkos/shared/relay-schemas';
@@ -3139,40 +3136,8 @@ registry.registerPath({
   },
 });
 
-// --- Changing or moving a chat route (connection-scoping spec §Part 2) ---
-
-registry.registerPath({
-  method: 'patch',
-  path: '/api/relay/bindings/{id}',
-  tags: ['Relay'],
-  summary: 'Change a chat route, or point it at another agent',
-  description:
-    'A body of `{ agentId }` alone moves the route in place: same id and chat, a new agent, ' +
-    'and its old sessions cleared so the next message starts fresh. A move always waits for ' +
-    '"Confirm it’s you". Any other body changes the route’s settings, and waits only when ' +
-    'the change lets it do more or reach more chats.',
-  request: {
-    params: z.object({ id: z.string() }),
-    body: {
-      content: {
-        'application/json': {
-          schema: z.union([MoveBindingRequestSchema.strict(), UpdateBindingRequestSchema]),
-        },
-      },
-    },
-  },
-  responses: {
-    200: {
-      description: 'The changed route',
-      content: { 'application/json': { schema: BindingResponseSchema } },
-    },
-    400: problemResponse(
-      '`invalid_request`: an unknown agent, a bad change, or `agentId` sent with other fields'
-    ),
-    404: problemResponse('`not_found`: no chat route with that id'),
-    412: problemResponse('`precondition_failed`: the route changed since you looked'),
-  },
-});
+// --- Adding, changing, widening and moving a chat route are capabilities on the mount
+// (`services/relay/chat-routes/`, A1 ruling R6). ---
 
 // --- Unclaimed chats — claiming one (connection-scoping spec §Part 3). The list and
 // Ignore, Block and Leave are capabilities (`services/relay/claim-feed/`, DOR-4978). ---

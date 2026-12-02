@@ -9,6 +9,12 @@
  * @module services/relay/agent-tools/binding-tools
  */
 import { z } from 'zod';
+import {
+  ChannelTypeSchema,
+  PlatformChatTypeSchema,
+  SessionStrategySchema,
+} from '@dorkos/shared/relay-schemas';
+import { PermissionModeSchema } from '@dorkos/shared/schemas';
 import type { AgentToolDeps } from '../../core/agent-tool-kit/agent-tool-kit.js';
 import { jsonContent } from '../../core/agent-tool-kit/agent-tool-kit.js';
 import type { AuditReader } from '../../audit/visibility.js';
@@ -38,59 +44,6 @@ export function createBindingListHandler(deps: AgentToolDeps) {
     if (err) return err;
     const bindings = deps.bindingStore!.getAll();
     return jsonContent({ bindings, count: bindings.length });
-  };
-}
-
-/** Create a new adapter-to-agent binding. */
-export function createBindingCreateHandler(deps: AgentToolDeps) {
-  return async (args: {
-    adapterId: string;
-    agentId: string;
-    sessionStrategy?: string;
-    chatId?: string;
-    channelType?: string;
-    label?: string;
-  }) => {
-    const err = requireBindingStore(deps);
-    if (err) return err;
-    const reach = deps.relayReach;
-    if (!reach) {
-      return jsonContent(
-        { error: 'The relay tools have nothing wired to reach.', code: 'RELAY_UNWIRED' },
-        true
-      );
-    }
-    const request = {
-      adapterId: args.adapterId,
-      agentId: args.agentId,
-      sessionStrategy: (args.sessionStrategy ?? 'per-chat') as
-        'per-chat' | 'per-user' | 'stateless',
-      label: args.label ?? '',
-      ...(args.chatId && { chatId: args.chatId }),
-      ...(args.channelType && {
-        channelType: args.channelType as 'dm' | 'group' | 'channel' | 'thread',
-      }),
-    };
-    // Judged by the HTTP door's own rule (`bindingCreateRaises`). This input has no field
-    // that raises, so today it never does; a create that did would need the owner's
-    // confirm in the app, which no agent card stands in for, so it is refused.
-    if (reach.bindingCreateRaises(request)) {
-      return jsonContent(
-        {
-          error:
-            'This chat route would start looser than a new route. A person sets that up in the app.',
-          code: 'ROUTE_NEEDS_OWNER',
-        },
-        true
-      );
-    }
-    try {
-      const binding = await deps.bindingStore!.create(request);
-      return jsonContent({ binding });
-    } catch (e) {
-      const message = e instanceof Error ? e.message : 'Create failed';
-      return jsonContent({ error: message, code: 'BINDING_CREATE_FAILED' }, true);
-    }
   };
 }
 
@@ -232,20 +185,39 @@ export const BINDING_DELETE_DESCRIPTION =
 export const BINDING_LIST_SESSIONS_DESCRIPTION =
   "List active chat sessions for adapter-agent bindings. Returns active chats with pre-computed relay subjects for outbound messaging. Use this to discover what channels are available for sending messages. A person's own chat lists its subject but not its session id.";
 
-/** `binding_create`'s input. */
+/**
+ * `binding_create`'s input, which `POST /api/relay/bindings` takes too: a new
+ * route's connection and agent, and any of its settings. A setting left out
+ * takes the narrowest default. A route that would let more people outside
+ * reach the agent than that is refused, and goes to the widening door.
+ */
 export const BINDING_CREATE_INPUT = {
   adapterId: z.string().describe('ID of the adapter to bind'),
   agentId: z.string().describe('Agent ID to route messages to'),
-  sessionStrategy: z
-    .string()
-    .optional()
-    .describe('Session strategy: per-chat, per-user, or stateless (default per-chat)'),
+  sessionStrategy: SessionStrategySchema.optional().describe(
+    'Session strategy: per-chat, per-user, or stateless (default per-chat)'
+  ),
   chatId: z.string().optional().describe('Optional chat ID for targeted routing'),
-  channelType: z
-    .string()
-    .optional()
-    .describe('Optional channel type filter: dm, group, channel, or thread'),
+  channelType: ChannelTypeSchema.optional().describe(
+    'Optional channel type filter: dm, group, channel, or thread'
+  ),
   label: z.string().optional().describe('Optional human-readable label for this binding'),
+  platformChatType: PlatformChatTypeSchema.optional().describe(
+    "The chat app's own kind for this chat, as a message from it said"
+  ),
+  permissionMode: PermissionModeSchema.optional().describe(
+    'How turns from this chat run (default: ask before acting)'
+  ),
+  enabled: z.boolean().optional().describe('Whether the route is on (default on)'),
+  canInitiate: z.boolean().optional().describe('Whether the agent may start chats (default no)'),
+  canReply: z.boolean().optional().describe('Whether the agent may reply (default yes)'),
+  canReceive: z.boolean().optional().describe('Whether messages reach the agent (default yes)'),
+  notifyOnTaskComplete: z
+    .boolean()
+    .optional()
+    .describe('Whether a finished task sends a note to this chat (default yes)'),
+  bridge: z.enum(['off', 'room']).optional().describe('Whether the chat is a room channel'),
+  roomId: z.string().nullable().optional().describe('The room a channel is bridged to'),
 };
 
 /** `binding_delete`'s input. */

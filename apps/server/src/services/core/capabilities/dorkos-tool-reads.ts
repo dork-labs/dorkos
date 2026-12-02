@@ -319,6 +319,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'relay.list_chat_routes': 'local',
   // Removing a connection answers `{ ok }` only (DOR-4978, R6).
   'relay.remove_connection': 'local',
+  // Changing and widening a chat route answer the route as stored (A1 ruling R6), as
+  // `relay.get_chat_route` reads it.
+  'relay.update_binding': 'local',
+  'relay.widen_binding': 'local',
   'relay.get_chat_route': 'local',
   // The claim feed (DOR-4978): ids, counts and the chat's and sender's names the platform gave,
   // never a message body.

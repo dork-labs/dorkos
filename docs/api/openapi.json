@@ -256,6 +256,7 @@
           "room_conversation",
           "broadcast_not_bridgeable",
           "chat_type_unknown",
+          "chat_route_widens",
           "chat_route_paused",
           "invalid_signature",
           "connection_id_taken",
@@ -13097,11 +13098,14 @@
         },
         "description": "The client’s live chrome, merged field-wise over the source Shape’s layout. Only honored alongside `captureCurrent` on the active Shape."
       },
-      "BindingResponse": {
+      "ClaimUnclaimedChatResponse": {
         "type": "object",
         "properties": {
           "binding": {
             "$ref": "#/components/schemas/AdapterBinding"
+          },
+          "bridgeError": {
+            "type": "string"
           }
         },
         "required": [
@@ -13220,78 +13224,6 @@
           "stateless"
         ],
         "default": "per-chat"
-      },
-      "UpdateBindingRequest": {
-        "type": "object",
-        "properties": {
-          "sessionStrategy": {
-            "$ref": "#/components/schemas/SessionStrategy"
-          },
-          "label": {
-            "type": "string"
-          },
-          "chatId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "channelType": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ChannelType"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "canInitiate": {
-            "type": "boolean"
-          },
-          "canReply": {
-            "type": "boolean"
-          },
-          "canReceive": {
-            "type": "boolean"
-          },
-          "notifyOnTaskComplete": {
-            "type": "boolean"
-          },
-          "permissionMode": {
-            "$ref": "#/components/schemas/PermissionMode"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "bridge": {
-            "type": "string",
-            "enum": [
-              "off",
-              "room"
-            ]
-          },
-          "roomId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "ClaimUnclaimedChatResponse": {
-        "type": "object",
-        "properties": {
-          "binding": {
-            "$ref": "#/components/schemas/AdapterBinding"
-          },
-          "bridgeError": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "binding"
-        ]
       },
       "ClaimUnclaimedChatRequest": {
         "type": "object",
@@ -22266,77 +22198,6 @@
           "sizeBytes",
           "createdAt",
           "busy"
-        ]
-      },
-      "CreateBindingRequest": {
-        "type": "object",
-        "properties": {
-          "adapterId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "agentId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "chatId": {
-            "type": "string"
-          },
-          "channelType": {
-            "$ref": "#/components/schemas/ChannelType"
-          },
-          "platformChatType": {
-            "$ref": "#/components/schemas/PlatformChatType"
-          },
-          "sessionStrategy": {
-            "$ref": "#/components/schemas/SessionStrategy"
-          },
-          "label": {
-            "type": "string",
-            "default": ""
-          },
-          "permissionMode": {
-            "$ref": "#/components/schemas/PermissionMode"
-          },
-          "enabled": {
-            "type": "boolean",
-            "default": true
-          },
-          "canInitiate": {
-            "type": "boolean",
-            "default": false
-          },
-          "canReply": {
-            "type": "boolean",
-            "default": true
-          },
-          "canReceive": {
-            "type": "boolean",
-            "default": true
-          },
-          "notifyOnTaskComplete": {
-            "type": "boolean",
-            "default": true
-          },
-          "bridge": {
-            "type": "string",
-            "enum": [
-              "off",
-              "room"
-            ],
-            "default": "off"
-          },
-          "roomId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "default": null
-          }
-        },
-        "required": [
-          "adapterId",
-          "agentId"
         ]
       },
       "AdapterTestRequest": {
@@ -66823,388 +66684,6 @@
         "x-stability": "stable"
       }
     },
-    "/api/relay/bindings/{id}": {
-      "patch": {
-        "tags": [
-          "Relay"
-        ],
-        "summary": "Change a chat route, or point it at another agent",
-        "description": "**Preview.** This operation may change in any release.\n\nA body of `{ agentId }` alone moves the route in place: same id and chat, a new agent, and its old sessions cleared so the next message starts fresh. A move always waits for \"Confirm it’s you\". Any other body changes the route’s settings, and waits only when the change lets it do more or reach more chats.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "agentId": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    },
-                    "required": [
-                      "agentId"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "$ref": "#/components/schemas/UpdateBindingRequest"
-                  }
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The changed route",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BindingResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: an unknown agent, a bad change, or `agentId` sent with other fields",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no chat route with that id",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`precondition_failed`: the route changed since you looked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "428": {
-            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
-            "headers": {
-              "Cache-Control": {
-                "description": "Always `no-store`: the held action is for this request only.",
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepUpRequired"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "relay.updateBindings",
-        "x-stability": "preview"
-      },
-      "delete": {
-        "operationId": "relay.delete_binding",
-        "tags": [
-          "Relay"
-        ],
-        "summary": "Remove a chat route",
-        "description": "**Preview.** This operation may change in any release.\n\nDelete an adapter-to-agent binding by ID. An ID that names no binding is refused.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "Binding UUID to delete"
-            },
-            "required": true,
-            "description": "Binding UUID to delete",
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Remove a chat route result",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "202": {
-            "description": "A person must allow the call first; nothing ran",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The capability refused because of the state it met, such as `conflict`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`precondition_failed`: something changed since the caller looked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: something went wrong running it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`signin_unreachable`: the remote server did not answer",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "preview"
-      },
-      "get": {
-        "operationId": "relay.get_chat_route",
-        "tags": [
-          "Relay"
-        ],
-        "summary": "Read a chat route",
-        "description": "**Preview.** This operation may change in any release.\n\nOne route from a chat to an agent. `404` when no route has that id, `503` while chat routes start.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The chat route’s id."
-            },
-            "required": true,
-            "description": "The chat route’s id.",
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Read a chat route result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "binding": {
-                      "$ref": "#/components/schemas/AdapterBinding"
-                    }
-                  },
-                  "required": [
-                    "binding"
-                  ]
-                }
-              }
-            }
-          },
-          "202": {
-            "description": "A person must allow the call first; nothing ran",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no chat route has that id.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The capability refused because of the state it met, such as `conflict`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`precondition_failed`: something changed since the caller looked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: something went wrong running it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`signin_unreachable`: the remote server did not answer",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: chat routes are still starting.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "preview"
-      }
-    },
     "/api/relay/unclaimed-chats/{id}/binding": {
       "post": {
         "operationId": "relay.claim_chat",
@@ -74542,6 +74021,896 @@
           },
           "503": {
             "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/relay/bindings": {
+      "post": {
+        "operationId": "relay.create_binding",
+        "tags": [
+          "Relay"
+        ],
+        "summary": "Create a chat route",
+        "description": "**Preview.** This operation may change in any release.\n\nCreate a new adapter-to-agent binding. Maps an external adapter to a specific agent directory.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "adapterId": {
+                    "type": "string",
+                    "description": "ID of the adapter to bind"
+                  },
+                  "agentId": {
+                    "type": "string",
+                    "description": "Agent ID to route messages to"
+                  },
+                  "sessionStrategy": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/SessionStrategy"
+                      },
+                      {
+                        "description": "Session strategy: per-chat, per-user, or stateless (default per-chat)"
+                      }
+                    ]
+                  },
+                  "chatId": {
+                    "type": "string",
+                    "description": "Optional chat ID for targeted routing"
+                  },
+                  "channelType": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/ChannelType"
+                      },
+                      {
+                        "description": "Optional channel type filter: dm, group, channel, or thread"
+                      }
+                    ]
+                  },
+                  "label": {
+                    "type": "string",
+                    "description": "Optional human-readable label for this binding"
+                  },
+                  "platformChatType": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/PlatformChatType"
+                      },
+                      {
+                        "description": "The chat app's own kind for this chat, as a message from it said"
+                      }
+                    ]
+                  },
+                  "permissionMode": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/PermissionMode"
+                      },
+                      {
+                        "description": "How turns from this chat run (default: ask before acting)"
+                      }
+                    ]
+                  },
+                  "enabled": {
+                    "type": "boolean",
+                    "description": "Whether the route is on (default on)"
+                  },
+                  "canInitiate": {
+                    "type": "boolean",
+                    "description": "Whether the agent may start chats (default no)"
+                  },
+                  "canReply": {
+                    "type": "boolean",
+                    "description": "Whether the agent may reply (default yes)"
+                  },
+                  "canReceive": {
+                    "type": "boolean",
+                    "description": "Whether messages reach the agent (default yes)"
+                  },
+                  "notifyOnTaskComplete": {
+                    "type": "boolean",
+                    "description": "Whether a finished task sends a note to this chat (default yes)"
+                  },
+                  "bridge": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "room"
+                    ],
+                    "description": "Whether the chat is a room channel"
+                  },
+                  "roomId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The room a channel is bridged to"
+                  }
+                },
+                "required": [
+                  "adapterId",
+                  "agentId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Create a chat route result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "binding": {
+                      "$ref": "#/components/schemas/AdapterBinding"
+                    }
+                  },
+                  "required": [
+                    "binding"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: an unknown connection or agent.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`chat_route_widens`: the new route widens; send it to POST /api/relay/bindings/widenings.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`chat_already_bound`: another agent answers that chat (with `conflict`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: chat routes are still starting.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      },
+      "get": {
+        "operationId": "relay.list_chat_routes",
+        "tags": [
+          "Relay"
+        ],
+        "summary": "List the chat routes",
+        "description": "**Preview.** This operation may change in any release.\n\nEach route from a chat to an agent, newest first, the id breaking a tie. One made or removed while paging can repeat or be missed. `503` while chat routes start. A page at a time: pass `nextCursor` back as `cursor` for the next; a cursor this list did not give is refused with `400 invalid_request`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the chat routes result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "bindings": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AdapterBinding"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as `cursor` for the next page; null on the last one."
+                    }
+                  },
+                  "required": [
+                    "bindings",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: chat routes are still starting.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/relay/bindings/{id}": {
+      "delete": {
+        "operationId": "relay.delete_binding",
+        "tags": [
+          "Relay"
+        ],
+        "summary": "Remove a chat route",
+        "description": "**Preview.** This operation may change in any release.\n\nDelete an adapter-to-agent binding by ID. An ID that names no binding is refused.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Binding UUID to delete"
+            },
+            "required": true,
+            "description": "Binding UUID to delete",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Remove a chat route result",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      },
+      "get": {
+        "operationId": "relay.get_chat_route",
+        "tags": [
+          "Relay"
+        ],
+        "summary": "Read a chat route",
+        "description": "**Preview.** This operation may change in any release.\n\nOne route from a chat to an agent. `404` when no route has that id, `503` while chat routes start.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The chat route’s id."
+            },
+            "required": true,
+            "description": "The chat route’s id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a chat route result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "binding": {
+                      "$ref": "#/components/schemas/AdapterBinding"
+                    }
+                  },
+                  "required": [
+                    "binding"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no chat route has that id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: chat routes are still starting.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      },
+      "patch": {
+        "operationId": "relay.update_binding",
+        "tags": [
+          "Relay"
+        ],
+        "summary": "Change a chat route",
+        "description": "**Preview.** This operation may change in any release.\n\nChange a chat route: its name, its chat, its permission mode, whether it may receive, reply or start chats, whether it is on or a room channel. Only changes that let no more people outside reach the agent; a change that does is refused whole, with nothing applied, and goes to POST /api/relay/bindings/widenings.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The chat route’s id."
+            },
+            "required": true,
+            "description": "The chat route’s id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sessionStrategy": {
+                    "$ref": "#/components/schemas/SessionStrategy"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "chatId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "channelType": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/ChannelType"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "canInitiate": {
+                    "type": "boolean"
+                  },
+                  "canReply": {
+                    "type": "boolean"
+                  },
+                  "canReceive": {
+                    "type": "boolean"
+                  },
+                  "notifyOnTaskComplete": {
+                    "type": "boolean"
+                  },
+                  "permissionMode": {
+                    "$ref": "#/components/schemas/PermissionMode"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "bridge": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "room"
+                    ]
+                  },
+                  "roomId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "agentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Moving a route to another agent widens it: send that to POST /api/relay/bindings/widenings."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Change a chat route result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "binding": {
+                      "$ref": "#/components/schemas/AdapterBinding"
+                    }
+                  },
+                  "required": [
+                    "binding"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: an unknown connection or agent, a move sent with other changes, or a channel with no single chat.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`chat_route_widens`: the change widens the route; send it to POST /api/relay/bindings/widenings.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no chat route has that id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`chat_already_bound`: another agent answers that chat (with `conflict`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: the route changed since it was read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: chat routes are still starting.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -96891,66 +97260,111 @@
         "x-stability": "preview"
       }
     },
-    "/api/relay/bindings": {
-      "get": {
-        "operationId": "relay.list_chat_routes",
+    "/api/relay/bindings/widenings": {
+      "post": {
+        "operationId": "relay.widen_binding",
         "tags": [
           "Relay"
         ],
-        "summary": "List the chat routes",
-        "description": "**Preview.** This operation may change in any release.\n\nEach route from a chat to an agent, newest first, the id breaking a tie. One made or removed while paging can repeat or be missed. `503` while chat routes start. A page at a time: pass `nextCursor` back as `cursor` for the next; a cursor this list did not give is refused with `400 invalid_request`.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 4096,
-              "description": "The `nextCursor` of the page before; leave it out for the first page."
-            },
-            "required": false,
-            "description": "The `nextCursor` of the page before; leave it out for the first page.",
-            "name": "cursor",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 200,
-              "default": 50,
-              "description": "How many this page holds, 1 to 200."
-            },
-            "required": false,
-            "description": "How many this page holds, 1 to 200.",
-            "name": "limit",
-            "in": "query"
+        "summary": "Widen a chat route",
+        "description": "**Preview.** This operation may change in any release.\n\nAdd a chat route, or change or move one, in a way that lets more people outside reach the agent: a looser permission mode, letting it receive, reply or start chats, turning it on, clearing or changing its chat, a room channel, or another agent. Only the person, after they confirm it’s them at this computer; an agent’s change to a route goes on the owner’s card. A route changed while the sheet is up refuses the confirm.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sessionStrategy": {
+                    "$ref": "#/components/schemas/SessionStrategy"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "chatId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "channelType": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/ChannelType"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "canInitiate": {
+                    "type": "boolean"
+                  },
+                  "canReply": {
+                    "type": "boolean"
+                  },
+                  "canReceive": {
+                    "type": "boolean"
+                  },
+                  "notifyOnTaskComplete": {
+                    "type": "boolean"
+                  },
+                  "permissionMode": {
+                    "$ref": "#/components/schemas/PermissionMode"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "bridge": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "room"
+                    ]
+                  },
+                  "roomId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "bindingId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "The chat route to change. Leave it out to add a new route."
+                  },
+                  "adapterId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A new route’s connection."
+                  },
+                  "agentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A new route’s agent, or, sent alone with `bindingId`, the agent to move it to."
+                  },
+                  "platformChatType": {
+                    "$ref": "#/components/schemas/PlatformChatType"
+                  }
+                }
+              }
+            }
           }
-        ],
+        },
         "responses": {
           "200": {
-            "description": "List the chat routes result",
+            "description": "Widen a chat route result",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "bindings": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/AdapterBinding"
-                      }
-                    },
-                    "nextCursor": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "description": "Pass as `cursor` for the next page; null on the last one."
+                    "binding": {
+                      "$ref": "#/components/schemas/AdapterBinding"
                     }
                   },
                   "required": [
-                    "bindings",
-                    "nextCursor"
+                    "binding"
                   ]
                 }
               }
@@ -96967,7 +97381,7 @@
             }
           },
           "400": {
-            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "description": "`invalid_request`: an unknown connection or agent, a move sent with other changes, or a channel with no single chat.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -96987,7 +97401,7 @@
             }
           },
           "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "description": "`chat_route_widens`: the change widens the route; send it to POST /api/relay/bindings/widenings.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -96997,7 +97411,7 @@
             }
           },
           "404": {
-            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "description": "`not_found`: no chat route has that id.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -97007,7 +97421,7 @@
             }
           },
           "409": {
-            "description": "The capability refused because of the state it met, such as `conflict`",
+            "description": "`chat_already_bound`: another agent answers that chat (with `conflict`).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -97017,11 +97431,32 @@
             }
           },
           "412": {
-            "description": "`precondition_failed`: something changed since the caller looked",
+            "description": "`precondition_failed`: the route changed since it was read.",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
                 }
               }
             }
@@ -97057,65 +97492,6 @@
             }
           }
         },
-        "x-stability": "preview"
-      },
-      "post": {
-        "tags": [
-          "Access"
-        ],
-        "summary": "Confirm a lasting access or account change",
-        "description": "**Preview.** This operation may change in any release.\n\nThe owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateBindingRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The action completed",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "403": {
-            "description": "This caller cannot change access here",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "428": {
-            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
-            "headers": {
-              "Cache-Control": {
-                "description": "Always `no-store`: the held action is for this request only.",
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepUpRequired"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "relay.createBindings",
         "x-stability": "preview"
       }
     },

@@ -56,6 +56,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createAdapterRoutes } from '../relay-adapters.js';
 import {
+  chatRouteChangedRecorder,
   chatRouteRemovedRecorder,
   connectionRemovedRecorder,
 } from '../../startup/steps/capability-wiring/route-door-deps.js';
@@ -118,14 +119,15 @@ const ROUTES: Array<{ name: string; drive: Drive; expectStatus: number; agentsRe
         .send({ adapterId: 'tg-bot', agentId: 'agent-b', chatId: '999' }),
   },
   {
-    name: 'POST /bindings/:id/move',
+    // A move is the widening door's: a person's, behind "Confirm it's you" (A1 ruling R6).
+    name: 'POST /bindings/widenings (a move)',
     expectStatus: 200,
     agentsRefused: true,
     drive: (headers) =>
       request(fixtureServer)
-        .patch(`/api/relay/bindings/${bindingId}`)
+        .post('/api/relay/bindings/widenings')
         .set(headers)
-        .send({ agentId: 'agent-b' }),
+        .send({ bindingId, agentId: 'agent-b' }),
   },
   {
     name: 'PATCH /bindings/:id',
@@ -169,6 +171,7 @@ describe('who the Activity feed says changed a connection or a chat route', () =
       listUnparsedEntryIds: vi.fn(() => []),
       getBindingStore: vi.fn(() => bindingStore),
       getBindingRouter: vi.fn(() => undefined),
+      getBridgeLifecycle: vi.fn(() => undefined),
       getMeshCore: vi.fn(() => ({ getProjectPath: () => '/proj/agent' })),
     } as unknown as AdapterManager;
 
@@ -180,16 +183,18 @@ describe('who the Activity feed says changed a connection or a chat route', () =
     // The `/api` chain resolves the agent header, as `resolveAgentIdentity` did.
     fixtureTarget.mount(
       honoGroupListener([
-        // Removing a connection and a chat route are on the capability mount (DOR-4978).
+        // Removing a connection, and every chat route write, are on the capability mount (DOR-4978).
         capabilityGroup(relaySetupReadDomain, {
           relaySetupReadDeps: { adapterManager },
           recordConnectionRemoved: connectionRemovedRecorder(activity),
+          recordChatRouteChanged: chatRouteChangedRecorder(activity),
         }),
         capabilityGroup(relayMessageAgentToolsDomain, {
           // Chat connections run wherever these routes do, as boot's registry counts them.
           runningServices: () => new Set(['chat-connections'] as const),
           relaySetupReadDeps: { adapterManager },
           recordChatRouteRemoved: chatRouteRemovedRecorder(activity),
+          recordChatRouteChanged: chatRouteChangedRecorder(activity),
         }),
         { path: '/api/relay', routes: createAdapterRoutes({ adapterManager, activity }) },
       ])

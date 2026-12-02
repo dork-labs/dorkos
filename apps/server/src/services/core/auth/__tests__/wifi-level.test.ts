@@ -108,6 +108,9 @@ const REFUSED: readonly [WifiRefusedSurface, string, string][] = [
   ['front-door', 'POST', '/api/relay/adapters'],
   ['front-door', 'PATCH', '/api/relay/adapters/a1/config'],
   ['front-door', 'POST', '/api/relay/bindings'],
+  // Changing and widening a chat route (A1 ruling R6): refused before the mount, as before.
+  ['front-door', 'PATCH', '/api/relay/bindings/b1'],
+  ['front-door', 'POST', '/api/relay/bindings/widenings'],
   ['front-door', 'POST', '/api/relay/unclaimed-chats/c1/binding'],
   ['front-door', 'POST', '/api/connectors/connections'],
   ['front-door', 'POST', '/api/connectors/executions'],

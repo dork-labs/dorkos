@@ -5,7 +5,7 @@
  * project's agent-file status, the installed Shapes, the claim feed (Relay on
  * and the claim feed's store up), the person's profile writes, the push
  * devices and their key, where a chat that ran out of usage could continue, and
- * the Activity row a removed chat connection leaves.
+ * the Activity rows a removed chat connection and a chat route change leave.
  *
  * @module startup/steps/capability-wiring/route-door-deps
  */
@@ -20,6 +20,10 @@ import {
   personActivityActor,
 } from '../../../services/activity/activity-actor.js';
 import type { ChatRouteRemovedRecorder } from '../../../services/relay/agent-tools/binding-tools.js';
+import type {
+  ChatRouteChange,
+  ChatRouteChangeRecorder,
+} from '../../../services/relay/chat-routes/chat-route-writes.js';
 import type { ActivityService } from '../../../services/activity/activity-service.js';
 import {
   ContinueError,
@@ -92,6 +96,45 @@ export function chatRouteRemovedRecorder(
   };
 }
 
+/** What each chat route change says in the Activity feed, as its hand route wrote it. */
+const CHAT_ROUTE_SUMMARY: Record<ChatRouteChange['kind'], (change: ChatRouteChange) => string> = {
+  created: ({ binding, adapterName }) =>
+    `Created binding: ${binding.agentId} \u2192 ${adapterName}`,
+  updated: ({ binding, adapterName }) =>
+    `Updated binding: ${binding.agentId} \u2192 ${adapterName}`,
+  moved: ({ binding, adapterName }) =>
+    `Moved binding: ${binding.chatId ?? binding.adapterId} \u2192 ${adapterName} (${binding.agentId})`,
+};
+
+/**
+ * The Activity row an added, changed or moved chat route leaves (the chat route
+ * capabilities, A1 ruling R6), naming who the registry verified: the agent, a
+ * token that did not verify, or the person (`readActivityActor`'s three answers).
+ *
+ * @param activity - The Activity feed.
+ */
+export function chatRouteChangedRecorder(
+  activity: Pick<ActivityService, 'emit'>
+): ChatRouteChangeRecorder {
+  return async (change, { identity, agentIdentityPresented }) => {
+    const actor =
+      identity || agentIdentityPresented
+        ? activityActorForIdentity(identity)
+        : personActivityActor();
+    const { binding } = change;
+    await activity.emit({
+      ...actor,
+      category: 'config',
+      eventType: change.kind === 'created' ? 'config.binding_created' : 'config.binding_updated',
+      resourceType: 'binding',
+      resourceId: binding.id,
+      resourceLabel: `${binding.agentId} \u2192 ${binding.adapterId}`,
+      summary: CHAT_ROUTE_SUMMARY[change.kind](change),
+      linkPath: '/',
+    });
+  };
+}
+
 /**
  * The route-backed doors' deps, from the route deps the hand routes held.
  *
@@ -118,6 +161,7 @@ export function routeDoorDeps(
   | 'profileDoorDeps'
   | 'recordConnectionRemoved'
   | 'recordChatRouteRemoved'
+  | 'recordChatRouteChanged'
   | 'pushDoorDeps'
   | 'continueOptionsDeps'
   | 'canvasDocReadDeps'
@@ -138,10 +182,11 @@ export function routeDoorDeps(
     ...claimFeedDepsFrom(deps.relay !== undefined, deps.unclaimedChats),
     // The person's profile writes, on `/api/profile` beside its photo routes.
     ...(deps.profile && { profileDoorDeps: profileDoorDeps(deps.profile) }),
-    // A removed chat connection in the Activity feed, as the person (DOR-4978).
+    // A removed chat connection, and a chat route change, in the Activity feed (DOR-4978).
     ...(deps.relay?.activity && {
       recordConnectionRemoved: connectionRemovedRecorder(deps.relay.activity),
       recordChatRouteRemoved: chatRouteRemovedRecorder(deps.relay.activity),
+      recordChatRouteChanged: chatRouteChangedRecorder(deps.relay.activity),
     }),
     // The push devices and their key, on `/api/push` (DOR-4978).
     ...(deps.push && { pushDoorDeps: deps.push }),

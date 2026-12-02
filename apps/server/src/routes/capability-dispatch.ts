@@ -16,6 +16,7 @@
  * | A person must approve first | `202`, the approval payload (not an error) |
  * | A declared precheck refused (`http.precheck`): a part of DorkOS not started, spaces off, a hub | its problem (`503`, `404`, `409`), first |
  * | A caller that is not a person called a person-only capability (`http.audience: 'person'`) | `403` problem, `person_only` (from `registry.invoke`) |
+ * | An agent asked a person's capability whose card port takes it (`ports.agentCards`) | `428` card, or its refusal |
  * | The account-decision bar refused (`http.callerBar: 'account-decision'`) | its `403`/`401` problem, before the input is read |
  * | The person bar refused (`http.callerBar: 'person'`) | its `403` problem, before the input is read |
  * | The chat-turn bar refused (`http.callerBar: 'chat-turn'`, run in `registry.invoke`) | `403` problem, `chat_token_required`, before the input is read |
@@ -76,6 +77,7 @@ import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import { heldWifiOwner, personProof } from '../services/todos/caller.js';
 import { gateResponse, loggableRefusal, toolRefusalProblem } from './capability-refusals.js';
 import { holdConfirmFirst } from './capability-confirm-first.js';
+import { agentCardAnswer, type AgentCardPort } from './capability-agent-card.js';
 import { mountRefusesWifi } from './capability-wifi.js';
 import { requestAbortSignal } from './connector-owner-boundary.js';
 import { isDocOperatorAccount } from '../services/canvas/doc-channel/doc-source-policy.js';
@@ -163,6 +165,12 @@ export interface CapabilityDoorPorts {
   accountDecision?: AccountDecisionPolicy;
   /** Each declared precheck (`http.precheck`): its problem, or `undefined` to go on. */
   prechecks?: Partial<Record<HttpPrecheck, () => Problem | undefined>>;
+  /**
+   * By capability id, the owner's card an agent's ask on a person's capability
+   * goes on instead of `person_only`, where its hand route did that
+   * (`capability-agent-card.ts`): today only `relay.widen_binding`.
+   */
+  agentCards?: Readonly<Partial<Record<string, AgentCardPort>>>;
 }
 
 /**
@@ -229,6 +237,10 @@ export async function dispatchCapability(
   if (isFromWifi(facts) && mountRefusesWifi(capability)) {
     return problem(c, 'not_from_wifi', { detail: WIFI_ACTION_REFUSAL });
   }
+  // An agent's ask on a person's capability goes on the owner's card where its
+  // hand route put it there (DOR-4355 M4, A1 ruling R6), before `person_only`.
+  const card = agentCardAnswer(c, capability, dispatch.ports?.agentCards?.[id], input, facts);
+  if (card) return card;
 
   // An account-owner confirm-first capability runs the account owner bar first,
   // held or not, as the account writes always did (ADR 261125-114705, decision 4).
