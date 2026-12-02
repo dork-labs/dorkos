@@ -4,13 +4,24 @@
  * names the old id, even after a crash between the two or with the folder gone.
  * Real database, real stores, real files in a temp folder.
  */
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { agentIdFoldConfigured, installAgentIdFold } from '@dorkos/shared/agent-id-fold';
 import type { CommunityRef } from '@dorkos/shared/community-adapter';
 import { AgentRegistry, MeshCore } from '@dorkos/mesh';
-import { INSTANCE_ID_FILENAME } from '../../../../../lib/instance-id.js';
+import { getOrCreateInstanceId, INSTANCE_ID_FILENAME } from '../../../../../lib/instance-id.js';
+import { ExtensionSecretStore } from '../../../../../lib/secret-store/extension-secrets.js';
+import { ArrivalRecord } from '../../../../../services/core/permissions/arrival-record.js';
+import { PersonSetPermissions } from '../../../../../services/core/permissions/person-set-permissions.js';
 import { ActivityService } from '../../../../../services/activity/activity-service.js';
 import { AuditLog } from '../../../../../services/audit/audit-log.js';
 import { CommunityAgentEnrollmentStore } from '../../../../../services/communities/remote/agent-enrollment-store.js';
@@ -23,7 +34,16 @@ import {
   foldAgentIdsInDatabase,
   foldAgentIdsOnBoot,
 } from '../../fold-agent-ids.js';
-import { OLD, insertAgent, readJson, useFoldWorld, writeAgentFile } from './fold-fixture.js';
+import {
+  OLD,
+  insertAgent,
+  readJson,
+  useFoldWorld,
+  writeAgentFile,
+  writeJson,
+} from './fold-fixture.js';
+
+const quiet = { warn: () => {} };
 
 const world = useFoldWorld();
 const fold = (db = world().db) => foldAgentIdsInDatabase(db, { dorkHome: world().home });
@@ -33,7 +53,7 @@ const finish = () =>
     dorkHome: world().home,
     relayDir: world().ctx.relayDir,
     config: world().config,
-    activity: new ActivityService(world().db),
+    activityService: new ActivityService(world().db),
   });
 
 describe('the database half', () => {
@@ -102,6 +122,28 @@ describe('the database half', () => {
     ).toBe('member-made-up');
   });
 
+  it('finds a failed agent by its own id until its move lands (S-b)', () => {
+    const { db, home } = world();
+    insertAgent(db, OLD, path.join(home, 'support'));
+    db.$client.exec(
+      "CREATE TRIGGER refuse_fold BEFORE UPDATE OF id ON agents BEGIN SELECT RAISE(ABORT, 'refused'); END"
+    );
+    expect(fold().failed).toEqual([OLD]);
+
+    expect(new AgentRegistry(db).get(OLD)?.id).toBe(OLD);
+  });
+
+  it('never removes the agent holding the folded id when asked to remove the old name (A1, S-b)', () => {
+    const { db, home } = world();
+    insertAgent(db, world().fold.newId, path.join(home, 'first'));
+    insertAgent(db, OLD, path.join(home, 'second'));
+    fold();
+
+    expect(new AgentRegistry(db).remove(OLD)).toBe(true);
+
+    expect(db.$client.prepare('SELECT id FROM agents').all()).toEqual([{ id: world().fold.newId }]);
+  });
+
   it('leaves both agents alone when the folded id is already taken, and says so (A1)', () => {
     const { db, home } = world();
     insertAgent(db, world().fold.newId, path.join(home, 'first'));
@@ -149,10 +191,39 @@ describe('the database half', () => {
 });
 
 describe('the install id', () => {
-  it('folds nothing, and leaves the old agent alone, when the install id cannot be read (S2)', async () => {
+  it('never makes a new one once an agent was folded with it, so the salt cannot change (S-c)', async () => {
+    const { db, home } = world();
+    insertAgent(db, world().fold.newId, path.join(home, 'support'));
+    installAgentIdFold(undefined);
+    rmSync(path.join(home, INSTANCE_ID_FILENAME));
+
+    expect((await foldAgentIdsOnBoot(undefined, { db, dorkHome: home })).folded).toEqual([]);
+    expect(agentIdFoldConfigured()).toBe(false);
+    // Nothing else this run makes one either: telemetry gets an id written nowhere.
+    await getOrCreateInstanceId(home);
+    expect(existsSync(path.join(home, INSTANCE_ID_FILENAME))).toBe(false);
+  });
+
+  it('makes one on a first start with no folded agent, never over one that is there (N-6)', async () => {
     const { db, home } = world();
     installAgentIdFold(undefined);
     rmSync(path.join(home, INSTANCE_ID_FILENAME));
+    insertAgent(db, OLD, path.join(home, 'support'));
+
+    expect((await foldAgentIdsOnBoot(undefined, { db, dorkHome: home })).folded).toHaveLength(1);
+    const made = readFileSync(path.join(home, INSTANCE_ID_FILENAME), 'utf-8');
+    writeFileSync(path.join(home, INSTANCE_ID_FILENAME), '');
+    await getOrCreateInstanceId(home);
+    expect(readFileSync(path.join(home, INSTANCE_ID_FILENAME), 'utf-8')).toBe('');
+    expect(made).not.toBe('');
+  });
+
+  it('folds nothing, and leaves the old agent alone, when the install id cannot be read (S2)', async () => {
+    const { db, home } = world();
+    installAgentIdFold(undefined);
+    // There but unreadable: a folder where the file should be.
+    rmSync(path.join(home, INSTANCE_ID_FILENAME));
+    mkdirSync(path.join(home, INSTANCE_ID_FILENAME));
     insertAgent(db, OLD, path.join(home, 'support'));
 
     expect(await foldAgentIdsOnBoot(undefined, { db, dorkHome: home })).toEqual({
@@ -161,7 +232,7 @@ describe('the install id', () => {
       failed: [],
     });
     expect(agentIdFoldConfigured()).toBe(false);
-    expect(readdirSync(home)).not.toContain(INSTANCE_ID_FILENAME);
+    expect(readdirSync(path.join(home, INSTANCE_ID_FILENAME))).toEqual([]);
     expect(db.$client.prepare('SELECT id FROM agents').all()).toEqual([{ id: OLD }]);
   });
 });
@@ -289,19 +360,73 @@ describe('the disk half', () => {
     mesh.close();
   });
 
-  it('holds the agent when a permission record cannot be moved, and retries next start', async () => {
+  it('keeps a Blocked floor binding and the agent pending when permissions/ cannot be written (R2-M1)', async () => {
+    const { db, home } = world();
+    const dir = path.join(home, 'permissions');
+    insertAgent(db, OLD, path.join(home, 'gone'));
+    writeJson(path.join(dir, 'person-set-agent-permissions.json'), {
+      version: 1,
+      agents: { [OLD]: { areas: { files: 'blocked' } } },
+    });
+    chmodSync(dir, 0o555);
+    try {
+      fold();
+
+      const held = await finish();
+
+      const id = world().fold.newId;
+      expect(held).toEqual([id]);
+      const file = path.join(dir, 'person-set-agent-permissions.json');
+      expect(new PersonSetPermissions({ file, logger: quiet }).get(id)).toEqual({
+        areas: { files: 'blocked' },
+      });
+      const arrivals = new ArrivalRecord({
+        file: path.join(dir, 'pending-arrivals.json'),
+        logger: quiet,
+        held,
+      });
+      expect(arrivals.isPending(id)).toBe(true);
+      // Held in memory only: nothing is queued for a screen that would rewrite its file.
+      expect(arrivals.pendingIds()).toEqual([]);
+      expect(readJson(path.join(home, AGENT_ID_FOLDS_DONE_FILE))).toEqual([]);
+    } finally {
+      chmodSync(dir, 0o755);
+    }
+  });
+
+  it('holds nobody when a store that can only narrow fails, and retries it (S-a)', async () => {
     const { db, home } = world();
     insertAgent(db, OLD, path.join(home, 'gone'));
-    mkdirSync(path.join(home, 'permissions', 'person-set-agent-permissions.json'), {
-      recursive: true,
-    });
+    const secrets = new ExtensionSecretStore('mcp-oauth', home);
+    await secrets.set(`${OLD}:mail:tokens`, '{"access_token":"made-up"}');
+    const folder = path.join(home, 'extension-secrets');
+    chmodSync(folder, 0o555);
+    try {
+      fold();
+
+      expect(await finish()).toEqual([]);
+
+      expect(existsSync(path.join(home, 'permissions', 'pending-arrivals.json'))).toBe(false);
+      expect(readJson(path.join(home, AGENT_ID_FOLDS_DONE_FILE))).toEqual([]);
+    } finally {
+      chmodSync(folder, 0o755);
+    }
+  });
+
+  it('finishes every fold when another agent file does not parse (S-f)', async () => {
+    const { db, home } = world();
+    insertAgent(db, OLD, path.join(home, 'gone'));
+    const broken = path.join(home, 'broken');
+    insertAgent(db, '01JQXYZBR0KENAGENT00000000', broken, { name: 'broken' });
+    mkdirSync(path.join(broken, '.dork'), { recursive: true });
+    writeFileSync(
+      path.join(broken, '.dork', 'agent.json'),
+      '{ "id": "01JQXYZBR0KENAGENT00000000", '
+    );
     fold();
 
     await finish();
 
-    expect(readJson(path.join(home, 'permissions', 'pending-arrivals.json'))).toEqual([
-      world().fold.newId,
-    ]);
-    expect(readJson(path.join(home, AGENT_ID_FOLDS_DONE_FILE))).toEqual([]);
+    expect(readJson(path.join(home, AGENT_ID_FOLDS_DONE_FILE))).toEqual([OLD]);
   });
 });

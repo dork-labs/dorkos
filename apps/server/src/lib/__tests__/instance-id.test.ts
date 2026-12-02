@@ -60,7 +60,7 @@ describe('getOrCreateInstanceId', () => {
 
     expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
     expect(mockMkdir).toHaveBeenCalledWith(DORK_HOME, { recursive: true });
-    expect(mockWriteFile).toHaveBeenCalledWith(ID_PATH, id, 'utf8');
+    expect(mockWriteFile).toHaveBeenCalledWith(ID_PATH, id, { encoding: 'utf8', flag: 'wx' });
   });
 
   it('returns the same UUID across two calls', async () => {

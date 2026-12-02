@@ -32,6 +32,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { readManifest } from '@dorkos/shared/manifest';
+import { namesAgent } from '@dorkos/shared/agent-id-fold';
 import { logger } from '../../../lib/logger.js';
 
 /**
@@ -146,7 +147,9 @@ export class DeclaredReaders {
    * @param id - Its id, the task's {@link taskNameKey}, or the agent's folder.
    */
   has(kind: DeclaredReaderKind, id: string): boolean {
-    return this.ids[kind].has(id);
+    if (this.ids[kind].has(id)) return true;
+    // An agent still marked under its old name stays marked (DOR-5604).
+    return kind === 'agent' && [...this.ids.agent].some((key) => namesAgent(key, id));
   }
 
   /**

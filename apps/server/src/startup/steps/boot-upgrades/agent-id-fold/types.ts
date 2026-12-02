@@ -10,10 +10,13 @@ export interface FoldedAgentId {
   readonly newId: string;
 }
 
-/** The config sections the fold moves agent ids in. */
+/**
+ * The config leaves the fold moves agent ids in, read and written one leaf at a
+ * time so nothing else in a section is written back (no defaults frozen in).
+ */
 export interface AgentIdConfigPort {
-  get(section: 'cloud' | 'extensions' | 'harness' | 'permissions'): unknown;
-  set(section: 'cloud' | 'extensions' | 'harness' | 'permissions', value: unknown): void;
+  getDot(key: string): unknown;
+  setDot(key: string, value: unknown): unknown;
 }
 
 /** Where the disk half reads and writes. */

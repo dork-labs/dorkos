@@ -109,3 +109,28 @@ export function foldManifestIdentity(raw: unknown): unknown {
     ...(DORK_ID_PATTERN.test(raw.id) ? { localNames: [raw.id] } : {}),
   };
 }
+
+/**
+ * Whether `key` names `agentId`: it is that id, or an old name that folds to it.
+ * How a record kept by agent id reads through the fold (DOR-5604), so an entry
+ * still under the old name applies to the agent whether or not it was moved.
+ *
+ * @param key - A key a record holds.
+ * @param agentId - The agent's id now.
+ */
+export function namesAgent(key: string, agentId: string): boolean {
+  return key === agentId || (!AGENT_ID_PATTERN.test(key) && foldAgentId(key) === agentId);
+}
+
+/**
+ * The value a record keeps for `agentId`: under its id, else under an old name
+ * that folds to it (see {@link namesAgent}).
+ *
+ * @param record - The record's entries.
+ * @param agentId - The agent's id now.
+ */
+export function readThroughFold<T>(record: ReadonlyMap<string, T>, agentId: string): T | undefined {
+  if (record.has(agentId)) return record.get(agentId);
+  for (const [key, value] of record) if (namesAgent(key, agentId)) return value;
+  return undefined;
+}

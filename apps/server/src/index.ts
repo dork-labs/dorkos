@@ -210,10 +210,10 @@ async function start() {
   // Before anything reads an agent id: rows first, then what is on disk (DOR-5604).
   await foldAgentIdsOnBoot(refs, { db, dorkHome });
   const upToCoreStores = { ...upToDatabase, ...(await wireCoreStores(refs, upToDatabase)) };
-  await finishAgentIdFoldOnBoot(refs, { db, dorkHome, activity: upToCoreStores.activityService });
+  const heldAgentIds = await finishAgentIdFoldOnBoot(refs, upToCoreStores);
   const upToSessionServices = {
     ...upToCoreStores,
-    ...(await wireSessionServices(refs, upToCoreStores)),
+    ...(await wireSessionServices(refs, { ...upToCoreStores, heldAgentIds })),
   };
   const upToRuntimes = {
     ...upToSessionServices,

@@ -254,4 +254,17 @@ describe('a hand-written agent id', () => {
     });
     mesh.close();
   });
+
+  it('sets a face the file holds as null, so the file stays one the schema reads (S-e)', async () => {
+    const base = await makeTempDir();
+    const dir = path.join(base, 'null-face');
+    await handWritten(dir, { color: null, icon: '' });
+    const mesh = new MeshCore({ db, defaultScanRoot: base, logger: quietLogger() });
+
+    const registered = await mesh.registerByPath(dir, {});
+
+    expect(await onDisk(dir)).toMatchObject({ id: registered.id, ...seedAgentFace(OLD) });
+    expect(await mesh.syncFromDisk(dir)).toBe('synced');
+    mesh.close();
+  });
 });

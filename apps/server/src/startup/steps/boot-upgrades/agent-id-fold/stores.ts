@@ -11,6 +11,9 @@
  *
  * Each mover reads what is on disk first, so running it again does nothing, and
  * throws when it cannot read or write, so the fold is tried again next boot.
+ * A store marked `permission` is one whose loss would WIDEN the agent: when its
+ * move fails, the boot step holds the agent pending in memory for this run. A
+ * failed move anywhere else can only narrow, so it is logged and retried.
  *
  * @module startup/steps/boot-upgrades/agent-id-fold/stores
  */
@@ -34,7 +37,7 @@ export interface AgentIdStore {
   readonly why: string;
   /** For `moved`: the move. */
   readonly move?: Mover;
-  /** A permission or a pending mark: when its move fails, the agent is held. */
+  /** Its loss would widen the agent: when its move fails, the agent is held in memory. */
   readonly permission?: boolean;
 }
 
@@ -102,8 +105,11 @@ const moveMailboxes: Mover = async (ctx, fold) => {
       let files: string[];
       try {
         files = await fs.readdir(path.join(mailboxes, name, sub));
-      } catch {
-        continue;
+      } catch (err) {
+        // Only a folder that is not there is skipped: any other failure keeps
+        // the old mailbox, mail and all, for the next start.
+        if ((err as NodeJS.ErrnoException).code === 'ENOENT') continue;
+        throw err;
       }
       await fs.mkdir(path.join(mailboxes, target, sub), { recursive: true, mode: 0o700 });
       for (const file of files) {
@@ -260,51 +266,45 @@ function moveEntries(list: unknown, fold: FoldedAgentId): unknown[] | undefined 
   return changed ? [...new Set(next)] : undefined;
 }
 
+/** How a config leaf holds agent ids. */
+export type ConfigLeaf = 'list' | 'by-extension' | 'record';
+
+/** Each `config.json` leaf that holds agent ids, and its shape. */
+export const AGENT_ID_CONFIG_LEAVES: Readonly<Record<string, ConfigLeaf>> = {
+  'cloud.credits.agents': 'list',
+  'extensions.forwardAgents': 'by-extension',
+  'harness.approvedFolderConfig': 'list',
+  'harness.refusedFolderConfig': 'list',
+  'harness.approvedFolderConfigParts': 'record',
+  'permissions.approvedFolderAllows': 'list',
+  'permissions.refusedFolderAllows': 'list',
+  'permissions.approvedFolderAllowRules': 'record',
+};
+
 /**
- * The `config.json` keys that hold agent ids (see {@link AGENT_ID_CONFIG_KEYS}),
- * moved through the config manager so its schema and migrations apply.
+ * The `config.json` leaves that hold agent ids (see {@link AGENT_ID_CONFIG_KEYS}),
+ * moved one leaf at a time through the config manager.
  */
 const moveConfig: Mover = async (ctx, fold) => {
-  const cloud = ctx.config.get('cloud') as { credits?: { agents?: unknown } } | undefined;
-  const credits = moveEntries(cloud?.credits?.agents, fold);
-  if (cloud?.credits && credits) {
-    ctx.config.set('cloud', { ...cloud, credits: { ...cloud.credits, agents: credits } });
-  }
-  const extensions = ctx.config.get('extensions') as { forwardAgents?: unknown } | undefined;
-  if (extensions && isRecord(extensions.forwardAgents)) {
-    let changed = false;
-    const forwardAgents: Record<string, unknown> = {};
-    for (const [extensionId, list] of Object.entries(extensions.forwardAgents)) {
-      const next = moveEntries(list, fold);
-      forwardAgents[extensionId] = next ?? list;
-      changed ||= next !== undefined;
-    }
-    if (changed) ctx.config.set('extensions', { ...extensions, forwardAgents });
-  }
-  for (const [section, lists, records] of [
-    ['harness', ['approvedFolderConfig', 'refusedFolderConfig'], ['approvedFolderConfigParts']],
-    ['permissions', ['approvedFolderAllows', 'refusedFolderAllows'], ['approvedFolderAllowRules']],
-  ] as const) {
-    const value = ctx.config.get(section) as Record<string, unknown> | undefined;
-    if (!value) continue;
-    const next: Record<string, unknown> = { ...value };
-    let changed = false;
-    for (const key of lists) {
-      const moved = moveEntries(value[key], fold);
-      if (moved) {
-        next[key] = moved;
-        changed = true;
+  for (const [key, shape] of Object.entries(AGENT_ID_CONFIG_LEAVES)) {
+    const value = ctx.config.getDot(key);
+    let next: unknown;
+    if (shape === 'list') {
+      next = moveEntries(value, fold);
+    } else if (shape === 'record' && isRecord(value)) {
+      const record = { ...value };
+      next = moveKey(record, fold) ? record : undefined;
+    } else if (shape === 'by-extension' && isRecord(value)) {
+      let changed = false;
+      const record: Record<string, unknown> = {};
+      for (const [extensionId, list] of Object.entries(value)) {
+        const moved = moveEntries(list, fold);
+        record[extensionId] = moved ?? list;
+        changed ||= moved !== undefined;
       }
+      next = changed ? record : undefined;
     }
-    for (const key of records) {
-      if (!isRecord(value[key])) continue;
-      const record = { ...value[key] };
-      if (moveKey(record, fold)) {
-        next[key] = record;
-        changed = true;
-      }
-    }
-    if (changed) ctx.config.set(section, next);
+    if (next !== undefined) ctx.config.setDot(key, next);
   }
 };
 
@@ -328,7 +328,7 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
     why: "written back with the folded id, and other agents' reportsTo/createdBy patched (by the fold step itself)",
   },
   'relay/mailboxes/<subject>': moved('mail moves to the folded subject, owner kept', moveMailboxes),
-  'access-rules.json': moved(
+  'relay/access-rules.json': moved(
     'rules naming the old subject point at the folded one',
     moveAccessRules,
     true
@@ -346,14 +346,12 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
     true
   ),
   'observed-agent-permissions.json': moved(
-    'the last-seen settings an outside edit is told against',
-    keyedFile(['permissions', 'observed-agent-permissions.json']),
-    true
+    'the last-seen settings an outside edit is told against; read through the fold meanwhile',
+    keyedFile(['permissions', 'observed-agent-permissions.json'])
   ),
   'observed-agent-execution.json': moved(
-    'the last-seen execution settings a schedule is held against',
-    keyedFile(['permissions', 'observed-agent-execution.json']),
-    true
+    'the last-seen execution settings a schedule is held against; read through the fold meanwhile',
+    keyedFile(['permissions', 'observed-agent-execution.json'])
   ),
   'declared-outside-readers.json': moved(
     'an agent that said it reads outside text stays marked',
@@ -366,15 +364,17 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
   ),
   'agent-dms.json': moved('whether the agent takes direct messages in a space', moveAgentDms),
   'extension-secrets/mcp-oauth.json': moved(
-    "the agent's MCP sign-ins, keyed <agentId>:<server>",
-    moveMcpSignIns,
-    true
+    "the agent's MCP sign-ins, keyed <agentId>:<server>; a failed move only signs it out",
+    moveMcpSignIns
   ),
   'browser-profiles/agent-<id>': moved(
     "the agent's own browser profile folder",
     moveOwnBrowserFolder
   ),
-  'config.json': moved('the keys in AGENT_ID_CONFIG_KEYS', moveConfig, true),
+  'config.json': moved(
+    'the keys in AGENT_ID_CONFIG_KEYS; a failed move only asks a person again',
+    moveConfig
+  ),
 
   // Kept, with the reason.
   'agent-id-folds.json': {
@@ -479,6 +479,27 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
   'wake-agents-from.json': notKeyed('space connection side record, by owner and ref'),
   'warm-processes.json': notKeyed('warm processes, by session'),
   'workspace.json': notKeyed('a workspace, by path'),
+  '-${threadId}.jsonl': notKeyed("a Codex thread's file, by thread"),
+  '${accountId}.json': notKeyed('a usage ledger, by runtime account'),
+  '${contained}.jsonl': notKeyed('a debug read of a transcript, by path'),
+  '${digest}.json': notKeyed("a mini app's project settings, by digest"),
+  '${extensionId}.json': notKeyed("a mini app's secrets or settings, by extension"),
+  '${folder}record.json': notKeyed("a space's takedown record"),
+  '${id}.jsonl': notKeyed('a transcript, by session'),
+  '${IMPLICIT_ACCOUNT_ID}.json': notKeyed('a usage ledger, by runtime account'),
+  '${key}.json': notKeyed("a connection's app actions, by connector"),
+  '${key}.workspace.json': notKeyed('a workspace sidecar, by workspace'),
+  '${name}.json': notKeyed('a space settings cache, or a protocol schema, by name'),
+  '${session.id}.jsonl': notKeyed('a transcript, by session'),
+  '${sessionId}.json': notKeyed('a transcript index, by session'),
+  '${sessionId}.jsonl': notKeyed('a transcript, by session'),
+  'bindings.discarded-${stamp}.json': notKeyed(
+    'a backup of discarded chat bindings, history as written'
+  ),
+  'room-<slug-or-id>-<YYYY-MM-DD>.jsonl': notKeyed("a room's export, by room"),
+  'slot-${slot}.json': notKeyed('a load-gate slot'),
+  'through-${id}.json': notKeyed('a load-gate ticket'),
+  'trace-${stamp}.jsonl': notKeyed('a trace file, by time'),
 };
 
 /**
@@ -499,20 +520,4 @@ export const AGENT_ID_CONFIG_KEYS: Readonly<Record<string, string>> = {
 /** The movers, in the order the disk half runs them. */
 export function storeMovers(): readonly (readonly [string, AgentIdStore])[] {
   return Object.entries(AGENT_ID_STORES).filter(([, store]) => store.move !== undefined);
-}
-
-/**
- * Hold an agent at its screen (review D1): its own settings are narrowed until
- * a screen writes them back. What a failed permission move falls back to.
- *
- * @param ctx - Where the record is.
- * @param agentId - The agent to hold.
- * @throws When the record cannot be read or written.
- */
-export async function holdAgent(ctx: AgentIdDiskContext, agentId: string): Promise<void> {
-  const file = path.join(ctx.dorkHome, 'permissions', 'pending-arrivals.json');
-  const raw = (await readJson(file)) ?? [];
-  if (!Array.isArray(raw)) throw new Error(`${file} is not a list`);
-  if (raw.includes(agentId)) return;
-  await writeFileAtomic(file, JSON.stringify([...raw, agentId]));
 }

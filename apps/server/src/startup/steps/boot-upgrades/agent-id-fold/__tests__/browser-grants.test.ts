@@ -100,4 +100,43 @@ describe('moveBrowserGrants', () => {
     expect(moved).toEqual({ moved: 0, dropped: 2 });
     expect(grantsOf()).toEqual([]);
   });
+
+  it("signs again another agent's checked grant on the renamed own profile (N-1)", () => {
+    const { folder } = granted();
+    const { db, home, fold } = world();
+    const otherFolder = path.join(home, 'agents', 'other');
+    mkdirSync(otherFolder, { recursive: true });
+    const OTHER = '01JQXYZ0THERAGENT000000000';
+    insertAgent(db, OTHER, otherFolder);
+    db.$client
+      .prepare(
+        "INSERT INTO agent_browser_profile_agents (profile_id, agent_id, created_at, signature) VALUES (?, ?, '2026-12-01T00:00:00Z', ?)"
+      )
+      .run(
+        `agent-${OLD}`,
+        OTHER,
+        signBinding(KEY, {
+          profileId: `agent-${OLD}`,
+          agentId: OTHER,
+          agentFolder: realpathSync(otherFolder),
+          createdAt: '2026-12-01T00:00:00Z',
+        })
+      );
+
+    const moved = db.transaction(() =>
+      moveBrowserGrants(db.$client, fold, { key: readBindingKey(home), projectPath: folder })
+    );
+
+    expect(moved).toEqual({ moved: 3, dropped: 0 });
+    expect(grantsOf().find((grant) => grant.agentId === OTHER)).toEqual({
+      profileId: `agent-${fold.newId}`,
+      agentId: OTHER,
+      signature: signBinding(KEY, {
+        profileId: `agent-${fold.newId}`,
+        agentId: OTHER,
+        agentFolder: realpathSync(otherFolder),
+        createdAt: '2026-12-01T00:00:00Z',
+      }),
+    });
+  });
 });

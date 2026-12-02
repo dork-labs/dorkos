@@ -9,7 +9,8 @@ import { describe, expect, it } from 'vitest';
 import { ExtensionSecretStore } from '../../../../../lib/secret-store/extension-secrets.js';
 import { ArrivalRecord } from '../../../../../services/core/permissions/arrival-record.js';
 import { PersonSetPermissions } from '../../../../../services/core/permissions/person-set-permissions.js';
-import { AGENT_ID_STORES, holdAgent } from '../stores.js';
+import { DeclaredReaders } from '../../../../../services/core/turn-power/declared-readers.js';
+import { AGENT_ID_STORES } from '../stores.js';
 import { OLD, readJson, useFoldWorld, writeJson } from './fold-fixture.js';
 
 const world = useFoldWorld();
@@ -75,20 +76,37 @@ describe('the permission records', () => {
     });
   });
 
-  it('holds the agent when a permission record cannot be read, so nothing widens', async () => {
-    // A folder where the record should be: unreadable as a file.
-    mkdirSync(path.join(world().home, 'permissions', 'person-set-agent-permissions.json'), {
-      recursive: true,
+  it('reads every permission record through the fold, so an entry not yet moved still binds', () => {
+    const dir = path.join(world().home, 'permissions');
+    writeJson(path.join(dir, 'person-set-agent-permissions.json'), {
+      version: 1,
+      agents: { [OLD]: { areas: { files: 'blocked' } } },
     });
-    await expect(move('person-set-agent-permissions.json')).rejects.toThrow();
-
-    await holdAgent(world().ctx, world().fold.newId);
-
-    const arrivals = new ArrivalRecord({
-      file: path.join(world().home, 'permissions', 'pending-arrivals.json'),
-      logger: quiet,
+    writeJson(path.join(dir, 'pending-arrivals.json'), [OLD]);
+    writeJson(path.join(dir, 'declared-outside-readers.json'), {
+      version: 1,
+      agents: { [OLD]: true },
+      tasks: {},
     });
-    expect(arrivals.isPending(world().fold.newId)).toBe(true);
+    const id = world().fold.newId;
+
+    expect(
+      new PersonSetPermissions({
+        file: path.join(dir, 'person-set-agent-permissions.json'),
+        logger: quiet,
+      }).get(id)
+    ).toEqual({ areas: { files: 'blocked' } });
+    expect(
+      new ArrivalRecord({ file: path.join(dir, 'pending-arrivals.json'), logger: quiet }).isPending(
+        id
+      )
+    ).toBe(true);
+    expect(
+      new DeclaredReaders({
+        file: path.join(dir, 'declared-outside-readers.json'),
+        logger: quiet,
+      }).has('agent', id)
+    ).toBe(true);
   });
 });
 
@@ -188,7 +206,7 @@ describe('Relay', () => {
     writeJson(path.join(relay, 'agent-sessions.json'), { [OLD]: { sdkSessionId: 's' } });
     writeJson(path.join(relay, 'bindings.json'), { bindings: [{ id: 'b', agentId: OLD }] });
 
-    await move('access-rules.json');
+    await move('relay/access-rules.json');
     await move('agent-sessions.json');
     await move('bindings.json');
 

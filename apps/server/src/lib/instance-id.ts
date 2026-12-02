@@ -40,17 +40,44 @@ export const INSTANCE_ID_FILENAME = 'telemetry-install-id';
  */
 export async function getOrCreateInstanceId(dorkHome: string): Promise<string> {
   const filePath = path.join(dorkHome, INSTANCE_ID_FILENAME);
-  try {
-    const existing = await fs.readFile(filePath, 'utf8');
-    const trimmed = existing.trim();
-    if (trimmed) return trimmed;
-  } catch {
-    // File missing or unreadable — fall through to generate a new id.
+  const read = async () => {
+    try {
+      return (await fs.readFile(filePath, 'utf8')).trim() || undefined;
+    } catch (err) {
+      return (err as NodeJS.ErrnoException).code === 'ENOENT' ? null : undefined;
+    }
+  };
+  const existing = await read();
+  if (existing) return existing;
+  // Made only when the file is missing, never over one that is there but empty or
+  // unreadable, and never while the agent id fold forbids it (DOR-5604): this id
+  // also salts agent ids, so a new one would give an agent another id.
+  if (existing === null && creationAllowed) {
+    const id = randomUUID();
+    await fs.mkdir(dorkHome, { recursive: true });
+    try {
+      await fs.writeFile(filePath, id, { encoding: 'utf8', flag: 'wx' });
+      return id;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+      const raced = await read();
+      if (raced) return raced;
+    }
   }
-  const id = randomUUID();
-  await fs.mkdir(dorkHome, { recursive: true });
-  await fs.writeFile(filePath, id, 'utf8');
-  return id;
+  // A telemetry id for this run only, written nowhere.
+  return (processOnlyId ??= randomUUID());
+}
+
+let creationAllowed = true;
+let processOnlyId: string | undefined;
+
+/**
+ * Stop {@link getOrCreateInstanceId} making the file for the rest of this run:
+ * the agent id fold calls it when agents were folded with an id that is now
+ * missing, so nothing mints a different salt (DOR-5604).
+ */
+export function forbidInstanceIdCreation(): void {
+  creationAllowed = false;
 }
 
 /**
@@ -67,4 +94,10 @@ export async function readInstanceId(dorkHome: string): Promise<string | undefin
   } catch {
     return undefined;
   }
+}
+
+/** Let {@link getOrCreateInstanceId} make the file again, and forget this run's id. For tests only. */
+export function resetInstanceIdCreationForTests(): void {
+  creationAllowed = true;
+  processOnlyId = undefined;
 }

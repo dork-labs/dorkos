@@ -22,6 +22,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { AgentPermissions } from '@dorkos/shared/permissions';
+import { readThroughFold } from '@dorkos/shared/agent-id-fold';
 
 /** Where the record lives, and where to report a failure. */
 export interface PersonSetPermissionsDeps {
@@ -108,7 +109,8 @@ export class PersonSetPermissions {
    */
   get(agentId: string): AgentPermissions | undefined {
     if (!this.isSeeded()) return undefined;
-    return this.agents.get(agentId);
+    // An entry still under an agent's old name applies to it (DOR-5604).
+    return readThroughFold(this.agents, agentId);
   }
 
   /**

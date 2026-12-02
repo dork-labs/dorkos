@@ -9,8 +9,8 @@
  * saying why.
  *
  * The write edits the file's text ({@link patchRawJson}): it sets `id`, records
- * the old one in `localNames`, and adds the face the app showed only when the
- * file has none. Every other key, a mistyped setting included, and every other
+ * the old one in `localNames`, and sets the face the app showed only when the
+ * file has none it can read. Every other key, a mistyped setting included, and every other
  * byte stay as the person wrote them.
  *
  * @module mesh/agent-id-write-back
@@ -107,8 +107,8 @@ export async function writeBackFoldedId(
     set: {
       id: manifest.id,
       ...(keepName || 'localNames' in raw! ? { localNames: keepName ? [oldId] : [] } : {}),
-    },
-    add: {
+      // A face that is missing, empty or not text (`null`) is set, never left: the
+      // file must stay one the schema reads.
       ...(present(raw!.color) ? {} : { color: manifest.color }),
       ...(present(raw!.icon) ? {} : { icon: manifest.icon }),
     },

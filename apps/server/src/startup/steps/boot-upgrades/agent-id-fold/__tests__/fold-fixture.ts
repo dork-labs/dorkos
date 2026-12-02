@@ -11,7 +11,10 @@ import { agents, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { foldAgentId, installAgentIdFold } from '@dorkos/shared/agent-id-fold';
 import { configureAgentIdFold } from '../../../../../lib/identity/agent-id-fold.js';
-import { INSTANCE_ID_FILENAME } from '../../../../../lib/instance-id.js';
+import {
+  INSTANCE_ID_FILENAME,
+  resetInstanceIdCreationForTests,
+} from '../../../../../lib/instance-id.js';
 import type { AgentIdConfigPort, AgentIdDiskContext, FoldedAgentId } from '../types.js';
 
 /** The hand-written id every test folds. */
@@ -28,13 +31,29 @@ export interface FoldWorld {
   ctx: AgentIdDiskContext;
 }
 
-/** A config port over plain values, as the config manager would hold them. */
+/** A config port over plain values, read and written by dot path like the config manager. */
 export function configOver(values: Record<string, unknown>): FoldWorld['config'] {
+  const parentOf = (key: string): [Record<string, unknown> | undefined, string] => {
+    const parts = key.split('.');
+    let node: unknown = values;
+    for (const part of parts.slice(0, -1)) {
+      node = node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined;
+    }
+    return [
+      node && typeof node === 'object' ? (node as Record<string, unknown>) : undefined,
+      parts.at(-1)!,
+    ];
+  };
   return {
     values,
-    get: (section) => structuredClone(values[section]),
-    set: (section, value) => {
-      values[section] = structuredClone(value);
+    getDot: (key) => {
+      const [parent, leaf] = parentOf(key);
+      return structuredClone(parent?.[leaf]);
+    },
+    setDot: (key, value) => {
+      const [parent, leaf] = parentOf(key);
+      if (!parent) throw new Error(`no section for ${key}`);
+      parent[leaf] = structuredClone(value);
     },
   };
 }
@@ -57,6 +76,7 @@ export function useFoldWorld(): () => FoldWorld {
   });
   afterEach(() => {
     installAgentIdFold(undefined);
+    resetInstanceIdCreationForTests();
     if (world) rmSync(world.home, { recursive: true, force: true });
     world = undefined;
   });

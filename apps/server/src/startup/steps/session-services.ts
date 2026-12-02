@@ -109,6 +109,8 @@ export interface WireSessionServicesInput {
   db: OpenConfigAndDatabaseResult['db'];
   activityService: WireCoreStoresResult['activityService'];
   dorkHome: ClaimDataDirectoryResult['dorkHome'];
+  /** Agents the boot fold holds pending in memory this run (DOR-5604). */
+  heldAgentIds?: readonly string[];
 }
 
 /**
@@ -236,6 +238,7 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   const arrivalRecord = new ArrivalRecord({
     file: path.join(dorkHome, 'permissions', 'pending-arrivals.json'),
     logger,
+    held: built.heldAgentIds,
   });
   // What a person set for each agent, kept where no agent can write: the floor
   // its own settings file can tighten but never loosen (DOR-3107).

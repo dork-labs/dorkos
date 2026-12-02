@@ -151,7 +151,7 @@ describe('rekeyAgentRows', () => {
     ]);
   });
 
-  it('moves an id named deep inside a JSON column, and leaves other text alone', () => {
+  it('moves an agentId field deep inside a JSON column, and leaves a name equal to it alone', () => {
     db.$client
       .prepare(
         `INSERT INTO activity_events (id, occurred_at, actor_type, actor_label, category, event_type, summary, metadata, created_at)
@@ -159,7 +159,7 @@ describe('rekeyAgentRows', () => {
       )
       .run({
         metadata: JSON.stringify({
-          changes: [{ target: { agentId: OLD, note: `not ${OLD}` } }],
+          changes: [{ target: { agentId: OLD, agentName: OLD, note: `not ${OLD}` } }],
         }),
       });
 
@@ -169,7 +169,7 @@ describe('rekeyAgentRows', () => {
       metadata: string;
     };
     expect(JSON.parse(row.metadata)).toEqual({
-      changes: [{ target: { agentId: NEW, note: `not ${OLD}` } }],
+      changes: [{ target: { agentId: NEW, agentName: OLD, note: `not ${OLD}` } }],
     });
   });
 });

@@ -397,8 +397,16 @@ export class AgentRegistry {
     return outcome.moved;
   }
 
-  /** The id a name stands for here: a ULID unchanged, an old name folded (DOR-5604). */
+  /**
+   * The id a name stands for here (DOR-5604): the row with exactly that id when
+   * there is one (a ULID, or an old name whose move has not landed yet), else
+   * the old name folded.
+   */
   private idOf(name: string): string {
+    if (AGENT_ID_PATTERN.test(name)) return name;
+    if (this.db.select({ id: agents.id }).from(agents).where(eq(agents.id, name)).get()) {
+      return name;
+    }
     return foldAgentId(name) ?? name;
   }
 
@@ -583,7 +591,11 @@ export class AgentRegistry {
    * @returns The agent entry with health fields, or undefined if not found
    */
   getWithHealth(id: string): AgentHealthEntry | undefined {
-    const rows = this.db.select().from(agents).where(eq(agents.id, id)).all();
+    const rows = this.db
+      .select()
+      .from(agents)
+      .where(eq(agents.id, this.idOf(id)))
+      .all();
     const row = rows[0];
     return row ? this.rowToHealthEntry(row) : undefined;
   }

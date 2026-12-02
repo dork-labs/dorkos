@@ -54,64 +54,81 @@ export function moveBrowserGrants(
   fold: FoldedAgentId,
   deps: { key: Buffer | undefined; projectPath: string }
 ): BrowserGrantMove {
+  const oldOwn = ownProfileId(fold.oldId);
+  const newOwn = ownProfileId(fold.newId);
+  // Every grant the move touches: the agent's own, and any other agent's on the
+  // agent's own profile, which is renamed. Each is checked as it stands now.
   const grants = sqlite
     .prepare(
-      'SELECT profile_id AS profileId, created_at AS createdAt, signature FROM agent_browser_profile_agents WHERE agent_id = ?'
+      'SELECT profile_id AS profileId, agent_id AS agentId, created_at AS createdAt, signature FROM agent_browser_profile_agents WHERE agent_id = ? OR profile_id = ?'
     )
-    .all(fold.oldId) as { profileId: string; createdAt: string; signature: string }[];
-  let folder: string | undefined;
-  try {
-    folder = realpathSync(deps.projectPath);
-  } catch {
-    folder = undefined;
-  }
-  const valid = grants.filter(
-    (grant) =>
+    .all(fold.oldId, oldOwn) as {
+    profileId: string;
+    agentId: string;
+    createdAt: string;
+    signature: string;
+  }[];
+  const folderOf = (agentId: string): string | undefined => {
+    const projectPath =
+      agentId === fold.oldId
+        ? deps.projectPath
+        : (
+            sqlite.prepare('SELECT project_path AS path FROM agents WHERE id = ?').get(agentId) as
+              { path: string } | undefined
+          )?.path;
+    if (projectPath === undefined) return undefined;
+    try {
+      return realpathSync(projectPath);
+    } catch {
+      return undefined;
+    }
+  };
+  const checked = grants.flatMap((grant) => {
+    const folder = folderOf(grant.agentId);
+    const valid =
       deps.key !== undefined &&
       folder !== undefined &&
       grant.signature ===
         signBinding(deps.key, {
           profileId: grant.profileId,
-          agentId: fold.oldId,
+          agentId: grant.agentId,
           agentFolder: folder,
           createdAt: grant.createdAt,
-        })
-  );
+        });
+    return valid ? [{ ...grant, folder: folder! }] : [];
+  });
 
-  const oldOwn = ownProfileId(fold.oldId);
-  const newOwn = ownProfileId(fold.newId);
   const own = sqlite
     .prepare('SELECT label, created_at AS createdAt FROM agent_browser_profiles WHERE id = ?')
     .get(oldOwn) as { label: string; createdAt: string } | undefined;
+  sqlite
+    .prepare('DELETE FROM agent_browser_profile_agents WHERE agent_id = ? OR profile_id = ?')
+    .run(fold.oldId, oldOwn);
   if (own) {
     sqlite
       .prepare(
         'INSERT OR IGNORE INTO agent_browser_profiles (id, label, created_at) VALUES (?, ?, ?)'
       )
       .run(newOwn, own.label, own.createdAt);
-    sqlite
-      .prepare('UPDATE agent_browser_profile_agents SET profile_id = ? WHERE profile_id = ?')
-      .run(newOwn, oldOwn);
     sqlite.prepare('DELETE FROM agent_browser_profiles WHERE id = ?').run(oldOwn);
   }
-
-  sqlite.prepare('DELETE FROM agent_browser_profile_agents WHERE agent_id = ?').run(fold.oldId);
   const insert = sqlite.prepare(
     'INSERT OR REPLACE INTO agent_browser_profile_agents (profile_id, agent_id, created_at, signature) VALUES (?, ?, ?, ?)'
   );
-  for (const grant of valid) {
+  for (const grant of checked) {
     const profileId = grant.profileId === oldOwn ? newOwn : grant.profileId;
+    const agentId = grant.agentId === fold.oldId ? fold.newId : grant.agentId;
     insert.run(
       profileId,
-      fold.newId,
+      agentId,
       grant.createdAt,
       signBinding(deps.key!, {
         profileId,
-        agentId: fold.newId,
-        agentFolder: folder!,
+        agentId,
+        agentFolder: grant.folder,
         createdAt: grant.createdAt,
       })
     );
   }
-  return { moved: valid.length, dropped: grants.length - valid.length };
+  return { moved: checked.length, dropped: grants.length - checked.length };
 }

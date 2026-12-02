@@ -7,7 +7,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { AGENT_ID_CONFIG_KEYS, AGENT_ID_STORES } from '../stores.js';
+import { lexWithoutComments } from '../../../../../../../../scripts/lib/code-only.mjs';
+import { AGENT_ID_CONFIG_KEYS, AGENT_ID_CONFIG_LEAVES, AGENT_ID_STORES } from '../stores.js';
 
 const SERVER_SRC = path.resolve(import.meta.dirname, '../../../../..');
 const SHARED_SRC = path.resolve(SERVER_SRC, '../../../packages/shared/src');
@@ -23,15 +24,32 @@ function sources(dir: string): string[] {
   });
 }
 
+/**
+ * The JSON file names a source text names, in any quote: single, double or a
+ * template, a name built from a variable (`${id}.json`) or a placeholder
+ * (`<id>.json`) included.
+ */
+function namesIn(text: string): string[] {
+  // Code only: a name in a comment is no store.
+  const { code } = lexWithoutComments(text);
+  return [...code.matchAll(/(['"`])([A-Za-z0-9_.<>${}-]+\.jsonl?)\1/g)].map((match) => match[2]!);
+}
+
 describe('the census of agent id stores', () => {
+  it('finds a file name in any quote style', () => {
+    const text = `a('one.json'); b("two.json"); c(\`\${id}.jsonl\`); /** \`skip.json\` */ d(\`<id>.json\`);`;
+    expect(namesIn(text)).toEqual(['one.json', 'two.json', '${id}.jsonl', '<id>.json']);
+  });
+
   it('classifies every JSON file name the server names, and only names it does', () => {
     const named = new Set<string>();
-    for (const file of sources(SERVER_SRC)) {
-      for (const match of readFileSync(file, 'utf-8').matchAll(/'([A-Za-z0-9_.-]+\.jsonl?)'/g)) {
-        named.add(match[1]!);
-      }
+    // The census itself names every store, so it is not read as a source.
+    const census = path.resolve(import.meta.dirname, '../stores.ts');
+    for (const file of sources(SERVER_SRC).filter((file) => file !== census)) {
+      for (const name of namesIn(readFileSync(file, 'utf-8'))) named.add(name);
     }
-    const classified = Object.keys(AGENT_ID_STORES).filter((key) => !/[/<]/.test(key));
+    // A key with a slash is a store found some other way (a folder, a secret store).
+    const classified = Object.keys(AGENT_ID_STORES).filter((key) => !key.includes('/'));
     expect([...named].filter((name) => !classified.includes(name)).sort()).toEqual([]);
     expect(classified.filter((name) => !named.has(name)).sort()).toEqual([]);
   });
@@ -60,5 +78,9 @@ describe('the census of agent id stores', () => {
     }
     const classified = Object.keys(AGENT_ID_CONFIG_KEYS).map((key) => key.split('.').at(-1)!);
     expect([...found].filter((key) => !classified.includes(key)).sort()).toEqual([]);
+    // And the config move covers exactly the keys the census lists.
+    expect(Object.keys(AGENT_ID_CONFIG_LEAVES).sort()).toEqual(
+      Object.keys(AGENT_ID_CONFIG_KEYS).sort()
+    );
   });
 });
