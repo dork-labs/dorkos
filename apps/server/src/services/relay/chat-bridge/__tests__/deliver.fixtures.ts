@@ -22,11 +22,17 @@ import {
   agentLookupFor,
   createRoomHarness,
   type RoomHarness,
+  viewerOf,
 } from '../../../rooms/__tests__/room-test-harness.js';
 import type { CreateBridgedRoomRequest } from '../../../rooms/room-service.js';
 import {
+  ownerRoomViewerOrRefuse,
+  ownerRoomViewerOrWait,
+} from '../../../rooms/service/owner-room-viewer-or-wait.js';
+import {
   ChatBridgeDelivery,
   BridgeLifecycle,
+  subjectWhileBound,
   type Bridge,
   type LifecycleBinding,
 } from '../index.js';
@@ -86,6 +92,8 @@ export interface DeliveryFixture {
   harness: RoomHarness;
   /** The mutable binding the gate resolves — a test flips its switches. */
   binding: AdapterBinding;
+  /** The binding rows the lifecycle and the subject resolver read, by binding id. */
+  bindingRows: Map<string, LifecycleBinding>;
   /** The next adapter result each publish returns when the gate allows it. */
   nextAdapterResult: (attempt: number) => DeliveryResult;
   /** Every publish the delivery made: subject, payload, from. */
@@ -95,7 +103,10 @@ export interface DeliveryFixture {
    * (DOR-899) — `null` by default, the "nothing configured" case.
    */
   operatorDisplayName: () => string | null;
-  bridgeRequest: (chatId: string, group?: boolean) => CreateBridgedRoomRequest;
+  bridgeRequest: (
+    chatId: string,
+    group?: boolean
+  ) => Omit<CreateBridgedRoomRequest, 'operatorAuthorId'>;
   makeDelivery: (seedBinding: LifecycleBinding, asks?: StandingCards) => ChatBridgeDelivery;
   noticesOf: (roomId: string, code: string) => ReturnType<RoomHarness['store']['listEntries']>;
   seedInbound: (
@@ -120,7 +131,10 @@ export interface DeliveryFixture {
  */
 export function useDeliveryFixture(): DeliveryFixture {
   const t = {
-    bridgeRequest(chatId: string, group = false): CreateBridgedRoomRequest {
+    bridgeRequest(
+      chatId: string,
+      group = false
+    ): Omit<CreateBridgedRoomRequest, 'operatorAuthorId'> {
       return {
         adapterId: ADAPTER,
         chatId,
@@ -129,7 +143,6 @@ export function useDeliveryFixture(): DeliveryFixture {
         channelType: group ? 'group' : null,
         title: group ? 'Team' : 'Miguel',
         agentPath: AGENT_PATH,
-        operatorAuthorId: t.harness.human,
       };
     },
 
@@ -142,8 +155,17 @@ export function useDeliveryFixture(): DeliveryFixture {
      *   means the bridged-card path is not wired.
      */
     makeDelivery(seedBinding: LifecycleBinding, asks?: StandingCards): ChatBridgeDelivery {
+      const rows = new Map<string, LifecycleBinding>([[seedBinding.id, { ...seedBinding }]]);
+      t.bindingRows = rows;
+      // The gate resolves the chat's one binding: the test's consent switches over the
+      // bridge fields the lifecycle keeps, so an unbridge is seen by the gate too.
+      const gateBinding = () => {
+        const row = rows.get(seedBinding.id);
+        const bridge = row?.bridge === 'room' ? ('room' as const) : ('off' as const);
+        return { ...t.binding, bridge, roomId: row?.roomId ?? null };
+      };
       const gate = createInitiateConsentGate({
-        bindingStore: { resolve: () => t.binding },
+        bindingStore: { resolve: gateBinding },
         resolveAgentSubject: () => undefined,
       });
       let attempt = 0;
@@ -166,7 +188,6 @@ export function useDeliveryFixture(): DeliveryFixture {
           return { messageId: 'relay-msg', deliveredTo: ar.success ? 1 : 0, adapterResult: ar };
         }
       );
-      const rows = new Map<string, LifecycleBinding>([[seedBinding.id, { ...seedBinding }]]);
       const bindings = {
         getById: (id: string) => rows.get(id),
         update: vi.fn(
@@ -184,7 +205,11 @@ export function useDeliveryFixture(): DeliveryFixture {
         bridges: t.harness.bridges,
         bindings,
         chatNotice: async () => true,
-        operatorAuthorId: () => t.harness.human,
+        // The real helper, so a test can make the owner read fail (member checks G8a).
+        ownerViewer: {
+          orRefuse: () => ownerRoomViewerOrRefuse(t.harness.authors),
+          orWait: () => ownerRoomViewerOrWait(t.harness.authors),
+        },
       });
       return new ChatBridgeDelivery({
         entries: t.harness.store,
@@ -193,7 +218,7 @@ export function useDeliveryFixture(): DeliveryFixture {
         authors: t.harness.authors,
         publisher: { publish: t.publish as never },
         lifecycle,
-        resolveSubject: subjectFor,
+        resolveSubject: subjectWhileBound(subjectFor, bindings),
         operatorAuthorId: () => t.harness.human,
         operatorDisplayName: () => t.operatorDisplayName(),
         sleep: async () => {},
@@ -243,7 +268,7 @@ export function useDeliveryFixture(): DeliveryFixture {
     /** Post as the bound agent, optionally as a reply to an inbound entry. */
     agentPost(roomId: string, text: string, replyToInbound?: string) {
       const agent = t.harness.authors.resolveAgent(AGENT_PATH, 'Ana');
-      return t.harness.service.post(roomId, {
+      return t.harness.service.post(roomId, viewerOf(t.harness.service, agent.id), {
         authorId: agent.id,
         text,
         ...(replyToInbound ? { trigger: { root: replyToInbound, depth: 1 } } : {}),
@@ -252,7 +277,7 @@ export function useDeliveryFixture(): DeliveryFixture {
 
     /** Post as the operator — self-rooted, an initiate. */
     operatorPost(roomId: string, text: string) {
-      return t.harness.service.post(roomId, { authorId: t.harness.human, text });
+      return t.harness.service.post(roomId, t.harness.viewer, { authorId: t.harness.human, text });
     },
   } as DeliveryFixture;
 

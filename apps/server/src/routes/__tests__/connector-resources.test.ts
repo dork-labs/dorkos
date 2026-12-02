@@ -9,6 +9,7 @@ import {
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { withOwnerDoors } from './connector-owner-doors.js';
 import type { ConnectionOwnerDeps } from '../../services/connectors/resources/owner-capabilities.js';
+import type { ConnectionAccessDeps } from '../../services/connectors/owner-access/owner-access-capabilities.js';
 import { ConnectorAuthenticationFlowError } from '../../services/connectors/resources/authentication-flow-service.js';
 import { ConnectorAppActionsError } from '../../services/connectors/resources/app-actions-service.js';
 import { ConnectorOperatorQueryError } from '../../services/connectors/resources/operator-query-service.js';
@@ -28,7 +29,9 @@ const OWNER = { kind: 'local_install', installationId: 'install-a' } as const;
 const fixtureTarget = swappableServer();
 
 /** The hand group and its account doors on the mount (DOR-4978), in the app's order. */
-type Deps = ConnectorResourcesRouterDeps & ConnectionOwnerDeps;
+type Deps = ConnectorResourcesRouterDeps &
+  ConnectionOwnerDeps &
+  Pick<ConnectionAccessDeps, 'sessionAccess' | 'audit'>;
 const groups = (deps: Deps) => withOwnerDoors(createConnectorResourcesRoutes, deps);
 
 // The gate verifies a presented key in every posture (DOR-5313): these are live keys.
@@ -77,6 +80,7 @@ describe('connector resource routes', () => {
           .fn()
           .mockResolvedValue({ sessionId: 'session-a', agentId: 'agent-a', connections: [] }),
       },
+      audit: vi.fn(),
     } as unknown as Deps;
     app = honoGroupListener(groups(deps));
   });
@@ -201,17 +205,15 @@ describe('connector resource routes', () => {
   );
 
   it('removes only through the strict owner boundary', async () => {
-    await api().post('/api/connectors/connections/connection-a/remove').send({}).expect(204);
+    await api().delete('/api/connectors/connections/connection-a/listing').expect(204);
     expect(deps.lifecycle.remove).toHaveBeenCalledWith(OWNER, 'connection-a');
     vi.mocked(deps.lifecycle.remove).mockClear();
     await api()
-      .post('/api/connectors/connections/connection-a/remove')
-      .send({ ownerId: 'foreign' })
+      .delete('/api/connectors/connections/connection-a/listing?ownerId=foreign')
       .expect(400);
     await api()
-      .post('/api/connectors/connections/connection-a/remove')
+      .delete('/api/connectors/connections/connection-a/listing')
       .set('X-DorkOS-Agent', 'agent-a')
-      .send({})
       .expect(403);
     expect(deps.lifecycle.remove).not.toHaveBeenCalled();
   });
@@ -457,6 +459,17 @@ describe('connector resource routes', () => {
     expect(deps.sessionAccess.setAccess).toHaveBeenCalledWith(OWNER, 'session-a', 'connection-a', {
       on: false,
     });
+    // Security: the record names the chat, the app and which way it was switched.
+    expect(deps.audit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'connectors.set_chat_connection',
+        target: { type: 'connection', id: 'connection-a' },
+        change: [
+          { field: 'chat', after: 'session-a' },
+          { field: 'on', after: false },
+        ],
+      })
+    );
 
     vi.mocked(deps.sessionAccess.setAccess).mockClear();
     const refused = await api()
@@ -503,7 +516,12 @@ describe('connector resource routes', () => {
       .put('/api/connectors/sessions/session-a/connections/connection-a')
       .send({ on: true })
       .expect(409)
-      .expect((res) => expect(res.body.code).toBe('other_agent_chat'));
+      .expect((res) =>
+        expect(res.body).toMatchObject({
+          code: 'other_agent_chat',
+          detail: 'This chat’s access is set for another agent, so it can’t change here.',
+        })
+      );
   });
 
   it('passes an owned reconnect identity unchanged and keeps foreign accounts hidden', async () => {

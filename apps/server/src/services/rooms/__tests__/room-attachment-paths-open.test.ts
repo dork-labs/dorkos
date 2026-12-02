@@ -44,7 +44,7 @@ describe('every path the agent is told about', () => {
   let attachments: AttachmentRowStore;
   let runner: ReturnType<typeof scriptedRunner>;
   let room: RoomWithRoster;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let dorkHome: string;
   let agentPath: string;
   let store: LocalRoomAttachmentStore;
@@ -66,21 +66,21 @@ describe('every path the agent is told about', () => {
     const agents = agentLookupFor({
       [agentPath]: { name: 'ana', displayName: 'Ana', responseMode: 'always' },
     });
-    ({ service, authors, attachments, human } = createRoomHarness({ agents, runner }));
+    ({ service, authors, attachments, human, viewer } = createRoomHarness({ agents, runner }));
     room = service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [agentPath] },
-      human
+      viewer
     );
     // No lead: this case is about the files a turn is told about, and a lead
     // would answer the unaddressed post (DOR-2823).
-    service.updateRoom(room.id, human, { leadAuthorId: null });
+    service.updateRoom(room.id, viewer, { leadAuthorId: null });
     // `mention-only` so the messages carrying files do NOT wake Ana: her read
     // cursor stays where it started, so those messages are still unread — and
     // therefore still in the context window — when the final `@ana` triggers
     // her. Under `always` each post advances the cursor past itself, and the
     // window this test is about would be empty (main's ambient window, RP3).
     const ana = authors.resolveAgent(agentPath, 'Ana').id;
-    service.updateMembership(room.id, human, ana, 'mention-only');
+    service.updateMembership(room.id, viewer, ana, 'mention-only');
   });
 
   afterEach(async () => {
@@ -134,25 +134,25 @@ describe('every path the agent is told about', () => {
   it('can be opened, and nothing outside the window was written', async () => {
     // A file on an entry that will age out of the window.
     const stale = await upload('ancient.log');
-    service.post(room.id, { authorId: human, text: 'the old one', attachmentIds: [stale] });
+    service.post(room.id, viewer, { authorId: human, text: 'the old one', attachmentIds: [stale] });
     await service.triggersIdle();
 
     // Push it out.
     for (let n = 0; n <= PENDING_MAX_ENTRIES; n += 1) {
-      service.post(room.id, { authorId: human, text: `filler ${n}` });
+      service.post(room.id, viewer, { authorId: human, text: `filler ${n}` });
     }
     await service.triggersIdle();
 
     // Two files on an entry that stays in it.
     const first = await upload('crash.log');
     const second = await upload('trace.txt');
-    service.post(room.id, {
+    service.post(room.id, viewer, {
       authorId: human,
       text: 'both of these',
       attachmentIds: [first, second],
     });
     await service.triggersIdle();
-    service.post(room.id, { authorId: human, text: '@ana any idea?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana any idea?' });
     await service.triggersIdle();
 
     const { block, projection } = lastTurn();
@@ -207,9 +207,9 @@ describe('every path the agent is told about', () => {
     expect(longName).toHaveLength(ROOM_ATTACHMENT_NAME_MAX);
 
     const file = await upload(longName);
-    service.post(room.id, { authorId: human, text: 'the big one', attachmentIds: [file] });
+    service.post(room.id, viewer, { authorId: human, text: 'the big one', attachmentIds: [file] });
     await service.triggersIdle();
-    service.post(room.id, { authorId: human, text: '@ana any idea?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana any idea?' });
     await service.triggersIdle();
 
     const { block, projection } = lastTurn();
@@ -245,7 +245,7 @@ describe('every path the agent is told about', () => {
     // content. That exclusion took its FILES with it, so the words arrived and
     // the file silently did not.
     const file = await upload('crash.log');
-    const posted = service.post(room.id, {
+    const posted = service.post(room.id, viewer, {
       authorId: human,
       text: '@ana look at this',
       attachmentIds: [file],
@@ -282,7 +282,7 @@ describe('every path the agent is told about', () => {
   });
 
   it('says nothing about the triggering message when it carried no files', async () => {
-    service.post(room.id, { authorId: human, text: '@ana any idea?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana any idea?' });
     await service.triggersIdle();
 
     const { block, projection } = lastTurn();
@@ -292,9 +292,9 @@ describe('every path the agent is told about', () => {
   });
 
   it('tells the agent nothing when a message carried no files', async () => {
-    service.post(room.id, { authorId: human, text: 'just words' });
+    service.post(room.id, viewer, { authorId: human, text: 'just words' });
     await service.triggersIdle();
-    service.post(room.id, { authorId: human, text: '@ana any idea?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana any idea?' });
     await service.triggersIdle();
 
     const { block, projection } = lastTurn();

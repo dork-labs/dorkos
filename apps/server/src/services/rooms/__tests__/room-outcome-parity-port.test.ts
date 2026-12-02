@@ -20,8 +20,11 @@ import {
   agentLookupFor,
   createRoomHarness,
   roomVoice,
+  type RoomHarness,
   type ScriptedTurnRunner,
+  viewerOf,
 } from './room-test-harness.js';
+import { schedulePump } from '../../session/message-dispatcher/pump.js';
 import { ANA, BO, useRealRoomTurnDoor } from './room-real-door.fixture.js';
 
 const world = useRealRoomTurnDoor();
@@ -33,10 +36,18 @@ afterEach(() => {
 
 const done = { type: 'done', data: {} } as StreamEvent;
 
-/** A room with Ana and Bo, answered by the production runner. */
-function open() {
+/**
+ * A room with Ana and Bo, answered by the production runner.
+ *
+ * @param bounds - The runner's wait and ceiling.
+ * @param existing - The room, when this is a new process opening it again.
+ */
+function open(
+  bounds = { waitMs: 5_000, ceilingMs: 5_000 },
+  existing?: ReturnType<RoomHarness['service']['createRoom']>
+) {
   const runner: ScriptedTurnRunner = Object.assign(
-    createSessionRoomTurnRunner({ waitMs: () => 5_000, ceilingMs: () => 5_000 }),
+    createSessionRoomTurnRunner({ waitMs: () => bounds.waitMs, ceilingMs: () => bounds.ceilingMs }),
     { turns: [], interrupted: [] },
     roomVoice()
   );
@@ -49,20 +60,22 @@ function open() {
     runner,
     record: world.record,
   });
-  const room = h.service.createRoom(
-    { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA.home, BO.home] },
-    h.human
-  );
+  const room =
+    existing ??
+    h.service.createRoom(
+      { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA.home, BO.home] },
+      h.viewer
+    );
   const ana = h.authors.resolveAgent(ANA.home, 'ana').id;
   const lines = () =>
     h.service
-      .listEntries(room.id, h.human, { limit: 200 })
+      .listEntries(room.id, h.viewer, { limit: 200 })
       .filter((entry) => entry.kind === 'notice' && entry.body.subjectAuthorId === ana)
       .map((entry) => {
         return entry.body.notice ?? 'unknown';
       });
   const ask = () =>
-    h.service.post(room.id, { authorId: h.human, text: '@ana is the build green?' });
+    h.service.post(room.id, h.viewer, { authorId: h.human, text: '@ana is the build green?' });
   return { h, room, ana, lines, ask };
 }
 
@@ -79,7 +92,10 @@ describe('the parity table, through the real turn port (T10a)', () => {
   it('the agent posted through the tool: no line', async () => {
     const w = open();
     world.script = async function* () {
-      w.h.service.postFromTool(w.room.id, { authorId: w.ana, text: 'green' });
+      w.h.service.postFromTool(w.room.id, viewerOf(w.h.service, w.ana), {
+        authorId: w.ana,
+        text: 'green',
+      });
       yield done;
     };
     w.ask();
@@ -172,7 +188,10 @@ describe('the parity table, through the real turn port (T10a)', () => {
       waitReason: 'chat_busy',
     });
     world.script = async function* () {
-      w.h.service.postFromTool(w.room.id, { authorId: w.ana, text: 'green' });
+      w.h.service.postFromTool(w.room.id, viewerOf(w.h.service, w.ana), {
+        authorId: w.ana,
+        text: 'green',
+      });
       yield done;
     };
     release();
@@ -181,9 +200,104 @@ describe('the parity table, through the real turn port (T10a)', () => {
     expect(w.lines()).toEqual([]);
   });
 
+  it('a re-mention while its own last turn runs goes back in line and is answered next: no line (DOR-1230, T10b-2)', async () => {
+    const w = open();
+    let release!: () => void;
+    // The first turn answers, and its stream is still open.
+    world.script = async function* () {
+      w.h.service.postFromTool(w.room.id, viewerOf(w.h.service, w.ana), {
+        authorId: w.ana,
+        text: 'green',
+      });
+      yield done;
+      await new Promise<void>((resolve) => (release = resolve));
+    };
+    w.ask();
+    await idle(w.h);
+    world.script = async function* () {
+      w.h.service.postFromTool(w.room.id, viewerOf(w.h.service, w.ana), {
+        authorId: w.ana,
+        text: 'shipped',
+      });
+      yield done;
+    };
+    w.h.service.post(w.room.id, w.h.viewer, { authorId: w.h.human, text: '@ana and the deploy?' });
+    await idle(w.h);
+    expect(world.runtime.sendMessage).toHaveBeenCalledTimes(1);
+    release();
+    await idle(w.h);
+    expect(world.runtime.sendMessage).toHaveBeenCalledTimes(2);
+    expect(w.lines()).toEqual([]);
+  });
+
+  it('a turn parked behind a report that never comes is given up at the ceiling: one line, never started', async () => {
+    const w = open({ waitMs: 50, ceilingMs: 150 });
+    world.runtime.isSegmentPending.mockReturnValue(true);
+    w.ask();
+    await idle(w.h);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await idle(w.h);
+    expect(w.lines()).toEqual(['turn_failed']);
+    const run = world.record.line.latestFor(w.room.id, w.ana)!;
+    expect(run.endingDetail.cancelledBecause).toBe('expired');
+    // The report's gate clears later: the turn the room gave up on never starts.
+    world.runtime.isSegmentPending.mockReturnValue(false);
+    schedulePump(w.h.store.getRoomSession(w.room.id, w.ana)!);
+    await idle(w.h);
+    expect(world.runtime.sendMessage).not.toHaveBeenCalled();
+    expect(w.lines()).toEqual(['turn_failed']);
+  });
+
+  it('a turn parked in memory across a restart is built again from the room once', async () => {
+    const w = open();
+    world.runtime.isSegmentPending.mockReturnValue(true);
+    w.ask();
+    await idle(w.h);
+    world.restart();
+    world.runtime.isSegmentPending.mockReturnValue(false);
+    const next = open(undefined, w.room);
+    world.script = async function* () {
+      next.h.service.postFromTool(w.room.id, viewerOf(next.h.service, w.ana), {
+        authorId: w.ana,
+        text: 'green',
+      });
+      yield done;
+    };
+    for (let i = 0; i < 4; i++) {
+      await idle(next.h);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+    expect(world.runtime.sendMessage).toHaveBeenCalledTimes(1);
+    const answers = next.h.service
+      .listEntries(w.room.id, w.h.viewer, { limit: 200 })
+      .filter((entry) => entry.authorId === w.ana && entry.kind === 'post');
+    expect(answers).toHaveLength(1);
+    expect(next.lines()).toEqual([]);
+  });
+
+  it('a launch that throws ends the turn with one line, and never loops', async () => {
+    const w = open();
+    world.runtime.acquireLock.mockImplementation(() => {
+      throw new Error('the lock broke');
+    });
+    w.ask();
+    for (let i = 0; i < 3; i++) {
+      await idle(w.h);
+      await new Promise((resolve) => setTimeout(resolve, 1_200));
+    }
+    expect(world.runtime.acquireLock).toHaveBeenCalledTimes(1);
+    const run = world.record.line.latestFor(w.room.id, w.ana)!;
+    expect(run.status).toBe('cancelled');
+    expect(run.endingDetail.cancelledBecause).toBe('start_failed');
+    expect(w.lines()).toEqual(['turn_failed']);
+  }, 10_000);
+
   it('a moved seat’s seed past the port’s cap is cut, saying so, and its turn still runs', async () => {
     const w = open();
-    const entry = w.h.service.post(w.room.id, { authorId: w.h.human, text: '@bo hello' });
+    const entry = w.h.service.post(w.room.id, w.h.viewer, {
+      authorId: w.h.human,
+      text: '@bo hello',
+    });
     await idle(w.h);
     world.runtime.sendMessage.mockClear();
     world.script = async function* () {

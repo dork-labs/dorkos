@@ -16,6 +16,7 @@ import { RoomRepoStore } from '../../../rooms/repo/room-repo-store.js';
 import { composeDocChannelHttp } from './doc-channel-http.js';
 import { createDocChannelDownstreamCapabilities } from '../downstream/capabilities.js';
 import { createDocChannelGrantCapabilities } from '../grant-capabilities.js';
+import { viewerOf } from '../../../rooms/__tests__/room-viewers.js';
 
 /** Portable test boundary; no inferred private database implementation types escape. */
 export interface RuntimeDocMcpFixture {
@@ -133,14 +134,14 @@ export async function runtimeDocMcpFixture(
     const human = rooms.authors.localHuman();
     const room = rooms.service.createRoom(
       { kind: 'channel', slug: 'member-doc', members: [], agentPaths: [dir] },
-      human.id
+      viewerOf(rooms.service, human.id)
     );
     const author = db.select().from(authors).where(eq(authors.naturalKey, dir)).get();
     if (!author) throw new Error('Persisted member author missing');
     rooms.store.bindRoomSession(room.id, author.id, 'session-1', now);
     const otherRoom = rooms.service.createRoom(
       { kind: 'channel', slug: 'private-doc', members: [], agentPaths: [] },
-      human.id
+      viewerOf(rooms.service, human.id)
     );
     const doc = rooms.canvas.open(
       scope === 'room' ? `room:${room.id}` : 'session:session-1',
@@ -237,7 +238,7 @@ export async function runtimeDocMcpFixture(
       loseAuthority: () => {
         live = false;
       },
-      removeMembership: () => rooms.service.leaveRoom(room.id, author.id),
+      removeMembership: () => rooms.service.leaveRoom(room.id, viewerOf(rooms.service, author.id)),
       async close() {
         try {
           await principals.revoke(bootstrap.bindingId, 'turn_terminal');

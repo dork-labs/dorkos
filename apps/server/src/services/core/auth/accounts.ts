@@ -52,3 +52,15 @@ export function findOwnerAccount(db: Db): Account | null {
       .get() ?? null
   );
 }
+
+/**
+ * The owner read failed: an owner account may exist, and nobody can say which it is (member
+ * checks G8a). A type of its own, so the one place that waits on it (`ownerRoomViewerOrWait`)
+ * catches exactly this and lets every other error through. It carries no account data.
+ */
+export class OwnerAccountUnreadableError extends Error {
+  constructor(options?: { cause?: unknown }) {
+    super('The owner account could not be read.', options);
+    this.name = 'OwnerAccountUnreadableError';
+  }
+}

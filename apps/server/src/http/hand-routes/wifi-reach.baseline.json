@@ -74,7 +74,27 @@
       "bar": "account-decision",
       "reason": "The account, behind its owner bar, as the hand route ran it."
     },
+    "POST /api/cloud/account/deletion": {
+      "reach": "refused",
+      "reason": "An account-owner hold, whose front-door half refuses the network."
+    },
     "POST /api/cloud/account/exports": {
+      "reach": "refused",
+      "reason": "An account-owner hold, whose front-door half refuses the network."
+    },
+    "POST /api/cloud/billing/:page": {
+      "reach": "refused",
+      "reason": "An account-owner hold, whose front-door half refuses the network."
+    },
+    "POST /api/cloud/communities": {
+      "reach": "refused",
+      "reason": "An account-owner hold, whose front-door half refuses the network."
+    },
+    "POST /api/cloud/communities/:communityId/claim-link": {
+      "reach": "refused",
+      "reason": "An account-owner hold, whose front-door half refuses the network."
+    },
+    "POST /api/cloud/communities/:communityId/keep": {
       "reach": "refused",
       "reason": "An account-owner hold, whose front-door half refuses the network."
     },
@@ -100,11 +120,15 @@
       "bar": "account-decision",
       "reason": "The account, behind its owner bar, as the hand route ran it."
     },
-    "POST /api/cloud/link/cancel": {
+    "DELETE /api/cloud/link-flows/current": {
       "reach": "handler-rules",
       "rules": ["none"],
       "bar": "account-decision",
       "reason": "The account, behind its owner bar, as the hand route ran it."
+    },
+    "POST /api/cloud/seats/:seatId/assign": {
+      "reach": "refused",
+      "reason": "An account-owner hold, whose front-door half refuses the network."
     },
     "POST /api/cloud/seats/:seatId/release": {
       "reach": "handler-rules",
@@ -141,7 +165,7 @@
       "reach": "list",
       "reason": "The central Wi-Fi list refuses it before routing."
     },
-    "POST /api/connectors/holds/:holdId/cancel": {
+    "DELETE /api/connectors/holds/:holdId": {
       "reach": "handler-rules",
       "rules": ["none"],
       "reason": "An answer to what waits on a person, on the hand route's own terms."
@@ -335,7 +359,7 @@
       "rules": ["none"],
       "reason": "A read-ish mark, preview or report that changes no power."
     },
-    "POST /api/marketplace/packages/:name/preview": {
+    "POST /api/marketplace/packages/:name/previews": {
       "reach": "handler-rules",
       "rules": ["none"],
       "reason": "A read-ish mark, preview or report that changes no power."

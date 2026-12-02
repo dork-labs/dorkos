@@ -11,12 +11,13 @@
  *
  * The caller comes only from a pass the door's builder minted
  * ({@link callerContext}, spec `send-to-an-agent` §6.2): a hand-built value is
- * dropped here.
+ * dropped here, and so does the room author beside it ({@link roomAuthorContext}).
  *
  * @module services/core/capabilities/context/surface
  */
 import type { CapabilityInvocationContext } from '../registry.js';
 import { callerContext } from './caller.js';
+import { roomAuthorContext } from './room-author.js';
 
 /**
  * The surface's half of the handler context.
@@ -31,6 +32,9 @@ export function surfaceContext(supplied: CapabilityInvocationContext) {
     ...(supplied.cwd ? { cwd: supplied.cwd } : {}),
     ...(supplied.narrowedReads ? { narrowedReads: true as const } : {}),
     ...(supplied.turnSessionIds ? { turnSessionIds: supplied.turnSessionIds } : {}),
+    ...(supplied.runtimeHiddenToolNames
+      ? { runtimeHiddenToolNames: supplied.runtimeHiddenToolNames }
+      : {}),
     // Only the in-session server's own facts, frozen again so no handler can change them (S2).
     ...(supplied.mcpServer === 'in-session' && supplied.sessionTurnFacts
       ? { sessionTurnFacts: Object.freeze({ ...supplied.sessionTurnFacts }) }
@@ -42,5 +46,6 @@ export function surfaceContext(supplied: CapabilityInvocationContext) {
     ...(supplied.connectorAgentId ? { connectorAgentId: supplied.connectorAgentId } : {}),
     ...(supplied.connectorSurface ? { connectorSurface: supplied.connectorSurface } : {}),
     ...callerContext(supplied),
+    ...roomAuthorContext(supplied),
   };
 }

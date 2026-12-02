@@ -16,7 +16,8 @@ const NONE: ReadonlySet<string> = new Set();
  *
  * @param sessionId - The session the task runs under, or empty before one exists
  * @param transport - The transport that sends the stop
- * @returns `stopTask`, and `finishedTaskIds`: the rows to drop from the strip
+ * @returns `stopTask`; `stopAll`, which stops every background task the chat holds
+ *   (DOR-3844); and `finishedTaskIds`: the rows to drop from the strip
  */
 export function useStopTask(sessionId: string, transport: Transport) {
   const [finishedTaskIds, setFinishedTaskIds] = useState<ReadonlySet<string>>(NONE);
@@ -37,5 +38,19 @@ export function useStopTask(sessionId: string, transport: Transport) {
     },
     [sessionId, transport]
   );
-  return { stopTask, finishedTaskIds };
+  const stopAll = useCallback(async () => {
+    if (!sessionId) return;
+    try {
+      const { answer } = await transport.stopBackgroundWork(sessionId, crypto.randomUUID());
+      if (answer === 'may-remain')
+        toast.info('Asked to stop. Some background work may still be running.');
+      if (answer === 'none') toast.info('Nothing was running in the background.');
+      if (answer === 'unsupported')
+        toast.info('This chat’s runtime can’t stop all background work.');
+    } catch (err) {
+      console.error('[chat] Failed to stop background work:', err);
+      toast.error('Couldn’t stop background work. Try again.');
+    }
+  }, [sessionId, transport]);
+  return { stopTask, stopAll, finishedTaskIds };
 }

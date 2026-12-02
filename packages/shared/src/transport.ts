@@ -116,7 +116,7 @@ import type {
   WorkbenchProbeResponse,
   WorkbenchSignResponse,
   ForkShapeRequest,
-  MessageDisposition,
+  BrowserMessageOptions,
   QueueMoveTarget,
   QueuedMessage,
   InterruptReceipt,
@@ -124,7 +124,6 @@ import type {
   UiCanvasContent,
 } from './schemas.js';
 import type { TemplateEntry } from './template-catalog.js';
-import type { ClientContext } from './additional-context.js';
 import type {
   AgentPermissionsResponse,
   PatchAgentPermissionsBody,
@@ -842,16 +841,7 @@ export interface Transport extends TransportSlices {
     sessionId: string,
     content: string,
     cwd?: string,
-    options?: {
-      create?: boolean;
-      clientMessageId?: string;
-      context?: ClientContext;
-      runtime?: string;
-      agentPath?: string;
-      account?: string;
-      seedContext?: string;
-      disposition?: MessageDisposition;
-    }
+    options?: BrowserMessageOptions
   ): Promise<{ sessionId: string }>;
   /**
    * Change a waiting message's words, its place in the queue, or both.
@@ -1011,21 +1001,6 @@ export interface Transport extends TransportSlices {
     action: 'accept' | 'decline' | 'cancel',
     content?: Record<string, unknown>
   ): Promise<{ ok: boolean }>;
-  /**
-   * Stop a running background task.
-   *
-   * Answers the same {@link InterruptReceipt} vocabulary `interruptSession`
-   * does. A missing task is a 404/409 rather than a receipt — a receipt is what
-   * a stop that reached a real task concluded.
-   *
-   * @param sessionId - The parent session containing the task
-   * @param taskId - The background task to stop
-   * @returns The receipt naming which of the five endings the stop reached
-   */
-  stopTask(
-    sessionId: string,
-    taskId: string
-  ): Promise<{ receipt: InterruptReceipt; taskId: string }>;
   /**
    * Interrupt the active query for a session, and empty its queue.
    *

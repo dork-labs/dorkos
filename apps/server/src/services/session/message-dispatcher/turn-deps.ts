@@ -3,21 +3,30 @@ import type { AgentRuntime, TurnStarter } from '@dorkos/shared/agent-runtime';
 import type { PermissionModeId } from '@dorkos/shared/schemas';
 import { tapEachEvent } from '../turn-stream/tap-each-event.js';
 import { holdRunStopper, runEventTeller } from '../turn-port/run-events.js';
+import { reportBackgroundWork } from '../turn-port/background-work.js';
 import { rekeyProjector } from '../session-state-projector.js';
 import type { TriggerTurnDeps } from '../trigger-turn.js';
-import { getPrivateSessionMessageAcceptanceService } from '../private-messages/acceptance.js';
+import {
+  packageCommandTurn,
+  prepareQueuedPackageCommand,
+} from '../package-commands/package-command-turn.js';
 
 /**
  * Build the runtime-neutral port `triggerTurn` needs from a resolved runtime.
  * @param runtime - The resolved runtime
  */
 export function turnDeps(runtime: AgentRuntime): TriggerTurnDeps {
-  const privateMessages = getPrivateSessionMessageAcceptanceService();
   return {
     type: runtime.type,
     acquireLock: (sid, cid, lifecycle, token) => runtime.acquireLock(sid, cid, lifecycle, token),
     releaseLock: (sid, cid, token) => runtime.releaseLock(sid, cid, token),
-    sendMessage: (sid, text, opts) => runtime.sendMessage(sid, text, opts),
+    // A runtime refuses an installed command by throwing; the chat reads it as a line.
+    sendMessage: (sid, text, opts) =>
+      opts.packageCommand
+        ? packageCommandTurn(sid, runtime.sendMessage(sid, text, opts))
+        : runtime.sendMessage(sid, text, opts),
+    preparePackageCommand: (sid, text, cwd, choice) =>
+      prepareQueuedPackageCommand(runtime, sid, text, cwd, choice),
     // Omitted rather than stubbed when the runtime cannot strand a turn: the
     // absence is what `triggerTurn` reads as "nothing to settle", and a stub
     // answering `false` would only hide which runtimes have the exposure.
@@ -37,27 +46,6 @@ export function turnDeps(runtime: AgentRuntime): TriggerTurnDeps {
     rekeyProjector: (oldId, newId) => rekeyProjector(oldId, newId),
     getCapabilities: () => runtime.getCapabilities(),
     answersDispatchHold: runtime.switchWhenReady !== undefined,
-    ...(privateMessages
-      ? {
-          preparePrivateMessage: (receiptId: string) => privateMessages.prepare(receiptId),
-          claimPrivateMessage: (
-            receiptId: string,
-            prepared: Parameters<typeof privateMessages.claim>[1],
-            sessionId?: string
-          ) =>
-            privateMessages.claim(
-              receiptId,
-              prepared,
-              sessionId ? { sessionId, runtime: runtime.type } : undefined
-            ),
-          cancelPrivateMessage: (receiptId: string, reason: string) =>
-            privateMessages.cancel(receiptId, reason),
-          isPrivatePreclaimRefusal: (receiptId: string, error: unknown) =>
-            privateMessages.isPreclaimRefusal(receiptId, error),
-          markPrivateOutcomeUnknown: (receiptId: string, reason: string) =>
-            privateMessages.markOutcomeUnknown(receiptId, reason),
-        }
-      : {}),
   };
 }
 
@@ -135,10 +123,17 @@ export function withRunTurn(
     sendMessage(sid, text, opts) {
       const events = deps.sendMessage(sid, text, sendOptionsOf(opts, task, relay));
       if (!tell || runId === undefined) return events;
-      const letGo = holdRunStopper(runId, () => deps.interruptQuery(sid));
+      const run = runId;
+      const runtime = deps.type;
+      const letGo = holdRunStopper(run, () => deps.interruptQuery(sid));
       return (async function* () {
         try {
-          yield* tapEachEvent(events, (event) => event && tell(event));
+          yield* tapEachEvent(events, (event) => {
+            if (!event) return;
+            tell(event);
+            // A turn whose runtime has no name has no actor to check, so it registers nothing.
+            if (runtime !== undefined) reportBackgroundWork(run, runtime, event);
+          });
         } finally {
           letGo();
         }

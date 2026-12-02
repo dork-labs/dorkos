@@ -81,7 +81,7 @@ describe('RemoteRedactionSync', () => {
           signal: controller.signal,
           end: () => undefined,
         },
-        { roomId: s.room.id, viewerAuthorId: s.harness.human, sinceCursor: cursor }
+        { roomId: s.room.id, viewer: s.harness.viewer, sinceCursor: cursor }
       );
       await resynced;
       controller.abort();

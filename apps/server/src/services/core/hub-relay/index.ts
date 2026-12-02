@@ -25,9 +25,14 @@ import { HubViewerTracker } from './viewer-tracker.js';
 export {
   HUB_RELAY_MAX_COMPUTERS,
   LinkedComputerKeyMismatchError,
+  LinkedComputerRefusedError,
   LinkedComputerRoleMismatchError,
+  LinkedComputersUnreadableError,
   readLinkedComputers,
+  readLinkedComputersChecked,
   relaySecretHash,
+  setLinkedComputerHostId,
+  type CheckedLinkedComputers,
   type LinkComputerInput,
   type LinkedComputer,
 } from './computer-store.js';
@@ -37,6 +42,8 @@ export {
   RELAY_HUB_BUSY,
   RELAY_REQUEST_TOO_LARGE,
   RELAY_TIMED_OUT,
+} from './relay-call-errors.js';
+export {
   type HubComputerConnection,
   type HubRelaySigner,
   type RelayCallRequest,
@@ -46,22 +53,36 @@ export {
 export { browserDevice, browserDeviceSetCookie, mintBrowserDeviceId } from './browser-device.js';
 export { closeAllComputerConnections, computerConnection } from './hub-relay-registry.js';
 export {
+  homeComputers,
+  type ComputerHello,
+  type ComputerRecordPort,
+} from './computer-status/home-computers.js';
+export {
+  acceptLive,
+  authorizeComputerDial,
+  computerRelaySocketServer,
   hubLinkSigner,
   hubRelayComputerRoute,
   liveServingOrigin,
   setHubRelaySigner,
   setRemoteComputersExperiment,
   type HubLinkSigner,
+  type HubRelayEndpointDeps,
 } from './relay-endpoint.js';
+export type { LinkAnswer, LinkAnswerDeps } from './link-answer-types.js';
+export { PipeTakenError } from './link-answer-types.js';
 export {
   HUB_LINK_FAILURE_WINDOW_MS,
   HUB_LINK_MAX_FAILURES,
   HUB_LINK_MAX_OUTSTANDING,
   LinkCodeBook,
   hubLinkCodes,
+  type LinkCodePipe,
   type LinkCodeRedemption,
   type MintedLinkCode,
+  type RedeemedLinkCode,
 } from './link-codes.js';
+
 export {
   ComputerWaker,
   HUB_RELAY_WAKE_DEBOUNCE_MS,

@@ -11,18 +11,23 @@ import {
   SessionBirthWriteError,
   type RoomSeatBirthWriteContext,
 } from '../services/core/runtime-seam/session-birth-write.js';
-import type { SessionLocationStore } from '../services/core/runtime-seam/session-location-store.js';
+import {
+  personChatOwnerKey,
+  type SessionLocationStore,
+} from '../services/core/runtime-seam/session-location-store.js';
 import { primaryOf } from '../services/session/resolution/session-key-registry.js';
 import type { RoomSessionPlacePort } from '../services/workspace/room-session-place.js';
 import { problemBody } from '@dorkos/http-kit';
 import {
-  assessPerson,
-  PERSON_BAR_CROSS_SITE,
+  firstSendBar,
+  firstSendBarAnswersOf,
+  firstSendBarRefusal,
   type PersonBarCopy,
   type PersonRefusal,
 } from '../lib/http/person-bar.js';
 
-const PERSON_BAR: PersonBarCopy = {
+/** What the chat-folder bar says when it refuses. */
+export const PERSON_BAR: PersonBarCopy = {
   code: 'person_only',
   subject: 'chat folders',
   agent: 'Only a person can choose a chat folder.',
@@ -35,16 +40,15 @@ const PERSON_BAR: PersonBarCopy = {
  * @returns The refusal as a problem document, or `null` when a person is asking.
  */
 export function assessSessionLocationPerson(facts: RequestFacts): PersonRefusal | null {
-  if (facts.headers['sec-fetch-site'] === 'cross-site') {
-    const body = problemBody('person_only', { detail: PERSON_BAR_CROSS_SITE });
-    return { status: body.status, body };
-  }
-  return assessPerson(facts, PERSON_BAR);
+  return firstSendBarRefusal(
+    firstSendBar(firstSendBarAnswersOf(facts, PERSON_BAR.subject)),
+    PERSON_BAR
+  );
 }
 
 /** The owner key used by the existing saved-location routes. */
 export function sessionLocationOwnerId(facts: RequestFacts): string {
-  return facts.user?.userId ?? readOwnerAccount()?.id ?? 'local';
+  return personChatOwnerKey(facts.user?.userId ?? readOwnerAccount()?.id);
 }
 
 /** The same response for a missing or differently owned acknowledged chat. */
@@ -98,19 +102,42 @@ export function observePersonRoomSeat(
   return { ...seat, delivery: 'person-http' };
 }
 
+/**
+ * Who is asking for a person's chat, as {@link preparePersonChat} reads it:
+ * the first-Send bar's refusal, then the owner key, each asked in that order.
+ */
+export interface PersonChatCaller {
+  /** The bar's refusal, or `null` when a person passed it. */
+  refusal(): PersonRefusal | null;
+  /** The owner key their saved folders and chats are kept under. */
+  ownerKey(): string;
+}
+
+/**
+ * A hand route's caller, from its own request facts.
+ *
+ * @param facts - The request's facts.
+ */
+export function personChatCallerOf(facts: RequestFacts): PersonChatCaller {
+  return {
+    refusal: () => assessSessionLocationPerson(facts),
+    ownerKey: () => sessionLocationOwnerId(facts),
+  };
+}
+
 /** Revalidate an observed source for either ordinary settings or ordinary first send. */
 export async function preparePersonChat(
   store: SessionLocationStore,
   id: string,
-  facts: RequestFacts,
+  caller: PersonChatCaller,
   source: NonNullable<ReturnType<typeof observePersonChat>>,
   meshCore: Pick<MeshCore, 'getProjectPath'> | undefined,
   requestedCwd?: string
 ): Promise<PreparedPersonChat | { refusal: PersonChatRefusal }> {
-  const refusal = assessSessionLocationPerson(facts);
+  const refusal = caller.refusal();
   if (refusal) return { refusal };
   const { allocation, draft } = source;
-  const ownerId = sessionLocationOwnerId(facts);
+  const ownerId = caller.ownerKey();
   if (
     primaryOf(id) !== id ||
     (allocation && draft) ||

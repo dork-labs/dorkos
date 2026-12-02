@@ -3,8 +3,11 @@
  * (`permission_blocked`, not approvable) on the doors Wi-Fi batch 1 moved onto
  * the capability mount (DOR-4978), before any handler runs. On purpose: a
  * revoked token reaches nothing above reading. The hand routes answered it
- * `operator_only`, or ran the crash report and the port check. One route per area: the Inbox, push devices, crash reports and the
- * port check.
+ * `operator_only`, or ran the crash report, the port check, a window's
+ * missed-turn report, the terminal close and the claim feed's Ignore. One route
+ * per area: the Inbox, push devices, crash reports, the port check, the chats
+ * train's report, the terminal and the claim feed (the Claude sign-in list's
+ * row is in `account-signin.test.ts`).
  *
  * @vitest-environment node
  */
@@ -22,6 +25,14 @@ import { notificationReadDomain } from '../../services/notifications/reads/notif
 import { pushDoorDomain } from '../../services/notifications/doors/push-door-capabilities.js';
 import { clientErrorDomain } from '../../services/core/telemetry/client-error-capability.js';
 import { workbenchPortCheckDomain } from '../../services/core/runtime-doors/port-check-capability.js';
+import {
+  chatWindowDomain,
+  setChatWindowControl,
+} from '../../services/core/runtime-doors/chat-window-capabilities.js';
+import { terminalCloseDomain } from '../../services/core/runtime-doors/terminal-close-capability.js';
+import { harnessStatusDomain } from '../../services/core/runtime-doors/harness-status-capability.js';
+import { extensionListDomain } from '../../services/extensions/http-capabilities/extension-list-capabilities.js';
+import { claimFeedDomain } from '../../services/relay/claim-feed/claim-feed-capabilities.js';
 
 const REVOKED: AgentIdentity = {
   agentPath: '/projects/revoked',
@@ -31,6 +42,13 @@ const REVOKED: AgentIdentity = {
 };
 
 const ran = vi.fn();
+// Every chat readable, so only the gate stands between the agent and the report.
+setChatWindowControl({
+  mayReadChat: () => true,
+  dailyCounts: ran,
+  pendingInteractions: ran,
+  reportStreamHealth: ran,
+});
 const server = listeningServer(
   honoGroupListener(
     [
@@ -38,11 +56,27 @@ const server = listeningServer(
         notificationReadDeps: { service: { list: ran, markRead: ran, markAllRead: ran } as never },
       }),
       capabilityGroup(pushDoorDomain, {
-        pushDoorDeps: { subscriptions: { upsert: ran, remove: ran } as never },
+        pushDoorDeps: {
+          subscriptions: { upsert: ran, remove: ran } as never,
+          channel: {} as never,
+        },
       }),
       capabilityGroup(clientErrorDomain, { clientErrorDeps: { capture: ran } }),
       capabilityGroup(workbenchPortCheckDomain, {
         portCheckDeps: { probe: ran, personalComputer: () => true },
+      }),
+      capabilityGroup(chatWindowDomain),
+      capabilityGroup(terminalCloseDomain, { terminalCloseDeps: { destroy: ran } }),
+      // Two reads the hand routes answered whoever asked (DOR-4978): they still do.
+      capabilityGroup(harnessStatusDomain, {
+        harnessStatusDeps: { read: async () => ({ ok: false, refusal: 'missing' }) },
+      }),
+      capabilityGroup(extensionListDomain, {
+        extensionPersonDeps: { manager: {} as never, broadcastReloaded: () => undefined },
+      }),
+      // The claim feed (A1 train t6): Ignore ran for a revoked agent on the hand route.
+      capabilityGroup(claimFeedDomain, {
+        claimFeedDeps: { store: { list: ran, getById: ran, ignore: ran, block: ran } },
       }),
     ],
     {
@@ -69,6 +103,14 @@ describe('a revoked agent on the moved doors', () => {
     ['post', '/api/push/subscriptions', { endpoint: 'https://push.example/1', keys: {} }],
     ['post', '/api/errors', { name: 'TypeError' }],
     ['post', '/api/workbench/port-checks', { port: 5173 }],
+    // A window's missed-turn report (the chats train, t3).
+    [
+      'post',
+      '/api/sessions/00000000-0000-4000-8000-000000000001/stream-health',
+      { kind: 'silent-turn', silentMs: 1, lastSeq: 0, connectionState: 'connected' },
+    ],
+    ['delete', '/api/terminal/t-1', {}],
+    ['post', '/api/relay/unclaimed-chats/c-1/ignore', {}],
   ] as const)('%s %s is refused before its handler runs', async (method, path, body) => {
     const res = await request(server)[method](path).send(body);
     expect(res.status).toBe(403);
@@ -79,5 +121,13 @@ describe('a revoked agent on the moved doors', () => {
       approvable: false,
     });
     expect(ran).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['/api/harness/status?projectPath=/nowhere', 404],
+    ['/api/extensions/trusted-sources', 200],
+  ] as const)('reads %s as the hand route let it', async (path, status) => {
+    const res = await request(server).get(path);
+    expect(res.status).toBe(status);
   });
 });

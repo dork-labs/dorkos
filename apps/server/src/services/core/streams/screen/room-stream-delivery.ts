@@ -25,6 +25,7 @@ import { UNOWNED_STREAM_GENERATION } from '@dorkos/shared/session-stream';
 import { streamFrameId } from '../../../../lib/stream-cursor.js';
 import { logger } from '../../../../lib/logger.js';
 import { ROOMS } from '../../../../config/constants.js';
+import type { RoomViewer } from '../../member-checks/member-gate.js';
 
 /** Everything a caller must resolve before a room stream can be delivered. */
 export interface RoomStreamPlan {
@@ -32,8 +33,8 @@ export interface RoomStreamPlan {
   documentNotifications?: DocScopeNotifications;
   /** The room being streamed. */
   roomId: string;
-  /** The author id the snapshot is scoped to (membership, unread cursor). */
-  viewerAuthorId: string;
+  /** Who the snapshot is scoped to (membership, unread cursor): the viewer the stream's door made. */
+  viewer: RoomViewer;
   /** The resume cursor, or `undefined` for a cold connect. */
   sinceCursor: number | undefined;
 }
@@ -51,7 +52,8 @@ export async function deliverRoomStream(
   sink: DurableStreamSink,
   plan: RoomStreamPlan
 ): Promise<void> {
-  const { roomId, viewerAuthorId, sinceCursor } = plan;
+  const { roomId, viewer, sinceCursor } = plan;
+  const viewerAuthorId = viewer.authorId;
   const serialized = serializedStreamSink(sink);
   sink = serialized;
   let documents: ReturnType<typeof attachDocumentStream> | undefined;
@@ -154,7 +156,7 @@ export async function deliverRoomStream(
         await send(event);
       }
     } else {
-      const snapshot = service.snapshot(roomId, viewerAuthorId, ROOMS.SNAPSHOT_HISTORY_LIMIT);
+      const snapshot = service.snapshot(roomId, viewer, ROOMS.SNAPSHOT_HISTORY_LIMIT);
       if (sink.closed) return;
       await sink.send({ event: 'snapshot', data: snapshot });
       highestSent = snapshot.cursor;

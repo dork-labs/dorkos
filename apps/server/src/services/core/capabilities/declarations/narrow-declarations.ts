@@ -42,6 +42,7 @@ export const WIFI_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityWifiMode> =
   ['agent.pause', 'lowers-power'],
   ['sessions.interrupt', 'lowers-power'],
   ['sessions.stop_task', 'lowers-power'],
+  ['chat.stop_background_work', 'lowers-power'],
   ['todos.add_as_person', 'person-held'],
   ['todos.change_as_person', 'person-held'],
   ['todos.change_promise', 'person-held'],
@@ -54,6 +55,25 @@ export const WIFI_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityWifiMode> =
   ['push.remove_subscription', 'handler-rules'],
   ['errors.report', 'handler-rules'],
   ['workbench.check_port', 'handler-rules'],
+  // The account bucket (DOR-4978): behind the account-decision bar, each keeping no rule.
+  ['connectors.revoke_mini_app_access', 'handler-rules'],
+  ['connectors.set_chat_connection', 'handler-rules'],
+  // The chats train (t3, DOR-4978): a window's missed-turn report, whose handler keeps no rule.
+  ['sessions.report_stream_health', 'handler-rules'],
+  // The claim feed's quiet answers (DOR-4978): `handler-rules` rows whose handler keeps no rule.
+  ['relay.ignore_unclaimed_chat', 'handler-rules'],
+  ['relay.block_unclaimed_chat', 'handler-rules'],
+  ['relay.leave_unclaimed_chat', 'handler-rules'],
+  // The A1 train, bucket t7 (DOR-4978): signed `handler-rules` rows whose handlers keep no rule.
+  ['extensions.follow_folder', 'handler-rules'],
+  ['workspaces.read_ports', 'handler-rules'],
+  // The person's profile writes and read cursors (DOR-4978): `handler-rules` rows whose
+  // handlers keep no rule, each acting on the caller's room author.
+  ['profile.update', 'handler-rules'],
+  ['profile.remove_photo', 'handler-rules'],
+  ['profile.link_identity', 'handler-rules'],
+  ['profile.unlink_identity', 'handler-rules'],
+  ['read-cursors.advance', 'handler-rules'],
   // Wi-Fi batch 2 (DOR-4978): each a `handler-rules` row whose handler keeps no rule.
   ['marketplace.clear_cache', 'handler-rules'],
   ['marketplace.prune_cache', 'handler-rules'],
@@ -69,6 +89,8 @@ export const WIFI_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityWifiMode> =
  *
  * - `heartbeat.choose_triage_credits` (`account-owner`): using DorkOS credits
  *   for heartbeat checks.
+ * - The DorkOS account's held writes (`account-owner`, `cloud-account-capabilities.ts`):
+ *   linking, a seat, billing, an export, a deletion and the hosted-space writes.
  * - `mcp.add_global_server`, `mcp.replace_global_server` (`front-door`): what
  *   an MCP server every agent gets runs (DOR-4978).
  * - `connectors.let_agent_back_in`, `connectors.answer_agent_request` (a yes
@@ -86,6 +108,20 @@ export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> 
   // Making a program, and giving one more (DOR-5313, Security t1j round 2).
   ['program.create', 'front-door'],
   ['program.update', 'front-door'],
+  // Removing a chat connection (A1 ruling R6, DOR-4978).
+  ['relay.remove_connection', 'front-door'],
+  // The DorkOS account's held writes (DOR-4978, Security t2d R1): `runAccountWrite`'s hold.
+  ...[
+    'cloud.start_link_flow',
+    'cloud.assign_seat',
+    'cloud.open_billing_page',
+    'cloud.request_account_export',
+    'cloud.request_account_deletion',
+    'cloud.start_community',
+    'cloud.take_community_claim_link',
+    'cloud.keep_community',
+    'cloud.restore_community',
+  ].map((id): [string, ConfirmFirstBar] => [id, 'account-owner']),
 ]);
 
 /**

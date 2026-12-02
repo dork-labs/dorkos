@@ -79,7 +79,7 @@ export function editQueuedMessage(
   sessionId: string,
   messageId: string,
   edit: QueuedMessageEdit
-): QueuedMessage | 'not-yours' | undefined {
+): QueuedMessage | 'not-yours' | 'package-command' | undefined {
   const store = getMessageQueueStore();
   if (!store || !isQueuedOn(sessionId, messageId)) return undefined;
   // Another chat's message is not the person's to reword (DOR-3060). Its row
@@ -89,6 +89,8 @@ export function editQueuedMessage(
   // answered "saved" and then vanished is the silent loss DOR-480 forbids. It
   // may still be moved or removed.
   const stored = store.get(messageId);
+  // A text-only edit cannot replace a verified command selection; moving it is fine.
+  if (edit.content !== undefined && stored?.packageCommand) return 'package-command';
   // A to-do's turn is the same (DOR-3088): its row holds the to-do's fenced prompt, queued in the
   // person's Direct chat at the to-do's own power, so nobody rewords it into something else.
   const notAPersons =

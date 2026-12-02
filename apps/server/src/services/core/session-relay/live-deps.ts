@@ -35,6 +35,7 @@ import { relayApprovableCard } from './relay-approvable.js';
 import { relayHomeDir, relayProtectedRoots, relayXdgConfigHome } from './relay-protected-roots.js';
 import type { RelayRequestServerDeps } from './relay-request-server.js';
 import type { RelayAgent, RelaySessionFacts } from './relay-serves.js';
+import type { ComputerReportSource } from './wire-clients/status-reporter.js';
 
 /** What the server hands the relay once its startup pieces exist. */
 export interface SessionRelayWiring {
@@ -61,6 +62,12 @@ export interface SessionRelayWiring {
    * (`ownerOnlyAudience` in `lib/caller-principal.ts`).
    */
   ownerAudience?: BroadcastAudience;
+  /**
+   * What this computer reports to its home in `computer.status` (spec
+   * `space-computer-contract` §5.9): its boot and its runtimes. Until it is
+   * handed over no status is sent.
+   */
+  report?: ComputerReportSource;
 }
 
 /** The name the audit log gives the owner when no trail is set up. */

@@ -316,6 +316,14 @@ export const SessionRelayStatusSchema = z.object({
   paused: z.boolean(),
   /** Whether the relay connection is open right now. */
   connected: z.boolean(),
+  /**
+   * Why the last dial failed (agent-computer pins only): `unreachable`, `unrecognised` (secret
+   * unknown), `unproved` (not the pinned home), `outdated` (the home and this computer, proved by the pinned key, share no relay version) or
+   * `duplicate` (another copy of this computer is connected). Absent once one proved itself.
+   */
+  homeProblem: z
+    .enum(['unreachable', 'unrecognised', 'unproved', 'outdated', 'duplicate'])
+    .optional(),
   /** When it was linked (ISO 8601); `null` when not linked. */
   pinnedAt: z.string().nullable(),
   /** The name to offer when linking: this computer's own host name. */
@@ -424,7 +432,7 @@ export type SessionRelayDeviceList = z.infer<typeof SessionRelayDeviceListSchema
  * single-use enrol statement it carries is the credential (see
  * `routes/session-relay-passkeys.ts` in the server).
  */
-export const SESSION_RELAY_PASSKEY_FINISH_PATH = '/api/session-relay/passkeys/finish';
+export const SESSION_RELAY_PASSKEY_REGISTRATION_PATH = '/api/session-relay/passkeys/registrations';
 
 /** What the owner calls an approvals passkey, as Settings lists it. No control characters. */
 export const SessionRelayPasskeyLabelSchema = z
@@ -498,7 +506,7 @@ export const SessionRelayPasskeyAttestationSchema = z.object({
  */
 export const SESSION_RELAY_PASSKEY_STATEMENT_MAX_CHARS = 8_192;
 
-/** `POST /api/session-relay/passkeys/finish`: the statement `/start` issued, and the new passkey. */
+/** `POST /api/session-relay/passkeys/registrations`: the statement `/options` issued, and the new passkey. */
 export const SessionRelayPasskeyFinishBodySchema = z.object({
   statement: base64urlText(SESSION_RELAY_PASSKEY_STATEMENT_MAX_CHARS),
   attestation: SessionRelayPasskeyAttestationSchema,

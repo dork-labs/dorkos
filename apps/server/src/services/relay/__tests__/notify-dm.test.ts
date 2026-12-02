@@ -63,7 +63,7 @@ describe('deliverNotifyDm', () => {
     expect(new Set(harness.store.listMembers(outcome.roomId).map((m) => m.authorId))).toEqual(
       new Set([anaAuthorId, harness.human])
     );
-    const entries = harness.service.listEntries(outcome.roomId, harness.human, { limit: 10 });
+    const entries = harness.service.listEntries(outcome.roomId, harness.viewer, { limit: 10 });
     expect(entries).toHaveLength(1);
     expect(entries[0]!.id).toBe(outcome.entryId);
     expect(entries[0]!.body).toMatchObject({ text: 'Deploy finished.' });
@@ -94,13 +94,16 @@ describe('deliverNotifyDm', () => {
 
     const dm = harness.service.createRoom(
       { kind: 'dm', title: 'Ana', members: [], agentPaths: [ANA_PATH] },
-      harness.human
+      harness.viewer
     );
-    const asked = harness.service.post(dm.id, { authorId: harness.human, text: 'ship it' });
+    const asked = harness.service.post(dm.id, harness.viewer, {
+      authorId: harness.human,
+      text: 'ship it',
+    });
     await harness.service.triggersIdle();
 
     expect(midTurn?.ok).toBe(true);
-    const entries = harness.service.listEntries(dm.id, harness.human, { limit: 10 });
+    const entries = harness.service.listEntries(dm.id, harness.viewer, { limit: 10 });
     const notified = entries.find((e) => e.id === (midTurn?.ok ? midTurn.entryId : ''));
     const replied = entries.find((e) => (e.body as { text?: string }).text === 'on it');
     expect(notified).toBeDefined();
@@ -120,7 +123,7 @@ describe('deliverNotifyDm', () => {
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
 
-    const [entry] = harness.service.listEntries(outcome.roomId, harness.human, { limit: 10 });
+    const [entry] = harness.service.listEntries(outcome.roomId, harness.viewer, { limit: 10 });
     expect(entry!.cascadeDepth).toBe(CEILING);
     expect(entry!.cascadeRoot).toBe(entry!.id);
   });
@@ -130,7 +133,7 @@ describe('deliverNotifyDm', () => {
     const anaAuthorId = harness.authors.resolveAgent(ANA_PATH, 'Ana').id;
     const existing = harness.service.createRoom(
       { kind: 'dm', title: 'Ana', members: [anaAuthorId], agentPaths: [] },
-      harness.human
+      harness.viewer
     );
 
     const first = deliverNotifyDm({ agentId: ANA_ID, message: 'One.' }, deps);
@@ -139,7 +142,7 @@ describe('deliverNotifyDm', () => {
     expect(first.ok && first.roomId).toBe(existing.id);
     expect(second.ok && second.roomId).toBe(existing.id);
     expect(
-      harness.service.listEntries(existing.id, harness.human, { limit: 10 }).map((e) => e.body)
+      harness.service.listEntries(existing.id, harness.viewer, { limit: 10 }).map((e) => e.body)
     ).toMatchObject([{ text: 'One.' }, { text: 'Two.' }]);
   });
 
@@ -177,6 +180,7 @@ describe('deliverNotifyDm', () => {
         authors: harness.authors,
         rooms: harness.service,
         operator: () => harness.authors.getMany([harness.human]).get(harness.human)!,
+        ownerViewer: () => harness.viewer,
         mintSessionId: () => 'direct-ana',
       });
       return { harness, deps: { ...deps, directChats }, directChats };
@@ -203,7 +207,7 @@ describe('deliverNotifyDm', () => {
 
       expect(outcome.ok).toBe(true);
       if (!outcome.ok) return;
-      const [entry] = harness.service.listEntries(outcome.roomId, harness.human, { limit: 10 });
+      const [entry] = harness.service.listEntries(outcome.roomId, harness.viewer, { limit: 10 });
       expect(entry!.sessionId).toBe('direct-ana');
     });
   });

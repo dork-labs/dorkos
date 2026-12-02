@@ -20,6 +20,11 @@ import { RoomError } from '../room-errors.js';
 import type { RoomCore } from './room-core.js';
 import type { RoomStore } from '../room-store.js';
 import type { RoomMirrorAccess } from './room-service-deps.js';
+import {
+  isMirrorOwnerViewer,
+  type MirrorOwnerRoomViewer,
+  type RoomViewer,
+} from '../../core/member-checks/member-gate.js';
 
 /** The visibility and read-access rules every room verb is gated on. */
 export class RoomVisibility {
@@ -101,6 +106,22 @@ export class RoomVisibility {
    */
   isRevokedMirrorOf(roomId: string, ownerAuthorId: string): boolean {
     return this.mirrorAccess?.isRevokedMirrorOf(roomId, ownerAuthorId) ?? false;
+  }
+
+  /**
+   * Refuse a mirror owner's viewer in any room but a mirror (member checks G8a): anywhere else
+   * it is a room that does not exist, a local room its author is a member of included, so its
+   * author id is never matched against a local roster. Every other viewer passes.
+   *
+   * @param roomId - The room.
+   * @param viewer - The viewer a stop was handed.
+   */
+  requireMirrorScope(roomId: string, viewer: RoomViewer | MirrorOwnerRoomViewer): void {
+    if (!isMirrorOwnerViewer(viewer)) return;
+    const mirrored = this.mirrorAccess?.canRead(roomId, viewer.authorId);
+    if (mirrored === undefined || mirrored === null) {
+      throw new RoomError('ROOM_NOT_FOUND', 'No such room');
+    }
   }
 
   /** Whether owner-wide list/search calls must enumerate through `canSee`. */

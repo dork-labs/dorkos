@@ -46,7 +46,7 @@ describe('applyDmViewUpgradeOnBoot', () => {
     const { AuditLog } = await import('../../../services/audit/audit-log.js');
     const { AccountIds } = await import('../../../services/audit/account-ids.js');
     const { initAuditTrail } = await import('../../../services/audit/audit-trail.js');
-    const { applyDmViewUpgradeOnBoot } = await import('../apply-dm-view-upgrade.js');
+    const { applyDmViewUpgradeOnBoot } = await import('../boot-upgrades/apply-dm-view-upgrade.js');
     db = createTestDb();
     initAuditTrail({
       log: new AuditLog(db),
@@ -139,7 +139,8 @@ describe('applyDmViewUpgradeOnBoot', () => {
 
   it('never throws, and stays not done, when a record cannot be read', () => {
     const brokenBoot = async () => {
-      const { applyDmViewUpgradeOnBoot } = await import('../apply-dm-view-upgrade.js');
+      const { applyDmViewUpgradeOnBoot } =
+        await import('../boot-upgrades/apply-dm-view-upgrade.js');
       applyDmViewUpgradeOnBoot(refs, { dorkHome: home, db: {} as Db });
     };
     return expect(brokenBoot())

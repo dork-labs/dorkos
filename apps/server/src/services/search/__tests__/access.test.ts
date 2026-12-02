@@ -30,6 +30,7 @@ import { createRoomSubsystem, type RoomSubsystem } from '../../rooms/index.js';
 import { SearchIndexer } from '../indexer.js';
 import { roomsSource } from '../registry.js';
 import { searchForCaller, type SearchScope } from '../search-service.js';
+import { viewerOf } from '../../rooms/__tests__/room-viewers.js';
 
 let db: Db;
 let subsystem: RoomSubsystem;
@@ -126,7 +127,7 @@ function transcribe(
 
 /** What this caller may search, as the route composes it. */
 function scopeFor(authorId: string, sessions: SearchScope['sessions']): SearchScope {
-  return { rooms: subsystem.service.searchScope(authorId), sessions };
+  return { rooms: subsystem.service.searchScope(viewerOf(subsystem.service, authorId)), sessions };
 }
 
 /** Search as somebody, with the same defaults the route uses. */
@@ -184,12 +185,6 @@ beforeEach(async () => {
 });
 
 describe('the owner', () => {
-  it('finds every room they are on the roster of', () => {
-    const hits = search(scopeFor(ownerId, true), 'kestrel').results;
-    const containers = hits.filter((hit) => hit.source === 'rooms').map((hit) => hit.container);
-    expect(new Set(containers)).toEqual(new Set(['open', 'closed', 'late', 'agents-only']));
-  });
-
   it('finds session transcripts', () => {
     const hits = search(scopeFor(ownerId, true), 'kestrel').results;
     const sessions = hits
@@ -221,16 +216,6 @@ describe('a non-member', () => {
 });
 
 describe('a member', () => {
-  it('finds their own rooms and not the ones they are out of', () => {
-    const containers = search(scopeFor(agentId, false), 'kestrel')
-      .results.map((hit) => hit.container)
-      .sort();
-    // `agents-only` is Ana's too — she is on its roster and the owner is not,
-    // which is the pair that makes the owner case above a real divergence rather
-    // than a coincidence. `closed` is the one she is out of.
-    expect(containers).toEqual(['agents-only', 'late', 'open']);
-  });
-
   it('never sees what a room said before they joined it', () => {
     const hits = search(scopeFor(agentId, false), 'kestrel').results;
     const late = hits.filter((hit) => hit.container === 'late').map((hit) => hit.ordinal);

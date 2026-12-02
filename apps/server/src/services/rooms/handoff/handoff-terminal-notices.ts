@@ -19,8 +19,7 @@ export class HandoffTerminalNotices {
   constructor(
     private readonly store: HandoffOutboxStore,
     private readonly source: HandoffTerminalSource,
-    private readonly acceptance: PrivateSessionMessageAcceptanceService,
-    private readonly nudge: (sessionId: string) => void
+    private readonly acceptance: PrivateSessionMessageAcceptanceService
   ) {}
   /** Synchronous ready-source acceptance; never writes into a room or calls a model itself. */
   flush(): void {
@@ -36,16 +35,8 @@ export class HandoffTerminalNotices {
       }
       if (origin.roomId !== null) continue;
       try {
-        const accepted = this.acceptance.accept(this.source.reference(id));
-        if (accepted.receipt.state === 'accepted') {
-          try {
-            this.nudge(accepted.receipt.sessionId);
-          } catch {
-            logger.debug('[handoffs] accepted notice waits for shared dispatcher', {
-              handoffId: id,
-            });
-          }
-        }
+        // Its run and start are saved with the receipt; the turn port hands it over (T11b).
+        this.acceptance.accept(this.source.reference(id));
       } catch (error) {
         if (
           error instanceof PrivateSessionMessageRefusalError &&

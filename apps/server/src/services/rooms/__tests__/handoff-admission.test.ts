@@ -132,7 +132,7 @@ describe('public handoff CURRENT-policy admission', () => {
     });
     room = harness.service.createRoom(
       { kind: 'channel', title: 'admission-fixture', members: [], agentPaths: ['/agents/casey'] },
-      harness.human
+      harness.viewer
     );
     harness.service.handoffs.initializeDurable(() => {});
   });
@@ -377,7 +377,7 @@ describe('public handoff CURRENT-policy admission', () => {
     await record(session);
     const other = harness.service.createRoom(
       { kind: 'channel', title: 'not-a-member', members: [], agentPaths: [] },
-      harness.human
+      harness.viewer
     );
     const before = harness.store.listEntries(other.id, { limit: 100 });
     const result = await call(session, { roomId: other.id });

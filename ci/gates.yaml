@@ -284,7 +284,10 @@ gates:
     purpose: Before npm, on ubuntu and macOS, refuses the publish unless the exact packed tarballs install into a clean prefix, report the release version, pass main's smoke test, answer a chat in the browser on the test runtime, and import cleanly; read-only, no secrets (DOR-5123).
   - id: wf.release-publish.publish
     source: .github/workflows/release-publish.yml
-    purpose: Publishes the packed tarballs to npm by trusted publishing only after the gate shipped P, the named approver, not the dispatcher, approved npm-release, and the tip is unchanged.
+    purpose: Publishes the packed tarballs to npm by trusted publishing (pinned to the main-only npm-release environment) only after prove, prepare, the gate (which shipped P) and smoke passed and the tip is unchanged; no person approves it (DOR-5123, DOR-5574).
+  - id: wf.release-publish.record
+    source: .github/workflows/release-publish.yml
+    purpose: Never gates a merge. After a successful publish, opens one public issue "Released vX.Y.Z" labelled release-record (version, release point P, run link, rollback command), assigns it to doriancollier, and closes it; a re-run opens no second one. Main's release-record.sh, issues write only, no secret (DOR-5574, Security R4).
 
   # --- queue-repeat-guard.yml ---
   - id: wf.queue-repeat-guard.door
@@ -302,6 +305,9 @@ gates:
     purpose: Never gates a merge. After the merge queue itself takes a PR out, turns auto-merge back on once its head is green and mergeable (at most twice per head, never after a person's dequeue, a hold or a repeat failure), and asks the author once per head to merge main when it conflicts; also tells the author, once per head, of any PR with auto-merge on that conflicts with main, since GitHub then runs no checks or review on it (DOR-5098).
 
   # --- security-verdict.yml ---
+  - id: wf.required-workflows-on-label.rerun
+    source: .github/workflows/required-workflows-on-label.yml
+    purpose: Never gates a merge. Owned by ci-steward. When hold, requeue-ok or security-reviewed is added or removed, re-runs the latest completed run of each required workflow (org ruleset 28474099's fixed ids) on the pull request's head, since the ruleset's copies do not run on label events.
   - id: wf.security-verdict.security-verdict
     source: .github/workflows/security-verdict.yml
     purpose: After each Claude review run, posts a security-verdict commit status that is success only when the review's Security lens posted a pass for that exact head (DOR-5099), then re-runs that head's finished, unpassed pr-gates runs after a pass (DOR-5119).
@@ -319,9 +325,12 @@ gates:
     source: .github/workflows/auto-revert.yml
     purpose: Never gates a merge. Opens a revert PR with auto-merge for a merge that broke main, only while the AUTO_REVERT repo variable is on (DOR-5122).
   # --- rolling-bisect.yml ---
+  - id: wf.rolling-bisect.find
+    source: .github/workflows/rolling-bisect.yml
+    purpose: Never gates a merge. Picks the run the next decision follows - the failed push run, a manual run id (default branch only), or, every 15 minutes, a bisect run that finished with no decision recorded (a bisect run's completion wakes nothing) - and its workflow, whose concurrency group every path then takes (DOR-5122).
   - id: wf.rolling-bisect.next
     source: .github/workflows/rolling-bisect.yml
-    purpose: Never gates a merge. When a rolling main run (browser-test) still fails after its re-run, binary-searches the merges since the last green run by dispatching the workflow on each midpoint, at most ceil(log2 N) runs for N <= 16 merges (DOR-5122).
+    purpose: Never gates a merge. When a rolling main run (browser-test) still fails after its re-run, binary-searches the merges since the newest earlier run that was green or passed one of the failing job families (DOR-5579) by dispatching the workflow on each midpoint, at most ceil(log2 N) runs for N <= 16 merges, and records each decision as an artifact so no later run acts on the same bisect run twice (DOR-5122).
   - id: wf.rolling-bisect.report
     source: .github/workflows/rolling-bisect.yml
     purpose: Never gates a merge. Names the bisected merge on its PR and the failure-group issues, or says once why the bisect stopped without one (DOR-5122).
@@ -333,6 +342,11 @@ gates:
   - id: wf.main-red-alarm.poll
     source: .github/workflows/main-red-alarm.yml
     purpose: Never gates a merge. Owned by ci-steward. When a required-check workflow's newest completed push run on main is red, opens one main-red issue per workflow per red stretch, comments after 60 minutes (assigning doriancollier) and then at most every 2 hours, and closes it with the minutes red once that workflow is green on main (DOR-5579).
+
+  # --- red-budget.yml ---
+  - id: wf.red-budget.measure
+    source: .github/workflows/red-budget.yml
+    purpose: Never gates a merge. Owned by ci-steward. Every 30 minutes, measures main's red share, red stretches and longest stretch over the trailing 24 hours from the main-red issues, and keeps one red-budget issue saying until when the queue should run the affected test and browser suites again after a breach (DOR-5579).
 
   # --- daily-sweep.yml ---
   - id: wf.daily-sweep.due
@@ -348,16 +362,19 @@ gates:
     purpose: Never gates a merge. Lets the 15:07 UTC cron or the after-push backstop go on only once today's slot has passed and no run has done it yet (timed-slot.sh), so the slot runs once a day even when GitHub drops the cron.
   - id: wf.daily-release.plan
     source: .github/workflows/daily-release.yml
-    purpose: Never gates a merge. Once a day (and by hand), reads the release state with daily-release.sh, picks P (newest main commit of 48 h with a green full run that release-gate.sh ships; for a rollback, P_prev, which the gate must still ship), plans the version with release-commit.ts, and writes what it would do to the step summary (DOR-5123).
+    purpose: Never gates a merge. Once a day (and by hand), reads the release state with daily-release.sh, takes PREVIOUS from npm's latest dorkos only when its vX.Y.Z tag is that release's commit (else refuses the cut), picks P (newest main commit of 48 h with a green full run that release-gate.sh ships; for a rollback, P_prev, and for a cut that stopped after its branch, that branch's P, which the gate must still ship), plans the version with release-commit.ts, refuses the cut when main's chromium-age.ts says P's fallback Chromium is over its age limit or could not be measured (DOR-3876), and writes what it would do to the step summary (DOR-5123).
   - id: wf.daily-release.hold
     source: .github/workflows/daily-release.yml
     purpose: Never gates a merge. On a rollback dispatch (action=rollback), opens an issue labelled release-hold with GITHUB_TOKEN (issues write only), which holds every new daily cut until a person closes it once the fix is on main; only while DAILY_RELEASE_LIVE is on (DOR-5123, design §6).
   - id: wf.daily-release.cut
     source: .github/workflows/daily-release.yml
-    purpose: Never gates a merge. Cuts release/vX.Y.Z at P and opens the release PR with the merge-tail app token, only while DAILY_RELEASE_LIVE is on; a rollback cuts release/vX.Y.(Z+1) at P_prev the same way, after its hold (DOR-5123).
+    purpose: Never gates a merge. Commits the release commit onto release-commit/vX.Y.Z (replacing one an earlier attempt left with no open PR), only then cuts release/vX.Y.Z at P, and opens the release PR with the merge-tail app token, only while DAILY_RELEASE_LIVE is on; a cut that stopped after its branch is resumed the same way; a rollback cuts release/vX.Y.(Z+1) at P_prev the same way, after its hold (DOR-5123).
   - id: wf.daily-release.advance
     source: .github/workflows/daily-release.yml
-    purpose: Never gates a merge. Tags a merged release PR and dispatches the native artifact, or dispatches release-publish.yml once that is green, only while DAILY_RELEASE_LIVE is on (DOR-5123).
+    purpose: Never gates a merge. Tags a merged release PR and dispatches the native artifact, or dispatches release-publish.yml once that is green; once npm has the version, makes the draft GitHub release and dispatches desktop-release.yml and publish-docker.yml, then update-homebrew.yml once it is published, and commits the back-merge through the Git Data API and opens its PR to main, or closes that PR and deletes its branch when it conflicts with main so the next run back-merges again (after two such closes it opens the issue instead; a refused step opens one issue); only while DAILY_RELEASE_LIVE is on (DOR-5123, DOR-5574).
+  - id: wf.daily-release.rehearse
+    source: .github/workflows/daily-release.yml
+    purpose: Never gates a merge. On a dispatch with rehearse=true only, replays SURFACES, HOMEBREW and BACKMERGE for the newest version on npm, print only, with read-only permissions and no secret, and fails on any refusal the live step would give (DOR-5574).
   - id: wf.daily-release.slot-done
     source: .github/workflows/daily-release.yml
     purpose: Never gates a merge. Uploads the day's timed-slot artifact once a slot run's plan and chosen step finished, so no later cron or backstop run repeats the day's slot.
@@ -396,7 +413,7 @@ gates:
   # --- release-window.yml ---
   - id: wf.release-window.release-window
     source: .github/workflows/release-window.yml
-    purpose: Fails while a freeze (MERGE_FREEZE variable) excludes the PR, while a release PR is not alone in its merge group, or while the version a PR would land on is not on npm (DOR-5102). Advisory until added to the ruleset.
+    purpose: Fails while a freeze (MERGE_FREEZE variable) excludes the PR, while a PR into main changes VERSION and is neither the merge-tail app's release-backmerge/vX.Y.Z proven against tag vX.Y.Z's commit nor a hand release MERGE_FREEZE names, while a release PR is not alone in its merge group, or while the version a PR would land on is not on npm (DOR-5102, DOR-5098 Q9). Required, from main's copy by org ruleset 28474099.
 
   # --- release-window-refresh.yml ---
   - id: wf.release-window-refresh.refresh

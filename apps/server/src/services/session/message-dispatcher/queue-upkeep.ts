@@ -23,6 +23,7 @@ import { deleteTurnContextForSessions } from '../turn-context/record-turn-contex
 import { forgetContextWarning } from '../agent-compaction/context-warning.js';
 import { forgetTurnCutoff } from '../turn-cutoff/turn-cutoff.js';
 import { forgetTimersStopped } from '../turn-cutoff/timers-stopped.js';
+import { forgetBackgroundStopped } from '../turn-cutoff/background-stopped.js';
 import { logger } from '../../../lib/logger.js';
 import { isChatClientId } from '@dorkos/shared/chat-client-id';
 import {
@@ -32,7 +33,6 @@ import {
   orphanedSessions,
   pending,
   pendingCompactions,
-  privateLaunches,
   sweptWhileLaunching,
 } from './state.js';
 import { dropCompaction } from './agent-compaction.js';
@@ -122,6 +122,7 @@ export function sweepOrphanedMessageQueues(opts?: {
     forgetContextWarning(id);
     forgetTurnCutoff(id);
     forgetTimersStopped(id);
+    forgetBackgroundStopped(id);
   }
   // The rename bookkeeping goes with them. Two entries are added per renamed
   // session and nothing has ever removed one, so a long-lived server accumulates
@@ -204,17 +205,6 @@ export async function rearmChatQueues(opts: {
  */
 export function listQueuedMessages(sessionId: string): QueuedMessage[] {
   return (getMessageQueueStore()?.listShown(queueKeyOf(sessionId)) ?? []).map(toQueuedMessage);
-}
-
-/** Drop only a stopped host lane's timers; its accepted receipts and queue rows remain durable. */
-export async function suspendPrivateDispatches(signal: AbortSignal): Promise<void> {
-  if (!signal.aborted) throw new Error('Private dispatch lifetime is still active.');
-  for (const [id, entry] of pending) {
-    if (entry.privateDispatchSignal !== signal) continue;
-    clearTimeout(entry.timer);
-    pending.delete(id);
-  }
-  await Promise.allSettled([...(privateLaunches.get(signal) ?? [])]);
 }
 
 /**

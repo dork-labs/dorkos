@@ -212,7 +212,6 @@ describe('the chat agent census', () => {
     'services/relay/adapter-factory.ts',
     'services/session/fleet/carry-over.ts',
     'services/session/local-browser/outside-turn.ts',
-    'startup/steps/doc-delivery.ts',
     'startup/steps/local-browser-wiring.ts',
   ])('%s reads the chat’s agent through session-agent', (file) => {
     const code = codeOnly(fs.readFileSync(path.join(SRC, file), 'utf8'));

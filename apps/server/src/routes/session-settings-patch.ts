@@ -24,6 +24,7 @@ import {
   isPersonChatWriteRefusal,
   observePersonRoomSeat,
   observePersonChat,
+  personChatCallerOf,
   preparePersonChat,
   personChatMissing,
 } from './session-person-birth.js';
@@ -88,7 +89,14 @@ export function mountSessionSettingsPatch(
     const roomSeat = seat;
     const prepared =
       store && source
-        ? await preparePersonChat(store, sessionId, facts, source, deps.meshCore, requestedCwd)
+        ? await preparePersonChat(
+            store,
+            sessionId,
+            personChatCallerOf(facts),
+            source,
+            deps.meshCore,
+            requestedCwd
+          )
         : undefined;
     if (prepared && 'refusal' in prepared) return sendProblem(c, prepared.refusal.body);
     const settingsSource = roomSeat ? { birth: roomSeat } : prepared?.binding;

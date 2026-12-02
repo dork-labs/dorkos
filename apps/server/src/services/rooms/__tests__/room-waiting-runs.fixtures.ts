@@ -63,7 +63,7 @@ export function boot(
     Array.from({ length: opts.count ?? 2 }, (_, index) =>
       h.service.createRoom(
         { kind: 'channel', title: `Room ${index + 1}`, members: [], agentPaths: [ANA_PATH] },
-        h.human
+        h.viewer
       )
     );
   return {
@@ -71,7 +71,7 @@ export function boot(
     ana,
     rooms,
     ask: (room, text = '@ana what is left here?') =>
-      h.service.post(room.id, { authorId: h.human, text }),
+      h.service.post(room.id, h.viewer, { authorId: h.human, text }),
     runOf: (room) => h.record.line.latestFor(room.id, ana),
   };
 }

@@ -15,8 +15,9 @@ import { createTransportApiClient } from './api-client';
 export function createMiniAppAccessMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   return {
-    getMiniAppAccess(): Promise<MiniAppAccessList> {
-      return api.call('connectors.listMiniAppAccess', {});
+    // A capability on the mount (DOR-4978), person-only: it never waits on an approval.
+    async getMiniAppAccess(): Promise<MiniAppAccessList> {
+      return (await api.call('connectors.list_mini_app_access', {})) as MiniAppAccessList;
     },
 
     async revokeMiniAppAccess(approvalId: string): Promise<MiniAppAccessRevokeResponse> {

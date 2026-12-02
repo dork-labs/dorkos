@@ -22,6 +22,7 @@ import {
   isPersonChatWriteRefusal,
   observePersonRoomSeat,
   observePersonChat,
+  personChatCallerOf,
   preparePersonChat,
   personChatMissing,
 } from './session-person-birth.js';
@@ -41,6 +42,11 @@ import {
 } from './session-chat-box.js';
 import type { SessionRouteDeps } from './sessions.js';
 import { errorRefusalUnlessOwner } from './cloud-owner-bar.js';
+import {
+  commandScopeCallerOf,
+  packageCommandMayRun,
+} from '../startup/steps/capability-wiring/command-chat-scope.js';
+import { PACKAGE_COMMAND_MESSAGE } from '../services/session/launch/turn-not-started.js';
 
 /** What naming DorkOS credits for a new session says to a caller that is not the owner. */
 const RUN_ON_CREDITS = {
@@ -139,7 +145,14 @@ export function mountSessionSendMessage(
     if (source && launch.launcher.kind !== 'person') return sendProblem(c, personChatMissing.body);
     const prepared =
       store && source
-        ? await preparePersonChat(store, sessionId, facts, source, deps.meshCore, parsed.data.cwd)
+        ? await preparePersonChat(
+            store,
+            sessionId,
+            personChatCallerOf(facts),
+            source,
+            deps.meshCore,
+            parsed.data.cwd
+          )
         : undefined;
     if (prepared && 'refusal' in prepared) return sendProblem(c, prepared.refusal.body);
     // The acknowledged agent, named in any spelling of its folder (DOR-5117).
@@ -165,6 +178,18 @@ export function mountSessionSendMessage(
         : parsed.data;
     // A person's prepared chat, or the room seat they own and are opening.
     const chatBirthSource = prepared?.binding ?? (roomSeat ? { roomSeat } : undefined);
+    // An installed command that cannot run is refused before anything is saved (DOR-4440).
+    if (
+      request.packageCommand &&
+      !(await packageCommandMayRun(
+        { personBirth: store, meshCore: deps.meshCore, roomSessionPlace: deps.roomSessionPlace },
+        commandScopeCallerOf(facts),
+        sessionId,
+        request,
+        launch.launcher.kind === 'person'
+      ))
+    )
+      return problem(c, 'package_command_unavailable', { detail: PACKAGE_COMMAND_MESSAGE });
     const message: ChatBoxMessage = {
       sessionId,
       request,

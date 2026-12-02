@@ -16,6 +16,7 @@ import { DocCheckboxAuthority } from '../authority.js';
 import { observeCheckboxSource } from '../authority-snapshot.js';
 import type { CheckboxRequest } from '../checkbox-evidence.js';
 import '../../../../../__tests__/wire-member-directory.js';
+import { viewerOf } from '../../../../rooms/__tests__/room-viewers.js';
 
 /** Explicit portable fixture shape over real production service instances. */
 export interface AuthorityFixture {
@@ -130,7 +131,7 @@ export async function authorityFixture(
     const human = rooms.authors.localHuman();
     const room = rooms.service.createRoom(
       { kind: 'channel', slug: 'actual-tasks', members: [], agentPaths: [dir] },
-      human.id
+      viewerOf(rooms.service, human.id)
     );
     scope = `room:${room.id}`;
     sourceAuthor = db.select().from(authors).where(eq(authors.naturalKey, dir)).get()!.id;

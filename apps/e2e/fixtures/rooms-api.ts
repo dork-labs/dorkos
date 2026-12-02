@@ -115,6 +115,8 @@ export interface SeededEntry {
 /** One person or agent on a room's roster, as `GET /api/rooms/:id` returns it. */
 interface RosterEntry {
   author: { id: string; kind: 'human' | 'agent' | 'system'; displayName: string; emoji?: string };
+  /** The newest entry this member has read; an agent's moves when its room turn starts. */
+  lastReadSeq?: number;
 }
 
 /** A room with its roster, as the create and read endpoints return it. */

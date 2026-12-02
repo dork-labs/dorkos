@@ -133,6 +133,7 @@ export function createMockAdapterManager(): MockAdapterManager {
     ]),
     addAdapter: vi.fn().mockResolvedValue(undefined),
     removeAdapter: vi.fn().mockResolvedValue(undefined),
+    listUnparsedEntryIds: vi.fn().mockReturnValue([]),
     confirmReferences: vi.fn().mockResolvedValue(undefined),
     updateConfig: vi.fn().mockResolvedValue(undefined),
     testConnection: vi.fn().mockResolvedValue({ ok: true }),

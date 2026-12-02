@@ -85,8 +85,8 @@ export function createCloudMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   return {
     // The bodyless writes send no body, as they always have; their routes read none.
-    startCloudLink(): Promise<StartLinkResult> {
-      return api.call('cloud.start_link_flow', {});
+    async startCloudLink(): Promise<StartLinkResult> {
+      return (await api.call('cloud.start_link_flow', {})) as StartLinkResult;
     },
 
     getCloudLinkStatus(): Promise<CloudLinkStatus> {
@@ -94,7 +94,7 @@ export function createCloudMethods(baseUrl: string) {
     },
 
     cancelCloudLink(): Promise<CloudLinkStatus> {
-      return api.call('cloud.cancelLink', {});
+      return api.call('cloud.cancel_link_flow', {});
     },
 
     unlinkCloud(): Promise<{ ok: boolean }> {
@@ -145,7 +145,7 @@ export function createCloudMethods(baseUrl: string) {
     ): Promise<CloudSeatActionResponse> {
       return refusalOrAnswer(
         async () =>
-          (await api.call('cloud.createSeatsAssign', {
+          (await api.call('cloud.assign_seat', {
             path: { seatId },
             body: { subject },
           })) as CloudSeatActionResponse
@@ -172,7 +172,7 @@ export function createCloudMethods(baseUrl: string) {
     ): Promise<CloudBillingSessionResponse> {
       return refusalOrAnswer(
         async () =>
-          (await api.call('cloud.createBilling', {
+          (await api.call('cloud.open_billing_page', {
             path: { page },
             body: skuId === undefined ? {} : { skuId },
           })) as CloudBillingSessionResponse
@@ -189,7 +189,7 @@ export function createCloudMethods(baseUrl: string) {
     requestCloudAccountDeletion(): Promise<CloudAccountDeletionResponse> {
       return refusalOrAnswer(
         async () =>
-          (await api.call('cloud.createAccountDeletion', {})) as CloudAccountDeletionResponse
+          (await api.call('cloud.request_account_deletion', {})) as CloudAccountDeletionResponse
       );
     },
 
@@ -241,7 +241,7 @@ export function createCloudMethods(baseUrl: string) {
     }): Promise<CloudCommunityStartResponse> {
       return refusalOrAnswer(
         async () =>
-          (await api.call('cloud.createCommunities', {
+          (await api.call('cloud.start_community', {
             body: input,
           })) as CloudCommunityStartResponse
       );
@@ -263,7 +263,7 @@ export function createCloudMethods(baseUrl: string) {
     ): Promise<CloudCommunityKeepResponse> {
       return refusalOrAnswer(
         async () =>
-          (await api.call('cloud.createCommunitiesKeep', {
+          (await api.call('cloud.keep_community', {
             path: { communityId },
             body: { expectedHeldCommunityIds },
           })) as CloudCommunityKeepResponse

@@ -26,7 +26,10 @@
  */
 import { z } from 'zod';
 import type { HttpSurface } from '@dorkos/shared/capabilities';
-import { DismissExtensionApprovalRequestSchema } from '@dorkos/shared/extension-approval-schemas';
+import {
+  DismissExtensionApprovalRequestSchema,
+  type TrustedSource,
+} from '@dorkos/shared/extension-approval-schemas';
 
 import {
   CapabilityToolError,
@@ -57,6 +60,18 @@ export interface ExtensionPersonDeps {
   readonly broadcastReloaded: (ids: string[]) => void;
   /** The Activity feed each change is recorded in, when the server has one. */
   readonly activity?: Pick<ActivityService, 'emit'>;
+  /**
+   * The code sources a person trusts, in the settings file's order
+   * (`extensions.list_trusted_sources`). Absent, as in a suite that reads no
+   * settings, nothing is trusted.
+   */
+  readonly trustedSources?: () => readonly TrustedSource[];
+  /**
+   * The request code a waiting mini app's approval card shows the person,
+   * from the copy on disk now (`extensions.list_pending_approvals`). Absent,
+   * the list carries none.
+   */
+  readonly approvalRequestCode?: (id: string) => string;
 }
 
 declare module '../../core/capabilities/capability-definition.js' {

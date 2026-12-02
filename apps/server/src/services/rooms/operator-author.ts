@@ -9,7 +9,7 @@
  *
  * @module server/services/rooms/operator-author
  */
-import { readOwnerAccount } from '../core/auth/index.js';
+import { OwnerAccountUnreadableError, readOwnerAccount } from '../core/auth/index.js';
 import type { AuthorRegistry, AuthorRecord } from './author-registry.js';
 
 /**
@@ -34,3 +34,6 @@ export function resolveOperatorAuthor(registry: AuthorRegistry): AuthorRecord {
   const owner = readOwnerAccount();
   return owner ? registry.bindOwner(owner.id) : registry.localHuman();
 }
+
+/** The failed owner read, as the one helper that waits on it catches it (member checks G8a). */
+export { OwnerAccountUnreadableError };

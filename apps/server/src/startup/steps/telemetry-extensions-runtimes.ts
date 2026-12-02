@@ -47,6 +47,11 @@ import { registerRuntimes } from '../runtimes.js';
 import { computerReader, runtimeSettingsReader } from '../../routes/runtime-settings-reader.js';
 import { setRuntimeSettingsReader } from '../../services/core/runtime-doors/runtime-read-capabilities.js';
 import { setComputerReader } from '../../services/core/runtime-doors/computer-read-capabilities.js';
+import { setRuntimeMenuReader } from '../../services/core/runtime-doors/runtime-menu-capabilities.js';
+import { runtimeMenuReader } from './capability-wiring/runtime-menu-reader.js';
+import { sessionLocationStore } from '../../services/core/runtime-seam/session-location-store.js';
+import { setFileLister } from '../../services/core/directory/file-list-capabilities.js';
+import { fileLister } from '../../services/core/file-lister.js';
 import { getAgentSendService } from '../../services/extensions/agent-send/agent-send.js';
 import type { ClaimDataDirectoryResult } from './data-directory.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
@@ -275,6 +280,16 @@ export async function startTelemetryExtensionsAndRuntimes(
   // The runtime setup reads and this computer's own reads, on the capability mount (DOR-4978).
   setRuntimeSettingsReader(runtimeSettingsReader());
   setComputerReader(computerReader());
+  // A person's own chat lists its installed package commands, read at call time (DOR-4440).
+  const personChats = sessionLocationStore(db);
+  setRuntimeMenuReader(
+    runtimeMenuReader(() => ({
+      personBirth: personChats,
+      meshCore: refs.meshCore,
+      roomSessionPlace: refs.roomSessionPlacePort,
+    }))
+  );
+  setFileLister(fileLister);
 
   // --- Register runtime: TestModeRuntime in test mode, ClaudeCodeRuntime otherwise ---
   ({

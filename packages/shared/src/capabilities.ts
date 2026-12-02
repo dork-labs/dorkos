@@ -262,13 +262,18 @@ export const ACCOUNT_DECISION_OWNER_ONLY = [
 export type AccountDecisionOwnerOnly = (typeof ACCOUNT_DECISION_OWNER_ONLY)[number];
 
 /**
- * A check the mount runs before anything else on a path, answering `503` when
- * the part of DorkOS it names did not start ({@link HttpSurface.precheck}).
+ * A check the mount runs before anything else on a path, before any bar
+ * ({@link HttpSurface.precheck}): the answer a hand group's middleware gave
+ * first, kept first once its routes moved onto the mount.
  *
- * - `connector-store`: the connected-apps store's migration failed, as every
- *   `/api/connectors` route answered before it moved onto the mount.
+ * - `connector-store`: `503` when the connected-apps store's migration
+ *   failed, as every `/api/connectors` route answered.
+ * - `hosted-spaces`: `spaces_disabled` while spaces are off, as the hosted-space
+ *   gate in front of `/api/cloud/communities` answered every write.
+ * - `hub-account-link`: `hub_linked_by_cloud` on a hub, whose DorkOS account
+ *   link belongs to DorkOS Cloud, as the link writes answered there.
  */
-export type HttpPrecheck = 'connector-store';
+export type HttpPrecheck = 'connector-store' | 'hosted-spaces' | 'hub-account-link';
 
 /**
  * The HTTP projection of a capability: a route the server serves (the generic

@@ -97,6 +97,8 @@ import {
 import { computerReader } from '../runtime-settings-reader.js';
 import { sessionReadsDomain } from '../../services/core/self-description/dorkos-registry.js';
 import { turnControlDomain } from '../../services/core/runtime-doors/turn-control-capabilities.js';
+import { continueOptionsDomain } from '../../services/core/runtime-doors/continue-options-capability.js';
+import { continueOptionsDeps } from '../../startup/steps/capability-wiring/route-door-deps.js';
 import { registerClaudeCodeFacts } from '../../startup/register-claude-code-facts.js';
 
 // What the server's startup registers (DOR-4928): unregistered, the protected-path policy
@@ -113,10 +115,14 @@ const sessionDeps: { meshCore?: never } = {};
 const server = listeningServer(
   composedListener(admission, {
     capabilities: composeRegistry(
-      [diffDomain, sessionReadsDomain, turnControlDomain, ...computerReadsDomains],
-      {
-        logger: noopLogger,
-      }
+      [
+        diffDomain,
+        sessionReadsDomain,
+        turnControlDomain,
+        continueOptionsDomain,
+        ...computerReadsDomains,
+      ],
+      { logger: noopLogger, continueOptionsDeps }
     ),
     sessions: sessionDeps,
   })
@@ -336,7 +342,6 @@ const everyRoute = [
   ['get', '/settings'],
   ['get', '/runtime-type'],
   ['get', '/limit-history'],
-  ['get', '/continue-options'],
   ['get', '/canvas'],
   ['post', '/fork'],
   ['post', '/messages'],
@@ -380,17 +385,36 @@ describe('the guard in front of every session route', () => {
     }
   );
 
-  // Stopping a chat or a task, and reading its queue, are a person's (DOR-4978): an agent
-  // is refused before the chat is looked up.
+  // Stopping a chat or a task, reading its queue, and where it could continue are a person's
+  // (DOR-4978, Security R2): an agent is refused before the chat is looked up.
   it.each([
     ['post', '/interrupt', AGENT],
-    ['post', '/tasks/t1/stop', AGENT],
+    ['delete', '/tasks/t1', AGENT],
     ['get', '/queue', AGENT],
+    ['get', '/continue-options', AGENT],
   ] as const)('%s /:id%s is person_only to %o', async (verb, tail, headers) => {
     const res = await request(server)[verb](`/api/sessions/${PRIVATE}${tail}`).set(headers);
 
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('person_only');
+  });
+
+  // The session read guard's one refusal on `/continue-options` (an agent, a chat it may not
+  // read) now comes from the capability's person audience, before any chat is looked up: a
+  // private chat, agent work and a chat that does not exist get one answer (Security R2).
+  it('refuses an agent where a chat could continue before looking the chat up', async () => {
+    const missing = '00000000-0000-4000-8000-0000000000d4';
+    const answers = await Promise.all(
+      [PRIVATE, WORK, missing].map((id) =>
+        request(server).get(`/api/sessions/${id}/continue-options`).set(AGENT)
+      )
+    );
+    for (const res of answers) {
+      expect(res.status).toBe(403);
+      expect(res.body).toEqual(answers[0]!.body);
+      expect(res.body.code).toBe('person_only');
+    }
+    expect(fakeRuntime.getSession).not.toHaveBeenCalled();
   });
 
   // A key that isn't one live per-user key gets the gate's one 401 before any route runs,

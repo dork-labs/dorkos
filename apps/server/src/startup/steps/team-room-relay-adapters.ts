@@ -19,6 +19,7 @@ import {
   ensureTeamRoom,
   watchDefaultAgent,
 } from '../../services/rooms/ensure-team-room.js';
+import { keepOwnerRoomJob } from '../../services/rooms/service/owner-room-viewer-or-wait.js';
 import {
   sweepDepartedAgentSeats,
   diskEvidence,
@@ -154,13 +155,15 @@ export async function wireTeamRoomAndRelayAdapters(
   // different registry or a different setting.
   const teamRoomDeps: TeamRoomDeps = {
     service: roomService,
-    operatorAuthorId: resolveOperatorAuthorId,
     agents: () =>
       refs.meshCore
         ?.listWithPaths()
         .map((agent) => ({ name: agent.name, path: agent.projectPath })) ?? [],
     defaultAgentName: () => configManager.getAll().agents.defaultAgent,
   };
+  // The one job kept while the owner account cannot be read (member checks G8a): the whole
+  // reconcile, argument-free, run again once the account reads.
+  keepOwnerRoomJob('ensure-team-room', () => ensureTeamRoom(teamRoomDeps));
   ensureTeamRoom(teamRoomDeps);
 
   // Repair the channel rosters unregisters left behind before the cascade above

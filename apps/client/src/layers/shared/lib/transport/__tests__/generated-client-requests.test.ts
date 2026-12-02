@@ -83,9 +83,9 @@ const input = {
 const ownHeader: Record<string, () => Promise<unknown>> = {
   'GET /api/computers': () => computer.getComputer(),
   'POST /api/computers': () => computer.createComputer(),
-  'POST /api/computers/start': () => computer.startComputer(),
-  'POST /api/computers/stop': () => computer.stopComputer(),
-  'POST /api/computers/sign-in': () => computer.signInComputer(),
+  'PUT /api/computers/running': () => computer.startComputer(),
+  'DELETE /api/computers/running': () => computer.stopComputer(),
+  'POST /api/computers/sign-in-window': () => computer.signInComputer(),
   'POST /api/computers/sessions': () => computer.createComputerSession(),
   'POST /api/computers/control': () => computer.acquireComputerControl(),
   'DELETE /api/computers/control {"leaseId":"l1"}': () => computer.releaseComputerControl('l1'),
@@ -109,7 +109,7 @@ const plain: Record<string, () => Promise<unknown>> = {
   [`${A} {"kind":"elicitation","interactionId":"i1","action":"decline"}`]: () =>
     chats.submitElicitation('s1', 'i1', 'decline'),
   'POST /api/sessions/s1/interrupt': () => chats.interruptSession('s1'),
-  'POST /api/sessions/s1/tasks/t1/stop': () => chats.stopTask('s1', 't1'),
+  'DELETE /api/sessions/s1/tasks/t1': () => chats.stopTask('s1', 't1'),
   'GET /api/projects?limit=200': () => createProjectMethods(base).listProjects(),
   'GET /api/projects/lookup?cwd=%2Fmy+repo%2B2': () =>
     createProjectMethods(base).resolveProject('/my repo+2'),
@@ -198,7 +198,7 @@ const plain: Record<string, () => Promise<unknown>> = {
   // Cloud. The bodyless writes send no body, as they always have.
   'POST /api/cloud/link-flows': () => cloud.startCloudLink(),
   'GET /api/cloud/account-link': () => cloud.getCloudLinkStatus(),
-  'POST /api/cloud/link/cancel': () => cloud.cancelCloudLink(),
+  'DELETE /api/cloud/link-flows/current': () => cloud.cancelCloudLink(),
   'DELETE /api/cloud/account-link': () => cloud.unlinkCloud(),
   'GET /api/cloud/status': () => cloud.getCloudStatus(),
   'POST /api/cloud/account-link/checks': () => cloud.checkCloudLink(),
@@ -283,6 +283,7 @@ const plain: Record<string, () => Promise<unknown>> = {
   'GET /api/connectors/agent-requests/q%2F1/authentication-flows/f%2F1': () =>
     conn.pollConnectorAgentRequestAuthentication('q/1', 'f/1'),
   'GET /api/connectors/access-changes/x%2F1': () => conn.getAccessChange('x/1'),
+  'DELETE /api/connectors/holds/h%2F1': () => conn.cancelHeldConnectorAction('h/1'),
   // Files, diffs and system reads. A flag goes out only when it is on.
   'GET /api/directory?path=%2Fa+b&showHidden=true&limit=200': () =>
     system.browseDirectory('/a b', true),
@@ -404,21 +405,24 @@ const plain: Record<string, () => Promise<unknown>> = {
   'PATCH /api/agents/a/mcp-servers/s%2F1 {"enabled":false}': () =>
     mcp.updateAgentMcpServer({ agentId: 'a', name: 's/1', enabled: false }),
   'DELETE /api/agents/a/mcp-servers/s%2F1': () => mcp.removeAgentMcpServer('a', 's/1'),
-  'POST /api/agents/a/mcp-servers/s%2F1/enable': () => mcp.enableAgentMcpServer('a', 's/1'),
-  'POST /api/agents/a/mcp-servers/s%2F1/disable': () => mcp.disableAgentMcpServer('a', 's/1'),
-  'POST /api/agents/a/mcp-servers/s%2F1/test': () => mcp.testAgentMcpServer('a', 's/1'),
+  'PUT /api/agents/a/mcp-servers/s%2F1/enabled': () => mcp.enableAgentMcpServer('a', 's/1'),
+  'DELETE /api/agents/a/mcp-servers/s%2F1/enabled': () => mcp.disableAgentMcpServer('a', 's/1'),
+  'POST /api/agents/a/mcp-servers/s%2F1/checks': () => mcp.testAgentMcpServer('a', 's/1'),
   'PUT /api/agents/a/mcp-servers/s%2F1/client {"clientId":"c"}': () =>
     mcp.setMcpClientCredentials('a', 's/1', { clientId: 'c', clientSecret: '' }),
   'PUT /api/agents/a/mcp-servers/s%2F1/client {"clientId":"c","clientSecret":"k"}': () =>
     mcp.setMcpClientCredentials('a', 's/1', { clientId: 'c', clientSecret: 'k' }),
   'POST /api/mcp-servers/s%2F1/tools': () =>
     createGlobalMcpMethods(base).checkGlobalMcpServerTools('s/1'),
+  'GET /api/mcp-servers': () => createGlobalMcpMethods(base).listGlobalMcpServers(),
+  'GET /api/mcp-servers/s%2F1/allows': () =>
+    createGlobalMcpMethods(base).listGlobalMcpStandingAllows('s/1'),
   // Marketplace. A package name with a slash in it goes out escaped; a space in a query goes out as `+`.
   'GET /api/marketplace/packages/%40org%2Fname?marketplace=mk': () =>
     market.getMarketplacePackage('@org/name', 'mk'),
-  'POST /api/marketplace/packages/%40org%2Fname/preview {"marketplace":"mk"}': () =>
+  'POST /api/marketplace/packages/%40org%2Fname/previews {"marketplace":"mk"}': () =>
     market.previewMarketplacePackage('@org/name', { marketplace: 'mk' }),
-  'POST /api/marketplace/packages/n/preview {}': () => market.previewMarketplacePackage('n'),
+  'POST /api/marketplace/packages/n/previews {}': () => market.previewMarketplacePackage('n'),
   'POST /api/marketplace/packages/n/install {"force":true}': () =>
     market.installMarketplacePackage('n', { force: true }),
   'POST /api/marketplace/packages/n/uninstall {"purge":true,"projectPath":"/p"}': () =>

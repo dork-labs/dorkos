@@ -148,6 +148,29 @@ describe('release-commit --commit', () => {
     expect(caller).not.toHaveBeenCalled();
   });
 
+  it('takes a dispatched --version: the commit lands on release-commit/v<that version>', async () => {
+    const { gh, calls } = fakeGh();
+    const argv = args('--version', '0.21.0');
+    argv[argv.indexOf('--target') + 1] = 'release-commit/v0.21.0';
+    await expect(main(argv, { env: ENV, caller: () => gh })).resolves.toBe(0);
+    expect(out).toEqual([COMMIT]);
+    expect(calls.at(-1)).toBe('POST /repos/dork-labs/dorkos/git/refs');
+    expect(errors.join('\n')).toMatch(/Release v0\.21\.0 .*--version named 0\.21\.0/);
+  });
+
+  it('refuses a --version whose target is the plan default, one not above --previous, and --json', async () => {
+    const caller = vi.fn();
+    await expect(main(args('--version', '0.21.0'), { env: ENV, caller })).resolves.toBe(1);
+    expect(errors.join('\n')).toMatch(/--target must be release-commit\/v0\.21\.0/);
+    const same = args('--version', FIXTURE_PREVIOUS);
+    same[same.indexOf('--target') + 1] = `release-commit/v${FIXTURE_PREVIOUS}`;
+    await expect(main(same, { env: ENV, caller })).resolves.toBe(1);
+    expect(errors.join('\n')).toMatch(/is not greater than the last release/);
+    await expect(main(args('--json'), { env: ENV, caller })).resolves.toBe(2);
+    expect(errors.at(-1)).toMatch(/drop --json/);
+    expect(caller).not.toHaveBeenCalled();
+  });
+
   it('exits 1 when GitHub refuses to create the ref (a 422), never 0', async () => {
     const { gh } = fakeGh(() => {
       throw new ReleaseCommitError('GitHub answered 422 to POST /repos/dork-labs/dorkos/git/refs.');
@@ -170,8 +193,10 @@ describe('readDetachedHead', () => {
     expect(readDetachedHead(repo.dir)).toBe(P);
   });
 
-  it('refuses a symbolic ref', () => {
+  it('refuses a symbolic ref, and a short SHA', () => {
     writeFileSync(path.join(repo.dir, '.git/HEAD'), 'ref: refs/heads/main\n');
+    expect(() => readDetachedHead(repo.dir)).toThrow(/not on a detached HEAD/);
+    writeFileSync(path.join(repo.dir, '.git/HEAD'), `${P.slice(0, 12)}\n`);
     expect(() => readDetachedHead(repo.dir)).toThrow(/not on a detached HEAD/);
   });
 

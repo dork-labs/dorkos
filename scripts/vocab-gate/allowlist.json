@@ -119,14 +119,9 @@
       "reason": "Marketing visual-design sandbox routes (hero/diagram prototypes) — \"connection lines\" describes SVG graph edges in a prototype, not shipped product copy."
     },
     {
-      "path": "apps/server/src/services/core/mcp-tool-tiers.ts",
-      "terms": ["connection"],
-      "reason": "MCP tool titles \"List/Turn a chat connection on/off/Reload chat connections\" describe relay adapters (Telegram/Slack) — the same Connections-domain entity as RelayHealthBar, surfaced to the agent rather than the human."
-    },
-    {
       "path": "apps/server/src/services/relay/agent-tools/relay-settings-capabilities.ts",
       "terms": ["connection"],
-      "reason": "The same MCP tool titles as the mcp-tool-tiers.ts entry (\"Turn a chat connection on/off\"), moved with the chat-connection tools onto their capabilities (C9b-3) and kept byte for byte: a chat connection is the Connections-domain entity the person set up (Telegram, Slack)."
+      "reason": "The MCP tool titles the hand table once held (\"Turn a chat connection on/off\"), moved with the chat-connection tools onto their capabilities (C9b-3) and kept byte for byte: a chat connection is the Connections-domain entity the person set up (Telegram, Slack)."
     },
     {
       "path": "apps/server/src/services/relay/setup-reads/relay-setup-read-capabilities.ts",
@@ -1162,6 +1157,36 @@
       "terms": ["we"],
       "contains": "We sent a link to",
       "reason": "Seeded from the hits on the day wave 9 joined the gate (DOR-4943), so the gate started green and the list only shrinks. The app has no speaker: rewrite it with a named actor or \"you\", then delete this entry."
+    },
+    {
+      "path": "apps/server/src/services/relay/setup-reads/relay-connection-removal.ts",
+      "terms": ["connection"],
+      "contains": "Remove a chat connection",
+      "reason": "Removing a chat connection (A1 ruling R6, DOR-4978): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
+    },
+    {
+      "path": "apps/server/src/services/relay/setup-reads/relay-connection-removal.ts",
+      "terms": ["connection"],
+      "contains": "the built-in connection is turned off",
+      "reason": "Removing a chat connection (A1 ruling R6, DOR-4978): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
+    },
+    {
+      "path": "apps/server/src/services/relay/setup-reads/relay-connection-removal.ts",
+      "terms": ["connection"],
+      "contains": "no connection has that id",
+      "reason": "Removing a chat connection (A1 ruling R6, DOR-4978): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
+    },
+    {
+      "path": "apps/server/src/services/relay/setup-reads/relay-setup-words.ts",
+      "terms": ["connection"],
+      "contains": "A built-in connection can’t be removed.",
+      "reason": "Removing a chat connection (A1 ruling R6, DOR-4978): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
+    },
+    {
+      "path": "apps/server/src/services/relay/setup-reads/relay-setup-words.ts",
+      "terms": ["connection"],
+      "contains": "Couldn’t remove that connection.",
+      "reason": "Removing a chat connection (A1 ruling R6, DOR-4978): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
     }
   ]
 }

@@ -1,0 +1,57 @@
+name: red-budget
+
+# The red-main budget (DOR-5579, plan-thin-gates guardrail 1). Every 30
+# minutes, scripts/red-budget.sh reads the main-red issues that the red-main
+# alarm (main-red-alarm.yml) keeps, one per workflow per red stretch, and
+# measures main over the trailing 24 hours: the share of it main was red (the
+# union of the workflows' red intervals), the red stretches begun, and the
+# longest stretch. Over 25%, over 6 stretches, or one stretch over 4 hours is a
+# breach, and a breach holds for 24 hours: while it holds, the merge queue is
+# to run the affected test and browser suites on the combined tree again. The
+# script's header has the rules.
+#
+# The hold lives in one open issue labelled red-budget, with its end in a body
+# marker. The queue does not read it yet. A repository variable is where the
+# queue would read it from, but GITHUB_TOKEN has no permission that writes
+# repository variables, so this job does not try.
+#
+# Never gates a merge. A `schedule` run is the default branch's copy, and the
+# job checks out main's script only, so a PR cannot change it. It holds no
+# secret, reads only issues, and writes only the red-budget issue, its comments
+# and its label.
+
+on:
+  schedule:
+    - cron: '22,52 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: red-budget
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: scripts/red-budget.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Measure main's red budget and keep the red-budget issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: bash scripts/red-budget.sh act

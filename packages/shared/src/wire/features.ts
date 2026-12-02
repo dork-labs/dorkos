@@ -64,6 +64,7 @@ export const AGENT_COMPUTER_FEATURES = [
   // What the computer reports (§5.7, §5.9).
   'computer.status',
   'computer.status.runs',
+  'computer.status.refusals',
   'run.fact',
   'records.put',
   'asks.raise',

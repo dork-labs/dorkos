@@ -18,7 +18,8 @@ import {
   createRoomHarness,
   scriptedRunner,
 } from '../../../rooms/__tests__/room-test-harness.js';
-import { createAgentRuntimeMcpServer } from '../agent-runtime-server.js';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { agentToolsTestServer } from './agent-tools-test-server.js';
 import { connectorDomain } from '../../../connectors/connector-capabilities.js';
 import { permissionsDomain } from '../../../core/permissions/permission-capabilities.js';
 import { uiDomain } from '../../../session/browser-seat/ui-capabilities.js';
@@ -55,7 +56,8 @@ const identity = {
   createdAt: '2026-09-08T00:00:00.000Z',
 };
 
-async function connect(server: ReturnType<typeof createAgentRuntimeMcpServer>) {
+async function connect(built: Promise<McpServer>) {
+  const server = await built;
   const client = new Client({ name: 'agent-runtime-test', version: '1.0.0' });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await Promise.all([client.connect(clientTransport), server.connect(serverTransport)]);
@@ -74,7 +76,7 @@ function payload(result: unknown): Record<string, unknown> {
 describe('createAgentRuntimeMcpServer', () => {
   it('projects the established in-session audience without public-only or private tools', async () => {
     const registry = composeCapabilityRegistryForDocs();
-    const client = await connect(createAgentRuntimeMcpServer(registry, principal, identity));
+    const client = await connect(agentToolsTestServer(registry, principal, identity));
     const names = (await client.listTools()).tools.map((tool) => tool.name).sort();
     const expected = capabilitiesForMcpServer(registry, 'in-session')
       .map((capability) => capability.surfaces.mcp!.toolName)
@@ -142,7 +144,7 @@ describe('createAgentRuntimeMcpServer', () => {
       ],
     };
     const registry = composeRegistry([domain], { logger: noopLogger });
-    const client = await connect(createAgentRuntimeMcpServer(registry, principal, identity));
+    const client = await connect(agentToolsTestServer(registry, principal, identity));
 
     expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(['read_probe']);
     await client.callTool({ name: 'read_probe', arguments: {} });
@@ -166,19 +168,25 @@ describe('createAgentRuntimeMcpServer', () => {
     });
     const mine = harness.service.createRoom(
       { kind: 'channel', title: 'Mine', members: [], agentPaths: ['/agents/a'] },
-      harness.human
+      harness.viewer
     );
     const outside = harness.service.createRoom(
       { kind: 'channel', title: 'Outside', members: [], agentPaths: [] },
-      harness.human
+      harness.viewer
     );
-    harness.service.post(mine.id, { authorId: harness.human, text: 'visible after joining' });
-    harness.service.post(outside.id, { authorId: harness.human, text: 'must stay private' });
+    harness.service.post(mine.id, harness.viewer, {
+      authorId: harness.human,
+      text: 'visible after joining',
+    });
+    harness.service.post(outside.id, harness.viewer, {
+      authorId: harness.human,
+      text: 'must stay private',
+    });
     const registry = composeRegistry([roomsDomain], {
       logger: noopLogger,
       roomDeps: { rooms: harness.service },
     });
-    const client = await connect(createAgentRuntimeMcpServer(registry, principal, identity));
+    const client = await connect(agentToolsTestServer(registry, principal, identity));
 
     const listed = payload(await client.callTool({ name: 'list_member_rooms', arguments: {} }));
     expect(listed['rooms']).toEqual([expect.objectContaining({ roomId: mine.id, name: '#mine' })]);
@@ -217,7 +225,7 @@ describe('the `ui` domain over the loopback runtime server', () => {
 
   it('advertises every `ui` verb to a Codex session', async () => {
     const client = await connect(
-      createAgentRuntimeMcpServer(registry, runtimePrincipal('codex', 'session-codex'), identity)
+      agentToolsTestServer(registry, runtimePrincipal('codex', 'session-codex'), identity)
     );
     const names = (await client.listTools()).tools.map((tool) => tool.name).sort();
 
@@ -239,11 +247,7 @@ describe('the `ui` domain over the loopback runtime server', () => {
 
   it('advertises the same set to an OpenCode session', async () => {
     const client = await connect(
-      createAgentRuntimeMcpServer(
-        registry,
-        runtimePrincipal('opencode', 'session-opencode'),
-        identity
-      )
+      agentToolsTestServer(registry, runtimePrincipal('opencode', 'session-opencode'), identity)
     );
     const names = (await client.listTools()).tools.map((tool) => tool.name).sort();
 
@@ -269,14 +273,10 @@ describe('the `ui` domain over the loopback runtime server', () => {
     });
 
     const codex = await connect(
-      createAgentRuntimeMcpServer(registry, runtimePrincipal('codex', 'session-codex'), identity)
+      agentToolsTestServer(registry, runtimePrincipal('codex', 'session-codex'), identity)
     );
     const opencode = await connect(
-      createAgentRuntimeMcpServer(
-        registry,
-        runtimePrincipal('opencode', 'session-opencode'),
-        identity
-      )
+      agentToolsTestServer(registry, runtimePrincipal('opencode', 'session-opencode'), identity)
     );
 
     const codexRead = payload(
@@ -299,11 +299,7 @@ describe('the `ui` domain over the loopback runtime server', () => {
     // OpenCode as it is of Codex (spec `canvas-agent-seat` §5).
     for (const runtime of ['codex', 'opencode'] as const) {
       const client = await connect(
-        createAgentRuntimeMcpServer(
-          registry,
-          runtimePrincipal(runtime, `session-${runtime}`),
-          identity
-        )
+        agentToolsTestServer(registry, runtimePrincipal(runtime, `session-${runtime}`), identity)
       );
       const refused = payload(
         await client.callTool({
@@ -322,7 +318,7 @@ describe('the `ui` domain over the loopback runtime server', () => {
     // The discriminator on the case above: the refusal is about what the action
     // REACHES, not about the door it came through being closed.
     const client = await connect(
-      createAgentRuntimeMcpServer(registry, runtimePrincipal('codex', 'session-codex'), identity)
+      agentToolsTestServer(registry, runtimePrincipal('codex', 'session-codex'), identity)
     );
 
     expect(
@@ -373,7 +369,7 @@ describe('request_permission on the Codex and OpenCode listener (spec agent-perm
 
   it('cannot name an action no tool list on this surface offers', async () => {
     const { registry, ranUnlisted } = registryWithUnlisted();
-    const client = await connect(createAgentRuntimeMcpServer(registry, principal, identity));
+    const client = await connect(agentToolsTestServer(registry, principal, identity));
 
     const result = await client.callTool({
       name: 'request_permission',
@@ -419,7 +415,7 @@ describe('connector_recommend on the Codex and OpenCode tool server', () => {
         access: { listRuntimeConnections } as never,
       },
     });
-    const client = await connect(createAgentRuntimeMcpServer(registry, principal, identity));
+    const client = await connect(agentToolsTestServer(registry, principal, identity));
 
     const result = payload(
       await client.callTool({ name: 'connector_recommend', arguments: { service: 'gmail' } })

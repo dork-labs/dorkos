@@ -33,6 +33,7 @@ import {
   scriptedRunner,
   settleUntil,
   type RoomHarness,
+  viewerOf,
 } from '../../__tests__/room-test-harness.js';
 
 const ANA = '/agents/ana';
@@ -53,7 +54,7 @@ describe('a canvas document’s discussion', () => {
     owner = harness.human;
     roomId = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA] },
-      owner
+      viewerOf(harness.service, owner)
     ).id;
     ana = harness.authors.resolveAgent(ANA, 'Ana').id;
     documentId = harness.service.canvas.open(roomId, owner, {
@@ -72,7 +73,8 @@ describe('a canvas document’s discussion', () => {
       .get()?.threadRootEntryId ?? null;
 
   /** Every entry the room holds, oldest first. */
-  const entries = () => harness.service.readHistory(roomId, owner, { limit: 100 });
+  const entries = () =>
+    harness.service.readHistory(roomId, viewerOf(harness.service, owner), { limit: 100 });
 
   it('posts one root naming the document and records it on the row', () => {
     const before = entries().length;
@@ -153,8 +155,8 @@ describe('a canvas document’s discussion', () => {
 
     // No lead: this case is about the discussion thread itself, and a lead
     // would answer the unaddressed post (DOR-2823).
-    harness.service.updateRoom(roomId, owner, { leadAuthorId: null });
-    harness.service.post(roomId, {
+    harness.service.updateRoom(roomId, viewerOf(harness.service, owner), { leadAuthorId: null });
+    harness.service.post(roomId, viewerOf(harness.service, owner), {
       authorId: owner,
       text: 'this column looks wrong to me',
       replyTo: thread.threadRootEntryId,
@@ -172,7 +174,7 @@ describe('a canvas document’s discussion', () => {
     });
     const thread = harness.service.canvas.discuss(roomId, owner, documentId);
 
-    harness.service.post(roomId, {
+    harness.service.post(roomId, viewerOf(harness.service, owner), {
       authorId: owner,
       text: '@ana what do you make of this?',
       replyTo: thread.threadRootEntryId,
@@ -201,7 +203,10 @@ describe('a canvas document’s discussion', () => {
     });
     harness.service.canvas.discuss(roomId, owner, documentId);
 
-    harness.service.post(roomId, { authorId: owner, text: '@ana how is it going?' });
+    harness.service.post(roomId, viewerOf(harness.service, owner), {
+      authorId: owner,
+      text: '@ana how is it going?',
+    });
     await settleUntil(() => harness.runner.turns.length === 1, 'the channel turn ran');
 
     // Sorted, because two documents opened in the same millisecond tie on
@@ -218,9 +223,12 @@ describe('a canvas document’s discussion', () => {
       title: 'unrelated notes',
     });
     harness.service.canvas.discuss(roomId, owner, documentId);
-    const root = harness.service.post(roomId, { authorId: owner, text: 'a plain message' });
+    const root = harness.service.post(roomId, viewerOf(harness.service, owner), {
+      authorId: owner,
+      text: 'a plain message',
+    });
 
-    harness.service.post(roomId, {
+    harness.service.post(roomId, viewerOf(harness.service, owner), {
       authorId: owner,
       text: '@ana thoughts?',
       replyTo: root.id,

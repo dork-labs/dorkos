@@ -61,6 +61,11 @@ import {
 } from './launch-caller.js';
 import { auditLaunched, auditRefusedLaunch } from './launch-audit.js';
 import {
+  PACKAGE_COMMAND_REFUSAL,
+  acceptPersonPackageCommand,
+  personTypedIt,
+} from '../package-commands/package-command-turn.js';
+import {
   launchBindingSourceArgs,
   resolveChatPlace,
   type ChatBirthSource,
@@ -158,7 +163,12 @@ export interface DispatchSessionMessageOpts {
    */
   turnOptions?: Pick<
     DispatchMessageOpts,
-    'systemPromptAppend' | 'settings' | 'taskTurn' | 'relayTurn' | 'approvalVerdict'
+    | 'systemPromptAppend'
+    | 'settings'
+    | 'taskTurn'
+    | 'relayTurn'
+    | 'approvalVerdict'
+    | 'protectedTurn'
   >;
 }
 
@@ -196,7 +206,8 @@ export interface SessionLaunchRefusal {
     | 'ROOM_SESSION_MOVED'
     | 'DESK_NOT_OWN'
     | 'ACCOUNT_NOT_ALLOWED'
-    | 'AGENT_PAUSED';
+    | 'AGENT_PAUSED'
+    | typeof PACKAGE_COMMAND_REFUSAL.refused;
   /** The sentence a caller shows as-is. */
   message: string;
   /** With `AGENT_PAUSED`: the paused agent's mesh id, so the app can resume it. */
@@ -656,6 +667,14 @@ async function launchSessionMessage(
       accountError: accountRefusal,
     };
   }
+
+  const packageCommand = await acceptPersonPackageCommand(
+    () => runtimeRegistry.get(runtimeType),
+    personTypedIt(opts.launcher?.kind, origin.kind, resolvedChatPlace.forAgent),
+    effectiveCwd,
+    opts.request
+  );
+  if (packageCommand === 'unavailable') return PACKAGE_COMMAND_REFUSAL;
   // The registry seeds this session's model, effort and trust stop from the
   // server defaults if this call is what BINDS it — see `resolveSessionDefaults`
   // — filling only what nobody chose, and re-checking a mode chosen before the
@@ -770,6 +789,7 @@ async function launchSessionMessage(
       ...(warnings ? { launchWarnings: warnings } : {}),
       cwd: effectiveCwd,
       context,
+      ...(packageCommand ? { packageCommand } : {}),
       // Background this turn's opener attached to it. It rides the neutral
       // context bag, never `content`: the prompt stays the person's message
       // byte for byte, and the seed is stripped from every rendered transcript.

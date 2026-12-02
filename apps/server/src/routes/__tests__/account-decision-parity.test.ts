@@ -34,6 +34,7 @@ import {
   type ConnectorResourcesRouterDeps,
 } from '../connector-resources.js';
 import { connectorStoreUnavailable, migrationHealthGate } from '../connector-owner-boundary.js';
+import { createConnectorWritesBackRoutes } from '../connector-writes-back.js';
 
 const OWNER = { kind: 'local_install', installationId: 'northwind-install' } as const;
 const target = swappableServer();
@@ -79,9 +80,19 @@ const lifecycle = {
   disconnect: vi.fn(),
 };
 let migration: 'ok' | 'migration_failed' = 'ok';
-// The one chat's app switch: a write the hand group still answers.
-const sessionAccess = {
-  setAccess: vi.fn(async () => ({ connectionId: 'connection-a', on: false })),
+// Turning writes back off: a write a hand group still answers behind the bar, held for nothing.
+const switchStore = {
+  readWritesBack: vi.fn(),
+  setWritesBack: vi.fn(() => ({
+    change: {
+      connectionId: 'connection-a',
+      writesBackUnasked: false,
+      writesBackAttestedAt: null,
+      supported: true,
+      changed: false,
+    },
+    connection: { id: 'connection-a', toolkit: 'linear', label: 'Work' },
+  })),
 };
 const store = { migrationHealth: () => ({ status: migration }) } as never;
 let user: RequestUser | undefined;
@@ -97,7 +108,6 @@ function app(policy: Partial<AccountDecisionPolicy> = {}) {
     lifecycle,
     actions: {},
     signIns: {},
-    sessionAccess,
     ...policy,
   } as unknown as ConnectorResourcesRouterDeps & AccountDecisionPolicy;
   const registry = composeRegistry([connectionOwnerDomain], {
@@ -123,6 +133,10 @@ function app(policy: Partial<AccountDecisionPolicy> = {}) {
         { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry, ports) },
         { path: '/api/connectors', routes: gate },
         { path: '/api/connectors', routes: createConnectorResourcesRoutes(deps) },
+        {
+          path: '/api/connectors',
+          routes: createConnectorWritesBackRoutes({ ...deps, store: switchStore as never }),
+        },
       ],
       {
         before: async (c, next) => {
@@ -139,8 +153,8 @@ const DOORS = [
   [
     'the hand route',
     'put',
-    '/api/connectors/sessions/session-a/connections/connection-a',
-    { on: false },
+    '/api/connectors/connections/connection-a/writes-back',
+    { writesBackUnasked: false },
   ],
   ['the REST path', 'patch', '/api/connectors/connections/connection-a', { label: 'Work' }],
   [
@@ -242,7 +256,7 @@ describe('every refusal is the same on every door', () => {
     const got = await answers(app(policy), headers);
     expect(got).toEqual(DOORS.map(() => ({ status, code, detail })));
     expect(lifecycle.rename).not.toHaveBeenCalled();
-    expect(sessionAccess.setAccess).not.toHaveBeenCalled();
+    expect(switchStore.setWritesBack).not.toHaveBeenCalled();
   });
 
   it('a signed-in account that does not own this install', async () => {

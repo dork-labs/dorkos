@@ -105,19 +105,21 @@ function wirePresence(
 describe('the bridge presence forwarder, through the real dispatcher (A6.8)', () => {
   it('shows a typing action for exactly as long as the turn claim, and clears it on release', async () => {
     const gate = gatedTurn();
-    const { service, bridges, human } = createRoomHarness({ agents, runner: gate.runner });
+    const { service, bridges, human, viewer } = createRoomHarness({ agents, runner: gate.runner });
     const { typingEvents } = wirePresence(service, bridges);
 
-    const room = service.createBridgedRoom({
-      adapterId: 'tg-main',
-      chatId: '555111',
-      bindingId: 'binding-ana',
-      chatType: 'private',
-      channelType: null,
-      title: 'Miguel',
-      agentPath: AGENT_PATH,
-      operatorAuthorId: human,
-    });
+    const room = service.createBridgedRoom(
+      {
+        adapterId: 'tg-main',
+        chatId: '555111',
+        bindingId: 'binding-ana',
+        chatType: 'private',
+        channelType: null,
+        title: 'Miguel',
+        agentPath: AGENT_PATH,
+      },
+      viewer
+    );
     const bridge = bridges.findBridgeByRoom(room.id);
     if (!bridge) throw new Error('createBridgedRoom did not leave a bridge row');
     const subject = subjectFor(bridge);
@@ -125,7 +127,7 @@ describe('the bridge presence forwarder, through the real dispatcher (A6.8)', ()
     // The claim: a post in the bridged room hands Ana a turn, which the gate
     // holds open — so the claim is provably alive when we read the emitted
     // signal.
-    service.post(room.id, { authorId: human, text: 'can you check the deploy?' });
+    service.post(room.id, viewer, { authorId: human, text: 'can you check the deploy?' });
     await settleUntil(() => gate.handed(), 'Ana handed a turn in the bridged room');
 
     expect(typingEvents).toEqual([{ subject, state: 'active' }]);
@@ -144,7 +146,7 @@ describe('the bridge presence forwarder, through the real dispatcher (A6.8)', ()
 
   it('makes no platform call for a claim in an unbridged room', async () => {
     const gate = gatedTurn();
-    const { service, bridges, human } = createRoomHarness({ agents, runner: gate.runner });
+    const { service, bridges, human, viewer } = createRoomHarness({ agents, runner: gate.runner });
     const { typingEvents } = wirePresence(service, bridges);
 
     // An ordinary DM — same harness, same agent, same claim lifecycle, no
@@ -153,10 +155,10 @@ describe('the bridge presence forwarder, through the real dispatcher (A6.8)', ()
     // that it finds nothing to forward to.
     const room = service.createRoom(
       { kind: 'dm', title: 'Ana', members: [], agentPaths: [AGENT_PATH] },
-      human
+      viewer
     );
 
-    service.post(room.id, { authorId: human, text: 'can you check the deploy?' });
+    service.post(room.id, viewer, { authorId: human, text: 'can you check the deploy?' });
     await settleUntil(() => gate.handed(), 'Ana handed a turn in the unbridged room');
 
     gate.release();
@@ -179,32 +181,34 @@ describe('the bridge presence forwarder, through the real dispatcher (A6.8)', ()
     // fallback in `presence.ts`, this test fails: `typingEvents` stops at
     // `'active'` and never gets a `'stopped'`.
     const gate = gatedTurn();
-    const { service, bridges, human } = createRoomHarness({ agents, runner: gate.runner });
+    const { service, bridges, human, viewer } = createRoomHarness({ agents, runner: gate.runner });
     const { typingEvents, presence } = wirePresence(service, bridges);
 
-    const room = service.createBridgedRoom({
-      adapterId: 'tg-main',
-      chatId: '555222',
-      bindingId: 'binding-ana',
-      chatType: 'private',
-      channelType: null,
-      title: 'Miguel',
-      agentPath: AGENT_PATH,
-      operatorAuthorId: human,
-    });
+    const room = service.createBridgedRoom(
+      {
+        adapterId: 'tg-main',
+        chatId: '555222',
+        bindingId: 'binding-ana',
+        chatType: 'private',
+        channelType: null,
+        title: 'Miguel',
+        agentPath: AGENT_PATH,
+      },
+      viewer
+    );
     const bridge = bridges.findBridgeByRoom(room.id);
     if (!bridge) throw new Error('createBridgedRoom did not leave a bridge row');
     const subject = subjectFor(bridge);
 
     // The claim: Ana takes a turn, held open by the gate.
-    service.post(room.id, { authorId: human, text: 'can you check the deploy?' });
+    service.post(room.id, viewer, { authorId: human, text: 'can you check the deploy?' });
     await settleUntil(() => gate.handed(), 'Ana handed a turn in the bridged room');
     expect(typingEvents).toEqual([{ subject, state: 'active' }]);
     expect(presence.trackedClaimCount).toBe(1);
 
     // The bridge archives WHILE the claim is still held — the reachable path
     // this regression is about, not a contrived ordering.
-    service.archiveBridgedRoom(room.id, human);
+    service.archiveBridgedRoom(room.id, viewer);
     expect(bridges.findBridgeByRoom(room.id)?.archivedAt).not.toBeNull();
 
     // The claim ends. Its post-delivery write hits the now-archived room and

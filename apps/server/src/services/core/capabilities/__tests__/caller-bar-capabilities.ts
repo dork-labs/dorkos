@@ -30,6 +30,15 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'connectors.get_connection': 'account-decision',
   'connectors.disconnect_connection': 'account-decision',
   'connectors.pause_connection': 'account-decision',
+  // The A1 train's account bucket (DOR-4978): behind the account-decision bar, as by hand.
+  'connectors.list_owner_access_changes': 'account-decision',
+  'connectors.get_owner_access_change': 'account-decision',
+  'connectors.get_writes_back': 'account-decision',
+  'connectors.list_mini_app_access': 'account-decision',
+  'connectors.revoke_mini_app_access': 'account-decision',
+  'connectors.set_chat_connection': 'account-decision',
+  // The owner's spend limit read, tightened on purpose (DOR-4978, Security t2d R13).
+  'connectors.get_spending': 'account-decision',
   'extensions.dismiss_approval': 'person',
   'extensions.remove': 'person',
   'extensions.forget_approval': 'person',
@@ -38,6 +47,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'program.list': 'person',
   'program.update': 'person',
   'program.revoke': 'person',
+  'space-computers.rename': 'person',
   'chat.view_received_message': 'chat-turn',
   'directory.create': 'person',
   'work-claims.create_program_claim': 'program',

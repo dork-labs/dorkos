@@ -63,7 +63,8 @@ import { readQuery } from '../http/request-query.js';
 export const HAND_SERVED_CAPABILITIES: Readonly<Record<string, string>> = Object.freeze({
   'rooms.reseat_options': 'routes/room-reseat.ts; moves onto the mount with the rooms domain',
   'rooms.reseat': 'routes/room-reseat.ts; moves onto the mount with the rooms domain',
-  'capabilities.list': 'routes/capabilities-catalog.ts; moves onto the mount with its page shape',
+  'capabilities.list':
+    'routes/capabilities-catalog.ts; a health-docs hand route (A1 ruling R14): its member view differs on the mount',
 });
 
 /** Why a connection capability may skip the connector group's migration gate. */
@@ -109,16 +110,33 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   // The turn controls fold the guard in too (`runtime-doors/turn-control-capabilities.ts`).
   'POST /api/sessions/:sessionId/interrupt skips ALL /api/sessions/:id/*':
     SESSION_READS_FOLD_THE_GUARD,
-  'POST /api/sessions/:sessionId/tasks/:taskId/stop skips ALL /api/sessions/:id/*':
+  'DELETE /api/sessions/:sessionId/tasks/:taskId skips ALL /api/sessions/:id/*':
+    SESSION_READS_FOLD_THE_GUARD,
+  'POST /api/sessions/:sessionId/background-stops skips ALL /api/sessions/:id/*':
     SESSION_READS_FOLD_THE_GUARD,
   'GET /api/sessions/:sessionId/queue skips ALL /api/sessions/:id/*': SESSION_READS_FOLD_THE_GUARD,
+  // A chat continued on another runtime folds it in too (`runtime-doors/runtime-move-capabilities.ts`).
+  'GET /api/sessions/:sessionId/continue-on-runtime skips ALL /api/sessions/:id/*':
+    SESSION_READS_FOLD_THE_GUARD,
+  'POST /api/sessions/:sessionId/continue-on-runtime skips ALL /api/sessions/:id/*':
+    SESSION_READS_FOLD_THE_GUARD,
+  'GET /api/sessions/:sessionId/links skips ALL /api/sessions/:id/*': SESSION_READS_FOLD_THE_GUARD,
+  // The chat-window doors (`runtime-doors/chat-window-capabilities.ts`).
+  'GET /api/sessions/daily-counts skips ALL /api/sessions/:id/*':
+    'The session read guard acts only on a session id, and `daily-counts` is not one.',
+  'GET /api/sessions/pending-interactions skips ALL /api/sessions/:id/*':
+    'The session read guard acts only on a session id, and `pending-interactions` is not one.',
+  'POST /api/sessions/:sessionId/stream-health skips ALL /api/sessions/:id/*':
+    '`sessions.report_stream_health` folds the session read guard in: an agent gets 404 for a chat it may not read.',
+  'GET /api/sessions/:sessionId/continue-options skips ALL /api/sessions/:id/*':
+    'The session read guard acts only on an agent, and `sessions.get_continue_options` is a person’s: every agent is refused before it runs.',
   // `askForPersonBeforeTaskWrite` asks for the step-up only before a write; these are reads.
   // The connector store's migration gate is folded in (`http.precheck: 'connector-store'`).
   'GET /api/connectors/connections/:connectionId/disconnect-impact skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
   'PATCH /api/connectors/connections/:connectionId skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
-  'POST /api/connectors/connections/:connectionId/remove skips ALL /api/connectors/*':
+  'DELETE /api/connectors/connections/:connectionId/listing skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
   'GET /api/connectors/authentication-flows/:flowId skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
@@ -131,6 +149,7 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   'PUT /api/connectors/connections/:connectionId/exclusions/:agentId skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
   'GET /api/connectors/usage/operator skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
+  'GET /api/connectors/spending skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
   'DELETE /api/connectors/connections/:connectionId/exclusions/:agentId skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
   'POST /api/connectors/agent-requests/:requestId/decision skips ALL /api/connectors/*':
@@ -152,13 +171,40 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
     CONNECTOR_GATE_FOLDED_IN,
   'POST /api/connectors/connections/:connectionId/pause skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
+  // The account bucket's connector doors (DOR-4978) fold the same gate in.
+  ...Object.fromEntries(
+    [
+      'GET /api/connectors/access-changes',
+      'GET /api/connectors/access-changes/:changeId',
+      'GET /api/connectors/connections/:connectionId/writes-back',
+      'GET /api/connectors/mini-app-access',
+      'DELETE /api/connectors/mini-app-access/:approvalId',
+      'PUT /api/connectors/sessions/:sessionId/connections/:connectionId',
+    ].map((door) => [`${door} skips ALL /api/connectors/*`, CONNECTOR_GATE_FOLDED_IN])
+  ),
+  // The providers group's own gate, and the one in front of every group, folded in the same way.
+  'GET /api/connectors/providers skips ALL /api/connectors/providers/*': CONNECTOR_GATE_FOLDED_IN,
+  'GET /api/connectors/providers skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
   // The hosted-space gate and the no-store header are folded in (`cloud-read-capabilities.ts`).
   'GET /api/cloud/communities/name-check skips ALL /api/cloud/communities/*':
     '`cloud.check_community_name` answers `spaces_disabled` while spaces are off, and `noStore`.',
+  // The hosted-space account doors fold the same gate in as their `hosted-spaces` precheck.
+  ...Object.fromEntries(
+    [
+      'POST /api/cloud/communities',
+      'POST /api/cloud/communities/:communityId/claim-link',
+      'POST /api/cloud/communities/:communityId/keep',
+      'POST /api/cloud/communities/:communityId/restorations',
+    ].map((door) => [
+      `${door} skips ALL /api/cloud/communities/*`,
+      'Its `hosted-spaces` precheck answers `spaces_disabled` first while spaces are off, and `noStore`.',
+    ])
+  ),
   'GET /api/tasks skips ALL /api/tasks': TASK_STEP_UP_WRITES_ONLY,
   'GET /api/tasks skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
   'GET /api/tasks/runs skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
   'GET /api/tasks/runs/:id skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
+  'GET /api/tasks/templates skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
   ...Object.fromEntries(
     [
       'POST /api/extensions/:id/dismiss-approval',

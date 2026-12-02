@@ -3,12 +3,12 @@ import { DocumentFileSaveCloseBlockedError } from '../services/canvas/doc-channe
  * How a refusal from the rooms domain becomes an HTTP response
  * (spec `rooms`, ADR 260726-170125).
  *
- * Its own module because TWO routers answer for room state and both must refuse
- * the same way: `routes/rooms.ts` and, for `kind: 'room'`, the read-state route
- * `routes/read-cursors.ts`, which delegates its room writes into `RoomService`
- * and therefore inherits every way that service can say no. A second copy of
- * this table would drift the day a code is added, and the drift would show up as
- * one route answering 404 where the other answers 500 for the same request.
+ * Its own module because several doors answer for room state and all must refuse
+ * the same way: `routes/rooms.ts`, the read-state and profile routes, and the
+ * capability mount when a handler's room author refuses (`roomAuthorRefusal` in
+ * `routes/room-author-pass.ts`). A second copy of this table would drift the day a
+ * code is added, and the drift would show up as one route answering 404 where
+ * the other answers 500 for the same request.
  *
  * @module routes/room-error-response
  */
@@ -138,6 +138,9 @@ export const PROBLEM_BY_CODE: Record<RoomErrorCode, RoomProblem> = {
   // A write that only the owner's session could make theirs (DOR-3330).
   PERSON_SESSION_REQUIRED: { code: 'person_session_required' },
   BROADCAST_NOT_BRIDGEABLE: { code: 'broadcast_not_bridgeable' },
+  // A 503: the owner account could not be read, so owner-only room work waits (member checks
+  // G8a). Nothing is wrong with the request, and a retry is the right thing once it reads.
+  OWNER_ACCOUNT_UNREADABLE: { code: 'temporarily_unavailable' },
   CHAT_ALREADY_BRIDGED: { code: 'conflict' },
   BRIDGE_SECOND_AGENT_REFUSED: { code: 'conflict' },
   UNKNOWN_CHAT_TYPE: { code: 'invalid_request' },

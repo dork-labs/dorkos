@@ -45,6 +45,8 @@ import { keepAwakeService } from '../../../core/keep-awake/index.js';
 import { CreditsUnavailableError } from '../../../core/cloud/credits-protocols.js';
 import { creditsCodexHome } from '../codex-home.js';
 import { buildSteerText } from '../turn-input.js';
+import { stopCommands, stopTasks } from './command-tree.js';
+import { interruptHelperTurn, stopSessionBackground } from './stop-background-work.js';
 import {
   CodexAppServerPool,
   codexAppServerPool,
@@ -263,6 +265,8 @@ export class AppServerCodexTransport implements CodexTransport {
   private wakeListener: ((wake: BackgroundWake) => boolean) | undefined;
   /** Told when a pending wake was dropped without opening a turn. */
   private readonly gateListeners = new Set<(sessionId: string) => void>();
+  /** The live process for a key, as `command-tree.ts` asks for it. */
+  private readonly hostOf = (key: string) => this.liveProcess(key);
 
   /**
    * Construct the transport.
@@ -271,6 +275,7 @@ export class AppServerCodexTransport implements CodexTransport {
    */
   constructor(private readonly options: AppServerTransportOptions) {
     this.pool = options.pool ?? codexAppServerPool;
+    this.pool.onBeforeShutdown(() => this.stopCommandsForShutdown());
     this.stopAckMs = options.stopAckMs ?? RUNTIME_STOP_ACK_TIMEOUT_MS;
     this.compactionStartMs = options.compactionStartMs ?? APP_SERVER_COMPACTION_START_MS;
     this.requests = new CodexServerRequestBroker({
@@ -850,13 +855,15 @@ export class AppServerCodexTransport implements CodexTransport {
   /**
    * Give the session's thread back: forget it here (its key is revoked) and
    * mark its process stale so the pool recycles it once nothing in it is
-   * live. The next turn resumes the thread cold. Never called with an
-   * interaction open.
+   * live. The next turn resumes the thread cold. A no-op while a turn is open
+   * or a background command runs that nobody asked to stop: dropping the
+   * thread would blind the pool's liveness check, so the reaper would close
+   * the process and end the command while it still showed as running.
    *
    * @param sessionId - The session.
    */
   async reapSession(sessionId: string): Promise<void> {
-    if (this.openBySession.has(sessionId)) return;
+    if (this.openBySession.has(sessionId) || this.background.running(sessionId)) return;
     for (const { processKey, threadId } of this.loader.threadsOf(sessionId)) {
       const process = this.pool.list().find((candidate) => candidate.key === processKey);
       if (!process) continue;
@@ -903,16 +910,23 @@ export class AppServerCodexTransport implements CodexTransport {
     return released || receipts.some((receipt) => receipt.outcome === 'acked');
   }
 
-  /**
-   * Stop every app-server process (server shutdown). Background commands are
-   * terminated first: a killed `codex app-server` leaves them running
-   * (measured on 0.154), and nothing would ever report on them again.
-   */
+  /** Stop every app-server process (server shutdown); the pool first runs the stop below. */
   async shutdown(): Promise<void> {
+    await this.pool.shutdown();
+  }
+
+  /**
+   * Before the pool stops its processes (server shutdown or authority
+   * removal), terminate every background command and what it started. A
+   * process stopped at EOF ends its commands' process groups (measured on
+   * 0.163), but not a grandchild in a group of its own, and nothing would
+   * report on either again. The pool bounds this, so a stuck one cannot hold
+   * the server's exit.
+   */
+  private async stopCommandsForShutdown(): Promise<void> {
     const tasks = this.background.all().filter((task) => task.kind === 'bash');
     this.background.dispose();
-    await Promise.allSettled(tasks.map((task) => this.terminate(task, 2_000)));
-    await this.pool.shutdown();
+    await stopTasks(tasks, this.hostOf, 2_000);
   }
 
   /**
@@ -1007,16 +1021,15 @@ export class AppServerCodexTransport implements CodexTransport {
     }
   }
 
-  /** `terminate` one background command; `true` when Codex stopped it. */
+  /**
+   * `terminate` one background command, then end what it started that
+   * outlived that (`command-tree.ts`); `true` when Codex stopped it.
+   */
   private async terminate(task: BackgroundTask, timeoutMs: number): Promise<boolean> {
     const process = this.liveProcess(task.processKey);
     if (!process || task.processId === undefined) return false;
-    const result = await process.client.request(
-      'thread/backgroundTerminals/terminate',
-      { threadId: task.threadId, processId: task.processId },
-      { timeoutMs }
-    );
-    return result.terminated;
+    const command = { threadId: task.threadId, processId: task.processId };
+    return (await stopCommands(process, [command], timeoutMs)).terminated[0]!;
   }
 
   /**
@@ -1025,20 +1038,15 @@ export class AppServerCodexTransport implements CodexTransport {
    */
   private async interruptHelper(task: BackgroundTask): Promise<boolean> {
     const process = this.liveProcess(task.processKey);
-    if (!process) return false;
-    const read = await process.client.request(
-      'thread/read',
-      { threadId: task.taskId, includeTurns: true },
-      { timeoutMs: this.stopAckMs }
-    );
-    const running = (read.thread.turns ?? []).find((turn) => turn.status === 'inProgress');
-    if (!running) return false;
-    await process.client.request(
-      'turn/interrupt',
-      { threadId: task.taskId, turnId: running.id },
-      { timeoutMs: this.stopAckMs }
-    );
-    return true;
+    return process ? interruptHelperTurn(process.client, task.taskId, this.stopAckMs) : false;
+  }
+
+  /** @inheritdoc Every background task the chat holds (DOR-3844, `stop-background-work.ts`). */
+  stopBackgroundWork(sessionId: string): Promise<'none' | 'ended' | 'may-remain'> {
+    return stopSessionBackground(sessionId, this.background, {
+      commands: (tasks, onStopped) => stopTasks(tasks, this.hostOf, this.stopAckMs, onStopped),
+      helper: (task) => this.interruptHelper(task),
+    });
   }
 
   /** The ceiling's stop: `true` when Codex stopped it, `false` when it had just ended. */
@@ -1056,11 +1064,9 @@ export class AppServerCodexTransport implements CodexTransport {
     const commands = this.background
       .all()
       .filter((task) => task.kind === 'bash' && processKeys.has(task.processKey));
-    await Promise.allSettled(
-      commands.map(async (task) => {
-        this.background.markStopping(task.taskId);
-        if (await this.terminate(task, timeoutMs)) this.background.markTerminated(task.taskId);
-      })
+    for (const task of commands) this.background.markStopping(task.taskId);
+    await stopTasks(commands, this.hostOf, timeoutMs, (task) =>
+      this.background.markTerminated(task.taskId)
     );
   }
 
@@ -1124,8 +1130,9 @@ export class AppServerCodexTransport implements CodexTransport {
 
   /**
    * Stop the credits-home process (an unlink), revoking its relay key. Its
-   * background commands are terminated first, as at shutdown: a stopped
-   * `codex app-server` leaves them running, still billed to nobody's view.
+   * background commands are terminated first, as at shutdown, with what they
+   * started: a grandchild in its own process group outlives the stopped
+   * process (measured on 0.163), still running in nobody's view.
    */
   async closeCreditsProcess(): Promise<void> {
     const home = creditsCodexHome();

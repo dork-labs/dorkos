@@ -275,6 +275,12 @@ export function mapPermissionAsked(
         ? nativeInput.path
         : '.'
       : undefined;
+  // Where a `bash` call runs: its `workdir`, or `null` for the session's folder. Left out when the
+  // call's own input wasn't seen, so the shell guard knows it can't tell (DOR-5469).
+  const workdir =
+    permission === 'bash' && nativeInput
+      ? { dorkosWorkdir: typeof nativeInput.workdir === 'string' ? nativeInput.workdir : null }
+      : {};
   return [
     {
       type: 'approval_required',
@@ -286,6 +292,7 @@ export function mapPermissionAsked(
           ...(patterns.length > 0 ? { patterns } : {}),
           ...metadata,
           dorkosSearchRoot: searchRoot,
+          ...workdir,
         }),
         timeoutMs: PENDING_APPROVAL_TIMING.attended.countdownMs,
         startedAt: Date.now(),

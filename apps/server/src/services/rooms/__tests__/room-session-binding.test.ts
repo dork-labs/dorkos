@@ -51,10 +51,10 @@ function open(runner: ScriptedTurnRunner): {
   const harness = createRoomHarness({ agents: oneAgent, runner });
   const room = harness.service.createRoom(
     { kind: 'channel', title: 'Backend', members: [], agentPaths: ['/agents/ana'] },
-    harness.human
+    harness.viewer
   );
   const ana = harness.authors.resolveAgent('/agents/ana', 'Ana').id;
-  harness.service.updateMembership(room.id, harness.human, ana, 'always');
+  harness.service.updateMembership(room.id, harness.viewer, ana, 'always');
   return { harness, room, ana };
 }
 
@@ -87,7 +87,7 @@ async function seedAndSettle(
   roomId: string,
   text: string
 ): Promise<RoomEntry> {
-  const seed = harness.service.post(roomId, { authorId: harness.human, text });
+  const seed = harness.service.post(roomId, harness.viewer, { authorId: harness.human, text });
   await harness.service.triggersIdle();
   return seed;
 }
@@ -178,7 +178,7 @@ describe('the room binding follows the session the turn ran on', () => {
     // The post went in stamped with the id the runtime named, not the
     // placeholder — which is what says the binding was recorded first.
     const said = harness.service
-      .listEntries(room.id, harness.human, { limit: 20 })
+      .listEntries(room.id, harness.viewer, { limit: 20 })
       .find((entry) => entry.authorId === ana);
     expect(said?.sessionId).toBe(CANONICAL);
     expect(boundSession(harness, room.id)).toBe(CANONICAL);
@@ -196,7 +196,7 @@ describe('the room binding follows the session the turn ran on', () => {
     expect(second.refusals).toEqual(['the log rejected that write']);
     expect(
       failing.harness.service
-        .listEntries(failing.room.id, failing.harness.human, { limit: 20 })
+        .listEntries(failing.room.id, failing.harness.viewer, { limit: 20 })
         .filter((entry) => entry.authorId === failing.ana && entry.kind === 'post')
     ).toEqual([]);
     expect(boundSession(failing.harness, failing.room.id)).toBe(CANONICAL);

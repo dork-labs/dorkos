@@ -6,6 +6,7 @@ import {
   createRoomHarness,
   settleUntil,
   scriptedRunner,
+  viewerOf,
 } from '../../../../rooms/__tests__/room-test-harness.js';
 import type { CommunityRef } from '@dorkos/shared/community-adapter';
 import { describe, expect, it, vi } from 'vitest';
@@ -53,7 +54,7 @@ describe('community outbox', () => {
     });
     actual = new CommunityOutboxPolicy(mirrors, enrollments, harness.authors, outbox, () => NOW);
 
-    const posted = harness.service.post(room.id, {
+    const posted = harness.service.post(room.id, viewerOf(harness.service, agent.id), {
       authorId: agent.id,
       text: 'I have the update.',
     });
@@ -186,7 +187,7 @@ describe('community outbox', () => {
     }
     actual = new CommunityOutboxPolicy(mirrors, enrollments, harness.authors, outbox, () => NOW);
 
-    harness.service.post(mirror.id, {
+    harness.service.post(mirror.id, harness.viewer, {
       authorId: harness.human,
       text: '@ana report the deployment status.',
       mentions: [agentA.id],
@@ -205,9 +206,9 @@ describe('community outbox', () => {
         members: [],
         agentPaths: ['/agents/a', '/agents/b'],
       },
-      harness.human
+      harness.viewer
     );
-    harness.service.post(local.id, {
+    harness.service.post(local.id, harness.viewer, {
       authorId: harness.human,
       text: '@ana report the local deployment status.',
       mentions: [agentA.id],
@@ -266,10 +267,16 @@ describe('community outbox', () => {
       actual = new CommunityOutboxPolicy(mirrors, enrollments, harness.authors, outbox, () => NOW);
 
       expect(() =>
-        harness.service.post(room.id, { authorId: agent.id, text: 'A denied local fallback.' })
+        harness.service.post(room.id, viewerOf(harness.service, agent.id), {
+          authorId: agent.id,
+          text: 'A denied local fallback.',
+        })
       ).toThrow(RoomError);
       try {
-        harness.service.post(room.id, { authorId: agent.id, text: 'A denied local fallback.' });
+        harness.service.post(room.id, viewerOf(harness.service, agent.id), {
+          authorId: agent.id,
+          text: 'A denied local fallback.',
+        });
       } catch (error) {
         expect(error).toMatchObject({ code: 'COMMUNITY_DELIVERY_UNAVAILABLE' });
       }

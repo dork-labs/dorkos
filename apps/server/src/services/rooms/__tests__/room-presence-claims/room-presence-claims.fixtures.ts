@@ -264,7 +264,7 @@ export let room: RoomWithRoster;
 export let ana: string;
 export let bo: string;
 export let cy: string;
-export let human: string;
+export let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
 /**
  * Everything the room fanned out, in the order its readers received it.
  *
@@ -299,7 +299,7 @@ export function open(
   driven: DrivenRunner,
   responseMode: ResponseMode | 'seeded' = 'mention-only'
 ): void {
-  ({ service, authors, human } = createRoomHarness({ agents, runner: driven }));
+  ({ service, authors, human, viewer } = createRoomHarness({ agents, runner: driven }));
   runner = driven;
   published = [];
   const broadcaster = service.stream;
@@ -315,20 +315,20 @@ export function open(
       members: [],
       agentPaths: ['/agents/ana', '/agents/bo', '/agents/cy'],
     },
-    human
+    viewer
   );
   ana = authors.resolveAgent('/agents/ana', 'Ana').id;
   bo = authors.resolveAgent('/agents/bo', 'Bo').id;
   cy = authors.resolveAgent('/agents/cy', 'Cy').id;
   if (responseMode === 'seeded') return;
   for (const authorId of [ana, bo, cy]) {
-    service.updateMembership(room.id, human, authorId, responseMode);
+    service.updateMembership(room.id, viewer, authorId, responseMode);
   }
 }
 
 /** Every entry in the room, oldest first. */
 export function log(): RoomEntry[] {
-  return service.listEntries(room.id, human, { limit: 200 });
+  return service.listEntries(room.id, viewer, { limit: 200 });
 }
 
 /** Just the notices — the room speaking in its own voice. */

@@ -70,16 +70,14 @@ describe('the pin the dialer may use', () => {
   it('is none while the experiment is off, even with a pin saved', () => {
     state.enabled = false;
     expect(sessionRelayEnabled()).toBe(false);
-    const read = vi.fn(() => PIN);
-    expect(dialablePin(read)).toBeNull();
-    expect(read).not.toHaveBeenCalled();
+    // The pin is read first: only an agent computer's own link to its home skips the switches.
+    expect(dialablePin(() => PIN)).toBeNull();
   });
 
   it('is none while Remote Access is off, even with a pin saved (DOR-3650)', () => {
     state.remoteAccess = false;
-    const read = vi.fn(() => PIN);
-    expect(dialablePin(read)).toBeNull();
-    expect(read).not.toHaveBeenCalled();
+    // The pin is read first: only an agent computer's own link to its home skips the switches.
+    expect(dialablePin(() => PIN)).toBeNull();
   });
 
   it('is none while the owner has paused the link', () => {
@@ -194,5 +192,24 @@ describe('turning Remote Access off (DOR-3650)', () => {
     expect(close).not.toHaveBeenCalled();
     listener!({ paths: ['remoteAccess.enabled'] });
     expect(close).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a switch that changes is a way in for an agent-computer pin (step W4)', () => {
+  it('asks the dialer to keep the pin up, with no arguments, for Remote Access and the experiment only', () => {
+    const keepUp = vi.spyOn(RelayDialer.prototype, 'keepUp');
+    sessionRelayDialer();
+    let listener: ((change: { paths: readonly string[] }) => void) | undefined;
+    watchSessionRelaySwitch(((fn: typeof listener) => {
+      listener = fn;
+      return () => undefined;
+    }) as never);
+    listener!({ paths: ['ui.theme'] });
+    expect(keepUp).not.toHaveBeenCalled();
+    listener!({ paths: ['remoteAccess.enabled'] });
+    listener!({ paths: ['sessionRelay'] });
+    expect(keepUp).toHaveBeenCalledTimes(2);
+    expect(keepUp.mock.calls.every((args) => args.length === 0)).toBe(true);
+    keepUp.mockRestore();
   });
 });

@@ -204,6 +204,8 @@ interface RuntimePromotionState {
   isDefault: boolean;
   /** Whether the runtime can still be chosen (pre-first-message). */
   canSelect: boolean;
+  /** Whether another ready runtime could take the chat on (a started chat's move). */
+  canMove?: boolean;
 }
 
 /**
@@ -485,11 +487,13 @@ export const STATUS_BAR_REGISTRY: readonly StatusBarItemConfig[] = [
     group: 'session',
     icon: Cpu,
     // Never on DorkOS's own engine: it picks the model itself, and the Runs on
-    // choice is not news on the one-minute path (ADR 261010-143211).
+    // choice is not news on the one-minute path (ADR 261010-143211). A started
+    // chat shows it whenever another ready runtime could continue it
+    // (ADR 261130-135004).
     promote: (ctx) =>
       ctx.runtime !== null &&
       ctx.runtime.type !== 'doe' &&
-      (!ctx.runtime.isDefault || ctx.runtime.canSelect),
+      (!ctx.runtime.isDefault || ctx.runtime.canSelect || ctx.runtime.canMove === true),
     severity: runtimeSeverity,
     // At phone width it is the runtime's icon alone (Test Mode's flask).
     snug: isPhoneDensity,

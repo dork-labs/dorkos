@@ -41,6 +41,7 @@
 import { z } from 'zod';
 import { AGENT_ID_PATTERN, formatDorkReference, parseDorkReference } from './dork-ref.js';
 import { RelayAgentIdSchema, RelayMessageContentSchema } from './session-relay.js';
+import { BoundRunFactSchema } from './run-fact-bound.js';
 import {
   AgentComputerTurnOriginSchema,
   AgentComputerTurnTierSchema,
@@ -56,6 +57,7 @@ import {
 import type { DirectoryGrant, TurnPermissionCeiling, TurnStarter } from './agent-runtime.js';
 import { RunEndingSchema, RunStatusSchema, type RunStatus } from './run-schemas.js';
 import { ChatBoxSchema, type ChatBox } from './turn-chat-box.js';
+import { protectedStartFields } from './turn-start-carries.js';
 import type { ApprovalVerdictData } from './additional-context.js';
 
 // The record's words live in `run-schemas.ts`, which the session stream reads too.
@@ -349,18 +351,20 @@ export function wireOriginOf(origin: TurnOrigin): WireOrigin {
  * A run with a deadline (`notAfter`) never waits as a row, whatever its
  * origin: a row never expires by the clock (ADR `260811-184735`), so a
  * caller that asked not to run late (a widget click, T7) waits at its source.
+ * A protected source's start (`protectedWords`, T11b) never does either.
  *
- * @param start - The start: what is starting the turn, its chat box details
- *   and its deadline, when its caller set one.
+ * @param start - The start: what is starting the turn, its chat box details,
+ *   its deadline when its caller set one, and whether its words are protected.
  * @returns True when the words wait in the composer.
  */
 export function wordsWaitInComposer(start: {
   origin: TurnOrigin;
   chatBox?: ChatBox | undefined;
   notAfter?: number | null | undefined;
+  protectedWords?: true | undefined;
 }): boolean {
   const { origin, notAfter } = start;
-  if (notAfter !== undefined && notAfter !== null) return false;
+  if ((notAfter !== undefined && notAfter !== null) || start.protectedWords) return false;
   return (
     origin.kind === 'interactive' ||
     origin.kind === 'session-relay' ||
@@ -815,6 +819,8 @@ const callerTurnFields = {
   room: RoomTurnSchema.optional(),
   /** The chat box's launch details (T6c). See {@link ChatBoxSchema}. */
   chatBox: ChatBoxSchema.optional(),
+  /** A protected source's start (T11b). See `turn-start-carries.ts`. */
+  ...protectedStartFields(TurnPermissionCeilingSchema),
 };
 
 // === Space face ===
@@ -1029,6 +1035,8 @@ export type TurnStartRequest = z.infer<typeof TurnStartRequestSchema>;
  *   conversation kept in the room's files), `desk_not_own` (the turn would
  *   stand in a room's files, or in a folder that is not its agent's), and
  *   `account_not_allowed` (the account may not work in this project).
+ * - `package_command_unavailable`: the person's message runs an installed
+ *   package command whose verified install is gone or changed (DOR-4440).
  * - `runtime_mismatch`: the start asked for one runtime, and its agent's home
  *   is placed on a computer that runs another (`COMPUTER_RUNTIME_MISMATCH` in
  *   `launch-session.ts`). Asking again cannot change that, so it is a refusal,
@@ -1054,6 +1062,7 @@ export const RefusalReasonSchema = z.enum([
   'desk_not_own',
   'account_not_allowed',
   'runtime_mismatch',
+  'package_command_unavailable',
 ]);
 
 /** Why a start was refused. See {@link RefusalReasonSchema}. */
@@ -1084,7 +1093,8 @@ const BackgroundWorkEntrySchema = z.strictObject({
 
 /**
  * What the computer face reports about a run, through the one sink registered
- * at startup (spec §3.1). Each fact names its run by `runId`.
+ * at startup (spec §3.1). Each fact names its run by `runId`, except `bound`,
+ * which names its chat because the space side picks the run.
  *
  * - `accepted`: the computer face took the start of `runId`. `joinedRunId`
  *   names ANOTHER run whose words were still `queued` and joined this run's
@@ -1093,8 +1103,8 @@ const BackgroundWorkEntrySchema = z.strictObject({
  *   (§5) and the launch gate passes only its earliest unfinished run (§7.5),
  *   so the run being started is never the one superseded. Several joined
  *   runs are several `accepted` facts, one each.
- * - `started`: `turn_start` was ingested; `runtime`, `runtimeTurnRef` (the
- *   `seq` of `turn_start`) and `turnBindingId` feed the record's columns.
+ * - `started`: `turn_start` was ingested; `runtime` and `runtimeTurnRef` (the
+ *   `seq` of `turn_start`) feed the record's columns.
  *   `openedBy: 'runtime'` is a turn the runtime opened on its own (§4.3
  *   row 2): no caller asked, so the computer side mints its `runId` (a ULID)
  *   and the fact carries `sessionId`, and `agentId` when the chat has a Mesh
@@ -1102,6 +1112,14 @@ const BackgroundWorkEntrySchema = z.strictObject({
  *   §4.1). The space side inserts
  *   the run if it is absent; a repeat of the fact is the same row; an id that
  *   already exists for another chat is refused.
+ * - `bound`: the turn opened a loopback binding (the id of its row, never the
+ *   bearer) for its DorkOS tools (spec `computer-side-starts-alone` §5.1,
+ *   C10-2). A runtime never knows its run, so the fact names the chat, the
+ *   agent and when the binding began to open (`openedAt`, epoch ms). The space
+ *   side links the binding, once and for good, to that chat's one live run,
+ *   only if exactly one is live, it is that agent's, and it started before
+ *   `openedAt`. Anything else links nothing, and a tool call on an unlinked
+ *   binding is refused. A binding never moves to another run.
  * - `delivered`: the runtime's first event for the turn arrived.
  * - `waiting_on_person`, `resumed_from_person`: an ask opened, and closed.
  * - `background_work`: the work the run's process holds now, the whole list.
@@ -1139,7 +1157,6 @@ export const RunFactSchema = z.discriminatedUnion('kind', [
     agentId: RelayAgentIdSchema.optional(),
     runtime: z.string().min(1),
     runtimeTurnRef: z.number().int().nonnegative(),
-    turnBindingId: z.string().min(1).optional(),
     /**
      * What the launch owes a person to know about this chat, in plain words
      * (`SessionLaunchWarning`): today only that an agentless Codex chat has no
@@ -1147,6 +1164,7 @@ export const RunFactSchema = z.discriminatedUnion('kind', [
      */
     warnings: z.array(z.strictObject(SessionLaunchWarningSchema.shape)).readonly().optional(),
   }),
+  BoundRunFactSchema,
   z.strictObject({ kind: z.literal('delivered'), runId: RunIdSchema }),
   z.strictObject({ kind: z.literal('waiting_on_person'), runId: RunIdSchema }),
   z.strictObject({ kind: z.literal('resumed_from_person'), runId: RunIdSchema }),

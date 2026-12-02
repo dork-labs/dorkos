@@ -2,17 +2,15 @@
  * `/api/mcp-servers`: listing and widening the MCP servers a person adds once
  * for every agent, in Connections → MCP servers (DOR-3213).
  *
- * The arguments check, adding, replacing and removing a server, its tool check
- * and an Undo of a standing yes are person-only capabilities the mount serves
- * (`services/mesh/global-mcp/global-mcp-person-capabilities.ts`, DOR-4978);
- * adding and replacing are confirm-first behind the front-door bar. The two
- * lists here stay hand routes until they page by cursor; widening because its
+ * The two lists, the arguments check, adding, replacing and removing a server,
+ * its tool check and an Undo of a standing yes are capabilities the mount
+ * serves (`services/mesh/global-mcp/`, DOR-4978); adding and replacing are
+ * confirm-first behind the front-door bar. Widening stays here because its
  * store decides inside its write queue whether a change widens, so its hold is
  * raised mid-write.
  *
- * **Person-only, every route.** These are not capabilities, so no agent tool,
- * capability call or approval token reaches them. Reading takes a person
- * ({@link clearsTheAgentBar}); changing takes the owner at this computer
+ * **Person-only.** Widening is not a capability, so no agent tool, capability
+ * call or approval token reaches it. Changing takes the owner at this computer
  * ({@link refuseFrontDoorChange}), the bar for every setting that decides what
  * code DorkOS runs and which credentials it holds, because a global server
  * runs in every agent's session.
@@ -49,12 +47,8 @@ import {
 } from '@dorkos/http-kit';
 import type { Problem, ProblemCode } from '@dorkos/shared/problem';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { clearsTheAgentBar, refuseFrontDoorChange } from '../lib/caller-authority.js';
+import { refuseFrontDoorChange } from '../lib/caller-authority.js';
 import { logger } from '../lib/logger.js';
-import {
-  readServerStandingAllows,
-  type StandingAllowAgent,
-} from '../services/mesh/global-mcp/global-mcp-standing-allows.js';
 import { readOwnerAccount } from '../services/core/auth/index.js';
 import {
   GlobalMcpStoreError,
@@ -138,12 +132,6 @@ interface HeldWrite {
   warnings: readonly string[];
 }
 
-/** The bar for reading the lists: a person, never an agent. */
-function refuseRead(c: Context<ApiEnv>): Response | undefined {
-  if (clearsTheAgentBar(honoRequestFacts(c))) return undefined;
-  return problem(c, 'person_only', { detail: 'Only a person can see these servers, in the app.' });
-}
-
 /** The bar for changing it: the owner, at this computer. */
 function refuseWrite(c: Context<ApiEnv>): Response | undefined {
   const refusal = refuseFrontDoorChange(honoRequestFacts(c), WRITE_SUBJECT);
@@ -177,13 +165,11 @@ async function writeResult(run: () => Promise<WriteResult>): Promise<WriteResult
  * @param store - The person's global MCP servers.
  * @param agentNames - What an agent is called, for the sheet; nothing by default.
  * @param ownerExists - Whether this install has an owner yet; the owner account by default.
- * @param agents - Every registered agent with its folder, for who holds a standing yes; none by default.
  */
 export function createMcpServerRoutes(
   store: GlobalMcpStore,
   agentNames: (agentId: string) => AgentNames | undefined = () => undefined,
-  ownerExists: () => boolean = () => readOwnerAccount() !== null,
-  agents: () => readonly StandingAllowAgent[] = () => []
+  ownerExists: () => boolean = () => readOwnerAccount() !== null
 ): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
 
@@ -249,19 +235,7 @@ export function createMcpServerRoutes(
     );
   };
 
-  /** GET /api/mcp-servers — every server, secrets by name only. */
-  router.get('/', (c) => refuseRead(c) ?? c.json({ servers: store.list() }));
-
-  /** GET /api/mcp-servers/:name/allows — who may use it without asking. */
-  router.get('/:name/allows', async (c) => {
-    const refusal = refuseRead(c);
-    if (refusal) return refusal;
-    const name = c.req.param('name');
-    if (!store.has(name)) {
-      return problem(c, 'not_found', { detail: NO_SUCH_SERVER });
-    }
-    return c.json({ allows: await readServerStandingAllows(store, name, agents()) });
-  });
+  // The two lists are capabilities the mount serves (`global-mcp-read-capabilities.ts`).
 
   /** PATCH /api/mcp-servers/:name — `{ enabled?, excludedAgents? }`. */
   router.patch('/:name', async (c) => {

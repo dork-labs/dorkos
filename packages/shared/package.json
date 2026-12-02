@@ -149,6 +149,10 @@
       "types": "./src/error-report.ts",
       "default": "./dist/error-report.js"
     },
+    "./chat-links": {
+      "types": "./src/chat-links.ts",
+      "default": "./dist/chat-links.js"
+    },
     "./session-link": {
       "types": "./src/session-link.ts",
       "default": "./dist/session-link.js"
@@ -168,6 +172,10 @@
     "./program-schemas": {
       "types": "./src/program-schemas.ts",
       "default": "./dist/program-schemas.js"
+    },
+    "./space-computers": {
+      "types": "./src/space-computers.ts",
+      "default": "./dist/space-computers.js"
     },
     "./work-graph-reads": {
       "types": "./src/work-graph-reads.ts",
@@ -509,6 +517,10 @@
       "types": "./src/wire/limits.ts",
       "default": "./dist/wire/limits.js"
     },
+    "./wire/status": {
+      "types": "./src/wire/status.ts",
+      "default": "./dist/wire/status.js"
+    },
     "./session-relay-link": {
       "types": "./src/session-relay-link.ts",
       "default": "./dist/session-relay-link.js"
@@ -521,9 +533,21 @@
       "types": "./src/turn-port.ts",
       "default": "./dist/turn-port.js"
     },
+    "./tools-port": {
+      "types": "./src/tools-port.ts",
+      "default": "./dist/tools-port.js"
+    },
+    "./computer-records": {
+      "types": "./src/computer-records.ts",
+      "default": "./dist/computer-records.js"
+    },
     "./turn-chat-box": {
       "types": "./src/turn-chat-box.ts",
       "default": "./dist/turn-chat-box.js"
+    },
+    "./turn-start-carries": {
+      "types": "./src/turn-start-carries.ts",
+      "default": "./dist/turn-start-carries.js"
     },
     "./turn-hand-over": {
       "types": "./src/turn-hand-over.ts",

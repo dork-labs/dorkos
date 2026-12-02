@@ -19,10 +19,12 @@
  * forwarded to the run's watchers (`forwardRunSessionEvents`), from just after
  * its own `turn_start` to its `turn_end`.
  *
- * **A busy chat.** The turn launches as `'refuse-foreign'` under the room's
- * lock identity, as it always has, so a re-mention waits out its own room and
- * member's last turn (DOR-1230) and anything else holding the chat refuses it:
- * answered `chat_busy`, which a room's run (`endIfBusy`) ends on.
+ * **A busy chat.** The turn launches under the run's own lock identity and
+ * the port's default busy rule (T10b-2). A chat with a live run is refused
+ * `chat_busy` at the computer face: a room trigger's run goes back in line, and
+ * an aside or a hand-off seat turn ends on it (`endIfBusy`). A re-mention behind
+ * the member's own last turn (DOR-1230) waits on the member's slot in
+ * admission's room rule, not here.
  *
  * Nothing here imports another domain: startup hands in the runtime registry
  * and the runtime ladder (`RoomLaunchDeps`).
@@ -33,7 +35,6 @@ import type { RoomContextData } from '@dorkos/shared/additional-context';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { PermissionModeId } from '@dorkos/shared/schemas';
 import type { TurnOrigin, TurnStartRequest } from '@dorkos/shared/turn-port';
-import { ROOMS } from '../../../config/constants.js';
 import { logger } from '../../../lib/logger.js';
 import type { RoomSeatSource } from '@dorkos/shared/turn-chat-box';
 import {
@@ -44,6 +45,7 @@ import {
   resolveUnattendedSessionDefaults,
 } from '../index.js';
 import type { HandOverResult } from './computer-face.js';
+import { turnPortClientId } from './client-id.js';
 import { prepareTurnLaunch } from './preparers.js';
 import { RequiredLaunchWriteError } from '../launch/prepare-turn-launch.js';
 import { sessionStandsInRoomCopy } from '@dorkos/shared/room-session-copy';
@@ -156,7 +158,7 @@ export async function launchRoomTurn(
   );
   const result = await dispatchMessage({
     sessionId,
-    clientId: ROOMS.CLIENT_ID,
+    clientId: turnPortClientId(request.runId),
     content: request.content,
     cwd,
     forAgent: room.agentPath,
@@ -199,17 +201,19 @@ export async function launchRoomTurn(
     ...(request.carriedMarks ? { carriedMarks: request.carriedMarks } : {}),
     projector,
     runtime,
-    // A stranger is refused at acceptance; the room's own last turn is waited out (DOR-1230).
-    // It stays with the room's lock identity above: a room trigger's waiting run
-    // meets its member's own turn in admission's room rule, and asides and
-    // hand-off seat turns still end when busy (T10b-1, ruling Q4).
-    whenBusy: 'refuse-foreign',
+    // The port's default busy rule, as every other run's: a chat with a live run was
+    // refused `chat_busy` at the computer face, and a stream still closing is waited
+    // out. The words stay at the room, so no queue row is written (T10b-2).
+    wordsAtSource: true,
     onTurnStart: (seq) => {
       startSeq = seq;
     },
-    // An accepted trigger dropped before it ever started: nothing is left to read.
+    // An accepted trigger dropped or handed back before it ever started: nothing
+    // is left to read, and a chat it minted is taken back.
     onSettled: (outcome) => {
-      if (outcome === 'failed' && startSeq === null) stopForwarding();
+      if (outcome !== 'failed' || startSeq !== null) return;
+      stopForwarding();
+      void owner.forget();
     },
     onError: (err) => {
       logger.warn('[rooms] triggered turn errored', {
@@ -224,7 +228,8 @@ export async function launchRoomTurn(
     throw err;
   });
   if (!result.accepted) {
-    // Its lock is another caller's, or its runtime held the launch (DOR-2065).
+    // Under the port's default rule the dispatcher takes every launch it reaches
+    // (a busy chat was refused at the computer face); answered as that refusal.
     stopForwarding();
     await owner.forget();
     return { answer: { refused: 'chat_busy' } };

@@ -761,6 +761,7 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           WORKFLOW_PATH: .github/workflows/claude-code-review.yml
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           # No trusted branch means no comparison. `unknown` is not `yes`, so the
           # wording below stays the cautious one rather than inventing a cause.
@@ -778,6 +779,18 @@ jobs:
             echo "edits=yes" >> "$GITHUB_OUTPUT"
             echo "this PR changes $WORKFLOW_PATH, so the action will refuse to review it"
           fi
+
+          # Whether the PR's OWN commits change it (Dec 1). A branch cut before
+          # the default branch last changed this file holds the older copy
+          # without editing it. The action refuses it the same way, but the
+          # remedy is to merge the default branch, not the dispatch. Asked from
+          # the merge base to the PR's head; `unknown` keeps the older wording.
+          own=unknown
+          if [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] &&
+             base=$(git merge-base "$HEAD_SHA" "origin/$DEFAULT_BRANCH" 2>/dev/null); then
+            if git diff --quiet "$base" "$HEAD_SHA" -- "$WORKFLOW_PATH"; then own=no; else own=yes; fi
+          fi
+          echo "own=$own" >> "$GITHUB_OUTPUT"
 
       # Timestamp cutoff for the verdict probe below, so it only looks at comments
       # this run could plausibly have posted (not leftovers from an earlier review
@@ -1297,9 +1310,15 @@ jobs:
           fi
 
           # The first attempt may have saved Security lens details before it
-          # ran out of usage. Clear them, so what reaches Security comes from
-          # the attempt whose verdict is on the PR, never from the one that stopped.
-          rm -rf "$REVIEW_FINDINGS_DIR"
+          # ran out of usage. Move them aside, so the retry starts with an empty
+          # folder and what reaches Security is the retry's. The post step sends
+          # them only when the retry saved none: a fail verdict the first
+          # attempt posted before it stopped then keeps its details.
+          first_findings="$REVIEW_FINDINGS_DIR.first"
+          rm -rf "$first_findings"
+          if [ -d "$REVIEW_FINDINGS_DIR" ]; then
+            mv "$REVIEW_FINDINGS_DIR" "$first_findings"
+          fi
 
           primary_log="$RUNNER_TEMP/claude-execution-output.first.json"
           if mv "$exec_file" "$primary_log" 2>/dev/null; then
@@ -1352,9 +1371,17 @@ jobs:
           PR: ${{ steps.target.outputs.number }}
           REPO: ${{ github.repository }}
           FINDINGS_DIR: ${{ runner.temp }}/security-findings
+          # Where the retry decision moved a stopped first attempt's details.
+          FIRST_FINDINGS_DIR: ${{ runner.temp }}/security-findings.first
         run: |
-          trap 'rm -rf "$FINDINGS_DIR"' EXIT
-          if [ ! -s "$FINDINGS_DIR/findings.txt" ]; then
+          trap 'rm -rf "$FINDINGS_DIR" "$FIRST_FINDINGS_DIR"' EXIT
+          post_dir="$FINDINGS_DIR"
+          if [ ! -s "$FINDINGS_DIR/findings.txt" ] && [ -s "$FIRST_FINDINGS_DIR/findings.txt" ]; then
+            # The retry saved none; the first attempt's verdict may be the one on the PR.
+            post_dir="$FIRST_FINDINGS_DIR"
+            echo "Sending the first attempt's Security lens details: the retry saved none."
+          fi
+          if [ ! -s "$post_dir/findings.txt" ]; then
             echo "No Security lens details to send."
             exit 0
           fi
@@ -1368,7 +1395,7 @@ jobs:
           done
           git show "origin/$DEFAULT_BRANCH:ci/security/findings-recipients.txt" >"$tools/recipients.txt" 2>/dev/null ||
             : >"$tools/recipients.txt"
-          bash "$tools/security-findings.sh" post "$FINDINGS_DIR" "$tools/recipients.txt" ||
+          bash "$tools/security-findings.sh" post "$post_dir" "$tools/recipients.txt" ||
             echo "::warning::The Security lens details could not be sent to Security; see the line above."
 
       # Self-explaining infra failures (DOR-396): a review that dies produces a red
@@ -1436,6 +1463,7 @@ jobs:
           SINCE: ${{ steps.review-fallback.outputs.since || steps.review-start.outputs.time }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SELF_EDIT: ${{ steps.self-edit.outputs.edits }}
+          SELF_EDIT_OWN: ${{ steps.self-edit.outputs.own }}
           FALLBACK_USE: ${{ steps.review-fallback.outputs.use }}
           FIRST_LOG: ${{ steps.review-fallback.outputs.primary_log }}
         run: |
@@ -1626,7 +1654,13 @@ jobs:
               # No "try again": there is nothing to try. Every automatic run on
               # this PR will end the same way until it merges, which is why the
               # remedy named here is the trusted dispatch rather than the label.
-              body="This check is red because this pull request changes \`.github/workflows/claude-code-review.yml\`, and the reviewer refuses to run from a copy of its own workflow that differs from \`$DEFAULT_BRANCH\`. That is an anti-exfiltration guard inside the action — a pull request must not be able to rewrite the workflow that holds the reviewer's credentials — and it is not a finding about this code. Nothing here has been reviewed, so this check stays red on purpose. Re-running it or adding \`re-review\` will do exactly the same thing. To get a real review, ask for one by hand from the default branch, which is trusted: \`gh workflow run claude-code-review.yml -f pr=<number>\`. Once this merges, reviews on other pull requests are unaffected."
+              if [ "${SELF_EDIT_OWN:-}" = no ]; then
+                # The branch predates the default branch's last change to this
+                # file: the PR does not edit it, and merging fixes it (Dec 1).
+                body="This check is red because this branch was cut before \`.github/workflows/claude-code-review.yml\` last changed on \`$DEFAULT_BRANCH\`, so it still holds the older copy, and the reviewer refuses to run from a copy of its own workflow that differs from \`$DEFAULT_BRANCH\`. This pull request does not change that file, and this is not a finding about your code. Merge \`$DEFAULT_BRANCH\` into the branch (or rebase onto it) and push; the review then runs as usual."
+              else
+                body="This check is red because this pull request changes \`.github/workflows/claude-code-review.yml\`, and the reviewer refuses to run from a copy of its own workflow that differs from \`$DEFAULT_BRANCH\`. That is an anti-exfiltration guard inside the action — a pull request must not be able to rewrite the workflow that holds the reviewer's credentials — and it is not a finding about this code. Nothing here has been reviewed, so this check stays red on purpose. Re-running it or adding \`re-review\` will do exactly the same thing. To get a real review, ask for one by hand from the default branch, which is trusted: \`gh workflow run claude-code-review.yml -f pr=<number>\`. Once this merges, reviews on other pull requests are unaffected."
+              fi
               ;;
             *)
               body="This check is red because the review did not finish, not because it found blocking issues — and it left no readable record of why, so the reason is only in the [Actions log]($RUN_URL). Add the \`re-review\` label to try again."

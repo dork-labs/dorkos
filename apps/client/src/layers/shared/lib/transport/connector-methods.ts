@@ -102,7 +102,7 @@ export function createConnectorMethods(baseUrl: string) {
   });
   return {
     async getConnectorProviders(): Promise<ConnectorProvidersResource> {
-      return (await api.call('connectors.getProviders', {})) as ConnectorProvidersResource;
+      return (await api.call('connectors.list_providers', {})) as ConnectorProvidersResource;
     },
 
     async putConnectorCredential(
@@ -321,7 +321,7 @@ export function createConnectorMethods(baseUrl: string) {
       connectionId: string,
       update: ConnectorSessionAccessUpdate
     ): Promise<ConnectorSessionConnections> {
-      return (await api.call('connectors.updateSessionsConnections', {
+      return (await api.call('connectors.set_chat_connection', {
         path: { sessionId, connectionId },
         body: update,
       })) as ConnectorSessionConnections;
@@ -465,16 +465,14 @@ export function createConnectorMethods(baseUrl: string) {
       })) as ConnectorAuthenticationFlowState;
     },
 
-    cancelHeldConnectorAction(holdId: string): Promise<CancelHeldActionResponse> {
-      return fetchJSON<CancelHeldActionResponse>(
-        baseUrl,
-        `/connectors/holds/${encodeURIComponent(holdId)}/cancel`,
-        { method: 'POST', body: '{}' }
-      );
+    async cancelHeldConnectorAction(holdId: string): Promise<CancelHeldActionResponse> {
+      return (await api.call('connectors.cancel_hold', {
+        path: { holdId },
+      })) as CancelHeldActionResponse;
     },
 
     async getAccessChange(changeId: string): Promise<ConnectorAccessChange> {
-      return (await api.call('connectors.getAccessChanges', {
+      return (await api.call('connectors.get_owner_access_change', {
         path: { changeId },
       })) as ConnectorAccessChange;
     },

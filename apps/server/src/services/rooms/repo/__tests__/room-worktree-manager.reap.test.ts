@@ -24,6 +24,7 @@ import {
   useWorktreeWorld,
   worktreeFor,
 } from './room-worktree-manager.fixtures.js';
+import { viewerOfId } from '../../__tests__/room-viewers.js';
 
 describe('RoomWorktreeManager', () => {
   useWorktreeWorld();
@@ -34,7 +35,7 @@ describe('RoomWorktreeManager', () => {
       // on. Zero idle days is the most aggressive setting the code can be
       // given — more aggressive than the schema's minimum of 1 — so a tree that
       // survives THIS survives every real configuration.
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const dir = await worktreeFor('ana');
       await writeFile(path.join(dir, 'wip.md'), 'half an idea', 'utf-8');
       knobs.reapAfterDays = 0;
@@ -50,7 +51,7 @@ describe('RoomWorktreeManager', () => {
     it('SPARES A CLEAN WORKTREE MAIN HAS NOT GOT, at any setting of worktreeReapDays', async () => {
       // The other half of the same claim: `git status` says nothing is wrong
       // here, and the tree still holds a commit that would be lost.
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const dir = await worktreeFor('bo');
       await writeFile(path.join(dir, 'done.md'), 'finished, unmerged', 'utf-8');
       const sha = await commitAll(
@@ -76,7 +77,7 @@ describe('RoomWorktreeManager', () => {
       // instead: `git worktree remove` WITHOUT `--force` refuses a tree holding
       // work, at a later moment than DorkOS's own check. That is what protects
       // an agent that started typing between the two.
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const dir = await worktreeFor('ana');
       await writeFile(path.join(dir, 'wip.md'), 'half an idea', 'utf-8');
 
@@ -87,7 +88,7 @@ describe('RoomWorktreeManager', () => {
     });
 
     it('spares a directory git cannot read at all', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const junk = path.join(store.worktreesPath(ROOM_ID), 'mystery');
       await mkdir(junk, { recursive: true });
       await writeFile(path.join(junk, 'notes.md'), 'not a checkout', 'utf-8');
@@ -101,7 +102,7 @@ describe('RoomWorktreeManager', () => {
     });
 
     it('removes a clean, merged, idle working copy and retires its branch', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const handle = await manager.ensureWorktree(ROOM_ID, agentPath('ana'), 'Ana');
       makeAncient();
 
@@ -121,7 +122,7 @@ describe('RoomWorktreeManager', () => {
     });
 
     it('keeps a working copy that was touched inside the idle window', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const handle = await manager.ensureWorktree(ROOM_ID, agentPath('ana'), 'Ana');
 
       const swept = await manager.reapRoom(ROOM_ID);
@@ -132,7 +133,7 @@ describe('RoomWorktreeManager', () => {
     });
 
     it('removes nothing while room files are switched off', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const handle = await manager.ensureWorktree(ROOM_ID, agentPath('ana'), 'Ana');
       knobs.reapAfterDays = 0;
       const offManager = new RoomWorktreeManager({
@@ -158,7 +159,7 @@ describe('RoomWorktreeManager', () => {
       // tree is reaped. This is also the regression guard for the load bug —
       // the reap's idle clock no longer reads any mtime the sweep can perturb,
       // so a genuinely idle tree is removed however slow the runner.
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const dir = await ancientWorktree('ana');
       knobs.reapAfterDays = 14;
 
@@ -184,7 +185,7 @@ describe('RoomWorktreeManager', () => {
       //   `lstat`s on the worktree directory and its direct children — never
       //   anything under `.git`. Re-add the index as a source and the reap must
       //   `lstat` that path; the spy would catch it and this assertion reddens.
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const handle = await manager.ensureWorktree(ROOM_ID, agentPath('ana'), 'Ana');
       // The hazard, made real: stamp the worktree index `now`, the way any sweep
       // git op does. Its mtime must simply never be looked at.
@@ -225,7 +226,7 @@ describe('RoomWorktreeManager', () => {
       // reads its worktree and has not written yet moves no timestamp — so the
       // claim map is the only thing standing between the sweep and a running
       // turn's working directory.
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const dir = await ancientWorktree('ana');
       knobs.reapAfterDays = 14;
       knobs.busyAgentPaths = [agentPath('ana')];
@@ -251,7 +252,7 @@ describe('RoomWorktreeManager', () => {
       // of it, and the turn arrives immediately afterwards. Every later read
       // sees the claim, so a sweep that only ever consults its snapshot deletes
       // a directory that is in use by the time it gets there.
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const dir = await ancientWorktree('ana');
       knobs.reapAfterDays = 14;
       // Nobody is working when the sweep takes its snapshot; the turn claims
@@ -278,7 +279,7 @@ describe('RoomWorktreeManager', () => {
       // `ensureWorktree`'s stamp on the directory is the only trace it leaves.
       // Here the claim is already released by the time the removals run — the
       // turn was short — so that stamp is all there is left to save it.
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const dir = await ancientWorktree('ana');
       knobs.reapAfterDays = 14;
       knobs.busyAgentPaths = [];
@@ -300,7 +301,7 @@ describe('RoomWorktreeManager', () => {
       // The busy gate matches on the digest half of the worktree name, which is
       // the only join available between a directory and an agent path. A
       // different agent's claim must not spare this one.
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const dir = await ancientWorktree('ana');
       knobs.reapAfterDays = 14;
       knobs.busyAgentPaths = [agentPath('somebody-else')];
@@ -316,7 +317,7 @@ describe('RoomWorktreeManager', () => {
       // committer date AFTER the stranded list, and `worktreeReapDays` is
       // .min(1) — but if it ever did, "tidied away" would be a false summary of
       // a branch that is still sitting there.
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const dir = await worktreeFor('ana');
       const slug = path.basename(dir);
       // A commit main does not have — real "now", so it is genuinely ahead. The
@@ -362,7 +363,7 @@ describe('RoomWorktreeManager', () => {
 
   describe('the sweep that runs it', () => {
     it('reaps through the reconciler, so the install has one pass and one guard', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const idle = await manager.ensureWorktree(ROOM_ID, agentPath('ana'), 'Ana');
       const busy = await manager.ensureWorktree(ROOM_ID, agentPath('bo'), 'Bo');
       await writeFile(path.join(busy.path, 'wip.md'), 'half an idea', 'utf-8');
@@ -384,7 +385,7 @@ describe('RoomWorktreeManager', () => {
     it('leaves the worktrees of a room whose binding has gone alone', async () => {
       // An orphaned home is reported and left standing (the reconciler's own
       // rule); its working copies are not the sweep's to reclaim either.
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const handle = await manager.ensureWorktree(ROOM_ID, agentPath('ana'), 'Ana');
       await rm(store.sidecarPath(ROOM_ID), { force: true });
       knobs.reapAfterDays = 0;

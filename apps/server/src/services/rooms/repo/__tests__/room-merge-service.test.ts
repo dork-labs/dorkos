@@ -62,6 +62,7 @@ import {
   useMergeWorld,
   worktreeFor,
 } from './room-merge-service.fixtures.js';
+import { viewerOfId } from '../../__tests__/room-viewers.js';
 
 describe('RoomMergeService', () => {
   // A fresh home inside an enclosing repo, per test (see the fixtures).
@@ -69,21 +70,21 @@ describe('RoomMergeService', () => {
 
   describe('the gates every repo verb shares', () => {
     it('refuses a room with no files', async () => {
-      const refusal = await refusalOf(merges.merge(ROOM_ID, ANA, { summary: 'work' }));
+      const refusal = await refusalOf(merges.merge(ROOM_ID, viewerOfId(ANA), { summary: 'work' }));
       expect(refusal.code).toBe('NOT_A_PROJECT_ROOM');
     });
 
     it('refuses when room files are switched off for the whole install', async () => {
       await enableRepo();
       knobs.enabled = false;
-      const refusal = await refusalOf(merges.merge(ROOM_ID, ANA, { summary: 'work' }));
+      const refusal = await refusalOf(merges.merge(ROOM_ID, viewerOfId(ANA), { summary: 'work' }));
       expect(refusal.code).toBe('ROOM_REPOS_DISABLED');
     });
 
     it('answers a non-member exactly as it answers a room that does not exist', async () => {
       await enableRepo();
       knobs.members = [OPERATOR, ANA];
-      const refusal = await refusalOf(merges.merge(ROOM_ID, BEN, { summary: 'work' }));
+      const refusal = await refusalOf(merges.merge(ROOM_ID, viewerOfId(BEN), { summary: 'work' }));
       // Never a 403-shaped code: a room id must not be a capability.
       expect(refusal.code).toBe('ROOM_NOT_FOUND');
     });
@@ -92,7 +93,7 @@ describe('RoomMergeService', () => {
       await enableRepo();
       await commitIn(ANA, 'notes.md', 'hello');
       knobs.room = { ...knobs.room, archived: true };
-      const refusal = await refusalOf(merges.merge(ROOM_ID, ANA, { summary: 'work' }));
+      const refusal = await refusalOf(merges.merge(ROOM_ID, viewerOfId(ANA), { summary: 'work' }));
       // Asked BEFORE the merge, so nothing lands in git that the room could
       // never be told about.
       expect(refusal.code).toBe('ROOM_ARCHIVED');
@@ -106,7 +107,9 @@ describe('RoomMergeService', () => {
       const before = await git(['rev-parse', 'main'], store.repoPath(ROOM_ID));
       await commitIn(ANA, 'checklist.md', 'one\ntwo\n');
 
-      const result = await merges.merge(ROOM_ID, ANA, { summary: 'Add the deploy checklist' });
+      const result = await merges.merge(ROOM_ID, viewerOfId(ANA), {
+        summary: 'Add the deploy checklist',
+      });
 
       const repoDir = store.repoPath(ROOM_ID);
       // The file is really on main, in the room's own checkout.
@@ -133,7 +136,9 @@ describe('RoomMergeService', () => {
       expect((await store.readSidecar(ROOM_ID))?.lastMergeSeq).toBeNull();
       await commitIn(ANA, 'checklist.md', 'one\n');
 
-      const result = await merges.merge(ROOM_ID, ANA, { summary: 'Start the checklist' });
+      const result = await merges.merge(ROOM_ID, viewerOfId(ANA), {
+        summary: 'Start the checklist',
+      });
 
       expect((await store.readSidecar(ROOM_ID))?.lastMergeSeq).toBe(result.seq);
       // The derived row follows the file, as it does for every other write.
@@ -144,7 +149,7 @@ describe('RoomMergeService', () => {
       await enableRepo();
       await commitIn(ANA, 'checklist.md', 'one\n');
 
-      await merges.merge(ROOM_ID, ANA, {
+      await merges.merge(ROOM_ID, viewerOfId(ANA), {
         // A newline and a unit separator: the 1.4 lesson is that anything
         // reaching git identity or a git message is a place a control character
         // can forge a line.
@@ -162,7 +167,7 @@ describe('RoomMergeService', () => {
   describe('the refusals', () => {
     it('refuses when the agent has never worked here', async () => {
       await enableRepo();
-      const refusal = await refusalOf(merges.merge(ROOM_ID, ANA, { summary: 'work' }));
+      const refusal = await refusalOf(merges.merge(ROOM_ID, viewerOfId(ANA), { summary: 'work' }));
       expect(refusal.code).toBe('NOTHING_TO_MERGE');
       expect(announced).toHaveLength(0);
     });
@@ -170,7 +175,9 @@ describe('RoomMergeService', () => {
     it('refuses a branch that holds nothing the room has not got', async () => {
       await enableRepo();
       await worktreeFor(ANA);
-      const refusal = await refusalOf(merges.merge(ROOM_ID, ANA, { summary: 'nothing' }));
+      const refusal = await refusalOf(
+        merges.merge(ROOM_ID, viewerOfId(ANA), { summary: 'nothing' })
+      );
       // Never an empty merge commit, and never a room entry announcing that
       // somebody merged nothing.
       expect(refusal.code).toBe('NOTHING_TO_MERGE');
@@ -182,7 +189,7 @@ describe('RoomMergeService', () => {
       const dir = await commitIn(ANA, 'checklist.md', 'one\n');
       await writeFile(path.join(dir, 'checklist.md'), 'one\ntwo-uncommitted\n', 'utf-8');
 
-      const refusal = await refusalOf(merges.merge(ROOM_ID, ANA, { summary: 'work' }));
+      const refusal = await refusalOf(merges.merge(ROOM_ID, viewerOfId(ANA), { summary: 'work' }));
 
       expect(refusal.code).toBe('UNCOMMITTED_WORK');
       // The server never writes in an agent's tree, refusal included.
@@ -196,9 +203,11 @@ describe('RoomMergeService', () => {
       await commitIn(ANA, 'ana.md', 'ana\n');
       await commitIn(BEN, 'ben.md', 'ben\n');
       // Ana lands first, so Ben's branch no longer contains main.
-      await merges.merge(ROOM_ID, ANA, { summary: 'Ana’s work' });
+      await merges.merge(ROOM_ID, viewerOfId(ANA), { summary: 'Ana’s work' });
 
-      const refusal = await refusalOf(merges.merge(ROOM_ID, BEN, { summary: 'Ben’s work' }));
+      const refusal = await refusalOf(
+        merges.merge(ROOM_ID, viewerOfId(BEN), { summary: 'Ben’s work' })
+      );
 
       expect(refusal.code).toBe('BEHIND_MAIN');
       // The numbers are the point: they decide what the agent does next.
@@ -212,14 +221,14 @@ describe('RoomMergeService', () => {
       await enableRepo();
       await commitIn(ANA, 'ana.md', 'ana\n');
       const benDir = await commitIn(BEN, 'ben.md', 'ben\n');
-      await merges.merge(ROOM_ID, ANA, { summary: 'Ana’s work' });
+      await merges.merge(ROOM_ID, viewerOfId(ANA), { summary: 'Ana’s work' });
 
       // Sync is plain git in the agent's own tree — deliberately not a tool.
       await git(
         ['-c', 'user.name=Ben', '-c', 'user.email=b@dorkos.local', 'merge', 'main'],
         benDir
       );
-      const result = await merges.merge(ROOM_ID, BEN, { summary: 'Ben’s work' });
+      const result = await merges.merge(ROOM_ID, viewerOfId(BEN), { summary: 'Ben’s work' });
 
       const repoDir = store.repoPath(ROOM_ID);
       expect(await readFile(path.join(repoDir, 'ana.md'), 'utf-8')).toBe('ana\n');
@@ -234,7 +243,7 @@ describe('RoomMergeService', () => {
       // An operator with a terminal. Nothing in DorkOS can do this.
       await writeFile(path.join(store.repoPath(ROOM_ID), 'stray.txt'), 'by hand', 'utf-8');
 
-      const refusal = await refusalOf(merges.merge(ROOM_ID, ANA, { summary: 'work' }));
+      const refusal = await refusalOf(merges.merge(ROOM_ID, viewerOfId(ANA), { summary: 'work' }));
 
       expect(refusal.code).toBe('MAIN_CHECKOUT_DIRTY');
       // Loud degradation, never quiet corruption: the stray file is still there.
@@ -253,7 +262,7 @@ describe('RoomMergeService', () => {
         dir
       );
 
-      const refusal = await refusalOf(merges.merge(ROOM_ID, ANA, { summary: 'work' }));
+      const refusal = await refusalOf(merges.merge(ROOM_ID, viewerOfId(ANA), { summary: 'work' }));
 
       expect(refusal.code).toBe('SYMLINK_ESCAPES_REPO');
       expect(refusal.message).toContain('secrets');
@@ -272,7 +281,9 @@ describe('RoomMergeService', () => {
         dir
       );
 
-      await expect(merges.merge(ROOM_ID, ANA, { summary: 'Add an alias' })).resolves.toMatchObject({
+      await expect(
+        merges.merge(ROOM_ID, viewerOfId(ANA), { summary: 'Add an alias' })
+      ).resolves.toMatchObject({
         files: 2,
       });
     });
@@ -322,7 +333,9 @@ describe('RoomMergeService', () => {
         agentShell
       );
 
-      const refusal = await refusalOf(merges.merge(ROOM_ID, ANA, { summary: 'vendor it' }));
+      const refusal = await refusalOf(
+        merges.merge(ROOM_ID, viewerOfId(ANA), { summary: 'vendor it' })
+      );
 
       expect(refusal.code).toBe('SUBMODULE_NOT_ALLOWED');
       expect(refusal.message).toContain('vendor');
@@ -335,7 +348,7 @@ describe('RoomMergeService', () => {
       await enableRepo();
       await commitIn(ANA, 'big.bin', 'x'.repeat(200));
 
-      const refusal = await refusalOf(merges.merge(ROOM_ID, ANA, { summary: 'work' }));
+      const refusal = await refusalOf(merges.merge(ROOM_ID, viewerOfId(ANA), { summary: 'work' }));
 
       expect(refusal.code).toBe('FILE_TOO_LARGE');
       expect(refusal.message).toContain('big.bin');
@@ -349,7 +362,9 @@ describe('RoomMergeService', () => {
       // sidecar remembers what this room was created under.
       knobs.caps = { ...ROOM_REPO_CAP_DEFAULTS, maxFileBytes: 8 };
 
-      await expect(merges.merge(ROOM_ID, ANA, { summary: 'work' })).resolves.toBeDefined();
+      await expect(
+        merges.merge(ROOM_ID, viewerOfId(ANA), { summary: 'work' })
+      ).resolves.toBeDefined();
     });
 
     it('refuses work that would take the whole room past its limit', async () => {
@@ -357,7 +372,7 @@ describe('RoomMergeService', () => {
       await enableRepo();
       await commitIn(ANA, 'a.txt', 'x'.repeat(400));
 
-      const refusal = await refusalOf(merges.merge(ROOM_ID, ANA, { summary: 'work' }));
+      const refusal = await refusalOf(merges.merge(ROOM_ID, viewerOfId(ANA), { summary: 'work' }));
 
       expect(refusal.code).toBe('REPO_CAP_EXCEEDED');
     });
@@ -369,7 +384,7 @@ describe('RoomMergeService', () => {
       await commitIn(BEN, 'ben.md', 'ben\n');
 
       const refusal = await refusalOf(
-        merges.merge(ROOM_ID, ANA, { summary: 'not mine', worktree: slugOf(BEN) })
+        merges.merge(ROOM_ID, viewerOfId(ANA), { summary: 'not mine', worktree: slugOf(BEN) })
       );
 
       expect(refusal.code).toBe('OPERATOR_ONLY');
@@ -378,11 +393,11 @@ describe('RoomMergeService', () => {
 
     it('setting up the files gives an agent no power over somebody else’s copy', async () => {
       // DOR-3468 opened the setup and nothing past it.
-      await repos.enable(ROOM_ID, ANA);
+      await repos.enable(ROOM_ID, viewerOfId(ANA));
       await commitIn(BEN, 'ben.md', 'ben\n');
 
       const refusal = await refusalOf(
-        merges.merge(ROOM_ID, ANA, { summary: 'not mine', worktree: slugOf(BEN) })
+        merges.merge(ROOM_ID, viewerOfId(ANA), { summary: 'not mine', worktree: slugOf(BEN) })
       );
 
       expect(refusal.code).toBe('OPERATOR_ONLY');
@@ -393,7 +408,7 @@ describe('RoomMergeService', () => {
       await enableRepo();
       await commitIn(BEN, 'ben.md', 'ben\n');
 
-      await merges.merge(ROOM_ID, OPERATOR, {
+      await merges.merge(ROOM_ID, viewerOfId(OPERATOR), {
         summary: 'Land Ben’s work',
         worktree: slugOf(BEN),
       });
@@ -424,7 +439,10 @@ describe('RoomMergeService', () => {
           surface: 'app' as const,
         };
         const result = await runWithAuditActor(owner, () =>
-          merges.merge(ROOM_ID, OPERATOR, { summary: 'Land Ben’s work', worktree: slugOf(BEN) })
+          merges.merge(ROOM_ID, viewerOfId(OPERATOR), {
+            summary: 'Land Ben’s work',
+            worktree: slugOf(BEN),
+          })
         );
 
         const rows = auditDb
@@ -451,7 +469,9 @@ describe('RoomMergeService', () => {
     it('tells the operator there is nothing to merge when they name nothing', async () => {
       await enableRepo();
       await commitIn(BEN, 'ben.md', 'ben\n');
-      const refusal = await refusalOf(merges.merge(ROOM_ID, OPERATOR, { summary: 'mine' }));
+      const refusal = await refusalOf(
+        merges.merge(ROOM_ID, viewerOfId(OPERATOR), { summary: 'mine' })
+      );
       expect(refusal.code).toBe('NOTHING_TO_MERGE');
     });
   });
@@ -475,7 +495,7 @@ describe('RoomMergeService', () => {
         );
       }
 
-      const refusal = await refusalOf(merges.merge(ROOM_ID, ANA, { summary: 'work' }));
+      const refusal = await refusalOf(merges.merge(ROOM_ID, viewerOfId(ANA), { summary: 'work' }));
 
       expect(refusal.code).toBe('MERGE_IN_FLIGHT');
       // The words are the point: this caller was refused instantly.
@@ -496,8 +516,8 @@ describe('RoomMergeService', () => {
       // Started in one tick. Without the queue these would run `git merge` in
       // one checkout at the same time.
       const [first, second] = await Promise.allSettled([
-        merges.merge(ROOM_ID, ANA, { summary: 'Ana’s work' }),
-        merges.merge(ROOM_ID, BEN, { summary: 'Ben’s work' }),
+        merges.merge(ROOM_ID, viewerOfId(ANA), { summary: 'Ana’s work' }),
+        merges.merge(ROOM_ID, viewerOfId(BEN), { summary: 'Ben’s work' }),
       ]);
 
       const outcomes = [first, second];
@@ -523,8 +543,8 @@ describe('RoomMergeService', () => {
       await enableRepo();
       await commitIn(ANA, 'ana.md', 'ana\n');
       const [enableResult, mergeResult] = await Promise.all([
-        repos.enable(ROOM_ID, OPERATOR),
-        merges.merge(ROOM_ID, ANA, { summary: 'Ana’s work' }),
+        repos.enable(ROOM_ID, viewerOfId(OPERATOR)),
+        merges.merge(ROOM_ID, viewerOfId(ANA), { summary: 'Ana’s work' }),
       ]);
       expect(enableResult.created).toBe(false);
       expect(mergeResult.files).toBe(1);

@@ -36,6 +36,7 @@
  */
 import { LOCAL_COMMUNITY } from '@dorkos/shared/community-adapter';
 import type { ListRoomsQuery, RoomListResponse } from '@dorkos/shared/room-schemas';
+import type { RoomViewer } from '../core/member-checks/member-gate.js';
 import type { RoomService } from '../rooms/room-service.js';
 import { aggregateCommunityRooms } from './aggregate-community-rooms.js';
 import { communityRegistry, type CommunityRegistry } from './registry.js';
@@ -70,19 +71,19 @@ function roomsNotShownHere(label: string, count: number): string {
  * @param opts.service - The room service serving this machine's own rooms. Narrowed
  *   to the one method this needs, so nothing here can quietly grow a second reason
  *   to hold the whole service.
- * @param opts.callerAuthorId - Whose rooms to list — the author `resolveCaller` resolved.
+ * @param opts.viewer - Whose rooms to list: the room viewer the route made for its caller.
  * @param opts.query - The `kind` / `includeArchived` filter, as sent.
  * @param opts.registry - The community registry; defaults to the singleton.
  * @param opts.timeoutMs - Per-community budget, passed through to the aggregation.
  */
 export async function listRoomsAcrossCommunities(opts: {
   service: Pick<RoomService, 'listRooms'>;
-  callerAuthorId: string;
+  viewer: RoomViewer;
   query: ListRoomsQuery;
   registry?: CommunityRegistry;
   timeoutMs?: number;
 }): Promise<RoomListResponse> {
-  const { service, callerAuthorId, query, registry = communityRegistry, timeoutMs } = opts;
+  const { service, viewer, query, registry = communityRegistry, timeoutMs } = opts;
 
   const elsewhere = registry
     .entries()
@@ -90,7 +91,7 @@ export async function listRoomsAcrossCommunities(opts: {
 
   // Synchronous, and started first: the local store is on this disk, so it can
   // never be the thing a remote community's budget is waiting on.
-  const rooms = service.listRooms(callerAuthorId, query);
+  const rooms = service.listRooms(viewer, query);
   const aggregated = await aggregateCommunityRooms({
     communities: elsewhere,
     ...(timeoutMs === undefined ? {} : { timeoutMs }),

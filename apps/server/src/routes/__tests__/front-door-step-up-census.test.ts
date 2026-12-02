@@ -70,14 +70,14 @@ const EXCEPTIONS: Record<string, string> = {
   'remote-access POST /withdraw': 'Withdraws access.',
   'tunnel DELETE /': 'Only closes access.',
   'extensions-trusted-sources DELETE /trusted-sources': 'Removes trust.',
-  'cloud POST /link/cancel': 'Cancels a link.',
+  'cloud DELETE /link-flows/current': 'Cancels a link.',
   'cloud DELETE /account-link': 'Removes the account link.',
   'cloud POST /account-link/checks': 'Checks an existing link; can only remove it.',
   'cloud POST /seats/:seatId/release': 'Releases a seat.',
   'cloud POST /credits/undo-filled': 'Removes credits choices.',
   'cloud POST /credits/notices/dismiss': 'Dismisses a notice.',
   'cloud-communities POST /moves/:moveId/cancel': 'Cancels a move.',
-  'session-relay-passkeys POST /finish':
+  'session-relay-passkeys POST /registrations':
     'Consumes the one-use enrol statement from confirmed /options.',
   'session-relay-passkeys DELETE /': 'Existing password check removes a damaged passkey file.',
   'session-relay-passkeys DELETE /:credentialId': 'Existing password check removes a passkey.',
@@ -93,12 +93,10 @@ const EXCEPTIONS: Record<string, string> = {
   'connector-management POST /reviews': 'Asks the owner to review an agent; grants nothing.',
   'connector-management POST /reconciliation/previews':
     'Builds a review of current access to read; writes no grant.',
-  'connector-resources PUT /sessions/:sessionId/connections/:connectionId':
-    'Turns an app the chat’s agent already holds on or off for one chat; never more than the agent’s own access.',
   'connector-events DELETE ${prefix}/subscriptions/:subscriptionId':
     'Removes an event subscription.',
   'connector-providers DELETE /:provider/credential': 'Removes a saved provider key.',
-  'marketplace/package-actions POST /packages/:name/preview':
+  'marketplace/package-actions POST /packages/:name/previews':
     'Shows what an install would do; installs nothing.',
   'marketplace/package-actions POST /packages/:name/uninstall': 'Removes a package.',
   'marketplace/package-actions POST /packages/:name/update-checks':
@@ -109,7 +107,6 @@ const EXCEPTIONS: Record<string, string> = {
   'marketplace/sources POST /sources/refreshes':
     'Re-reads a source a person already added; adds none.',
   'shapes POST /:name/fork': 'Copies a Shape to edit; applies nothing.',
-  'workspaces POST /ports': 'Reads a workspace’s ports.',
   'runtimes POST /opencode/provision':
     'Installs OpenCode at this computer only; grants no account or key.',
   'runtimes POST /codex/provision':
@@ -137,8 +134,6 @@ const EXCEPTIONS: Record<string, string> = {
   'canvas-doc-route-controls DELETE /:id/routes/:routeId/grant': 'Stops a page route.',
   'extensions POST /:id/init-server':
     'Starts the server of an extension that is already on; turns nothing on.',
-  'extensions POST /rescans': 'Reloads the extensions that are already on.',
-  'extensions POST /cwd-changed': 'Loads the extensions of the folder the person opened.',
   'extensions PUT /:id/data': 'An extension’s own data file; grants nothing.',
   'extensions DELETE /:id/secrets/:key': 'Removes an extension’s secret.',
   'extensions PUT /:id/settings/:key':
@@ -146,14 +141,9 @@ const EXCEPTIONS: Record<string, string> = {
   'extensions DELETE /:id/settings/:key': 'Removes an extension’s setting.',
   'relay-adapters POST /adapters/reload':
     'Re-reads the chat connections a person already saved; adds none.',
-  'relay-adapters DELETE /adapters/:id': 'Removes a chat connection.',
   'extensions DELETE /:id/enabled': 'Turns an extension off.',
   'relay-adapters DELETE /adapters/:id/enabled': 'Turns a chat connection off.',
-  'relay-adapters DELETE /bindings/:id': 'Removes a chat route.',
   'relay-adapters POST /bindings/:id/test': 'Sends a test message on a saved chat route.',
-  'unclaimed-chats POST /:id/ignore': 'Ignores a chat nobody answers yet.',
-  'unclaimed-chats POST /:id/block': 'Blocks a chat.',
-  'unclaimed-chats POST /:id/leave': 'Leaves a chat.',
 };
 const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   'admin.ts': 'Reset prepare creates only a one-use reset token; no lasting credential (N).',
@@ -218,9 +208,6 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   // Writes that only narrow, answer once, or touch the person's own records (N).
   'canvas-doc-work-review.ts': 'Replays or clears one batch of a page’s events (N).',
   'connector-execution.ts': 'Runs a call under grants already given; grants nothing (N).',
-  'connector-mini-app-access.ts': 'Only revokes a mini app’s account access (N).',
-  'extensions-removal.ts':
-    'Lists approvals left behind; removing and forgetting are on the mount (N).',
   'extensions-start-work.ts': 'Starts one chat, capped from Wi-Fi; grants nothing lasting (N).',
   'extensions-step-up.ts': 'Moves an extension out; the moved copy is never re-trusted (N).',
   'hook-review-routes.ts': 'Asks about a hook again; grants nothing (N).',

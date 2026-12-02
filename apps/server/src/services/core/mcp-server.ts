@@ -9,7 +9,6 @@ import type { CapabilityRegistry } from './capabilities/index.js';
 import type { AgentIdentity } from './agent-identity/agent-identity-service.js';
 import { logger } from '../../lib/logger.js';
 import { SERVER_ICONS } from './mcp-tool-metadata.js';
-import { gatedToolRegistrar } from './mcp-tool-gate.js';
 
 /** Who is calling the outside `/mcp` server, as its auth resolved them. */
 export interface ExternalMcpCaller {
@@ -119,14 +118,9 @@ export function createExternalMcpServer(
     MCP_SERVER_OPTIONS
   );
 
-  // Every hand-registered tool goes on through the gated registrar, never onto
-  // `server` directly: that is what puts the permission tier in front of each one
-  // (DOR-468). The per-domain functions take a `ToolRegistrar`, so a new domain
-  // file has nothing ungated to register against.
-  // A tool Blocked for this caller is gated and built but not listed (spec
-  // `agent-permissions` D15); the request tool reaches it through the reach.
+  // Every DorkOS tool is a capability (C9b): the registry's gate runs in front of each one. A
+  // tool Blocked for this caller is not listed (spec `agent-permissions` D15).
   const facts = externalMcpCallerFacts({ identity, userId, agentIdentityPresented });
-  const registrar = gatedToolRegistrar(server, identity, hiddenToolNames, facts);
 
   // ── Registry-backed tools (operator + marketplace + self-description) ─────
   const capabilityRegistry =
@@ -145,11 +139,7 @@ export function createExternalMcpServer(
   // on this surface: an agent whose token resolves to nothing signs in as nobody,
   // so it produces neither of the other two facts, and without this one
   // `callerAuthor` would answer with the install owner.
-  //
-  // The hand-registered tools this server built ride along too, for the request
-  // tool alone (the registry forwards them only to a `forwardsApproval`
-  // capability), so an agent can ask past a Blocked one.
-  const caller = { ...facts, handTools: registrar.reach };
+  const caller = facts;
   registerCapabilitiesAsMcpTools(server, capabilityRegistry, 'external', caller, hiddenToolNames);
 
   // ── Read-only resources ──────────────────────────────────────────────────

@@ -15,7 +15,6 @@ import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-
 import { recordTurnLevels } from '../../turn-power/turn-levels.js';
 import { resetLiveOutsiderTurns } from '../../turn-power/live-outsider-turns.js';
 import { composeCapabilityRegistryForDocs } from '../../self-description/dorkos-registry.js';
-import { gatedActionForMcpTool } from '../../mcp-tool-tiers.js';
 import { gateViewOf } from '../declarations/gate-action.js';
 import { ApprovalService } from '../../approvals/index.js';
 import { eventFanOut } from '../../event-fan-out.js';
@@ -69,10 +68,8 @@ async function ran(sessionId: string, opts?: MessageOpts, stored = 'acceptEdits'
 function heldActions(): (GatedAction & PermissionGatedAction)[] {
   const registry = composeCapabilityRegistryForDocs().capabilities;
   // By the id the gate decides each as: a moved tool keeps its old name (C9b).
-  return [...HELD_IN_A_MARKED_TURN].map(
-    (id) =>
-      registry.map((capability) => gateViewOf(capability)).find((view) => view.id === id) ??
-      gatedActionForMcpTool(id)
+  return [...HELD_IN_A_MARKED_TURN].map((id) =>
+    registry.map((capability) => gateViewOf(capability)).find((view) => view.id === id)!
   );
 }
 

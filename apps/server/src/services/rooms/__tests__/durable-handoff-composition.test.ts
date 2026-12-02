@@ -11,6 +11,7 @@ import type { HandoffTerminalNotices } from '../handoff/handoff-terminal-notices
 import type { PrivateSessionMessageAcceptanceService } from '../../session/private-messages/acceptance.js';
 import type { Db } from '@dorkos/db';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
+import { postAs, postFromToolAs } from './room-viewers.js';
 interface CompositionContext {
   db: Db;
   harness: RoomHarness;
@@ -19,7 +20,6 @@ interface CompositionContext {
   source: HandoffTerminalSource;
   acceptance: PrivateSessionMessageAcceptanceService;
   notices: HandoffTerminalNotices;
-  nudged: string[];
 }
 async function load() {
   return {
@@ -98,12 +98,10 @@ async function open(initialize = true, runNow?: () => number): Promise<Compositi
     [source],
     'notice-boot'
   );
-  const nudged: string[] = [];
   const notices = new m.notices.HandoffTerminalNotices(
     harness.store.handoffOutbox,
     source,
-    acceptance,
-    (id) => void nudged.push(id)
+    acceptance
   );
   const ctx: CompositionContext = {
     db,
@@ -113,7 +111,6 @@ async function open(initialize = true, runNow?: () => number): Promise<Compositi
     source,
     acceptance,
     notices,
-    nudged,
   };
   if (initialize) harness.service.handoffs.initializeDurable(() => notices.flush());
   return ctx;
@@ -164,11 +161,11 @@ beforeEach(async () => {
     .run();
   const room = f.harness.service.createRoom(
     { kind: 'channel', title: 'Durable fixture', members: [], agentPaths: [agentPath] },
-    f.harness.human
+    f.harness.viewer
   );
   roomId = room.id;
   authorId = f.harness.authors.resolveAgent(agentPath, 'Casey').id;
-  f.harness.service.post(roomId, { authorId: f.harness.human, text: 'Room context' });
+  postAs(f.harness.service, roomId, { authorId: f.harness.human, text: 'Room context' });
   f.db
     .insert(m.db.sessionMetadata)
     .values({
@@ -234,14 +231,11 @@ describe('durable public handoff full composition', () => {
     'resumes the first hand-off waiting on a busy seat after %s',
     async (shutdown) => {
       let release!: () => void;
-      const held = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      script = async () => {
-        await held;
-      };
+      const held = new Promise<void>((resolve) => (release = resolve));
+      script = () => held;
+      const nudge = { authorId: f.harness.human, text: '@casey keep working' };
       try {
-        f.harness.service.post(roomId, { authorId: f.harness.human, text: '@casey keep working' });
+        postAs(f.harness.service, roomId, nudge);
         await vi.waitFor(() => expect(f.runner.requests).toHaveLength(1));
         const receipt = await f.harness.service.handoffs.handOff({
           roomId,
@@ -282,11 +276,11 @@ describe('durable public handoff full composition', () => {
   it('skips a terminal ready row whose valid origin names a different real seat room and caller', async () => {
     const source = f.harness.service.createRoom(
       { kind: 'channel', title: 'Actual original', members: [], agentPaths: [agentPath] },
-      f.harness.human
+      f.harness.viewer
     );
     const other = f.harness.service.createRoom(
       { kind: 'channel', title: 'Independent room', members: [], agentPaths: [agentPath] },
-      f.harness.human
+      f.harness.viewer
     );
     f.harness.store.bindRoomSession(source.id, authorId, 'caller', new Date().toISOString());
     f.harness.store.bindRoomSession(other.id, authorId, 'other-caller', new Date().toISOString());
@@ -351,7 +345,7 @@ describe('durable public handoff full composition', () => {
   it('retains the original room SYSTEM notice with an atomic durable entry receipt and no private fallback', async () => {
     const sourceRoom = f.harness.service.createRoom(
       { kind: 'channel', title: 'Original source', members: [], agentPaths: [agentPath] },
-      f.harness.human
+      f.harness.viewer
     );
     f.harness.store.bindRoomSession(sourceRoom.id, authorId, 'caller', new Date().toISOString());
     f.db
@@ -391,7 +385,7 @@ describe('durable public handoff full composition', () => {
   it('rolls back a SYSTEM append when its notice CAS write fails, then retries exactly once through the maintenance port', async () => {
     const sourceRoom = f.harness.service.createRoom(
       { kind: 'channel', title: 'Original source', members: [], agentPaths: [agentPath] },
-      f.harness.human
+      f.harness.viewer
     );
     f.harness.store.bindRoomSession(sourceRoom.id, authorId, 'caller', new Date().toISOString());
     f.db
@@ -594,7 +588,8 @@ describe('durable public handoff full composition', () => {
     script = async (request, ctx) => {
       const owner = ctx.harness.service.handoffs.runningFor(roomId, authorId);
       if (!owner) throw new Error('Missing real running owner');
-      ctx.harness.service.postFromTool(
+      postFromToolAs(
+        ctx.harness.service,
         roomId,
         {
           authorId,
@@ -783,21 +778,17 @@ describe('durable public handoff full composition', () => {
         [source],
         'retention-boot'
       );
-      const nudged: string[] = [];
       const notices = new m.notices.HandoffTerminalNotices(
         harness.store.handoffOutbox,
         source,
-        acceptance,
-        (id) => {
-          nudged.push(id);
-        }
+        acceptance
       );
-      const ctx = { db, harness, registry, runner, source, acceptance, notices, nudged };
+      const ctx = { db, harness, registry, runner, source, acceptance, notices };
       harness.service.handoffs.initializeDurable(() => notices.flush());
       return ctx;
     };
     f = composeBoth(f.db);
-    f.harness.service.addMember(roomId, f.harness.human, {
+    f.harness.service.addMember(roomId, f.harness.viewer, {
       agentPath: otherPath,
       responseMode: 'mention-only',
     });

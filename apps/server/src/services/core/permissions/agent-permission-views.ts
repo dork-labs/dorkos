@@ -1,11 +1,11 @@
 /**
  * One agent's permissions and the level it runs at, as the capabilities the
  * mount serves on `GET /api/agents/{agentId}/permissions` and
- * `GET /api/agents/{agentId}/level` (DOR-4978, ADR 261125-114705), and the
+ * `GET /api/agents/{agentId}/level` (DOR-4978, ADR 261125-114705), the
  * permission history on `GET /api/permissions/history`, a page at a time
- * (DOR-4982).
+ * (DOR-4982), and the default layer on `GET /api/permissions`.
  *
- * All three are reads, `observe` with no permission area, like `list_my_permissions`:
+ * All four are reads, `observe` with no permission area, like `list_my_permissions`:
  * a switch that blocked them would hide an agent's own settings from it and
  * stop nothing. Neither changes anything, so neither can raise any agent's
  * power; the change stays `PATCH /api/agents/:agentId/permissions`, a person's.
@@ -23,6 +23,7 @@ import {
   AgentLevelResponseSchema,
   AgentPermissionsResponseSchema,
   PermissionHistoryQuerySchema,
+  PermissionsResponseSchema,
   PermissionHistoryResponseSchema,
   type AgentLevelResponse,
 } from '@dorkos/shared/permissions';
@@ -40,7 +41,7 @@ import { PermissionError, type PermissionService } from './permission-service.js
 /** What the running server teaches these reads to read from. */
 export interface AgentPermissionViews {
   /** The one owner of every permission read and write. */
-  permissions: Pick<PermissionService, 'getAgent'>;
+  permissions: Pick<PermissionService, 'getAgent' | 'getOverview'>;
   /** The level an agent runs at (`agent-level.ts`); `null` for an id no agent has. */
   readLevel: (agentId: string) => Promise<AgentLevelResponse | null>;
   /** The Activity log the permission history is read from. */
@@ -170,10 +171,27 @@ export const viewPermissionHistoryCapability = defineCapability({
   },
 });
 
+/** `permissions.get`: what agents may do by default, and who is set differently. */
+export const viewPermissionsCapability = defineCapability({
+  id: 'permissions.get',
+  title: 'Read what agents may do by default',
+  description:
+    'The preset, the changes a person made on top of it, every area with its actions and the ' +
+    'state each resolves to for everyone, and the agents that are set differently.',
+  tier: 'observe',
+  area: null,
+  areaNote: READ_NOTE,
+  input: z.object({}),
+  output: PermissionsResponseSchema,
+  surfaces: { http: { method: 'get', path: '/api/permissions' } },
+  invoke: async () => wiredViews().permissions.getOverview(),
+});
+
 /** The permission reads the app's Permissions and profile pages make. */
 export const permissionViewsDomain: CapabilityDomain = {
   name: 'permissions',
   capabilities: [
+    viewPermissionsCapability,
     viewAgentPermissionsCapability,
     viewAgentLevelCapability,
     viewPermissionHistoryCapability,

@@ -33,6 +33,7 @@ import {
   scriptedRunner,
   settleUntil,
   type ScriptedTurnRunner,
+  viewerOf,
 } from './room-test-harness.js';
 
 /**
@@ -60,7 +61,7 @@ describe('a room says why an agent did not answer', () => {
   let bo: string;
   let cy: string;
   let di: string;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   /** Who each agent hands off to, for the chain that reaches the ceiling. */
   let nextInChain: Record<string, string>;
 
@@ -72,13 +73,13 @@ describe('a room says why an agent did not answer', () => {
    * @param agentPaths - Who is in the room. One agent by default.
    */
   function open(scripted: ScriptedTurnRunner, agentPaths = ['/agents/ana']): void {
-    ({ service, authors, store, runner, human } = createRoomHarness({
+    ({ service, authors, store, runner, human, viewer } = createRoomHarness({
       agents: bothAgents,
       runner: scripted,
     }));
     room = service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths },
-      human
+      viewer
     );
     ana = authors.resolveAgent('/agents/ana', 'Ana').id;
     bo = authors.resolveAgent('/agents/bo', 'Bo').id;
@@ -93,20 +94,20 @@ describe('a room says why an agent did not answer', () => {
       ['/agents/cy', cy],
       ['/agents/di', di],
     ] as const) {
-      if (agentPaths.includes(path)) service.updateMembership(room.id, human, authorId, 'always');
+      if (agentPaths.includes(path)) service.updateMembership(room.id, viewer, authorId, 'always');
     }
   }
 
   /** Post as the human and wait for every turn it set off, late answers included. */
   async function seedAndSettle(text = 'is the build green?'): Promise<RoomEntry> {
-    const seed = service.post(room.id, { authorId: human, text });
+    const seed = service.post(room.id, viewer, { authorId: human, text });
     await service.triggersIdle();
     return seed;
   }
 
   /** Every entry in the room, oldest first. */
   function log(): RoomEntry[] {
-    return service.listEntries(room.id, human, { limit: 200 });
+    return service.listEntries(room.id, viewer, { limit: 200 });
   }
 
   /** Just the notices — the room speaking in its own voice. */
@@ -164,7 +165,7 @@ describe('a room says why an agent did not answer', () => {
         ['/agents/ana', '/agents/bo']
       );
       for (const agent of [ana, bo]) {
-        service.updateMembership(room.id, human, agent, 'mention-only');
+        service.updateMembership(room.id, viewer, agent, 'mention-only');
       }
 
       await seedAndSettle('@bo is the build green?');
@@ -375,7 +376,7 @@ describe('a room says why an agent did not answer', () => {
       failBinding();
 
       for (const text of ['is the build green?', 'still there?', 'hello?']) {
-        service.post(room.id, { authorId: human, text });
+        service.post(room.id, viewer, { authorId: human, text });
       }
       await service.triggersIdle();
 
@@ -391,7 +392,7 @@ describe('a room says why an agent did not answer', () => {
       failBinding();
 
       for (const text of ['@ana is the build green?', '@ana still there?', '@ana hello?']) {
-        service.post(room.id, { authorId: human, text });
+        service.post(room.id, viewer, { authorId: human, text });
         // One at a time: three messages typed in one breath are one turn since
         // RP8, so they are one bind attempt and one line. The rule under test is
         // about asking again after waiting.
@@ -451,7 +452,7 @@ describe('a room says why an agent did not answer', () => {
         ['/agents/ana', '/agents/bo']
       );
       for (const text of ['deploying now', 'deploy is green', 'hey @bo take a look']) {
-        service.post(room.id, { authorId: ana, text });
+        service.post(room.id, viewerOf(service, ana), { authorId: ana, text });
       }
       await service.triggersIdle();
 
@@ -474,7 +475,7 @@ describe('a room says why an agent did not answer', () => {
         ['/agents/ana', '/agents/bo', '/agents/cy', '/agents/di']
       );
       for (const agent of [ana, bo, cy, di]) {
-        service.updateMembership(room.id, human, agent, 'mention-only');
+        service.updateMembership(room.id, viewer, agent, 'mention-only');
       }
       await seedAndSettle('over to @ana');
 
@@ -503,7 +504,7 @@ describe('a room says why an agent did not answer', () => {
         ['/agents/ana', '/agents/bo']
       );
       // Only Ana answers unprompted; Bo answers when Ana names him.
-      service.updateMembership(room.id, human, bo, 'mention-only');
+      service.updateMembership(room.id, viewer, bo, 'mention-only');
       await seedAndSettle('who can confirm the build?');
 
       const refused = noticesAbout(ana);
@@ -577,10 +578,10 @@ describe('a room says why an agent did not answer', () => {
       );
       open(slow, ['/agents/ana', '/agents/bo', '/agents/cy']);
       for (const agent of [ana, bo, cy]) {
-        service.updateMembership(room.id, human, agent, 'mention-only');
+        service.updateMembership(room.id, viewer, agent, 'mention-only');
       }
 
-      const asked = service.post(room.id, {
+      const asked = service.post(room.id, viewer, {
         authorId: human,
         text: '@ana @bo @cy is the build green?',
       });
@@ -643,10 +644,10 @@ describe('a room says why an agent did not answer', () => {
       );
       open(slow, ['/agents/ana', '/agents/bo', '/agents/cy']);
       for (const agent of [ana, bo, cy]) {
-        service.updateMembership(room.id, human, agent, 'mention-only');
+        service.updateMembership(room.id, viewer, agent, 'mention-only');
       }
 
-      service.post(room.id, { authorId: human, text: '@ana @cy is the build green?' });
+      service.post(room.id, viewer, { authorId: human, text: '@ana @cy is the build green?' });
       await settleUntil(() => postsBy(cy).length === 1, 'Cy answered while Ana ran on');
       expect(runner.turns.filter((turn) => turn.authorId === bo)).toHaveLength(0);
 
@@ -695,7 +696,7 @@ describe('a room says why an agent did not answer', () => {
       }));
       open(slow);
 
-      service.post(room.id, { authorId: human, text: 'is the build green?' });
+      service.post(room.id, viewer, { authorId: human, text: 'is the build green?' });
       const settled = service.triggersIdle();
       let done = false;
       void settled.then(() => {

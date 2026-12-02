@@ -14,13 +14,13 @@ A session that runs outside DorkOS, such as a coding agent in a terminal, can cl
    Don't use the shared `api-key` file for several sessions. Every session holding one key is the **same program**, so they can't hold claims apart from each other. Make one program per session.
 
 3. **Don't run it from inside a DorkOS agent's shell.** A shell DorkOS started carries `DORKOS_AGENT_TOKEN`, and `dorkos call` sends it as `X-DorkOS-Agent`. A call that carries an agent's token is that agent, whatever key rides beside it, and the claim doors refuse it. Agents claim with `work_claim` in their own chat.
-4. **Reach the right DorkOS.** `dorkos call` talks to `localhost` on `DORKOS_PORT` if set, otherwise on `server.port` from `<dork home>/config.json`, otherwise on 4242. Claiming and releasing are refused from a Wi-Fi sign-in (`403 not_from_wifi`); listing is not. A key also works from this computer and over Remote Access. Run the session on this computer.
+4. **Reach the right DorkOS.** `dorkos call` talks to `localhost` on `DORKOS_PORT` if set, otherwise on `server.port` from `<dork home>/config.json`, otherwise on 4242. Claiming and releasing are refused from a network sign-in (`403 not_from_wifi`); listing is not. A key also works from this computer and over Remote Access. Run the session on this computer.
 
 The key is checked on every call, with login on or off. A key that DorkOS doesn't know, or that was revoked, turned off or has expired, gets `401`. It never falls back to the person at this computer.
 
 ### Text for a PR or a handoff note
 
-> To claim work from a session outside DorkOS, the owner makes a program in Settings → Login & security → Programs (shown once the owner account exists). Any level and reach will do. Copy the key DorkOS shows once, and start the session with `DORKOS_API_KEY=<key>`, one program per session. The session then runs `dorkos call work-claims.create_program_claim --input '{"ref":"DOR-1234","note":"what I am doing"}'`, and claims again to renew. The session must not carry `DORKOS_AGENT_TOKEN`. Claiming is refused from a Wi-Fi sign-in, so run the session on this computer.
+> To claim work from a session outside DorkOS, the owner makes a program in Settings → Login & security → Programs (shown once the owner account exists). Any level and reach will do. Copy the key DorkOS shows once, and start the session with `DORKOS_API_KEY=<key>`, one program per session. The session then runs `dorkos call work-claims.create_program_claim --input '{"ref":"DOR-1234","note":"what I am doing"}'`, and claims again to renew. The session must not carry `DORKOS_AGENT_TOKEN`. Claiming is refused from a network sign-in, so run the session on this computer.
 
 ## The three doors
 

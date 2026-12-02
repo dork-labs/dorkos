@@ -3,21 +3,21 @@ import { eventFanOut } from '../../../core/event-fan-out.js';
 import type { AuthorRegistry } from '../../author-registry.js';
 import type { RoomService } from '../../room-service.js';
 import type { RoomStore } from '../../room-store.js';
-import { createRoomHarness, roomSpec, type RoomHarness } from '../room-test-harness.js';
+import { createRoomHarness, roomSpec, type RoomHarness, viewerOf } from '../room-test-harness.js';
 
 import { agentLookup } from './room-service.fixtures.js';
 
 describe('RoomService — creating a DM in one call', () => {
   let service: RoomService;
   let authors: AuthorRegistry;
-  let human: string;
+  let human: string, viewer: RoomHarness['viewer'];
 
   beforeEach(() => {
-    ({ service, authors, human } = createRoomHarness({ agents: agentLookup }));
+    ({ service, authors, human, viewer } = createRoomHarness({ agents: agentLookup }));
   });
 
   it('joins the agent named by its directory, seeded from its manifest', () => {
-    const room = service.createRoom(roomSpec('dm', 'Ana', ['/agents/ana']), human);
+    const room = service.createRoom(roomSpec('dm', 'Ana', ['/agents/ana']), viewer);
 
     const ana = room.members.find((m) => m.author.displayName === 'Ana');
     expect(ana).toBeDefined();
@@ -27,33 +27,33 @@ describe('RoomService — creating a DM in one call', () => {
   });
 
   it('creates no room at all when the agent path resolves to nothing, and the retry works', () => {
-    expect(() => service.createRoom(roomSpec('dm', 'Ghost', ['/agents/ghost']), human)).toThrow(
+    expect(() => service.createRoom(roomSpec('dm', 'Ghost', ['/agents/ghost']), viewer)).toThrow(
       expect.objectContaining({ code: 'AGENT_NOT_FOUND' })
     );
 
     // Nothing half-written: no DM named after an agent that is not in it.
-    expect(service.listRooms(human, { includeArchived: true })).toEqual([]);
+    expect(service.listRooms(viewer, { includeArchived: true })).toEqual([]);
 
-    const retried = service.createRoom(roomSpec('dm', 'Ana', ['/agents/ana']), human);
+    const retried = service.createRoom(roomSpec('dm', 'Ana', ['/agents/ana']), viewer);
     expect(retried.members).toHaveLength(2);
   });
 
   it('leaves no room behind when the SECOND of two agents is unknown', () => {
     expect(() =>
-      service.createRoom(roomSpec('channel', 'Backend', ['/agents/ana', '/agents/ghost']), human)
+      service.createRoom(roomSpec('channel', 'Backend', ['/agents/ana', '/agents/ghost']), viewer)
     ).toThrow(expect.objectContaining({ code: 'AGENT_NOT_FOUND' }));
 
-    expect(service.listRooms(human, { includeArchived: true })).toEqual([]);
+    expect(service.listRooms(viewer, { includeArchived: true })).toEqual([]);
     // The slug is free, so the obvious retry is not a 409 for a room the caller
     // was told did not exist.
-    expect(service.createRoom(roomSpec('channel', 'Backend'), human).slug).toBe('backend');
+    expect(service.createRoom(roomSpec('channel', 'Backend'), viewer).slug).toBe('backend');
   });
 
   it('does not double-join an agent named twice', () => {
     const ana = authors.resolveAgent('/agents/ana', 'Ana').id;
     const room = service.createRoom(
       { kind: 'dm', title: 'Ana', members: [ana], agentPaths: ['/agents/ana'] },
-      human
+      viewer
     );
     expect(room.members.map((m) => m.authorId).sort()).toEqual([human, ana].sort());
   });
@@ -62,39 +62,39 @@ describe('RoomService — creating a DM in one call', () => {
 describe('RoomService — a DM is idempotent on its member set', () => {
   let service: RoomService;
   let authors: AuthorRegistry;
-  let human: string;
+  let human: string, viewer: RoomHarness['viewer'];
 
   /** Open a direct message with these agents, named after the first of them. */
   function openDm(agentPaths: string[], title = 'Conversation'): string {
-    return service.createRoom({ kind: 'dm', title, members: [], agentPaths }, human).id;
+    return service.createRoom({ kind: 'dm', title, members: [], agentPaths }, viewer).id;
   }
 
   beforeEach(() => {
-    ({ service, authors, human } = createRoomHarness({ agents: agentLookup }));
+    ({ service, authors, human, viewer } = createRoomHarness({ agents: agentLookup }));
   });
 
   it('answers with the conversation you already have, and leaves it where it was', () => {
     const first = openDm(['/agents/ana'], 'Ana');
-    const before = service.getRoom(first, human)?.lastActivityAt;
+    const before = service.getRoom(first, viewer)?.lastActivityAt;
     expect(openDm(['/agents/ana'], 'Ana')).toBe(first);
-    expect(service.listRooms(human, { kind: 'dm' })).toHaveLength(1);
+    expect(service.listRooms(viewer, { kind: 'dm' })).toHaveLength(1);
     // Opening a conversation is not activity in it. Bumping `lastActivityAt`
     // would float a silent room to the top of a recency-sorted sidebar.
-    expect(service.getRoom(first, human)?.lastActivityAt).toBe(before);
+    expect(service.getRoom(first, viewer)?.lastActivityAt).toBe(before);
   });
 
   it('reports whether it created the room, which the body cannot say', () => {
     const request = { kind: 'dm' as const, title: 'Ana', members: [], agentPaths: ['/agents/ana'] };
-    expect(service.createRoom(request, human).created).toBe(true);
-    expect(service.createRoom(request, human).created).toBe(false);
+    expect(service.createRoom(request, viewer).created).toBe(true);
+    expect(service.createRoom(request, viewer).created).toBe(false);
     // A channel never matches an existing room, so it is always a creation.
-    expect(service.createRoom(roomSpec('channel', 'Backend'), human).created).toBe(true);
+    expect(service.createRoom(roomSpec('channel', 'Backend'), viewer).created).toBe(true);
   });
 
   it('matches whatever order the agents were named in', () => {
     const group = openDm(['/agents/ana', '/agents/bo'], 'Ana and Bo');
     expect(openDm(['/agents/bo', '/agents/ana'], 'Bo and Ana')).toBe(group);
-    expect(service.listRooms(human, { kind: 'dm' })).toHaveLength(1);
+    expect(service.listRooms(viewer, { kind: 'dm' })).toHaveLength(1);
   });
 
   it('keeps a one-to-one and a group holding that agent apart', () => {
@@ -104,7 +104,7 @@ describe('RoomService — a DM is idempotent on its member set', () => {
     const group = openDm(['/agents/ana', '/agents/bo'], 'Ana and Bo');
 
     expect(group).not.toBe(alone);
-    expect(service.listRooms(human, { kind: 'dm' })).toHaveLength(2);
+    expect(service.listRooms(viewer, { kind: 'dm' })).toHaveLength(2);
   });
 
   it('does not answer with a group when asked for a smaller conversation inside it', () => {
@@ -114,27 +114,27 @@ describe('RoomService — a DM is idempotent on its member set', () => {
 
   it('un-archives the conversation instead of minting one beside it', () => {
     const first = openDm(['/agents/ana'], 'Ana');
-    const before = service.getRoom(first, human)?.lastActivityAt;
-    service.updateRoom(first, human, { archived: true });
+    const before = service.getRoom(first, viewer)?.lastActivityAt;
+    service.updateRoom(first, viewer, { archived: true });
 
-    const reopened = service.createRoom(roomSpec('dm', 'Ana', ['/agents/ana']), human);
+    const reopened = service.createRoom(roomSpec('dm', 'Ana', ['/agents/ana']), viewer);
     expect(reopened.id).toBe(first);
     expect(reopened.archived).toBe(false);
     expect(reopened.lastActivityAt).toBe(before);
     // One room, and the history is still in it — not stranded in an archived twin.
-    expect(service.listRooms(human, { kind: 'dm', includeArchived: true })).toHaveLength(1);
+    expect(service.listRooms(viewer, { kind: 'dm', includeArchived: true })).toHaveLength(1);
   });
 
   it('keeps the title, history and roster it already had', () => {
     const first = openDm(['/agents/ana'], 'Ana');
     // Asking for a conversation is not renaming it.
-    service.updateRoom(first, human, { title: 'Deploy questions' });
-    service.post(first, { authorId: human, text: 'morning' });
+    service.updateRoom(first, viewer, { title: 'Deploy questions' });
+    service.post(first, viewer, { authorId: human, text: 'morning' });
 
-    const again = service.createRoom(roomSpec('dm', 'Ana', ['/agents/ana']), human);
+    const again = service.createRoom(roomSpec('dm', 'Ana', ['/agents/ana']), viewer);
     expect(again.title).toBe('Deploy questions');
     expect(again.members).toHaveLength(2);
-    expect(service.listEntries(again.id, human, { limit: 10 }).map((e) => e.body.text)).toEqual([
+    expect(service.listEntries(again.id, viewer, { limit: 10 }).map((e) => e.body.text)).toEqual([
       'morning',
     ]);
   });
@@ -150,7 +150,7 @@ describe('RoomService — a DM is idempotent on its member set', () => {
 
   it('announces the un-archive, so a stale sidebar hears about it', () => {
     const first = openDm(['/agents/ana'], 'Ana');
-    service.updateRoom(first, human, { archived: true });
+    service.updateRoom(first, viewer, { archived: true });
 
     const broadcast = vi.spyOn(eventFanOut, 'broadcast');
     openDm(['/agents/ana'], 'Ana');
@@ -163,8 +163,8 @@ describe('RoomService — a DM is idempotent on its member set', () => {
   });
 
   it('does not dedupe a channel — two channels may hold the same people', () => {
-    const first = service.createRoom(roomSpec('channel', 'Backend', ['/agents/ana']), human);
-    const second = service.createRoom(roomSpec('channel', 'Frontend', ['/agents/ana']), human);
+    const first = service.createRoom(roomSpec('channel', 'Backend', ['/agents/ana']), viewer);
+    const second = service.createRoom(roomSpec('channel', 'Frontend', ['/agents/ana']), viewer);
     expect(second.id).not.toBe(first.id);
   });
 
@@ -174,20 +174,20 @@ describe('RoomService — a DM is idempotent on its member set', () => {
     const ana = authors.resolveAgent('/agents/ana', 'Ana').id;
     openDm(['/agents/ana', '/agents/bo'], 'Ana and Bo');
 
-    expect(() => service.createRoom(roomSpec('dm', 'Ana and Bo', ['/agents/bo']), ana)).toThrow(
-      expect.objectContaining({ code: 'OPERATOR_ONLY' })
-    );
+    expect(() =>
+      service.createRoom(roomSpec('dm', 'Ana and Bo', ['/agents/bo']), viewerOf(service, ana))
+    ).toThrow(expect.objectContaining({ code: 'OPERATOR_ONLY' }));
   });
 
   it('returns the agent its own DM with the operator rather than a second one', () => {
     const ana = authors.resolveAgent('/agents/ana', 'Ana').id;
     const first = service.createRoom(
       { kind: 'dm', title: 'Ana and you', members: [human], agentPaths: [] },
-      ana
+      viewerOf(service, ana)
     );
     const again = service.createRoom(
       { kind: 'dm', title: 'Ana and you', members: [human], agentPaths: [] },
-      ana
+      viewerOf(service, ana)
     );
     expect(again.id).toBe(first.id);
   });
@@ -197,7 +197,7 @@ describe('RoomService — two opens racing for one DM (DOR-1616)', () => {
   let harness: RoomHarness;
   let service: RoomService;
   let store: RoomStore;
-  let human: string;
+  let human: string, viewer: RoomHarness['viewer'];
 
   /**
    * Both member-set lookups miss, and then the real query answers again.
@@ -223,7 +223,7 @@ describe('RoomService — two opens racing for one DM (DOR-1616)', () => {
 
   beforeEach(() => {
     harness = createRoomHarness({ agents: agentLookup });
-    ({ service, store, human } = harness);
+    ({ service, store, human, viewer } = harness);
   });
 
   afterEach(() => {
@@ -235,13 +235,13 @@ describe('RoomService — two opens racing for one DM (DOR-1616)', () => {
     const request = { kind: 'dm' as const, title: 'Ana', members: [], agentPaths: ['/agents/ana'] };
 
     const [first, second] = await Promise.all([
-      Promise.resolve().then(() => service.createRoom(request, human)),
-      Promise.resolve().then(() => service.createRoom(request, human)),
+      Promise.resolve().then(() => service.createRoom(request, viewer)),
+      Promise.resolve().then(() => service.createRoom(request, viewer)),
     ]);
 
     // The heart of it: one conversation, not two rooms with the same people in
     // them and the sidebar showing both.
-    expect(service.listRooms(human, { kind: 'dm', includeArchived: true })).toHaveLength(1);
+    expect(service.listRooms(viewer, { kind: 'dm', includeArchived: true })).toHaveLength(1);
     expect(second.id).toBe(first.id);
     // And the loser was told which answer it got. Exactly one of the two calls
     // created the room, whichever one won the insert.
@@ -262,8 +262,8 @@ describe('RoomService — two opens racing for one DM (DOR-1616)', () => {
     const request = { kind: 'dm' as const, title: 'Ana', members: [], agentPaths: ['/agents/ana'] };
 
     const opened = await Promise.all([
-      Promise.resolve().then(() => service.createRoom(request, human)),
-      Promise.resolve().then(() => service.createRoom(request, human)),
+      Promise.resolve().then(() => service.createRoom(request, viewer)),
+      Promise.resolve().then(() => service.createRoom(request, viewer)),
     ]);
 
     for (const room of opened) {
@@ -271,7 +271,9 @@ describe('RoomService — two opens racing for one DM (DOR-1616)', () => {
       expect(room.archived).toBe(false);
       // A room a caller can immediately post into — the point of answering with
       // the winner rather than with an error.
-      expect(() => service.post(room.id, { authorId: human, text: 'morning' })).not.toThrow();
+      expect(() =>
+        service.post(room.id, viewer, { authorId: human, text: 'morning' })
+      ).not.toThrow();
     }
   });
 
@@ -279,18 +281,18 @@ describe('RoomService — two opens racing for one DM (DOR-1616)', () => {
     // A racing open whose winner was an ARCHIVED conversation must still come
     // back live. Both halves of the adopt path are the same method, and this is
     // what says so.
-    const first = service.createRoom(roomSpec('dm', 'Ana', ['/agents/ana']), human);
-    service.updateRoom(first.id, human, { archived: true });
+    const first = service.createRoom(roomSpec('dm', 'Ana', ['/agents/ana']), viewer);
+    service.updateRoom(first.id, viewer, { archived: true });
 
     // One miss this time: the winner is already in the table, so only the loser
     // is being simulated.
     vi.spyOn(store, 'findDmByMemberSet').mockReturnValueOnce(null);
-    const adopted = service.createRoom(roomSpec('dm', 'Ana', ['/agents/ana']), human);
+    const adopted = service.createRoom(roomSpec('dm', 'Ana', ['/agents/ana']), viewer);
 
     expect(adopted.id).toBe(first.id);
     expect(adopted.created).toBe(false);
     expect(adopted.archived).toBe(false);
-    expect(service.listRooms(human, { kind: 'dm', includeArchived: true })).toHaveLength(1);
+    expect(service.listRooms(viewer, { kind: 'dm', includeArchived: true })).toHaveLength(1);
   });
 
   // **What keeps the recovery from swallowing OTHER refusals is tested where it

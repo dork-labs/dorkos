@@ -62,8 +62,12 @@ import { extensionPersonDomain } from '../../extensions/http-capabilities/extens
 import { extensionListDomain } from '../../extensions/http-capabilities/extension-list-capabilities.js';
 import { notificationReadDomain } from '../../notifications/reads/notification-read-capabilities.js';
 import { pushDoorDomain } from '../../notifications/doors/push-door-capabilities.js';
+import { continueOptionsDomain } from '../../core/runtime-doors/continue-options-capability.js';
 import { clientErrorDomain } from '../telemetry/client-error-capability.js';
 import { workbenchPortCheckDomain } from '../runtime-doors/port-check-capability.js';
+import { terminalCloseDomain } from '../runtime-doors/terminal-close-capability.js';
+import { profileDoorDomain } from '../../identity/doors/profile-capabilities.js';
+import { readStateDoorDomain } from '../../identity/doors/read-state-capability.js';
 import { workClaimDomain } from '../../session/claims/work-claim-capabilities.js';
 import { programClaimDomain } from '../../session/claims/program-claim-capabilities.js';
 import { programClaimNotes } from '../../session/claims/program-claim-service.js';
@@ -71,12 +75,15 @@ import { programNamesOf } from '../auth/programs/program-store.js';
 import { workGraphDomain } from '../../work-graph/work-graph-capabilities.js';
 import { heartbeatDomain } from '../../heartbeats/heartbeat-capabilities.js';
 import { runsDomain } from '../../runs/run-capabilities.js';
+import { runtimeMoveDomain } from '../runtime-doors/runtime-move-capabilities.js';
+import { spaceComputersDomain } from '../../space-computers/space-computer-capabilities.js';
 import { taskViewDomain } from '../../tasks/view/task-view-capabilities.js';
 import { tasksAgentToolsDomain } from '../../tasks/agent-tools/task-agent-capabilities.js';
 import { coreAgentToolsDomain } from '../operator/agent-tools/core-agent-capabilities.js';
 import { relaySettingsAgentToolsDomain } from '../../relay/agent-tools/relay-settings-capabilities.js';
 import { relayTraceAgentToolsDomain } from '../../relay/agent-tools/trace-capabilities.js';
 import { relaySetupReadDomain } from '../../relay/setup-reads/relay-setup-read-capabilities.js';
+import { claimFeedDomain } from '../../relay/claim-feed/claim-feed-capabilities.js';
 import { meshAgentToolsDomain } from '../../mesh/agent-tools/mesh-agent-capabilities.js';
 import { extensionBuilderToolsDomain } from '../../extensions/builder-tools/builder-tool-capabilities.js';
 import { relayMessageAgentToolsDomain } from '../../relay/agent-tools/relay-message-capabilities.js';
@@ -94,10 +101,20 @@ import { auditTrail } from '../../audit/audit-trail.js';
 import { runtimeRegistry } from '../runtime-registry.js';
 import { runtimeReadsDomain } from '../runtime-doors/runtime-read-capabilities.js';
 import { computerReadsDomains } from '../runtime-doors/computer-read-capabilities.js';
+import { projectsDomain } from '../../projects/project-capabilities.js';
+import { teamDomain } from '../../identity/team-capabilities.js';
 import { CLOUD_FOLDER_READS, createCloudReadDomain } from '../cloud/cloud-read-capabilities.js';
+import { createCloudAccountDomain } from '../cloud/cloud-account-capabilities.js';
+import { spendingReadDomain } from '../../connectors/spending/spending-read-capability.js';
 import { getCloudLinkManager } from '../auth/cloud-link.js';
+import { connectionAccessDomain } from '../../connectors/owner-access/owner-access-capabilities.js';
+import { providerKeyDomain } from '../../connectors/provider-keys/provider-key-capabilities.js';
 import { spacesEnabled } from '../../communities/spaces-config.js';
-import { turnControlDomain } from '../runtime-doors/turn-control-capabilities.js';
+import {
+  stopBackgroundWorkCapability,
+  turnControlDomain,
+} from '../runtime-doors/turn-control-capabilities.js';
+import { chatWindowDomain } from '../runtime-doors/chat-window-capabilities.js';
 import { filesDomain } from '../directory/file-capabilities.js';
 import { uiDomain } from '../../session/browser-seat/ui-capabilities.js';
 import { capabilitiesDomain } from './capabilities-domain.js';
@@ -118,9 +135,21 @@ import { directoryDomain } from '../directory/directory-capabilities.js';
 import { diffDomain } from '../../diff/diff-capabilities.js';
 import { workspacesDomain } from '../../workspace/workspace-capabilities.js';
 import { templatesDomain } from '../agent-templates/template-catalog.js';
+import { harnessStatusDomain } from '../runtime-doors/harness-status-capability.js';
+import { shapeListDomain } from '../../shapes/shape-list-capability.js';
 import { sessionRelayDomain } from '../session-relay-doors/session-relay-capabilities.js';
 import { createLanAccessReadDomain } from '../lan-access/lan-access-capabilities.js';
 import { createRemoteAccessReadDomain } from '../remote/reads/remote-access-report-capability.js';
+
+/**
+ * The chat family with a person's "Stop all background work" beside
+ * `chat.send` and `chat.read` (DOR-3844). Declared with the turn controls,
+ * which own the computer-side wiring, and joined to the chat domain here.
+ */
+const chatDomainWithStops = {
+  ...chatDomain,
+  capabilities: [...chatDomain.capabilities, stopBackgroundWorkCapability],
+};
 
 /**
  * Where network access stands, read through a late import: the controller is built when
@@ -149,6 +178,11 @@ const cloudReadDomain = createCloudReadDomain({
   ...CLOUD_FOLDER_READS,
   linkSummary: () => getCloudLinkManager().getSummary(),
   spacesEnabled,
+});
+
+/** The DorkOS account's held writes (DOR-4978), handed the link manager's start here. */
+const cloudAccountDomain = createCloudAccountDomain({
+  startLink: () => getCloudLinkManager().startLink(),
 });
 
 /**
@@ -239,6 +273,10 @@ export function composeDorkOsCapabilityRegistry(
       connectionAccountDomain
     );
   }
+  // The owner's access doors and the provider statuses, on `/api/connectors` (DOR-4978).
+  // The spend limit read sits behind the account-decision bar the connector doors wire.
+  if (deps.connectionAccessDeps) domains.push(connectionAccessDomain, spendingReadDomain);
+  if (deps.providerKeyDeps) domains.push(providerKeyDomain);
   // The person's extension doors, on `/api/extensions` behind the person bar, and the
   // mini app lists beside them, which any caller reads (DOR-4978).
   if (deps.extensionPersonDeps) domains.push(extensionPersonDomain, extensionListDomain);
@@ -246,13 +284,18 @@ export function composeDorkOsCapabilityRegistry(
   // one, and the push devices beside it (DOR-4978).
   if (deps.notificationReadDeps) domains.push(notificationReadDomain);
   if (deps.pushDoorDeps) domains.push(pushDoorDomain);
+  // The person's profile writes and read cursors, each on the caller's room author (DOR-4978).
+  if (deps.profileDoorDeps) domains.push(profileDoorDomain);
+  if (deps.readStateDoorDeps) domains.push(readStateDoorDomain);
   // Chat from the web, on `/api/session-relay` (DOR-4978).
   if (deps.sessionRelayDeps) domains.push(sessionRelayDomain);
   // The chat-connection setup reads on `/api/relay`, while chat connections run (DOR-4978).
   if (deps.relaySetupReadDeps) domains.push(relaySetupReadDomain);
+  // The claim feed on `/api/relay/unclaimed-chats`, where its hand routes were (DOR-4978).
+  if (deps.claimFeedDeps) domains.push(claimFeedDomain);
   if (deps.roomDeps) domains.push(roomsDomain);
   if (deps.sessionCompactionDeps) domains.push(sessionDomain);
-  if (deps.chatMessageDeps) domains.push(chatDomain);
+  if (deps.chatMessageDeps) domains.push(chatDomainWithStops);
   if (deps.todoPromiseDeps) domains.push(todoPromisesDomain);
   // The promise list and a person's "add a promise", on their REST paths (DOR-4978).
   if (deps.todoPromiseHttpDeps) domains.push(todoPromiseHttpDomain);
@@ -293,15 +336,18 @@ export function composeDorkOsCapabilityRegistry(
   // Unconditional too: every agent may read its own permissions and ask past a
   // Blocked one (spec `agent-permissions` D8, D9). The request tool reaches the
   // action it asks for through `deps.registry`, back-written below.
-  domains.push(permissionsDomain);
   // One agent's permissions and level; still starting until boot sets their reader (DOR-4978).
-  domains.push(permissionViewsDomain);
+  domains.push(permissionsDomain, permissionViewsDomain);
   // Unconditional too: `end_beat` needs no service handle, and outside a beat
   // it refuses on its own (`NOT_A_BEAT`), so there is nothing to switch off.
   domains.push(heartbeatDomain);
   // Unconditional too: a chat's runs are read from the run record every server
   // keeps, and before startup wires it the read says DorkOS is still starting.
-  domains.push(runsDomain);
+  // A person continues a started chat on another runtime (ADR 261130-135004).
+  domains.push(runsDomain, runtimeMoveDomain);
+  // Unconditional too: the computer record's doors say DorkOS is still starting until boot
+  // installs the store (spec `space-computer-contract` §8, W5).
+  domains.push(spaceComputersDomain);
   // The app's task reads (DOR-4978); they say so themselves when Tasks is not running.
   domains.push(taskViewDomain);
   // Unconditional, as their hand rows were (C9a): the settings list them, and with no tool
@@ -312,9 +358,8 @@ export function composeDorkOsCapabilityRegistry(
   domains.push(coreAgentToolsDomain);
   // Unconditional too (C9b): the chat-connection tools, listed and run only while the
   // chat-connection manager runs (`requires`).
-  domains.push(relaySettingsAgentToolsDomain);
   // Unconditional too (C9b): the trace tools, listed and run only while Relay runs (`requires`).
-  domains.push(relayTraceAgentToolsDomain);
+  domains.push(relaySettingsAgentToolsDomain, relayTraceAgentToolsDomain);
   // Unconditional too (C9b): the agent directory tools. Mesh has no switch, so they need no
   // service; with no registry (a failed start) each answers that the directory is off.
   domains.push(meshAgentToolsDomain);
@@ -332,16 +377,18 @@ export function composeDorkOsCapabilityRegistry(
   domains.push(sessionReadsDomain);
   // The app's runtime setup reads and this computer's own reads (DOR-4978); they say so
   // themselves before the runtimes start.
-  domains.push(runtimeReadsDomain, ...computerReadsDomains);
+  domains.push(runtimeReadsDomain, ...computerReadsDomains, projectsDomain, teamDomain);
   // Where network access stands, on every server as the hand route was (DOR-4978).
   domains.push(createLanAccessReadDomain(readLanAccessStatus));
   // Where remote access stands, on every server as the hand route was (DOR-4978).
   domains.push(createRemoteAccessReadDomain(readRemoteAccessReport));
-  // A person stops a chat or one of its tasks, and reads its queue (DOR-4978); still
-  // starting until the session routes wire them.
-  domains.push(turnControlDomain);
-  // The DorkOS account's reads, on every server as the hand routes were (DOR-4978).
-  domains.push(cloudReadDomain);
+  // A person stops a chat or one of its tasks, and reads its queue, and a window's own reads
+  // and report (DOR-4978); still starting until the session routes wire them. And where a
+  // chat that ran out of usage could continue, a person's read on every server (DOR-4978).
+  domains.push(turnControlDomain, chatWindowDomain);
+  if (deps.continueOptionsDeps) domains.push(continueOptionsDomain);
+  // The DorkOS account's reads and doors, on every server as the hand routes were (DOR-4978).
+  domains.push(cloudReadDomain, cloudAccountDomain);
   // Unconditional too: the folder picker, the diff review and the workspace
   // reads read the filesystem and process-wide stores every server has, so
   // their paths answer wherever the hand routes used to. The file browser too
@@ -350,15 +397,21 @@ export function composeDorkOsCapabilityRegistry(
   // The crash-report intake and the dev-server port check (DOR-4978).
   if (deps.clientErrorDeps) domains.push(clientErrorDomain);
   if (deps.portCheckDeps) domains.push(workbenchPortCheckDomain);
+  // Closing a terminal, where the hand route answered (DOR-4978).
+  if (deps.terminalCloseDeps) domains.push(terminalCloseDomain);
   // The default agent, on every server as its hand route was (DOR-4978).
   if (deps.defaultAgentDeps) domains.push(defaultAgentDomain);
   // The template list reads the data directory the template routes write.
   if (deps.templateDeps) domains.push(templatesDomain);
+  // A project's agent-file sharing, wherever the harness routes are mounted (DOR-4978).
+  if (deps.harnessStatusDeps) domains.push(harnessStatusDomain);
+  // The installed Shapes, where the marketplace mounted the Shape routes (DOR-4978).
+  if (deps.shapeListDeps) domains.push(shapeListDomain);
 
   // Which services run: the one fact every projection reads a capability's `requires` by
   // (C9b). From the tool deps boot built, as Claude Code's session decided which hand tools
   // to list; a caller that hands in its own keeps it.
-  deps.runningServices ??= () => runningServicesOf(deps.operatorDeps);
+  deps.runningServices ??= () => runningServicesOf(deps);
   const registry = composeRegistry(domains, deps, onInvocation);
   // Back-write the composed registry so `capabilities.list` can serialize it.
   // Done immediately after composition, before any request is served — this is
@@ -384,7 +437,7 @@ export function composeDorkOsCapabilityRegistry(
  * has one caller — `core/openapi-registry.ts`, which projects this registry into
  * the document — and the rest are guards that assert against it:
  * `routes/__tests__/shapes.test.ts` proves no capability has claimed the
- * `shapes.apply` id `routes/shapes.ts` reserves, `core/__tests__/mcp-tool-gate.test.ts`
+ * `shapes.apply` id `routes/shapes.ts` reserves, `core/__tests__/dorkos-tool-gate.test.ts`
  * builds its tool-tier lookup from it, and the in-session tool-exposure and
  * context-tool-names suites build their probe sessions from it. A domain missing
  * from this list is a domain none of them can see. `connectorExecutionDomain` was
@@ -427,11 +480,14 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     extensionListDomain,
     notificationReadDomain,
     pushDoorDomain,
+    profileDoorDomain,
+    readStateDoorDomain,
     sessionRelayDomain,
     relaySetupReadDomain,
+    claimFeedDomain,
     roomsDomain,
     sessionDomain,
-    chatDomain,
+    chatDomainWithStops,
     todoPromisesDomain,
     todoPromiseHttpDomain,
     todoPromiseWriteDomain,
@@ -458,22 +514,35 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     permissionViewsDomain,
     heartbeatDomain,
     runsDomain,
+    runtimeMoveDomain,
+    spaceComputersDomain,
     taskViewDomain,
     sessionReadsDomain,
     runtimeReadsDomain,
     ...computerReadsDomains,
+    projectsDomain,
+    teamDomain,
     createLanAccessReadDomain(readLanAccessStatus),
     createRemoteAccessReadDomain(readRemoteAccessReport),
     turnControlDomain,
+    chatWindowDomain,
+    continueOptionsDomain,
     cloudReadDomain,
+    cloudAccountDomain,
+    spendingReadDomain,
+    connectionAccessDomain,
+    providerKeyDomain,
     directoryDomain,
     diffDomain,
     workspacesDomain,
     filesDomain,
     defaultAgentDomain,
     templatesDomain,
+    harnessStatusDomain,
+    shapeListDomain,
     clientErrorDomain,
     workbenchPortCheckDomain,
+    terminalCloseDomain,
   ];
   const deps: CapabilityDeps = {
     logger: noopLogger,
@@ -486,13 +555,20 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     globalMcpPersonDeps: {} as CapabilityDeps['globalMcpPersonDeps'],
     programDeps: {} as CapabilityDeps['programDeps'],
     connectionOwnerDeps: {} as CapabilityDeps['connectionOwnerDeps'],
+    connectionAccessDeps: {} as CapabilityDeps['connectionAccessDeps'],
+    providerKeyDeps: {} as CapabilityDeps['providerKeyDeps'],
     extensionPersonDeps: {} as CapabilityDeps['extensionPersonDeps'],
     notificationReadDeps: {} as CapabilityDeps['notificationReadDeps'],
     pushDoorDeps: {} as CapabilityDeps['pushDoorDeps'],
+    continueOptionsDeps: {} as CapabilityDeps['continueOptionsDeps'],
     clientErrorDeps: {} as CapabilityDeps['clientErrorDeps'],
     portCheckDeps: {} as CapabilityDeps['portCheckDeps'],
+    terminalCloseDeps: {} as CapabilityDeps['terminalCloseDeps'],
+    profileDoorDeps: {} as CapabilityDeps['profileDoorDeps'],
+    readStateDoorDeps: {} as CapabilityDeps['readStateDoorDeps'],
     sessionRelayDeps: {} as CapabilityDeps['sessionRelayDeps'],
     relaySetupReadDeps: {} as CapabilityDeps['relaySetupReadDeps'],
+    claimFeedDeps: {} as CapabilityDeps['claimFeedDeps'],
     roomDeps: {} as CapabilityDeps['roomDeps'],
     sessionCompactionDeps: {} as CapabilityDeps['sessionCompactionDeps'],
     chatMessageDeps: {} as CapabilityDeps['chatMessageDeps'],
@@ -513,6 +589,8 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     approvalWithdrawDeps: {} as CapabilityDeps['approvalWithdrawDeps'],
     linkDeps: {} as CapabilityDeps['linkDeps'],
     templateDeps: {} as CapabilityDeps['templateDeps'],
+    harnessStatusDeps: {} as CapabilityDeps['harnessStatusDeps'],
+    shapeListDeps: {} as CapabilityDeps['shapeListDeps'],
   };
   // Every service runs for the documentation projection, so the docs list every capability.
   deps.runningServices = () => new Set(CAPABILITY_SERVICES);
@@ -522,15 +600,16 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
 /**
  * Which services run, read from the tool deps boot built (C9b): Relay while
  * its core was handed in (boot hands it in only once Relay has started), and
- * the chat-connection manager while one was. Absent counts as not running.
+ * the chat-connection manager while one was, to the tools or the HTTP routes.
+ * Absent counts as not running.
  *
- * @param toolDeps - The agent tool deps, when the server has them.
+ * @param deps - The registry's deps.
  */
-function runningServicesOf(
-  toolDeps: CapabilityDeps['operatorDeps']
-): ReadonlySet<CapabilityService> {
+function runningServicesOf(deps: CapabilityDeps): ReadonlySet<CapabilityService> {
+  const toolDeps = deps.operatorDeps;
   const running = new Set<CapabilityService>();
   if (toolDeps?.relayCore) running.add('relay');
-  if (toolDeps?.adapterManager) running.add('chat-connections');
+  // The HTTP routes' manager counts too (DOR-4978): it runs wherever they were mounted.
+  if (toolDeps?.adapterManager || deps.relaySetupReadDeps) running.add('chat-connections');
   return running;
 }

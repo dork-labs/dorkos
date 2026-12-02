@@ -27,7 +27,7 @@ import type {
   DevtoolsIngest,
   RecentSessionsResponse,
   SessionDailyCountsResponse,
-  MessageDisposition,
+  BrowserMessageOptions,
   QueueMoveTarget,
   QueuedMessage,
   InterruptReceipt,
@@ -41,7 +41,6 @@ import {
   SessionQueueResponseSchema,
 } from '@dorkos/shared/schemas';
 import type { PendingInteractionsResponse } from '@dorkos/shared/interaction-events';
-import type { ClientContext } from '@dorkos/shared/additional-context';
 import type { RuntimeCommandIntentId } from '@dorkos/shared/command-intents';
 import { COMMAND_INTENT_REQUEST_TIMEOUT_MS } from '@dorkos/shared/command-intents';
 import { fetchJSON, buildQueryString } from './http-client';
@@ -132,7 +131,10 @@ export function createSessionMethods(
 
     async getSessionDailyCounts(days?: number): Promise<SessionDailyCountsResponse> {
       return SessionDailyCountsResponseSchema.parse(
-        await api.call('sessions.getDailyCounts', { query: { days } })
+        // A capability on the mount (DOR-4978): the query arrives as text.
+        await api.call('sessions.list_daily_counts', {
+          query: days === undefined ? {} : { days: String(days) },
+        })
       );
     },
 
@@ -269,22 +271,14 @@ export function createSessionMethods(
       sessionId: string,
       content: string,
       cwd?: string,
-      options?: {
-        create?: boolean;
-        clientMessageId?: string;
-        context?: ClientContext;
-        runtime?: string;
-        agentPath?: string;
-        account?: string;
-        seedContext?: string;
-        disposition?: MessageDisposition;
-      }
+      options?: BrowserMessageOptions
     ): Promise<{ sessionId: string }> {
       const body: Record<string, unknown> = { content };
       if (cwd) body.cwd = cwd;
       if (options?.create) body.create = true;
       if (options?.clientMessageId) body.clientMessageId = options.clientMessageId;
       if (options?.context) body.context = options.context;
+      if (options?.packageCommand) body.packageCommand = options.packageCommand;
       if (options?.runtime) body.runtime = options.runtime;
       if (options?.agentPath) body.agentPath = options.agentPath;
       if (options?.account) body.account = options.account;
@@ -577,7 +571,7 @@ export function createSessionMethods(
       // prompt reached the header pill, home and the sidebar as whatever shape
       // it had; now it is dropped with a warning and every other one still shows.
       return parsePendingInteractionsResponse(
-        await api.call('sessions.getPendingInteractions', {})
+        await api.call('sessions.list_pending_interactions', {})
       );
     },
 
@@ -629,6 +623,14 @@ export function createSessionMethods(
       content?: Record<string, unknown>
     ): Promise<{ ok: boolean }> {
       return answer(sessionId, { kind: 'elicitation', interactionId, action, content });
+    },
+
+    /** Stop every background task the chat holds (DOR-3844). */
+    stopBackgroundWork(sessionId: string, requestId: string) {
+      return api.call('chat.stop_background_work', {
+        path: { sessionId },
+        body: { requestId },
+      }) as Promise<{ answer: 'none' | 'ended' | 'may-remain' | 'unsupported' }>;
     },
 
     /** Stop a running background task. */

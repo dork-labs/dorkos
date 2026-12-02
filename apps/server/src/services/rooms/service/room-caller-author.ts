@@ -12,6 +12,7 @@ import {
   type RefusalReason,
   type Resolution,
 } from '../../core/member-checks/member-directory.js';
+import { roomViewerFor, type RoomViewer } from '../../core/member-checks/member-gate.js';
 import { resolveOperatorAuthor } from '../operator-author.js';
 import { RoomError, type RoomErrorCode } from '../room-errors.js';
 import type { RoomService } from '../room-service.js';
@@ -115,6 +116,27 @@ export function callerAuthor(rooms: RoomService, context: CapabilityHandlerConte
     'write'
   );
   return authorOf(rooms.authorRegistry, answer, verified?.author);
+}
+
+/**
+ * {@link callerAuthor}, with the caller's room viewer (spec `member-checks` §8.4): the
+ * capability door's maker over the member the gate handed on. The author is resolved once.
+ *
+ * @param rooms - The rooms service, for its author registry.
+ * @param context - What the registry resolved about this call.
+ * @param access - What the verb is about to do: `'write'` for a verb that changes a room. The
+ *   capability door reads the member its gate already asked at the verb's tier, so no answer
+ *   turns on it today; it is said here so the door is told, as the route door is.
+ * @throws {RoomError} As {@link callerAuthor} does.
+ */
+export function callerViewer(
+  rooms: RoomService,
+  context: CapabilityHandlerContext,
+  access: 'read' | 'write'
+): { author: AuthorRecord; viewer: RoomViewer } {
+  const author = callerAuthor(rooms, context);
+  const viewer = roomViewerFor({ door: 'capability', context }, access, { authorId: author.id });
+  return { author, viewer };
 }
 
 /**

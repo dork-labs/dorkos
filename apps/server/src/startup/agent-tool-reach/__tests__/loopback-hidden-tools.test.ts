@@ -1,0 +1,54 @@
+/**
+ * The converted agent tools Codex, OpenCode and Doe do not see yet (C9b): every
+ * group is on the hidden list until its C12 step, and boot hands that list to
+ * the loopback listener before it builds the agent server.
+ *
+ * @module startup/agent-tool-reach/__tests__/loopback-hidden-tools
+ */
+import fs from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { TASKS_AGENT_TOOL_NAMES } from '../../../services/tasks/agent-tools/task-agent-capabilities.js';
+import { CORE_AGENT_TOOL_NAMES } from '../../../services/core/operator/agent-tools/core-agent-capabilities.js';
+import { RELAY_SETTINGS_TOOL_NAMES } from '../../../services/relay/agent-tools/relay-settings-capabilities.js';
+import { TRACE_TOOL_NAMES } from '../../../services/relay/agent-tools/trace-capabilities.js';
+import { MESH_AGENT_TOOL_NAMES } from '../../../services/mesh/agent-tools/mesh-agent-capabilities.js';
+import {
+  ACCOUNT_TOOL_NAMES,
+  CREATE_AGENT_TOOL_NAMES,
+} from '../../../services/core/operator/agent-tools/account-agent-capabilities.js';
+import { EXTENSION_BUILDER_TOOL_NAMES } from '../../../services/extensions/builder-tools/builder-tool-capabilities.js';
+import {
+  BINDING_TOOL_NAMES,
+  RELAY_MESSAGE_TOOL_NAMES,
+} from '../../../services/relay/agent-tools/relay-message-capabilities.js';
+import { START_SPIN_OFF_TOOL_NAMES } from '../../../services/core/operator/agent-tools/start-spin-off-capability.js';
+import { LOOPBACK_HIDDEN_TOOL_NAMES } from '../loopback-hidden-tools.js';
+
+describe('the tools hidden from the loopback runtimes', () => {
+  it('holds every converted group, and nothing else', () => {
+    const groups = [
+      TASKS_AGENT_TOOL_NAMES,
+      CORE_AGENT_TOOL_NAMES,
+      RELAY_SETTINGS_TOOL_NAMES,
+      TRACE_TOOL_NAMES,
+      MESH_AGENT_TOOL_NAMES,
+      ACCOUNT_TOOL_NAMES,
+      CREATE_AGENT_TOOL_NAMES,
+      EXTENSION_BUILDER_TOOL_NAMES,
+      RELAY_MESSAGE_TOOL_NAMES,
+      BINDING_TOOL_NAMES,
+      START_SPIN_OFF_TOOL_NAMES,
+    ];
+    for (const group of groups) expect(group.length).toBeGreaterThan(0);
+    expect([...LOOPBACK_HIDDEN_TOOL_NAMES].sort()).toEqual(groups.flat().sort());
+  });
+
+  it('is handed to the loopback listener before boot builds the agent server', () => {
+    const source = fs.readFileSync(new URL('../../steps/capabilities.ts', import.meta.url), 'utf8');
+    const hidden = source.slice(source.indexOf('agentServerFactory'));
+    expect(hidden.indexOf('...LOOPBACK_HIDDEN_TOOL_NAMES')).toBeGreaterThan(-1);
+    expect(hidden.indexOf('...LOOPBACK_HIDDEN_TOOL_NAMES')).toBeLessThan(
+      hidden.indexOf('agentToolsServer(')
+    );
+  });
+});

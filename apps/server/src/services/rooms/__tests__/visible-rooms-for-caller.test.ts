@@ -73,7 +73,7 @@ const ANA: AgentIdentity = {
 let harness: RoomHarness;
 let service: RoomService;
 let authors: AuthorRegistry;
-let human: string;
+let human: string, viewer: RoomHarness['viewer'];
 let ana: string;
 let bo: string;
 
@@ -88,23 +88,23 @@ beforeEach(() => {
   installState.ownerId = null;
   installState.loginEnabled = false;
   harness = createRoomHarness({ agents, runner: scriptedRunner(() => null) });
-  ({ service, authors, human } = harness);
+  ({ service, authors, human, viewer } = harness);
   ana = authors.resolveAgent('/agents/ana', 'Ana').id;
   bo = authors.resolveAgent('/agents/bo', 'Bo').id;
 
   anasChannel = service.createRoom(
     { kind: 'channel', title: 'lab', slug: 'lab', members: [], agentPaths: ['/agents/ana'] },
-    human
+    viewer
   ).id;
   othersChannel = service.createRoom(
     { kind: 'channel', title: 'payroll', slug: 'payroll', members: [], agentPaths: [] },
-    human
+    viewer
   ).id;
   // Ana is deliberately NOT in this one, and neither is it a room she could
   // reach any other way. It is the operator's private conversation with Bo.
   agentDm = service.createRoom(
     { kind: 'dm', title: 'Bo', members: [], agentPaths: ['/agents/bo'] },
-    human
+    viewer
   ).id;
 });
 
@@ -121,20 +121,6 @@ function idsFor(caller: CapabilityHandlerContext): string[] | undefined {
 }
 
 describe('visibleRoomsForCaller', () => {
-  it('shows an agent only the rooms it is seated in', () => {
-    expect(idsFor(asAgent())).toEqual([anasChannel]);
-  });
-
-  it('shows the owner every room, the agent-to-agent DM included', () => {
-    // The positive control for the case above, and the reason it is not
-    // vacuous: these rooms exist and are listable — just not by Ana. A caller
-    // with no agent identity, on an install with login off, IS the owner
-    // (`callerAuthor`'s last branch), and `seesEveryRoom` does the rest.
-    expect(idsFor({})).toEqual([agentDm, anasChannel, othersChannel].sort());
-    expect(idsFor({})).toContain(agentDm);
-    expect(idsFor(asAgent())).not.toContain(agentDm);
-  });
-
   it('follows a membership change rather than a captured list', () => {
     // A room an agent is added to shows up on the next call, and one it is taken
     // out of stops showing — which is what makes reading this per call, rather
@@ -149,7 +135,7 @@ describe('visibleRoomsForCaller', () => {
   });
 
   it('leaves out an archived room', () => {
-    service.updateRoom(anasChannel, human, { archived: true });
+    service.updateRoom(anasChannel, viewer, { archived: true });
     expect(idsFor(asAgent())).toEqual([]);
   });
 

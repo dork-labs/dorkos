@@ -5,7 +5,7 @@ import { isolatedRequiredLaunchOwner } from './required-launch-fixture.js';
  *
  * `launch-account-ladder.test.ts` pins the resolver in isolation. This file pins
  * the two things only the launch path can answer, at the same
- * `sdkOptions.env.CLAUDE_CONFIG_DIR` seam `message-sender-account-pin.test.ts`
+ * `sdkOptions.env.CLAUDE_CONFIG_DIR` seam `message-sender-launch-env.test.ts`
  * uses — the one the SDK subprocess actually reads:
  *
  * 1. **The ladder runs only at launch** (invariant 5). A session that already has

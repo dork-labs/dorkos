@@ -103,13 +103,13 @@ function readNoFollowFlags(): number {
  * @param handle - The opened file.
  * @param maxBytes - The largest size read, in bytes.
  * @param what - What the file is, as the start of a sentence, for the errors.
- * @returns The file's text.
+ * @returns The file's bytes.
  */
 async function readOpenedWithin(
   handle: FileHandle,
   maxBytes: number,
   what: string
-): Promise<string> {
+): Promise<Buffer> {
   const stats = await handle.stat();
   if (!stats.isFile()) {
     throw new UnsafeFileError(`${what} is not a regular file, so DorkOS will not read it.`);
@@ -128,7 +128,7 @@ async function readOpenedWithin(
     total += bytesRead;
     if (total > maxBytes) throw new TooLargeError(what, maxBytes);
   }
-  return Buffer.concat(chunks, total).toString('utf8');
+  return Buffer.concat(chunks, total);
 }
 
 /**
@@ -156,14 +156,14 @@ export async function readTextFileWithin(
 ): Promise<string> {
   const handle = await open(filePath, readFlags());
   try {
-    return await readOpenedWithin(handle, maxBytes, what);
+    return (await readOpenedWithin(handle, maxBytes, what)).toString('utf8');
   } finally {
     await handle.close();
   }
 }
 
 /**
- * Points in {@link readPackageFileWithin} a test can act at, to reproduce a
+ * Points in {@link readPackageFileBytesWithin} a test can act at, to reproduce a
  * tree changing under the reader. Never set outside tests.
  *
  * @internal
@@ -199,6 +199,25 @@ export async function readPackageFileWithin(
   maxBytes: number,
   what: string
 ): Promise<string> {
+  return (await readPackageFileBytesWithin(root, relPath, maxBytes, what)).toString('utf8');
+}
+
+/**
+ * Read the original bytes with the same limit and path checks as
+ * {@link readPackageFileWithin}, for callers that verify package content.
+ *
+ * @param root - The package root. It may itself be reached through a link.
+ * @param relPath - The file, relative to `root`; it must stay inside it.
+ * @param maxBytes - The largest size read, in bytes.
+ * @param what - What the file is, as the start of a sentence, for the errors.
+ * @returns The file's bytes.
+ */
+export async function readPackageFileBytesWithin(
+  root: string,
+  relPath: string,
+  maxBytes: number,
+  what: string
+): Promise<Buffer> {
   const inside = path.normalize(relPath);
   if (path.isAbsolute(inside) || inside === '..' || inside.startsWith(`..${path.sep}`)) {
     throw new UnsafeFileError(`${what} is outside the package, so DorkOS will not read it.`);

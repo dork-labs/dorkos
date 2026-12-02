@@ -186,12 +186,7 @@ async function boot(p: Paths, ids: Ids, options: BootOptions = {}) {
     [terminalSource],
     'restart-oracle'
   );
-  const notices = new HandoffTerminalNotices(
-    h.store.handoffOutbox,
-    terminalSource,
-    acceptance,
-    () => {}
-  );
+  const notices = new HandoffTerminalNotices(h.store.handoffOutbox, terminalSource, acceptance);
   h.service.handoffs.initializeDurable(() => notices.flush());
   const mover: InstanceType<typeof RoomSeatMover> = new RoomSeatMover({
     recoveryCandidate: async (seat) => {
@@ -407,7 +402,7 @@ async function boot(p: Paths, ids: Ids, options: BootOptions = {}) {
     if (!ids.roomId) {
       const created = h.service.createRoom(
         { kind: 'channel', title: 'Restart recovery', members: [], agentPaths: [p.home] },
-        h.human
+        h.viewer
       );
       ids.roomId = created.id;
       ids.authorId = h.authors.resolveAgent(p.home, 'Fixture').id;

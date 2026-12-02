@@ -18,7 +18,12 @@ import { recordTurnLevels, setEntryMarksStore } from '../../core/turn-power/turn
 import { resetChosenTurns } from '../../core/turn-power/full-autonomy.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
 import { createEntryMarksStore } from '../limits/entry-marks-store.js';
-import { agentLookupFor, createRoomHarness, type RoomHarness } from './room-test-harness.js';
+import {
+  agentLookupFor,
+  createRoomHarness,
+  type RoomHarness,
+  viewerOf,
+} from './room-test-harness.js';
 
 let counter = 0;
 const fresh = (label: string) => `relay-tx-${label}-${(counter += 1)}`;
@@ -60,7 +65,7 @@ describe("a relaying chat's post is marked within the insert's transaction", () 
     });
     channel = harness.service.createRoom(
       { kind: 'channel', title: 'Team', members: [], agentPaths: ['/agents/bo'] },
-      harness.human
+      harness.viewer
     );
     bo = harness.authors.resolveAgent('/agents/bo', 'Bo').id;
     // The write after the insert fails, as a crash right after the commit would leave it.
@@ -86,7 +91,7 @@ describe("a relaying chat's post is marked within the insert's transaction", () 
   it('a post whose level is not known', () => {
     const relay = fresh('unknown');
     outsideChats.add(relay);
-    const entry = harness.service.postFromTool(channel.id, {
+    const entry = harness.service.postFromTool(channel.id, viewerOf(harness.service, bo), {
       authorId: bo,
       text: 'passing it on',
       callerSessionId: relay,
@@ -98,7 +103,7 @@ describe("a relaying chat's post is marked within the insert's transaction", () 
     const relay = fresh('known');
     outsideChats.add(relay);
     await ran(relay);
-    const entry = harness.service.postFromTool(channel.id, {
+    const entry = harness.service.postFromTool(channel.id, viewerOf(harness.service, bo), {
       authorId: bo,
       text: 'passing it on',
       callerSessionId: relay,
@@ -109,7 +114,7 @@ describe("a relaying chat's post is marked within the insert's transaction", () 
   it("a clean chat's post is not marked", async () => {
     const clean = fresh('clean');
     await ran(clean);
-    const entry = harness.service.postFromTool(channel.id, {
+    const entry = harness.service.postFromTool(channel.id, viewerOf(harness.service, bo), {
       authorId: bo,
       text: 'all good',
       callerSessionId: clean,

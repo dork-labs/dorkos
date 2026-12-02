@@ -2778,7 +2778,7 @@
     "[\"exports\",\"apps/server/src/services/workspace/workspace-gate.ts\",[\"WORKSPACE_GATE_ERRORS\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/server/src/services/workspace/workspace-gate.ts\",[\"workspaceBringsAnything\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/server/src/services/workspace/workspace-gate.ts\",[\"worktreeHooksEntry\",\"\",\"\",\"\"]]": 1,
-    "[\"exports\",\"apps/server/src/startup/steps/raise-existing-chats.ts\",[\"sessionSettingsChatModePort\",\"\",\"\",\"\"]]": 1,
+    "[\"exports\",\"apps/server/src/startup/steps/boot-upgrades/raise-existing-chats.ts\",[\"sessionSettingsChatModePort\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/site/src/app/(marketing)/_components/macbook/macbook-geometry.ts\",[\"KEY_COLUMNS\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/site/src/app/(marketing)/_components/macbook/macbook-geometry.ts\",[\"MACHINE_HEIGHT\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/site/src/app/(marketing)/_components/macbook/macbook-geometry.ts\",[\"projectDepth\",\"\",\"\",\"\"]]": 1,

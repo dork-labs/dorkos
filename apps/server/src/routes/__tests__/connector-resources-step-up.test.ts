@@ -51,7 +51,6 @@ describe('connection confirmation', () => {
       lifecycle,
       actions: { list: vi.fn() },
       signIns: { refreshOnDemand: vi.fn() },
-      sessionAccess: { setAccess: vi.fn() },
     } as unknown as ConnectorResourcesRouterDeps)
   );
   beforeEach(() => {

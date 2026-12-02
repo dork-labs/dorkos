@@ -38,6 +38,7 @@ import {
   scriptedRunner,
   settleUntil,
   type RoomHarness,
+  viewerOf,
 } from './room-test-harness.js';
 
 const ANA_PATH = '/agents/ana';
@@ -74,15 +75,15 @@ function openRoom(opts: Parameters<typeof createRoomHarness>[0] = { agents: twoA
   const harness = createRoomHarness(opts);
   const room = harness.service.createRoom(
     { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA_PATH, BO_PATH] },
-    harness.human
+    harness.viewer
   );
   // No lead: this case is about what a post's dispatch summary says, and a lead
   // would answer the unaddressed post (DOR-2823).
-  harness.service.updateRoom(room.id, harness.human, { leadAuthorId: null });
+  harness.service.updateRoom(room.id, harness.viewer, { leadAuthorId: null });
   const ana = harness.authors.resolveAgent(ANA_PATH, 'Ana').id;
   const bo = harness.authors.resolveAgent(BO_PATH, 'Bo').id;
   for (const authorId of [ana, bo]) {
-    harness.service.updateMembership(room.id, harness.human, authorId, 'always');
+    harness.service.updateMembership(room.id, harness.viewer, authorId, 'always');
   }
   return { harness, roomId: room.id, ana, bo };
 }
@@ -90,7 +91,7 @@ function openRoom(opts: Parameters<typeof createRoomHarness>[0] = { agents: twoA
 /** Every notice the room has written, oldest first. */
 function notices(harness: RoomHarness, roomId: string): RoomEntry[] {
   return harness.service
-    .listEntries(roomId, harness.human, { limit: 100 })
+    .listEntries(roomId, harness.viewer, { limit: 100 })
     .filter((entry) => entry.kind === 'notice');
 }
 
@@ -101,7 +102,7 @@ describe('what a post says about who it reached', () => {
       runner: outcomeRunner(() => ({ text: 'on it' })),
     });
 
-    const posted = harness.service.post(roomId, {
+    const posted = harness.service.post(roomId, harness.viewer, {
       authorId: harness.human,
       text: 'is the build green?',
     });
@@ -125,10 +126,13 @@ describe('what a post says about who it reached', () => {
     // Back to the channel default: `engaged` with no window open selects nobody
     // for an un-addressed post, which is the ordinary quiet case.
     for (const authorId of [ana, bo]) {
-      harness.service.updateMembership(roomId, harness.human, authorId, 'mention-only');
+      harness.service.updateMembership(roomId, harness.viewer, authorId, 'mention-only');
     }
 
-    const posted = harness.service.post(roomId, { authorId: harness.human, text: 'morning all' });
+    const posted = harness.service.post(roomId, harness.viewer, {
+      authorId: harness.human,
+      text: 'morning all',
+    });
 
     // `[]` and not absent. Absent would mean "this source cannot say", which is
     // a different answer and the one a client must not read as silence.
@@ -148,13 +152,16 @@ describe('what a post says about who it reached', () => {
       throw new Error('SQLITE_BUSY');
     };
 
-    const posted = harness.service.post(roomId, { authorId: harness.human, text: 'still here' });
+    const posted = harness.service.post(roomId, harness.viewer, {
+      authorId: harness.human,
+      text: 'still here',
+    });
 
     expect(posted.dispatch).toBeNull();
     // And the message itself landed. Losing the replies to a post is bad and
     // visible in the room; losing the post is worse and looks broken.
     expect(
-      harness.service.listEntries(roomId, harness.human, { limit: 10 }).at(-1)?.body.text
+      harness.service.listEntries(roomId, harness.viewer, { limit: 10 }).at(-1)?.body.text
     ).toBe('still here');
   });
 
@@ -170,11 +177,14 @@ describe('what a post says about who it reached', () => {
       ),
     });
 
-    const seed = harness.service.post(roomId, { authorId: harness.human, text: '@ana build?' });
+    const seed = harness.service.post(roomId, harness.viewer, {
+      authorId: harness.human,
+      text: '@ana build?',
+    });
     await settleUntil(
       () =>
         harness.service
-          .listEntries(roomId, harness.human, { limit: 50 })
+          .listEntries(roomId, harness.viewer, { limit: 50 })
           .some((entry) => entry.authorId === ana && entry.kind === 'post'),
       'Ana answered'
     );
@@ -183,7 +193,7 @@ describe('what a post says about who it reached', () => {
     // Bo replies INSIDE that exchange — the shape a real agent reply has, with
     // the turn's own cascade carried explicitly. Ana has spent her one turn in
     // it, so she is the one the repeat rule stops.
-    const reply = harness.service.post(roomId, {
+    const reply = harness.service.post(roomId, viewerOf(harness.service, bo), {
       authorId: bo,
       text: 'what does @ana think?',
       trigger: { root: seed.cascadeRoot, depth: 1, dispatchId: 'dispatch-bo' },
@@ -208,8 +218,11 @@ describe('what a post says about who it reached', () => {
       runner: scriptedRunner(),
     });
 
-    const seed = harness.service.post(roomId, { authorId: harness.human, text: 'kick it off' });
-    const reply = harness.service.post(roomId, {
+    const seed = harness.service.post(roomId, harness.viewer, {
+      authorId: harness.human,
+      text: 'kick it off',
+    });
+    const reply = harness.service.post(roomId, viewerOf(harness.service, bo), {
       authorId: bo,
       text: 'still going, @ana?',
       trigger: { root: seed.cascadeRoot, depth: MAX_AGENT_DEPTH, dispatchId: 'dispatch-bo' },
@@ -239,13 +252,13 @@ describe('what a post says about who it reached', () => {
       .run();
     const room = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA_PATH] },
-      harness.human
+      harness.viewer
     );
     const ana = harness.authors.resolveAgent(ANA_PATH, 'ana').id;
-    harness.service.updateMembership(room.id, harness.human, ana, 'always');
+    harness.service.updateMembership(room.id, harness.viewer, ana, 'always');
     harness.db.delete(agents).where(eq(agents.projectPath, ANA_PATH)).run();
 
-    const posted = harness.service.post(room.id, {
+    const posted = harness.service.post(room.id, harness.viewer, {
       authorId: harness.human,
       text: 'anyone about?',
     });
@@ -291,19 +304,22 @@ describe('what a post says about who it reached', () => {
     }
     const room = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA_PATH, BO_PATH] },
-      harness.human
+      harness.viewer
     );
     const ana = harness.authors.resolveAgent(ANA_PATH, 'ana');
     const bo = harness.authors.resolveAgent(BO_PATH, 'bo');
-    harness.service.updateMembership(room.id, harness.human, ana.id, 'always');
+    harness.service.updateMembership(room.id, harness.viewer, ana.id, 'always');
     // Read BEFORE the row is deleted: a ghost is offered no handle, which is the
     // mechanism itself — but the name still resolves through the unreachable
     // half of the roster, which is what puts her in `namedUnreachable`.
     const anaHandle = ana.handle!;
     harness.db.delete(agents).where(eq(agents.projectPath, ANA_PATH)).run();
 
-    const seed = harness.service.post(room.id, { authorId: harness.human, text: 'kick it off' });
-    const reply = harness.service.post(room.id, {
+    const seed = harness.service.post(room.id, harness.viewer, {
+      authorId: harness.human,
+      text: 'kick it off',
+    });
+    const reply = harness.service.post(room.id, viewerOf(harness.service, bo.id), {
       authorId: bo.id,
       text: `still going, @${anaHandle}?`,
       trigger: { root: seed.cascadeRoot, depth: MAX_AGENT_DEPTH, dispatchId: 'dispatch-bo' },
@@ -346,16 +362,19 @@ describe('what a post says about who it reached', () => {
       // the room's `always` default both agents answer everything and a scenario
       // about one agent's ceiling would measure two.
       for (const authorId of [ana, bo]) {
-        harness.service.updateMembership(roomId, harness.human, authorId, 'mention-only');
+        harness.service.updateMembership(roomId, harness.viewer, authorId, 'mention-only');
       }
 
-      const seed = harness.service.post(roomId, { authorId: harness.human, text: '@ana build?' });
+      const seed = harness.service.post(roomId, harness.viewer, {
+        authorId: harness.human,
+        text: '@ana build?',
+      });
       expect(seed.dispatch?.triggered.map((author) => author.id)).toEqual([ana]);
       await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana to take her turn');
 
       // Bo replies inside that same exchange while Ana is still working. Ana has
       // spent nothing yet, so the guard allows her here — and says so on the 202.
-      const reply = harness.service.post(roomId, {
+      const reply = harness.service.post(roomId, viewerOf(harness.service, bo), {
         authorId: bo,
         text: 'what does @ana think?',
         trigger: { root: seed.cascadeRoot, depth: 1, dispatchId: 'dispatch-bo' },
@@ -392,22 +411,25 @@ describe('what a post says about who it reached', () => {
       // the room's `always` default both agents answer everything and a scenario
       // about one agent's ceiling would measure two.
       for (const authorId of [ana, bo]) {
-        harness.service.updateMembership(roomId, harness.human, authorId, 'mention-only');
+        harness.service.updateMembership(roomId, harness.viewer, authorId, 'mention-only');
       }
 
-      harness.service.post(roomId, { authorId: harness.human, text: '@bo start something' });
+      harness.service.post(roomId, harness.viewer, {
+        authorId: harness.human,
+        text: '@bo start something',
+      });
       await settleUntil(() => runner.holdsFor(bo) === 1, 'Bo to take a turn');
 
       // Ana is asked while Bo works. Her agent shares no checkout with Bo, so
       // what parks her batch is the collect window, not a hold — either way the
       // turn is owed and not yet running when she is taken out of the room.
-      const posted = harness.service.post(roomId, {
+      const posted = harness.service.post(roomId, harness.viewer, {
         authorId: harness.human,
         text: '@ana can you look too?',
       });
       expect(posted.dispatch?.triggered.map((author) => author.id)).toEqual([ana]);
 
-      harness.service.removeMember(roomId, harness.human, ana);
+      harness.service.removeMember(roomId, harness.viewer, ana);
       runner.releaseAll();
       await harness.service.triggersIdle();
 
@@ -435,7 +457,10 @@ describe('what a post says about who it reached', () => {
       runner: outcomeRunner(() => ({ text: 'on it' })),
     });
 
-    const posted = harness.service.post(roomId, { authorId: harness.human, text: 'anyone free?' });
+    const posted = harness.service.post(roomId, harness.viewer, {
+      authorId: harness.human,
+      text: 'anyone free?',
+    });
 
     expect(posted.dispatch?.triggered.map((author) => author.id).sort()).toEqual([ana, bo].sort());
     expect(posted.dispatch?.skipped).toEqual([]);

@@ -16,6 +16,7 @@
 import { describe, expect, it } from 'vitest';
 import { SIGNED_OUT_REASON } from '../../../core/usage/account-ranking.js';
 import { open, SOON } from './reseat-in-room.fixtures.js';
+import { viewerOf, postAs } from '../../__tests__/room-viewers.js';
 
 describe('a seat whose account runs out', () => {
   it('moves to the account with room and answers the same message on the new seat', async () => {
@@ -24,7 +25,7 @@ describe('a seat whose account runs out', () => {
       bound: true,
       turn: (request) => (request.sessionId === 'old-seat' ? 'fail' : 'answer'),
     });
-    const asked = w.harness.service.post(w.room.id, {
+    const asked = postAs(w.harness.service, w.room.id, {
       authorId: w.harness.human,
       text: '@ana what is next?',
     });
@@ -51,7 +52,7 @@ describe('a seat whose account runs out', () => {
       bound: true,
       turn: (request) => (request.sessionId === 'old-seat' ? 'fail' : 'answer'),
     });
-    w.harness.service.post(w.room.id, { authorId: w.harness.human, text: '@ana go' });
+    postAs(w.harness.service, w.room.id, { authorId: w.harness.human, text: '@ana go' });
     await w.harness.service.triggersIdle();
     expect(w.settings.get('moved-1')).toEqual({ permissionMode: 'acceptEdits', model: 'opus' });
   });
@@ -62,7 +63,7 @@ describe('a seat whose account runs out', () => {
       bound: true,
       turn: (request) => (request.sessionId === 'old-seat' ? 'fail' : 'answer'),
     });
-    w.harness.service.post(w.room.id, { authorId: w.harness.human, text: '@ana go' });
+    postAs(w.harness.service, w.room.id, { authorId: w.harness.human, text: '@ana go' });
     await w.harness.service.triggersIdle();
     const [first, rerun] = w.runner.turns;
     expect(rerun!.permissionCeiling).toEqual(first!.permissionCeiling);
@@ -75,7 +76,10 @@ describe('a seat whose account runs out', () => {
       bound: true,
       turn: (request) => (request.sessionId === 'old-seat' ? 'fail' : 'answer'),
     });
-    const asked = w.harness.service.post(w.room.id, { authorId: w.harness.human, text: '@ana go' });
+    const asked = postAs(w.harness.service, w.room.id, {
+      authorId: w.harness.human,
+      text: '@ana go',
+    });
     await w.harness.service.triggersIdle();
     expect(w.activity).toEqual([
       expect.objectContaining({
@@ -97,7 +101,7 @@ describe('a seat whose account runs out', () => {
       bound: true,
       turn: (request) => (request.sessionId === 'old-seat' ? 'post-then-fail' : 'answer'),
     });
-    w.harness.service.post(w.room.id, { authorId: w.harness.human, text: '@ana go' });
+    postAs(w.harness.service, w.room.id, { authorId: w.harness.human, text: '@ana go' });
     await w.harness.service.triggersIdle();
     expect(w.runner.turns[1]!.seedContext).toContain('Do not answer it again');
   });
@@ -111,7 +115,7 @@ describe('a seat whose account runs out', () => {
       bound: true,
       turn: () => 'fail',
     });
-    w.harness.service.post(w.room.id, { authorId: w.harness.human, text: '@ana go' });
+    postAs(w.harness.service, w.room.id, { authorId: w.harness.human, text: '@ana go' });
     await w.harness.service.triggersIdle();
     expect(w.runner.turns).toHaveLength(2);
     expect(w.activity).toHaveLength(1);
@@ -128,7 +132,7 @@ describe('a seat whose account runs out', () => {
       bound: true,
       turn: () => 'fail',
     });
-    w.harness.service.post(w.room.id, { authorId: w.harness.human, text: '@ana go' });
+    postAs(w.harness.service, w.room.id, { authorId: w.harness.human, text: '@ana go' });
     await w.harness.service.triggersIdle();
     expect(w.runner.turns).toHaveLength(1);
     expect(w.activity).toEqual([]);
@@ -147,7 +151,7 @@ describe('a seat whose account runs out', () => {
       bound: true,
       turn: (request) => (request.sessionId === 'old-seat' ? 'fail' : 'answer'),
     });
-    w.harness.service.post(w.room.id, { authorId: w.harness.human, text: 'what is next?' });
+    postAs(w.harness.service, w.room.id, { authorId: w.harness.human, text: 'what is next?' });
     await w.harness.service.triggersIdle();
     expect(w.runner.turns.map((t) => t.sessionId)).toEqual(['old-seat', 'moved-1']);
     expect(w.notices().map((n) => n.notice)).toEqual(['agent_reseated']);
@@ -160,7 +164,7 @@ describe('a seat whose account runs out', () => {
       bound: true,
       turn: (request) => (request.sessionId === 'old-seat' ? 'fail' : 'answer'),
     });
-    w.harness.service.post(w.room.id, { authorId: w.harness.human, text: '@ana go' });
+    postAs(w.harness.service, w.room.id, { authorId: w.harness.human, text: '@ana go' });
     await w.harness.service.triggersIdle();
     expect(w.notices()).toEqual([
       { text: 'ana switched accounts to keep answering.', notice: 'agent_reseated' },
@@ -175,7 +179,7 @@ describe('before a turn', () => {
       bound: true,
       turn: () => 'answer',
     });
-    w.harness.service.post(w.room.id, { authorId: w.harness.human, text: '@ana go' });
+    postAs(w.harness.service, w.room.id, { authorId: w.harness.human, text: '@ana go' });
     await w.harness.service.triggersIdle();
     expect(w.runner.turns.map((t) => t.sessionId)).toEqual(['moved-1']);
     expect(w.runner.turns[0]!.accountHint).toBe('claude3');
@@ -196,7 +200,7 @@ describe('before a turn', () => {
       bound: true,
       turn: () => 'answer',
     });
-    w.harness.service.post(w.room.id, { authorId: w.harness.human, text: '@ana go' });
+    postAs(w.harness.service, w.room.id, { authorId: w.harness.human, text: '@ana go' });
     await w.harness.service.triggersIdle();
     expect(w.runner.turns.map((t) => t.sessionId)).toEqual(['old-seat']);
     expect(w.notices()).toEqual([]);
@@ -208,7 +212,7 @@ describe('before a turn', () => {
       stranded: true,
       turn: () => 'answer',
     });
-    w.harness.service.post(w.room.id, { authorId: w.harness.human, text: '@ana go' });
+    postAs(w.harness.service, w.room.id, { authorId: w.harness.human, text: '@ana go' });
     await w.harness.service.triggersIdle();
     expect(w.runner.turns.map((t) => t.sessionId)).toEqual(['moved-1']);
     expect(w.runner.turns[0]!.accountHint).toBeUndefined();
@@ -227,7 +231,7 @@ describe('before a turn', () => {
       bound: true,
       turn: () => 'answer',
     });
-    w.harness.service.post(w.room.id, { authorId: w.harness.human, text: '@ana go' });
+    postAs(w.harness.service, w.room.id, { authorId: w.harness.human, text: '@ana go' });
     await w.harness.service.triggersIdle();
     expect(w.runner.turns.map((t) => t.sessionId)).toEqual(['old-seat']);
     expect(w.activity).toEqual([]);
@@ -241,7 +245,7 @@ describe('by hand (rooms.reseat)', () => {
       bound: true,
       turn: () => 'answer',
     });
-    const moved = await w.harness.service.reseatAgent(w.room.id, w.ana, w.harness.human, {
+    const moved = await w.harness.service.reseatAgent(w.room.id, w.ana, w.harness.viewer, {
       accountId: 'claude3',
     });
     expect(moved).toEqual({ sessionId: 'moved-1' });
@@ -255,7 +259,7 @@ describe('by hand (rooms.reseat)', () => {
     ]);
 
     // Its next turn starts on the new account.
-    w.harness.service.post(w.room.id, { authorId: w.harness.human, text: '@ana go' });
+    postAs(w.harness.service, w.room.id, { authorId: w.harness.human, text: '@ana go' });
     await w.harness.service.triggersIdle();
     expect(w.runner.turns.map((t) => [t.sessionId, t.accountHint])).toEqual([
       ['moved-1', 'claude3'],
@@ -269,11 +273,15 @@ describe('by hand (rooms.reseat)', () => {
       bound: true,
       turn: () => 'answer',
     });
-    await expect(w.harness.service.reseatAgent(w.room.id, w.ana, w.bo)).rejects.toMatchObject({
+    await expect(
+      w.harness.service.reseatAgent(w.room.id, w.ana, viewerOf(w.harness.service, w.bo))
+    ).rejects.toMatchObject({
       code: 'PEOPLE_ONLY',
     });
     await expect(
-      w.harness.service.reseatAgent(w.room.id, w.ana, w.ana, { markedTurn: false })
+      w.harness.service.reseatAgent(w.room.id, w.ana, viewerOf(w.harness.service, w.ana), {
+        markedTurn: false,
+      })
     ).rejects.toMatchObject({ code: 'AGENT_MAY_NOT_MOVE_YET' });
     expect(w.activity).toEqual([]);
     expect(w.notices()).toEqual([]);
@@ -286,9 +294,14 @@ describe('by hand (rooms.reseat)', () => {
       bound: true,
       turn: () => 'answer',
     });
-    const moved = await w.harness.service.reseatAgent(w.room.id, w.ana, w.ana, {
-      markedTurn: false,
-    });
+    const moved = await w.harness.service.reseatAgent(
+      w.room.id,
+      w.ana,
+      viewerOf(w.harness.service, w.ana),
+      {
+        markedTurn: false,
+      }
+    );
     expect(moved).toEqual({ sessionId: 'moved-1' });
     expect(w.harness.store.getRoomSession(w.room.id, w.ana)).toBe('moved-1');
     const lines = w.notices();
@@ -307,15 +320,19 @@ describe('by hand (rooms.reseat)', () => {
       bound: true,
       turn: () => 'answer',
     });
-    await expect(w.harness.service.reseatAgent(w.room.id, w.ana, w.ana)).rejects.toMatchObject({
+    await expect(
+      w.harness.service.reseatAgent(w.room.id, w.ana, viewerOf(w.harness.service, w.ana))
+    ).rejects.toMatchObject({
       code: 'PEOPLE_ONLY',
     });
-    await expect(w.harness.service.reseatOptions(w.room.id, w.ana, w.ana)).rejects.toMatchObject({
+    await expect(
+      w.harness.service.reseatOptions(w.room.id, w.ana, viewerOf(w.harness.service, w.ana))
+    ).rejects.toMatchObject({
       code: 'PEOPLE_ONLY',
     });
     expect(w.notices()).toEqual([]);
     // A person names no mark and is unchanged.
-    expect((await w.harness.service.reseatOptions(w.room.id, w.ana, w.harness.human)).seated).toBe(
+    expect((await w.harness.service.reseatOptions(w.room.id, w.ana, w.harness.viewer)).seated).toBe(
       true
     );
   });
@@ -326,12 +343,19 @@ describe('by hand (rooms.reseat)', () => {
       bound: true,
       turn: () => 'answer',
     });
-    const mine = await w.harness.service.reseatOptions(w.room.id, w.ana, w.ana, {
-      markedTurn: false,
-    });
+    const mine = await w.harness.service.reseatOptions(
+      w.room.id,
+      w.ana,
+      viewerOf(w.harness.service, w.ana),
+      {
+        markedTurn: false,
+      }
+    );
     expect(mine.accounts.map((a) => a.id)).toEqual(['claude3']);
     await expect(
-      w.harness.service.reseatOptions(w.room.id, w.ana, w.ana, { markedTurn: true })
+      w.harness.service.reseatOptions(w.room.id, w.ana, viewerOf(w.harness.service, w.ana), {
+        markedTurn: true,
+      })
     ).rejects.toMatchObject({ code: 'PEOPLE_ONLY' });
   });
 
@@ -342,7 +366,9 @@ describe('by hand (rooms.reseat)', () => {
       turn: () => 'answer',
     });
     await expect(
-      w.harness.service.reseatAgent(w.room.id, w.ana, w.ana, { markedTurn: true })
+      w.harness.service.reseatAgent(w.room.id, w.ana, viewerOf(w.harness.service, w.ana), {
+        markedTurn: true,
+      })
     ).rejects.toMatchObject({ code: 'PEOPLE_ONLY' });
     expect(w.notices()).toEqual([]);
   });
@@ -354,7 +380,7 @@ describe('by hand (rooms.reseat)', () => {
       turn: () => 'answer',
     });
     await expect(
-      w.harness.service.reseatAgent(w.room.id, w.ana, w.harness.human)
+      w.harness.service.reseatAgent(w.room.id, w.ana, w.harness.viewer)
     ).rejects.toMatchObject({ code: 'NO_ACCOUNT_LEFT' });
   });
 
@@ -364,7 +390,7 @@ describe('by hand (rooms.reseat)', () => {
       bound: true,
       turn: () => 'answer',
     });
-    const options = await w.harness.service.reseatOptions(w.room.id, w.ana, w.harness.human);
+    const options = await w.harness.service.reseatOptions(w.room.id, w.ana, w.harness.viewer);
     expect(options.seated).toBe(true);
     expect(options.current).toEqual({ id: 'claude4', label: 'Claude4' });
     expect(options.accounts.map((a) => [a.id, a.eligible, a.reason])).toEqual([
@@ -380,7 +406,7 @@ describe('by hand (rooms.reseat)', () => {
       bound: true,
       turn: () => 'answer',
     });
-    const options = await w.harness.service.reseatOptions(w.room.id, w.ana, w.harness.human);
+    const options = await w.harness.service.reseatOptions(w.room.id, w.ana, w.harness.viewer);
     expect(options.accounts).toEqual([
       expect.objectContaining({
         id: 'claude3',
@@ -402,7 +428,7 @@ describe('by hand (rooms.reseat)', () => {
       turn: () => 'answer',
     });
     await expect(
-      w.harness.service.reseatAgent(w.room.id, w.ana, w.ana, {
+      w.harness.service.reseatAgent(w.room.id, w.ana, viewerOf(w.harness.service, w.ana), {
         markedTurn: false,
         accountId: 'claude3',
       })
@@ -415,7 +441,7 @@ describe('by hand (rooms.reseat)', () => {
 
   it('says the agent has no seat yet when it has not answered in the room', async () => {
     const w = open({ accounts: [{ id: 'claude4' }, { id: 'claude3' }], turn: () => 'answer' });
-    const options = await w.harness.service.reseatOptions(w.room.id, w.ana, w.harness.human);
+    const options = await w.harness.service.reseatOptions(w.room.id, w.ana, w.harness.viewer);
     expect(options).toEqual({ current: null, accounts: [], seated: false });
   });
 });
@@ -427,7 +453,7 @@ describe('the review’s edge cases', () => {
       bound: true,
       turn: (request) => (request.sessionId === 'old-seat' ? 'post-then-fail' : 'quiet'),
     });
-    w.harness.service.post(w.room.id, { authorId: w.harness.human, text: '@ana go' });
+    postAs(w.harness.service, w.room.id, { authorId: w.harness.human, text: '@ana go' });
     await w.harness.service.triggersIdle();
     expect(w.runner.turns).toHaveLength(2);
     expect(w.notices().map((n) => n.notice)).toEqual(['agent_reseated']);
@@ -442,9 +468,9 @@ describe('the review’s edge cases', () => {
       summaryGate: gate,
       turn: (request) => (request.sessionId === 'old-seat' ? 'fail' : 'answer'),
     });
-    w.harness.service.post(w.room.id, { authorId: w.harness.human, text: '@ana go' });
+    postAs(w.harness.service, w.room.id, { authorId: w.harness.human, text: '@ana go' });
     await new Promise((resolve) => setTimeout(resolve, 20));
-    await w.harness.service.haltAgent(w.room.id, w.ana, w.harness.human);
+    await w.harness.service.haltAgent(w.room.id, w.ana, w.harness.viewer);
     release();
     await w.harness.service.triggersIdle();
     expect(w.runner.turns).toHaveLength(1);
@@ -461,10 +487,10 @@ describe('the review’s edge cases', () => {
       summaryGate: gate,
       turn: (request) => (request.sessionId === 'old-seat' ? 'fail' : 'answer'),
     });
-    w.harness.service.post(w.room.id, { authorId: w.harness.human, text: '@ana go' });
+    postAs(w.harness.service, w.room.id, { authorId: w.harness.human, text: '@ana go' });
     await new Promise((resolve) => setTimeout(resolve, 20));
     await expect(
-      w.harness.service.reseatAgent(w.room.id, w.ana, w.harness.human, { accountId: 'claude2' })
+      w.harness.service.reseatAgent(w.room.id, w.ana, w.harness.viewer, { accountId: 'claude2' })
     ).rejects.toMatchObject({ code: 'AGENT_WORKING' });
     release();
     await w.harness.service.triggersIdle();
@@ -474,7 +500,7 @@ describe('the review’s edge cases', () => {
   it('a by-hand move for an agent that has not answered here yet says there is nothing to move', async () => {
     const w = open({ accounts: [{ id: 'claude4' }, { id: 'claude3' }], turn: () => 'answer' });
     await expect(
-      w.harness.service.reseatAgent(w.room.id, w.ana, w.harness.human)
+      w.harness.service.reseatAgent(w.room.id, w.ana, w.harness.viewer)
     ).rejects.toMatchObject({ code: 'NOTHING_TO_MOVE' });
     expect(w.notices()).toEqual([]);
   });
@@ -486,7 +512,7 @@ describe('the review’s edge cases', () => {
       bound: true,
       turn: () => 'fail',
     });
-    w.harness.service.post(w.room.id, { authorId: w.harness.human, text: '@ana go' });
+    postAs(w.harness.service, w.room.id, { authorId: w.harness.human, text: '@ana go' });
     await w.harness.service.triggersIdle();
     const lines = w.notices();
     expect(lines).toHaveLength(1);
@@ -499,7 +525,7 @@ describe('the review’s edge cases', () => {
       bound: true,
       turn: (request, n) => (n === 1 ? 'fail' : 'answer'),
     });
-    w.harness.service.post(w.room.id, { authorId: w.harness.human, text: '@ana go' });
+    postAs(w.harness.service, w.room.id, { authorId: w.harness.human, text: '@ana go' });
     await w.harness.service.triggersIdle();
     expect(w.activity.map((a) => a.trigger)).toEqual(['limit']);
   });

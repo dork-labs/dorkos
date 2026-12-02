@@ -1,14 +1,14 @@
 /**
  * Workspace HTTP API (DOR-84) — thin handlers over the WorkspaceManager: make,
- * read by id, resolve a path, the port block and remove. Listing, the scan and
- * the pin are capabilities the mount serves
+ * read by id, resolve a path and remove. Listing, the scan, the pin and the port
+ * block are capabilities the mount serves
  * (`services/workspace/workspace-capabilities.ts`).
  *
  * @module server/routes/workspaces
  */
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
-import { EnsureWorkspaceRequestSchema, derivePorts } from '@dorkos/shared/workspace';
+import { EnsureWorkspaceRequestSchema } from '@dorkos/shared/workspace';
 import {
   getWorkspaceManager,
   UnsafeWorkspaceSourceError,
@@ -32,7 +32,6 @@ import { runFrontDoorWrite } from './front-door-step-up.js';
 const router = new Hono<ApiEnv>();
 
 const ResolveQuerySchema = z.object({ path: z.string().min(1) });
-const PortsBodySchema = z.object({ path: z.string().min(1) });
 const RemoveQuerySchema = z.object({
   force: z.coerce.boolean().optional(),
   approvedRemoveHooks: z.string().min(1).optional(),
@@ -83,26 +82,7 @@ router.get('/resolve', async (c) => {
   }
 });
 
-/**
- * Return the allocated port block for the managed workspace containing `path`;
- * 404 when the path is not inside a managed workspace.
- */
-router.post('/ports', async (c) => {
-  const parsed = PortsBodySchema.safeParse(readJsonBody(c));
-  if (!parsed.success) {
-    return validationProblem(c, parsed.error);
-  }
-  try {
-    const workspace = await getWorkspaceManager().resolveByPath(parsed.data.path);
-    if (!workspace) {
-      return problem(c, 'not_found', { detail: 'That path isn’t inside a managed workspace.' });
-    }
-    return c.json(derivePorts(workspace.portBase));
-  } catch (err) {
-    logger.error('[workspaces] POST /ports failed', { err });
-    return problem(c, 'internal_error');
-  }
-});
+// POST /api/workspaces/ports is `workspaces.read_ports` on the capability mount (DOR-4978).
 
 /**
  * Provision-or-reuse a workspace. A new one is shown before anything runs

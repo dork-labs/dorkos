@@ -25,12 +25,8 @@
  * ### What it can reach
  *
  * Registry capabilities, by id or MCP tool name, among the ones the calling
- * surface lists. And the hand-registered MCP tools (`tasks_create`,
- * `mesh_unregister`, …) on the two servers that build them, the claude-code
- * in-session server and the external `/mcp` server: each hands the request tool
- * a reach over every tool it built, the ones a Blocked permission left out of
- * the list included (`context.handTools`). Over HTTP there is no such server,
- * and a request naming a hand-registered tool is told so.
+ * surface lists. Every DorkOS tool is one (C9b); a tool another surface lists
+ * but this one does not is named as such.
  *
  * ## `permissions.list`
  *
@@ -68,7 +64,6 @@ import {
   type CapabilityDefinition,
   type CapabilityDomain,
 } from '../capabilities/capability-definition.js';
-import { titleForMcpTool } from '../mcp-tool-tiers.js';
 import { agentRequestWriter, agentWriter } from './permission-history.js';
 import { PermissionError, type PermissionService } from './permission-service.js';
 
@@ -314,23 +309,23 @@ async function requestAccess(
     );
   }
   const registry = requireRegistry(deps);
-  const target = findRequestedAction(registry, input.action, callingSurface(context));
+  const found = findRequestedAction(registry, input.action, callingSurface(context));
+  // A tool this caller's runtime is not shown is not callable (security M3), so asking for it
+  // reads exactly like asking for one that does not exist (C10-5, W1). A Blocked tool is not
+  // in this set: asking past Blocked is this tool's job (W1b).
+  const hidden = context.runtimeHiddenToolNames;
+  const target = found && hidden?.has(found.surfaces.mcp?.toolName ?? '') ? undefined : found;
+  if (!target && hidden?.has(bareToolName(input.action))) {
+    refuse(
+      'UNKNOWN_ACTION',
+      `There is no action called "${input.action}". Name the tool you were told about.`
+    );
+  }
   if (!target) {
     const bare = bareToolName(input.action);
-    if (context.handTools?.has(bare)) {
-      // A hand-registered tool this server built, hidden or not. The reach runs
-      // it through the same gate a direct call meets, as a request past Blocked;
-      // a card or a refusal comes back as the gate's own refusal.
-      return context.handTools.request(bare, input.arguments, {
-        identity,
-        reason: input.reason,
-        ...(context.approvalToken ? { approvalToken: context.approvalToken } : {}),
-      });
-    }
-    // A DorkOS tool by its old name: still in the hand table, or moved onto the
-    // registry and gated by that name (C9a, C9b), so a moved tool off this
-    // surface is named as one rather than as an action that does not exist.
-    if (titleForMcpTool(bare) !== undefined || movedToolOf(registry, bare)) {
+    // A DorkOS tool by its old name, moved onto the registry and gated by that name (C9a, C9b),
+    // so a moved tool off this surface is named as one rather than as an action that does not exist.
+    if (movedToolOf(registry, bare)) {
       refuse(
         'NOT_ON_THIS_SURFACE',
         `"${input.action}" is a DorkOS tool this connection cannot reach. Ask from a DorkOS ` +

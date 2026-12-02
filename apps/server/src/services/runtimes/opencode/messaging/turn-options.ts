@@ -1,4 +1,8 @@
-import type { DirectoryGrant, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
+import type {
+  DirectoryGrant,
+  PackageCommandInvocation,
+  TurnPermissionCeiling,
+} from '@dorkos/shared/agent-runtime';
 import { clampModeToCeiling, levelOfMode } from '@dorkos/shared/permission-semantics';
 import type { PermissionModeId } from '@dorkos/shared/types';
 import { OPENCODE_CAPABILITIES } from '../runtime-constants.js';
@@ -7,6 +11,7 @@ import type { OpenCodeSessionRegistry } from '../sessions/session-registry.js';
 /** Authority and identity captured by one OpenCode turn, independent of later settings edits. */
 export interface OpenCodeTurnOptions {
   connectorTurn?: boolean;
+  packageCommand?: PackageCommandInvocation;
   forAgent?: string;
   grants?: readonly DirectoryGrant[];
   /** A mode requested for this send can further restrict the live chat mode. */

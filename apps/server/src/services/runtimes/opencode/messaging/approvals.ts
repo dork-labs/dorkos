@@ -40,6 +40,7 @@
  *
  * @module services/runtimes/opencode/approvals
  */
+import path from 'node:path';
 import type { DirectoryGrant } from '@dorkos/shared/agent-runtime';
 import type { ApprovalEvent, PermissionModeId, StreamEvent } from '@dorkos/shared/types';
 import { logger, logError } from '../../../../lib/logger.js';
@@ -424,24 +425,29 @@ export async function rejectPermissionWithReason(
  * @param deps - The runtime state, for the live permission mode
  * @param turn - The turn's routing: session and working directory
  * @param approval - The mapped `bash` ask
- * @param check - The turn's protected roots, and whether the ask runs at Full
+ * @param check - The turn's protected roots, whether the ask runs at Full, and whether it gets a card
  */
 async function shellGuardVerdict(
   deps: ApprovalGateDeps,
   turn: ApprovalRouting,
   approval: ApprovalEvent,
-  check: { roots: ProtectedPathRoots; full: boolean }
+  check: { roots: ProtectedPathRoots; full: boolean; raisesCard: boolean }
 ): Promise<{ allowed: true } | { allowed: false; reason: string; reasonType: string }> {
   let command: string | undefined;
+  let start: string | null = null;
   try {
-    const parsed = (JSON.parse(approval.input) as { command?: unknown }).command;
-    command = typeof parsed === 'string' ? parsed : undefined;
+    const parsed = JSON.parse(approval.input) as { command?: unknown; dorkosWorkdir?: unknown };
+    command = typeof parsed.command === 'string' ? parsed.command : undefined;
+    start = shellStartFolder(parsed, turn);
   } catch {
     command = undefined;
   }
   const listed = await checkShellProtectedWrites({
     command,
-    ...check,
+    start,
+    raisesCard: check.raisesCard,
+    roots: check.roots,
+    full: check.full,
     runtime: 'opencode',
     ...(deps.shellCheck ? { check: deps.shellCheck } : {}),
   });
@@ -464,6 +470,27 @@ async function shellGuardVerdict(
       reason: "DorkOS could not run this project's safety checks, so this command was blocked.",
     };
   }
+}
+
+/**
+ * The folder an OpenCode `bash` call starts in: its `workdir` against the session's folder, as
+ * OpenCode resolves it, or the session's folder when it names none. `null` when the call's own
+ * input wasn't seen, so nothing says where it runs.
+ *
+ * @param input - The ask's input, as the event mapper wrote it.
+ * @param input.dorkosWorkdir - The call's `workdir`; `null` for none; absent when unseen.
+ * @param turn - The turn, for the session's folder.
+ */
+export function shellStartFolder(
+  input: { dorkosWorkdir?: unknown },
+  turn: Pick<ApprovalRouting, 'cwd' | 'directory'>
+): string | null {
+  if (!('dorkosWorkdir' in input)) return null;
+  const base = turn.directory || turn.cwd;
+  const workdir = input.dorkosWorkdir;
+  // OpenCode takes an empty `workdir` as none.
+  if (workdir === null || workdir === '') return base;
+  return typeof workdir === 'string' ? path.resolve(base, workdir) : null;
 }
 
 /**
@@ -622,7 +649,9 @@ async function* decideApproval(
     const mode = effectiveApprovalMode(liveMode, turn.permissionCeiling);
     if (approval.toolName === 'bash') {
       const full = mode === 'bypassPermissions';
-      const verdict = await shellGuardVerdict(deps, turn, approval, { roots, full });
+      // A `bash` call is put to a person unless this mode approves it (grants never answer one).
+      const raisesCard = resolveApprovalDecision(mode, 'bash') !== 'auto-approve';
+      const verdict = await shellGuardVerdict(deps, turn, approval, { roots, full, raisesCard });
       if (!verdict.allowed) {
         // The model reads the guard's words as the tool's error (DOR-4447);
         // the person sees them on the event below.

@@ -18,6 +18,7 @@ import {
   SessionVerbLine,
   sessionDisplayTitle,
   useInlineRename,
+  useSessionBackgroundJobs,
 } from '@/layers/entities/session';
 import type { ChatRow, ChatStatus, FoldedSpinOff } from '../model/build-chat-list';
 import { ChatTreeFold } from './ChatTreeFold';
@@ -86,6 +87,10 @@ export function ChatListRow({
     onCommit: (next) => onRename(session.id, next),
   });
   const isCurrent = session.id === activeSessionId;
+  // Work its finished turn left running (DOR-3844): a quiet mark, only while a
+  // running turn's verb is not already saying the chat is busy.
+  const jobs = useSessionBackgroundJobs(session.id);
+  const backgroundJobs = row.status === 'idle' ? jobs : undefined;
 
   const menuNodes: SidebarMenuNode[] = [
     {
@@ -120,8 +125,11 @@ export function ChatListRow({
       menuNodes={menuNodes}
       actionsLabel={`${title} actions`}
       menuWidth="w-44"
-      {...(hasSecondLine(row)
-        ? { reservesVerbLine: true, secondLine: <SecondLine row={row} /> }
+      {...(hasSecondLine(row) || backgroundJobs !== undefined
+        ? {
+            reservesVerbLine: true,
+            secondLine: <SecondLine row={row} backgroundJobs={backgroundJobs} />,
+          }
         : {})}
       trailing={
         <RowMeta
@@ -193,9 +201,16 @@ const STATUS_WORD_TONE: Partial<Record<ChatStatus, string>> = {
  * Room is left after these two for a later sender stamp (DOR-2790): it is one
  * more span in the same line.
  */
-function SecondLine({ row }: { row: ChatRow }) {
+function SecondLine({ row, backgroundJobs }: { row: ChatRow; backgroundJobs?: number }) {
   const words = STATUS_WORDS[row.status];
   const parts: React.ReactNode[] = [];
+  if (backgroundJobs !== undefined) {
+    parts.push(
+      <span key="background" data-slot="chat-list-background">
+        Working in the background ({backgroundJobs} {backgroundJobs === 1 ? 'job' : 'jobs'})
+      </span>
+    );
+  }
   if (words !== undefined) {
     parts.push(
       <span key="status" className={cn('font-medium', STATUS_WORD_TONE[row.status])}>

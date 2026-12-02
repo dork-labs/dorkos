@@ -21,7 +21,7 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
   'Chat: sending, steering and answering inside a chat, at the chat’s own level': [
     'POST /api/direct-chats',
     'POST /api/sessions/:id/opened',
-    'POST /api/sessions/:id/stream-health',
+    'POST /api/sessions/:sessionId/stream-health',
     'POST /api/sessions/:id/wait',
     'POST /api/sessions/:id/fork',
     'DELETE /api/sessions/:id/continue',
@@ -114,7 +114,7 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
       'POST /api/capabilities/:id/invoke',
       'POST /api/connectors/reviews',
       'POST /api/connectors/reviews/:reviewRequestId/decision',
-      'POST /api/connectors/holds/:holdId/cancel',
+      'DELETE /api/connectors/holds/:holdId',
       'POST /api/extension-decisions/:id/action',
       'POST /api/extension-decisions/:id/offer',
       'POST /api/extensions/:id/decisions/:decisionId/action',
@@ -133,7 +133,7 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
     'POST /api/workbench/port-checks',
     'POST /api/workbench/bridge',
     'POST /api/workbench/sign',
-    'POST /api/marketplace/packages/:name/preview',
+    'POST /api/marketplace/packages/:name/previews',
     'POST /api/marketplace/packages/:name/check-files',
     'POST /api/marketplace/held-back/:name/review',
     'POST /api/marketplace/cache/prune',
@@ -150,7 +150,7 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
     // person, which Wi-Fi already reaches through api.media (DOR-4321).
     'POST /api/extensions/:id/media-tickets',
     'POST /api/cloud/credits/notices/dismiss',
-    'POST /api/cloud/link/cancel',
+    'DELETE /api/cloud/link-flows/current',
     'POST /api/cloud/account-link/checks',
     'POST /api/sign-in-landings/:id/retry',
     'POST /api/errors',
@@ -186,7 +186,8 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
     [
       'POST /api/agents/:agentId/pause',
       'POST /api/sessions/:sessionId/interrupt',
-      'POST /api/sessions/:sessionId/tasks/:taskId/stop',
+      'DELETE /api/sessions/:sessionId/tasks/:taskId',
+      'POST /api/sessions/:sessionId/background-stops',
       'POST /api/todos',
       'PATCH /api/todos/:id',
       'PATCH /api/todo-promises/:id',
@@ -196,13 +197,17 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
       'PATCH /api/agents/:agentId/mcp-servers/:name',
       'DELETE /api/agents/:agentId/mcp-servers/:name',
       'POST /api/agents/:agentId/mcp-servers/:name/import',
-      'POST /api/agents/:agentId/mcp-servers/:name/enable',
-      'POST /api/agents/:agentId/mcp-servers/:name/disable',
-      'POST /api/agents/:agentId/mcp-servers/:name/test',
+      'PUT /api/agents/:agentId/mcp-servers/:name/enabled',
+      'DELETE /api/agents/:agentId/mcp-servers/:name/enabled',
+      'POST /api/agents/:agentId/mcp-servers/:name/checks',
       'PUT /api/agents/:agentId/mcp-servers/:name/client',
       // A program's claims (DOR-5463): `act`, no network mode, so the dispatcher refuses Wi-Fi.
       'POST /api/program-claims',
       'DELETE /api/program-claims',
+      // Renaming a computer (W5): `act`, no network mode, so the dispatcher refuses Wi-Fi.
+      'PATCH /api/space-computers/:hostId',
+      // Continuing a chat on another runtime (DOR-5552): `act`, no network mode, so refused.
+      'POST /api/sessions/:sessionId/continue-on-runtime',
     ],
   'Work and agents at the chat level: tasks, to-dos, agent settings': [
     'DELETE /api/tasks/:id',
@@ -357,7 +362,7 @@ const MOUNTS: Readonly<Record<string, string>> = {
   'ALL /api/connectors/connections/:connectionId/events': 'An app’s event stream.',
   'ALL /api/connectors/connections/:connectionId/events/*': 'An app’s event stream.',
   'ALL /api/connectors/providers/*': 'Group middleware; stored keys are refused by path.',
-  'ALL /api/devices/*': 'Group middleware; sign-out-all is refused by path.',
+  'ALL /api/devices/*': 'Group middleware; signing out everywhere else is refused by path.',
   'ALL /api/owner-factors/*': 'Group middleware; its writes are refused by path.',
   'ALL /api/docs': 'The API reference, read only.',
   'ALL /api/docs/*': 'The API reference, read only.',
@@ -374,6 +379,8 @@ const MOUNTS: Readonly<Record<string, string>> = {
   'ALL /api/sign-in-landings/*': 'Group middleware for sign-in landing pages.',
   'ALL /api/test/mcp-oauth/mcp': 'Test runtime only.',
   'ALL /mcp': 'Agent tools; a cookie is refused there, a key decides.',
+  'ALL /relay/computer': 'A Mac home’s dial path: 404 here, served only on its pipes (W6).',
+  'ALL /relay/link': 'A Mac home’s link path: 404 here, served only on its pipes (W6).',
 };
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);

@@ -20,8 +20,11 @@ import { createTransportApiClient } from './api-client';
 export function createHarnessMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   return {
-    getHarnessStatus(projectPath: string): Promise<HarnessStatusResponse> {
-      return api.call('harness.getStatus', { query: { projectPath } });
+    // `harness.status` on the capability mount (DOR-4978).
+    async getHarnessStatus(projectPath: string): Promise<HarnessStatusResponse> {
+      return (await api.call('harness.status', {
+        query: { projectPath },
+      })) as HarnessStatusResponse;
     },
 
     syncHarness(projectPath: string): Promise<HarnessSyncResponse> {

@@ -1,8 +1,7 @@
 /**
- * `/api/session-relay` (DOR-2946): the status for anyone the gate let in, and
- * five writes only the owner at this computer may make, behind the real
- * `/api` chain with the session gate stubbed open. The pin is a real file in a
- * temporary data folder, so pausing and unlinking are proved on disk.
+ * `/api/session-relay` (DOR-2946): the status for anyone the gate let in, and five writes only
+ * the owner at this computer may make, behind the real `/api` chain with the session gate
+ * stubbed open. The pin is a real file in a temporary data folder, so changes are on disk.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -26,8 +25,7 @@ vi.mock('../../services/core/auth/index.js', async (importOriginal) => ({
 vi.mock('../../services/core/auth/install-owner.js', () => ({
   isInstallOwner: (user: { userId: string } | undefined) => user?.userId === state.ownerId,
 }));
-// A tunnel is open at `box.ngrok.app`, so the host guard lets a request from
-// another device reach the route's own bar.
+// A tunnel is open at `box.ngrok.app`: the host guard lets another device reach the route's bar.
 vi.mock('../../lib/trusted-origins.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/trusted-origins.js')>()),
   getTunnelHosts: () => ['box.ngrok.app'],
@@ -128,7 +126,7 @@ function makeDeps(overrides: Partial<SessionRelayRouteDeps> = {}) {
     updatePin: (patch) => updateRelayPin(patch, home),
     clearPin: () => clearRelayPin(home, closed),
     closeRelay: vi.fn(),
-    connected: () => true,
+    dial: { connected: () => true, keepUp: vi.fn(), homeProblem: () => null },
     link: vi.fn(async () => {
       await writeRelayPin(PIN, home);
       return { ok: true as const, pin: PIN };
@@ -338,8 +336,7 @@ describe.each(WRITES)('%s, the owner at this computer only', (label, send) => {
     }
   );
 
-  // An encrypted connection is the desk, for the owner (DOR-3172): past this
-  // bar, the route answers as it does at this computer (a password, say).
+  // An encrypted connection is the desk, for the owner (DOR-3172): answered as at this computer.
   it.each(['own-tunnel', 'managed'] as const)(
     'lets the owner’s session through %s',
     async (ingress) => {
@@ -472,9 +469,8 @@ describe('the owner’s password, for every change that opens access wider', () 
     await writeRelayPin(PIN, home);
   });
 
-  // The DOR-505 shape: an agent's shell on this computer, calling loopback with
-  // no headers at all, clears the person bar while no password is asked. The
-  // password is what it cannot supply.
+  // The DOR-505 shape: an agent's shell here, calling loopback with no headers, clears the
+  // person bar while no password is asked. The password is what it cannot supply.
   it.each([
     [
       'POST /hub-link',

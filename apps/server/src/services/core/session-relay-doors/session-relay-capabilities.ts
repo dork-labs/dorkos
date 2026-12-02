@@ -74,8 +74,11 @@ export interface SessionRelayDoorDeps {
   clearPin: () => void;
   /** Close the live connection, keeping the pin. */
   closeRelay: () => void;
-  /** Whether the relay connection is open now. */
-  connected: () => boolean;
+  /** The dialer: whether its connection is open now, and why its last dial failed. */
+  dial: {
+    connected: () => boolean;
+    homeProblem: () => SessionRelayStatus['homeProblem'] | null;
+  };
   /** The name to offer when linking. */
   suggestedName: () => string;
   /** Whether someone is using this computer from the web now. */
@@ -159,16 +162,18 @@ function assertOwnerAtThisComputer(context: CapabilityHandlerContext): void {
  * @param relay - The pin, the live connection and the name to offer.
  */
 export function statusOf(
-  relay: Pick<SessionRelayDoorDeps, 'readPin' | 'connected' | 'suggestedName'>
+  relay: Pick<SessionRelayDoorDeps, 'readPin' | 'dial' | 'suggestedName'>
 ): SessionRelayStatus {
   const pin = relay.readPin();
+  const homeProblem = pin === null ? null : relay.dial.homeProblem();
   return {
     linked: pin !== null,
     hubOrigin: pin?.hubOrigin ?? null,
     computerName: pin?.computerName ?? null,
     level: pin?.level ?? 'chat',
     paused: pin?.paused ?? false,
-    connected: pin !== null && !pin.paused && relay.connected(),
+    connected: pin !== null && !pin.paused && relay.dial.connected(),
+    ...(homeProblem ? { homeProblem } : {}),
     pinnedAt: pin?.pinnedAt ?? null,
     suggestedName: relay.suggestedName(),
   };

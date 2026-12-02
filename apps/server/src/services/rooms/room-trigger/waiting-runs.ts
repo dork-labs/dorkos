@@ -339,6 +339,18 @@ export function markStarted(self: RoomTriggerDispatcher, run: TurnRun): void {
 export const HEARD_KEPT = 1_000;
 
 /**
+ * A run's ending is heard, or its frame has spoken for it: no later move of the
+ * run writes a line. Kept to the newest {@link HEARD_KEPT}.
+ *
+ * @param self - The dispatcher.
+ * @param runId - The run.
+ */
+export function noteHeard(self: RoomTriggerDispatcher, runId: string): void {
+  self.heard.add(runId);
+  if (self.heard.size > HEARD_KEPT) self.heard.delete(self.heard.values().next().value!);
+}
+
+/**
  * A room trigger's run moved. One that ended while it waited, with no frame
  * here, writes today's line for how it ended (its wait ran out: `busy`; the
  * agent was paused: `agent_paused`; its start failed for good: `turn_failed`)
@@ -352,8 +364,7 @@ export function heardRun(self: RoomTriggerDispatcher, run: TurnRun): void {
   if (!run.sourceRef?.startsWith(TRIGGER_REF)) return;
   if (run.status !== 'cancelled' && run.status !== 'superseded' && run.status !== 'settled') return;
   if (self.frames.has(run.id) || self.heard.has(run.id)) return;
-  self.heard.add(run.id);
-  if (self.heard.size > HEARD_KEPT) self.heard.delete(self.heard.values().next().value!);
+  noteHeard(self, run.id);
   self.comingUp.delete(run.id);
   const hold = self.line?.holdOf(run.id);
   if (!hold) {

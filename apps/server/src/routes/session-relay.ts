@@ -64,9 +64,11 @@ import {
 } from '../services/core/auth/owner-password.js';
 import {
   closeSessionRelay,
+  keepSessionRelayUp,
   sessionRelayConnected,
   sessionRelayDevices,
   sessionRelayEnabled,
+  sessionRelayHomeProblem,
   sessionRelayPresence,
 } from '../services/core/session-relay/index.js';
 import {
@@ -108,8 +110,8 @@ export interface SessionRelayRouteDeps {
   clearPin: () => void;
   /** Close the live connection, keeping the pin. */
   closeRelay: () => void;
-  /** Whether the relay connection is open now. */
-  connected: () => boolean;
+  /** The dialer: its connection, why its last dial failed, and keeping an agent-computer pin up. */
+  dial: SessionRelayDoorDeps['dial'] & { keepUp: () => void };
   /** Link to a hub. */
   link: (input: { linkCode: string; computerName: string }) => Promise<LinkToHubResult>;
   /** The name to offer when linking. */
@@ -132,7 +134,11 @@ const liveDeps: SessionRelayRouteDeps = {
   updatePin: (patch) => updateRelayPin(patch),
   clearPin: () => clearRelayPin(undefined, closeSessionRelay),
   closeRelay: closeSessionRelay,
-  connected: sessionRelayConnected,
+  dial: {
+    connected: sessionRelayConnected,
+    keepUp: keepSessionRelayUp,
+    homeProblem: sessionRelayHomeProblem,
+  },
   // The owner's own link is always a computer's; no route reads a role from a request.
   link: (input) => linkToHub({ ...input, role: 'computer' }),
   suggestedName: defaultComputerName,
@@ -414,6 +420,7 @@ export function createSessionRelayRoutes(deps: SessionRelayRouteDeps = liveDeps)
         });
         if (pin === 'changed') return linkChanged(c);
         if (!pin) return notLinked(c);
+        deps.dial.keepUp();
         audit('resume', 'modify', 'Resumed chatting from the web', 'ok');
         return c.json(status());
       },

@@ -159,6 +159,15 @@ export interface CapabilityInvocationContext {
    */
   turnSessionIds?: readonly string[];
   /**
+   * The tools the calling agent's runtime is not shown yet (the C12 groups, and compaction on
+   * a runtime that cannot compact). Set only by the loopback tools port, from its caller. Such
+   * a tool is not callable (security M3), so a tool that reaches another by name
+   * (`request_permission`) reads one of these as a tool that does not exist. A tool a person
+   * Blocked is not here: asking past Blocked is what `request_permission` is for (spec
+   * `agent-permissions` D8, D15). Informational, never an authorization.
+   */
+  runtimeHiddenToolNames?: ReadonlySet<string>;
+  /**
    * The invoking session's turn runs right now at a level where the status reads run unasked
    * (Never ask, Ask first, Accept edits: DOR-3971, DOR-4601), set only by the in-session server
    * from the live session. It only narrows what a read returns, never what may run, so a handler
@@ -218,11 +227,6 @@ export interface CapabilityInvocationContext {
   connectorAgentId?: string;
   /** Server-known connector entry surface used only for immutable usage attribution. */
   connectorSurface?: 'mcp' | 'rest' | 'cli';
-  /**
-   * The hand-registered tools the calling MCP server built, handed on only to a
-   * `forwardsApproval` capability (the request tool). See {@link HandToolReach}.
-   */
-  handTools?: HandToolReach;
 }
 
 /** Live domain authorization resolved between parsing and tier approval. */
@@ -248,37 +252,6 @@ export interface CapabilityPreflightResult {
    * card at every level, `run` changes nothing.
    */
   readonly spend?: SpendPreflight;
-}
-
-/**
- * The hand-registered MCP tools one MCP server built, reachable by the request
- * tool (`permissions.request_access`) even when a Blocked permission left them
- * out of the list the agent sees (spec `agent-permissions` D8).
- *
- * Built by the two servers that register hand tools (claude-code's in-session
- * server and the external `/mcp` server) and handed only to the request tool.
- * `request` runs the tool through the same tier gate a direct call does, marked
- * as a deliberate request past Blocked, so the person is asked about exactly
- * this tool and these arguments.
- */
-export interface HandToolReach {
-  /** Whether this server built a hand-registered tool by this bare name. */
-  has(name: string): boolean;
-  /**
-   * Run one hand-registered tool as a request past Blocked.
-   *
-   * @param name - The bare tool name.
-   * @param args - The exact arguments the agent would call it with.
-   * @param options - Who is asking, why, and the token a retry presents.
-   * @returns The tool's own result.
-   * @throws {CapabilityGateRefusal} When the gate did not let it run (a card was
-   *   raised, or it was refused), so the in-session hold can wait on it.
-   */
-  request(
-    name: string,
-    args: Record<string, unknown>,
-    options: { identity: AgentIdentity; reason: string; approvalToken?: string }
-  ): Promise<unknown>;
 }
 
 /**
@@ -374,6 +347,8 @@ export interface CapabilityHandlerContext {
   cwd?: string;
   /** See {@link CapabilityInvocationContext.turnSessionIds}. */
   turnSessionIds?: readonly string[];
+  /** See {@link CapabilityInvocationContext.runtimeHiddenToolNames}. */
+  runtimeHiddenToolNames?: ReadonlySet<string>;
   /** See {@link CapabilityInvocationContext.narrowedReads}. */
   narrowedReads?: true;
   /** See {@link CapabilityInvocationContext.sessionTurnFacts}. Only on the in-session server. */
@@ -402,6 +377,4 @@ export interface CapabilityHandlerContext {
   connectorAgentId?: string;
   /** Server-known connector entry surface used only for immutable usage attribution. */
   connectorSurface?: 'mcp' | 'rest' | 'cli';
-  /** The calling server's hand-registered tools; only the request tool receives it. */
-  handTools?: HandToolReach;
 }

@@ -89,7 +89,7 @@ describe('decisions only narrow', () => {
   it('flags an import anywhere outside the allowlist (positive control)', () => {
     const imp = "import { runLadder } from '@dorkos/decisions';";
     expect(violation('apps/server/src/services/core/permissions/check.ts', imp)).toBeDefined();
-    expect(violation('apps/server/src/services/core/mcp-tool-gate.ts', imp)).toBeDefined();
+    expect(violation('apps/server/src/services/core/mcp-server.ts', imp)).toBeDefined();
     expect(violation('apps/server/src/services/spaces/auth.ts', imp)).toBeDefined();
     expect(violation('apps/server/src/services/rooms/room-service.ts', imp)).toBeDefined();
     expect(

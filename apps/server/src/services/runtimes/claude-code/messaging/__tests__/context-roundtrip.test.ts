@@ -114,6 +114,8 @@ const CARRIES_PROSE: Record<ContextKind, boolean> = {
   turn_cutoff: false,
   // A count and a time the server derived from the process ending (DOR-3755).
   timers_stopped: false,
+  // An outcome and a time from the computer face's answer (DOR-3844).
+  background_stopped: false,
   new_since_last_run: false,
 };
 
@@ -207,6 +209,11 @@ const SAMPLES: Record<ContextKind, AdditionalContextEntry> = {
     kind: 'timers_stopped',
     scope: 'per-turn',
     data: { timers: 1, at: Date.UTC(2026, 10, 1, 20, 48, 7) },
+  },
+  background_stopped: {
+    kind: 'background_stopped',
+    scope: 'per-turn',
+    data: { answer: 'may-remain', at: Date.UTC(2026, 10, 30, 21, 5, 0) },
   },
   approval_verdict: {
     kind: 'approval_verdict',

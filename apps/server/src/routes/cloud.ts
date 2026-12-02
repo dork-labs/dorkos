@@ -26,7 +26,9 @@
  * account (`routes/cloud-owner-bar.ts`). The reads stay open to any caller that
  * passed the session gate; they carry no credential and change nothing. The
  * account's plain reads (status, plan, usage, nudge, offers) are
- * capabilities the mount serves (`services/core/cloud/cloud-read-capabilities.ts`).
+ * capabilities the mount serves (`services/core/cloud/cloud-read-capabilities.ts`),
+ * and so are its held writes: starting a link, a seat, billing, an export and
+ * a deletion (`services/core/cloud/cloud-account-capabilities.ts`).
  *
  * Nothing here names a plan or prints a price. Plan-shaped strings are the
  * service's `displayName` fields and amounts are its micro-unit decimal
@@ -39,29 +41,14 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { runtimeDisplayName, type RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
 import type {
-  CloudAccountDeletionResponse,
-  CloudAccountExportResponse,
-  CloudBillingPage,
-  CloudBillingSessionResponse,
   CloudMembersResponse,
   CloudOrgsResponse,
   CloudSeatActionResponse,
   CloudSeatsResponse,
 } from '@dorkos/shared/cloud-schemas';
 import { getCloudLinkManager } from '../services/core/auth/cloud-link.js';
-import {
-  assignSeat,
-  listMembers,
-  listOrgs,
-  listSeats,
-  releaseSeat,
-} from '../services/core/cloud/plan.js';
-import { isAbsent, isCloudLinked, problemOf } from '../services/core/cloud/v1-client.js';
-import {
-  openBillingPage,
-  requestAccountDeletion,
-  requestAccountExport,
-} from '../services/core/cloud/billing-pages.js';
+import { listMembers, listOrgs, listSeats, releaseSeat } from '../services/core/cloud/plan.js';
+import { isCloudLinked, problemOf } from '../services/core/cloud/v1-client.js';
 import {
   creditsIsDefaultFor,
   dismissCreditsNotice,
@@ -83,8 +70,10 @@ import { refuseFrontDoorChange, refuseUnlessAccountOwner } from '../lib/caller-a
 import { logger, logError } from '../lib/logger.js';
 import { createCloudCommunitiesRoutes } from './cloud-communities.js';
 import { gateCloudCommunities } from '../middleware/spaces-enabled.js';
-import { currentServerRole } from '../lib/server-role.js';
-import { cloudWriteFailed, NOT_LINKED } from './cloud-write-answers.js';
+import { cloudWriteFailed } from './cloud-write-answers.js';
+import { NOT_LINKED } from '../services/core/cloud/cloud-write-refusals.js';
+import { hubAccountLinkRefusal } from './cloud-account-prechecks.js';
+import { ACCOUNT_DOOR_WORDING } from '../services/core/cloud/cloud-account-capabilities.js';
 
 const router = new Hono<ApiEnv>();
 
@@ -96,10 +85,6 @@ const router = new Hono<ApiEnv>();
  * credential and change nothing.
  */
 const OWNER_ONLY = {
-  linkStart: {
-    personOnly: 'Only you can link this computer to a DorkOS account, from the DorkOS app.',
-    action: 'link this computer to a DorkOS account',
-  },
   linkCancel: {
     personOnly: 'Only you can stop linking this computer to a DorkOS account, from the DorkOS app.',
     action: 'stop linking this computer to a DorkOS account',
@@ -112,22 +97,7 @@ const OWNER_ONLY = {
     personOnly: 'Only you can check this computer’s DorkOS account link, from the DorkOS app.',
     action: 'check this computer’s DorkOS account link',
   },
-  seats: {
-    personOnly: 'Only you can change who holds a seat, from the DorkOS app.',
-    action: 'change who holds a seat',
-  },
-  billing: {
-    personOnly: 'Only you can open billing for your DorkOS account, from the DorkOS app.',
-    action: 'open billing for the DorkOS account',
-  },
-  export: {
-    personOnly: 'Only you can export your DorkOS account’s data, from the DorkOS app.',
-    action: 'export the DorkOS account’s data',
-  },
-  deletion: {
-    personOnly: 'Only you can delete your DorkOS account, from the DorkOS app while signed in.',
-    action: 'delete the DorkOS account',
-  },
+  seats: ACCOUNT_DOOR_WORDING.seats,
   credits: {
     personOnly: 'Only you can choose what runs on your DorkOS credits, from the DorkOS app.',
     action: 'choose what runs on DorkOS credits',
@@ -151,46 +121,18 @@ router.route('/communities', createCloudCommunitiesRoutes());
  * A hub belongs to DorkOS Cloud's assignment, through a key from its
  * environment (`DORKOS_HUB_INSTANCE_KEY`, DOR-2935), and is never linked to an
  * account the way a person's computer is: nobody links or unlinks it from
- * here. Reads, and the link check, stay open and report it unlinked.
+ * here. Reads, and the link check, stay open and report it unlinked. Starting
+ * a link is `cloud.start_link_flow`, whose `hub-account-link` precheck says the same.
  */
-const HUB_LINKED_BY_CLOUD =
-  'DorkOS Cloud manages this DorkOS. It can’t be linked or unlinked here.';
-/** Hub assignment is managed by Cloud; pass every other request to its route. */
 const hubLinkWriteBar: MiddlewareHandler<ApiEnv> = async (c, next) => {
-  if (currentServerRole() === 'hub')
-    return problem(c, 'hub_linked_by_cloud', { detail: HUB_LINKED_BY_CLOUD });
+  const refusal = hubAccountLinkRefusal();
+  if (refusal) return sendProblem(c, refusal);
   await next();
 };
-router.post('/link-flows', hubLinkWriteBar);
-router.post('/link/cancel', hubLinkWriteBar);
+router.delete('/link-flows/current', hubLinkWriteBar);
 router.delete('/account-link', hubLinkWriteBar);
 
-/** POST /api/cloud/link-flows — begin the device flow; returns codes to display. */
-router.post('/link-flows', async (c) => {
-  const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.linkStart);
-  if (refusal) return sendProblem(c, refusal);
-  // Linking mints, and unlinking clears, the account key this computer holds:
-  // a front-door change, made by the owner at this computer (DOR-2969).
-  const frontDoor = refuseFrontDoorChange(honoRequestFacts(c), 'the DorkOS account link');
-  if (frontDoor) return problem(c, 'operator_only', { detail: frontDoor.error });
-  return runAccountWrite(c, {
-    kind: 'cloud.link',
-    target: 'account-link',
-    input: {},
-    reason: 'Link this computer to a DorkOS account.',
-    run: async () => {
-      try {
-        const result = await getCloudLinkManager().startLink();
-        return c.json(result);
-      } catch (err) {
-        logger.error('[Cloud] Failed to start device link', logError(err));
-        return problem(c, 'upstream_unavailable', {
-          detail: 'Couldn’t reach DorkOS to start linking. Try again shortly.',
-        });
-      }
-    },
-  });
-});
+// POST /api/cloud/link-flows is `cloud.start_link_flow` on the capability mount (DOR-4978).
 
 /**
  * GET /api/cloud/account-link — the live link-flow state machine.
@@ -206,12 +148,12 @@ router.get('/account-link', (c) => {
 });
 
 /**
- * POST /api/cloud/link/cancel — stop a link flow in progress, or dismiss the
+ * DELETE /api/cloud/link-flows/current — stop a link flow in progress, or dismiss the
  * note a finished relink left. A token exchange already in flight finishes
  * first and a key it issues is kept. Answers the state it settled in:
  * `linked` while this computer holds a key, else `idle`.
  */
-router.post('/link/cancel', async (c) => {
+router.delete('/link-flows/current', async (c) => {
   const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.linkCancel);
   if (refusal) return sendProblem(c, refusal);
   return c.json(await getCloudLinkManager().cancelLink());
@@ -312,35 +254,7 @@ router.get('/orgs/:orgId/members', async (c) => {
   }
 });
 
-/** The body `POST /api/cloud/seats/:seatId/assign` takes. Ids stay opaque strings. */
-const SeatAssignBodySchema = z.object({
-  subject: z.object({ kind: z.enum(['agent', 'user']), id: z.string().min(1) }),
-});
-
-/** POST /api/cloud/seats/:seatId/assign — give a seat to a person or an agent. */
-router.post('/seats/:seatId/assign', async (c) => {
-  const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.seats);
-  if (refusal) return sendProblem(c, refusal);
-  // 200 with a refusal envelope, for the reason {@link cloudWriteFailed} gives.
-  if (!isCloudLinked()) return c.json(NOT_LINKED);
-  const parsed = SeatAssignBodySchema.safeParse(readJsonBody(c));
-  if (!parsed.success)
-    return validationProblem(c, parsed.error, { detail: 'Choose a person or an agent.' });
-  return runAccountWrite(c, {
-    kind: 'cloud.seats',
-    target: c.req.param('seatId'),
-    input: parsed.data,
-    reason: 'Assign this DorkOS account seat.',
-    run: async () => {
-      try {
-        const seat = await assignSeat(c.req.param('seatId'), parsed.data.subject);
-        return c.json({ ok: true, seat } satisfies CloudSeatActionResponse);
-      } catch (err) {
-        return cloudWriteFailed(c, err, { what: 'change a seat' });
-      }
-    },
-  });
-});
+// POST /api/cloud/seats/:seatId/assign is `cloud.assign_seat` on the capability mount (DOR-4978).
 
 /** POST /api/cloud/seats/:seatId/release — hand a seat back. */
 router.post('/seats/:seatId/release', async (c) => {
@@ -357,147 +271,9 @@ router.post('/seats/:seatId/release', async (c) => {
 
 // GET /api/cloud/offers is `cloud.offers` on the capability mount (DOR-4978).
 
-/** The pages `POST /api/cloud/billing/:page` opens. */
-const BillingPageSchema = z.enum(['portal', 'checkout', 'topup']);
-
-/** The body a checkout takes: one opaque offer identifier from `GET /api/cloud/offers`. */
-const CheckoutBodySchema = z.object({ skuId: z.string().min(1) });
-
-/** What each billing page is called when it is not available on this account. */
-const BILLING_ABSENT: Record<CloudBillingPage, string> = {
-  portal: 'Billing isn’t available on your account yet.',
-  // Not found here is as likely an offer that left the list as a route not
-  // served, so the sentence says only what is true of both.
-  checkout: 'That plan isn’t available right now.',
-  topup: 'Adding credits isn’t available on your account yet.',
-};
-
-/**
- * POST /api/cloud/billing/:page — start a session on one billing page and
- * answer with its web address.
- *
- * `portal` is where a plan is changed or ended and invoices live, `checkout`
- * starts one offer, `topup` buys credits. The answer is only an address for
- * the person's own browser; nothing is paid here. A refusal answers 200, for
- * the reason {@link cloudWriteFailed} gives.
- */
-router.post('/billing/:page', async (c) => {
-  const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.billing);
-  if (refusal) return sendProblem(c, refusal);
-  const page = BillingPageSchema.safeParse(c.req.param('page'));
-  if (!page.success) return problem(c, 'not_found', { detail: 'That billing page doesn’t exist.' });
-  let skuId: string | undefined;
-  if (page.data === 'checkout') {
-    const parsed = CheckoutBodySchema.safeParse(readJsonBody(c));
-    if (!parsed.success) return validationProblem(c, parsed.error, { detail: 'Choose an offer.' });
-    skuId = parsed.data.skuId;
-  }
-  // A short-lived page address is not something to keep in any cache.
-  c.header('Cache-Control', 'no-store');
-  if (!isCloudLinked()) return c.json(NOT_LINKED);
-  return runAccountWrite(c, {
-    kind: 'cloud.billing',
-    target: page.data,
-    input: { page: page.data, skuId: skuId ?? null },
-    reason: 'Open the DorkOS account billing page.',
-    run: async () => {
-      try {
-        const url = await openBillingPage({ kind: page.data, skuId });
-        return c.json({ ok: true, url } satisfies CloudBillingSessionResponse);
-      } catch (err) {
-        return cloudWriteFailed(c, err, {
-          what: `open the ${page.data} page`,
-          absent: BILLING_ABSENT[page.data],
-        });
-      }
-    },
-  });
-});
-
-/**
- * POST /api/cloud/account/exports — ask for a copy of everything the account
- * holds. When the answer already carries a download link, it is here; until
- * then, asking again is how to get it. Sent `no-store`.
- */
-router.post('/account/exports', async (c) => {
-  c.header('Cache-Control', 'no-store');
-  const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.export);
-  if (refusal) return sendProblem(c, refusal);
-  if (!isCloudLinked()) return c.json(NOT_LINKED);
-  return runAccountWrite(c, {
-    kind: 'cloud.export',
-    target: 'account-export',
-    input: {},
-    reason: 'Export your DorkOS account data.',
-    run: async () => {
-      try {
-        const job = await requestAccountExport();
-        const body: CloudAccountExportResponse = {
-          ok: true,
-          export: {
-            requestedAt: job.requestedAt,
-            readyAt: job.readyAt,
-            downloadUrl: job.downloadUrl,
-            emailRequested: job.emailRequested,
-          },
-        };
-        return c.json(body);
-      } catch (err) {
-        return cloudWriteFailed(c, err, {
-          what: 'request an account export',
-          absent: 'Exporting your data isn’t available on your account yet.',
-        });
-      }
-    },
-  });
-});
-
-/**
- * POST /api/cloud/account/deletion — ask for the DorkOS account to be
- * deleted. Nothing is deleted here: the service emails the account a
- * confirmation link, and the account goes only when the person follows it.
- * Once it has, `POST /api/cloud/account-link/checks` finds this computer unlinked.
- * A refusal answers 200, for the reason {@link cloudWriteFailed} gives.
- */
-router.post('/account/deletion', async (c) => {
-  c.header('Cache-Control', 'no-store');
-  // Only the owner of this DorkOS may ask to end the account, never an
-  // agent: not one that names itself, not one holding an approval token, and,
-  // with login on, not one presenting the person's API key instead of a
-  // browser session, nor a person signed in to some other account.
-  const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.deletion);
-  if (refusal) return sendProblem(c, refusal);
-  if (!isCloudLinked()) return c.json(NOT_LINKED);
-  return runAccountWrite(c, {
-    kind: 'cloud.delete',
-    target: 'account-deletion',
-    input: {},
-    reason: 'Request deletion of your DorkOS account.',
-    run: async () => {
-      try {
-        const deletion = await requestAccountDeletion();
-        const body: CloudAccountDeletionResponse = {
-          ok: true,
-          deletion: {
-            requestedAt: deletion.requestedAt,
-            confirmationSentTo: deletion.confirmationSentTo,
-            confirmBy: deletion.confirmBy,
-          },
-        };
-        return c.json(body);
-      } catch (err) {
-        return cloudWriteFailed(c, err, {
-          what: 'ask to delete the account',
-          absent: 'Deleting your account from the app isn’t available on your account yet.',
-          // The request may have reached the service, and the email gone, before
-          // the answer was lost, so "couldn't reach" could be untrue.
-          unconfirmed:
-            'We couldn’t confirm your request went through. A link may already be on its way, so check your email before asking again.',
-        });
-      }
-    },
-  });
-});
+// POST /api/cloud/billing/:page, /account/exports and /account/deletion are
+// `cloud.open_billing_page`, `cloud.request_account_export` and
+// `cloud.request_account_deletion` on the capability mount (DOR-4978).
 
 /**
  * GET /api/cloud/credits — whether DorkOS credits can be chosen here, which

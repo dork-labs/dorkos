@@ -45,13 +45,18 @@ import {
   missingRelayFeature,
   type RelayDevice,
   type RelayError,
+  type RelayChatSummary,
   type RelayRequest,
 } from '@dorkos/shared/session-relay';
+import { INVALID_CURSOR_DETAIL, PageQuerySchema } from '@dorkos/shared/paging';
 import type { AuditOutcome } from '@dorkos/shared/audit-schemas';
 import type { ApiEnv } from '../http/api-chain.js';
-import { problem, readJsonBody } from '@dorkos/http-kit';
+import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import type { ProblemCode } from '@dorkos/shared/problem';
 import { honoRequestFacts } from '../http/request-facts.js';
+import { readQuery } from '../http/request-query.js';
+import { answerPage, answerQueriedPage } from '../lib/paging/hand-route-page.js';
+import { assertPageCursor, listPosition } from '../lib/paging/keyset-page.js';
 import { logger } from '../lib/logger.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { currentServerRole } from '../lib/server-role.js';
@@ -351,9 +356,14 @@ export function createHubComputerRoutes(
 
   mountHubComputerLinkRoutes(router, links);
 
+  // A page at a time (DOR-4982), in the order the computers were linked.
   router.get('/', (c) =>
-    c.json({
-      computers: deps.linkedComputerIds().map((computerId) => {
+    answerPage(c, {
+      list: 'hub-computers',
+      noun: 'computers',
+      read: () => deps.linkedComputerIds().map((computerId, index) => ({ computerId, index })),
+      keyOf: ({ computerId, index }) => [listPosition(index), computerId],
+      show: ({ computerId }) => {
         const connection = deps.connection(computerId);
         const connected = connection?.connected === true;
         const record = links.record(computerId);
@@ -364,17 +374,33 @@ export function createHubComputerRoutes(
           connected,
           features: connected ? [...connection!.features] : [],
         };
-      }),
+      },
     })
   );
 
-  router.get('/:computerId/agents/:agentId/chats', (c) =>
-    call(
-      c,
-      c.req.param('computerId'),
-      relayRequest('chats.list', { agentId: c.req.param('agentId') })
-    )
-  );
+  // A page at a time (DOR-4982), newest first as the computer sends them; each
+  // page asks the computer again, so a chat updated meanwhile moves up.
+  router.get('/:computerId/agents/:agentId/chats', async (c) => {
+    const query = PageQuerySchema.strict().safeParse(readQuery(c));
+    if (!query.success) return validationProblem(c, query.error);
+    const { computerId, agentId } = c.req.param();
+    const list = `hub-chats:${computerId}:${agentId}`;
+    // A cursor this list did not give is refused before the computer is asked.
+    try {
+      assertPageCursor(list, query.data.cursor, () => new Error(INVALID_CURSOR_DETAIL));
+    } catch {
+      return problem(c, 'invalid_request', { detail: INVALID_CURSOR_DETAIL });
+    }
+    const answer = await call(c, computerId, relayRequest('chats.list', { agentId }));
+    if (!answer.ok) return answer;
+    const { chats } = (await answer.json()) as { chats: RelayChatSummary[] };
+    return answerQueriedPage(c, query.data, {
+      list,
+      noun: 'chats',
+      read: async () => ({ rows: chats, alongside: {} }),
+      keyOf: (chat) => [new Date(chat.updatedAt).toISOString(), chat.sessionId],
+    });
+  });
 
   router.get('/:computerId/sessions/:sessionId/events', (c) => {
     if (!(c.req.header('accept') ?? '').includes('text/event-stream')) {

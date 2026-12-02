@@ -16,7 +16,10 @@ export type {
 
 export interface ChatSessionOptions {
   /** Transform message content before sending to server (e.g., prepend context) */
-  transformContent?: (content: string) => string | Promise<string>;
+  transformContent?: (
+    content: string,
+    commandFiles?: (note: string, accepted: () => void) => void
+  ) => string | Promise<string>;
   /** Called when a task_update event is received during streaming */
   onTaskEvent?: (event: TaskUpdateEvent) => void;
   /** Called when the SDK assigns a different session ID (e.g., first message in a new session) */

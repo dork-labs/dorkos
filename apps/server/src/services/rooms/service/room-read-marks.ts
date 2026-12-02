@@ -15,6 +15,7 @@
  * @module services/rooms/service/room-read-marks
  */
 import type { RoomEntry } from '@dorkos/shared/room-schemas';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 import { env } from '../../../env.js';
 import { readOwnerAccount } from '../../core/auth/index.js';
 import {
@@ -151,13 +152,13 @@ export function projectRoomsRead(
  *
  * @param rooms - The rooms service.
  * @param caller - The verified call.
- * @param viewer - The caller's author id.
+ * @param viewer - The caller's room viewer.
  * @param listed - The caller's member rooms.
  */
 export function projectMemberRoomList(
   rooms: RoomService,
   caller: CallerTurn,
-  viewer: string,
+  viewer: RoomViewer,
   listed: readonly MemberRoomSummary[]
 ): Record<string, unknown>[] {
   let outside: boolean;

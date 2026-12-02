@@ -16,8 +16,12 @@ export function createProjectMethods(baseUrl: string) {
   return {
     // The list comes in pages, by name (DOR-4982); every screen shows it whole.
     async listProjects(): Promise<ProjectInfo[]> {
-      const read = (cursor?: string) =>
-        api.call('projects.list', { query: { limit: LIST_PAGE_LIMIT, ...(cursor && { cursor }) } });
+      type Page = { projects: ProjectInfo[]; nextCursor: string | null };
+      // A capability's answer types a person's-yes wait beside the page; a read never waits.
+      const read = async (cursor?: string) =>
+        (await api.call('projects.list', {
+          query: { limit: LIST_PAGE_LIMIT, ...(cursor && { cursor }) },
+        })) as Page;
       return (await readAllPages(read, (page) => page.projects, '/projects')).rows;
     },
 

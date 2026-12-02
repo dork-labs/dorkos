@@ -14,6 +14,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 import { BridgedAskDelivery, type BridgedAskDeliveryDeps } from '../ask-card.js';
 import type { Bridge } from '../bridge-store.js';
+import { subjectWhileBound } from '../bound-subject.js';
 import {
   disposeProjector,
   getOrCreateProjector,
@@ -33,6 +34,9 @@ const APPROVER_KEY = 'platform:telegram:tg-main:145223';
 const OTHER_BOT_KEY = 'platform:slack:slack-acme:145223';
 /** Somebody on the roster who is not on the allowlist. */
 const STRANGER_KEY = 'platform:telegram:tg-main:999999';
+
+/** The chat's binding, bridged to the room. */
+const BOUND = { bridge: 'room', roomId: ROOM_ID, adapterId: 'tg-main', chatId: '145223' };
 
 /**
  * A live bridge on a private Telegram chat.
@@ -66,6 +70,8 @@ interface World {
   keys?: Record<string, string>;
   approvers?: unknown;
   subject?: string | null;
+  /** The chat's binding as the server reads it; `null` when it was deleted. Omitted: bound. */
+  binding?: { bridge: string; roomId: string | null; adapterId: string; chatId: string } | null;
 }
 
 let publish: ReturnType<typeof vi.fn>;
@@ -90,8 +96,10 @@ function startDelivery(world: World = {}): void {
     members: { listMembers: () => members },
     authors: { getById: (id) => (keys[id] ? { naturalKey: keys[id] } : null) },
     approverAllowlistFor: () => (world.approvers === undefined ? ['145223'] : world.approvers),
-    resolveSubject: () =>
-      world.subject === undefined ? 'relay.human.telegram.tg-main.145223' : world.subject,
+    resolveSubject: subjectWhileBound(
+      () => (world.subject === undefined ? 'relay.human.telegram.tg-main.145223' : world.subject),
+      { getById: () => (world.binding === undefined ? BOUND : (world.binding ?? undefined)) }
+    ),
     publisher: { publish: publish as never },
   };
   delivery = new BridgedAskDelivery(deps);
@@ -196,6 +204,17 @@ describe('BridgedAskDelivery', () => {
       ROOM_SESSION,
     ],
     ['the chat’s subject cannot be built', { subject: null }, ROOM_SESSION],
+    [
+      'the chat’s binding is turned off',
+      { binding: { ...BOUND, bridge: 'off', roomId: null } },
+      ROOM_SESSION,
+    ],
+    [
+      'the chat’s binding moved to another room',
+      { binding: { ...BOUND, roomId: 'room_other' } },
+      ROOM_SESSION,
+    ],
+    ['the chat’s binding was deleted', { binding: null }, ROOM_SESSION],
     ['the Ask is a question, which the button path cannot carry', {}, ROOM_SESSION, questionEvent],
   ])(
     'sends nothing, and records no standing card, when %s',

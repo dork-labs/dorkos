@@ -123,6 +123,23 @@ describe('the relay pin', () => {
     ).rejects.toThrow();
   });
 
+  it('takes a plain http origin only as its signed pipe allows (H10)', async () => {
+    const forward = { ...PIN, linkedVia: 'ssh-forward' as const };
+    await expect(
+      writeRelayPin({ ...PIN, hubOrigin: 'http://127.0.0.1:41000' }, home)
+    ).rejects.toThrow();
+    await writeRelayPin({ ...forward, hubOrigin: 'http://127.0.0.1:41000' }, home);
+    expect(readRelayPin(home)?.hubOrigin).toBe('http://127.0.0.1:41000');
+    await expect(
+      writeRelayPin({ ...forward, hubOrigin: 'http://10.0.0.5:41000' }, home)
+    ).rejects.toThrow();
+    // A file edited to name another address reads as no pin: nothing is dialled.
+    const file = path.join(home, 'session-relay', 'pin.json');
+    const stored = JSON.parse(fs.readFileSync(file, 'utf8')) as RelayPin;
+    fs.writeFileSync(file, JSON.stringify({ ...stored, hubOrigin: 'http://evil.test:41000' }));
+    expect(readRelayPin(home)).toBeNull();
+  });
+
   it('starts at Chat and unpaused when a writer leaves both out', async () => {
     const { level: _l, paused: _p, ...bare } = PIN;
     await writeRelayPin(bare, home);

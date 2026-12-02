@@ -88,8 +88,8 @@ function chromiumWorkers(): number {
   return Number(value);
 }
 
-/** Workers for the whole CI run: the cockpit project's count; locally Playwright's default. */
-const CI_WORKERS = CI ? chromiumWorkers() : undefined;
+const LOCAL_WORKERS = Math.max(1, Math.floor(Number(process.env.E2E_LOCAL_WORKERS)) || 2); // ops
+const CI_WORKERS = CI ? chromiumWorkers() : LOCAL_WORKERS; // locally 2: 7 swapped a Mac (Dec 1)
 
 /** One worker in CI, Playwright's default locally: every project but the cockpit. */
 const ONE_IN_CI = CI ? 1 : undefined;

@@ -121,7 +121,6 @@ describe('extension layer — the handler sees a narrowed call (DOR-2685 review)
       approval: { via: 'approval' },
       preflight: { authorityBinding: {} },
       approvalToken: 'secret-token',
-      handTools: { has: () => true },
       userId: 'u-1',
     };
     await definition!.invoke(deps, { to: 'a' }, full as never);
@@ -176,7 +175,7 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
     );
   });
 
-  it('pins the exact set of surfaces with any network mode: the pause, the two chat stops, a person’s four to-do writes, the credits answer, the six Wi-Fi batch 1 doors and the five Wi-Fi batch 2 doors', () => {
+  it('pins the exact set of surfaces with any network mode: the pause, the three chat stops, a person’s four to-do writes, the credits answer and twenty-four handler-rules doors', () => {
     const declaring = composeCapabilityRegistryForDocs()
       .capabilities.filter((capability) => capability.wifi !== undefined)
       .map((capability) => [
@@ -190,13 +189,41 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
     expect(declaring).toEqual([
       ['agent.pause', 'lowers-power', 'post', '/api/agents/{agentId}/pause', undefined],
       [
+        'chat.stop_background_work',
+        'lowers-power',
+        'post',
+        '/api/sessions/{sessionId}/background-stops',
+        'person',
+      ],
+      [
         'config.set_default_agent',
         'handler-rules',
         'put',
         '/api/config/agents/defaultAgent',
         undefined,
       ],
+      [
+        'connectors.revoke_mini_app_access',
+        'handler-rules',
+        'delete',
+        '/api/connectors/mini-app-access/{approvalId}',
+        'person',
+      ],
+      [
+        'connectors.set_chat_connection',
+        'handler-rules',
+        'put',
+        '/api/connectors/sessions/{sessionId}/connections/{connectionId}',
+        'person',
+      ],
       ['errors.report', 'handler-rules', 'post', '/api/errors', undefined],
+      [
+        'extensions.follow_folder',
+        'handler-rules',
+        'post',
+        '/api/extensions/cwd-changed',
+        undefined,
+      ],
       [
         'heartbeat.choose_triage_credits',
         'person-held',
@@ -229,6 +256,22 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
       ['notifications.mark_all_read', 'handler-rules', 'patch', '/api/notifications', undefined],
       ['notifications.mark_read', 'handler-rules', 'patch', '/api/notifications/{id}', undefined],
       [
+        'profile.link_identity',
+        'handler-rules',
+        'post',
+        '/api/profile/identities/{authorId}',
+        undefined,
+      ],
+      ['profile.remove_photo', 'handler-rules', 'delete', '/api/profile/avatar', undefined],
+      [
+        'profile.unlink_identity',
+        'handler-rules',
+        'delete',
+        '/api/profile/identities/{authorId}',
+        undefined,
+      ],
+      ['profile.update', 'handler-rules', 'patch', '/api/profile', undefined],
+      [
         'push.remove_subscription',
         'handler-rules',
         'delete',
@@ -236,6 +279,28 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
         undefined,
       ],
       ['push.save_subscription', 'handler-rules', 'post', '/api/push/subscriptions', undefined],
+      ['read-cursors.advance', 'handler-rules', 'put', '/api/read-cursors/{kind}/{id}', undefined],
+      [
+        'relay.block_unclaimed_chat',
+        'handler-rules',
+        'post',
+        '/api/relay/unclaimed-chats/{id}/block',
+        undefined,
+      ],
+      [
+        'relay.ignore_unclaimed_chat',
+        'handler-rules',
+        'post',
+        '/api/relay/unclaimed-chats/{id}/ignore',
+        undefined,
+      ],
+      [
+        'relay.leave_unclaimed_chat',
+        'handler-rules',
+        'post',
+        '/api/relay/unclaimed-chats/{id}/leave',
+        undefined,
+      ],
       [
         'sessions.interrupt',
         'lowers-power',
@@ -244,10 +309,17 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
         'person',
       ],
       [
+        'sessions.report_stream_health',
+        'handler-rules',
+        'post',
+        '/api/sessions/{sessionId}/stream-health',
+        undefined,
+      ],
+      [
         'sessions.stop_task',
         'lowers-power',
-        'post',
-        '/api/sessions/{sessionId}/tasks/{taskId}/stop',
+        'delete',
+        '/api/sessions/{sessionId}/tasks/{taskId}',
         'person',
       ],
       ['todos.add_as_person', 'person-held', 'post', '/api/todos', 'person'],
@@ -261,6 +333,7 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
         'person',
       ],
       ['workbench.check_port', 'handler-rules', 'post', '/api/workbench/port-checks', undefined],
+      ['workspaces.read_ports', 'handler-rules', 'post', '/api/workspaces/ports', undefined],
     ]);
   });
 });
@@ -350,6 +423,15 @@ describe('a confirm-first hold is a reviewed list’s alone (ADR 261125-114705, 
       .map((capability) => [capability.id, capability.confirmFirst?.bar])
       .sort(([a], [b]) => String(a).localeCompare(String(b)));
     expect(declaring).toEqual([
+      ['cloud.assign_seat', 'account-owner'],
+      ['cloud.keep_community', 'account-owner'],
+      ['cloud.open_billing_page', 'account-owner'],
+      ['cloud.request_account_deletion', 'account-owner'],
+      ['cloud.request_account_export', 'account-owner'],
+      ['cloud.restore_community', 'account-owner'],
+      ['cloud.start_community', 'account-owner'],
+      ['cloud.start_link_flow', 'account-owner'],
+      ['cloud.take_community_claim_link', 'account-owner'],
       ['connectors.answer_agent_request', 'front-door'],
       ['connectors.let_agent_back_in', 'front-door'],
       ['connectors.start_agent_request_sign_in', 'front-door'],
@@ -358,6 +440,7 @@ describe('a confirm-first hold is a reviewed list’s alone (ADR 261125-114705, 
       ['mcp.replace_global_server', 'front-door'],
       ['program.create', 'front-door'],
       ['program.update', 'front-door'],
+      ['relay.remove_connection', 'front-door'],
     ]);
     expect(Object.fromEntries(declaring)).toEqual(Object.fromEntries(CONFIRM_FIRST_CAPABILITY_IDS));
   });

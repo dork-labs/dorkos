@@ -1,0 +1,88 @@
+/**
+ * G8a's parity rows on a Mac (spec `member-checks` V12, V27): per cell and door, today's sites and
+ * `memberMay` give `g8a-answers.ts`; the room list and search routes hand their sites the same.
+ */
+import type { IncomingMessage } from 'node:http';
+import { Hono } from 'hono';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { ApiEnv } from '../../../../../http/api-chain.js';
+import roomRoutes from '../../../../../routes/rooms.js';
+import { PROBLEM_BY_CODE } from '../../../../../routes/room-error-response.js';
+import { createSearchRoutes } from '../../../../../routes/search.js';
+import type { RoomErrorCode } from '../../../../rooms/index.js';
+import { authRequiredBody, decideSessionGate } from '../../../auth/session-gate.js';
+import { markIngress } from '../../../remote/ingress-mark.js';
+import { G10_EXTRA_CELLS, PARITY_CELLS, requestFactsOf, type ParityCell } from './caller-matrix.js';
+import { G8A_ANSWERS } from './g8a-answers.js';
+import { enterG8a, G8A_ROOMS, memberG8a, todayG8a } from './g8a-sites.js';
+import { closeParityWorld, enterPosture, openParityWorld, type ParityWorld } from './posture.js';
+
+let world: ParityWorld;
+beforeAll(() => (world = openParityWorld()));
+afterAll(() => closeParityWorld(world));
+
+const ROWS = [...PARITY_CELLS, ...G10_EXTRA_CELLS].flatMap((cell) =>
+  (['route', 'capability'] as const).map((door, at) => ({ cell, door, id: cell.id, at }))
+);
+
+describe('G8a, at each door', () => {
+  it.each(ROWS)('today: $id, $door', ({ cell, door, at }) => {
+    // Purpose: fails if any G8a site, or the ladder before them, answers this cell off the literal.
+    expect(todayG8a(world, cell, door)).toEqual(G8A_ANSWERS[cell.id][at]);
+  });
+
+  it.each(ROWS)('memberMay: $id, $door', ({ cell, door, at }) => {
+    // Purpose: fails if memberMay's rooms.see_every_room differs from today's seesEveryRoom.
+    const want = G8A_ANSWERS[cell.id][at]!;
+    expect(memberG8a(world, cell, door)).toEqual('refuse' in want ? want : want[0]);
+  });
+});
+
+/** A cell's GET through the real room list or search route, or the session gate's 401 first. */
+async function door(cell: ParityCell, path: string) {
+  let scope: unknown;
+  const facts = requestFactsOf(cell, 'GET');
+  const app = new Hono<ApiEnv>().use(async (c, next) => {
+    if (!cell.reachesApi && !(await decideSessionGate('GET', c.req.path, facts)).allowed) {
+      return c.json(authRequiredBody(facts.ingress), 401);
+    }
+    c.set('user', facts.user);
+    c.set('agentIdentity', facts.agentIdentity);
+    await next();
+  });
+  app.route('/api/rooms', roomRoutes);
+  const answer = (asked: { rooms: unknown }) => ({ ok: true, response: (scope = asked.rooms) });
+  app.route('/api/search', createSearchRoutes({ answer: answer as never }));
+  const incoming = { headers: facts.headers, socket: { remoteAddress: facts.peerAddress } };
+  if (facts.ingress !== 'direct') markIngress(incoming as IncomingMessage, facts.ingress);
+  const outgoing = { headersSent: false, writableEnded: false, destroyed: false };
+  const response = await app.request(path, {}, { incoming, outgoing });
+  const body = await response.json();
+  if (body.code === 'AUTH_REQUIRED') return { status: response.status, code: body.code };
+  if (body.code) return { code: body.code, detail: body.detail };
+  if (path.startsWith('/api/search'))
+    return scope instanceof Map ? Object.fromEntries(scope) : scope;
+  return G8A_ROOMS.map((id) => (body.rooms as { id: string }[]).some((room) => room.id === id));
+}
+
+describe.each([...PARITY_CELLS, ...G10_EXTRA_CELLS])('the doors: $id', (cell) => {
+  it('GET /api/rooms and GET /api/search hand their sites what the route door says', async () => {
+    // Purpose: fails if either route lists, scopes or refuses this cell off the route literal, or a
+    // cell the session gate answers first gets past its 401 (Security S7).
+    const want = G8A_ANSWERS[cell.id][0]!;
+    const asked = async () => [await door(cell, '/api/rooms'), await door(cell, '/api/search?q=a')];
+    if (!cell.reachesApi) {
+      enterPosture(world, cell);
+      return expect(await asked()).toEqual(Array(2).fill({ status: 401, code: 'AUTH_REQUIRED' }));
+    }
+    if ('refuse' in want) {
+      enterPosture(world, cell);
+      const { code } = PROBLEM_BY_CODE[want.refuse as RoomErrorCode];
+      return expect(await asked()).toEqual(Array(2).fill({ code, detail: want.words }));
+    }
+    const { mirror } = enterG8a(world, cell, 'route');
+    const before = await asked();
+    mirror();
+    expect([before, await asked()]).toEqual([0, 1].map((at) => [want[3][at], want[4][at]]));
+  });
+});

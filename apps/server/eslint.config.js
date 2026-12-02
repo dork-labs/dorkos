@@ -95,6 +95,71 @@ const CALLER_OWNER_READER_SLOT_BAN = {
     "Only startup/steps/core-stores.ts hands the capability caller the owner's account id reader (DOR-5313).",
 };
 
+// Only the startup step that composes the computer-owner check may fill its slot (member
+// checks G10, DOR-5150; Security t2d, the same ruling as the other slot setters): any other
+// module setting it could name anybody this computer's owner. Tests may set it. Rides
+// `@typescript-eslint/no-restricted-imports`, so every block below that sets that rule
+// restates it.
+const COMPUTER_OWNER_SLOT_BAN = {
+  regex: '(?:^|/)computer-owner/computer-owner(?:\\.js)?$',
+  importNames: ['setComputerOwner'],
+  message:
+    'Only startup/steps/computer-owner.ts fills the computer-owner check (member checks G10). Call wireComputerOwner(), which always builds its own.',
+};
+
+// The room viewer makers (member checks G8a, DOR-5150; t1m Q4 condition 2, Security t2d S2):
+// a `RoomViewer` says whether its holder sees every room and operates, so only named files
+// may make one: the files in `ROOM_VIEWER_MAKERS`, each let past the ban in a block that restates
+// the other bans, and each on Security's path list (`__tests__/room-viewer-makers.test.ts` pins
+// both). Tests may call them. Rides `@typescript-eslint/no-restricted-imports`, so every block
+// below that sets that rule restates it.
+const ROOM_VIEWER_MAKER_BAN = {
+  regex: '(?:^|/)member-checks(?:/index|/member-gate)?(?:\\.js)?$',
+  importNames: ['roomViewerFor', 'ownerRoomViewer', 'authorRoomViewer'],
+  message:
+    "Only the files named beside ROOM_VIEWER_MAKER_BAN make a room viewer (member checks G8a). Add the file there, and to Security's path list.",
+};
+/**
+ * The files that make a room viewer (G8a PRs 3 and 4): the route door (`room-caller.ts`), the
+ * capability door (`room-caller-author.ts`, and the read-state door for the person its mount
+ * resolved), the owner's viewer for server work (`service/owner-room-viewer-or-wait.ts`, the
+ * one helper every owner caller asks), and server work that acts as a named author today.
+ */
+const ROOM_VIEWER_MAKERS = [
+  'src/routes/room-caller.ts',
+  'src/services/canvas/doc-channel/http-composition.ts',
+  'src/services/canvas/doc-channel/writes/authority-policy.ts',
+  'src/services/heartbeats/heartbeat-adapters.ts',
+  'src/services/identity/doors/read-state-capability.ts',
+  'src/services/relay/notify-dm.ts',
+  'src/services/rooms/attachments/protected-file-checks.ts',
+  'src/services/rooms/handles/rename-author-handle.ts',
+  'src/services/rooms/handoff/seat-stand-in.ts',
+  'src/services/rooms/messages/post-reach.ts',
+  'src/services/rooms/messages/room-freshness.ts',
+  'src/services/rooms/messages/room-system-posts.ts',
+  'src/services/rooms/service/facade-viewers.ts',
+  'src/services/rooms/service/owner-room-viewer-or-wait.ts',
+  'src/services/rooms/service/room-audience.ts',
+  'src/services/rooms/service/room-caller-author.ts',
+  'src/services/session/browser-seat/ui-control.ts',
+];
+
+// The mirror owner's viewer (member checks G8a, the writes; Security t2d and t1m on stop 1): a
+// viewer with no powers for a mirrored room's stored owner, which only the remote subscription
+// bridge may make (`MIRROR_OWNER_VIEWER_MAKER`, let past the ban in a block that restates the
+// others).
+// Tests may make one. Rides `@typescript-eslint/no-restricted-imports`, so every block below that
+// sets that rule restates it (`__tests__/room-viewer-makers.test.ts` pins both).
+const MIRROR_OWNER_VIEWER_BAN = {
+  regex: '(?:^|/)member-checks(?:/index|/member-gate)?(?:\\.js)?$',
+  importNames: ['mirrorOwnerRoomViewer'],
+  message:
+    'Only services/communities/remote/remote-room-subscription-bridge.ts makes a mirror owner viewer (member checks G8a).',
+};
+const MIRROR_OWNER_VIEWER_MAKER =
+  'src/services/communities/remote/remote-room-subscription-bridge.ts';
+
 // SDK confinement (Hard Rule #2): each agent SDK is importable only inside its
 // own runtime adapter directory. Flat-config rule entries REPLACE (not merge),
 // so every block below that configures `no-restricted-imports` must restate
@@ -632,6 +697,9 @@ export default defineConfig([
             ...REGISTRY_BIND_BANS,
             MEMBER_DIRECTORY_SLOT_BAN,
             CALLER_OWNER_READER_SLOT_BAN,
+            COMPUTER_OWNER_SLOT_BAN,
+            ROOM_VIEWER_MAKER_BAN,
+            MIRROR_OWNER_VIEWER_BAN,
           ],
         },
       ],
@@ -639,12 +707,14 @@ export default defineConfig([
   },
   // The person gate's slot ban (`PERSON_GATE_SLOT_BAN`), the outbox lease slot ban
   // (`OUTBOX_LEASES_SLOT_BAN`), the registry bind bans (`REGISTRY_BIND_BANS`), the member
-  // directory's slot ban (`MEMBER_DIRECTORY_SLOT_BAN`) and the capability caller's owner reader
-  // slot ban (`CALLER_OWNER_READER_SLOT_BAN`) everywhere else in the server,
-  // `services/spaces/**` included (a lint rule over it, no change to its code). The four startup
+  // directory's slot ban (`MEMBER_DIRECTORY_SLOT_BAN`), the capability caller's owner reader
+  // slot ban (`CALLER_OWNER_READER_SLOT_BAN`) and the computer-owner slot ban
+  // (`COMPUTER_OWNER_SLOT_BAN`) everywhere else in the server,
+  // `services/spaces/**` included (a lint rule over it, no change to its code). The five startup
   // files that may import one of them get their own block below, keeping the other bans
-  // (`__tests__/member-directory-slot-lint.test.ts`, `__tests__/outbox-leases-slot.test.ts` and
-  // `__tests__/caller-owner-reader-lint.test.ts` pin the reach of theirs).
+  // (`__tests__/member-directory-slot-lint.test.ts`, `__tests__/outbox-leases-slot.test.ts`,
+  // `__tests__/caller-owner-reader-lint.test.ts` and `__tests__/computer-owner-slot-lint.test.ts`
+  // pin the reach of theirs).
   {
     files: [
       'src/*.{ts,tsx}',
@@ -669,6 +739,9 @@ export default defineConfig([
             ...REGISTRY_BIND_BANS,
             MEMBER_DIRECTORY_SLOT_BAN,
             CALLER_OWNER_READER_SLOT_BAN,
+            COMPUTER_OWNER_SLOT_BAN,
+            ROOM_VIEWER_MAKER_BAN,
+            MIRROR_OWNER_VIEWER_BAN,
           ],
         },
       ],
@@ -685,6 +758,9 @@ export default defineConfig([
             ...REGISTRY_BIND_BANS,
             MEMBER_DIRECTORY_SLOT_BAN,
             CALLER_OWNER_READER_SLOT_BAN,
+            COMPUTER_OWNER_SLOT_BAN,
+            ROOM_VIEWER_MAKER_BAN,
+            MIRROR_OWNER_VIEWER_BAN,
           ],
         },
       ],
@@ -701,6 +777,9 @@ export default defineConfig([
             OUTBOX_LEASES_SLOT_BAN,
             MEMBER_DIRECTORY_SLOT_BAN,
             CALLER_OWNER_READER_SLOT_BAN,
+            COMPUTER_OWNER_SLOT_BAN,
+            ROOM_VIEWER_MAKER_BAN,
+            MIRROR_OWNER_VIEWER_BAN,
           ],
         },
       ],
@@ -717,6 +796,9 @@ export default defineConfig([
             OUTBOX_LEASES_SLOT_BAN,
             ...REGISTRY_BIND_BANS,
             CALLER_OWNER_READER_SLOT_BAN,
+            COMPUTER_OWNER_SLOT_BAN,
+            ROOM_VIEWER_MAKER_BAN,
+            MIRROR_OWNER_VIEWER_BAN,
           ],
         },
       ],
@@ -729,7 +811,99 @@ export default defineConfig([
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
-        { patterns: [PERSON_GATE_SLOT_BAN, ...REGISTRY_BIND_BANS, MEMBER_DIRECTORY_SLOT_BAN] },
+        {
+          patterns: [
+            PERSON_GATE_SLOT_BAN,
+            ...REGISTRY_BIND_BANS,
+            MEMBER_DIRECTORY_SLOT_BAN,
+            COMPUTER_OWNER_SLOT_BAN,
+            ROOM_VIEWER_MAKER_BAN,
+            MIRROR_OWNER_VIEWER_BAN,
+          ],
+        },
+      ],
+    },
+  },
+  // The step that fills the computer-owner check keeps every other ban (Security t2d).
+  {
+    files: ['src/startup/steps/computer-owner.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            PERSON_GATE_SLOT_BAN,
+            OUTBOX_LEASES_SLOT_BAN,
+            ...REGISTRY_BIND_BANS,
+            MEMBER_DIRECTORY_SLOT_BAN,
+            CALLER_OWNER_READER_SLOT_BAN,
+            ROOM_VIEWER_MAKER_BAN,
+            MIRROR_OWNER_VIEWER_BAN,
+          ],
+        },
+      ],
+    },
+  },
+
+  // The files that make a room viewer (`ROOM_VIEWER_MAKERS`) keep every other ban: the services
+  // block's for a service, the rest of the server's for a route or a startup step.
+  {
+    files: ROOM_VIEWER_MAKERS.filter((path) => path.startsWith('src/services/')),
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            MIDDLEWARE_BAN,
+            PERSON_GATE_SLOT_BAN,
+            OUTBOX_LEASES_SLOT_BAN,
+            ...REGISTRY_BIND_BANS,
+            MEMBER_DIRECTORY_SLOT_BAN,
+            CALLER_OWNER_READER_SLOT_BAN,
+            COMPUTER_OWNER_SLOT_BAN,
+            MIRROR_OWNER_VIEWER_BAN,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ROOM_VIEWER_MAKERS.filter((path) => !path.startsWith('src/services/')),
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            PERSON_GATE_SLOT_BAN,
+            OUTBOX_LEASES_SLOT_BAN,
+            ...REGISTRY_BIND_BANS,
+            MEMBER_DIRECTORY_SLOT_BAN,
+            CALLER_OWNER_READER_SLOT_BAN,
+            COMPUTER_OWNER_SLOT_BAN,
+            MIRROR_OWNER_VIEWER_BAN,
+          ],
+        },
+      ],
+    },
+  },
+  // The file that makes a mirror owner viewer keeps every other ban (Security t2d, stop 1).
+  {
+    files: [MIRROR_OWNER_VIEWER_MAKER],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            MIDDLEWARE_BAN,
+            PERSON_GATE_SLOT_BAN,
+            OUTBOX_LEASES_SLOT_BAN,
+            ...REGISTRY_BIND_BANS,
+            MEMBER_DIRECTORY_SLOT_BAN,
+            CALLER_OWNER_READER_SLOT_BAN,
+            COMPUTER_OWNER_SLOT_BAN,
+            ROOM_VIEWER_MAKER_BAN,
+          ],
+        },
       ],
     },
   },

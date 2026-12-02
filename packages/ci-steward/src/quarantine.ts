@@ -30,11 +30,9 @@
  */
 import { z } from 'zod';
 import type { QuarantineConfig } from './schemas.ts';
+import { RUNNERS, testId, type ReportedTest, type Runner } from './test-id.ts';
 
-/** A test runner the lane knows how to read. */
-export const RUNNERS = ['playwright', 'vitest'] as const;
-/** A test runner the lane knows how to read. */
-export type Runner = (typeof RUNNERS)[number];
+export { RUNNERS, testId, type ReportedTest, type Runner };
 
 /** One quarantined test. */
 export const QuarantineEntrySchema = z
@@ -91,24 +89,6 @@ export type QuarantineFile = z.infer<typeof QuarantineSchema>;
 /** An empty list, which is what every failed read falls back to. */
 export function emptyQuarantine(now: Date): QuarantineFile {
   return { schema: 1, updated_at: now.toISOString(), entries: [] };
-}
-
-/**
- * A test's identity across the lane: `<runner>:<file> › <title>`.
- *
- * The separator is the one Playwright's own reporters and
- * `scripts/assert-browser-tests-executed.sh` already print, so an id can be
- * copied straight out of a job log.
- *
- * Compared byte for byte, with no Unicode normalisation: a title that differs
- * only by normal form does not match, and the lane then excuses nothing for it.
- * That is the safe direction — see the note in `flaky.ts` — and it is why the
- * tooling tells you to copy a test's name rather than retype it.
- *
- * @param t - Anything carrying the three fields.
- */
-export function testId(t: { runner: Runner; file: string; title: string }): string {
-  return `${t.runner}:${t.file} › ${t.title}`;
 }
 
 /** What a read of the list produced, and everything it refused. */
@@ -217,19 +197,12 @@ export function hoursToExpiry(entry: QuarantineEntry, now: Date): number {
   return (Date.parse(entry.expires_at) - now.getTime()) / 3_600_000;
 }
 
-/** One test the runner reported, reduced to what the gate cares about. */
-export interface ReportedTest {
-  runner: Runner;
-  file: string;
-  title: string;
-  /** `failed` is an unexpected failure that survived its retries. */
-  outcome: 'failed' | 'passed' | 'flaky' | 'skipped';
-}
-
 /** What the gate decided, and everything it wants said out loud. */
 export interface GateResult {
   /** Failures the lane absorbed, as ids. */
   absorbed: string[];
+  /** Failures excused as main's own known failures (`--known`), as ids. */
+  excused: string[];
   /** Failures nothing excuses, as ids. This is what reds the build. */
   real: string[];
   /** Quarantined tests that ran and passed: candidates to release. */
@@ -259,7 +232,7 @@ export interface GateResult {
  *     reasons only about tests would wave a whole unloadable file through any
  *     run where one quarantined test happened to fail.
  *  4. A non-zero exit is excused ONLY when the tally is exactly the set the
- *     lane absorbed, and that set is not empty. A crashed runner, a dead
+ *     lane absorbed plus the known failures excused, and that set is not empty. A crashed runner, a dead
  *     webServer leg or a timeout produces an exit code with no failure behind
  *     it, and it must never ride out on a quarantined flake from the same run.
  *
@@ -276,9 +249,15 @@ export interface GateResult {
  * failure from every task that failed, which is not built. Rule 3 is what
  * removes the common half of this class (any bad import); this is the rest.
  *
+ * KNOWN FAILURES (DOR-5579). `known` is main's own failing tests, from
+ * `known-failures`. A failure is excused by it only when its id AND its failure
+ * signature both match an entry; every rule above applies to it exactly as to
+ * a quarantined one, and an entry for another runner, or one with no
+ * signature, excuses nothing.
+ *
  * @param opts - The reported tests, the runner's own failure tally, failures it
- *   attributes to no test, the entries in force, the suite's exit code and
- *   which runner this is.
+ *   attributes to no test, the entries in force, main's known failures, the
+ *   suite's exit code and which runner this is.
  */
 export function gateSuite(opts: {
   reported: readonly ReportedTest[];
@@ -287,19 +266,35 @@ export function gateSuite(opts: {
   /** Failures belonging to no test (`numFailedTestSuites`, Playwright's `errors[]`). */
   unattributed: number;
   entries: readonly QuarantineEntry[];
+  known?: readonly (Pick<ReportedTest, 'runner' | 'file' | 'title'> & { signature: string })[];
   suiteExit: number;
   runner: Runner;
 }): GateResult {
   const { reported, tally, unattributed, entries, suiteExit, runner } = opts;
   const lane = new Set(entries.filter((e) => e.runner === runner).map(testId));
+  const known = new Map(
+    (opts.known ?? [])
+      .filter((k) => k.runner === runner && k.signature !== '')
+      .map((k) => [testId(k), k.signature])
+  );
   const absorbed: string[] = [];
+  const excused: string[] = [];
   const real: string[] = [];
+  const otherwise: string[] = [];
   const recovered: string[] = [];
   for (const t of reported) {
     const id = testId(t);
-    if (t.outcome === 'failed') (lane.has(id) ? absorbed : real).push(id);
-    else if (lane.has(id) && (t.outcome === 'passed' || t.outcome === 'flaky')) recovered.push(id);
+    if (t.outcome === 'failed') {
+      if (lane.has(id)) absorbed.push(id);
+      else if (known.has(id) && known.get(id) === t.signature) excused.push(id);
+      else {
+        real.push(id);
+        if (known.has(id)) otherwise.push(id);
+      }
+    } else if (lane.has(id) && (t.outcome === 'passed' || t.outcome === 'flaky'))
+      recovered.push(id);
   }
+  const forgiven = absorbed.length + excused.length;
   const failures: string[] = [];
   if (real.length > 0) {
     failures.push(
@@ -311,14 +306,14 @@ export function gateSuite(opts: {
       `the runner reported ${unattributed} failure(s) that belong to no test — a file that did not load, a worker that died, a config error. A quarantine entry names a TEST, so nothing here can excuse one of these, whatever else the run did.`
     );
   }
-  const named = absorbed.length + real.length;
+  const named = forgiven + real.length;
   if (tally !== named) {
     failures.push(
       `the runner counted ${tally} failure(s) and the per-test walk of the same report(s) named ${named}. The report disagrees with itself, so this gate refuses to certify it — and refuses to excuse anything from it.`
     );
-  } else if (suiteExit !== 0 && !(absorbed.length > 0 && tally === absorbed.length)) {
+  } else if (suiteExit !== 0 && !(forgiven > 0 && tally === forgiven)) {
     failures.push(
-      `the suite exited ${suiteExit}, and the ${tally} failure(s) its report names are not exactly the ${absorbed.length} the lane absorbed. Something failed that the lane cannot see — a crashed runner, a dead webServer leg, an import error or a timeout is not a flake, and the lane refuses to excuse it.`
+      `the suite exited ${suiteExit}, and the ${tally} failure(s) its report names are not exactly the ${forgiven} the lane absorbed or main's known failures excused. Something failed that the lane cannot see — a crashed runner, a dead webServer leg, an import error or a timeout is not a flake, and the lane refuses to excuse it.`
     );
   }
   const notes: string[] = [];
@@ -327,12 +322,22 @@ export function gateSuite(opts: {
       `${absorbed.length} failure(s) absorbed by the quarantine lane:\n${absorbed.map((id) => `  ${id}`).join('\n')}`
     );
   }
+  if (excused.length > 0) {
+    notes.push(
+      `${excused.length} failure(s) excused as main's own known failures (same test, same failure):\n${excused.map((id) => `  ${id}`).join('\n')}`
+    );
+  }
+  if (otherwise.length > 0) {
+    notes.push(
+      `${otherwise.length} test(s) fail on main too, but fail DIFFERENTLY here, so they are not excused:\n${otherwise.map((id) => `  ${id}`).join('\n')}`
+    );
+  }
   if (recovered.length > 0) {
     notes.push(
       `${recovered.length} quarantined test(s) PASSED here — a candidate to release:\n${recovered.map((id) => `  ${id}`).join('\n')}`
     );
   }
-  return { absorbed, real, recovered, failures, notes, ok: failures.length === 0 };
+  return { absorbed, excused, real, recovered, failures, notes, ok: failures.length === 0 };
 }
 
 /**

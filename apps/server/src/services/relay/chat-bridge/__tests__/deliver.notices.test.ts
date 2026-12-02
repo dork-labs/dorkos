@@ -29,15 +29,19 @@ describe('ChatBridgeDelivery notices (chats-as-channels §6.2)', () => {
 
   /** A bridged DM (or channel) with a permissive binding, ready to deliver. */
   function bridged(chatId: string, opts: { group?: boolean; deliverNotices?: boolean } = {}) {
-    const room = t.harness.service.createBridgedRoom({
-      ...bridgeRequest(chatId, opts.group),
-      bindingId: `binding-${chatId}`,
-    });
+    const room = t.harness.service.createBridgedRoom(
+      {
+        ...bridgeRequest(chatId, opts.group),
+        bindingId: `binding-${chatId}`,
+      },
+      t.harness.viewer
+    );
     if (opts.deliverNotices !== undefined) {
       t.harness.bridges.setDeliverNotices(room.id, opts.deliverNotices);
     }
     t.binding = makeBinding({ canReply: true, canInitiate: true });
-    return { room, delivery: makeDelivery(bindingRow(room.id, chatId)) };
+    const row = { ...bindingRow(room.id, chatId), id: `binding-${chatId}` };
+    return { room, delivery: makeDelivery(row) };
   }
 
   /** The content of publish call `i`. */
@@ -188,7 +192,7 @@ describe('ChatBridgeDelivery notices (chats-as-channels §6.2)', () => {
      * from the room's own, and a literal would let both drift together.
      */
     async function deliverWaiting(chatId: string, kind: WaitingKind, asks?: StandingCards) {
-      const dm = t.harness.service.createBridgedRoom(bridgeRequest(chatId));
+      const dm = t.harness.service.createBridgedRoom(bridgeRequest(chatId), t.harness.viewer);
       const delivery = makeDelivery(bindingRow(dm.id, chatId), asks);
       t.binding = makeBinding({ canReply: true, canInitiate: true });
       const ana = t.harness.authors.resolveAgent(AGENT_PATH, 'Ana');

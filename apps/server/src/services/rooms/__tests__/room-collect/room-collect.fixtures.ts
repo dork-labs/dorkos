@@ -133,7 +133,7 @@ export let authors: AuthorRegistry;
 export let runner: ScriptedTurnRunner;
 export let room: RoomWithRoster;
 export let ana: string;
-export let human: string;
+export let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
 
 /**
  * Wire a channel around `scripted`, with a collect window of `debounceMs`.
@@ -151,16 +151,16 @@ export function open(
   agentPaths = ['/agents/ana'],
   maxTurnsPerAgentPerCascade?: number
 ): void {
-  ({ service, authors, runner, human } = createRoomHarness({
+  ({ service, authors, runner, human, viewer } = createRoomHarness({
     agents,
     runner: scripted,
     collect,
     ...(maxTurnsPerAgentPerCascade !== undefined && { maxTurnsPerAgentPerCascade }),
   }));
-  room = service.createRoom({ kind: 'channel', title: 'Backend', members: [], agentPaths }, human);
+  room = service.createRoom({ kind: 'channel', title: 'Backend', members: [], agentPaths }, viewer);
   // No lead: this case is about gathering a burst, and a lead would answer the
   // unaddressed post (DOR-2823).
-  service.updateRoom(room.id, human, { leadAuthorId: null });
+  service.updateRoom(room.id, viewer, { leadAuthorId: null });
   ana = authors.resolveAgent('/agents/ana', 'Ana').id;
   // Named explicitly throughout, so who runs is a property of the message
   // rather than of an engagement window.
@@ -169,13 +169,13 @@ export function open(
     ['/agents/bo', 'Bo'],
   ] as const) {
     if (!agentPaths.includes(path)) continue;
-    service.updateMembership(room.id, human, authors.resolveAgent(path, name).id, 'mention-only');
+    service.updateMembership(room.id, viewer, authors.resolveAgent(path, name).id, 'mention-only');
   }
 }
 
 /** Every entry in the room, oldest first. */
 export function log(): RoomEntry[] {
-  return service.listEntries(room.id, human, { limit: 200 });
+  return service.listEntries(room.id, viewer, { limit: 200 });
 }
 
 /** Just the notices — the room speaking in its own voice. */

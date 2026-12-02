@@ -56,10 +56,10 @@ export const CONNECTIONS_REFUSED: RefusedGroup = [
     'POST /api/connectors/connections/:connectionId/events/subscriptions',
     'POST /api/connectors/connections/:connectionId/pause',
     'POST /api/connectors/connections/:connectionId/reconnect',
-    'POST /api/connectors/connections/:connectionId/remove',
+    'DELETE /api/connectors/connections/:connectionId/listing',
     'POST /api/connectors/connections/:connectionId/resume',
     'POST /api/connectors/executions',
-    'POST /api/connectors/holds/:holdId/cancel',
+    'DELETE /api/connectors/holds/:holdId',
     'POST /api/connectors/reconciliation/revisions',
     'POST /api/connectors/reconciliation/previews',
     'POST /api/connectors/reviews',
@@ -120,10 +120,27 @@ export const PROGRAM_CLAIMS_REFUSED: RefusedGroup = [
   ['POST /api/program-claims', 'DELETE /api/program-claims'],
 ];
 
+/**
+ * The computer record (spec `space-computer-contract` §8, W5): a home keeps it, a person writes
+ * it, and an agent computer is no home. Its agents never change where they run.
+ */
+export const SPACE_COMPUTERS_REFUSED: RefusedGroup = [
+  'the computer record is the home’s, and a person’s to change; an agent computer is no home',
+  ['PATCH /api/space-computers/:hostId'],
+];
+
+/** A Mac home's two paths: 404 on every listener here, served only on its pipes' own (W6). */
+export const MAC_HOME_PATHS_REFUSED: RefusedGroup = [
+  'a Mac home’s two paths, refused with 404 here: served only on its pipes’ own listeners (W6)',
+  ['ALL /relay/computer', 'ALL /relay/link'],
+];
+
 /** The groups above, in the census's refused list. */
 export const MOVED_REFUSED: readonly RefusedGroup[] = [
   CONNECTIONS_REFUSED,
   FILE_BROWSER_REFUSED,
   PROGRAMS_REFUSED,
   PROGRAM_CLAIMS_REFUSED,
+  SPACE_COMPUTERS_REFUSED,
+  MAC_HOME_PATHS_REFUSED,
 ];

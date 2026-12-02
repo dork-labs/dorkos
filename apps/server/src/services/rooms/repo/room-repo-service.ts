@@ -31,6 +31,7 @@ import { type RoomRepoCaps, type RoomRepoSidecar } from '@dorkos/shared/room-rep
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import { recordAudit } from '../../audit/audit-trail.js';
 import type { AuthorRecord } from '../author-registry.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 import { RoomError } from '../room-errors.js';
 import { logger } from '../../../lib/logger.js';
 import type { RoomRepoStore } from './room-repo-store.js';
@@ -150,7 +151,7 @@ export interface RoomRepoServiceDeps {
    * The room as this caller can see it, or `null` when they cannot see it at
    * all. `RoomService.getRoom` in production.
    */
-  getRoom: (roomId: string, viewerAuthorId: string) => Room | null;
+  getRoom: (roomId: string, viewer: RoomViewer) => Room | null;
   /** Whether an author is the person who owns this install. */
   isOwnerAuthor: (authorId: string) => boolean;
   /**
@@ -314,12 +315,12 @@ export class RoomRepoService {
    * against a repo halfway through being created either.
    *
    * @param roomId - The room to give files to.
-   * @param callerAuthorId - Who is asking.
+   * @param viewer - Who is asking.
    * @returns The binding, and whether this call is what made it.
    * @throws {RoomError} `ROOM_REPOS_DISABLED`, `ROOM_NOT_FOUND`, `ROOM_ARCHIVED`,
    *   or `ROOM_REPO_GIT_UNAVAILABLE` when this machine has no git.
    */
-  enable(roomId: string, callerAuthorId: string): Promise<EnableRoomRepoResult> {
+  enable(roomId: string, viewer: RoomViewer): Promise<EnableRoomRepoResult> {
     return this.deps.mutex.run(
       roomId,
       {
@@ -330,7 +331,7 @@ export class RoomRepoService {
             'This room’s files are busy — something else is writing to them. Try again in a moment.'
           ),
       },
-      () => this.enableUnderLock(roomId, callerAuthorId)
+      () => this.enableUnderLock(roomId, viewer)
     );
   }
 
@@ -353,15 +354,15 @@ export class RoomRepoService {
    * files" in its panel.
    *
    * @param roomId - The room that was just created.
-   * @param creatorAuthorId - Who created it.
+   * @param viewer - Who created it.
    * @returns Whether the room now has files because of this call.
    */
-  async setUpForNewRoom(roomId: string, creatorAuthorId: string): Promise<boolean> {
-    if (!this.deps.enabled() || !this.deps.isOwnerAuthor(creatorAuthorId)) return false;
-    const room = this.deps.getRoom(roomId, creatorAuthorId);
+  async setUpForNewRoom(roomId: string, viewer: RoomViewer): Promise<boolean> {
+    if (!this.deps.enabled() || !this.deps.isOwnerAuthor(viewer.authorId)) return false;
+    const room = this.deps.getRoom(roomId, viewer);
     if (!room || room.kind !== 'channel' || room.archived) return false;
     try {
-      return (await this.enable(roomId, creatorAuthorId)).created;
+      return (await this.enable(roomId, viewer)).created;
     } catch (err) {
       logger.warn('[rooms] a new room was made without files of its own', {
         roomId,
@@ -376,13 +377,10 @@ export class RoomRepoService {
    * queue.
    *
    * @param roomId - The room to give files to.
-   * @param callerAuthorId - Who is asking.
+   * @param viewer - Who is asking.
    * @returns The binding, and whether this call is what made it.
    */
-  private async enableUnderLock(
-    roomId: string,
-    callerAuthorId: string
-  ): Promise<EnableRoomRepoResult> {
+  private async enableUnderLock(roomId: string, viewer: RoomViewer): Promise<EnableRoomRepoResult> {
     if (!this.deps.enabled()) {
       throw new RoomError(
         'ROOM_REPOS_DISABLED',
@@ -390,7 +388,7 @@ export class RoomRepoService {
       );
     }
 
-    const room = this.deps.getRoom(roomId, callerAuthorId);
+    const room = this.deps.getRoom(roomId, viewer);
     if (!room) throw new RoomError('ROOM_NOT_FOUND', 'No such room');
 
     if (room.archived) {
@@ -414,7 +412,7 @@ export class RoomRepoService {
       logger.warn('[rooms] a room repo binding has no repo behind it; finishing the setup', {
         roomId,
       });
-      await this.seedGuarded(roomId, room, callerAuthorId);
+      await this.seedGuarded(roomId, room, viewer);
       return { created: true, repo: existing };
     }
 
@@ -422,14 +420,14 @@ export class RoomRepoService {
       roomId,
       mode: 'owned',
       createdAt: new Date().toISOString(),
-      createdBy: callerAuthorId,
+      createdBy: viewer.authorId,
       defaultBranch: 'main',
       caps: this.deps.caps(),
       lastMergeSeq: null,
     };
 
     await this.deps.store.write(sidecar);
-    await this.seedGuarded(roomId, room, callerAuthorId);
+    await this.seedGuarded(roomId, room, viewer);
     return { created: true, repo: sidecar };
   }
 
@@ -442,13 +440,13 @@ export class RoomRepoService {
    *
    * @param roomId - The room.
    * @param room - Its title and topic, for the seeded file.
-   * @param callerAuthorId - Who asked.
+   * @param viewer - Who asked.
    * @throws {RoomError} `ROOM_REPO_GIT_UNAVAILABLE` when this machine has no
    *   git, and otherwise whatever git failed with.
    */
-  private async seedGuarded(roomId: string, room: Room, callerAuthorId: string): Promise<void> {
+  private async seedGuarded(roomId: string, room: Room, viewer: RoomViewer): Promise<void> {
     try {
-      await this.seedRepo(roomId, room, callerAuthorId);
+      await this.seedRepo(roomId, room, viewer);
     } catch (err) {
       await this.unwindFailedEnable(roomId);
       if (err instanceof GitUnavailableError) {
@@ -464,7 +462,7 @@ export class RoomRepoService {
     // reason to tear a working repo back down. So this can never reach the
     // `catch` above, and it can never fail the enable either.
     try {
-      this.deps.pinRoomMd(roomId, callerAuthorId);
+      this.deps.pinRoomMd(roomId, viewer.authorId);
     } catch (err) {
       logger.warn('[rooms] a new room’s notes did not reach its canvas', {
         roomId,
@@ -472,7 +470,7 @@ export class RoomRepoService {
       });
     }
     const who =
-      sanitizeIdentity(this.deps.getAuthor(callerAuthorId)?.displayName ?? '') ?? 'Someone';
+      sanitizeIdentity(this.deps.getAuthor(viewer.authorId)?.displayName ?? '') ?? 'Someone';
     recordAudit({
       action: 'room.files_set_up',
       operation: 'create',
@@ -487,13 +485,13 @@ export class RoomRepoService {
    * the owner, and otherwise the caller, under the same name and address their
    * other commits in this room carry. Never the operator for anyone else.
    *
-   * @param callerAuthorId - Who asked.
+   * @param viewer - Who asked.
    */
-  private seedCommitIdentity(callerAuthorId: string): GitIdentity {
-    if (this.deps.isOwnerAuthor(callerAuthorId)) {
+  private seedCommitIdentity(viewer: RoomViewer): GitIdentity {
+    if (this.deps.isOwnerAuthor(viewer.authorId)) {
       return { name: gitAuthorName(this.deps.operatorGitName()), email: OPERATOR_GIT_EMAIL };
     }
-    const author = this.deps.getAuthor(callerAuthorId);
+    const author = this.deps.getAuthor(viewer.authorId);
     // A name git refuses falls back to the operator's label, which must not land
     // on anybody else's commit.
     const checked = gitAuthorName(sanitizeIdentity(author?.displayName ?? ''));
@@ -502,7 +500,7 @@ export class RoomRepoService {
       const slug = roomWorktreeSlug(author.displayName, author.naturalKey);
       return { name: usable ?? 'an agent', email: `${slug}@dorkos.local` };
     }
-    return { name: usable ?? 'a room member', email: personGitEmail(callerAuthorId) };
+    return { name: usable ?? 'a room member', email: personGitEmail(viewer.authorId) };
   }
 
   /**
@@ -559,7 +557,7 @@ export class RoomRepoService {
    * because a merge running ahead of this one can change all of it.
    *
    * @param roomId - The room whose files are stuck.
-   * @param callerAuthorId - Who is asking. Must be the operator.
+   * @param viewer - Who is asking. Must be the operator.
    * @param repair - Keep everything, or discard exactly these paths.
    * @returns What it did, and whether the room's files are clean now.
    * @throws {RoomError} `ROOM_REPOS_DISABLED`, `ROOM_NOT_FOUND`,
@@ -569,7 +567,7 @@ export class RoomRepoService {
    */
   async repairMainCheckout(
     roomId: string,
-    callerAuthorId: string,
+    viewer: RoomViewer,
     repair: RoomMainRepair
   ): Promise<RoomMainRepairResult> {
     if (!this.deps.enabled()) {
@@ -580,10 +578,10 @@ export class RoomRepoService {
     }
     // The room first, so a caller who cannot see it learns nothing else; then
     // the operator gate — the same order `enable` takes.
-    if (!this.deps.getRoom(roomId, callerAuthorId)) {
+    if (!this.deps.getRoom(roomId, viewer)) {
       throw new RoomError('ROOM_NOT_FOUND', 'No such room');
     }
-    if (!this.deps.isOwnerAuthor(callerAuthorId)) {
+    if (!this.deps.isOwnerAuthor(viewer.authorId)) {
       throw new RoomError('OPERATOR_ONLY', 'Only you can decide what happens to those changes');
     }
     if (this.deps.store.getRow(roomId) === null || !(await this.repoIsInitialised(roomId))) {
@@ -907,9 +905,9 @@ export class RoomRepoService {
    *
    * @param roomId - The room.
    * @param room - Its title and topic, for the seeded file.
-   * @param callerAuthorId - Who asked.
+   * @param viewer - Who asked.
    */
-  private async seedRepo(roomId: string, room: Room, callerAuthorId: string): Promise<void> {
+  private async seedRepo(roomId: string, room: Room, viewer: RoomViewer): Promise<void> {
     const repoDir = this.deps.store.repoPath(roomId);
     const ceiling = this.deps.store.homeDir(roomId);
     await fs.mkdir(repoDir, { recursive: true });
@@ -924,13 +922,8 @@ export class RoomRepoService {
       }),
       'utf-8'
     );
-    await commitAll(
-      repoDir,
-      ROOM_MD_SEED_COMMIT_MESSAGE,
-      this.seedCommitIdentity(callerAuthorId),
-      ceiling
-    );
-    logger.info('[rooms] room repo created', { roomId, createdBy: callerAuthorId });
+    await commitAll(repoDir, ROOM_MD_SEED_COMMIT_MESSAGE, this.seedCommitIdentity(viewer), ceiling);
+    logger.info('[rooms] room repo created', { roomId, createdBy: viewer.authorId });
   }
 
   /**

@@ -14,7 +14,9 @@ pass=0
 fail=0
 
 # gh stub:
-#   FAKE_FILES      the PR's files, one per line
+#   FAKE_FILES      the PR's files, one per line (served as "modified" @tsv)
+#   pulls/<n>       a person's PR from release/v1.3.0 (rule 2's hand release;
+#                   the back-merge proof is scripts/test-release-window-backmerge.sh)
 #   FAKE_VERSION    VERSION at any ref; FAKE_VERSION_<ref> overrides per ref
 #                   (refs here are `main` or the fake SHAs below)
 #   FAKE_COMMITS    the merge group's total_commits
@@ -28,7 +30,10 @@ printf 'gh %s\n' "$*" >>"$GH_LOG"
 case "$*" in
   *"/files"*)
     [ "${FAKE_FAIL:-}" = files ] && exit 1
-    printf '%s\n' "${FAKE_FILES:-src/a.ts}"
+    printf '%s\n' "${FAKE_FILES:-src/a.ts}" | awk '{ print "modified\t" $0 "\t" }'
+    ;;
+  *"/pulls/"*)
+    printf 'dorian\tUser\tmade-up/repo\trelease/v1.3.0\t%s\t1\n' "$(printf '3%.0s' {1..40})"
     ;;
   *"contents/VERSION?ref="*)
     [ "${FAKE_FAIL:-}" = version ] && exit 1
@@ -53,6 +58,7 @@ case " ${FAKE_NPM-1.2.3} " in *" $ver "*) printf 200 ;; *) printf 404 ;; esac
 EOF
 chmod +x "$tmp/gh" "$tmp/curl"
 export GH="$tmp/gh" CURL="$tmp/curl" GH_LOG="$tmp/gh.log" REPO=made-up/repo MERGE_FREEZE=
+export PR_BASE_REF=main PR_AUTHOR=dorian PR_AUTHOR_TYPE=User PR_HEAD_REPO=made-up/repo PR_HEAD_REF=release/v1.3.0
 
 B=1111111111111111111111111111111111111111
 H=2222222222222222222222222222222222222222
@@ -86,7 +92,10 @@ check 'main ahead of npm (a release being cut) fails' 1 "$rc"
 check 'it says a release is being cut' yes "$(has "$out" 'a release is being cut')"
 
 FAKE_FILES=$'VERSION\nCHANGELOG.md' FAKE_VERSION=1.3.0 FAKE_NPM=1.2.3 run pr 12
-check 'a release PR passes on the PR (the queue checks it is alone)' 0 "$rc"
+check 'a hand release no freeze names fails (rule 2)' 1 "$rc"
+check 'it says MERGE_FREEZE must name it' yes "$(has "$out" 'needs MERGE_FREEZE to name it')"
+MERGE_FREEZE='12 release 1.3.0' FAKE_FILES=$'VERSION\nCHANGELOG.md' FAKE_VERSION=1.3.0 FAKE_NPM=1.2.3 run pr 12
+check 'a hand release MERGE_FREEZE names passes on the PR (the queue checks it is alone)' 0 "$rc"
 
 MERGE_FREEZE='4200 cutting 1.3.0' run pr 12
 check 'a freeze stops other PRs' 1 "$rc"
@@ -126,21 +135,21 @@ check 'an entry queued behind an unpublished release fails' 1 "$rc"
 check 'it names the version it would land on' yes "$(has "$out" 'would land on 1.3.0')"
 unset "FAKE_VERSION_$H"
 
-FAKE_FILES=VERSION FAKE_COMMITS=1 run group 12 "$B" "$H"
-check 'a release alone in its group passes' 0 "$rc"
+MERGE_FREEZE='12 release' FAKE_FILES=VERSION FAKE_COMMITS=1 run group 12 "$B" "$H"
+check 'a hand release alone in its group passes' 0 "$rc"
 check 'it compares base...head' yes "$(has "$(cat "$GH_LOG")" "compare/$B...$H")"
 
-FAKE_FILES=VERSION FAKE_COMMITS=3 run group 12 "$B" "$H"
+MERGE_FREEZE='12 release' FAKE_FILES=VERSION FAKE_COMMITS=3 run group 12 "$B" "$H"
 check 'a release with PRs ahead of it fails' 1 "$rc"
 check 'it says how many commits the group holds' yes "$(has "$out" 'holds 3 commits')"
 
-FAKE_FILES=VERSION FAKE_VERSION=1.2.3 FAKE_NPM=1.2.2 run group 12 "$B" "$H"
+MERGE_FREEZE='12 release' FAKE_FILES=VERSION FAKE_VERSION=1.2.3 FAKE_NPM=1.2.2 run group 12 "$B" "$H"
 check 'a release whose previous release is not on npm fails' 1 "$rc"
 
 MERGE_FREEZE='4200 cutting' run group 12 "$B" "$H"
 check 'a freeze stops queue entries too' 1 "$rc"
 
-FAKE_FILES=VERSION FAKE_FAIL=compare run group 12 "$B" "$H"
+MERGE_FREEZE='12 release' FAKE_FILES=VERSION FAKE_FAIL=compare run group 12 "$B" "$H"
 check 'an unreadable compare is exit 2' 2 "$rc"
 run group 12 "$B" abc
 check 'a short SHA is a usage error' 2 "$rc"
@@ -154,19 +163,33 @@ FAKE_VERSION=1.3.0 FAKE_NPM=1.2.3 run open
 check 'closed while a release is being cut' 1 "$rc"
 
 # --- rerun-list ---
-cat >"$tmp/runs.json" <<'EOF'
-[
-  {"databaseId": 1, "headSha": "aaa", "conclusion": "failure", "createdAt": "2026-11-23T10:00:00Z"},
-  {"databaseId": 2, "headSha": "aaa", "conclusion": "success", "createdAt": "2026-11-23T11:00:00Z"},
-  {"databaseId": 3, "headSha": "bbb", "conclusion": "success", "createdAt": "2026-11-23T10:00:00Z"},
-  {"databaseId": 4, "headSha": "bbb", "conclusion": "failure", "createdAt": "2026-11-23T11:00:00Z"},
-  {"databaseId": 5, "headSha": "ccc", "conclusion": "failure", "createdAt": "2026-11-23T11:00:00Z"},
-  {"databaseId": 6, "headSha": "ddd", "conclusion": "cancelled", "createdAt": "2026-11-23T11:00:00Z"}
-]
-EOF
-printf 'aaa\nbbb\nddd\n' >"$tmp/heads.txt"
+# Runs by workflow id, as release-window-refresh.yml lists them: the
+# repository's own release-window (R), the copy organization ruleset 28474099
+# runs in its place (S), and another workflow (O) whose run is also named
+# release-window.
+R=$(jq -n -L "$repo_root/.github/scripts" 'include "required-workflow-runs"; required_workflows["release-window"].repo')
+S=$(jq -n -L "$repo_root/.github/scripts" 'include "required-workflow-runs"; required_workflows["release-window"].ruleset')
+r() { printf '{"id":%s,"workflow_id":%s,"head_sha":"%s","conclusion":"%s","created_at":"2026-11-23T%s:00:00Z"}\n' "$@"; }
+{
+  r 1 "$R" aaa failure 10
+  r 2 "$R" aaa success 11
+  r 3 "$R" bbb success 10
+  r 4 "$R" bbb failure 11
+  r 5 "$R" ccc failure 11
+  r 6 "$R" ddd cancelled 11
+} >"$tmp/runs.json"
+printf 'aaa\nbbb\nddd\neee\nfff\n' >"$tmp/heads.txt"
 run rerun-list "$tmp/runs.json" "$tmp/heads.txt"
 check 'rerun-list picks the latest failed run of an open head only' 4 "$out"
+{ r 7 "$S" eee failure 10; r 8 999 eee failure 11; } >"$tmp/runs.json"
+run rerun-list "$tmp/runs.json" "$tmp/heads.txt"
+check 'rerun-list finds the ruleset copy, and never a run of another workflow' 7 "$out"
+{ r 9 "$R" fff failure 10; r 10 999 fff failure 11; } >"$tmp/runs.json"
+run rerun-list "$tmp/runs.json" "$tmp/heads.txt"
+check 'rerun-list finds the repository copy when the ruleset copy is absent' 9 "$out"
+{ r 11 "$S" eee failure 10; r 12 "$R" eee failure 11; r 13 "$S" fff success 11; r 14 "$R" fff failure 10; } >"$tmp/runs.json"
+run rerun-list "$tmp/runs.json" "$tmp/heads.txt"
+check "rerun-list takes each copy's latest run on its own" '11 12 14' "$(sort -n <<<"$out" | tr '\n' ' ' | sed 's/ $//')"
 
 # --- usage ---
 run

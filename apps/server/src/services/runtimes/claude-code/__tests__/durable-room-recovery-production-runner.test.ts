@@ -307,7 +307,7 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
     service = h.service;
     const room = h.service.createRoom(
       { kind: 'channel', title: 'Actual recovery', members: [], agentPaths: [home] },
-      h.human
+      h.viewer
     );
     const authorId = h.authors.resolveAgent(home, 'Fixture').id;
     const prior = randomUUID();
@@ -350,12 +350,7 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
       [terminalSource],
       'actual-runtime-oracle'
     );
-    const notices = new HandoffTerminalNotices(
-      h.store.handoffOutbox,
-      terminalSource,
-      acceptance,
-      () => {}
-    );
+    const notices = new HandoffTerminalNotices(h.store.handoffOutbox, terminalSource, acceptance);
     h.service.handoffs.initializeDurable(() => notices.flush());
     const launches: Array<{ id: string; options: Options }> = [];
     const oldText = 'Prior instruction never to replay.';

@@ -573,44 +573,112 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
       });
     });
 
-    it('GET /:id routes to test-mode runtime', async () => {
-      const testModeSpy = vi.spyOn(testMode, 'getSession');
-      const claudeSpy = vi.spyOn(claude, 'getSession');
-
-      const res = await request(testServer).get(`/api/sessions/${TEST_MODE_SESSION}`);
-
-      expect(testModeSpy).toHaveBeenCalled();
-      expect(claudeSpy).not.toHaveBeenCalled();
-      // TestModeRuntime.getSession returns null → 404 Session not found.
-      expect(res.status).toBe(404);
-    });
-
-    it('GET /:id/tasks routes to test-mode runtime', async () => {
-      const testModeSpy = vi.spyOn(testMode, 'getSessionTasks');
-      const claudeSpy = vi.spyOn(claude, 'getSessionTasks');
-
-      const res = await request(testServer).get(`/api/sessions/${TEST_MODE_SESSION}/tasks`);
-
-      expect(testModeSpy).toHaveBeenCalled();
-      expect(claudeSpy).not.toHaveBeenCalled();
-      expect(res.status).toBe(200);
-      expect(res.body).toEqual({ tasks: [] });
-    });
-
-    it('GET /:id/messages routes to test-mode runtime', async () => {
-      const testModeSpy = vi.spyOn(testMode, 'getMessageHistory');
-      const claudeSpy = vi.spyOn(claude, 'getMessageHistory');
-
+    // One row per handler: the session-owned runtime answers and Claude is never asked.
+    it.each([
+      { name: 'GET /:id', method: 'get', path: '', spy: 'getSession', status: 404 },
+      {
+        name: 'GET /:id/tasks',
+        method: 'get',
+        path: '/tasks',
+        spy: 'getSessionTasks',
+        status: 200,
+        body: { tasks: [] },
+      },
       // The session never ran, so like Claude Code the test runtime holds no folder for it
       // (DOR-5035): the caller names one.
-      const res = await request(testServer).get(
-        `/api/sessions/${TEST_MODE_SESSION}/messages?cwd=${encodeURIComponent('/tmp/dork-test-cwd')}`
-      );
+      {
+        name: 'GET /:id/messages',
+        method: 'get',
+        path: `/messages?cwd=${encodeURIComponent('/tmp/dork-test-cwd')}`,
+        spy: 'getMessageHistory',
+        status: 200,
+        body: { messages: [] },
+      },
+      {
+        name: 'POST /:id/fork',
+        method: 'post',
+        path: '/fork',
+        send: {},
+        spy: 'forkSession',
+        status: 404,
+        code: 'session_not_found',
+      },
+      {
+        name: 'POST /:id/reload-plugins',
+        method: 'post',
+        path: '/reload-plugins',
+        spy: 'reloadPlugins',
+        status: 409,
+        code: 'conflict',
+      },
+      // test-mode.approveTool returns false, hasSession returns false → 404.
+      {
+        name: 'POST /:id/answers (approve)',
+        method: 'post',
+        path: '/answers',
+        send: { kind: 'approve', toolCallId: 'tc-1' },
+        spy: 'approveTool',
+        status: 404,
+      },
+      {
+        name: 'POST /:id/answers (deny)',
+        method: 'post',
+        path: '/answers',
+        send: { kind: 'deny', toolCallId: 'tc-1' },
+        spy: 'approveTool',
+      },
+      {
+        name: 'POST /:id/answers (batch-approve)',
+        method: 'post',
+        path: '/answers',
+        send: { kind: 'approve-batch', toolCallIds: ['tc-1', 'tc-2'] },
+        spy: 'approveTool',
+        times: 2,
+        status: 200,
+      },
+      {
+        name: 'POST /:id/answers (batch-deny)',
+        method: 'post',
+        path: '/answers',
+        send: { kind: 'deny-batch', toolCallIds: ['tc-1'] },
+        spy: 'approveTool',
+        times: 1,
+        status: 200,
+      },
+      {
+        name: 'POST /:id/answers (submit-answers)',
+        method: 'post',
+        path: '/answers',
+        send: { kind: 'answer', toolCallId: 'tc-1', answers: { '0': 'A' } },
+        spy: 'submitAnswers',
+      },
+      {
+        name: 'POST /:id/answers (submit-elicitation)',
+        method: 'post',
+        path: '/answers',
+        send: { kind: 'elicitation', interactionId: 'e-1', action: 'accept' },
+        spy: 'submitElicitation',
+      },
+      {
+        name: 'DELETE /:id/tasks/:taskId',
+        method: 'delete',
+        path: '/tasks/task-1',
+        spy: 'stopTask',
+      },
+    ] as const)('$name routes to test-mode runtime', async (row) => {
+      const testModeSpy = vi.spyOn(testMode, row.spy);
+      const claudeSpy = vi.spyOn(claude, row.spy);
 
-      expect(testModeSpy).toHaveBeenCalled();
+      const url = `/api/sessions/${TEST_MODE_SESSION}${row.path}`;
+      const pending = request(testServer)[row.method](url);
+      const res = await ('send' in row ? pending.send(row.send) : pending);
+
+      if (row.times !== undefined) expect(testModeSpy).toHaveBeenCalledTimes(row.times);
+      else expect(testModeSpy).toHaveBeenCalled();
       expect(claudeSpy).not.toHaveBeenCalled();
-      expect(res.status).toBe(200);
-      expect(res.body).toEqual({ messages: [] });
+      if ('status' in row) expect(res.status).toBe(row.status);
+      if ('body' in row) expect(res.body).toEqual(row.body);
+      if ('code' in row) expect(res.body.code).toBe(row.code);
     });
 
     it('PATCH /:id routes to test-mode runtime', async () => {
@@ -630,34 +698,6 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
       expect(res.status).toBe(200);
       expect(res.body).toMatchObject({ id: TEST_MODE_SESSION, model: 'scripted-model' });
       expect(testMode.hasSession(TEST_MODE_SESSION)).toBe(false);
-    });
-
-    it('POST /:id/fork routes to test-mode runtime', async () => {
-      const testModeSpy = vi.spyOn(testMode, 'forkSession');
-      const claudeSpy = vi.spyOn(claude, 'forkSession');
-
-      const res = await request(testServer)
-        .post(`/api/sessions/${TEST_MODE_SESSION}/fork`)
-        .send({});
-
-      expect(testModeSpy).toHaveBeenCalled();
-      expect(claudeSpy).not.toHaveBeenCalled();
-      expect(res.status).toBe(404); // TestModeRuntime returns null → FORK_FAILED
-      expect(res.body.code).toBe('session_not_found');
-    });
-
-    it('POST /:id/reload-plugins routes to test-mode runtime', async () => {
-      const testModeSpy = vi.spyOn(testMode, 'reloadPlugins');
-      const claudeSpy = vi.spyOn(claude, 'reloadPlugins');
-
-      const res = await request(testServer).post(
-        `/api/sessions/${TEST_MODE_SESSION}/reload-plugins`
-      );
-
-      expect(testModeSpy).toHaveBeenCalled();
-      expect(claudeSpy).not.toHaveBeenCalled();
-      expect(res.status).toBe(409);
-      expect(res.body.code).toBe('conflict');
     });
 
     it('POST /:id/reload-plugins answers 504, not "send a message first", when the agent never confirms (DOR-1301)', async () => {
@@ -737,92 +777,6 @@ describe('sessions route — multi-runtime routing (real registry + real DB)', (
       });
       expect(resumed.frames.some((f) => f.event === 'snapshot')).toBe(false);
       expect(resumed.frames.map((f) => f.event)).toEqual(['text_delta', 'turn_end']);
-    });
-
-    it('POST /:id/answers (approve) routes to test-mode runtime', async () => {
-      const testModeSpy = vi.spyOn(testMode, 'approveTool');
-      const claudeSpy = vi.spyOn(claude, 'approveTool');
-
-      const res = await request(testServer)
-        .post(`/api/sessions/${TEST_MODE_SESSION}/answers`)
-        .send({ kind: 'approve', toolCallId: 'tc-1' });
-
-      expect(testModeSpy).toHaveBeenCalled();
-      expect(claudeSpy).not.toHaveBeenCalled();
-      // test-mode.approveTool returns false, hasSession returns false → 404.
-      expect(res.status).toBe(404);
-    });
-
-    it('POST /:id/answers (deny) routes to test-mode runtime', async () => {
-      const testModeSpy = vi.spyOn(testMode, 'approveTool');
-      const claudeSpy = vi.spyOn(claude, 'approveTool');
-
-      await request(testServer)
-        .post(`/api/sessions/${TEST_MODE_SESSION}/answers`)
-        .send({ kind: 'deny', toolCallId: 'tc-1' });
-
-      expect(testModeSpy).toHaveBeenCalled();
-      expect(claudeSpy).not.toHaveBeenCalled();
-    });
-
-    it('POST /:id/answers (batch-approve) routes to test-mode runtime', async () => {
-      const testModeSpy = vi.spyOn(testMode, 'approveTool');
-      const claudeSpy = vi.spyOn(claude, 'approveTool');
-
-      const res = await request(testServer)
-        .post(`/api/sessions/${TEST_MODE_SESSION}/answers`)
-        .send({ kind: 'approve-batch', toolCallIds: ['tc-1', 'tc-2'] });
-
-      expect(testModeSpy).toHaveBeenCalledTimes(2);
-      expect(claudeSpy).not.toHaveBeenCalled();
-      expect(res.status).toBe(200);
-    });
-
-    it('POST /:id/answers (batch-deny) routes to test-mode runtime', async () => {
-      const testModeSpy = vi.spyOn(testMode, 'approveTool');
-      const claudeSpy = vi.spyOn(claude, 'approveTool');
-
-      const res = await request(testServer)
-        .post(`/api/sessions/${TEST_MODE_SESSION}/answers`)
-        .send({ kind: 'deny-batch', toolCallIds: ['tc-1'] });
-
-      expect(testModeSpy).toHaveBeenCalledTimes(1);
-      expect(claudeSpy).not.toHaveBeenCalled();
-      expect(res.status).toBe(200);
-    });
-
-    it('POST /:id/answers (submit-answers) routes to test-mode runtime', async () => {
-      const testModeSpy = vi.spyOn(testMode, 'submitAnswers');
-      const claudeSpy = vi.spyOn(claude, 'submitAnswers');
-
-      await request(testServer)
-        .post(`/api/sessions/${TEST_MODE_SESSION}/answers`)
-        .send({ kind: 'answer', toolCallId: 'tc-1', answers: { '0': 'A' } });
-
-      expect(testModeSpy).toHaveBeenCalled();
-      expect(claudeSpy).not.toHaveBeenCalled();
-    });
-
-    it('POST /:id/answers (submit-elicitation) routes to test-mode runtime', async () => {
-      const testModeSpy = vi.spyOn(testMode, 'submitElicitation');
-      const claudeSpy = vi.spyOn(claude, 'submitElicitation');
-
-      await request(testServer)
-        .post(`/api/sessions/${TEST_MODE_SESSION}/answers`)
-        .send({ kind: 'elicitation', interactionId: 'e-1', action: 'accept' });
-
-      expect(testModeSpy).toHaveBeenCalled();
-      expect(claudeSpy).not.toHaveBeenCalled();
-    });
-
-    it('POST /:id/tasks/:taskId/stop routes to test-mode runtime', async () => {
-      const testModeSpy = vi.spyOn(testMode, 'stopTask');
-      const claudeSpy = vi.spyOn(claude, 'stopTask');
-
-      await request(testServer).post(`/api/sessions/${TEST_MODE_SESSION}/tasks/task-1/stop`);
-
-      expect(testModeSpy).toHaveBeenCalled();
-      expect(claudeSpy).not.toHaveBeenCalled();
     });
 
     it('POST /:id/interrupt routes to test-mode runtime', async () => {

@@ -40,6 +40,9 @@ import {
 import { isTeammateEntry } from '../limits/space-teammates.js';
 import { agentKey } from '../room-claims.js';
 import type { RoomService } from '../room-service.js';
+import { authorRoomViewer } from '../../core/member-checks/member-gate.js';
+import { roomAuthorFactsById } from '../service/room-author-facts.js';
+import { roomWorkSpace } from '../service/room-work-space.js';
 import { projectEntry, UNTRUSTED_NOTE } from '../service/room-entry-projection.js';
 
 /** The most unseen messages a held post hands back; the newest are kept. */
@@ -130,8 +133,12 @@ export function unseenPosts(rooms: RoomService, roomId: string, authorId: string
     rooms.readCursorFor(roomId, authorId) ?? -1,
     seenThrough.get(agentKey(roomId, authorId)) ?? -1
   );
+  const viewer = authorRoomViewer(
+    roomAuthorFactsById(rooms.authorRegistry, authorId),
+    roomWorkSpace()
+  );
   return rooms
-    .readHistory(roomId, authorId, { limit: STALE_POST_SHOWN_MAX })
+    .readHistory(roomId, viewer, { limit: STALE_POST_SHOWN_MAX })
     .filter((entry) => entry.seq > floor && entry.kind === 'post' && entry.authorId !== authorId)
     .reverse();
 }

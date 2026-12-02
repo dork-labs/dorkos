@@ -13,6 +13,7 @@ import { createShellRefusalRecorder, type AuditToolHookOptions } from '../audit-
 import { resolveClaudeRootSet } from '../claude-config-dir.js';
 import type { CeilingedMode } from '../turn-permission.js';
 import { goingOnWithoutCheck, guardHost } from './guard-service.js';
+import type { ShellGuardRoots } from './shell-check.js';
 import { createShellPathGuardHook } from './shell-path-guard.js';
 
 /** What a launch knows that the guard needs. */
@@ -32,6 +33,27 @@ export interface ShellGuardLaunch {
 }
 
 /**
+ * The folders one launch's shell guard checks a command against, read at call time, so a warm
+ * process sees an agent registered after it started.
+ *
+ * @param launch - What this launch knows.
+ */
+export function launchShellRoots(
+  launch: Pick<ShellGuardLaunch, 'cwd' | 'accountRoot' | 'env' | 'registry' | 'openHome'>
+): ShellGuardRoots {
+  const { cwd, accountRoot, env, registry, openHome } = launch;
+  return {
+    cwd,
+    dorkHome: resolveDorkHome(),
+    home: expandTilde('~'),
+    accounts: [...new Set([accountRoot, ...resolveClaudeRootSet()])],
+    env,
+    agentHomes: () => registry?.listWithPaths?.().map((agent) => agent.projectPath) ?? [],
+    ...(openHome ? { openHome } : {}),
+  };
+}
+
+/**
  * The `PreToolUse` registration: on the tools that take a shell command, with folders read at call time, so a warm process
  * sees an agent registered after it started.
  *
@@ -42,23 +64,14 @@ export function shellGuardMatcher(
   session: CeilingedMode<PermissionModeId>,
   launch: ShellGuardLaunch
 ): HookCallbackMatcher {
-  const { cwd, accountRoot, env, registry, openHome, audit } = launch;
   return {
     matcher: 'Bash|Monitor|PowerShell',
     hooks: [
       createShellPathGuardHook(session, {
-        roots: () => ({
-          cwd,
-          dorkHome: resolveDorkHome(),
-          home: expandTilde('~'),
-          accounts: [...new Set([accountRoot, ...resolveClaudeRootSet()])],
-          env,
-          agentHomes: () => registry?.listWithPaths?.().map((agent) => agent.projectPath) ?? [],
-          ...(openHome ? { openHome } : {}),
-        }),
+        roots: () => launchShellRoots(launch),
         check: (command, roots, reads) => guardHost().check(command, roots, reads),
         goingOnWithoutCheck,
-        recordRefusal: createShellRefusalRecorder(audit),
+        recordRefusal: createShellRefusalRecorder(launch.audit),
         log: logger,
       }),
     ],

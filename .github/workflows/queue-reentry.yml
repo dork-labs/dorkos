@@ -91,6 +91,7 @@ jobs:
             scripts/queue-repeat-guard.sh
             scripts/should-arm-automerge.sh
             ci/required-checks.json
+            .github/scripts/required-workflow-runs.jq
           sparse-checkout-cone-mode: false
 
       - name: Mint the merge-tail app token
