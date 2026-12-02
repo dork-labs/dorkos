@@ -22,6 +22,7 @@ import type { AuditActor } from '@dorkos/shared/audit-schemas';
 import { recordRuntimeToolCall, toolActorOf } from '../../audit/record-tool-use.js';
 import { logger } from '../../../lib/logger.js';
 import type { ShellRefusalRecorder } from './shell-guard/shell-path-guard.js';
+import { UNCLEAR_AUDIT_WORDS } from './shell-guard/refusal-words.js';
 import type { ShellRefusalVerdict } from './shell-guard/verdict.js';
 
 /** What the hooks need to know about the turn that launched the process. */
@@ -88,7 +89,7 @@ export function createAuditToolHook(options: AuditToolHookOptions): HookCallback
  * was once recorded as a setup-file write (DOR-4304).
  */
 const SHELL_REFUSAL_REASONS: Record<ShellRefusalVerdict, string> = {
-  writes: 'Refused: It changes an agent’s setup files.',
+  writes: 'Refused: It changes an agent’s setup files or another protected file.',
   unreadable: 'Refused: Too long or complex to check.',
   unclear: 'Refused: Couldn’t tell which file it writes.',
   failed: 'Refused: The check couldn’t finish reading it.',
@@ -102,7 +103,7 @@ const SHELL_REFUSAL_REASONS: Record<ShellRefusalVerdict, string> = {
  * @param options - The session and the launching turn.
  */
 export function createShellRefusalRecorder(options: AuditToolHookOptions): ShellRefusalRecorder {
-  return ({ toolName, toolUseId, command, agentId, verdict }) => {
+  return ({ toolName, toolUseId, command, agentId, verdict, why }) => {
     try {
       const actor = toolActorOf('claude-code', options.turn);
       if (!actor) return;
@@ -117,7 +118,10 @@ export function createShellRefusalRecorder(options: AuditToolHookOptions): Shell
           ...(agentId ? { helperId: agentId } : {}),
         },
         'refused',
-        SHELL_REFUSAL_REASONS[verdict]
+        // A fixed line per reason, so refusals can be counted by why; never the command.
+        verdict === 'unclear' && why
+          ? `${SHELL_REFUSAL_REASONS.unclear.slice(0, -1)}: ${UNCLEAR_AUDIT_WORDS[why]}.`
+          : SHELL_REFUSAL_REASONS[verdict]
       );
     } catch (err) {
       // The refusal stands whether or not it could be written down.

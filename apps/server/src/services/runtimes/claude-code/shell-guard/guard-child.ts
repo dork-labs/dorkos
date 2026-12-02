@@ -10,6 +10,7 @@
  * @module services/runtimes/claude-code/shell-guard/guard-child
  */
 import path from 'node:path';
+import { checkShellCall } from './refusal-words.js';
 import { checkShellCommand } from './shell-check.js';
 import type { GuardAnswer, GuardReady, GuardRequest } from './guard-protocol.js';
 
@@ -45,7 +46,7 @@ async function main(): Promise<void> {
   process.on('message', (request: GuardRequest) => {
     const { id, command, roots, reads } = request;
     const { agentHomes, ...folders } = roots;
-    void checkShellCommand(command, { ...folders, agentHomes: () => agentHomes }, reads).then(
+    void checkShellCall(command, { ...folders, agentHomes: () => agentHomes }, reads).then(
       (answer) => process.send?.({ type: 'answer', id, answer } satisfies GuardAnswer)
     );
   });

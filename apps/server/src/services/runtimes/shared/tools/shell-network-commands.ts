@@ -310,6 +310,8 @@ export function segmentFetches(segment: ShellSegment, depth = 0): boolean {
   ) {
     return false;
   }
+  // A shell's own network file is a reach whatever runs: `exec 3<>/dev/tcp/…` has no program.
+  if ([...segment.words, ...segment.redirects].some((word) => SOCKET_FILE.test(word))) return true;
   const { verb: rawVerb, args } = commandOf(segment);
   const verb = programName(rawVerb);
   if (!verb) return false;
@@ -317,7 +319,6 @@ export function segmentFetches(segment: ShellSegment, depth = 0): boolean {
   if (/[$`]/.test(verb)) return true;
   if (NETWORK_PROGRAMS.has(verb) || PACKAGE_RUNNERS.has(verb)) return true;
   if (namesAWebAddress(verb, segment, args)) return true;
-  if ([...segment.words, ...segment.redirects].some((word) => SOCKET_FILE.test(word))) return true;
   if (verb === 'openssl') return OPENSSL_CONNECTS.has(positionals(args, NO_VALUE_FLAGS)[0] ?? '');
   if (verb === 'osascript' && appleScriptFetches([...args, ...segment.scripts], depth)) return true;
   if (verb === 'git') return gitFetches(args, depth);

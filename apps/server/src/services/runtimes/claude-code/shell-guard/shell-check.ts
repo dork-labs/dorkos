@@ -20,8 +20,10 @@ import {
 } from '../../../core/protected-paths/protected-paths.js';
 import { realLocation } from '../tool-gate/held-turn-reads.js';
 import { cookieStoreRules, namesCookieStore, writesCookieStore } from './cookie-store-writes.js';
+import { desktopDataTest } from './desktop-data.js';
 import { protectedWrites } from './protected-writes.js';
-import { NO_START, startingFolder } from './call-folder.js';
+import { scriptWrites, sqliteOpen } from './script-writes.js';
+import { startingFolder } from './call-folder.js';
 import {
   commandOf,
   INTERPRETERS,
@@ -32,32 +34,10 @@ import {
 } from './shell-command.js';
 import type { ShellSegment } from './shell-words.js';
 import type { ShellWriteVerdict } from './verdict.js';
+import type { UnclearWhy } from './word-exactness.js';
 
-/**
- * The desktop app's data folders as a command's text names them, from the app-data folder down
- * (`Application Support/DorkOS`), so a command that builds the rest some other way still matches.
- */
-const DESKTOP_FOLDER_TEXT = new RegExp(
-  `(?:${[...new Set(DESKTOP_APP_DATA_FOLDERS.map((folder) => folder.replace(/^Library\//, '')))]
-    .map((name) => name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-    .join('|')})(?![a-z0-9_.-])`
-);
-
-/**
- * Whether a command's text names one of the desktop app's data folders, in any case and with any
- * quoting or escaped spaces (DOR-3613). It holds the person's sign-in and nothing an agent needs,
- * so asking on a mere mention costs little, and it catches a command that reaches the folder in a
- * way the path reading misses.
- */
-function namesDesktopAppData(command: string): boolean {
-  const text = command
-    .replace(/\\ /g, ' ')
-    .replace(/['"`]/g, '')
-    .replace(/\\/g, '/')
-    .replace(/\/+/g, '/')
-    .toLowerCase();
-  return DESKTOP_FOLDER_TEXT.test(text);
-}
+/** Whether a command's text names one of the desktop app's data folders (DOR-3613). */
+const namesDesktopAppData = desktopDataTest(DESKTOP_APP_DATA_FOLDERS);
 
 /** A command this long is not read at all, and is refused. */
 const MAX_COMMAND = 256 * 1024;
@@ -118,12 +98,6 @@ const OUTPUT_FLAGS: Readonly<Record<string, readonly string[]>> = {
 };
 /** The `git` subcommands that rewrite files in the working tree. */
 const GIT_WRITERS = new Set(['checkout', 'restore', 'mv', 'rm', 'apply', 'clean']);
-/**
- * Calls in a script that write files. Without one, a named path is only a mention. Named narrowly:
- * a hard refusal has no way past it, and `.replace(` or `stdout.write(` writes no file.
- */
-const SCRIPT_WRITES =
-  /(?<!stdout|stderr)\.write\(|\b(write_text|write_bytes|writeFile\w*|appendFile\w*|copyFile\w*|unlink\w*|rename\w*|rmdir\w*|rmSync|rmtree|mkdir\w*|truncate\w*|symlink\w*|os\.remove|fs\.rm|shutil\.\w+)\b|\bopen\s*\([^)]*['"][rbt]*[wax+][rwaxbt+]*['"]/;
 
 /** A path rule: a compiled test below a fixed folder. */
 interface RootRule {
@@ -166,6 +140,13 @@ export interface ShellGuardRoots {
    * runtime with no other stop on its shell: OpenCode and Doe (DOR-4522).
    */
   protectedWrites?: boolean;
+  /**
+   * Whether a write the check can't read exactly is refused as `unclear` (DOR-5469). Every
+   * runtime's launch turns it on; left out, the check reads only what it read before.
+   */
+  unclearRefuses?: boolean;
+  /** The shell that runs the command, recorded per launch; left out, it is unknown (Z1). */
+  shell?: 'bash' | 'zsh' | 'sh' | 'unknown';
 }
 
 /** A shared path's name as a regex body: `*` stays inside one name. */
@@ -517,8 +498,10 @@ export function writtenWords(segment: ShellSegment, previous?: ShellSegment): Wr
   }
   if (verb === 'patch') written.push(...operands.map((word) => plain(word)));
   // A database tool can write the file it opens, so its file counts as written: a cookie store
-  // takes a planted row as easily as a copied file (DOR-4136).
-  if (verb === 'sqlite3' && operands[0] !== undefined) written.push(plain(operands[0]));
+  // takes a planted row as easily as a copied file (DOR-4136). Only `-safe` with a read-only open
+  // reads it and nothing more (`sqliteOpen`, DOR-5469).
+  const database = verb === 'sqlite3' ? sqliteOpen(args) : undefined;
+  if (database && !database.reads) written.push(plain(database.database));
   if (verb === 'git') {
     const rest = args[0] === '-C' ? args.slice(2) : args;
     const sub = rest.find((arg, i) => !arg.startsWith('-') && !/^-c$/.test(rest[i - 1] ?? ''));
@@ -551,7 +534,7 @@ export function writtenWords(segment: ShellSegment, previous?: ShellSegment): Wr
   // A shell's script was already read as commands of its own, so only other programs' scripts.
   if (!SHELLS.has(verb)) {
     for (const script of scriptTexts(segment)) {
-      if (script.length > MAX_SCRIPT_SCAN || SCRIPT_WRITES.test(script)) {
+      if (script.length > MAX_SCRIPT_SCAN || scriptWrites(script)) {
         written.push({ word: script, whole: false, pieces: true });
       }
     }
@@ -615,7 +598,7 @@ export function shellWriteVerdict(command: string, roots: ShellGuardRoots): Shel
   // spelling is refused outright: nothing an agent needs lives there (DOR-4136).
   const namesDesktop = !full && namesDesktopAppData(command);
   const guarded = (name: string): boolean => namesSetup(name) || namesCookieStore(name);
-  for (const [index, { segment, cwd }] of segments.entries()) {
+  for (const [index, { segment, cwd, fromStart }] of segments.entries()) {
     const written = writtenWords(segment, segments[index - 1]?.segment);
     earlier.folderMoved ||= ['cd', 'pushd', 'popd'].includes(commandOf(segment).verb);
     if (namesDesktop && written.length > 0) return 'writes';
@@ -628,12 +611,12 @@ export function shellWriteVerdict(command: string, roots: ShellGuardRoots): Shel
       // Removing a whole folder can reach a home by any name, so nothing narrows that one.
       const keep = (name: string) => guarded(name) || listed?.mayName(name, cwd) === true;
       const options = { pieces, writingFrom: cwd, ...(whole ? {} : { keep }) };
-      const targets = resolve(word, options)?.paths ?? null;
-      if (targets === null) return 'unreadable';
-      // A relative target of a call whose folder isn't known names no folder this can check.
-      if (roots.start === null && targets.some((one) => one.includes(NO_START))) {
-        return 'unreadable';
-      }
+      const resolved = resolve(word, options);
+      if (resolved === null) return 'unreadable';
+      const targets = resolved.paths;
+      // A call whose folder isn't known: a word relative to it names no folder this can check,
+      // decided from the word itself and the `cd`s before it (Security F2).
+      if (roots.start === null && fromStart && (resolved.relative || pieces)) return 'unreadable';
       for (const target of targets) {
         if (reaches(target, whole) || reaches(realLocation(target), whole)) return 'writes';
         earlier.changed.push(target);
@@ -668,6 +651,10 @@ export interface ShellCheckAnswer {
   write: ShellWriteVerdict;
   /** Always `false` when the read side was not asked for. */
   reaches: boolean;
+  /** For `unclear`: why a write target can't be read exactly (`refusal-words.ts`). */
+  why?: UnclearWhy;
+  /** What a refused write is about, when its words say more: DorkOS's own database. */
+  about?: 'database';
 }
 
 /**

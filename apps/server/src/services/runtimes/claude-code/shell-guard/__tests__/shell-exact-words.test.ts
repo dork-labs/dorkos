@@ -2,7 +2,7 @@
  * Whether the shell reader knows a word exactly, and why not (`word-exactness.ts`), and the
  * parser fixes that ride with it: a here-string and arithmetic `<<` never open a heredoc.
  *
- * Nothing refuses on the exactness field yet; these rows pin what it says.
+ * These rows pin what the field says; the guard's rule refuses on it (`exact-targets.ts`).
  *
  * @vitest-environment node
  */
@@ -59,6 +59,8 @@ describe('a written-to word the reader knows exactly', () => {
     'echo x > ${PWD}/a',
     'echo x > "$(pwd)/a"',
     'X=a; echo x > $X',
+    // A name given more than one exact value reads as the set of them.
+    'X=a; X=b; echo y > $X',
     'for f in a b; do echo x > $f; done',
     'for a in 1; do for f in x y; do echo x > "$f"; done; done',
     "echo x > '$weird'",
@@ -94,7 +96,6 @@ describe('a written-to word the reader does not know exactly', () => {
     ['echo x > ${NOPE:-$SETUP}a', 'unknown-name'],
     ['echo x > ${PWD:-x}/a', 'unknown-name'],
     ['read f <<< x; echo y > $f', 'set-at-run-time'],
-    ['X=a; X=b; echo y > $X', 'set-at-run-time'],
     ['X=a; X+=b; echo y > $X', 'set-at-run-time'],
     ['X=$(echo a); echo y > $X', 'set-at-run-time'],
     ['printf -v X a; echo y > $X', 'set-at-run-time'],
@@ -148,6 +149,8 @@ describe('the guard now reads these as the shell does', () => {
     'E=; echo x > ${E:-$SETUP}settings.json',
     // A loop nested after `do` keeps its list.
     `for a in 1; do for d in ${agent}; do echo x > $d/.dork/agent.json; done; done`,
+    // A name given two exact values counts for both, the earlier one too.
+    `X=${agent}/.mcp.json; echo x > $X; X=/tmp/elsewhere`,
     // `+=` appends.
     `X=${agent}; X+=/.mcp.json; echo x > $X`,
   ])('%s writes a setup file', (command) => {
