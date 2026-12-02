@@ -87,7 +87,7 @@ export const followFolderCapability = defineCapability({
     removed: z.array(z.string()).describe('The ids put away with the last folder.'),
   }),
   surfaces: { http: { method: 'post', path: '/api/extensions/cwd-changed' } },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   invoke: async (deps, { cwd }) => {
     const { manager } = extensionPersonDepsOf(deps);
     try {

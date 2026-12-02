@@ -69,7 +69,7 @@ export const setDefaultAgentCapability = defineCapability({
   }),
   output: z.object({ success: z.literal(true), defaultAgent: z.string() }),
   surfaces: { http: { method: 'put', path: '/api/config/agents/defaultAgent' } },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   invoke: async (deps, { value }) => {
     const { write } = defaultAgentDepsOf(deps);
     if (typeof value !== 'string' || !value.trim()) {

@@ -629,8 +629,8 @@ export function createApprovalsRoutes(
         const person = personFromFacts(confirming);
         if (!('facts' in person)) return person;
         // The same network rule as the request: a confirmation finished on the network allows nothing.
-        const wifi = refuseApprovalYesFromNetwork(confirming);
-        if (wifi) return refused(problemBody('not_from_wifi', { detail: wifi.error }));
+        const network = refuseApprovalYesFromNetwork(confirming);
+        if (network) return refused(problemBody('not_from_wifi', { detail: network.error }));
         const spendAtConfirm = refuseSpend(confirming);
         if (spendAtConfirm) return refused(spendAtConfirm);
         return apply({ ...person, answeringFrom: from, confirmedWith: 'password' }, hash);
@@ -722,8 +722,8 @@ export function createApprovalsRoutes(
       // The network may only deny (DOR-3648). That covers every narrower network bar:
       // destructive (DOR-2969), raising what agents may do (DOR-3037) and a
       // paid run (DOR-4204 PR 2, Security Must 2).
-      const wifi = refuseApprovalYesFromNetwork(honoRequestFacts(c));
-      if (wifi) return problem(c, 'not_from_wifi', { detail: wifi.error });
+      const network = refuseApprovalYesFromNetwork(honoRequestFacts(c));
+      if (network) return problem(c, 'not_from_wifi', { detail: network.error });
     }
     const parsed = ApprovalDecisionBodySchema.safeParse(raw);
     if (!parsed.success) return validationProblem(c, parsed.error);

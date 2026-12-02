@@ -124,9 +124,9 @@ const REFUSED = { detail: NETWORK_RAISE_REFUSAL, code: 'not_from_wifi' };
 
 describe('making a schedule from the network', () => {
   it('gives one that names no mode Default, not the operator’s Full autonomy', async () => {
-    const wifi = await request(server).post('/api/tasks').set('x-test-via', 'wifi').send(body());
-    expect(wifi.status).toBe(201);
-    expect(store.getTask(wifi.body.id)?.permissionMode).toBe('default');
+    const network = await request(server).post('/api/tasks').set('x-test-via', 'wifi').send(body());
+    expect(network.status).toBe(201);
+    expect(store.getTask(network.body.id)?.permissionMode).toBe('default');
 
     const here = await request(server).post('/api/tasks').send(body());
     expect(store.getTask(here.body.id)?.permissionMode).toBe('bypassPermissions');

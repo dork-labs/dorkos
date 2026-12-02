@@ -145,7 +145,7 @@ export const workspacesReadPortsCapability = defineCapability({
     404: { description: '`not_found`: the folder is in no managed workspace.' },
   },
   surfaces: { http: { method: 'post', path: '/api/workspaces/ports' } },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   invoke: async (_deps, { path }) => {
     let workspace;
     try {

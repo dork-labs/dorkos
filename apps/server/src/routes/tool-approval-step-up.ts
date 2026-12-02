@@ -49,8 +49,8 @@ export function holdRemoteToolApproval(
   run: (facts: RequestFacts, hash: string) => Promise<StepUpCommitResult>
 ): Response | undefined {
   const facts = honoRequestFacts(c);
-  const wifi = refuseApprovalYesFromNetwork(facts);
-  if (wifi) return problem(c, 'not_from_wifi', { detail: wifi.error });
+  const network = refuseApprovalYesFromNetwork(facts);
+  if (network) return problem(c, 'not_from_wifi', { detail: network.error });
   if (!grantsPower({ kind: action.always ? 'runtime-tool-always' : 'runtime-tool-once' }))
     return undefined;
   if (deskGoesOnWithoutSheet(facts)) return undefined;

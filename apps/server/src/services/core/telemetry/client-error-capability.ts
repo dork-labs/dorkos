@@ -90,7 +90,7 @@ export const reportClientErrorCapability = defineCapability({
   input: ClientErrorInputSchema,
   output: z.object({ ok: z.literal(true) }),
   surfaces: { http: { method: 'post', path: '/api/errors', success: 202 } },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   invoke: async (deps, input) => {
     const parsed = ClientErrorBodySchema.safeParse(input);
     // Fire-and-forget: scrubbing and sending must never block or fail the request.

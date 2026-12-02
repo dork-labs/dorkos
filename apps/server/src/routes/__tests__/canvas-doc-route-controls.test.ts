@@ -384,18 +384,18 @@ describe('document route controls over the mounted app', () => {
     declare();
     // A real network sign-in: the session it mints is held to the network level.
     // The network takes no password; a device signs in by code (DOR-4744).
-    const wifi = (await networkSignInCookie(getAuth()!, 'localhost')).split('; ');
+    const network = (await networkSignInCookie(getAuth()!, 'localhost')).split('; ');
     const reviewed = await request(server)
       .post(`${endpoint()}/routes/helper/review`)
       .set('x-test-ingress', 'wifi')
-      .set('Cookie', wifi)
+      .set('Cookie', network)
       .send({ expiresAt: hour() });
     expect(reviewed.status).toBe(200);
     const approvalsBefore = db.select().from(approvalRows).all().length;
     const refused = await request(server)
       .put(`${endpoint()}/routes/helper/grant`)
       .set('x-test-ingress', 'wifi')
-      .set('Cookie', wifi)
+      .set('Cookie', network)
       .send({ expiresAt: reviewed.body.expiresAt, reviewHash: reviewed.body.reviewHash });
     expect(refused.status).toBe(403);
     expect(refused.body.code).toBe('not_from_wifi');
@@ -405,7 +405,7 @@ describe('document route controls over the mounted app', () => {
     const off = await request(server)
       .delete(`${endpoint()}/routes/helper/grant`)
       .set('x-test-ingress', 'wifi')
-      .set('Cookie', wifi)
+      .set('Cookie', network)
       .send({});
     expect(off.status).toBe(200);
     expect(grantRows().every((row) => row.revokedAt !== null)).toBe(true);

@@ -5,7 +5,7 @@
  *
  * A network sign-in reads through capabilities, but acts at the computer: an
  * `act` or `destructive` capability is refused before it runs unless it
- * declares a network mode (`wifi`). Any declared mode lets the call through;
+ * declares a network mode (`network`). Any declared mode lets the call through;
  * what each one then holds the call to is the handler's, read from request
  * facts (`context.request`), never from the mode.
  *
@@ -20,7 +20,7 @@ import type { CapabilityDefinition } from '../services/core/capabilities/capabil
  * @returns `true` for an `act` or `destructive` capability with no network mode.
  */
 export function mountRefusesNetwork(
-  capability: Pick<CapabilityDefinition, 'tier' | 'wifi'>
+  capability: Pick<CapabilityDefinition, 'tier' | 'network'>
 ): boolean {
-  return capability.tier !== 'observe' && capability.wifi === undefined;
+  return capability.tier !== 'observe' && capability.network === undefined;
 }

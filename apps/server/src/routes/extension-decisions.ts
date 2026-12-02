@@ -191,8 +191,10 @@ export function createExtensionDecisionsRoutes(
       const body = DecisionOfferRequestSchema.safeParse(readJsonBody(c, { emptyAs: {} }));
       if (!body.success)
         return validationProblem(c, body.error, { detail: 'Send { accept: true | false }.' });
-      const wifi = body.data.accept ? refuseApprovalYesFromNetwork(honoRequestFacts(c)) : undefined;
-      if (wifi) return problem(c, 'not_from_wifi', { detail: wifi.error });
+      const network = body.data.accept
+        ? refuseApprovalYesFromNetwork(honoRequestFacts(c))
+        : undefined;
+      if (network) return problem(c, 'not_from_wifi', { detail: network.error });
       // "Next time, on its own" is a standing yes: never from the network (DOR-2969).
       const standing = refuseStandingYesFromNetwork(honoRequestFacts(c), body.data.accept);
       if (standing) return problem(c, 'not_from_wifi', { detail: standing.error });

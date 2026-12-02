@@ -174,7 +174,7 @@ function openSocket(at: string, ingress: RequestIngress, cookie: string): Promis
 
 describe('the network level, end to end', () => {
   let tmpDir: string;
-  let wifi: string;
+  let network: string;
   let local: string;
   let db: Db;
 
@@ -217,7 +217,7 @@ describe('the network level, end to end', () => {
       .set(headersVia('direct', ''))
       .send({ email: EMAIL, password: PASSWORD, name: 'Owner' });
     expect(signUp.status).toBe(200);
-    wifi = await signInVia('wifi');
+    network = await signInVia('wifi');
     local = await signInVia('direct');
   });
 
@@ -228,7 +228,7 @@ describe('the network level, end to end', () => {
   it.each(REFUSED)(
     'refuses %s to a network sign-in, in a plain sentence',
     async (_l, method, at) => {
-      const res = await call(method, at, 'wifi', wifi);
+      const res = await call(method, at, 'wifi', network);
       expect(res.status).toBe(403);
       expect(res.body.code).toBe('not_from_wifi');
       expect(res.body.detail).toMatch(/^[A-Z].*\.$/);
@@ -242,26 +242,26 @@ describe('the network level, end to end', () => {
   });
 
   it.each(ALLOWED)('lets a network sign-in keep %s', async (_l, method, at) => {
-    const res = await call(method, at, 'wifi', wifi);
+    const res = await call(method, at, 'wifi', network);
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ reached: true });
   });
 
   it('refuses API keys over the network, reads included, before Better Auth sees them', async () => {
-    const list = await call('get', '/api/auth/api-key/list', 'wifi', wifi);
+    const list = await call('get', '/api/auth/api-key/list', 'wifi', network);
     expect(list.status).toBe(403);
     expect(list.body.code).toBe('not_from_wifi');
-    const create = await call('post', '/api/auth/api-key/create', 'wifi', wifi);
+    const create = await call('post', '/api/auth/api-key/create', 'wifi', network);
     expect(create.status).toBe(403);
     expect(create.body.code).toBe('not_from_wifi');
     expect((await call('get', '/api/auth/api-key/list', 'direct', local)).status).toBe(200);
   });
 
   it('refuses signing out everywhere through Better Auth, and keeps signing out yourself', async () => {
-    const all = await call('post', '/api/auth/revoke-other-sessions', 'wifi', wifi);
+    const all = await call('post', '/api/auth/revoke-other-sessions', 'wifi', network);
     expect(all.status).toBe(403);
     expect(all.body.code).toBe('not_from_wifi');
-    const who = await call('get', '/api/auth/get-session', 'wifi', wifi);
+    const who = await call('get', '/api/auth/get-session', 'wifi', network);
     expect(who.status).toBe(200);
     expect(who.body.session.route).toBe('wifi');
   });
@@ -269,7 +269,7 @@ describe('the network level, end to end', () => {
   it('refuses a network sign-in at /mcp even with a junk bearer beside it', async () => {
     const res = await request(target.server)
       .post('/mcp')
-      .set({ ...headersVia('wifi', wifi), authorization: 'Bearer not-a-real-key' })
+      .set({ ...headersVia('wifi', network), authorization: 'Bearer not-a-real-key' })
       .send({});
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('not_from_wifi');
@@ -288,7 +288,7 @@ describe('the network level, end to end', () => {
     expect(made.status).toBe(200);
     const facts = (authorization: string) => ({
       method: 'POST',
-      headers: { host: LOCAL, cookie: wifi, authorization },
+      headers: { host: LOCAL, cookie: network, authorization },
       peerAddress: '127.0.0.1',
       ingress: 'wifi' as const,
       body: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
@@ -309,12 +309,12 @@ describe('the network level, end to end', () => {
   });
 
   it("refuses the terminal's socket over the network and opens it at this computer", async () => {
-    expect(await openSocket('/api/terminal/t1/socket', 'wifi', wifi)).toBe('refused 403');
+    expect(await openSocket('/api/terminal/t1/socket', 'wifi', network)).toBe('refused 403');
     expect(await openSocket('/api/terminal/t1/socket', 'direct', local)).toBe('open');
   });
 
   it("keeps a chat's stream socket for a network sign-in", async () => {
-    expect(await openSocket('/api/sessions/s1/socket', 'wifi', wifi)).toBe('open');
+    expect(await openSocket('/api/sessions/s1/socket', 'wifi', network)).toBe('open');
   });
 
   // Today's answer, pinned (DOR-4978): the moved doors stay refused from the network by the same
@@ -331,7 +331,7 @@ describe('the network level, end to end', () => {
           .set({ wifiAgentTurnsAt: allowed ? new Date() : null })
           .where(eq(session.route, 'wifi'))
           .run();
-        const res = await call(method, at, 'wifi', wifi);
+        const res = await call(method, at, 'wifi', network);
         expect(res.status).toBe(403);
         expect(res.body).toMatchObject({ code: 'not_from_wifi', detail: before!.reason });
       }

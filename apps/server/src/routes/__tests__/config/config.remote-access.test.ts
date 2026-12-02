@@ -352,8 +352,8 @@ describe('the Remote Access switch (DOR-3650)', () => {
       const { registerRemoteListener } =
         await import('../../../middleware/remote-access-switch.js');
       const tunnel = vi.fn();
-      const wifi = vi.fn();
-      const unregister = [registerRemoteListener(tunnel), registerRemoteListener(wifi)];
+      const network = vi.fn();
+      const unregister = [registerRemoteListener(tunnel), registerRemoteListener(network)];
 
       await request(server)
         .patch('/api/config')
@@ -363,7 +363,7 @@ describe('the Remote Access switch (DOR-3650)', () => {
 
       await turnOff();
       expect(tunnel).toHaveBeenCalledTimes(1);
-      expect(wifi).toHaveBeenCalledTimes(1);
+      expect(network).toHaveBeenCalledTimes(1);
       for (const off of unregister) off();
     });
   });

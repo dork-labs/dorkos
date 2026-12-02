@@ -87,7 +87,7 @@ const service = {
 };
 let user = { userId: 'user_owner', credential: 'cookie' as 'cookie' | 'api-key' };
 let managed = false;
-let wifi = false;
+let network = false;
 const listener = honoGroupListener(
   {
     path: '/api/local-browser',
@@ -119,7 +119,7 @@ const listener = honoGroupListener(
 );
 const markedListener: RequestListener = (incoming, response) => {
   if (managed) markIngress(incoming, 'managed');
-  else if (wifi) markIngress(incoming, 'wifi');
+  else if (network) markIngress(incoming, 'wifi');
   listener(incoming, response);
 };
 const server = listeningServer(markedListener);
@@ -154,7 +154,7 @@ beforeEach(() => {
   selectedControls.clear();
   user = { userId: 'user_owner', credential: 'cookie' };
   managed = false;
-  wifi = false;
+  network = false;
 });
 
 describe('person page selection', () => {
@@ -210,7 +210,7 @@ describe.each(endpoints)('%s %s authority', (method, path, body, effect) => {
     '%s caller',
     async (caller) => {
       managed = caller === 'managed';
-      wifi = caller === 'wifi';
+      network = caller === 'wifi';
       if (caller === 'non-owner') user.userId = 'user_guest';
       if (caller === 'api-key') user.credential = 'api-key';
       const call = request(server)

@@ -102,6 +102,8 @@ Names (2026-12-02, DOR-5598): the code names above now say network. The text abo
 - The request facts `fromWifi`, `wifiTurnHeld` and `heldWifiOwner` are `fromNetwork`, `networkTurnHeld` and `heldNetworkOwner`.
 - `routes/capability-wifi.ts` and `mountRefusesWifi` are `routes/capability-network.ts` and `mountRefusesNetwork`; `CapabilityWifiMode` and `WIFI_MODE_CAPABILITY_IDS` are `CapabilityNetworkMode` and `NETWORK_MODE_CAPABILITY_IDS`.
 - `services/core/auth/sessions/wifi-raise-guard.ts` is `network-raise-guard.ts`; `wifi-reach-proofs.ts` and `wifi-reach-census.test.ts` are `network-reach-proofs.ts` and `network-reach-census.test.ts`.
+- The capability's network mode field, `wifi`, is `network`, with the same three values. The server reads it and never sends it.
+- `http/hand-routes/wifi-reach.baseline.json` is `network-reach.baseline.json`, its rows unchanged.
 
 ## Consequences
 

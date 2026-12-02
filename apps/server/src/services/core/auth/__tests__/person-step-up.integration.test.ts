@@ -304,12 +304,12 @@ describe('the person bar at this computer, with an owner and no password asked',
       expect(turn.body.person).toBe(true);
 
       // The same cookie from another device is nobody's.
-      const wifi = await request(target.server)
+      const network = await request(target.server)
         .post('/api/test/bar/0')
         .set(appHeaders({ cookie, [PERSON_PROOF_HEADER]: proof, [INGRESS_HEADER]: 'wifi' }))
         .send({});
-      expect(wifi.status).toBe(401);
-      expect(wifi.body.code).not.toBe(PERSON_SESSION_REQUIRED_CODE);
+      expect(network.status).toBe(401);
+      expect(network.body.code).not.toBe(PERSON_SESSION_REQUIRED_CODE);
     });
   });
 });

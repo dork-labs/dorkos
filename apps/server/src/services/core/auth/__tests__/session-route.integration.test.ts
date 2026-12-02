@@ -359,13 +359,13 @@ describe('a sign-in works only on the route it was made on', () => {
   });
 
   it('signs in at the tunnel while holding a network cookie, for the tunnel', async () => {
-    const wifi = await signInVia('wifi');
+    const network = await signInVia('wifi');
     const res = await request(target.server)
       .post('/api/auth/sign-in/email')
       .set('Host', LOCAL)
       .set('Origin', ORIGIN)
       .set(INGRESS_HEADER, 'own-tunnel')
-      .set('Cookie', wifi.cookie)
+      .set('Cookie', network.cookie)
       .send({ email: EMAIL, password: PASSWORD });
     expect(res.status).toBe(200);
     const tunnel = (res.headers['set-cookie'] as unknown as string[])
@@ -374,7 +374,7 @@ describe('a sign-in works only on the route it was made on', () => {
     expect((await rowOf(db, tunnel)).route).toBe('tunnel');
     expect((await callVia('post', 'own-tunnel', tunnel)).status).toBe(200);
     // The network sign-in is untouched.
-    expect((await callVia('post', 'wifi', wifi.cookie)).status).toBe(200);
+    expect((await callVia('post', 'wifi', network.cookie)).status).toBe(200);
   });
 
   it('refuses a cookie from this computer replayed over the network', async () => {

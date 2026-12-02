@@ -184,8 +184,8 @@ describe('a moved route keeps its network reach', () => {
     const capability = movedTo(entry)!;
     expect(reachOf(entry, capability)).toBe(row.reach);
     // The pass-through is declared, never inferred: a reachable act route says so.
-    if (row.reach === 'handler-rules') expect(capability.wifi).toBe('handler-rules');
-    else if (row.reach !== 'observe') expect(capability.wifi).toBeUndefined();
+    if (row.reach === 'handler-rules') expect(capability.network).toBe('handler-rules');
+    else if (row.reach !== 'observe') expect(capability.network).toBeUndefined();
     // Nothing may answer before the network line on a refused row: it must say not_from_wifi.
     if (row.reach === 'refused') {
       expect(capability.surfaces.http?.callerBar, 'caller bar').toBeUndefined();
@@ -241,11 +241,11 @@ describe('a moved route keeps its network reach', () => {
 
 describe('network modes', () => {
   const declaring = composeCapabilityRegistryForDocs().capabilities.filter(
-    (capability) => capability.wifi !== undefined
+    (capability) => capability.network !== undefined
   );
 
   it('pins the declared modes to NETWORK_MODE_CAPABILITY_IDS exactly', () => {
-    const declared = new Map(declaring.map((capability) => [capability.id, capability.wifi]));
+    const declared = new Map(declaring.map((capability) => [capability.id, capability.network]));
     expect(declared).toEqual(new Map(NETWORK_MODE_CAPABILITY_IDS));
   });
 
@@ -261,7 +261,8 @@ describe('network modes', () => {
 
   it('gives no handler-rules capability an MCP surface', () => {
     const overMcp = declaring.filter(
-      (capability) => capability.wifi === 'handler-rules' && capability.surfaces.mcp !== undefined
+      (capability) =>
+        capability.network === 'handler-rules' && capability.surfaces.mcp !== undefined
     );
     expect(overMcp.map((capability) => capability.id)).toEqual([]);
   });
@@ -269,7 +270,7 @@ describe('network modes', () => {
   it('declares handler-rules only on a handler-rules row, with that row’s bar', () => {
     const rowOf = new Map(rows.map(([entry, row]) => [routeKey(...splitEntry(entry)), row]));
     const strays = declaring
-      .filter((capability) => capability.wifi === 'handler-rules')
+      .filter((capability) => capability.network === 'handler-rules')
       .filter((capability) => {
         const row = capability.surfaces.http ? rowOf.get(shapeOf(capability)) : undefined;
         return row?.reach !== 'handler-rules' || capability.surfaces.http?.callerBar !== row.bar;

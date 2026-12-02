@@ -210,7 +210,7 @@ export const chatWindowDomain: CapabilityDomain = {
           success: 204,
         },
       },
-      wifi: 'handler-rules',
+      network: 'handler-rules',
       invoke: async (_deps, input, context) => {
         const parsed = UUID.safeParse(input.id);
         if (!parsed.success) {

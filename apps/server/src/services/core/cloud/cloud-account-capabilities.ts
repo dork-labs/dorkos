@@ -27,7 +27,7 @@
  *   for "Confirm it's you" through `runAccountWrite`, whose front-door half
  *   refuses anyone not at this computer, and which runs both bars again on the
  *   confirm and refuses a confirm after the account link changed.
- * - **Not from the network** (no `wifi` mode): the mount refuses a network sign-in
+ * - **Not from the network** (no `network` mode): the mount refuses a network sign-in
  *   `not_from_wifi` before the hold, where the hold's front-door half refused it
  *   (`http/hand-routes/network-reach.baseline.json`, `refused`).
  *

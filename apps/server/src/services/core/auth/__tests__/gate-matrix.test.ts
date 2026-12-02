@@ -467,13 +467,13 @@ describe('the network level: every refused surface × every caller kind', () => 
   );
 
   it('keeps chat and its streams for a network sign-in', () => {
-    const wifi = CALLERS.find((caller) => caller.name === 'Wi-Fi')!.facts;
+    const network = CALLERS.find((caller) => caller.name === 'Wi-Fi')!.facts;
     for (const [method, path] of [
       ['POST', '/api/sessions/s1/messages'],
       ['GET', '/api/sessions/s1/events'],
       ['POST', '/api/approvals/a1/decide'],
     ] as const) {
-      expect(networkLevelRefusal({ method, paths: [path], facts: wifi })).toBe(undefined);
+      expect(networkLevelRefusal({ method, paths: [path], facts: network })).toBe(undefined);
     }
   });
 });

@@ -171,7 +171,7 @@ export const savePushSubscriptionCapability = defineCapability({
     .catchall(z.unknown()),
   output: RegisterPushSubscriptionResponseSchema,
   surfaces: { http: { method: 'post', path: '/api/push/subscriptions' } },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   httpErrors: {
     400: { description: '`invalid_request`: the body is not a push subscription.' },
     403: { description: '`operator_only`: only the person decides which devices are reached.' },
@@ -200,7 +200,7 @@ export const removePushSubscriptionCapability = defineCapability({
   input: z.object({ id: z.string().describe('The device’s id, from the device list.') }),
   output: DeletePushSubscriptionResponseSchema,
   surfaces: { http: { method: 'delete', path: '/api/push/subscriptions/{id}' } },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   httpErrors: {
     403: { description: '`operator_only`: only the person decides which devices are reached.' },
   },

@@ -94,7 +94,7 @@ export const markAllNotificationsReadCapability = defineCapability({
   input: loose({ read: READ }),
   output: MarkNotificationsReadResponseSchema,
   surfaces: { http: { method: 'patch', path: '/api/notifications' } },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   httpErrors: {
     400: { description: '`invalid_request`: the body is not `{ "read": true }`.' },
     403: { description: '`operator_only`: only the person may move read state.' },
@@ -120,7 +120,7 @@ export const markNotificationReadCapability = defineCapability({
   input: loose({ id: z.string().describe('The notification’s id.'), read: READ }),
   output: MarkNotificationsReadResponseSchema,
   surfaces: { http: { method: 'patch', path: '/api/notifications/{id}' } },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   httpErrors: {
     400: { description: '`invalid_request`: the body is not `{ "read": true }`.' },
     403: { description: '`operator_only`: only the person may move read state.' },

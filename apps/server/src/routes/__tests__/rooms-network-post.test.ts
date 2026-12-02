@@ -112,12 +112,12 @@ afterEach(() => {
 
 describe('a person’s room post', () => {
   it('is held to the runtime default from the network, and unbounded at this computer', async () => {
-    const wifi = await request(target.server)
+    const network = await request(target.server)
       .post(`/api/rooms/${roomId}/entries`)
       .set('x-test-via', 'wifi')
       .set(signedIn(PHONE_PERSON))
       .send({ text: 'from the phone' });
-    expect(wifi.status).toBe(202);
+    expect(network.status).toBe(202);
     const here = await request(target.server)
       .post(`/api/rooms/${roomId}/entries`)
       .set(signedIn('owner'))

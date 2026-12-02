@@ -48,7 +48,7 @@ const barred = defineCapability({
       personCopy: { code: 'operator_only', subject: 'test things', agent: 'No.' },
     },
   },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   invoke: async () => undefined,
 });
 
@@ -64,8 +64,8 @@ describe('mountRefusesNetwork', () => {
     ['act', 'person-held', false],
     ['act', 'handler-rules', false],
     ['destructive', 'handler-rules', false],
-  ] as const)('a %s capability with mode %s: refused %s', (tier, wifi, refused) => {
-    expect(mountRefusesNetwork({ tier, ...(wifi ? { wifi } : {}) })).toBe(refused);
+  ] as const)('a %s capability with mode %s: refused %s', (tier, network, refused) => {
+    expect(mountRefusesNetwork({ tier, ...(network ? { network } : {}) })).toBe(refused);
   });
 });
 
@@ -78,10 +78,10 @@ describe('composing handler-rules', () => {
 
   it('takes it behind a caller bar on a listed id, and no other mode there', () => {
     listFor(barred.id, 'handler-rules');
-    expect(compose(barred).get(barred.id)?.wifi).toBe('handler-rules');
+    expect(compose(barred).get(barred.id)?.network).toBe('handler-rules');
     for (const mode of ['lowers-power', 'person-held'] as const) {
       listFor(barred.id, mode);
-      expect(() => compose({ ...barred, wifi: mode }), mode).toThrow(
+      expect(() => compose({ ...barred, network: mode }), mode).toThrow(
         /its only network mode is handler-rules/
       );
     }
@@ -94,7 +94,7 @@ describe('composing handler-rules', () => {
       surfaces: { http: { method: 'post', path: '/api/approvals/{id}/open' } },
     });
     listFor(open.id, 'handler-rules');
-    expect(compose(open as typeof barred).get(open.id)?.wifi).toBe('handler-rules');
+    expect(compose(open as typeof barred).get(open.id)?.network).toBe('handler-rules');
     const mcp: McpSurface = { toolName: 'probe_open', servers: ['external'] };
     const overMcp = { ...open, surfaces: { ...open.surfaces, mcp } };
     expect(() => compose(overMcp as typeof barred)).toThrow(/over HTTP only, so it has no MCP/);

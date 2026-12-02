@@ -374,9 +374,9 @@ describe('canvas document callers, once an owner exists', () => {
   });
 
   it("lets the owner's network device read and write the document", async () => {
-    const wifi = await routes({ loginOn: true, cookie: networkCookie, wifi: true });
-    expect(wifi.channel).toEqual({ status: 200 });
-    expect(wifi.events).toEqual({ status: 201 });
+    const network = await routes({ loginOn: true, cookie: networkCookie, wifi: true });
+    expect(network.channel).toEqual({ status: 200 });
+    expect(network.events).toEqual({ status: 201 });
   });
 
   it('refuses a write with no person session, as rooms do, and still lets it read', async () => {

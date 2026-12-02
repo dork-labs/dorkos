@@ -20,7 +20,7 @@ export const CANCEL_WINDOW_CAPABILITY_IDS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The only capabilities that may declare a network mode (`wifi`), each with
+ * The only capabilities that may declare a network mode (`network`), each with
  * the one mode it may declare (ADR 261125-114705, decision 3). A network
  * sign-in otherwise acts at the computer (DOR-2969).
  *
@@ -129,14 +129,14 @@ export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> 
  * Refuse a core capability that makes a narrow declaration it is not listed for.
  *
  * @param capability - The capability being composed.
- * @throws When it declares `cancelWindow`, a `wifi` mode or `confirmFirst`
+ * @throws When it declares `cancelWindow`, a `network` mode or `confirmFirst`
  *   without being listed for it, a caller bar it may not ({@link assertCallerBar}), a confirm-first bar other than its listed one, `person-held` or `confirmFirst` on a
  *   capability any agent may call, or `handler-rules` with an MCP surface or the account-owner hold.
  */
 export function assertNarrowDeclarations(
   capability: Pick<
     CapabilityDefinition,
-    'id' | 'cancelWindow' | 'wifi' | 'confirmFirst' | 'surfaces' | 'gateActionId' | 'requires'
+    'id' | 'cancelWindow' | 'network' | 'confirmFirst' | 'surfaces' | 'gateActionId' | 'requires'
   >
 ): void {
   const { id } = capability;
@@ -161,21 +161,21 @@ export function assertNarrowDeclarations(
       );
     }
   }
-  if (capability.wifi === undefined) return;
-  if (NETWORK_MODE_CAPABILITY_IDS.get(id) !== capability.wifi) {
+  if (capability.network === undefined) return;
+  if (NETWORK_MODE_CAPABILITY_IDS.get(id) !== capability.network) {
     throw new Error(`Capability registry: "${id}" may not run from a sign-in on your network.`);
   }
-  if (capability.wifi === 'person-held' && capability.surfaces.http?.audience !== 'person') {
+  if (capability.network === 'person-held' && capability.surfaces.http?.audience !== 'person') {
     throw new Error(`Capability registry: "${id}" is person-held, so only a person may call it.`);
   }
   // handler-rules keeps its network rules over HTTP only, so it has no MCP surface (DOR-4978).
-  if (capability.wifi === 'handler-rules' && capability.surfaces.mcp !== undefined) {
+  if (capability.network === 'handler-rules' && capability.surfaces.mcp !== undefined) {
     throw new Error(
       `Capability registry: "${id}" keeps its network rules over HTTP only, so it has no MCP surface.`
     );
   }
   // handler-rules takes no account-owner hold (DOR-4978).
-  if (capability.wifi === 'handler-rules' && capability.confirmFirst?.bar === 'account-owner') {
+  if (capability.network === 'handler-rules' && capability.confirmFirst?.bar === 'account-owner') {
     throw new Error(
       `Capability registry: "${id}" has the account-owner hold, so it takes no handler-rules mode.`
     );
@@ -202,7 +202,7 @@ export function assertNarrowDeclarations(
  * @throws Naming what the declaration may not have.
  */
 function assertCallerBar(
-  capability: Pick<CapabilityDefinition, 'id' | 'wifi' | 'confirmFirst' | 'surfaces'>
+  capability: Pick<CapabilityDefinition, 'id' | 'network' | 'confirmFirst' | 'surfaces'>
 ): void {
   const { id, surfaces } = capability;
   const http = surfaces.http;
@@ -229,7 +229,7 @@ function assertCallerBar(
   if (surfaces.mcp !== undefined) fail('has a caller bar, so it has no MCP surface');
   // A hand route behind its bar that answered the network keeps doing so (Security
   // t2d, DOR-4978); the census pins which routes those are.
-  if (capability.wifi !== undefined && capability.wifi !== 'handler-rules') {
+  if (capability.network !== undefined && capability.network !== 'handler-rules') {
     fail('has a caller bar, so its only network mode is handler-rules');
   }
   if (capability.confirmFirst !== undefined && capability.confirmFirst.bar !== 'front-door') {
@@ -249,14 +249,14 @@ function assertCallerBar(
  * @param fail - Throws naming what the declaration may not have.
  */
 function assertChatTurnBar(
-  capability: Pick<CapabilityDefinition, 'wifi' | 'confirmFirst' | 'surfaces'>,
+  capability: Pick<CapabilityDefinition, 'network' | 'confirmFirst' | 'surfaces'>,
   fail: (why: string) => never
 ): void {
   const { surfaces } = capability;
   if (surfaces.http!.audience !== undefined) fail('has the chat-turn bar, so it has no audience');
   if (surfaces.http!.agentsUse !== undefined) fail('has the chat-turn bar, so it names no hint');
   if (surfaces.mcp !== undefined) fail('has the chat-turn bar, so it has no MCP surface');
-  if (capability.wifi !== undefined) fail('has the chat-turn bar, so it has no network mode');
+  if (capability.network !== undefined) fail('has the chat-turn bar, so it has no network mode');
   if (capability.confirmFirst !== undefined) {
     fail('has the chat-turn bar, so it has no confirm-first hold');
   }
@@ -275,14 +275,14 @@ function assertChatTurnBar(
  * @param fail - Throws naming what the declaration may not have.
  */
 function assertProgramBar(
-  capability: Pick<CapabilityDefinition, 'wifi' | 'confirmFirst' | 'surfaces'>,
+  capability: Pick<CapabilityDefinition, 'network' | 'confirmFirst' | 'surfaces'>,
   fail: (why: string) => never
 ): void {
   const { surfaces } = capability;
   if (surfaces.http!.audience !== undefined) fail('has the program bar, so it has no audience');
   if (surfaces.http!.agentsUse !== undefined) fail('has the program bar, so it names no hint');
   if (surfaces.mcp !== undefined) fail('has the program bar, so it has no MCP surface');
-  if (capability.wifi !== undefined) fail('has the program bar, so it has no network mode');
+  if (capability.network !== undefined) fail('has the program bar, so it has no network mode');
   if (capability.confirmFirst !== undefined) {
     fail('has the program bar, so it has no confirm-first hold');
   }

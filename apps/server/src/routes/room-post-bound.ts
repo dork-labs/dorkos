@@ -34,8 +34,8 @@ export function roomPostBound(
   callerKind: string,
   ownerExists: () => boolean = ownerAccountExists
 ): 'runtime-default' | undefined {
-  const wifi = networkTurnBound(facts);
-  if (wifi) return wifi;
+  const network = networkTurnBound(facts);
+  if (network) return network;
   if (roomKind !== 'dm') return undefined;
   return unprovenDirectChatBound(facts, callerKind, ownerExists);
 }

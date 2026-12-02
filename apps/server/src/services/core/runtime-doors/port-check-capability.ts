@@ -72,7 +72,7 @@ export const checkPortCapability = defineCapability({
   input: WorkbenchProbeRequestSchema,
   output: WorkbenchProbeResponseSchema,
   surfaces: { http: { method: 'post', path: '/api/workbench/port-checks' } },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   httpErrors: {
     409: { description: '`conflict`: a hub or an agent computer looks for no dev servers.' },
   },

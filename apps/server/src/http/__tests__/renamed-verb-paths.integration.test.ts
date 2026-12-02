@@ -184,7 +184,7 @@ let home = '';
 /** The headers one caller sends. */
 function headersOf(caller: VmCaller): Record<string, string> {
   const base = { host: LOCAL, origin: ORIGIN, 'x-client-id': 'web-tab-a' };
-  const wifi = { [INGRESS_HEADER]: 'wifi' satisfies RequestIngress };
+  const network = { [INGRESS_HEADER]: 'wifi' satisfies RequestIngress };
   switch (caller) {
     case 'person':
       return { ...base, cookie: localCookie };
@@ -193,19 +193,19 @@ function headersOf(caller: VmCaller): Record<string, string> {
     case 'program':
       return { ...base, authorization: `Bearer ${apiKey}` };
     case 'wifi':
-      return { ...base, ...wifi, cookie: networkCookie };
+      return { ...base, ...network, cookie: networkCookie };
     case 'no session':
       return base;
     case 'wifi, no session':
-      return { ...base, ...wifi };
+      return { ...base, ...network };
     case 'not the owner':
       return { ...base, cookie: strangerCookie };
     case 'not the owner, on wifi':
-      return { ...base, ...wifi, cookie: strangerNetworkCookie };
+      return { ...base, ...network, cookie: strangerNetworkCookie };
     case 'agent, on wifi':
-      return { ...base, ...wifi, 'x-dorkos-agent': agentToken };
+      return { ...base, ...network, 'x-dorkos-agent': agentToken };
     case 'program, on wifi':
-      return { ...base, ...wifi, authorization: `Bearer ${apiKey}` };
+      return { ...base, ...network, authorization: `Bearer ${apiKey}` };
   }
 }
 

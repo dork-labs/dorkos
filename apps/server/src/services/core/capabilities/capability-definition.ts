@@ -432,7 +432,7 @@ export interface CapabilityDefinition<
    * The registry allows each mode only on the ids `NETWORK_MODE_CAPABILITY_IDS`
    * lists for it.
    */
-  wifi?: CapabilityNetworkMode;
+  network?: CapabilityNetworkMode;
   /**
    * A confirm-first hold (ADR 261125-114705, decision 4): the call runs only
    * after the person confirms it's them on the "Confirm it's you" sheet. The

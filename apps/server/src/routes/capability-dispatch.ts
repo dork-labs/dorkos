@@ -22,7 +22,7 @@
  * | The chat-turn bar refused (`http.callerBar: 'chat-turn'`, run in `registry.invoke`) | `403` problem, `chat_token_required`, before the input is read |
  * | The program bar refused (`http.callerBar: 'program'`, run in `registry.invoke`) | `403` problem, `program_key_required`, before the input is read |
  * | The gate refused for good | `403` problem, {@link gateRefusalProblem} |
- * | A network sign-in asked for an `act` or `destructive` one that declares no network mode (`wifi`) | `403` problem, `not_from_wifi` |
+ * | A network sign-in asked for an `act` or `destructive` one that declares no network mode (`network`) | `403` problem, `not_from_wifi` |
  * | The input failed the capability's schema | `400` problem, `invalid_request` |
  * | The capability refused (`CapabilityToolError`) | problem, {@link toolRefusalProblem} |
  * | The caller's room author refused when the handler read it (`context.roomAuthor`) | the room routes' own problem, whatever the handler did next |
@@ -543,7 +543,7 @@ export function capabilityRequestFacts(
   let ownerProven: boolean | undefined;
   let local: boolean | undefined;
   let held: boolean | undefined;
-  let wifi: boolean | undefined;
+  let network: boolean | undefined;
   let turnHeld: boolean | undefined;
   let manages: boolean | undefined;
   let origin: boolean | undefined;
@@ -568,7 +568,7 @@ export function capabilityRequestFacts(
       return (held ??= heldNetworkOwner(facts));
     },
     get fromNetwork() {
-      return (wifi ??= isFromNetwork(facts));
+      return (network ??= isFromNetwork(facts));
     },
     get networkTurnHeld() {
       return (turnHeld ??= networkTurnHeld(facts));

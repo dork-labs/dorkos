@@ -159,7 +159,7 @@ export const advanceReadCursorCapability = defineCapability({
     .catchall(z.unknown()),
   output: ReadCursorSchema,
   surfaces: { http: { method: 'put', path: '/api/read-cursors/{kind}/{id}' } },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   httpErrors: {
     400: { description: '`invalid_request`: the path or `lastReadSeq` is not valid.' },
     403: { description: '`person_only`: only people have read state.' },

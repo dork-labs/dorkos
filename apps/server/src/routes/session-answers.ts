@@ -228,8 +228,8 @@ async function approveOne(
   { toolCallId, alwaysAllow, alwaysAllowBreadth }: AnswerOf<'approve'>,
   resolveRuntime: ResolveRuntime
 ): Promise<Response> {
-  const wifi = refuseApprovalYesFromNetwork(facts);
-  if (wifi) return problem(c, 'not_from_wifi', { detail: wifi.error });
+  const network = refuseApprovalYesFromNetwork(facts);
+  if (network) return problem(c, 'not_from_wifi', { detail: network.error });
   const held = holdRemoteToolApproval(
     c,
     { sessionId, ids: [toolCallId], always: alwaysAllow, breadth: alwaysAllowBreadth },
@@ -311,8 +311,8 @@ async function answerBatch(
 ): Promise<Response> {
   const approved = kind === 'approve-batch';
   if (approved) {
-    const wifi = refuseApprovalYesFromNetwork(facts);
-    if (wifi) return problem(c, 'not_from_wifi', { detail: wifi.error });
+    const network = refuseApprovalYesFromNetwork(facts);
+    if (network) return problem(c, 'not_from_wifi', { detail: network.error });
     // A remote batch of two or more is refused whole, before anything runs;
     // the app sends remote answers one card at a time. Each is a one-time
     // Allow, which goes straight through like the single answer's.

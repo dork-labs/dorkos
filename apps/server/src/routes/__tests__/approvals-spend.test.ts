@@ -40,7 +40,7 @@ afterAll(() => {
 
 describe('a paid-run card', () => {
   const target = swappableServer();
-  const wifi = { on: false };
+  const network = { on: false };
   let approvals: ApprovalService;
   let tapRefusal: string | null;
   let app: Server;
@@ -48,7 +48,7 @@ describe('a paid-run card', () => {
   let loginOn: boolean;
 
   beforeEach(() => {
-    wifi.on = false;
+    network.on = false;
     tapRefusal = null;
     const db = createTestDb();
     initAuth(db, home);
@@ -81,7 +81,7 @@ describe('a paid-run card', () => {
         {
           before: async (c, next) => {
             // Marked as the network listener marks a request it accepted.
-            if (wifi.on) markIngress(c.env.incoming, 'wifi');
+            if (network.on) markIngress(c.env.incoming, 'wifi');
             await next();
           },
         }
@@ -125,7 +125,7 @@ describe('a paid-run card', () => {
 
   it('is never answered from a network sign-in', async () => {
     const card = spendCard();
-    wifi.on = true;
+    network.on = true;
     const res = await grant(card.approvalId);
     expect(res.status).toBe(403);
     expect(approvals.answerScope(card.approvalId)).toBeDefined();

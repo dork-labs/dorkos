@@ -172,7 +172,7 @@ describe('the hold kept on the post', () => {
       { kind: 'channel', title: 'Backend', members: [], agentPaths: ['/agents/ana'] },
       harness.viewer
     );
-    const wifi = harness.service.post(
+    const network = harness.service.post(
       room.id,
       harness.viewer,
       { authorId: harness.human, text: 'from the phone' },
@@ -184,7 +184,7 @@ describe('the hold kept on the post', () => {
       text: 'from here',
     });
     const read = storedEntryHoldReader(db);
-    expect(read(room.id, wifi.id)).toBe(true);
+    expect(read(room.id, network.id)).toBe(true);
     expect(read(room.id, here.id)).toBe(false);
 
     // As after a restart: a held row whose post nobody noted in memory.

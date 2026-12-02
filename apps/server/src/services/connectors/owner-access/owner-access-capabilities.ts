@@ -240,7 +240,7 @@ export const revokeMiniAppAccessCapability = defineCapability({
       ...OWNER_BAR,
     },
   },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   httpErrors: { 404: { description: '`not_found`: no live yes under that id.' } },
   invoke: async (deps, { approvalId }, context) => {
     ownerOf(context);
@@ -281,7 +281,7 @@ export const setChatConnectionCapability = defineCapability({
       ...OWNER_BAR,
     },
   },
-  wifi: 'handler-rules',
+  network: 'handler-rules',
   httpErrors: {
     404: { description: 'The chat is gone, or the agent was not given that app account-wide.' },
     409: {

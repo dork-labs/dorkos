@@ -253,12 +253,12 @@ describe('a connected-app action says what it does (DOR-2504)', () => {
 });
 
 describe('on the network (DOR-2969)', () => {
-  const wifi = { getConfig: vi.fn().mockResolvedValue({ callerRoute: 'wifi' }) } as never;
+  const network = { getConfig: vi.fn().mockResolvedValue({ callerRoute: 'wifi' }) } as never;
 
   it('offers only Deny on the network and explains where to allow', async () => {
     const { transport } = renderCard(
       buildApproval({ alwaysOffered: true, suggestAlways: true }),
-      wifi
+      network
     );
     await screen.findByText('Answer at your computer or over Remote Access.');
     expect(screen.queryByRole('button', { name: /allow/i })).toBeNull();

@@ -154,9 +154,9 @@ describe('context.request', () => {
       };
     };
     // Off this computer: forged "local" headers flip neither answer.
-    const wifi = await answers(viaNetwork);
-    expect(wifi).toMatchObject({ owner: false, elsewhere: true });
-    expect([wifi, 'refused']).toContainEqual(await answers(viaNetwork, forged));
+    const network = await answers(viaNetwork);
+    expect(network).toMatchObject({ owner: false, elsewhere: true });
+    expect([network, 'refused']).toContainEqual(await answers(viaNetwork, forged));
     // At this computer: forged headers change nothing either.
     const local = await answers(atThisComputer);
     expect(local).not.toBe('refused');
@@ -206,10 +206,10 @@ describe('context.request', () => {
       const { fromNetwork, networkTurnHeld } = seen!.request!;
       return { fromNetwork, networkTurnHeld };
     };
-    const wifi = both(viaNetwork);
-    await request(wifi).get('/api/probe-echo').expect(200);
+    const network = both(viaNetwork);
+    await request(network).get('/api/probe-echo').expect(200);
     expect(facts()).toEqual({ fromNetwork: true, networkTurnHeld: true });
-    await request(wifi)
+    await request(network)
       .post('/api/capabilities/probe.echo/invoke')
       .send({ fromNetwork: false, networkTurnHeld: false })
       .expect(200);
