@@ -22,6 +22,7 @@ import {
 
 /** Compare only the origin and owner facts the actual source describes. */
 function assertBindingSource(
+  runtime: string,
   origin: TurnOrigin,
   agentPath: string | undefined,
   birth: SessionBirthWriteContext | undefined
@@ -29,6 +30,9 @@ function assertBindingSource(
   if (!birth) return;
   if (birth.kind === 'required-recovery') {
     if (origin.kind !== 'room' || agentPath !== birth.agentPath)
+      throw new SessionBirthWriteError('source');
+  } else if (birth.kind === 'task-run') {
+    if (origin.kind !== 'schedule' || runtime !== birth.runtime)
       throw new SessionBirthWriteError('source');
   } else if (birth.kind === 'person-location' || birth.kind === 'person-agent') {
     if (
@@ -61,7 +65,7 @@ export function bindSessionWrite(
   birth: SessionBirthWriteContext | undefined,
   draft?: PersonDraftWitness
 ): boolean {
-  assertBindingSource(origin, agentPath, birth);
+  assertBindingSource(runtime, origin, agentPath, birth);
   return withSessionBirthWrite(db, sessionId, birth, (tx, insertBirth) => {
     const storedDraft = readDraftSource(tx, sessionId);
     if (draft) {
