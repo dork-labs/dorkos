@@ -784,13 +784,7 @@ describe('the dorkos tool server on a Codex turn', () => {
     function roomTurn(cwd: string, agentPath: string) {
       return {
         cwd,
-        roomTurn: {
-          roomId: '01R00M00000000000000000000',
-          authorId: 'author-1',
-          turnId: 'turn-1',
-          cwd,
-          agentPath,
-        },
+        roomTurn: { roomId: '01ROOM', authorId: 'author-1', turnId: 'turn-1', cwd, agentPath },
       };
     }
 

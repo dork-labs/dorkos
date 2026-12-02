@@ -18,10 +18,10 @@ import { createDocChannelDownstreamCapabilities } from '../downstream/capabiliti
 import { createDocChannelGrantCapabilities } from '../grant-capabilities.js';
 import { viewerOf } from '../../../rooms/__tests__/room-viewers.js';
 
-/** Portable test boundary; no inferred private database implementation types escape. */
 /** The fixture agent's id: a ULID, as every agent id is (DOR-5604). */
 export const DOC_FIXTURE_AGENT_ID = '01JQXYZDCF1XTVREAGENT00001';
 
+/** Portable test boundary; no inferred private database implementation types escape. */
 export interface RuntimeDocMcpFixture {
   db: Db;
   dir: string;
