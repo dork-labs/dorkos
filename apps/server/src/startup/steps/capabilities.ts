@@ -482,12 +482,13 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
                 ?.getCapabilities()
             : undefined;
         // Converted tools stay off this listener until their C12 step (C9a, C9b).
-        const hidden = new Set([
-          ...visibility.hiddenToolNames,
+        const runtimeHidden = new Set([
           ...LOOPBACK_HIDDEN_TOOL_NAMES,
           ...(runtimeCaps ? compactionToolsHiddenFor(runtimeCaps) : []),
         ]);
-        return agentToolsServer(db, refs.capabilityRegistry!, principal, identity, hidden);
+        const hidden = new Set([...visibility.hiddenToolNames, ...runtimeHidden]);
+        const registry = refs.capabilityRegistry!;
+        return agentToolsServer(db, registry, principal, identity, hidden, runtimeHidden);
       },
     });
     for (const runtime of runtimeRegistry.listRuntimes()) {

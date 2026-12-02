@@ -42,24 +42,23 @@ export function liveRunReads(principal: ServerPrincipalProof): RunReads {
  * @param identity - The agent identity.
  * @param hidden - Tools the caller is not shown.
  * @param runs - The run reads; a live linked run by default.
+ * @param runtimeHidden - The part of `hidden` the runtime is not shown yet; all of it by default.
  */
 export function agentToolsTestServer(
   registry: CapabilityRegistry,
   principal: ServerPrincipalProof,
   identity: AgentIdentity,
   hidden: ReadonlySet<string> = new Set(),
-  runs: RunReads = liveRunReads(principal)
+  runs: RunReads = liveRunReads(principal),
+  runtimeHidden: ReadonlySet<string> = hidden
 ): Promise<McpServer> {
   const port = createToolsPort({
     source: registryToolSource(registry),
     runs,
     tellLeftOut: () => {},
   });
-  return createAgentRuntimeMcpServer(
-    port,
-    registryToolShapes(registry),
-    principal,
-    identity,
-    hidden
-  );
+  return createAgentRuntimeMcpServer(port, registryToolShapes(registry), principal, identity, {
+    hidden,
+    runtimeHidden,
+  });
 }
