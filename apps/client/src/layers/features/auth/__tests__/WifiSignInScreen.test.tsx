@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  *
- * Signing a device in over Wi-Fi with a code from the computer DorkOS runs on
+ * Signing a device in over the network with a code from the computer DorkOS runs on
  * (DOR-4744): no password field, a match code to compare, then the one-time code.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

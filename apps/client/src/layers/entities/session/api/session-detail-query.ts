@@ -47,7 +47,7 @@ export function sessionDetailQueryOptions(
       deps.queryClient.setQueryData(sessionKeys.nativeDetail(sessionId, cwd), session);
       return session;
     },
-    // **Dropped wifi is not a reason to stop asking localhost.** TanStack's
+    // **A dropped network is not a reason to stop asking localhost.** TanStack's
     // default `networkMode: 'online'` PAUSES a fetch whenever
     // `navigator.onLine` is false, and this server is not on the internet —
     // the ruling `useConfig` states at length, applied here because the trust

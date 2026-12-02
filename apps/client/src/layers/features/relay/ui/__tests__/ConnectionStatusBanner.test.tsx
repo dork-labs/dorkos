@@ -15,7 +15,7 @@ describe('ConnectionStatusBanner', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it('shows reconnecting banner with Wifi icon', () => {
+  it('shows reconnecting banner with the `Wifi` icon', () => {
     render(<ConnectionStatusBanner connectionState="reconnecting" />);
     expect(screen.getByText(/Reconnecting/i)).toBeInTheDocument();
   });

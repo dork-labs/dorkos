@@ -18,7 +18,7 @@ export function useDefaultCwd() {
     staleTime: Infinity,
     refetchOnMount: false,
     refetchOnReconnect: false,
-    // **Dropped wifi is not a reason to stop asking localhost.** TanStack's
+    // **A dropped network is not a reason to stop asking localhost.** TanStack's
     // default `networkMode: 'online'` PAUSES a fetch whenever
     // `navigator.onLine` is false, and this server is not on the internet —
     // the ruling `useConfig` states at length, applied here because the whole app

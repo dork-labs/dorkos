@@ -163,10 +163,10 @@ describe('useTrustNoticeMomentDescriptor', () => {
     expect(result.current).toBeNull();
   });
 
-  it('holds it on Wi-Fi, where agents still ask, and offers it from this computer', () => {
+  it('holds it on the network, where agents still ask, and offers it from this computer', () => {
     setConfig({ callerRoute: 'wifi' });
     const { result, rerender } = renderHook(() => useTrustNoticeMomentDescriptor());
-    // Never offered on Wi-Fi, so nothing there can mark it seen.
+    // Never offered on the network, so nothing there can mark it seen.
     expect(result.current).toBeNull();
 
     setConfig({ callerRoute: 'local' });

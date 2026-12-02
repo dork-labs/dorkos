@@ -177,9 +177,9 @@ describe('STATUS_BAR_REGISTRY — promotion rules', () => {
     );
   });
 
-  // DOR-3037: from Wi-Fi the chip says what every turn runs at, and is how a
+  // DOR-3037: from the network the chip says what every turn runs at, and is how a
   // person changes it, so it shows even at the safe stop.
-  it('keeps permissions on the line on Wi-Fi, whatever the mode', () => {
+  it('keeps permissions on the line on the network, whatever the mode', () => {
     expect(promotedKeys(restingContext({ onWifi: true }))).toContain('permission');
     expect(severityOf('permission', restingContext({ onWifi: true }))).toBe(
       severityOf('permission', restingContext({ permissionMode: 'acceptEdits' }))

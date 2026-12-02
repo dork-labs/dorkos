@@ -15,7 +15,7 @@ import {
  * already back where it was: permission writes are never optimistic.
  *
  * A write refused for where this device is, such as raising permissions from
- * Wi-Fi (DOR-3037), is not a fault: the app's mutation handler already says
+ * the network (DOR-3037), is not a fault: the app's mutation handler already says
  * so calmly, so this adds no red toast beside it.
  *
  * @param err - What the write threw.

@@ -202,7 +202,7 @@ describe('WebAccessSection', () => {
     expect(screen.queryByText('Change this on the computer DorkOS runs on.')).toBeNull();
   });
 
-  it('over plain Wi-Fi: says where to go and disables every control', async () => {
+  it('over plain network: says where to go and disables every control', async () => {
     renderSection(
       { getSessionRelayStatus: vi.fn().mockResolvedValue(LINKED) },
       { local: false, trusted: false }

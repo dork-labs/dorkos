@@ -357,7 +357,7 @@ describe('CanvasBrowserContent — a dev server on this machine', () => {
     expect(sandbox).not.toContain('allow-same-origin');
   });
 
-  // DOR-4132. From a local page, this server's tunnel, Wi-Fi and hub addresses
+  // DOR-4132. From a local page, this server's tunnel, network and hub addresses
   // are external targets, but they are still this server. Made-up addresses.
   it.each([
     ['its tunnel address', 'https://box.tail.ts.net/'],

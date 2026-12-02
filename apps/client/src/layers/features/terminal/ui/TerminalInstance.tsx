@@ -206,7 +206,7 @@ export function TerminalInstance({
         if (cancelled) return;
         const away = awayFromTheComputerSentence(err);
         if (away) {
-          // Refused by design on this device (Wi-Fi): said plainly, not as an error.
+          // Refused by design on this device (the network): said plainly, not as an error.
           term.write(`\r\n\x1b[2m${away}\x1b[0m\r\n`);
         } else if (isTerminalLimitError(err)) {
           // The live-terminal cap (429, `terminal_limit`) is an expected

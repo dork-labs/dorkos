@@ -409,7 +409,7 @@ export function ApprovalCardShowcase() {
                 ],
               },
             }),
-            // Kept to the card, saying why: Wi-Fi access is on (DOR-3242), or the agent just read
+            // Kept to the card, saying why: network access is on (DOR-3242), or the agent just read
             // words from outside the team (DOR-3969).
             ...(['wifi-open', 'outside-words'] as const).map((reason, index) =>
               sample({

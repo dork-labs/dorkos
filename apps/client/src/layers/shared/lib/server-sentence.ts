@@ -30,7 +30,7 @@ export function serverSentence(error: unknown): string | null {
 }
 
 /**
- * Refusal codes for an action this device may not take by design: the Wi-Fi
+ * Refusal codes for an action this device may not take by design: the network
  * level (`not_from_wifi`) and the owner-at-this-computer bar (`operator_only`).
  * Neither is a fault, so a surface shows the server's sentence calmly, never
  * as an error.

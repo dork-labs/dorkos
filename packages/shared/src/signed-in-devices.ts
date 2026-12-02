@@ -13,7 +13,7 @@
 import { z } from 'zod';
 
 /**
- * How a sign-in came in, and the only way it works: this computer, Wi-Fi,
+ * How a sign-in came in, and the only way it works: this computer, the network,
  * your own tunnel, managed remote access, another network path, or a hub
  * (DorkOS in the cloud).
  */
@@ -47,7 +47,7 @@ export const SignedInDeviceSchema = z.object({
    */
   name: z.string(),
   /**
-   * Wi-Fi sign-ins only: whether the owner let this device run agents at their
+   * Network sign-ins only: whether the owner let this device run agents at their
    * own level. Off for every new sign-in, set only at the computer DorkOS runs
    * on, and gone when the device signs out or sits unused for 12 hours.
    */
@@ -80,7 +80,7 @@ export const SignOutEverywhereElseResultSchema = z.object({
 /** See {@link SignOutEverywhereElseResultSchema}. */
 export type SignOutEverywhereElseResult = z.infer<typeof SignOutEverywhereElseResultSchema>;
 
-/** One device on Wi-Fi waiting for the owner to approve its sign-in (DOR-4744). Never its secret. */
+/** One device on the network waiting for the owner to approve its sign-in (DOR-4744). Never its secret. */
 export const WifiSignInRequestSchema = z.object({
   /** The id the app approves or declines it by. */
   id: z.string(),
@@ -151,7 +151,7 @@ export interface SignedInDevicesTransport {
   /** Sign out every device but this one. At the computer DorkOS runs on only. */
   signOutEverywhereElse(): Promise<SignOutEverywhereElseResult>;
   /**
-   * Let one Wi-Fi device run agents at their own level, or stop it. At the
+   * Let one network device run agents at their own level, or stop it. At the
    * computer DorkOS runs on only. Turning it on is called first with no
    * passkey, which asks for a fresh passkey check, then with its response.
    *
@@ -160,10 +160,10 @@ export interface SignedInDevicesTransport {
    * @param passkey - The browser's response to the passkey check, the second time.
    */
   setDeviceRunsAgents(id: string, on: boolean, passkey?: unknown): Promise<PasskeyCheckedStep>;
-  /** Devices on Wi-Fi waiting to be approved. At the computer DorkOS runs on only. */
+  /** Devices on the network waiting to be approved. At the computer DorkOS runs on only. */
   listWifiSignInRequests(): Promise<WifiSignInRequestList>;
   /**
-   * Approve one device's Wi-Fi sign-in. Called first with no passkey, which
+   * Approve one device's network sign-in. Called first with no passkey, which
    * asks for a fresh passkey check; then with the browser's passkey response,
    * which answers the one-time code to type on the device.
    *
@@ -172,7 +172,7 @@ export interface SignedInDevicesTransport {
    */
   approveWifiSignIn(id: string, passkey?: unknown): Promise<WifiSignInApprovalStep>;
   /**
-   * Decline one device's Wi-Fi sign-in.
+   * Decline one device's network sign-in.
    *
    * @param id - The request's id from the list.
    */
@@ -280,7 +280,7 @@ export type AuthenticatorStartStep =
   /** Started: show this secret and wait for its first code. */
   | { kind: 'started'; pending: PendingAuthenticator };
 
-/** Where approving a Wi-Fi sign-in stands after one call. */
+/** Where approving a network sign-in stands after one call. */
 export type WifiSignInApprovalStep =
   | Exclude<PasskeyCheckedStep, { kind: 'done' }>
   /** Approved: show this code. */

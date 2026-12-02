@@ -2,7 +2,7 @@
 /**
  * Approvals from the web (B4c): on a linked computer, the pinned passkeys with
  * Remove (which asks for the password), and "Add a passkey" (label and
- * password, then the approve page opens in the browser). Over Wi-Fi, or
+ * password, then the approve page opens in the browser). Over the network, or
  * anywhere but this computer, only a line saying where to manage them.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
