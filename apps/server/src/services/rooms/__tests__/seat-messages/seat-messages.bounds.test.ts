@@ -181,9 +181,9 @@ it('M9: no production source can hand an inbox smaller bounds', () => {
   // The one forwarding factory, and the two production calls that pass it no limits. The boot
   // wrapper in chat-message-current also drops any third argument, so nothing can thread one.
   expect(callers).toEqual([
-    'services/rooms/room-service.ts: new RoomSeatMessages(this.parts.core, this.parts.publisher, store, emit, limits)',
     'services/conversations/chat-messages/chat-message-current.ts: createSeatMessages(store, emit)',
     'services/conversations/chat-messages/chat-message-current.ts: seatMessageFactory?.(store, emit)',
+    'services/rooms/room-service.ts: new RoomSeatMessages(this.parts.core, this.parts.publisher, store, emit, limits)',
   ]);
   // Only the inbox and its types name the bounds: no config schema, route, env or tool does.
   expect(
