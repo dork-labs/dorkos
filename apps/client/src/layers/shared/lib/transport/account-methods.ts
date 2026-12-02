@@ -3,7 +3,8 @@
  * each account is used, carrying a session whose account ran out over to
  * another one, the Claude account folders found on this computer, which
  * accounts may work in which projects (spec `flow-multiproject` §8.6), and
- * which accounts agents are kept off in automatic moves (Re-seat P0), and a
+ * which accounts agents are kept off in automatic moves (Re-seat P0), which
+ * agents wait on an account (DOR-3115), and a
  * started chat continued on another runtime (ADR `261130-135004`).
  *
  * Every refusal rejects through {@link fetchJSON}'s error, which carries the
@@ -29,6 +30,7 @@ import type {
   ContinueOnRuntimeResponse,
   RuntimeMoveTarget,
 } from '@dorkos/shared/chat-links';
+import type { AccountWaits } from '@dorkos/shared/run-schemas';
 import { createTransportApiClient } from './api-client';
 
 /** Create the account methods bound to a base URL. */
@@ -149,6 +151,10 @@ export function createAccountMethods(baseUrl: string) {
         path: { id: accountId },
         body: { agentsMayPick },
       });
+    },
+
+    async getAccountWaits(): Promise<AccountWaits> {
+      return await api.call('runs.account_waits', {});
     },
   };
 }

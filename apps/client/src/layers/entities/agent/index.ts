@@ -16,6 +16,8 @@ export { useSyncCurrentAgentId } from './model/use-sync-current-agent-id';
 export { useReconcileExplicitAgentPath } from './model/use-reconcile-explicit-agent-path';
 export { useUpdateAgent } from './model/use-update-agent';
 export { useResolvedAgents } from './model/use-resolved-agents';
+export { useAgentsWaitingOnAccount } from './model/use-agents-waiting-on';
+export type { WaitingAgent } from './model/use-agents-waiting-on';
 export { useExecutionExceptions } from './model/use-execution-exceptions';
 export type { ExecutionException, ExecutionExceptions } from './model/use-execution-exceptions';
 export { useAgentVisual, resolveAgentVisual } from './model/use-agent-visual';

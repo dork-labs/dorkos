@@ -57,6 +57,11 @@ export interface RunEndingDetail {
    * and it is kept for the person's own work (DOR-5190).
    */
   mainSignInKept?: true;
+  /**
+   * The account a run waiting as `account_out` would use, by its id, so the
+   * app can say how many agents wait on an account (DOR-3115).
+   */
+  waitsOn?: string;
   /** A private message's attempt whose outcome nobody can know (§4.7). */
   outcomeUnknown?: true;
   /** What recovery decided follows the run after a restart (§7.3), with its line. */

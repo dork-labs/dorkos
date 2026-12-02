@@ -471,6 +471,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // A chat's run records: statuses, ids, endings and fixed DorkOS lines. A
   // turn's words stay in its queue row and its runtime's transcript (§4.1).
   'runs.chat_runs': 'local',
+  // Account and agent ids of the runs waiting for an account: no words.
+  'runs.account_waits': 'local',
   // The computer record: names a person set and ids the home minted (W5).
   'space-computers.list': 'local',
   'space-computers.get': 'local',

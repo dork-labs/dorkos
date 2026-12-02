@@ -11,6 +11,6 @@ covers:
 
 ### Changed
 
-- When the account an agent uses runs out, a new chat it starts (a check-in, a chat it spins off, or a message to another agent) now starts on another of your accounts with room. Your main sign-in is kept for your own work. If it is the only account with room, the agent says so instead of using it. To let agents use it, turn on "Let agents use your main sign-in" in Settings → Runtimes.
+- When the account an agent uses runs out, a new chat it starts (a check-in, a chat it spins off, or a message to another agent) now starts on another of your accounts with room. Your main sign-in is kept for your own work. If it is the only account with room, the agent says so instead of using it. To let agents use it, turn on "Let agents move onto your main sign-in" in Settings → Runtimes.
 - A check-in with no account to run on is skipped, and says why once until an account has room again, not on every check-in.
 - An agent is never moved on its own onto an account that bills per use. When DorkOS runs with an API key, agents stay on the account they were going to use.

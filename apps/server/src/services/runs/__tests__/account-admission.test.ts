@@ -191,7 +191,14 @@ describe('a scheduled run’s account', () => {
       status: 'queued',
       waitReason: 'account_out',
       accountRef: null,
+      // The account it would use, so the app can say who waits on it (DOR-3115).
+      endingDetail: { waitsOn: 'meadow' },
     });
+    expect(
+      getRunRecord()!
+        .store.accountWaits()
+        .map((waiting) => waiting.id)
+    ).toEqual([turnRun.id]);
     const start = getRunRecord()!
       .effects.listForRun(turnRun.id)
       .find((effect) => effect.kind === 'start_turn')!;

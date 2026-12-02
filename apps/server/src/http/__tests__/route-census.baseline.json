@@ -353,6 +353,7 @@
     "GET /api/rooms/:id/repo/status",
     "GET /api/rooms/:id/sessions",
     "GET /api/rooms/threads",
+    "GET /api/runs/account-waits",
     "GET /api/runtimes/:type/accounts/usage",
     "GET /api/runtimes/:type/credential",
     "GET /api/runtimes/claude-code/account-eligibility",

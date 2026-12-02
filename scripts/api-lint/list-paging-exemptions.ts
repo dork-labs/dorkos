@@ -133,6 +133,11 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
   e('/api/models', 'small-fixed', 'The models a runtime offers: a short fixed list.'),
   e('/api/owner-factors', 'small-fixed', "The owner's few sign-in factors."),
   e('/api/permissions', 'small-fixed', 'The default permissions: one view per area.'),
+  e(
+    '/api/runs/account-waits',
+    'small-fixed',
+    'One row per account with agents waiting; each agent once per account.'
+  ),
   e('/api/runtimes/{type}/accounts/usage', 'small-fixed', RUNTIME),
   e('/api/runtimes/claude-code/account-eligibility', 'small-fixed', RUNTIME),
   e('/api/runtimes/claude-code/accounts/found', 'small-fixed', RUNTIME),

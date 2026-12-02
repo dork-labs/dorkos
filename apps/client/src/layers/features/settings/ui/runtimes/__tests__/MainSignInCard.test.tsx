@@ -31,7 +31,9 @@ describe('MainSignInCard', () => {
       </QueryClientProvider>
     );
 
-    const toggle = await screen.findByRole('switch', { name: 'Let agents use your main sign-in' });
+    const toggle = await screen.findByRole('switch', {
+      name: 'Let agents move onto your main sign-in',
+    });
     expect(toggle).not.toBeChecked();
     fireEvent.click(toggle);
     await waitFor(() =>

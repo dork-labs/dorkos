@@ -280,6 +280,7 @@
   "rooms.search_member_rooms tier=observe area=- audience=- mcp=in-session,external",
   "rooms.set_up_files tier=act area=rooms audience=- mcp=in-session,external",
   "rooms.update tier=act area=rooms audience=- mcp=in-session,external",
+  "runs.account_waits tier=observe area=- audience=person mcp=-",
   "runs.chat_runs tier=observe area=- audience=- mcp=-",
   "runtimes.account_eligibility tier=observe area=- audience=person mcp=-",
   "runtimes.account_usage tier=observe area=- audience=person mcp=-",

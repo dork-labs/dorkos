@@ -417,6 +417,17 @@ export class RunStore {
       .map(toRun);
   }
 
+  /** The runs waiting for an account with room (`account_out`, DOR-5190), oldest first. */
+  accountWaits(): TurnRun[] {
+    return this.db
+      .select()
+      .from(turnRuns)
+      .where(and(eq(turnRuns.status, 'queued'), eq(turnRuns.waitReason, 'account_out')))
+      .orderBy(turnRuns.createdAt)
+      .all()
+      .map(toRun);
+  }
+
   /** The highest `agent_place` any run has had, or 0: a new place goes above it. */
   highestAgentPlace(): number {
     const highest = this.db
