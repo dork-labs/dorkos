@@ -188,8 +188,10 @@ export const BINDING_LIST_SESSIONS_DESCRIPTION =
 /**
  * `binding_create`'s input, which `POST /api/relay/bindings` takes too: a new
  * route's connection and agent, and any of its settings. A setting left out
- * takes the narrowest default. A route that would let more people outside
- * reach the agent than that is refused, and goes to the widening door.
+ * takes the default new route's value. A route that would let more people
+ * outside reach the agent than the default new route is refused, and goes to
+ * the widening door. Who may message the agent at all is the connection's own
+ * setting (DOR-5617).
  */
 export const BINDING_CREATE_INPUT = {
   adapterId: z.string().describe('ID of the adapter to bind'),

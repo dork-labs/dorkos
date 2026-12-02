@@ -35,6 +35,24 @@ import { CapabilityToolError } from '../services/core/capabilities/index.js';
 import { cardConnection, type CardConnection } from './relay-adapter-http.js';
 import { toolRefusalProblem } from './capability-refusals.js';
 
+/** An id from the stored route, shown only when it is short and plain. */
+function plainId(id: string | undefined): string | undefined {
+  return id && /^[A-Za-z0-9_.:-]{1,64}$/.test(id) ? id : undefined;
+}
+
+/** Which chat the stored route answers, for the card. */
+function routeChat(stored: AdapterBinding): string {
+  if (!stored.chatId) return 'every chat';
+  const id = plainId(stored.chatId);
+  return id ? `chat ${id}` : 'one chat';
+}
+
+/** Which agent the stored route reaches, for the card. */
+function routeAgent(stored: AdapterBinding): string {
+  const id = plainId(stored.agentId);
+  return id ? `agent ${id}` : 'its agent';
+}
+
 /** Yes or No, for a card. */
 const yesNo = (value: boolean): string => (value ? 'Yes' : 'No');
 
@@ -80,7 +98,7 @@ export function bindingUpdateEffect(
     add('Which kind of chat', filter(stored.channelType), filter(change.channelType));
   if (change.roomId !== undefined) add('Room', stored.roomId ?? 'none', change.roomId ?? 'none');
   return {
-    summary: `Let a chat route on ${card.headline} do more.`,
+    summary: `Let the chat route that sends ${routeChat(stored)} to ${routeAgent(stored)} on ${card.headline} do more.`,
     changes,
     ...(card.note ? { notes: [card.note] } : {}),
   };
@@ -104,7 +122,10 @@ export function chatRouteAgentCard(
     if (!facts.agentIdentity && !presentsAgentIdentity(facts)) return undefined;
     // A new route or a move gets no card: a change to a stored route only, as before.
     const raw = typeof input === 'object' && input !== null ? input : {};
-    if (Object.hasOwn(raw, 'agentId') || Object.hasOwn(raw, 'adapterId')) return undefined;
+    // A change naming a new route's own fields is refused by the door itself, never carded.
+    if (['agentId', 'adapterId', 'platformChatType'].some((key) => Object.hasOwn(raw, key))) {
+      return undefined;
+    }
     const parsed = CardInput.safeParse(raw);
     if (!parsed.success) return undefined;
     const { bindingId, ...change } = parsed.data;
