@@ -114,19 +114,23 @@ pin_input() {
 
 # cut_record <file> <X.Y.Z> <P>: the cut's record for the release-record issue
 # (scripts/release-record.sh): who started the run and with which inputs.
-# ACTOR is github.actor, GITHUB_EVENT_NAME and GITHUB_RUN_ID are the runner's.
+# ACTOR is github.actor, TRIGGERING_ACTOR github.triggering_actor (who started
+# a re-run), GITHUB_EVENT_NAME and GITHUB_RUN_ID are the runner's. Written to
+# <file>.tmp and moved, so <file> is whole whenever it exists (the upload is
+# guarded on it).
 cut_record() {
-  local file=$1 v=$2 p=$3 actor=${ACTOR:-} event=${GITHUB_EVENT_NAME:-}
+  local file=$1 v=$2 p=$3 actor=${ACTOR:-} by=${TRIGGERING_ACTOR:-} event=${GITHUB_EVENT_NAME:-}
   [[ "$actor" =~ $ACTOR_RE ]] || actor=''
+  [[ "$by" =~ $ACTOR_RE ]] || by=''
   [[ "$event" =~ ^(schedule|workflow_run|workflow_dispatch)$ ]] || event=''
   [[ "${IN_VERSION:-}" =~ $SEMVER ]] || IN_VERSION=''
   [[ "${IN_P:-}" =~ $SHA_RE ]] || IN_P=''
   [ "${IN_CONFIRM:-}" = true ] || IN_CONFIRM=false
-  jq -n --arg event "$event" --arg actor "$actor" --arg version "$v" --arg p "$p" \
+  jq -n --arg event "$event" --arg actor "$actor" --arg by "$by" --arg version "$v" --arg p "$p" \
     --arg inVersion "$IN_VERSION" --arg inP "$IN_P" --argjson confirm "$IN_CONFIRM" \
     --arg run "${GITHUB_RUN_ID:-}" \
-    '{event: $event, actor: $actor, version: $version, p: $p, run: $run,
-      inputs: {version: $inVersion, p: $inP, confirm: $confirm}}' >"$file"
+    '{event: $event, actor: $actor, triggering_actor: $by, version: $version, p: $p, run: $run,
+      inputs: {version: $inVersion, p: $inP, confirm: $confirm}}' >"$file.tmp" && mv "$file.tmp" "$file"
 }
 
 inputs_command() {

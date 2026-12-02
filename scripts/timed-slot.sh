@@ -51,7 +51,7 @@ err() {
 }
 
 due() {
-  local wf=$1 slot=$2 now today slot_at name ids id run failed
+  local wf=$1 slot=$2 now today slot_at name ids id run failed event count
   [[ "$wf" =~ ^[A-Za-z0-9._-]+\.ya?ml$ ]] || usage
   [[ "$slot" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || usage
   now=${NOW:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
@@ -79,10 +79,15 @@ due() {
     fi
   done
 
-  failed=$("$GH" api "repos/$REPO/actions/workflows/$wf/runs?created=%3E%3D$slot_at&status=failure&per_page=100" \
-    --jq '[.workflow_runs[] | select(.event == "schedule" or .event == "workflow_run")] | length') ||
-    err "could not count failed runs of $wf"
-  [[ "$failed" =~ ^[0-9]+$ ]] || err "unexpected failed-run count: $failed"
+  # GitHub's own count for each trigger (total_count), not one page of runs:
+  # a page holds at most 100, and failed dispatches share it.
+  failed=0
+  for event in schedule workflow_run; do
+    count=$("$GH" api "repos/$REPO/actions/workflows/$wf/runs?created=%3E%3D$slot_at&status=failure&event=$event&per_page=1" \
+      --jq .total_count) || err "could not count failed runs of $wf"
+    [[ "$count" =~ ^[0-9]{1,9}$ ]] || err "unexpected failed-run count: $count"
+    failed=$((failed + 10#$count))
+  done
   if [ "$failed" -ge "$MAX_FAILED" ]; then
     echo "NOT_DUE $failed runs failed since today's $slot UTC slot; the next try is tomorrow's"
     return 0
