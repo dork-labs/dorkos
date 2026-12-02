@@ -91,9 +91,9 @@ export function decisionRefusal(refusal: {
 }
 
 /**
- * The problem document for a yes refused because it came over Wi-Fi.
+ * The problem document for a yes refused because it came over the network.
  *
- * @param refusal - The Wi-Fi bar's sentence.
+ * @param refusal - The network bar's sentence.
  * @returns The document.
  */
 export function wifiRefusal(refusal: { error: string }): Problem {

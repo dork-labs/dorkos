@@ -170,7 +170,7 @@ router.get('/', async (c) => {
     notifications: configManager.get('notifications') ?? NOTIFICATION_PREFS_DEFAULTS,
     port: env.DORKOS_PORT,
     // The canvas browser reads these so a page that names this server by its
-    // tunnel, Wi-Fi or hub address is framed as this server, never as a stranger.
+    // tunnel, network or hub address is framed as this server, never as a stranger.
     ownOrigins: getOwnServingOrigins(),
     uptime: process.uptime(),
     // The resolved default working directory (lib/resolve-root.js) — the same
@@ -577,7 +577,7 @@ function requestConfigWriteAuthority(caller: RequestFacts): ConfigWriteAuthority
       //
       // The Owner-only front-door settings (`front-door-settings.ts`, DOR-2969)
       // take the bar every front-door route runs: the owner, using the app, at
-      // this computer. Never Wi-Fi, a tunnel, the relay, an agent or a key, so
+      // this computer. Never the network, a tunnel, the relay, an agent or a key, so
       // a device reached from outside cannot widen its own reach.
       const frontDoorPaths = frontDoorPathsOf(paths);
       const frontDoor =

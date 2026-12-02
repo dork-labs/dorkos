@@ -139,7 +139,7 @@ export async function neverAskAllows(
   if (mcpServer?.source !== 'sdk') return false;
   if (!DORKOS_AGENT_TOOLS.has(toolName)) return false;
   if (toolName === CHAT_SEND_QUALIFIED) {
-    // A held turn (a Wi-Fi sign-in's) passes nothing on.
+    // A held turn (a network sign-in's) passes nothing on.
     if (heldForOutsider(session)) return false;
   } else if (NEVER_IN_A_HELD_OR_MARKED_TURN.has(toolName)) {
     if (ceilingOn(session) !== 'none') return false;

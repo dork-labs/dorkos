@@ -1,10 +1,10 @@
 /**
  * @vitest-environment node
  *
- * The Wi-Fi level (F4 part 3, DOR-2969) through real Better Auth, the real
- * chain, the real upgrade router and real sockets: a Wi-Fi sign-in is refused
+ * The network level (F4 part 3, DOR-2969) through real Better Auth, the real
+ * chain, the real upgrade router and real sockets: a network sign-in is refused
  * on every surface in the list, a sign-in at this computer reaches each one,
- * and the Wi-Fi sign-in still chats, reads and answers approvals.
+ * and the network sign-in still chats, reads and answers approvals.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -74,7 +74,7 @@ const REFUSED: readonly [string, Method, string][] = [
   ['A2A by cookie', 'post', '/a2a'],
 ];
 
-/** What a Wi-Fi sign-in keeps. */
+/** What a network sign-in keeps. */
 const ALLOWED: readonly [string, Method, string][] = [
   ['chat', 'post', '/api/sessions/s1/messages'],
   ['reading', 'get', '/api/files/content'],
@@ -83,7 +83,7 @@ const ALLOWED: readonly [string, Method, string][] = [
   ['ordinary settings', 'patch', '/api/config'],
 ];
 
-/** The doors' manager: any call means a Wi-Fi request reached a door. */
+/** The doors' manager: any call means a network request reached a door. */
 const doorManager = {
   get: vi.fn(() => undefined),
   dismissApproval: vi.fn(),
@@ -91,7 +91,7 @@ const doorManager = {
   listPublic: vi.fn(() => []),
 };
 
-/** The four doors that moved onto the mount, as they were refused from Wi-Fi on the hand routes. */
+/** The four doors that moved onto the mount, as they were refused from the network on the hand routes. */
 const MOVED_DOORS = [
   ['post', 'dismiss-approval'],
   ['delete', 'installation'],
@@ -131,7 +131,7 @@ function headersVia(ingress: RequestIngress, cookie: string): Record<string, str
 
 /** Sign in through one route; returns the cookie pairs it set. */
 async function signInVia(ingress: RequestIngress): Promise<string> {
-  // Wi-Fi takes no password; a device signs in by code (DOR-4744).
+  // The network takes no password; a device signs in by code (DOR-4744).
   if (ingress === 'wifi') {
     return wifiSignInCookie(getAuth()!, String(headersVia(ingress, '').host ?? ''));
   }
@@ -172,7 +172,7 @@ function openSocket(at: string, ingress: RequestIngress, cookie: string): Promis
   });
 }
 
-describe('the Wi-Fi level, end to end', () => {
+describe('the network level, end to end', () => {
   let tmpDir: string;
   let wifi: string;
   let local: string;
@@ -188,7 +188,7 @@ describe('the Wi-Fi level, end to end', () => {
     initAuth(db, tmpDir);
     const listener = buildApp();
     target.mount(listener);
-    // Mark upgrades too, as the Wi-Fi listener does before handing them on.
+    // Mark upgrades too, as the network listener does before handing them on.
     target.server.prependListener('upgrade', (req) => {
       const via = req.headers[INGRESS_HEADER];
       if (typeof via === 'string') markIngress(req, via as never);
@@ -225,12 +225,15 @@ describe('the Wi-Fi level, end to end', () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it.each(REFUSED)('refuses %s to a Wi-Fi sign-in, in a plain sentence', async (_l, method, at) => {
-    const res = await call(method, at, 'wifi', wifi);
-    expect(res.status).toBe(403);
-    expect(res.body.code).toBe('not_from_wifi');
-    expect(res.body.detail).toMatch(/^[A-Z].*\.$/);
-  });
+  it.each(REFUSED)(
+    'refuses %s to a network sign-in, in a plain sentence',
+    async (_l, method, at) => {
+      const res = await call(method, at, 'wifi', wifi);
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe('not_from_wifi');
+      expect(res.body.detail).toMatch(/^[A-Z].*\.$/);
+    }
+  );
 
   it.each(REFUSED)('lets a sign-in at this computer reach %s', async (_l, method, at) => {
     const res = await call(method, at, 'direct', local);
@@ -238,13 +241,13 @@ describe('the Wi-Fi level, end to end', () => {
     expect(res.body).toEqual({ reached: true });
   });
 
-  it.each(ALLOWED)('lets a Wi-Fi sign-in keep %s', async (_l, method, at) => {
+  it.each(ALLOWED)('lets a network sign-in keep %s', async (_l, method, at) => {
     const res = await call(method, at, 'wifi', wifi);
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ reached: true });
   });
 
-  it('refuses API keys over Wi-Fi, reads included, before Better Auth sees them', async () => {
+  it('refuses API keys over the network, reads included, before Better Auth sees them', async () => {
     const list = await call('get', '/api/auth/api-key/list', 'wifi', wifi);
     expect(list.status).toBe(403);
     expect(list.body.code).toBe('not_from_wifi');
@@ -263,7 +266,7 @@ describe('the Wi-Fi level, end to end', () => {
     expect(who.body.session.route).toBe('wifi');
   });
 
-  it('refuses a Wi-Fi sign-in at /mcp even with a junk bearer beside it', async () => {
+  it('refuses a network sign-in at /mcp even with a junk bearer beside it', async () => {
     const res = await request(target.server)
       .post('/mcp')
       .set({ ...headersVia('wifi', wifi), authorization: 'Bearer not-a-real-key' })
@@ -272,7 +275,7 @@ describe('the Wi-Fi level, end to end', () => {
     expect(res.body.code).toBe('not_from_wifi');
   });
 
-  it('never takes a Wi-Fi cookie as the identity at /mcp or A2A, only a valid key', async () => {
+  it('never takes a network cookie as the identity at /mcp or A2A, only a valid key', async () => {
     const made = await confirmAuthFixture(
       request(target.server)
         .post('/api/auth/api-key/create')
@@ -305,20 +308,20 @@ describe('the Wi-Fi level, end to end', () => {
     expect(res.status).toBe(200);
   });
 
-  it("refuses the terminal's socket over Wi-Fi and opens it at this computer", async () => {
+  it("refuses the terminal's socket over the network and opens it at this computer", async () => {
     expect(await openSocket('/api/terminal/t1/socket', 'wifi', wifi)).toBe('refused 403');
     expect(await openSocket('/api/terminal/t1/socket', 'direct', local)).toBe('open');
   });
 
-  it("keeps a chat's stream socket for a Wi-Fi sign-in", async () => {
+  it("keeps a chat's stream socket for a network sign-in", async () => {
     expect(await openSocket('/api/sessions/s1/socket', 'wifi', wifi)).toBe('open');
   });
 
-  // Today's answer, pinned (DOR-4978): the moved doors stay refused from Wi-Fi by the same
+  // Today's answer, pinned (DOR-4978): the moved doors stay refused from the network by the same
   // refused-route entry the hand routes met, with its status, code and sentence, for a held
   // device and for the owner's own device alike, and no door runs.
   it.each(MOVED_DOORS)(
-    'refuses %s /%s from Wi-Fi as before the move, held or not',
+    'refuses %s /%s from the network as before the move, held or not',
     async (method, door) => {
       const at = `/api/extensions/my-ext/${door}`;
       const before = matchWifiRefusedRoute(method.toUpperCase(), [at], false);

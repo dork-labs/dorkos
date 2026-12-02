@@ -2,7 +2,7 @@
  * With "Ask for a password on this computer too" off, a room read that carries
  * no sign-in reads as the install's owner (`room-caller.ts`, branch 3). That
  * holds only for a request the session gate calls this computer (DOR-5534):
- * a header-less read from Wi-Fi or through a tunnel never gets that far, and
+ * a header-less read from the network or through a tunnel never gets that far, and
  * an agent header that does not verify is refused even here.
  *
  * Served behind the real `/api` chain and session gate, with a real owner

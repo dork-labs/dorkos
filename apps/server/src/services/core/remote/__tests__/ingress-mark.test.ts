@@ -27,7 +27,7 @@ describe('ingress marks', () => {
   });
 
   // Purpose: managed-only questions (the managed host guard, the managed
-  // activity count) must not start counting own-tunnel or Wi-Fi traffic.
+  // activity count) must not start counting own-tunnel or network traffic.
   it('answers the managed questions for managed requests only', () => {
     const listener = vi.fn();
     setManagedAdmissionListener(listener);

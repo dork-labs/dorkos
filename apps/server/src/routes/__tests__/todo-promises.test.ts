@@ -35,7 +35,7 @@ const AGENTS: Record<string, string> = { '/agents/ana': 'agent-ana', '/agents/bo
 
 /**
  * Test-only headers, read after the `/api` chain: mark the request as the owner's sign-in arriving
- * over Wi-Fi on a device not let run agents (as the Wi-Fi listener and the session gate would), or
+ * over the network on a device not let run agents (as the network listener and the session gate would), or
  * as forwarded from another device. Both reach the doors past the gate, so their own checks are
  * what's tested.
  */
@@ -201,15 +201,15 @@ describe('to-do routes', () => {
       expect(power(added.body.id)).toEqual({ authority: 'person', marks: '{}' });
     });
 
-    it('never counts a Wi-Fi request as the person: its add is refused, its drop needs a note', async () => {
+    it('never counts a network request as the person: its add is refused, its drop needs a note', async () => {
       const given = service.create(
         'agent-ana',
         { what: 'Ship it' },
         { kind: 'person', proven: true }
       );
-      // Adding a promise is done at the computer. In the real app the chain's Wi-Fi rule already
+      // Adding a promise is done at the computer. In the real app the chain's network rule already
       // refused this path (`wifi-level.ts`, "Record an agent's promises"), so production is
-      // unchanged; this harness skips that rule, and the mount's own Wi-Fi refusal answers.
+      // unchanged; this harness skips that rule, and the mount's own network refusal answers.
       const add = await request(fixtureServer)
         .post('/api/agents/agent-ana/todo-promises')
         .set(VIA_WIFI, '1')

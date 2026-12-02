@@ -8,7 +8,7 @@
  *   signed in to it. "Ask for a password on this computer too" (stored as
  *   `auth.enabled` until its rename) makes it ask as well.
  * - **Other devices always need a person session or a key**, whatever is
- *   switched on: Wi-Fi, the own tunnel, managed remote, a non-loopback bind, a
+ *   switched on: the network, the own tunnel, managed remote, a non-loopback bind, a
  *   proxy on this host.
  * - **A relayed caller** (the session relay) is never admitted by these gates.
  *   The relay serves its own chat-only requests on its own path (B2).
@@ -89,7 +89,7 @@ export function decideGateAccess(requestClass: RequestClass, posture: GatePostur
 /**
  * Whether a request is a browser reaching an owner-less container through its
  * published port, the one-release exception (module comment). Only a direct
- * network request qualifies: never a marked listener (Wi-Fi, a tunnel,
+ * network request qualifies: never a marked listener (the network, a tunnel,
  * managed remote) and never the relay.
  */
 function isOwnerlessContainer(
@@ -219,7 +219,7 @@ export function personSessionRequired(
  * (`docs/self-hosting/docker.mdx`): the container is the computer, and that
  * port is how its owner reaches it. Once an owner exists, only with a browser
  * session, since an API key is not a person (ADR 261015-125850 rule 11). Never
- * for Wi-Fi, a tunnel, managed remote, the relay, a hub, a proxy's forwarding
+ * for the network, a tunnel, managed remote, the relay, a hub, a proxy's forwarding
  * headers, a `Host` that names somewhere else or a page on another site.
  *
  * @param facts - The request's TCP peer, raw headers, ingress and, when the
@@ -254,7 +254,7 @@ export function isAtThisComputer(
  * - **A TLS socket**: the request reached DorkOS's own `https` listener
  *   (`http/tls-listener.ts`). Test runtime only until DOR-3173: in production
  *   this list is the tunnel and managed remote access alone.
- * - **Never Wi-Fi**: that listener is plain `http`, and its cookie drops
+ * - **Never the network**: that listener is plain `http`, and its cookie drops
  *   `Secure` to work there (`lan-access/lan-cookies.ts`).
  * - **Never a plain `http` socket**, a proxy's say-so, the relay or a hub
  *   (which has its own bar).

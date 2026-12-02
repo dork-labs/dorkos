@@ -129,7 +129,7 @@ describe('Security’s four conditions for the front-door bar (DOR-4978, t1j)', 
     }
   );
 
-  it('2. the confirming request runs the bar on its own: the same session from Wi-Fi writes nothing', async () => {
+  it('2. the confirming request runs the bar on its own: the same session from the network writes nothing', async () => {
     const body = server();
     const id = await hold(body);
     const action = takeHeldStepUp(id)!;
@@ -152,7 +152,7 @@ describe('Security’s four conditions for the front-door bar (DOR-4978, t1j)', 
     expect(store.has(body.name)).toBe(false);
   });
 
-  it('2. the asking request runs the bar on its own: nothing is held from Wi-Fi', async () => {
+  it('2. the asking request runs the bar on its own: nothing is held from the network', async () => {
     const body = server();
     const res = await owner.call('post', PATH, 'wifi').send(body);
     // Refused before any route, as the hand route was: this path acts only at this computer.

@@ -578,7 +578,7 @@ export type ServerEnv = typeof env;
 /**
  * `DORKOS_HOST` as the environment set it, or `null` when nothing did and the
  * `localhost` default applies. Set, it decides where DorkOS listens, so the
- * Wi-Fi access switch stands down and Settings says why (DOR-2930).
+ * network access switch stands down and Settings says why (DOR-2930).
  */
 export const hostFromEnvironment: string | null = process.env.DORKOS_HOST?.trim() || null;
 

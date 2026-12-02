@@ -1,5 +1,5 @@
 /**
- * A post a held turn writes never wakes its own agent (Security on #3280, DOR-3561): a Wi-Fi hold
+ * A post a held turn writes never wakes its own agent (Security on #3280, DOR-3561): a network hold
  * rides on as a mark only into the work a turn starts, and a room post starts none for its author.
  * Not through a self-@mention, not as a reply in its own thread, and not even when the agent
  * answers every post (`always`). Driven through the REAL room service, store, author registry and
@@ -79,7 +79,7 @@ describe('a held turn’s own room post', () => {
     );
   });
 
-  /** Bind Ana's chat, then run its next turn held, as one answering a Wi-Fi post does. */
+  /** Bind Ana's chat, then run its next turn held, as one answering a network post does. */
   async function holdAna(): Promise<void> {
     service.post(channel.id, viewer, { authorId: human, text: '@ana hello' });
     await settleUntil(() => turnsOf('/agents/ana').length === 1, 'Ana was asked');

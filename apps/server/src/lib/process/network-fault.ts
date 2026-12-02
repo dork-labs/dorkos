@@ -37,7 +37,7 @@ export const NETWORK_FAULT_CODES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Codes that mean the link itself went away — a Wi-Fi drop, or waking from
+ * Codes that mean the link itself went away — a network drop, or waking from
  * sleep on macOS. They count ONLY on `connect`: an `EADDRNOTAVAIL` from `bind`
  * or `listen` means the server could not open its own port, which stays fatal.
  */

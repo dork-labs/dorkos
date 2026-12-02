@@ -1,23 +1,23 @@
 /**
- * The turn cap for Wi-Fi (DOR-3037; plan `2026-10-accounts-and-devices`).
+ * The turn cap for the network (DOR-3037; plan `2026-10-accounts-and-devices`).
  *
- * A Wi-Fi sign-in reaches DorkOS over plain `http` on the local network, where
+ * A network sign-in reaches DorkOS over plain `http` on the local network, where
  * anyone on the same network can watch or relay the traffic (`./wifi-level.ts`).
- * So a turn a Wi-Fi request starts runs at the receiving runtime's default
+ * So a turn a network request starts runs at the receiving runtime's default
  * level at most, whatever the agent's own level: every file or shell step asks,
- * and from Wi-Fi the only answers are Allow once or Deny.
+ * and from the network the only answers are Allow once or Deny.
  *
  * **Except the owner's own words, on a device they chose (DOR-3242, DOR-4744).**
  * A request is the owner's own when the session gate verified the owner's
- * sign-in cookie on it, made on the Wi-Fi route, with no agent header beside
+ * sign-in cookie on it, made on the network route, with no agent header beside
  * it, sent by the app's own page, AND the owner turned on "run agents" for
  * that one sign-in at this computer (`./wifi-agent-turns.ts`). Every sign-in
  * starts with it off ({@link isOwnerOnWifi}). Anything else
- * from Wi-Fi is still held: an API key, no sign-in, a teammate, an agent, or a
- * page on another site riding the cookie. What a person on Wi-Fi may *change*
+ * from the network is still held: an API key, no sign-in, a teammate, an agent, or a
+ * page on another site riding the cookie. What a person on the network may *change*
  * is decided elsewhere and is unchanged (`./wifi-raise-guard.ts`,
  * `./wifi-level.ts`), and an irreversible action in a connected app still
- * waits for a yes at the computer while Wi-Fi is plain `http`
+ * waits for a yes at the computer while the network is plain `http`
  * (`connectors/execution/destructive-hold-window.ts`).
  *
  * The cap is the session relay's ({@link WIFI_TURN_CEILING} is the bound
@@ -27,8 +27,8 @@
  * `chat_send`, a `session_start`), and parks a schedule it creates for a
  * person to approve (`tasks_create`).
  *
- * A request is from Wi-Fi when the Wi-Fi listener admitted it, the same test
- * the Wi-Fi level uses ({@link isFromWifi}), never the cookie.
+ * A request is from the network when the network listener admitted it, the same test
+ * the network level uses ({@link isFromWifi}), never the cookie.
  *
  * @module services/core/auth/sessions/wifi-turn-ceiling
  */
@@ -39,7 +39,7 @@ import { readOwnerAccount } from '../index.js';
 import { wifiAgentTurnsAllowed } from './wifi-agent-turns.js';
 import { isFromWifi } from './wifi-level.js';
 
-/** The bound a turn a Wi-Fi request starts runs under: the runtime's default. */
+/** The bound a turn a network request starts runs under: the runtime's default. */
 export const WIFI_TURN_CEILING = 'runtime-default' satisfies TurnPermissionBound;
 
 /** The facts the hold reads: where the request came from, and who it proved. */
@@ -51,7 +51,7 @@ export type WifiTurnFacts = Pick<
 /**
  * Whether the app's own page sent the request: no `Sec-Fetch-Site` but
  * `same-origin`, and no `Origin` but this host over plain `http`, the only
- * scheme the Wi-Fi listener serves. A page on any other site that rides the
+ * scheme the network listener serves. A page on any other site that rides the
  * owner's cookie fails one or the other.
  */
 function fromOwnPage(headers: RequestFacts['headers']): boolean {
@@ -62,8 +62,8 @@ function fromOwnPage(headers: RequestFacts['headers']): boolean {
 }
 
 /**
- * Whether a Wi-Fi request carries the owner's own sign-in: the owner's sign-in
- * cookie, verified on this request and made on the Wi-Fi route, with no agent
+ * Whether a network request carries the owner's own sign-in: the owner's sign-in
+ * cookie, verified on this request and made on the network route, with no agent
  * header, from the app's own page. No registered owner means nobody's is. It
  * says nothing about whether that device may run agents ({@link isOwnerOnWifi}).
  *
@@ -79,7 +79,7 @@ export function isOwnerSignInOnWifi(facts: WifiTurnFacts): boolean {
 }
 
 /**
- * Whether a Wi-Fi request is the owner's own: their sign-in
+ * Whether a network request is the owner's own: their sign-in
  * ({@link isOwnerSignInOnWifi}) on a device they let run agents, at this
  * computer (DOR-4744).
  *
@@ -92,7 +92,7 @@ function isOwnerOnWifi(facts: WifiTurnFacts): boolean {
 
 /**
  * Whether a turn this request starts is held to {@link WIFI_TURN_CEILING}: it
- * came from Wi-Fi and is not the owner's own (DOR-3242). The one place that
+ * came from the network and is not the owner's own (DOR-3242). The one place that
  * decides it; every route that starts or rewords a turn asks here.
  *
  * @param facts - The request's facts.

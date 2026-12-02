@@ -73,7 +73,7 @@ vi.mock('../../http/request-facts.js', async (importOriginal) => {
   };
 });
 
-/** How the next request arrives: from Wi-Fi or not, over an encrypted socket or not. */
+/** How the next request arrives: from the network or not, over an encrypted socket or not. */
 const via = { wifi: false, encrypted: false };
 
 import { composedListener } from '../../http/__tests__/composed-listener.js';
@@ -310,7 +310,7 @@ describe('a person renaming an agent (DOR-3156)', () => {
     });
   });
 
-  it('refuses renaming an agent over plain-http Wi-Fi, and keeps your own handle open there', async () => {
+  it('refuses renaming an agent over plain-http network, and keeps your own handle open there', async () => {
     const { roomId, me, ana } = await channelWithAgents('Plain Wi-Fi');
     via.wifi = true;
 
@@ -331,7 +331,7 @@ describe('a person renaming an agent (DOR-3156)', () => {
     expect(own.status).toBe(200);
   });
 
-  it('renames an agent from Wi-Fi once the connection is encrypted (DOR-3173)', async () => {
+  it('renames an agent from the network once the connection is encrypted (DOR-3173)', async () => {
     const { ana } = await channelWithAgents('Secure Wi-Fi');
     via.wifi = true;
     via.encrypted = true;

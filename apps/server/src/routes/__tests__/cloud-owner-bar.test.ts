@@ -435,7 +435,7 @@ describe('DorkOS account confirmation', () => {
         expect(write.effect).toHaveBeenCalledOnce();
       }
     );
-    it('keeps the Wi-Fi refusal', async () => {
+    it('keeps the network refusal', async () => {
       via = 'wifi';
       // The mount refuses the network before the hold; a hand route's front-door half refused it there.
       const code = HELD.get(write.name) ? 'not_from_wifi' : 'operator_only';

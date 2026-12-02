@@ -200,7 +200,7 @@ export function createCanvasDocRouteControlRoutes(
 
   router.put('/:id/routes/:routeId/grant', async (c) => {
     c.header('Cache-Control', 'no-store');
-    // Allowing a route gives an agent a standing event route, and from Wi-Fi a
+    // Allowing a route gives an agent a standing event route, and from the network a
     // person's yes is never a standing one (DOR-2969). Review and turning off
     // stay open there: one changes nothing, the other only narrows.
     if (honoRequestFacts(c).ingress === 'wifi') {

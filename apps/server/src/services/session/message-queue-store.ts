@@ -106,7 +106,7 @@ export interface QueuedMessageRecord extends QueuedMessage {
   /**
    * Whether the turn this row starts runs at the runtime's default level at
    * most: its words came from somewhere DorkOS cannot vouch for, such as a
-   * Wi-Fi sign-in (DOR-3037). The dispatcher reads it at launch, so the hold
+   * network sign-in (DOR-3037). The dispatcher reads it at launch, so the hold
    * survives a restart. Never exposed on the wire.
    */
   heldToDefault: boolean;

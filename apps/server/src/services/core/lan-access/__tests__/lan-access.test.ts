@@ -1,5 +1,5 @@
 /**
- * The Wi-Fi access controller against real sockets (DOR-2930): the second
+ * The network access controller against real sockets (DOR-2930): the second
  * listener opens and closes as the switch and the login posture change.
  *
  * It binds loopback (`bindHost`) so the suite runs anywhere; which interface it

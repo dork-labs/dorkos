@@ -380,7 +380,7 @@ async function start() {
       ];
       attachUpgradeRouter(server, upgradeRoutes, mainRequestAdmission, upgradeGuards);
       logger.info('[DorkOS] WebSocket upgrade router attached');
-      // Wi-Fi access (DOR-2930): a second listener on the network, opened and
+      // Network access (DOR-2930): a second listener on the network, opened and
       // closed live by its switch, into the same front door and upgrade router.
       void lanAccess.attach({
         port: PORT,

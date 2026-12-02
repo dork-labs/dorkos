@@ -69,7 +69,7 @@ describe('agent credits confirmation', () => {
     expect(update).toHaveBeenCalledOnce();
     expect(creditsAllowedForAgent(agent.id)).toBe(true);
   });
-  it('refuses credits-on from Wi-Fi without a hold', async () => {
+  it('refuses credits-on from the network without a hold', async () => {
     const response = await owner
       .call('patch', '/api/mesh/agents/agent-1', 'wifi')
       .send({ account: 'dorkos-credits' });

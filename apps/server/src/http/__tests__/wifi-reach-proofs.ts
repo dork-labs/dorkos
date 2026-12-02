@@ -1,31 +1,31 @@
 /**
- * Where each moved route proves its handler still keeps a Wi-Fi rule its hand
+ * Where each moved route proves its handler still keeps a network rule its hand
  * route had (Security t2d term 2, DOR-4978): for every rule a `handler-rules`
  * row of `../hand-routes/wifi-reach.baseline.json` names, a test on the
- * capability's own REST path and one on `/invoke` that a Wi-Fi caller is still
+ * capability's own REST path and one on `/invoke` that a network caller is still
  * refused. `wifi-reach-census.test.ts` fails a moved row with a rule and no
  * proof here, and a proof whose file or test title is missing.
  *
- * A Wi-Fi batch adds its routes here in the same change that moves them.
+ * A network batch adds its routes here in the same change that moves them.
  *
  * @module http/__tests__/wifi-reach-proofs
  */
 
 import { lexWithoutComments } from '../../../../../scripts/lib/code-only.mjs';
 
-/** A Wi-Fi rule a `handler-rules` handler keeps from its hand route. */
+/** A network rule a `handler-rules` handler keeps from its hand route. */
 export type WifiHandlerRule =
   | 'no-raise'
   | 'no-yes'
   | 'no-standing-yes'
   | 'turn-limit'
   | 'no-reason-on-held-deny'
-  /** Wi-Fi may sign out only its own sign-in, never another device's. */
+  /** A network sign-in may sign out only itself, never another device's. */
   | 'own-sign-out-only';
 
 /**
  * What a moved route must prove: each rule its row keeps, and for a `no-yes`
- * row also `deny-runs`, that a no from Wi-Fi still runs.
+ * row also `deny-runs`, that a no from the network still runs.
  */
 export type WifiProofKey = WifiHandlerRule | 'deny-runs';
 
@@ -43,9 +43,9 @@ export function requiredProofs(rules: readonly (WifiHandlerRule | 'none')[]): Wi
 export interface WifiRuleProof {
   /** The test file, relative to `apps/server/src`. */
   readonly file: string;
-  /** The title of the test that is refused from Wi-Fi on the REST path. */
+  /** The title of the test that is refused from the network on the REST path. */
   readonly rest: string;
-  /** The title of the test that is refused from Wi-Fi on `/invoke`. */
+  /** The title of the test that is refused from the network on `/invoke`. */
   readonly invoke: string;
 }
 

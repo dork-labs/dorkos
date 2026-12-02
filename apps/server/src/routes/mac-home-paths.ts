@@ -1,7 +1,7 @@
 /**
  * The Mac home's two paths, `/relay/link` and `/relay/computer`, refused on
  * every listener but a pipe's own (spec `space-computer-contract` §4.6, step
- * W6; Security's M1): the main listener, Wi-Fi, the tunnels' ingresses and
+ * W6; Security's M1): the main listener, the network, the tunnels' ingresses and
  * DorkOS's own https listener all reach this app and its one upgrade router.
  * A far computer reaches them only through its pipe (`services/core/mac-home/`),
  * so here they answer a plain 404 for every method, the same as any path a

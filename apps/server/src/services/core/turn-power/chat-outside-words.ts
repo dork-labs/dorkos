@@ -5,7 +5,7 @@
  * is noted as one that read outside words (`noteRoomTurnWords`). Memory, the browser and the
  * narrowing gate read that one note.
  *
- * Read from what the server keeps, never from the model: the turn's own mark (a Wi-Fi hold), the
+ * Read from what the server keeps, never from the model: the turn's own mark (a network hold), the
  * outside-words note on its latest turn (saved with the chat, DOR-4148), and a launch origin whose
  * every turn is a stranger's. A saved record that cannot be read counts as outside words.
  *

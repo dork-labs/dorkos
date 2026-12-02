@@ -201,7 +201,7 @@ export async function checkedAddress(
  *
  * **It answers on a later turn of the event loop, never at once** (DOR-3230). Node opens the
  * socket inside this callback, and a connect that fails at once — `EHOSTUNREACH` or
- * `ENETUNREACH` when the computer briefly has no route, as on Wi-Fi that drops IPv6 — is emitted
+ * `ENETUNREACH` when the computer briefly has no route, as on a network that drops IPv6 — is emitted
  * as an error before the HTTP request has attached its own `error` handler. Answered at once, that
  * error reached `uncaughtException` and shut the whole server down. A real DNS lookup is always
  * asynchronous, and Node's socket code is written for that, so this one is too: the request's

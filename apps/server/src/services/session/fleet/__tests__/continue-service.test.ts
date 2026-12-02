@@ -412,7 +412,7 @@ describe('without an advisor', () => {
     expect(runtime.sendMessage).not.toHaveBeenCalled();
   });
 
-  it('carries a Wi-Fi continue’s ceiling to the new session’s first turn (DOR-3037)', async () => {
+  it('carries a network continue’s ceiling to the new session’s first turn (DOR-3037)', async () => {
     await limitedSession('src-1');
     await continueSession(
       'src-1',
@@ -424,7 +424,7 @@ describe('without an advisor', () => {
     );
   });
 
-  it('carries a Wi-Fi continue’s ceiling on the same-session model switch too (DOR-3037)', async () => {
+  it('carries a network continue’s ceiling on the same-session model switch too (DOR-3037)', async () => {
     installUsageStore([{ id: 'main', weekly: 60 }]);
     await limitedSession('src-1', { window: 'seven_day_opus', scope: 'model', origin: 'room' });
     await continueSession(

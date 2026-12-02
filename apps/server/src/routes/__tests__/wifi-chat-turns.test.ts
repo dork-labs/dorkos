@@ -1,8 +1,8 @@
 /**
- * A chat turn started from Wi-Fi runs at the runtime's default at most
+ * A chat turn started from the network runs at the runtime's default at most
  * (DOR-3037): a message, a widget's action, a queued message after a restart
- * or after somebody on Wi-Fi rewords it, and a chat's mode only goes down.
- * The owner's own sign-in on Wi-Fi runs as at the desk (DOR-3242), as does
+ * or after somebody on the network rewords it, and a chat's mode only goes down.
+ * The owner's own sign-in on the network runs as at the desk (DOR-3242), as does
  * an encrypted connection, and signing the sending device out stops it
  * (DOR-3172).
  *
@@ -61,7 +61,7 @@ vi.mock('@dorkos/shared/manifest', () => ({ readManifest: vi.fn(async () => null
 vi.mock('../../services/core/auth/index.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../services/core/auth/index.js')>()),
   readOwnerAccount: () => ({ id: 'owner' }),
-  // The owner allowed this Wi-Fi sign-in to run agents, at the computer (DOR-4744).
+  // The owner allowed this network sign-in to run agents, at the computer (DOR-4744).
   readAuthDb: await (async () => {
     const { allowedWifiDeviceDb } =
       await import('../../services/core/auth/__tests__/wifi-allowed-device.js');
@@ -106,7 +106,7 @@ const SIGN_IN = 'sign-in-phone';
 const target = swappableServer();
 let store: MessageQueueStore;
 
-/** The chat routes, reached from Wi-Fi when the request says so. */
+/** The chat routes, reached from the network when the request says so. */
 function app() {
   return target.mount(
     honoGroupListener(
@@ -118,7 +118,7 @@ function app() {
             markIngress(c.env.incoming, via);
           }
           // The desk with no password asked: no sign-in at all. `x-test-signed-in`
-          // names whose sign-in the gate verified on the Wi-Fi route; without it,
+          // names whose sign-in the gate verified on the network route; without it,
           // the sign-in carries no route, so the gate vouched for nothing here.
           const signedIn = c.req.header('x-test-signed-in');
           if (c.req.header('x-test-desk') !== '1') {
@@ -184,7 +184,7 @@ afterEach(() => {
   resetSessionVisibility();
 });
 
-describe('a message sent from Wi-Fi', () => {
+describe('a message sent from the network', () => {
   it('holds the turn to the runtime default, so a Full autonomy agent asks before Bash', async () => {
     fakeRuntime.withScenarios([doneTurn]);
     const res = await request(app())
@@ -202,9 +202,9 @@ describe('a message sent from Wi-Fi', () => {
     expect(resolveModeDecision(mode as 'default')).toBe('ask');
   });
 
-  // Only a sign-in the gate verified on the Wi-Fi route can be the owner's own
+  // Only a sign-in the gate verified on the network route can be the owner's own
   // (DOR-3242); anything less vouches for nobody, so it gets no more than Default.
-  it('holds it there when the gate verified no Wi-Fi sign-in', async () => {
+  it('holds it there when the gate verified no network sign-in', async () => {
     fakeRuntime.withScenarios([doneTurn]);
     await request(app())
       .post(`/api/sessions/${SESSION_ID}/messages`)
@@ -223,7 +223,7 @@ describe('a message sent from Wi-Fi', () => {
     expect(optsFor('clean up the build folder')?.permissionCeiling).toBeUndefined();
   });
 
-  it('holds a widget action from Wi-Fi to the runtime default', async () => {
+  it('holds a widget action from the network to the runtime default', async () => {
     const res = await request(app())
       .post(`/api/sessions/${SESSION_ID}/ui-action`)
       .set('x-test-via', 'wifi')
@@ -233,8 +233,8 @@ describe('a message sent from Wi-Fi', () => {
   });
 });
 
-describe("the owner's own sign-in on Wi-Fi (DOR-3242)", () => {
-  /** A request from the owner's phone page on Wi-Fi. */
+describe("the owner's own sign-in on the network (DOR-3242)", () => {
+  /** A request from the owner's phone page on the network. */
   const fromOwner = (req: ReturnType<ReturnType<typeof request>['post']>) =>
     req.set('x-test-via', 'wifi').set('x-test-signed-in', 'owner');
 
@@ -256,7 +256,7 @@ describe("the owner's own sign-in on Wi-Fi (DOR-3242)", () => {
     expect(savedClick()?.permissionCeiling).toBeUndefined();
   });
 
-  it('holds a teammate signed in on Wi-Fi, as before', async () => {
+  it('holds a teammate signed in on the network, as before', async () => {
     fakeRuntime.withScenarios([doneTurn]);
     await request(app())
       .post(`/api/sessions/${SESSION_ID}/messages`)
@@ -391,7 +391,7 @@ describe('a queued message', () => {
     await request(app())
       .post(`/api/sessions/${SESSION_ID}/messages`)
       .send({ content: 'the turn ahead' });
-    // A row a previous process accepted from Wi-Fi: nothing in memory carries it.
+    // A row a previous process accepted from the network: nothing in memory carries it.
     store.enqueue({
       sessionId: SESSION_ID,
       content: 'sent from the phone before the restart',
@@ -411,7 +411,7 @@ describe('a queued message', () => {
     expect(optsFor('typed here after the restart')?.permissionCeiling).toBeUndefined();
   });
 
-  it('is held once somebody on Wi-Fi rewords it', async () => {
+  it('is held once somebody on the network rewords it', async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
     fakeRuntime.withScenarios([
@@ -439,7 +439,7 @@ describe('a queued message', () => {
     expect(optsFor('reworded from the phone')?.permissionCeiling).toBe('runtime-default');
   });
 
-  it('is not held when the owner rewords it from Wi-Fi (DOR-3242)', async () => {
+  it('is not held when the owner rewords it from the network (DOR-3242)', async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
     fakeRuntime.withScenarios([
@@ -469,7 +469,7 @@ describe('a queued message', () => {
   });
 });
 
-describe("a chat's permission mode from Wi-Fi", () => {
+describe("a chat's permission mode from the network", () => {
   it('refuses a raise and changes nothing', async () => {
     storedMode.value = 'default';
     const res = await request(app())
@@ -481,7 +481,7 @@ describe("a chat's permission mode from Wi-Fi", () => {
     expect(fakeRuntime.updateSession).not.toHaveBeenCalled();
   });
 
-  it('takes a lower mode from Wi-Fi, and a raise at this computer', async () => {
+  it('takes a lower mode from the network, and a raise at this computer', async () => {
     storedMode.value = 'bypassPermissions';
     const lower = await request(app())
       .patch(`/api/sessions/${SESSION_ID}`)

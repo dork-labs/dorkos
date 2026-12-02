@@ -11,7 +11,7 @@
  * | `POST /:id/rooms/:roomId/threads/:entryId/replies`   | reply as the person       | room write |
  * | `PUT  /:id/rooms/:roomId/threads/:entryId/read`      | mark read                 | room write |
  * | `GET  /:id/room-access`                              | rooms the person picked   | no agent   |
- * | `PUT  /:id/room-access`                              | pick the rooms            | person bar; Wi-Fi refuses (`wifi-level.ts`) |
+ * | `PUT  /:id/room-access`                              | pick the rooms            | person bar; the network refuses (`wifi-level.ts`) |
  *
  * **`:id` is the calling mini app**, filled by the client host. Every `rooms`
  * route also needs the mini app turned on, asking for rooms in its manifest

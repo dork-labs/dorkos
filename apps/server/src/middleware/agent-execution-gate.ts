@@ -5,7 +5,7 @@
  * /api/agents/current` and `PATCH /api/mesh/agents/:id`, ahead of their
  * handlers, so the refusal comes before anything is read or written. The
  * reasoning, and who is and is not asked, lives with the rule it enforces in
- * `services/core/operator/agent-execution.ts`. A second guard keeps a Wi-Fi
+ * `services/core/operator/agent-execution.ts`. A second guard keeps a network
  * sign-in from rewriting an agent's instructions (DOR-3037).
  *
  * @module middleware/agent-execution-gate
@@ -38,15 +38,15 @@ export const refuseAgentExecutionWrites: MiddlewareHandler<ApiEnv> = async (c, n
   await next();
 };
 
-/** What a Wi-Fi sign-in reads when it tries to change one (DOR-3037). */
+/** What a network sign-in reads when it tries to change one (DOR-3037). */
 export const WIFI_AGENT_FILES_REFUSAL = "Change an agent's instructions at this computer.";
 
 /**
- * Refuse a Wi-Fi request that rewrites an agent's instructions (DOR-3037):
+ * Refuse a network request that rewrites an agent's instructions (DOR-3037):
  * SOUL.md, NOPE.md, MEMORY.md, HEARTBEAT.md, the persona, the personality dials
  * or the convention switches (`AGENT_INSTRUCTION_FIELDS`). Every turn reads
- * them at the agent's own level, so words written there from Wi-Fi would
- * outlive the Wi-Fi turn cap. Every other field, and
+ * them at the agent's own level, so words written there from the network would
+ * outlive the network turn cap. Every other field, and
  * every request from elsewhere, passes through untouched.
  *
  * @param c - The Hono context.

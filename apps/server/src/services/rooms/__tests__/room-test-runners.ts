@@ -68,7 +68,7 @@ export interface RecordedTurn {
   permissionCeiling?: RoomTurnRequest['permissionCeiling'];
   /** Set when a teammate's message started the turn (DOR-2955). */
   teammate?: true;
-  /** Set when the seat turn carries on work whose turn held a Wi-Fi sign-in's mark (DOR-3561). */
+  /** Set when the seat turn carries on work whose turn held a network sign-in's mark (DOR-3561). */
   carriedOutsider?: true;
   /** Set when the turn answers or carries words from outside the team (DOR-4023, DOR-4029). */
   outsideWords?: true;

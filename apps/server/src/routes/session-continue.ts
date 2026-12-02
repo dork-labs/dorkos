@@ -150,7 +150,7 @@ export function continueSessionHandler(
         ...(deps.turns ? { turns: deps.turns } : {}),
         clientId: c.req.header('x-client-id') || crypto.randomUUID(),
         checkModel: rejectUnknownModel,
-        // From Wi-Fi, the continuing turn runs at the runtime's default at most (DOR-3037).
+        // From the network, the continuing turn runs at the runtime's default at most (DOR-3037).
         ...wifiTurnCeiling(honoRequestFacts(c)),
       });
       return c.json(result, 202);

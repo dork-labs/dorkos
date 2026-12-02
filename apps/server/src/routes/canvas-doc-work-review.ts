@@ -14,7 +14,7 @@
  * person's decision about what an agent is asked to do, and that history is
  * kept past the retention prune.
  *
- * Wi-Fi keeps both writes: a replay is one run under a route that is already
+ * The network keeps both writes: a replay is one run under a route that is already
  * allowed (by a person, or the opener's own route), clearing only narrows, and
  * allowing a route stays refused there. Both are network-reachable by design
  * (`http/hand-routes/allowlist.ts`, Security's ruling, DOR-5267). A replay from

@@ -42,7 +42,7 @@ export interface AsideCarry {
   /** Set when a teammate's words reached that chat. */
   teammate?: true;
   /**
-   * Set when that chat's turn carries a mark that holds (a Wi-Fi sign-in's, `marksHold`): the
+   * Set when that chat's turn carries a mark that holds (a network sign-in's, `marksHold`): the
    * seat's turn is marked too, so it is refused a raise, and keeps its level (DOR-3561).
    */
   outsider?: true;

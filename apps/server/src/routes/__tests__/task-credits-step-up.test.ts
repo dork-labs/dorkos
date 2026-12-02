@@ -80,7 +80,7 @@ describe('scheduled task credits confirmation', () => {
       expect(creation.createScheduledTask).toHaveBeenCalledOnce();
     }
   );
-  it('refuses Wi-Fi and program credentials before holding', async () => {
+  it('refuses the network and program credentials before holding', async () => {
     for (const via of ['wifi', 'own-tunnel'] as const) {
       const request = owner.call('post', '/api/tasks', via);
       if (via === 'own-tunnel') {

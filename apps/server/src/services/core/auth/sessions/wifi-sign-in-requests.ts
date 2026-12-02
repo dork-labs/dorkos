@@ -1,8 +1,8 @@
 /**
- * Signing a device in over Wi-Fi with a one-time code from this computer
+ * Signing a device in over the network with a one-time code from this computer
  * (DOR-4744).
  *
- * Over Wi-Fi a device never types the owner's password. Instead:
+ * Over the network a device never types the owner's password. Instead:
  *
  * 1. **The device asks.** It starts a sign-in request, keeps the request's
  *    secret id, and shows a short match code ({@link startWifiSignIn}).
@@ -15,8 +15,8 @@
  *    shows it.
  * 3. **The device types the code.** The code signs in only the request it was
  *    made for, once, within {@link WIFI_SIGN_IN_CODE_TTL_MS}
- *    ({@link redeemWifiSignIn}). The sign-in it makes is an ordinary Wi-Fi
- *    sign-in, held to the Wi-Fi level.
+ *    ({@link redeemWifiSignIn}). The sign-in it makes is an ordinary network
+ *    sign-in, held to the network level.
  *
  * Everything is kept in memory and as hashes: a request id and a code are
  * never stored as themselves. A restart drops every open request.
@@ -61,7 +61,7 @@ export const START_WINDOW_MS = 15 * 60 * 1000;
 /** Wrong codes one request survives. */
 export const MAX_MISSES_PER_REQUEST = 5;
 
-/** Wrong codes the Wi-Fi listener takes per window, across every request. */
+/** Wrong codes the network listener takes per window, across every request. */
 export const MAX_MISSES_PER_WINDOW = 20;
 
 /** The window {@link MAX_MISSES_PER_WINDOW} counts over. */
@@ -173,7 +173,7 @@ export interface WifiSignInStart {
 }
 
 /**
- * Start a sign-in request for a device on Wi-Fi.
+ * Start a sign-in request for a device on the network.
  *
  * @param device - See {@link WifiSignInStart}.
  * @param now - The current time, for tests.

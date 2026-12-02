@@ -6,14 +6,14 @@
  * The socket upgrade router and its credential gate, the browser viewers, the
  * session relay's dialer and the private browser authority each need to know
  * something about the person behind a request: whether the gate asks this
- * request for a credential, who a credential proves, whether Wi-Fi may open
+ * request for a credential, who a credential proves, whether the network may open
  * this socket, whether an owner exists, and to close what a sign-in held open
  * when it ends. The full server composes this interface from `core/auth` at
  * startup (`startup/person-gate.ts`). A computer entry serves no person, so it
  * composes none.
  *
  * **Unwired, it fails closed.** Every yes/no question answers the refusing
- * way: no request needs only "open" access, no credential proves anyone, Wi-Fi
+ * way: no request needs only "open" access, no credential proves anyone, the network
  * opens nothing, nobody owns this computer, it may not be exposed, and a live
  * connection that asks to be registered is closed at once, since nothing could
  * close it when its sign-in ends.
@@ -135,7 +135,7 @@ export interface PersonGate {
     kind?: LiveConnectionKind
   ): () => void;
   /**
-   * Whether the Wi-Fi level refuses this socket upgrade. Unwired: `true`.
+   * Whether the network level refuses this socket upgrade. Unwired: `true`.
    *
    * @param req - The upgrade request.
    * @param pathname - The parsed pathname the router routes on.

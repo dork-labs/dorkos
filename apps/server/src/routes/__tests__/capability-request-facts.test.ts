@@ -124,7 +124,7 @@ describe('context.request', () => {
     };
     const viaWifi: MiddlewareHandler<ApiEnv> = async (c, next) => {
       markIngress(c.env.incoming, 'wifi');
-      // A Wi-Fi caller the gate asked a credential of: the owner's own sign-in.
+      // A network caller the gate asked a credential of: the owner's own sign-in.
       c.set('user', { userId: 'owner', credential: 'cookie', sessionId: 's', route: 'wifi' });
       await next();
     };

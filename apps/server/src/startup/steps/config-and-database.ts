@@ -73,7 +73,7 @@ export async function openConfigAndDatabase(
   // it reads (§5.3).
   wireComputerAsks();
   wireAgentFacts();
-  // The computer side's checks about a person (the socket gate, the Wi-Fi
+  // The computer side's checks about a person (the socket gate, the network
   // level, sign-out closing what a sign-in held open) are the front door's,
   // handed in before anything is served (§7.5). So is who owns this computer,
   // for this computer's own things (spec `member-checks` §9.1).

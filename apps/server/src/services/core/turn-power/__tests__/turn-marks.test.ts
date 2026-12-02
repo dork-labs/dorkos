@@ -364,7 +364,7 @@ describe('a teammate’s mark is a record that lowers nothing (DOR-3440)', () =>
     expect(marksForTurn({ permissionCeiling: record })).toEqual({ teammate: [PRIYA] });
   });
 
-  it('beside a Wi-Fi hold, the hold still bounds the turn and the record still rides', () => {
+  it('beside a network hold, the hold still bounds the turn and the record still rides', () => {
     const held = ['runtime-default', record] as const;
     expect(clampModeToCeiling(declared, 'bypassPermissions', held)).toBe(
       clampModeToCeiling(declared, 'bypassPermissions', 'runtime-default')
@@ -399,7 +399,7 @@ describe('assignTurnBounds (DOR-3440)', () => {
     expect(session).not.toHaveProperty('turnPermissionCeiling');
   });
 
-  it('sets a Wi-Fi hold, alone or beside a record', () => {
+  it('sets a network hold, alone or beside a record', () => {
     const session = {} as Parameters<typeof assignTurnBounds>[0];
     assignTurnBounds(session, { permissionCeiling: 'runtime-default' });
     expect(session.turnPermissionCeiling).toBe('runtime-default');

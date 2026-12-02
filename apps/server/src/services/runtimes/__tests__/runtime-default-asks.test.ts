@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  *
- * The `'runtime-default'` ceiling holds a turn from Wi-Fi, a relayed message
+ * The `'runtime-default'` ceiling holds a turn from the network, a relayed message
  * and a stranger's words to each runtime's own default mode. That is only a
  * cap if no runtime's default is a mode that runs tools without asking (Auto,
  * or `bypassPermissions`-style "never asks"). A runtime that declared one would

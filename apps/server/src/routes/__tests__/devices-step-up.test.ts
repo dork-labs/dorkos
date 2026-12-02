@@ -12,7 +12,7 @@ describe('signed-in device confirmation', () => {
   it.each(['direct', 'own-tunnel', 'managed'] as const)(
     'holds signing another device out from %s',
     async (via) => {
-      // Wi-Fi takes no password; a device signs in by code (DOR-4744).
+      // The network takes no password; a device signs in by code (DOR-4744).
       const cookie = await wifiSignInCookie(owner.auth()!, 'localhost');
       const signedIn = await owner.auth()!.api.getSession({ headers: new Headers({ cookie }) });
       const before = await owner.call('get', '/api/devices/sessions', via);
@@ -38,7 +38,7 @@ describe('signed-in device confirmation', () => {
     }
   );
 
-  it('keeps signing other devices out from Wi-Fi refused', async () => {
+  it('keeps signing other devices out from the network refused', async () => {
     const list = await owner.call('get', '/api/devices/sessions', 'wifi');
     const other = list.body.sessions.find((device: { current: boolean }) => !device.current);
     expect((await owner.call('delete', `/api/devices/sessions/${other.id}`, 'wifi')).status).toBe(

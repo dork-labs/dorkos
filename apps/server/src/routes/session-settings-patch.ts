@@ -137,7 +137,7 @@ export function mountSessionSettingsPatch(
     const modeRuntime = sessionModeAuthority(runtime, bound, runtimeHint);
     const modeError = requestedMode && rejectUndeclaredPermissionMode(modeRuntime, requestedMode);
     if (modeError) return problem(c, 'invalid_request', { detail: modeError });
-    // From Wi-Fi a chat's mode may go down, never up (DOR-3037), judged by the same runtime.
+    // From the network a chat's mode may go down, never up (DOR-3037), judged by the same runtime.
     const raise = await wifiModeRaiseReply(c, modeRuntime, sessionId, requestedMode);
     if (raise) return raise;
     // Same authority argument as the mode gate directly above, applied to the

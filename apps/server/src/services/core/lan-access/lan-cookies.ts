@@ -1,5 +1,5 @@
 /**
- * Sign-in cookies that survive plain `http` on the Wi-Fi listener (DOR-2930).
+ * Sign-in cookies that survive plain `http` on the network listener (DOR-2930).
  *
  * ## Why this exists
  *
@@ -12,7 +12,7 @@
  *
  * ## What it does, and where
  *
- * Only on a request whose `Host` names this computer on the network while Wi-Fi
+ * Only on a request whose `Host` names this computer on the network while network
  * access is open (`isLanAccessHost`), on whichever listener it arrived; never
  * on `localhost`, the tunnel, or anything else. Deciding by name rather than by
  * listener matters on the computer itself: a Mac resolves its own `.local` name
@@ -96,7 +96,7 @@ export function adaptCookiesForPlainHttp(
 
 /**
  * Adapt a request's cookies to plain `http` when it names this computer on the
- * network while Wi-Fi access is open; otherwise leave it alone. The front door
+ * network while network access is open; otherwise leave it alone. The front door
  * calls this for every request and upgrade (`http/front-door.ts`).
  *
  * @param req - The incoming request.

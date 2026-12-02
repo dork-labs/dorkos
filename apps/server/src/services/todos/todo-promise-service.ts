@@ -284,7 +284,7 @@ export class TodoPromiseService {
    * @param assigner - Who made it: the agent itself (the default), or a person (`person`
    *   authority only when proven, or at this computer with no owner account: {@link speaksAsPerson}).
    * @throws {TodoPromiseError} `PAST_DUE` when the due date has passed, or `HELD_DEVICE` from a
-   *   held Wi-Fi device.
+   *   held network device.
    */
   create(
     agentId: string,
@@ -358,7 +358,7 @@ export class TodoPromiseService {
    * @param id - The to-do id.
    * @param change - The new state, and optionally a new due date and a note.
    * @throws {TodoPromiseError} `NOT_FOUND`, `NOT_YOURS`, `NOTHING_TO_CHANGE`, `PAST_DUE`, or
-   *   `HELD_DEVICE` from a held Wi-Fi device: every promise is an agent's.
+   *   `HELD_DEVICE` from a held network device: every promise is an agent's.
    */
   update(actor: TodoPromiseActor, id: string, change: TodoPromiseChange): TodoPromise {
     requireMayGiveAgentWork(actor);

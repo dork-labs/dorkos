@@ -246,7 +246,7 @@ export function createRelayRoutes(deps: RelayRouteDeps): Hono<ApiEnv> {
 
     // DOR-3037: a person's sender shapes the turn it starts and runs it at the
     // agent's own level (`isTurnShapingSender` in the relay's agent handler; the
-    // other two shaping senders are reserved above). From Wi-Fi a turn runs at
+    // other two shaping senders are reserved above). From the network a turn runs at
     // the runtime's default at most, so it is refused there; any other sender
     // is already held to that default.
     if (isFromWifi(honoRequestFacts(c)) && result.data.from.startsWith('relay.human.')) {

@@ -1,7 +1,7 @@
 /**
  * DOR-4982 batch 6: the account link, account exports, space restores and moves,
  * and the local browser name a thing instead of an action. Each rename answers a
- * device on the Wi-Fi as its old path did, read through the real central list.
+ * device on the network as its old path did, read through the real central list.
  * One rule named old paths (the account link); every other row had no rule and
  * still has none.
  */
@@ -38,7 +38,7 @@ function before(line: string) {
   )?.surface;
 }
 
-/** What a request from the Wi-Fi gets now, through the real refusal. */
+/** What a request from the network gets now, through the real refusal. */
 function now(line: string) {
   const [method, path] = split(line);
   const facts = {
@@ -51,7 +51,7 @@ function now(line: string) {
   return refusal?.surface;
 }
 
-describe('the Wi-Fi level after batch 6', () => {
+describe('the network level after batch 6', () => {
   it('reads the edited rule', () => {
     const sources = WIFI_REFUSED_ROUTES.map((route) => route.pattern.source);
     for (const source of Object.keys(OLD_RULES)) expect(sources).toContain(source);
@@ -77,7 +77,7 @@ describe('the Wi-Fi level after batch 6', () => {
     [undefined, 'POST /api/local-browser/sign-in', 'POST /api/local-browser/sign-in-window'],
     [undefined, 'POST /api/local-browser/sign-in/done', 'DELETE /api/local-browser/sign-in-window'],
     [undefined, 'POST /api/local-browser/handoff/stop', 'DELETE /api/local-browser/handoff'],
-  ])('answered Wi-Fi with %s for %s, as %s answers now', (surface, old, renamed) => {
+  ])('answered the network with %s for %s, as %s answers now', (surface, old, renamed) => {
     expect(before(old)).toBe(surface);
     expect(now(renamed)).toBe(surface);
   });

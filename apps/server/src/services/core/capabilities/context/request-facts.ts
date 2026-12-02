@@ -119,7 +119,7 @@ export interface CapabilityRequestFacts {
   readonly accountOwner: boolean;
   /**
    * Whether the request proves the owner in person: their own session
-   * cookie, and not a Wi-Fi request the Wi-Fi hold holds (`personProof`).
+   * cookie, and not a network request the network hold holds (`personProof`).
    */
   readonly ownerProven: boolean;
   /**
@@ -128,23 +128,23 @@ export interface CapabilityRequestFacts {
    */
   readonly atThisComputerWithoutProgramKey: boolean;
   /**
-   * Whether the request is the owner's own sign-in on a Wi-Fi device the
-   * Wi-Fi hold holds (`heldWifiOwner`, DOR-5070): it never proves the owner,
+   * Whether the request is the owner's own sign-in on a network device the
+   * network hold holds (`heldWifiOwner`, DOR-5070): it never proves the owner,
    * and a `person-held` capability gives it no more than its no-owner
    * allowance (ADR 261125-114705, decision 3).
    */
   readonly heldWifiOwner: boolean;
   /**
-   * Whether the Wi-Fi listener admitted the request (`isFromWifi`), the same
-   * test the Wi-Fi level runs. A `handler-rules` handler reads it to keep its
-   * hand route's own Wi-Fi rules: no raise, and no standing or destructive yes
+   * Whether the network listener admitted the request (`isFromWifi`), the same
+   * test the network level runs. A `handler-rules` handler reads it to keep its
+   * hand route's own network rules: no raise, and no standing or destructive yes
    * (ADR 261125-114705, decision 3). Worked out by the mount from the gate's
    * facts, never from the input or a header.
    */
   readonly fromWifi: boolean;
   /**
    * Whether a turn this request starts or answers is held to the runtime's
-   * default (`wifiTurnHeld`, DOR-3037): from Wi-Fi and not the owner's own
+   * default (`wifiTurnHeld`, DOR-3037): from the network and not the owner's own
    * words on a device they let run agents. A `handler-rules` handler reads it
    * for the turn limit and to refuse a reason on a held Deny. Worked out by
    * the mount from the gate's facts, never from the input or a header.

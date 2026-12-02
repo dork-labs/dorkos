@@ -149,7 +149,7 @@ export async function decideMcpAuth(
   // `seedLegacyMcpApiKey` stores that exact value AS a Better Auth key, so
   // there it is a real per-user credential acceptor 2 must still resolve.
   //
-  // From any other device only a bearer key counts: the Wi-Fi (DOR-2969), the
+  // From any other device only a bearer key counts: the network (DOR-2969), the
   // own tunnel, managed access and a forwarding proxy (DOR-3650). A sign-in's
   // cookie never stands for an agent tool there, whatever bearer rides with it;
   // only a person at this computer's cookie does.

@@ -1,7 +1,7 @@
 /**
  * DOR-4982 batch 5: the owner's sign-in checks, the approvals passkey start
  * and this computer's hub link name a thing instead of an action. Each rename
- * answers a device on the Wi-Fi as its old path did, read through the real
+ * answers a device on the network as its old path did, read through the real
  * central list. No rule named an old path (they match the `/api/owner-factors`
  * and `/api/session-relay` prefixes), so the list is unchanged.
  */
@@ -11,7 +11,7 @@ import { matchWifiRefusedRoute, wifiLevelRefusal } from '../sessions/wifi-level.
 
 const split = (line: string) => line.split(' ') as [string, string];
 
-/** What a request from the Wi-Fi gets, through the real refusal. */
+/** What a request from the network gets, through the real refusal. */
 function answer(line: string) {
   const [method, path] = split(line);
   const facts = {
@@ -24,7 +24,7 @@ function answer(line: string) {
   return refusal?.surface;
 }
 
-describe('the Wi-Fi level after batch 5', () => {
+describe('the network level after batch 5', () => {
   it.each([
     [
       'front-door',
@@ -44,7 +44,7 @@ describe('the Wi-Fi level after batch 5', () => {
     ],
     ['front-door', 'POST /api/session-relay/link', 'POST /api/session-relay/hub-link'],
     ['front-door', 'DELETE /api/session-relay/link', 'DELETE /api/session-relay/hub-link'],
-  ])('answers Wi-Fi with %s for %s, as for %s', (surface, old, renamed) => {
+  ])('answers the network with %s for %s, as for %s', (surface, old, renamed) => {
     expect(answer(old)).toBe(surface);
     expect(answer(renamed)).toBe(surface);
   });

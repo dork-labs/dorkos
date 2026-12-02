@@ -4,7 +4,7 @@
  * A Mac home's two paths, `/relay/link` and `/relay/computer`, answer 404 on
  * every listener but a pipe's own (spec `space-computer-contract` §4.6, step
  * W6; Security's M1): the composed app as the main listener serves it, the
- * same app marked as Wi-Fi, the own tunnel or managed remote access, and the
+ * same app marked as the network, the own tunnel or managed remote access, and the
  * one upgrade router with the routes the server registers for them. A Mac
  * home with a code outstanding sits beside them, and nothing reaches it.
  */

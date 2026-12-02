@@ -28,7 +28,7 @@ export function grantsPower(decision: ApprovalDecisionEffect): boolean {
   }
 }
 
-/** No approval yes on Wi-Fi opens a password sheet or reaches a grant. */
+/** No approval yes on the network opens a password sheet or reaches a grant. */
 export function refuseApprovalYesFromWifi(facts: RequestFacts) {
   return isFromWifi(facts)
     ? { code: NOT_FROM_WIFI, error: 'Answer at your computer or over Remote Access.' }

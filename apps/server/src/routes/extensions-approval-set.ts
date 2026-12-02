@@ -79,7 +79,7 @@ export function registerExtensionApprovalSetRoutes(
       const checked = await checkExtensionSetApproval(extensionManager, body.data);
       if (!checked.ok) return setRefused(c, checked);
 
-      // Wi-Fi may only deny, so it hears where to answer before any batch rule.
+      // The network may only deny, so it hears where to answer before any batch rule.
       const wifi = refuseApprovalYesFromWifi(honoRequestFacts(c));
       if (wifi) return problem(c, 'not_from_wifi', { detail: wifi.error });
       if (body.data.members.length > 1 && !isAtThisComputer(honoRequestFacts(c)))

@@ -28,9 +28,9 @@
  * server, not as a request, and `attachUpgradeRouter` claims it there.
  *
  * Two things it adds: a request that names this computer on the network while
- * Wi-Fi access is open has its sign-in cookies adapted to plain `http`, on the
+ * network access is open has its sign-in cookies adapted to plain `http`, on the
  * way in and out, upgrades included (`adaptLanCookies`, DOR-2930); and a
- * server built for a marked listener (Wi-Fi) marks what it takes from another
+ * server built for a marked listener (the network) marks what it takes from another
  * machine, so the request classifier knows the route (`createFrontDoorServer`).
  *
  * @module http/front-door
@@ -150,12 +150,12 @@ export interface FrontDoorServerOptions {
   /**
    * Mark every request and upgrade this server takes from another machine as
    * having come through this listener (`services/core/remote/ingress-mark.ts`).
-   * The main listener marks nothing; the Wi-Fi listener marks `wifi`.
+   * The main listener marks nothing; the network listener marks `wifi`.
    *
-   * A loopback peer is never marked. The Wi-Fi listener binds every interface,
+   * A loopback peer is never marked. The network listener binds every interface,
    * while the main one binds `localhost`, which macOS resolves to `::1` alone,
    * so a client dialing `127.0.0.1` (the desktop shell, a browser tab at
-   * `127.0.0.1`) lands on the Wi-Fi listener. It is still this computer.
+   * `127.0.0.1`) lands on the network listener. It is still this computer.
    */
   ingress?: IngressKind;
   /**

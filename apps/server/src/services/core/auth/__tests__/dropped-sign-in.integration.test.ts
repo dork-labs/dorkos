@@ -87,7 +87,7 @@ describe('a sign-in the browser would drop', () => {
     expect(res.status).toBe(200);
   });
 
-  it('never explains a drop on the Wi-Fi listener, which takes a code, not a password', async () => {
+  it('never explains a drop on the network listener, which takes a code, not a password', async () => {
     viaIngress = 'wifi';
     try {
       const res = await signIn(LAN);

@@ -28,7 +28,7 @@ describe('another-agent turn gate', () => {
     }
   });
 
-  it('refuses a marked turn (outsider room or chat text, Wi-Fi hold)', () => {
+  it('refuses a marked turn (outsider room or chat text, network hold)', () => {
     expect(anotherAgentTurnRefusal(caller, { ...CLEAN, marked: () => true })).toBe(
       'GRANT_MARKED_TURN'
     );

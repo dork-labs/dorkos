@@ -45,7 +45,7 @@ describe('Remote Access confirmation', () => {
         expect(effect).toHaveBeenCalledOnce();
       }
     );
-    it('keeps the Wi-Fi refusal', async () => {
+    it('keeps the network refusal', async () => {
       expect(
         (await owner.call('post', `/api/remote-access${path}`, 'wifi').send(body)).status
       ).toBe(403);

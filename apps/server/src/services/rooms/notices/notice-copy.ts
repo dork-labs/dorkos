@@ -509,7 +509,7 @@ export type ReseatNoticeReason =
  *
  * **No account names where outsiders can read it.** An account's name is the
  * owner's own business; in a room with anyone from outside (a bridged chat, a
- * Wi-Fi sign-in, an outside author) every move reads the same plain line.
+ * network sign-in, an outside author) every move reads the same plain line.
  *
  * @param agentName - Display name of the agent whose seat moved.
  * @param subjectAuthorId - Author id of that agent, for rendering.

@@ -165,7 +165,7 @@ describe('widening an account rule waits for the owner', () => {
     expect(flag()).toBe(false);
   });
 
-  it('keeps a widening from Wi-Fi refused, with nothing held', async () => {
+  it('keeps a widening from the network refused, with nothing held', async () => {
     const res = await owner
       .call('put', '/api/runtimes/claude-code/accounts/northwind/no-auto-move', 'wifi')
       .send({ noAutoMove: false });

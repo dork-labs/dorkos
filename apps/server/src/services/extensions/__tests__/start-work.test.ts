@@ -217,7 +217,7 @@ describe('a start', () => {
     });
   });
 
-  it('passes a Wi-Fi sign-in’s bound on (DOR-3037)', async () => {
+  it('passes a network sign-in’s bound on (DOR-3037)', async () => {
     await service.start('flow', INPUT, 'ctx', { permissionCeiling: 'runtime-default' });
     expect(launches[0]!.permissionCeiling).toBe('runtime-default');
     expect(record.effects.listForRun(launches[0]!.runId)[0]?.payload).toMatchObject({

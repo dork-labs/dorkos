@@ -180,7 +180,7 @@ export interface ForwardRequest {
   itemTitle?: string;
   /** The agent the app asked for. Reached only when it is on the person's list. */
   agentId?: string;
-  /** The Wi-Fi hold, as a person's own post from Wi-Fi gets (DOR-3037). */
+  /** The network hold, as a person's own post from the network gets (DOR-3037). */
   bound?: PersonPostBound;
   /** The app window that sent it (`X-Client-Id`); a held comment is allowed only from it. */
   clientId?: string;
@@ -287,7 +287,7 @@ export class PersonForwards {
       ...(title ? { itemTitle: title } : {}),
     };
     // A person's own post, with no marks: the agent's turn is held to what the
-    // person's own typing would be, and from Wi-Fi to the same default.
+    // person's own typing would be, and from the network to the same default.
     const posted = rooms.post(
       agent.roomId,
       seen,

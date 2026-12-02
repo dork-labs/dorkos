@@ -1,6 +1,6 @@
 /**
  * `PATCH /api/config` from other devices: the front-door settings need the
- * owner at this computer (DOR-2969), a Wi-Fi caller may only tighten Files &
+ * owner at this computer (DOR-2969), a network caller may only tighten Files &
  * commands (DOR-3037), and the Remote Access switch cuts every other device off
  * (DOR-3650).
  */
@@ -42,7 +42,7 @@ vi.mock('../../../services/core/auth/index.js', async (importOriginal) => ({
 describe('PATCH /api/config, the front-door settings (DOR-2969)', () => {
   useFreshConfigApp();
 
-  it("refuses the owner's own sign-in over plain-http Wi-Fi", async () => {
+  it("refuses the owner's own sign-in over plain-http network", async () => {
     caller.arrivedVia = 'wifi';
     const res = await request(server)
       .patch('/api/config')
@@ -76,7 +76,7 @@ describe('PATCH /api/config, the front-door settings (DOR-2969)', () => {
     expect(res.body.code).toBe('operator_only');
   });
 
-  it('still lets a Wi-Fi sign-in change an ordinary setting', async () => {
+  it('still lets a network sign-in change an ordinary setting', async () => {
     caller.arrivedVia = 'wifi';
     const res = await request(server)
       .patch('/api/config')
@@ -86,7 +86,7 @@ describe('PATCH /api/config, the front-door settings (DOR-2969)', () => {
   });
 });
 
-describe('PATCH /api/config, a Files & commands stop from Wi-Fi (DOR-3037)', () => {
+describe('PATCH /api/config, a Files & commands stop from the network (DOR-3037)', () => {
   useFreshConfigApp();
 
   it('takes a tighter stop for everyone and for one runtime', async () => {
@@ -141,7 +141,7 @@ describe('the Remote Access switch (DOR-3650)', () => {
   /**
    * The config route and a probe behind the real chain. A request carrying
    * {@link VIA} is marked as arriving on that listener first, as the own-tunnel,
-   * managed and Wi-Fi ingresses mark theirs before the chain sees them.
+   * managed and the network ingresses mark theirs before the chain sees them.
    */
   async function mount(): Promise<void> {
     const { initConfigManager } = await import('../../../services/core/config-manager.js');

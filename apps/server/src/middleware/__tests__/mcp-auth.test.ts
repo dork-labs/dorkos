@@ -63,7 +63,7 @@ interface Origin {
 
 /** A browser or client on this computer: loopback peer, loopback Host. */
 const THIS_COMPUTER: Origin = { peerAddress: '127.0.0.1', headers: { host: 'localhost:4242' } };
-/** A phone on the same Wi-Fi, through the Wi-Fi listener. */
+/** A phone on the same network, through the network listener. */
 const WIFI: Origin = {
   peerAddress: '192.168.1.31',
   headers: { host: '192.168.1.20:4243' },

@@ -48,10 +48,10 @@ export function sessionLauncherOf(facts: RequestFacts): SessionLauncher {
 
 /**
  * The ceiling and marks a message's turn carries, as the spread a launch takes:
- * the Wi-Fi hold on this request (DOR-3037), and for an agent the marks its own
+ * the network hold on this request (DOR-3037), and for an agent the marks its own
  * running turns carry, so a marked turn cannot launder them through the API the
  * way `session_start` already cannot (DOR-3644 control 4). Every bound holds.
- * An agent's Wi-Fi hold rides as a mark, never a ceiling (DOR-3561).
+ * An agent's network hold rides as a mark, never a ceiling (DOR-3561).
  *
  * @param launcher - Who is posting.
  * @param facts - The request's facts.
@@ -125,7 +125,7 @@ export function httpLaunchOf(
       : Array.isArray(existing)
         ? existing
         : [existing as TurnPermissionBound];
-  // A Wi-Fi hold already holds a turn to this bound (DOR-5070): never record it twice.
+  // A network hold already holds a turn to this bound (DOR-5070): never record it twice.
   if (!unproven || bounds.includes(unproven)) return { launcher, ...turn };
   return { launcher, ...turn, permissionCeiling: bounds.length ? [...bounds, unproven] : unproven };
 }

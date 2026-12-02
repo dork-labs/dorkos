@@ -40,7 +40,7 @@ vi.mock('../../services/core/tunnel-manager.js', () => ({
 vi.mock('../../services/core/config-manager.js', () => ({
   configManager: { get: vi.fn().mockReturnValue(null), set: vi.fn() },
 }));
-// Which listener a request came through, for the Wi-Fi case (DOR-3037).
+// Which listener a request came through, for the network case (DOR-3037).
 vi.mock('../../services/core/auth/sessions/wifi-level.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../services/core/auth/sessions/wifi-level.js')>()),
   isFromWifi: vi.fn(() => false),
@@ -153,7 +153,7 @@ describe('the out-of-usage routes', () => {
     expect(deps.checkModel).toBe(rejectUnknownModel);
   });
 
-  it('holds the continuing turn to the runtime default when asked from Wi-Fi', async () => {
+  it('holds the continuing turn to the runtime default when asked from the network', async () => {
     vi.mocked(continueSession).mockResolvedValue({ sessionId: 'new-1' });
     vi.mocked(isFromWifi).mockReturnValue(true);
     try {

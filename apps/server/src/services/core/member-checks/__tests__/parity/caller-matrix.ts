@@ -74,10 +74,10 @@ const NOTHING = { kind: 'none' } as const;
 
 /**
  * The matrix (V27): a person with a session and without one, login on and off, at this
- * computer, on Wi-Fi and on another device; an agent of the owner, from a marked turn, and
+ * computer, on the network and on another device; an agent of the owner, from a marked turn, and
  * one whose token did not verify (unresolved, revoked); a program with a key and an outside
  * peer, login on and off; a caller with nothing before and after an owner exists; and a
- * signed-in account that is not the owner's, with login on and on Wi-Fi with login off
+ * signed-in account that is not the owner's, with login on and on the network with login off
  * (which cannot occur on a Mac today: registration closes after the first account).
  */
 export const PARITY_CELLS = [
@@ -97,7 +97,7 @@ export const PARITY_CELLS = [
   cell('peer-login-off', { kind: 'peer' }, { reachesApi: false }),
   cell('peer-login-on', { kind: 'peer' }, { loginOn: true, reachesApi: false }),
   cell('other-account-login-on', OTHER_SESSION, { loginOn: true }),
-  // Wi-Fi asks for a credential whatever the login setting says.
+  // The network asks for a credential whatever the login setting says.
   cell('other-account-wifi-login-off', OTHER_SESSION, { place: 'wifi' }),
 ] as const;
 
@@ -106,7 +106,7 @@ export type ParityCellId = (typeof PARITY_CELLS)[number]['id'];
 
 /**
  * The cells V18 and V19 add for G10, kept apart so G7's table needs no new rows: the owner on
- * Wi-Fi and on another device with login on too; a program at this computer before any owner
+ * the network and on another device with login on too; a program at this computer before any owner
  * exists, login off and on (no key can verify then, so the gate answers 401 first and its row is
  * "if reached"); a second account signed in at this computer with login off, where a read
  * asks for no session and only the identity test tells it from the owner; and a second account

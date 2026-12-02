@@ -10,7 +10,7 @@
  * with no such header (a program, an agent, a page from before this rule) goes
  * on as before.
  *
- * Asked after the `Host` guard and the Wi-Fi level (`http/api-chain.ts`), so a
+ * Asked after the `Host` guard and the network level (`http/api-chain.ts`), so a
  * caller those refuse learns nothing here.
  *
  * @module middleware/app-version

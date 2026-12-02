@@ -424,7 +424,7 @@ async function launchCarriedSession(
   // The seed carries the old chat's words, strangers' included, so the new chat starts with every
   // mark the old one carried, as a moved room seat does (DOR-3204, Security).
   carrySessionMarks(source.sessionId, newId);
-  // Held to the default when asked from Wi-Fi, or, for the advisor's own move,
+  // Held to the default when asked from the network, or, for the advisor's own move,
   // when the chat's latest turn was (DOR-3037): nobody asked, and the seed
   // carries that turn's words on. A person's own continue here runs as asked.
   // A plain hold, never a continuation's: this turn READS those words in its

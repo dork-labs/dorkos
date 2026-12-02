@@ -389,7 +389,7 @@ export async function runTurn(
   // (DOR-3036): a stranger's words, or a teammate's, do not come back as the agent's own.
   // So does any gathered change a marked turn wrote (another agent's post a teammate's chain
   // reached): the beat then runs as a marked turn, tier and limit included.
-  // A Wi-Fi hold among them rides as a mark (DOR-3561): the beat keeps its level, refused raises.
+  // A network hold among them rides as a mark (DOR-3561): the beat keeps its level, refused raises.
   const read = ctx.changes.reduce(
     (marks, change) => (change.marks ? mergeMarks(marks, change.marks) : marks),
     deps.todoPromises.openMarks?.(agent.id) ?? NO_MARKS

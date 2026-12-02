@@ -1,7 +1,7 @@
 /**
- * The Wi-Fi level's one list (F4 part 3, DOR-2969): every refused route, for
+ * The network level's one list (F4 part 3, DOR-2969): every refused route, for
  * every caller kind, with every way a router might spell its path, and the
- * surfaces a Wi-Fi sign-in keeps.
+ * surfaces a network sign-in keeps.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -141,7 +141,7 @@ const REFUSED: readonly [WifiRefusedSurface, string, string][] = [
   ['work-queue', 'PUT', '/api/work-queues/stopped'],
 ];
 
-/** What a Wi-Fi sign-in keeps: chat, reading, and approvals. */
+/** What a network sign-in keeps: chat, reading, and approvals. */
 const ALLOWED: readonly [string, string][] = [
   ['POST', '/api/sessions/s1/messages'],
   ['GET', '/api/sessions/s1/events'],
@@ -197,7 +197,7 @@ function via(ingress: RequestIngress, headers: Record<string, string> = {}) {
   return { headers: { host, ...headers }, peerAddress: peer, ingress };
 }
 
-describe('the Wi-Fi level', () => {
+describe('the network level', () => {
   it('has a refused request for every route in the list, so the list cannot grow untested', () => {
     WIFI_REFUSED_ROUTES.forEach((route, index) => {
       const covered = REFUSED.some(
@@ -207,7 +207,7 @@ describe('the Wi-Fi level', () => {
     });
   });
 
-  it.each(REFUSED)('refuses %s: %s %s over Wi-Fi', (surface, method, path) => {
+  it.each(REFUSED)('refuses %s: %s %s over the network', (surface, method, path) => {
     const refusal = wifiLevelRefusal({ method, paths: [path], facts: via('wifi') });
     expect(refusal).toMatchObject({ status: 403, code: NOT_FROM_WIFI, surface });
     expect(refusal!.error).toMatch(/[.]$/);
@@ -221,7 +221,7 @@ describe('the Wi-Fi level', () => {
     }
   });
 
-  it.each(ALLOWED)('keeps %s %s for a Wi-Fi sign-in', (method, path) => {
+  it.each(ALLOWED)('keeps %s %s for a network sign-in', (method, path) => {
     expect(wifiLevelRefusal({ method, paths: [path], facts: via('wifi') })).toBe(undefined);
   });
 
@@ -270,7 +270,7 @@ describe('the Wi-Fi level', () => {
     }
   });
 
-  it('holds an API key on the Wi-Fi listener to the same level everywhere else', () => {
+  it('holds an API key on the network listener to the same level everywhere else', () => {
     const key = via('wifi', { authorization: 'Bearer key' });
     expect(
       wifiLevelRefusal({ method: 'POST', paths: ['/api/terminal'], facts: key })
@@ -288,7 +288,7 @@ describe('the Wi-Fi level', () => {
     }
   });
 
-  // DOR-4982 batch 1 renamed these paths: each new one answers Wi-Fi exactly as the old one did.
+  // DOR-4982 batch 1 renamed these paths: each new one answers the network exactly as the old one did.
   it.each([
     [undefined, 'GET /api/audit/verify', 'GET /api/audit/integrity'],
     [undefined, 'GET /api/documents/resolve', 'GET /api/documents/lookup'],
@@ -313,7 +313,7 @@ describe('the Wi-Fi level', () => {
     ],
     ['work-queue', 'PUT /api/work-queues/stop', 'PUT /api/work-queues/stopped'],
     // Batch 3. Approvals, canvas routes and permission reversals keep their own
-    // Wi-Fi checks in the route; the central list answers them as it did before.
+    // the network checks in the route; the central list answers them as it did before.
     [undefined, 'POST /api/approvals/a/grant', 'POST /api/approvals/a/decision'],
     [undefined, 'POST /api/approvals/a/deny', 'POST /api/approvals/a/decision'],
     [
@@ -355,7 +355,7 @@ describe('the Wi-Fi level', () => {
     [undefined, 'POST /api/sessions/s/batch-deny', 'POST /api/sessions/s/answers'],
     [undefined, 'POST /api/sessions/s/submit-answers', 'POST /api/sessions/s/answers'],
     [undefined, 'POST /api/sessions/s/submit-elicitation', 'POST /api/sessions/s/answers'],
-  ])('answers Wi-Fi with %s for %s and its rename %s', (surface, before, after) => {
+  ])('answers the network with %s for %s and its rename %s', (surface, before, after) => {
     const match = (line: string) => {
       const [method, path] = line.split(' ') as [string, string];
       return matchWifiRefusedRoute(method, [path], false);
@@ -364,7 +364,7 @@ describe('the Wi-Fi level', () => {
     expect(match(after)).toBe(match(before));
   });
 
-  // DOR-4982 batch 2. Each renamed write answers Wi-Fi exactly as its old path did. The
+  // DOR-4982 batch 2. Each renamed write answers the network exactly as its old path did. The
   // old paths are gone from the list, so each is read against its rule as it stood.
   const BEFORE_BATCH_2: readonly [RegExp, WifiRefusedSurface][] = [
     [/^\/api\/your-browser\/scan$/, 'host'],
@@ -415,12 +415,12 @@ describe('the Wi-Fi level', () => {
     ['file-writes', 'POST /api/rooms/r/files/upload', 'POST /api/rooms/r/files'],
     ['file-writes', 'POST /api/rooms/r/files/move', 'PATCH /api/rooms/r/files'],
     ['file-writes', 'POST /api/rooms/r/files/delete', 'DELETE /api/rooms/r/files'],
-  ])('answered Wi-Fi with %s for %s, as its rename %s answers', (surface, before, after) => {
+  ])('answered the network with %s for %s, as its rename %s answers', (surface, before, after) => {
     const [oldMethod, oldPath] = before.split(' ') as [string, string];
     const [newMethod, newPath] = after.split(' ') as [string, string];
     expect(beforeBatch2(oldMethod, oldPath)).toBe(surface);
     // Folded into the discovery stream, the old Mesh scan's door is the one place a
-    // path's answer moves: it is the same scan the stream already ran from Wi-Fi.
+    // path's answer moves: it is the same scan the stream already ran from the network.
     const now = matchWifiRefusedRoute(newMethod, [newPath], false)?.surface;
     expect(now).toBe(before === 'POST /api/mesh/discover' ? undefined : surface);
   });
@@ -440,7 +440,7 @@ describe('the Wi-Fi level', () => {
     }
   });
 
-  // DOR-4982 batch 4. Each rename answers Wi-Fi as its old path did, read against the
+  // DOR-4982 batch 4. Each rename answers the network as its old path did, read against the
   // list as it stood: two rules named old paths (extensions, unclaimed chats); the
   // tunnel, runtimes, relay and connectors rules are prefixes and did not change.
   const OLD_RULES: Record<string, RegExp> = {
@@ -510,7 +510,7 @@ describe('the Wi-Fi level', () => {
     ],
     ['front-door', 'POST /api/tunnel/start', 'PUT /api/tunnel'],
     ['front-door', 'POST /api/tunnel/stop', 'DELETE /api/tunnel'],
-  ])('answered Wi-Fi with %s for %s, as %s answers now', (surface, before, after) => {
+  ])('answered the network with %s for %s, as %s answers now', (surface, before, after) => {
     expect(beforeBatch4(before)).toBe(surface);
     expect(nowAnswer(after)).toBe(surface);
   });

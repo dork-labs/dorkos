@@ -142,7 +142,7 @@ export async function runOneInDispatch(
       externalAuthor: answered.some((one) =>
         isEntryAuthorExternal(self.deps.authors, one.authorId)
       ),
-      // Only a Wi-Fi sign-in's post or a teammate's bounds the turn (`turn-ceiling.ts`).
+      // Only a network sign-in's post or a teammate's bounds the turn (`turn-ceiling.ts`).
       ...ceilingForEntries(self.deps.authors, answered, inSpaceRoom, room.id),
       // The outsider mark and the outside-words note, over what the context SHOWED as well as
       // what it answers: a shown post reaches the model just as an answered one does (DOR-4453

@@ -10,7 +10,7 @@
  * unpaused pin is enough. For it, this gate never reads the experiment, Remote
  * Access or the owner check: it never turns either switch on, never relaxes
  * `canExpose()` (which stays false on an agent computer, so its tunnel, a
- * non-loopback bind and Wi-Fi still refuse), and reads nothing the home's
+ * non-loopback bind and the network still refuse), and reads nothing the home's
  * config view could carry. It reads the pin and the role, and writes nothing.
  *
  * **Every other pin** keeps today's three gates: the `sessionRelay.enabled`

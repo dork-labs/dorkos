@@ -335,7 +335,7 @@ describe('streams and exposure on an agent computer', () => {
     );
   });
 
-  it('never allows a tunnel, Wi-Fi access or managed remote access', () => {
+  it('never allows a tunnel, network access or managed remote access', () => {
     users.exist = true;
     expect(canExpose()).toBe(false);
     role.value = 'computer';

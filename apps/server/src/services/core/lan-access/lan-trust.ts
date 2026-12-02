@@ -1,11 +1,11 @@
 /**
- * The host names and origins this server answers to on the network while Wi-Fi
+ * The host names and origins this server answers to on the network while network
  * access is open (DOR-2930), read by the host guard and the origin policy in
  * `lib/trusted-origins.ts`.
  *
  * Its own module with no service imports, so `trusted-origins.ts`, which sits
  * under every request, can read it without pulling in the auth stack. Only the
- * Wi-Fi access controller writes it: open means trusted, closed means not.
+ * network access controller writes it: open means trusted, closed means not.
  *
  * @module services/core/lan-access/lan-trust
  */
@@ -42,7 +42,7 @@ function currentAddresses(): string[] {
 }
 
 /**
- * Record that the listener opened (or closed, with `null`). Only the Wi-Fi
+ * Record that the listener opened (or closed, with `null`). Only the network
  * access controller calls this.
  *
  * @param next - The port and Bonjour names, or `null` when closed.
@@ -53,7 +53,7 @@ export function setLanTrust(next: LanTrust | null): void {
 }
 
 /**
- * Whether Wi-Fi access is open right now. It is always plain `http` until the
+ * Whether network access is open right now. It is always plain `http` until the
  * listener encrypts (DOR-3173), so anyone on the network can copy a sign-in.
  */
 export function isLanAccessOpen(): boolean {
@@ -62,7 +62,7 @@ export function isLanAccessOpen(): boolean {
 
 /**
  * Host names (no port) this server answers to on the network right now: its
- * Bonjour names and current IPv4 addresses. Empty while Wi-Fi access is closed.
+ * Bonjour names and current IPv4 addresses. Empty while network access is closed.
  */
 export function getLanAccessHosts(): string[] {
   if (!trust) return [];
@@ -70,7 +70,7 @@ export function getLanAccessHosts(): string[] {
 }
 
 /**
- * Whether a request's `Host` names this computer on the network while Wi-Fi
+ * Whether a request's `Host` names this computer on the network while network
  * access is open: its `.local` name or one of its addresses, any port.
  *
  * @param hostHeader - The raw `Host` header.
@@ -88,7 +88,7 @@ export function lanCookiesNeedAdapting(): boolean {
 }
 
 /**
- * Origins a browser on another device sends while Wi-Fi access is open:
+ * Origins a browser on another device sends while network access is open:
  * `http://<host>:<port>` for each of {@link getLanAccessHosts}. Plain `http`,
  * because the listener does not encrypt yet.
  */

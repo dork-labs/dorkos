@@ -102,7 +102,7 @@ export interface CarryOverLaunchDeps {
   roomSessionPlace: RoomSessionPlacePort | undefined;
   /**
    * The loosest level the continuing turn may run at: the runtime's default
-   * for a continue asked over Wi-Fi (DOR-3037). Absent for the timer's own.
+   * for a continue asked over the network (DOR-3037). Absent for the timer's own.
    */
   permissionCeiling?: TurnPermissionCeiling;
   /** The turn port a continue's turn is handed over through (T6c, T6e); absent on a bare server. */

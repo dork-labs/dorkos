@@ -169,7 +169,7 @@ export interface RoomTurnRequest {
    * its agent's set level whoever wrote what it answers (DOR-3440), so only two
    * things set one:
    *
-   * - a post held to the runtime's default for who was calling (a Wi-Fi
+   * - a post held to the runtime's default for who was calling (a network
    *   sign-in, DOR-3037): `'runtime-default'`;
    * - a teammate's post in a shared space: a record of their chain for the
    *   space's monthly limit, which lowers nothing.

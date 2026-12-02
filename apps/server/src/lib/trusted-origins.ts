@@ -69,7 +69,7 @@ export interface HostPolicy {
    */
   tunnelHosts: readonly string[];
   /**
-   * This computer's own Bonjour names and network addresses while Wi-Fi access
+   * This computer's own Bonjour names and network addresses while network access
    * is open (DOR-2930), from `getLanAccessHosts`. Empty while it is closed.
    */
   lanHosts: readonly string[];
@@ -343,11 +343,11 @@ export function getTunnelHosts(): string[] {
 
 /**
  * All origins DorkOS trusts right now: the static loopback dev origins, every
- * live tunnel origin, and, while Wi-Fi access is open (DOR-2930), this
+ * live tunnel origin, and, while network access is open (DOR-2930), this
  * computer's own network addresses. Resolved dynamically so a tunnel that
  * starts, or a switch flipped, after boot is trusted without a restart.
  *
- * The Wi-Fi origins have to be here, not only in the host allowlist: Better
+ * The network origins have to be here, not only in the host allowlist: Better
  * Auth refuses a sign-in whose `Origin` is not on its list, so without them a
  * phone would load the app and fail at the sign-in button. A serving hub's
  * own address is here for the same reason (DOR-2937); its front door has
@@ -359,7 +359,7 @@ export function resolveTrustedOrigins(): string[] {
 
 /**
  * This server's own addresses beyond loopback, right now: every live tunnel
- * origin, its Wi-Fi origins while Wi-Fi access is open, and a serving hub's own
+ * origin, its network origins while network access is open, and a serving hub's own
  * address. The same three {@link resolveTrustedOrigins} trusts, so the app can
  * tell its own server when a page names it by one of them (DOR-4132).
  */

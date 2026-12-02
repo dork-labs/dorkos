@@ -1,6 +1,6 @@
 /**
  * Raising what agents may do, and an Undo, wait for the owner to confirm it's them
- * (DOR-4355); lowering answers at once. Wi-Fi keeps its own refusal
+ * (DOR-4355); lowering answers at once. The network keeps its own refusal
  * (permissions-wifi.test.ts).
  */
 import { beforeEach, describe, expect, it } from 'vitest';

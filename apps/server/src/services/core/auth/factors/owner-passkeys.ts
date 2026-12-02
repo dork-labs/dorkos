@@ -89,7 +89,7 @@ const challenges = new Map<string, LiveChallenge>();
 
 /**
  * The origins a passkey ceremony may run on, right now: this computer's own
- * addresses and the live tunnel or managed address. Wi-Fi addresses are never
+ * addresses and the live tunnel or managed address. Network addresses are never
  * here: a browser offers passkeys only on a secure page, and plain `http` on a
  * network address is not one.
  */
@@ -105,7 +105,7 @@ export function thisComputerPasskeyOrigins(): string[] {
 /**
  * The names only this computer can reach itself by: loopback, on any port. A
  * passkey made for one of them works only here. Fixed, never read from Host,
- * settings or the served origins: the computer's network name, its Wi-Fi
+ * settings or the served origins: the computer's network name, its network
  * address and a tunnel's address are all reachable from other devices, so a
  * passkey made for any of them counts as working from away.
  */

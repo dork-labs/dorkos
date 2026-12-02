@@ -406,8 +406,8 @@ describe('to-do tools mark a turn only when a row carries outside words (DOR-466
       expect(turnReadOutsideWords(reader, BO.agentPath)).toBe(true);
     });
 
-    it('a held Wi-Fi owner’s note (the /api/todos allowance) marks the to-do; a no-owner note at this computer does not', async () => {
-      // /api/todos hands a held Wi-Fi owner `ownerless` as an allowance (DOR-5070); it never proves.
+    it('a held network owner’s note (the /api/todos allowance) marks the to-do; a no-owner note at this computer does not', async () => {
+      // /api/todos hands a held network owner `ownerless` as an allowance (DOR-5070); it never proves.
       const theirs = todos.create(
         { kind: 'person', proven: true },
         { what: 'Water the made-up plants', assignee: { kind: 'person', account: 'owner' } }

@@ -533,8 +533,8 @@ describe('openingMessageMarked', () => {
     ).toBe(false);
   });
 
-  it('reads what a sender held to the runtime default (a Wi-Fi turn) stores as marked', () => {
-    // A Wi-Fi turn is sent with the 'runtime-default' ceiling (DOR-3037); its recorded level
+  it('reads what a sender held to the runtime default (a network turn) stores as marked', () => {
+    // A network turn is sent with the 'runtime-default' ceiling (DOR-3037); its recorded level
     // takes that ceiling's marks, and a message it sends stores that level.
     const held = withMarks(
       { asks: 'always', reach: 'everything' },

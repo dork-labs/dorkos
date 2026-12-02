@@ -221,7 +221,7 @@ describe('the level ceiling of a row another chat sent', () => {
   });
 });
 
-describe('the Wi-Fi hold a row another chat sent carries on (DOR-3561)', () => {
+describe('the network hold a row another chat sent carries on (DOR-3561)', () => {
   /** The `carriedMarks` the runtime was handed on its nth turn, if any. */
   const carriedOfCall = (n: number) =>
     (runtime.sendMessage.mock.calls[n]![2] as Record<string, unknown>).carriedMarks;

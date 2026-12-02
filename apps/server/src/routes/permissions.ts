@@ -16,7 +16,7 @@
  * 2. `requireOperatorCookieUnderLogin` — with login on, only a browser session
  *    counts, never a per-user API key (DOR-474).
  *
- * From Wi-Fi a write may lower permissions but never raise them, and an Undo is
+ * From the network a write may lower permissions but never raise them, and an Undo is
  * refused (DOR-3037, `wifi-raise-guard.ts`). Anywhere else, a raise and an Undo
  * (which can put back a looser setting) wait for the owner to confirm it's them
  * (DOR-4355); lowering stays immediate.
@@ -72,7 +72,7 @@ import {
 } from '../services/core/permissions/index.js';
 
 /**
- * Whether the request came over Wi-Fi, where a write may lower permissions but
+ * Whether the request came over the network, where a write may lower permissions but
  * never raise them (DOR-3037, `wifi-raise-guard.ts`).
  */
 function fromWifi(c: Context<ApiEnv>): boolean {
@@ -305,7 +305,7 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
     const body = UndoPermissionChangeBodySchema.safeParse(readJsonBody(c, { emptyAs: {} }));
     if (!body.success) return validationProblem(c, body.error);
     // An Undo can put back a looser setting, and which way it goes is only
-    // known once it runs, so from Wi-Fi it is refused (DOR-3037).
+    // known once it runs, so from the network it is refused (DOR-3037).
     if (fromWifi(c)) return problem(c, 'not_from_wifi', { detail: WIFI_UNDO_REFUSAL });
     const eventId = c.req.param('eventId');
     const run = async () => {

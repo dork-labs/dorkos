@@ -16,7 +16,7 @@
  *   `session-relay.unlink`: `POST /pause`, `POST /presence/end` and
  *   `DELETE /hub-link`. They only narrow access, so they ask no password. A
  *   person's only, behind the owner bar (`context.request.frontDoorOwner`): the
- *   owner at this computer or on their own encrypted connection, never Wi-Fi
+ *   owner at this computer or on their own encrypted connection, never the network
  *   or the relay.
  *
  * Every change that opens access wider (linking, Full control, resuming,
@@ -27,7 +27,7 @@
  * experiment is off, and every answer carries `Cache-Control: no-store`. The
  * mount's own refusals come before that 404, since the registry has no check a
  * door runs ahead of them: an agent or an API key on a person's door gets
- * `person_only`, and a Wi-Fi sign-in's Pause, End or Unlink `not_from_wifi`,
+ * `person_only`, and a network sign-in's Pause, End or Unlink `not_from_wifi`,
  * whether the group is on or not. Neither tells the caller anything the 404
  * would hide (`routes/__tests__/session-relay-doors.test.ts` pins it). Never
  * the relay secret, a passkey's key or a link code in an answer, an error or

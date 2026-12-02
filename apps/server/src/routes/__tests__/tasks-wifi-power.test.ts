@@ -1,6 +1,6 @@
 import { taskReviewRevision } from '../../services/tasks/approvals/person-review.js';
 /**
- * From Wi-Fi a schedule runs at Default at most (DOR-3037): one made there
+ * From the network a schedule runs at Default at most (DOR-3037): one made there
  * with no mode gets Default rather than the operator's trust stop, naming a
  * mode above Default is refused, and so is approving, editing or running now a
  * schedule that runs above Default. Pausing one and lowering its mode stay
@@ -103,7 +103,7 @@ beforeEach(() => {
       },
       {
         before: async (c, next) => {
-          // A Wi-Fi sign-in is always a session cookie.
+          // A network sign-in is always a session cookie.
           if (c.req.header('x-test-via') === 'wifi') {
             markIngress(c.env.incoming, 'wifi');
             c.set('user', { userId: 'owner', credential: 'cookie' });
@@ -122,7 +122,7 @@ afterEach(() => {
 
 const REFUSED = { detail: WIFI_RAISE_REFUSAL, code: 'not_from_wifi' };
 
-describe('making a schedule from Wi-Fi', () => {
+describe('making a schedule from the network', () => {
   it('gives one that names no mode Default, not the operator’s Full autonomy', async () => {
     const wifi = await request(server).post('/api/tasks').set('x-test-via', 'wifi').send(body());
     expect(wifi.status).toBe(201);
@@ -149,7 +149,7 @@ describe('making a schedule from Wi-Fi', () => {
   });
 });
 
-describe('changing a schedule from Wi-Fi', () => {
+describe('changing a schedule from the network', () => {
   it('refuses raising its mode, and takes lowering it', async () => {
     const id = await madeHere('default');
     const raise = await request(server)
@@ -190,7 +190,7 @@ describe('changing a schedule from Wi-Fi', () => {
   });
 });
 
-it('refuses Wi-Fi approval even at Default (DOR-3651)', async () => {
+it('refuses network approval even at Default (DOR-3651)', async () => {
   const id = await madeHere('default');
   store.updateTask(id, { status: 'pending_approval' });
   const response = await request(server)
@@ -206,7 +206,7 @@ it('refuses Wi-Fi approval even at Default (DOR-3651)', async () => {
   expect(store.getTask(id)?.status).toBe('pending_approval');
 });
 
-describe('running a schedule now from Wi-Fi', () => {
+describe('running a schedule now from the network', () => {
   it('refuses one that runs above Default, and runs one at Default', async () => {
     const full = await madeHere('bypassPermissions');
     const refused = await request(server)
