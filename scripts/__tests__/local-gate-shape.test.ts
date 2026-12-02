@@ -21,7 +21,7 @@
  * checks. These catch deterministic CI failures locally without running suites.
  * The merge queue is the test gate.
  *
- * THREE REGRESSIONS, all silent:
+ * FOUR REGRESSIONS, all silent:
  *
  *   * A test command comes back to `pre-push`. Everything still passes, just
  *     slower, and the machine goes back to load 500. `ci/**` and `lefthook.yml`
@@ -36,9 +36,14 @@
  *     on the PR and in the queue. Bringing it back needs an entry that argues
  *     against those numbers, the same as the push gate.
  *
- *   * The heavy-run cap stops wrapping the commit gate. `bash lock.sh; turbo
- *     lint` looks almost exactly like `bash lock.sh turbo lint` and caps
+ *   * The heavy-run cap stops wrapping the commit gate. `bash lock.sh; node
+ *     lint` looks almost exactly like `bash lock.sh node lint` and caps
  *     nothing at all, and nothing anywhere goes red for the difference.
+ *
+ *   * The commit lint widens past the staged files again (DOR-5629). It ran
+ *     `turbo lint --affected` until Dec 2026: every changed package and its
+ *     dependents, a p90 of 96-203 s and ESLint processes of 1-3.6 GB, on
+ *     about 300 commits a day. The required `lint` check lints every package.
  *
  * WHY A VITEST TEST RATHER THAN A SHELL FIXTURE — the same reasoning its
  * neighbours give: `scripts/vitest.config.ts` globs every `*.test.ts` under a
@@ -56,6 +61,14 @@ const lefthookText = readFileSync(path.join(repoRoot, 'lefthook.yml'), 'utf8');
 
 /** The machine-wide cap the heavy commit gate runs under. */
 const LOCK_REL = 'scripts/heavy-run-lock.sh';
+
+/** The commit lint (DOR-5629): ESLint on the staged files, per package. */
+const LINT_REL = 'scripts/staged-lint-check.mjs';
+
+/** The lint, as an argument of the lock on one command line. */
+const NESTED_LINT = new RegExp(
+  `bash ${LOCK_REL}[^\\n;&|]*\\bnode ${LINT_REL.replace('.', '\\.')}\\b`
+);
 
 /**
  * One top-level hook's body, from its key to the next one at column 0.
@@ -160,19 +173,17 @@ describe('the heavy commit gate runs under the machine-wide cap', () => {
     expect(existsSync(path.join(repoRoot, LOCK_REL))).toBe(true);
   });
 
-  it.each(['lint'])('wraps turbo %s rather than running it beside the lock', (task) => {
-    // ONE REGEX OVER ONE CONTINUED COMMAND LINE, deliberately. Three separate
-    // `indexOf` comparisons would be satisfied by `bash lock.sh; turbo lint` —
-    // the lock running, exiting, and turbo running afterwards with no slot held
-    // at all — which is the precise mutation that caps nothing while looking
-    // right. `[^\n;&|]*` is what refuses it: turbo has to be reachable from the
-    // lock invocation without an intervening command separator.
-    const nested = new RegExp(`bash ${LOCK_REL}[^\\n;&|]*\\bturbo ${task}\\b`);
+  it('wraps the staged lint rather than running it beside the lock', () => {
+    // ONE REGEX OVER ONE CONTINUED COMMAND LINE, deliberately. Separate
+    // `indexOf` comparisons would be satisfied by `bash lock.sh; node lint` —
+    // the lock running, exiting, and the lint running afterwards with no slot
+    // held at all — which is the precise mutation that caps nothing while
+    // looking right. `[^\n;&|]*` is what refuses it: the lint has to be
+    // reachable from the lock invocation without a command separator.
     expect(
-      nested.test(preCommit),
-      `lefthook.yml's pre-commit \`${task}\` command no longer runs turbo AS AN ARGUMENT to ` +
-        `${LOCK_REL}. Several agents each running a full affected sweep on 14 cores is what ` +
-        'measured a load average of 500 with the kernel killing processes for memory.'
+      NESTED_LINT.test(preCommit),
+      `lefthook.yml's pre-commit \`lint\` command no longer runs ${LINT_REL} AS AN ARGUMENT to ` +
+        `${LOCK_REL}. On Dec 2 two commit hooks running beside the heavy job grew swap by 4 GB.`
     ).toBe(true);
   });
 
@@ -181,14 +192,13 @@ describe('the heavy commit gate runs under the machine-wide cap', () => {
     // exact mutants that would otherwise slip past: every one of them leaves a
     // lefthook.yml that mentions the lock, runs the gate, exits 0 and caps
     // nothing at all.
-    const nested = new RegExp(`bash ${LOCK_REL}[^\\n;&|]*\\bturbo lint\\b`);
-    const cmd = 'pnpm exec turbo lint --affected';
-    expect(nested.test(`TURBO_SCM_BASE="x" bash ${LOCK_REL} ${cmd}`)).toBe(true);
-    expect(nested.test(`bash ${LOCK_REL}; ${cmd}`)).toBe(false);
-    expect(nested.test(`bash ${LOCK_REL} && ${cmd}`)).toBe(false);
-    expect(nested.test(`bash ${LOCK_REL} | ${cmd}`)).toBe(false);
-    expect(nested.test(`bash ${LOCK_REL} true\n${cmd}`)).toBe(false);
-    expect(nested.test(cmd)).toBe(false);
+    const cmd = `node ${LINT_REL} {staged_files}`;
+    expect(NESTED_LINT.test(`bash ${LOCK_REL} ${cmd}`)).toBe(true);
+    expect(NESTED_LINT.test(`bash ${LOCK_REL}; ${cmd}`)).toBe(false);
+    expect(NESTED_LINT.test(`bash ${LOCK_REL} && ${cmd}`)).toBe(false);
+    expect(NESTED_LINT.test(`bash ${LOCK_REL} | ${cmd}`)).toBe(false);
+    expect(NESTED_LINT.test(`bash ${LOCK_REL} true\n${cmd}`)).toBe(false);
+    expect(NESTED_LINT.test(cmd)).toBe(false);
   });
 
   it('never kills by name or by process group (Hard Rule 7)', () => {
@@ -199,6 +209,57 @@ describe('the heavy commit gate runs under the machine-wide cap', () => {
     expect(lockText).not.toMatch(/\b(pkill|killall)\b/);
     expect(lockText).not.toMatch(/kill\s+(-\w+\s+)?--?\s*-\d/);
     expect(lockText).not.toMatch(/kill\s+(-\w+\s+)?"?-\$/);
+  });
+});
+
+/**
+ * One command's lines under a hook's `commands:`, from its 4-space key to the
+ * next one, comments removed.
+ */
+function commandBlock(hookCode: string, name: string): string {
+  const lines = hookCode.split('\n');
+  const start = lines.findIndex((l) => l === `    ${name}:`);
+  if (start === -1) return '';
+  const end = lines.findIndex((l, i) => i > start && /^ {0,4}[A-Za-z]/.test(l));
+  return lines.slice(start, end === -1 ? undefined : end).join('\n');
+}
+
+/** What a commit lint that reaches past the staged files would contain. */
+const WIDENED = /\bturbo\b|--affected|\{all_files\}|\{files\}|\{push_files\}/;
+
+describe('a commit lints the staged files and nothing else (DOR-5629)', () => {
+  const lint = commandBlock(preCommit, 'lint');
+
+  it('finds the command and a script that is there', () => {
+    expect(lint).toContain('ci_steward_time_wrap pre-commit lint');
+    expect(existsSync(path.join(repoRoot, LINT_REL))).toBe(true);
+  });
+
+  it("hands the script lefthook's staged files, filtered to lintable code", () => {
+    expect(lint).toMatch(
+      new RegExp(`node ${LINT_REL.replace('.', '\\.')} \\{staged_files\\}\\s*$`, 'm')
+    );
+    expect(lint).toContain("glob: '*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'");
+  });
+
+  it('runs no turbo and no affected sweep', () => {
+    // The dependents are the cloud `lint` check's job, which lints every
+    // package in full. A commit hook that walks them again is the 1-3.6 GB,
+    // p90 96-203 s command this replaced.
+    expect(
+      WIDENED.test(lint),
+      `lefthook.yml's pre-commit lint reaches past the staged files again:\n${lint}`
+    ).toBe(false);
+  });
+
+  it('rejects the command shapes it exists to catch', () => {
+    const widened = [
+      'bash scripts/heavy-run-lock.sh pnpm exec turbo lint --affected',
+      'bash scripts/heavy-run-lock.sh node scripts/staged-lint-check.mjs {all_files}',
+    ];
+    for (const text of widened) {
+      expect(WIDENED.test(text)).toBe(true);
+    }
   });
 });
 

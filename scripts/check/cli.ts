@@ -38,7 +38,7 @@ export const LADDER: readonly Stage[] = [
   {
     name: 'commit',
     when: 'git commit (lefthook pre-commit)',
-    runs: 'prettier on staged files, lint of affected packages, the fast file checks',
+    runs: 'prettier and ESLint on staged files, the fast file checks',
     command: ['pnpm', 'exec', 'lefthook', 'run', 'pre-commit'],
   },
   {
