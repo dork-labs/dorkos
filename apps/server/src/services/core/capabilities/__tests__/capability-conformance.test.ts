@@ -288,7 +288,7 @@ const roomHarness = createRoomHarness({
 /** A channel the conformance caller (the operator, login off) belongs to. */
 const CONFORMANCE_ROOM = roomHarness.service.createRoom(
   { kind: 'channel', title: 'Conformance', members: [], agentPaths: [] },
-  roomHarness.human
+  roomHarness.viewer
 );
 const CONFORMANCE_ROOM_ID = CONFORMANCE_ROOM.id;
 

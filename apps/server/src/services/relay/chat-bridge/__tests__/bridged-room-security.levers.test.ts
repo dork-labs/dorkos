@@ -19,7 +19,11 @@ import { authors as authorRows, rooms as roomRows, roomEntries as roomEntryRows 
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { RelayCore } from '@dorkos/relay';
 import type { AdapterBinding } from '@dorkos/shared/relay-schemas';
-import { createRoomHarness, type RoomHarness } from '../../../rooms/__tests__/room-test-harness.js';
+import {
+  createRoomHarness,
+  type RoomHarness,
+  viewerOf,
+} from '../../../rooms/__tests__/room-test-harness.js';
 import { RoomTurnBudget } from '../../../rooms/limits/turn-budget.js';
 import { evaluateCascade } from '../../../rooms/cascade-guard.js';
 import {
@@ -265,12 +269,14 @@ describe('bridged-room security suite (chats-as-channels §9): the levers and th
 
   describe('§9.3 lever 5 — a stranger cannot get an agent added to a room', () => {
     it('`addMember` refuses a non-operator author (room-service.ts requireOperator)', () => {
-      const room = harness.service.createBridgedRoom(bridgeRequest(harness));
+      const room = harness.service.createBridgedRoom(bridgeRequest(harness), harness.viewer);
       const stranger = harness.service.postExternal(room.id, { identity: miguel(), text: 'hi' });
       // The stranger is now a member — but membership is not authority. Adding an
       // agent is operator-only, so a stranger cannot pull a second agent in.
       expect(() =>
-        harness.service.addMember(room.id, stranger.author.id, { agentPath: '/agents/bob' })
+        harness.service.addMember(room.id, viewerOf(harness.service, stranger.author.id), {
+          agentPath: '/agents/bob',
+        })
       ).toThrow(expect.objectContaining({ code: 'OPERATOR_ONLY' }));
     });
   });

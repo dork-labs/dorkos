@@ -307,7 +307,7 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
     service = h.service;
     const room = h.service.createRoom(
       { kind: 'channel', title: 'Actual recovery', members: [], agentPaths: [home] },
-      h.human
+      h.viewer
     );
     const authorId = h.authors.resolveAgent(home, 'Fixture').id;
     const prior = randomUUID();

@@ -75,11 +75,11 @@ describe('the live link lookups', () => {
     harness = createRoomHarness({ agents, runner: scriptedRunner(() => null) });
     channelId = harness.service.createRoom(
       { kind: 'channel', title: 'Build', members: [], agentPaths: ['/agents/ana', '/agents/bo'] },
-      harness.human
+      harness.viewer
     ).id;
     anaOnlyRoomId = harness.service.createRoom(
       { kind: 'channel', title: 'Garden', members: [], agentPaths: ['/agents/ana'] },
-      harness.human
+      harness.viewer
     ).id;
     initSessionVisibility(
       (ids) =>
@@ -247,8 +247,11 @@ describe('the live link lookups', () => {
 
   describe('a message', () => {
     it('opens in its room, at its place, with the thread a reply hangs under', async () => {
-      const root = harness.service.post(channelId, { authorId: harness.human, text: 'Ship it?' });
-      const reply = harness.service.post(channelId, {
+      const root = harness.service.post(channelId, harness.viewer, {
+        authorId: harness.human,
+        text: 'Ship it?',
+      });
+      const reply = harness.service.post(channelId, harness.viewer, {
         authorId: harness.human,
         text: 'Yes.',
         replyTo: root.id,
@@ -269,7 +272,7 @@ describe('the live link lookups', () => {
     });
 
     it('is not found for an agent outside the room it was said in', async () => {
-      const said = harness.service.post(anaOnlyRoomId, {
+      const said = harness.service.post(anaOnlyRoomId, harness.viewer, {
         authorId: harness.human,
         text: 'Water the tomatoes.',
       });
@@ -279,11 +282,11 @@ describe('the live link lookups', () => {
     });
 
     it('is not found for an agent that joined the room after it was said', async () => {
-      const said = harness.service.post(anaOnlyRoomId, {
+      const said = harness.service.post(anaOnlyRoomId, harness.viewer, {
         authorId: harness.human,
         text: 'The seed order goes in on Friday.',
       });
-      harness.service.addMember(anaOnlyRoomId, harness.human, { agentPath: '/agents/bo' });
+      harness.service.addMember(anaOnlyRoomId, harness.viewer, { agentPath: '/agents/bo' });
       // Bo is in the room now and may open it, but not a message from before he joined:
       // an agent reads a room only from its join onwards, as its own room tools do.
       expect(await resolve(`dork:room:${anaOnlyRoomId}`, AS_BO)).toEqual({

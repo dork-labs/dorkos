@@ -14,7 +14,7 @@ describe('RoomService — who may change a roster', () => {
 
   beforeEach(() => {
     ({ service, authors, human, viewer } = createRoomHarness({ agents: agentLookup }));
-    const room = service.createRoom(roomSpec('channel', 'Backend', ['/agents/ana']), human);
+    const room = service.createRoom(roomSpec('channel', 'Backend', ['/agents/ana']), viewer);
     roomId = room.id;
     ana = authors.resolveAgent('/agents/ana', 'Ana').id;
   });
@@ -27,10 +27,10 @@ describe('RoomService — who may change a roster', () => {
     // walkable with a direct HTTP call, because the gate lives at
     // `registry.invoke` and a route never goes through it. An agent's roster
     // surface is the capability verbs, full stop.
-    expect(() => service.addMember(roomId, ana, { agentPath: '/agents/bo' })).toThrow(
-      expect.objectContaining({ code: 'OPERATOR_ONLY' })
-    );
-    expect(() => service.removeMember(roomId, ana, ana)).toThrow(
+    expect(() =>
+      service.addMember(roomId, viewerOf(service, ana), { agentPath: '/agents/bo' })
+    ).toThrow(expect.objectContaining({ code: 'OPERATOR_ONLY' }));
+    expect(() => service.removeMember(roomId, viewerOf(service, ana), ana)).toThrow(
       expect.objectContaining({ code: 'OPERATOR_ONLY' })
     );
     expect(service.getRoom(roomId, viewer)?.members).toHaveLength(2);
@@ -41,7 +41,9 @@ describe('RoomService — who may change a roster', () => {
     // DOR-1611). Ana belongs to this room and the owner is on its roster, so the
     // roster this produces — the person plus two agents — is exactly the shape
     // the three-way rule asks for, and nothing about that rule had to move.
-    const added = service.addMemberFromTool(roomId, ana, { agentPath: '/agents/bo' });
+    const added = service.addMemberFromTool(roomId, viewerOf(service, ana), {
+      agentPath: '/agents/bo',
+    });
 
     expect(added.authorId).toBeTruthy();
     expect(service.getRoom(roomId, viewer)?.members).toHaveLength(3);
@@ -53,11 +55,11 @@ describe('RoomService — who may change a roster', () => {
     // then tries to pull a colleague into it. That is the amplification shape,
     // and it is refused for an agent caller by the guard that never asked who
     // was calling in the first place.
-    const own = service.createRoom(roomSpec('dm', 'Ana notes'), ana);
+    const own = service.createRoom(roomSpec('dm', 'Ana notes'), viewerOf(service, ana));
 
-    expect(() => service.addMemberFromTool(own.id, ana, { agentPath: '/agents/bo' })).toThrow(
-      expect.objectContaining({ code: 'OWNER_MUST_BE_PRESENT' })
-    );
+    expect(() =>
+      service.addMemberFromTool(own.id, viewerOf(service, ana), { agentPath: '/agents/bo' })
+    ).toThrow(expect.objectContaining({ code: 'OWNER_MUST_BE_PRESENT' }));
     expect(service.getRoom(own.id, viewer)?.members).toHaveLength(1);
   });
 
@@ -66,19 +68,19 @@ describe('RoomService — who may change a roster', () => {
     // one agent, so removing the owner would leave no forbidden shape behind and
     // `requireOwnerWitnessesAgents` would permit it — the refusal is about who
     // is asking, because the person's membership is the guarantee.
-    expect(() => service.removeMemberFromTool(roomId, ana, human)).toThrow(
+    expect(() => service.removeMemberFromTool(roomId, viewerOf(service, ana), human)).toThrow(
       expect.objectContaining({ code: 'OPERATOR_ONLY' })
     );
     expect(service.getRoom(roomId, viewer)?.members.map((m) => m.authorId)).toContain(human);
   });
 
   it('refuses an agent widening a room-mate response mode', () => {
-    service.addMember(roomId, human, { agentPath: '/agents/bo' });
+    service.addMember(roomId, viewer, { agentPath: '/agents/bo' });
     const bo = authors.resolveAgent('/agents/bo', 'Bo').id;
 
     // This is the amplification lever: `always` on a room-mate means every
     // message Ana writes gets an answer Ana can then answer.
-    expect(() => service.updateMembership(roomId, ana, bo, 'always')).toThrow(
+    expect(() => service.updateMembership(roomId, viewerOf(service, ana), bo, 'always')).toThrow(
       expect.objectContaining({ code: 'OPERATOR_ONLY' })
     );
     expect(
@@ -89,20 +91,20 @@ describe('RoomService — who may change a roster', () => {
   it('tells the agent whose call it is, rather than refusing blankly', () => {
     // The sentence matters as much as the code: a model that is told "only you"
     // can relay that to the person, where "OPERATOR_ONLY" alone reads as a bug.
-    expect(() => service.removeMemberFromTool(roomId, ana, human)).toThrow(
+    expect(() => service.removeMemberFromTool(roomId, viewerOf(service, ana), human)).toThrow(
       'Only you can take yourself out of a room'
     );
   });
 
   it('refuses an agent conscripting a second agent into a room it opens', () => {
-    expect(() => service.createRoom(roomSpec('dm', 'Bo', ['/agents/bo']), ana)).toThrow(
-      expect.objectContaining({ code: 'OPERATOR_ONLY' })
-    );
+    expect(() =>
+      service.createRoom(roomSpec('dm', 'Bo', ['/agents/bo']), viewerOf(service, ana))
+    ).toThrow(expect.objectContaining({ code: 'OPERATOR_ONLY' }));
     expect(service.listRooms(viewer).map((r) => r.title)).not.toContain('Bo');
   });
 
   it('still lets an agent open a room for itself', () => {
-    const own = service.createRoom(roomSpec('dm', 'Ana notes'), ana);
+    const own = service.createRoom(roomSpec('dm', 'Ana notes'), viewerOf(service, ana));
     expect(own.members.map((m) => m.authorId)).toEqual([ana]);
   });
 
@@ -115,10 +117,10 @@ describe('RoomService — who may change a roster', () => {
     // gate has nothing left to protect and replying is exactly as allowed as
     // posting. This test pins BOTH halves, because the loosening is only safe if
     // the second one holds: the reply lands in the channel's own cascade set.
-    service.addMember(roomId, human, { agentPath: '/agents/bo' });
-    const entry = service.post(roomId, { authorId: human, text: 'worth a thread' });
+    service.addMember(roomId, viewer, { agentPath: '/agents/bo' });
+    const entry = service.post(roomId, viewer, { authorId: human, text: 'worth a thread' });
 
-    const reply = service.post(roomId, {
+    const reply = service.post(roomId, viewerOf(service, ana), {
       authorId: ana,
       text: 'looking',
       replyTo: entry.id,
@@ -133,9 +135,9 @@ describe('RoomService — who may change a roster', () => {
   });
 
   it('lets the operator do all three', () => {
-    const bo = service.addMember(roomId, human, { agentPath: '/agents/bo' }).authorId;
-    expect(service.updateMembership(roomId, human, bo, 'always').responseMode).toBe('always');
-    service.removeMember(roomId, human, bo);
+    const bo = service.addMember(roomId, viewer, { agentPath: '/agents/bo' }).authorId;
+    expect(service.updateMembership(roomId, viewer, bo, 'always').responseMode).toBe('always');
+    service.removeMember(roomId, viewer, bo);
     expect(service.getRoom(roomId, viewer)?.members.map((m) => m.authorId)).not.toContain(bo);
   });
 });
@@ -180,28 +182,31 @@ describe('RoomService — a human who is not the owner is not the operator', () 
     // the owner's.
     priya = authors.human('user-priya').id;
 
-    ownersRoom = service.createRoom(roomSpec('dm', 'Ana', ['/agents/ana']), owner).id;
-    sharedRoom = service.createRoom(roomSpec('channel', 'Backend'), owner).id;
-    service.addMember(sharedRoom, owner, { authorId: priya });
+    ownersRoom = service.createRoom(
+      roomSpec('dm', 'Ana', ['/agents/ana']),
+      viewerOf(service, owner)
+    ).id;
+    sharedRoom = service.createRoom(roomSpec('channel', 'Backend'), viewerOf(service, owner)).id;
+    service.addMember(sharedRoom, viewerOf(service, owner), { authorId: priya });
   });
 
   it('hides the owner DM with an agent, by id as well as by listing', () => {
     // The same `ROOM_NOT_FOUND` a room that does not exist gets, so holding an
     // id proves nothing about whether one is there.
     expect(service.getRoom(ownersRoom, viewerOf(service, priya))).toBeNull();
-    expect(() => service.post(ownersRoom, { authorId: priya, text: 'hello?' })).toThrow(
-      expect.objectContaining({ code: 'ROOM_NOT_FOUND' })
-    );
+    expect(() =>
+      service.post(ownersRoom, viewerOf(service, priya), { authorId: priya, text: 'hello?' })
+    ).toThrow(expect.objectContaining({ code: 'ROOM_NOT_FOUND' }));
   });
 
   it('refuses her every roster write in a room she IS in', () => {
-    expect(() => service.addMember(sharedRoom, priya, { agentPath: '/agents/bo' })).toThrow(
-      expect.objectContaining({ code: 'OPERATOR_ONLY' })
-    );
-    expect(() => service.updateMembership(sharedRoom, priya, priya, 'always')).toThrow(
-      expect.objectContaining({ code: 'OPERATOR_ONLY' })
-    );
-    expect(() => service.removeMember(sharedRoom, priya, owner)).toThrow(
+    expect(() =>
+      service.addMember(sharedRoom, viewerOf(service, priya), { agentPath: '/agents/bo' })
+    ).toThrow(expect.objectContaining({ code: 'OPERATOR_ONLY' }));
+    expect(() =>
+      service.updateMembership(sharedRoom, viewerOf(service, priya), priya, 'always')
+    ).toThrow(expect.objectContaining({ code: 'OPERATOR_ONLY' }));
+    expect(() => service.removeMember(sharedRoom, viewerOf(service, priya), owner)).toThrow(
       expect.objectContaining({ code: 'OPERATOR_ONLY' })
     );
     // Sorted: a roster's order is not part of the contract, and two authors
@@ -219,7 +224,7 @@ describe('RoomService — a human who is not the owner is not the operator', () 
     // ever reads this is an agent, for which "you" already means the operator —
     // and putting the owner's real name into an agent-visible error string
     // would leak it into agent context for nothing.
-    expect(() => service.removeMember(sharedRoom, priya, owner)).toThrow(
+    expect(() => service.removeMember(sharedRoom, viewerOf(service, priya), owner)).toThrow(
       'Only you can change who is in a room'
     );
   });
@@ -229,14 +234,20 @@ describe('RoomService — a human who is not the owner is not the operator', () 
     // without this she could have built the amplification room `addMember`
     // refuses, spending the owner's model quota inside it.
     expect(() =>
-      service.createRoom(roomSpec('channel', 'Mine', ['/agents/ana', '/agents/bo']), priya)
+      service.createRoom(
+        roomSpec('channel', 'Mine', ['/agents/ana', '/agents/bo']),
+        viewerOf(service, priya)
+      )
     ).toThrow(expect.objectContaining({ code: 'OPERATOR_ONLY' }));
     expect(service.listRooms(viewerOf(service, owner)).map((r) => r.title)).not.toContain('Mine');
   });
 
   it('lets her read and post in the room she was admitted to', () => {
     expect(service.getRoom(sharedRoom, viewerOf(service, priya))?.id).toBe(sharedRoom);
-    expect(service.post(sharedRoom, { authorId: priya, text: 'hello' }).authorId).toBe(priya);
+    expect(
+      service.post(sharedRoom, viewerOf(service, priya), { authorId: priya, text: 'hello' })
+        .authorId
+    ).toBe(priya);
   });
 
   it('tells her which member she is, on every room body she can get', () => {
@@ -261,12 +272,14 @@ describe('RoomService — a human who is not the owner is not the operator', () 
     const ana = authors.resolveAgent('/agents/ana', 'Ana').id;
 
     // Alone with the owner: nothing is conscripted, so it is allowed.
-    expect(service.createRoom(roomSpec('dm', 'Ana notes'), ana).members).toHaveLength(1);
+    expect(
+      service.createRoom(roomSpec('dm', 'Ana notes'), viewerOf(service, ana)).members
+    ).toHaveLength(1);
 
     // Conscripting a second agent: refused, exactly as it was before.
-    expect(() => service.createRoom(roomSpec('channel', 'Pair', ['/agents/bo']), ana)).toThrow(
-      expect.objectContaining({ code: 'OPERATOR_ONLY' })
-    );
+    expect(() =>
+      service.createRoom(roomSpec('channel', 'Pair', ['/agents/bo']), viewerOf(service, ana))
+    ).toThrow(expect.objectContaining({ code: 'OPERATOR_ONLY' }));
   });
 
   it('leaves the owner passing everything, unchanged', () => {
@@ -277,8 +290,10 @@ describe('RoomService — a human who is not the owner is not the operator', () 
         .sort()
     ).toEqual([ownersRoom, sharedRoom].sort());
     expect(service.getRoom(ownersRoom, viewerOf(service, owner))?.id).toBe(ownersRoom);
-    expect(service.addMember(sharedRoom, owner, { agentPath: '/agents/bo' }).authorId).toBeTruthy();
-    service.removeMember(sharedRoom, owner, priya);
+    expect(
+      service.addMember(sharedRoom, viewerOf(service, owner), { agentPath: '/agents/bo' }).authorId
+    ).toBeTruthy();
+    service.removeMember(sharedRoom, viewerOf(service, owner), priya);
     expect(
       service.getRoom(sharedRoom, viewerOf(service, owner))?.members.map((m) => m.authorId)
     ).not.toContain(priya);
@@ -291,15 +306,15 @@ describe('RoomService — an install with no accounts is unchanged', () => {
     // is nobody else the operator could be, so the `'local'` sentinel is it —
     // and the refusal keeps the second-person wording it has always had.
     const { service, authors, human, viewer } = createRoomHarness({ agents: agentLookup });
-    const room = service.createRoom(roomSpec('channel', 'Backend', ['/agents/ana']), human);
+    const room = service.createRoom(roomSpec('channel', 'Backend', ['/agents/ana']), viewer);
     const ana = authors.resolveAgent('/agents/ana', 'Ana').id;
 
     expect(service.getRoom(room.id, viewer)?.id).toBe(room.id);
-    expect(service.addMember(room.id, human, { agentPath: '/agents/bo' }).authorId).toBeTruthy();
+    expect(service.addMember(room.id, viewer, { agentPath: '/agents/bo' }).authorId).toBeTruthy();
     // An agent removing the PERSON is refused with the sentence written for that
     // case (DOR-1611 §D7 row 4); the second-person wording it has always had is
     // unchanged, which is what this row is really pinning.
-    expect(() => service.removeMemberFromTool(room.id, ana, human)).toThrow(
+    expect(() => service.removeMemberFromTool(room.id, viewerOf(service, ana), human)).toThrow(
       'Only you can take yourself out of a room'
     );
   });
@@ -314,10 +329,16 @@ describe('RoomService — enabling login moves nothing', () => {
     const before = harness.human;
     const room = harness.service.createRoom(
       roomSpec('channel', 'Backend', ['/agents/ana']),
-      before
+      viewerOf(harness.service, before)
     );
-    harness.service.post(room.id, { authorId: before, text: 'said before there were accounts' });
-    const second = harness.service.post(room.id, { authorId: before, text: 'and again' });
+    harness.service.post(room.id, viewerOf(harness.service, before), {
+      authorId: before,
+      text: 'said before there were accounts',
+    });
+    const second = harness.service.post(room.id, viewerOf(harness.service, before), {
+      authorId: before,
+      text: 'and again',
+    });
     harness.service.setReadCursor(room.id, viewerOf(harness.service, before), second.seq);
 
     const after = harness.setOwner('user-dorian');

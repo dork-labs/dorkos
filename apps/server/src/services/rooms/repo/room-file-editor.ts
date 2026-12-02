@@ -57,6 +57,7 @@ import { fileChangeSentence, ROOT_FOLDER_LABEL, sanitizeSegment } from './room-f
 import type { RoomRepoStore } from './room-repo-store.js';
 import type { RoomRepoMutex } from './room-repo-mutex.js';
 import { assertMainCheckoutReady } from './room-main-checkout.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 import {
   GITLINK_MODE,
   GitUnavailableError,
@@ -97,8 +98,8 @@ export type RoomFileChangeOutcome =
 
 /** Who is making a change, as the route resolved them. */
 export interface RoomFileActor {
-  /** Their room author id. */
-  authorId: string;
+  /** Their room viewer, made by the route (spec `member-checks` §8.4). */
+  viewer: RoomViewer;
   /**
    * Whether the request carried a signed-in session — login is on and this is
    * somebody's own account. `false` is the operator at the keyboard of an
@@ -142,7 +143,7 @@ export interface RoomFileEditorDeps {
    * and a person — an agent has its own working copy and a merge, and a second
    * write path into the integration tree is the one-writer rule undone.
    */
-  assertCanWriteFiles(roomId: string, authorId: string): void;
+  assertCanWriteFiles(roomId: string, viewer: RoomViewer): void;
   /**
    * The name an operator commit is authored under (login off), or `null` when
    * this install has no name for them yet. `RoomRepoService`'s own seam.
@@ -717,7 +718,7 @@ export class RoomFileEditor {
     this.deps.announce(roomId, {
       text: fileChangeSentence(this.displayNameOf(actor), fileChange, target),
       fileChange,
-      subjectAuthorId: actor.authorId,
+      subjectAuthorId: actor.viewer.authorId,
     });
   }
 
@@ -740,7 +741,7 @@ export class RoomFileEditor {
     }
     // Membership before anything about the repo, so a non-member cannot tell a
     // project room from any other — the order `GET /:id/files` writes down.
-    this.deps.assertCanWriteFiles(roomId, actor.authorId);
+    this.deps.assertCanWriteFiles(roomId, actor.viewer);
     if (this.deps.store.getRow(roomId) === null) {
       throw new RoomError('ROOM_HAS_NO_REPO', 'This room does not have files of its own.');
     }
@@ -849,11 +850,9 @@ export class RoomFileEditor {
    * @param actor - Who made the change.
    */
   private identityOf(actor: RoomFileActor): GitIdentity {
+    const id = actor.viewer.authorId;
     if (actor.signedIn) {
-      return {
-        name: gitAuthorName(this.deps.personName(actor.authorId)),
-        email: personGitEmail(actor.authorId),
-      };
+      return { name: gitAuthorName(this.deps.personName(id)), email: personGitEmail(id) };
     }
     return { name: gitAuthorName(this.deps.operatorGitName()), email: OPERATOR_GIT_EMAIL };
   }
@@ -864,7 +863,8 @@ export class RoomFileEditor {
    * @param actor - Who made the change.
    */
   private displayNameOf(actor: RoomFileActor): string {
-    const raw = actor.signedIn ? this.deps.personName(actor.authorId) : this.deps.operatorGitName();
+    const { signedIn, viewer } = actor;
+    const raw = signedIn ? this.deps.personName(viewer.authorId) : this.deps.operatorGitName();
     return sanitizeIdentity(raw ?? '') ?? 'Someone';
   }
 

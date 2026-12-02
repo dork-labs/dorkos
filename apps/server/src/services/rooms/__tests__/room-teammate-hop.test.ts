@@ -30,6 +30,7 @@ import {
   createRoomHarness,
   outcomeRunner,
   settleUntil,
+  viewerOf,
 } from './room-test-harness.js';
 
 const agents = agentLookupFor({
@@ -95,7 +96,7 @@ describe('a teammate wakes Ana, and Ana’s post wakes Bo (DOR-3036)', () => {
       void drain(runtime.sendMessage(sessionId, request.prompt, optsFor(request)));
       if (request.agentPath === '/agents/ana') {
         // Ana answers with a post that mentions Bo, through the tool, from her verified session.
-        service.postFromTool(request.room.id, {
+        service.postFromTool(request.room.id, viewerOf(service, request.authorId), {
           authorId: request.authorId,
           text: '@bo can you check the build?',
           callerSessionId: sessionId,
@@ -111,7 +112,7 @@ describe('a teammate wakes Ana, and Ana’s post wakes Bo (DOR-3036)', () => {
     service = harness.service;
     channel = service.createRoom(
       { kind: 'channel', title: 'Team', members: [], agentPaths: ['/agents/ana', '/agents/bo'] },
-      harness.human
+      harness.viewer
     );
     const teammate = harness.authors.resolveExternal({
       platformType: 'community',
@@ -119,8 +120,11 @@ describe('a teammate wakes Ana, and Ana’s post wakes Bo (DOR-3036)', () => {
       platformUserId: 'remote-priya',
       displayName: 'Priya',
     });
-    service.addMember(channel.id, harness.human, { authorId: teammate.id });
-    service.post(channel.id, { authorId: teammate.id, text: '@ana ask around about the build' });
+    service.addMember(channel.id, harness.viewer, { authorId: teammate.id });
+    service.post(channel.id, viewerOf(service, teammate.id), {
+      authorId: teammate.id,
+      text: '@ana ask around about the build',
+    });
   });
 
   afterEach(() => setTeammateTurnCostSink(null));

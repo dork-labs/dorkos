@@ -157,7 +157,7 @@ describe('LocalCommunityAdapter projection', () => {
     await adapter.connect();
     const created = harness.service.createRoom(
       { kind: 'channel', title: 'Bound', members: [], agentPaths: [AGENT_PATH] },
-      harness.human
+      harness.viewer
     );
 
     const room = await adapter.getRoom(created.id);

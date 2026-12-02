@@ -171,7 +171,7 @@ describe('BridgeSessionAdopter + BridgeLifecycle.bridge (chats-as-channels §7.1
     expect(historyNotices(id)[0]?.text).toContain('continues an exchange');
 
     // Drive a real turn: the RUNNER records the session it was asked with.
-    harness.service.post(id, { authorId: harness.human, text: 'still there?' });
+    harness.service.post(id, harness.viewer, { authorId: harness.human, text: 'still there?' });
     await settleUntil(() => harness.runner.turns.length === 1, 'the first bridged turn to run');
     expect(harness.runner.turns[0].sessionId).toBe('sess-live');
 
@@ -193,7 +193,7 @@ describe('BridgeSessionAdopter + BridgeLifecycle.bridge (chats-as-channels §7.1
     expect(historyNotices(id)[0]?.text).toContain('starts fresh');
 
     // The first turn does NOT resume the stale id — it runs on a fresh mint.
-    harness.service.post(id, { authorId: harness.human, text: 'hello' });
+    harness.service.post(id, harness.viewer, { authorId: harness.human, text: 'hello' });
     await settleUntil(() => harness.runner.turns.length === 1, 'the first turn to run');
     expect(harness.runner.turns[0].sessionId).not.toBe('sess-stale');
   });

@@ -14,7 +14,7 @@ function setup() {
       members: [],
       agentPaths: [ANA],
     },
-    h.human
+    h.viewer
   );
   const author = h.authors.resolveAgent(ANA, 'Ana');
   const chats = new DirectChats({

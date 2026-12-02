@@ -60,6 +60,8 @@
  * @module services/relay/notify-dm
  */
 import type { CreateRoomRequest } from '@dorkos/shared/room-schemas';
+import { authorRoomViewer, type RoomViewer } from '../core/member-checks/member-gate.js';
+import type { SpaceInCall } from '@dorkos/shared/permissions';
 import { createTaggedLogger } from '../../lib/logger.js';
 
 /**
@@ -72,9 +74,12 @@ import { createTaggedLogger } from '../../lib/logger.js';
  * say one sentence.
  */
 export interface NotifyDmRooms {
-  createRoom(request: CreateRoomRequest, creatorAuthorId: string): { id: string };
+  createRoom(request: CreateRoomRequest, viewer: RoomViewer): { id: string };
+  /** The space a viewer made here acts in. */
+  workSpace(): SpaceInCall;
   post(
     roomId: string,
+    viewer: RoomViewer,
     input: { authorId: string; text: string; sessionId?: string }
   ): { id: string };
 }
@@ -182,6 +187,9 @@ export function deliverNotifyDm(
 
     const displayName = manifest.displayName ?? manifest.name;
     const author = deps.authors.resolveAgent(agentPath, displayName);
+    // The sending agent, a named author: it opens the DM and posts, and its viewer is not a member.
+    const facts = { authorId: author.id, kind: 'agent', account: null } as const;
+    const viewer = authorRoomViewer(facts, deps.rooms.workSpace());
     // Idempotent on the member set: the DM the cockpit already opened for these
     // two is returned (and un-archived) rather than a second one beside it, so
     // notifications collect in the conversation the person knows about.
@@ -195,11 +203,11 @@ export function deliverNotifyDm(
     // allowance: there is no second agent here to weigh.
     const room = deps.rooms.createRoom(
       { kind: 'dm', title: displayName, members: [deps.operatorAuthorId()], agentPaths: [] },
-      author.id
+      viewer
     );
     // The session it was written from rides on the entry, so the agent's Direct
     // chat can tell its own words from a ping sent from elsewhere (rule S12).
-    const entry = deps.rooms.post(room.id, {
+    const entry = deps.rooms.post(room.id, viewer, {
       authorId: author.id,
       text: input.message,
       ...(input.sessionId && { sessionId: input.sessionId }),

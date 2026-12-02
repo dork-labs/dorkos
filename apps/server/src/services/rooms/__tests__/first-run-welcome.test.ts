@@ -28,6 +28,7 @@ import {
   createRoomHarness,
   scriptedRunner,
   type RoomHarness,
+  viewerOf,
 } from './room-test-harness.js';
 
 const DORKBOT = '/dork/agents/dorkbot';
@@ -58,12 +59,12 @@ beforeEach(() => {
   const { room } = harness.service.ensureSystemChannel(
     'team',
     { slug: 'team', topic: 'You and every agent you run.' },
-    harness.human
+    harness.viewer
   );
   for (const agentPath of [DORKBOT, ANA]) {
-    const { authorId } = harness.service.addMember(room.id, harness.human, { agentPath });
+    const { authorId } = harness.service.addMember(room.id, harness.viewer, { agentPath });
     // `always`, so "nothing ran" is the greeting path and not a closed window.
-    harness.service.updateMembership(room.id, harness.human, authorId, 'always');
+    harness.service.updateMembership(room.id, harness.viewer, authorId, 'always');
   }
   team = harness.service.getRoom(room.id, harness.viewer)!;
   config = UserConfigSchema.parse({ version: 1 });
@@ -111,7 +112,7 @@ describe('postFirstRunWelcome', () => {
 
   it('starts no agent turn, in a room where every agent answers everything', async () => {
     // The control: an ordinary post here wakes the agents.
-    harness.service.post(team.id, { authorId: harness.human, text: 'morning' });
+    harness.service.post(team.id, harness.viewer, { authorId: harness.human, text: 'morning' });
     await harness.service.triggersIdle();
     const woken = harness.runner!.turns.length;
     expect(woken).toBeGreaterThan(0);
@@ -125,7 +126,10 @@ describe('postFirstRunWelcome', () => {
     deps.personName = () => '@dorian';
     const dorkbot = harness.authors.resolveAgent(DORKBOT, 'DorkBot').id;
     // The control: DorkBot naming the person on the ordinary path notifies.
-    harness.service.post(team.id, { authorId: dorkbot, text: 'Hi @dorian.' });
+    harness.service.post(team.id, viewerOf(harness.service, dorkbot), {
+      authorId: dorkbot,
+      text: 'Hi @dorian.',
+    });
     await flush();
     const before = notifications.list({ limit: 25, unread: false }).notifications.length;
     expect(before).toBe(1);

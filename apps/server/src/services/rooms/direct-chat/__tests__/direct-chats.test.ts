@@ -10,6 +10,7 @@ import {
   agentLookupFor,
   createRoomHarness,
   type RoomHarness,
+  viewerOf,
 } from '../../__tests__/room-test-harness.js';
 import { DirectChats, DIRECT_NOTES_LIMIT } from '../direct-chats.js';
 
@@ -39,7 +40,7 @@ function open(): { harness: RoomHarness; chats: DirectChats } {
 function anaDm(h: RoomHarness) {
   return h.service.createRoom(
     { kind: 'dm', title: 'Ana', members: [], agentPaths: ['/agents/ana'] },
-    h.human
+    h.viewer
   );
 }
 
@@ -71,7 +72,7 @@ describe('opening a Direct chat', () => {
   it('brings an archived DM back rather than opening a second one', () => {
     const { harness: h, chats } = open();
     const room = anaDm(h);
-    h.service.updateRoom(room.id, h.human, { archived: true });
+    h.service.updateRoom(room.id, h.viewer, { archived: true });
 
     expect(chats.ensureForAgent('/agents/ana', 'Ana').roomId).toBe(room.id);
     expect(h.store.getRoom(room.id)?.archived).toBe(false);
@@ -83,7 +84,7 @@ describe('what is not a Direct chat', () => {
     const { harness: h, chats } = open();
     const room = h.service.createRoom(
       { kind: 'channel', slug: 'general', agentPaths: ['/agents/ana'], members: [] },
-      h.human
+      h.viewer
     );
     expect(chats.ensureForRoom(room.id)).toBeNull();
   });
@@ -92,7 +93,7 @@ describe('what is not a Direct chat', () => {
     const { harness: h, chats } = open();
     const room = h.service.createRoom(
       { kind: 'dm', title: 'Ana and Bo', members: [], agentPaths: ['/agents/ana', '/agents/bo'] },
-      h.human
+      h.viewer
     );
     expect(chats.ensureForRoom(room.id)).toBeNull();
   });
@@ -100,7 +101,7 @@ describe('what is not a Direct chat', () => {
   it('a DM that gained a member, and the next one opens fresh', () => {
     const { harness: h, chats } = open();
     const first = chats.ensureForAgent('/agents/ana', 'Ana');
-    h.service.addMember(first.roomId, h.human, { agentPath: '/agents/bo' });
+    h.service.addMember(first.roomId, h.viewer, { agentPath: '/agents/bo' });
 
     expect(chats.ensureForRoom(first.roomId)).toBeNull();
     expect(chats.forSession(first.sessionId)).toBeNull();
@@ -111,16 +112,18 @@ describe('what is not a Direct chat', () => {
 
   it('a bridged chat with the same two members', () => {
     const { harness: h, chats } = open();
-    const bridged = h.service.createBridgedRoom({
-      adapterId: 'tg-main',
-      chatId: '555',
-      bindingId: 'binding-ana',
-      chatType: 'private',
-      channelType: null,
-      title: 'Ana',
-      agentPath: '/agents/ana',
-      operatorAuthorId: h.human,
-    });
+    const bridged = h.service.createBridgedRoom(
+      {
+        adapterId: 'tg-main',
+        chatId: '555',
+        bindingId: 'binding-ana',
+        chatType: 'private',
+        channelType: null,
+        title: 'Ana',
+        agentPath: '/agents/ana',
+      },
+      h.viewer
+    );
     expect(chats.ensureForRoom(bridged.id)).toBeNull();
   });
 
@@ -135,8 +138,14 @@ describe('what a turn in a Direct chat is told', () => {
   it('carries pings once, marked as the agent’s own, oldest first', () => {
     const { harness: h, chats } = open();
     const chat = chats.ensureForAgent('/agents/ana', 'Ana');
-    h.service.post(chat.roomId, { authorId: chat.agentAuthorId, text: 'deploy is green' });
-    h.service.post(chat.roomId, { authorId: chat.agentAuthorId, text: 'need your OK on #42' });
+    h.service.post(chat.roomId, viewerOf(h.service, chat.agentAuthorId), {
+      authorId: chat.agentAuthorId,
+      text: 'deploy is green',
+    });
+    h.service.post(chat.roomId, viewerOf(h.service, chat.agentAuthorId), {
+      authorId: chat.agentAuthorId,
+      text: 'need your OK on #42',
+    });
 
     const notes = chats.takeUnseen(chat.sessionId);
 
@@ -152,7 +161,10 @@ describe('what a turn in a Direct chat is told', () => {
   it('keeps them for the next turn when the turn that took them never starts', () => {
     const { harness: h, chats } = open();
     const chat = chats.ensureForAgent('/agents/ana', 'Ana');
-    h.service.post(chat.roomId, { authorId: chat.agentAuthorId, text: 'need your OK' });
+    h.service.post(chat.roomId, viewerOf(h.service, chat.agentAuthorId), {
+      authorId: chat.agentAuthorId,
+      text: 'need your OK',
+    });
 
     expect(chats.takeUnseen(chat.sessionId)?.notes).toHaveLength(1);
     // Held, refused or failed on the way in: no turn started.
@@ -164,12 +176,15 @@ describe('what a turn in a Direct chat is told', () => {
   it('leaves out what this session already said there', () => {
     const { harness: h, chats } = open();
     const chat = chats.ensureForAgent('/agents/ana', 'Ana');
-    h.service.post(chat.roomId, {
+    h.service.post(chat.roomId, viewerOf(h.service, chat.agentAuthorId), {
       authorId: chat.agentAuthorId,
       text: 'from this session',
       sessionId: chat.sessionId,
     });
-    h.service.post(chat.roomId, { authorId: chat.agentAuthorId, text: 'from elsewhere' });
+    h.service.post(chat.roomId, viewerOf(h.service, chat.agentAuthorId), {
+      authorId: chat.agentAuthorId,
+      text: 'from elsewhere',
+    });
 
     expect(chats.takeUnseen(chat.sessionId)?.notes.map((note) => note.text)).toEqual([
       'from elsewhere',
@@ -180,7 +195,10 @@ describe('what a turn in a Direct chat is told', () => {
     const { harness: h, chats } = open();
     const chat = chats.ensureForAgent('/agents/ana', 'Ana');
     h.service.postTodoCard(chat.roomId, { text: 'New to-do', todoId: 'todo-1' });
-    h.service.post(chat.roomId, { authorId: chat.agentAuthorId, text: 'from elsewhere' });
+    h.service.post(chat.roomId, viewerOf(h.service, chat.agentAuthorId), {
+      authorId: chat.agentAuthorId,
+      text: 'from elsewhere',
+    });
 
     expect(chats.takeUnseen(chat.sessionId)?.notes.map((note) => note.text)).toEqual([
       'from elsewhere',
@@ -191,7 +209,10 @@ describe('what a turn in a Direct chat is told', () => {
     const { harness: h, chats } = open();
     const chat = chats.ensureForAgent('/agents/ana', 'Ana');
     for (let i = 1; i <= DIRECT_NOTES_LIMIT + 3; i += 1) {
-      h.service.post(chat.roomId, { authorId: chat.agentAuthorId, text: `ping ${i}` });
+      h.service.post(chat.roomId, viewerOf(h.service, chat.agentAuthorId), {
+        authorId: chat.agentAuthorId,
+        text: `ping ${i}`,
+      });
     }
 
     const notes = chats.takeUnseen(chat.sessionId);

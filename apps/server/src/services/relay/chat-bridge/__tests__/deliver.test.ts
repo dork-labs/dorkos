@@ -17,6 +17,7 @@ import {
   agentLookupFor,
   createRoomHarness,
   outcomeRunner,
+  viewerOf,
 } from '../../../rooms/__tests__/room-test-harness.js';
 import { ChatBridgeDelivery } from '../index.js';
 import {
@@ -45,11 +46,15 @@ describe('ChatBridgeDelivery routing (chats-as-channels §6)', () => {
         if (request.prompt.includes('PRIVATE_ASIDE_TEST')) {
           expect(request.sessionId).toBe('m5-seat');
           posted.push(
-            t.harness.service.postFromTool(request.room.id, {
-              authorId: request.authorId,
-              callerSessionId: request.sessionId ?? undefined,
-              text: 'Explicit post from the private aside.',
-            })
+            t.harness.service.postFromTool(
+              request.room.id,
+              viewerOf(t.harness.service, request.authorId),
+              {
+                authorId: request.authorId,
+                callerSessionId: request.sessionId ?? undefined,
+                text: 'Explicit post from the private aside.',
+              }
+            )
           );
         }
         return { text: null };
@@ -351,7 +356,7 @@ describe('ChatBridgeDelivery routing (chats-as-channels §6)', () => {
       const inboundR = seedInbound(roomR.id, '111', 'stranger in R', 'pm-r');
       // A post in S that (wrongly) inherits R's root.
       const agent = t.harness.authors.resolveAgent(AGENT_PATH, 'Ana');
-      const leak = t.harness.service.post(roomS.id, {
+      const leak = t.harness.service.post(roomS.id, viewerOf(t.harness.service, agent.id), {
         authorId: agent.id,
         text: 'laundered',
         trigger: { root: inboundR.id, depth: 1 },

@@ -73,7 +73,7 @@ describe('a waiting run, where a row could not fail before', () => {
     w.ask(b!);
     await settleUntil(() => w.runOf(b!)?.waitReason === 'agent_busy', 'room B waiting');
 
-    w.h.service.updateRoom(b!.id, w.h.human, { archived: true });
+    w.h.service.updateRoom(b!.id, w.h.viewer, { archived: true });
     expect(w.runOf(b!)).toMatchObject({
       status: 'cancelled',
       endingDetail: { cancelledBecause: 'left' },

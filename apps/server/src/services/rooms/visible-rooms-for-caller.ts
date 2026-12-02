@@ -82,7 +82,7 @@ export function visibleRoomsForCaller(
 ): VisibleRoomRow[] | undefined {
   try {
     return rooms
-      .listRooms(callerViewer(rooms, caller).viewer, { includeArchived: false })
+      .listRooms(callerViewer(rooms, caller, 'read').viewer, { includeArchived: false })
       .map((room) => ({ roomId: room.id, name: room.title, slug: room.slug }));
   } catch {
     return undefined;

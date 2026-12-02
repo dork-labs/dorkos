@@ -306,7 +306,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         lookups: createDorkLinkLookups({
           db,
           rooms: roomService,
-          roomCaller: (context) => callerViewer(roomService, context),
+          roomCaller: (context) => callerViewer(roomService, context, 'read'),
           accounts: auditAccounts,
           chatExists: (sessionId) => sessionExists(sessionId),
           agents: { get: (agentId) => refs.meshCore?.get(agentId) },

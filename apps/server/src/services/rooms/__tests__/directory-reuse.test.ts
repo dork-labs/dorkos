@@ -147,7 +147,7 @@ describe('a directory that changes hands starts a fresh author', () => {
     registerAgent(harness.db, 'ULID_ANA', ANA_PATH);
     const room = harness.service.createRoom(
       { kind: 'channel', slug: 'general', title: '#general', members: [], agentPaths: [ANA_PATH] },
-      harness.human
+      harness.viewer
     );
     const ana = harness.authors.resolveAgent(ANA_PATH, 'Ana');
     expect(
@@ -191,20 +191,23 @@ describe('a directory that changes hands starts a fresh author', () => {
     registerAgent(harness.db, 'ULID_ANA', ANA_PATH);
     const seeded = harness.service.createRoom(
       { kind: 'channel', slug: 'general', title: '#general', members: [], agentPaths: [ANA_PATH] },
-      harness.human
+      harness.viewer
     );
     const ana = harness.authors.resolveAgent(ANA_PATH, 'ana');
 
     replaceAgentAt(harness.db, ANA_PATH, 'ULID_BO');
     // The operator re-invites the agent that lives there now.
-    const bo = harness.service.addMember(seeded.id, harness.human, { agentPath: ANA_PATH });
+    const bo = harness.service.addMember(seeded.id, harness.viewer, { agentPath: ANA_PATH });
 
     const room = harness.service.getRoom(seeded.id, harness.viewer)!;
     const rowFor = (id: string) => room.members.find((m) => m.author.id === id)!.author;
     expect(rowFor(ana.id).handle).toBeNull();
     expect(rowFor(bo.author.id).handle).toBe('ana');
 
-    const entry = harness.service.post(room.id, { authorId: harness.human, text: '@ana hi' });
+    const entry = harness.service.post(room.id, harness.viewer, {
+      authorId: harness.human,
+      text: '@ana hi',
+    });
     expect(entry.mentions).toEqual([bo.author.id]);
 
     await harness.service.triggersIdle();

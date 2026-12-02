@@ -23,6 +23,7 @@ import {
   createRoomHarness,
   scriptedRunner,
   type RoomHarness,
+  viewerOf,
 } from './room-test-harness.js';
 
 const agents = agentLookupFor({
@@ -76,7 +77,7 @@ describe('a room read marks the turn when it returns outside words', () => {
         members: [],
         agentPaths: ['/agents/ana', '/agents/bo'],
       },
-      harness.human
+      harness.viewer
     ).id;
   });
 
@@ -88,7 +89,7 @@ describe('a room read marks the turn when it returns outside words', () => {
   /** A post by Bo, a teammate agent: the team's own words. */
   function boPosts(text: string) {
     const bo = harness.authors.resolveAgent('/agents/bo', 'Bo').id;
-    harness.service.post(roomId, { authorId: bo, text });
+    harness.service.post(roomId, viewerOf(harness.service, bo), { authorId: bo, text });
   }
 
   /** A post by a stranger on a bridged chat. */
@@ -99,8 +100,8 @@ describe('a room read marks the turn when it returns outside words', () => {
       platformUserId: 'platform-person-7',
       displayName: 'River',
     });
-    harness.service.addMember(roomId, harness.human, { authorId: river.id });
-    harness.service.post(roomId, { authorId: river.id, text });
+    harness.service.addMember(roomId, harness.viewer, { authorId: river.id });
+    harness.service.post(roomId, viewerOf(harness.service, river.id), { authorId: river.id, text });
   }
 
   /** Call a room tool as Ana, from her chat. */

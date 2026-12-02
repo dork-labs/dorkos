@@ -114,8 +114,8 @@ router.post('/', (c) => {
   const body = parseOrRefuse(c, CreateRoomRequestSchema, readJsonBody(c));
   if (body instanceof Response) return body;
   return roomRoute(c, 'POST /', async (caller) => {
-    const { created, ...room } = getRoomService().createRoom(body, caller().id);
-    if (created) await tryGetRoomRepoService()?.setUpForNewRoom(room.id, caller().id);
+    const { created, ...room } = getRoomService().createRoom(body, caller.viewer());
+    if (created) await tryGetRoomRepoService()?.setUpForNewRoom(room.id, caller.viewer());
     return c.json(room, created ? 201 : 200);
   });
 });
@@ -174,7 +174,7 @@ router.patch('/:id', (c) => {
   const body = parseOrRefuse(c, UpdateRoomRequestSchema, readJsonBody(c));
   if (body instanceof Response) return body;
   return roomRoute(c, 'PATCH /:id', (caller) =>
-    c.json(getRoomService().updateRoom(c.req.param('id'), caller().id, body))
+    c.json(getRoomService().updateRoom(c.req.param('id'), caller.viewer(), body))
   );
 });
 
@@ -369,6 +369,7 @@ router.post('/:id/entries', (c) => {
   return roomRoute(c, 'POST /:id/entries', (caller) => {
     const entry = getRoomService().post(
       c.req.param('id'),
+      caller.viewer(),
       {
         authorId: caller().id,
         text: body.text,
@@ -417,7 +418,7 @@ router.post('/:id/entries/:entryId/reactions', (c) => {
     const { reacted, frequents } = getRoomService().toggleReaction(
       c.req.param('id'),
       entryId,
-      caller().id,
+      caller.viewer(),
       body.emoji,
       body.on
     );
@@ -430,7 +431,7 @@ router.post('/:id/members', (c) => {
   const body = parseOrRefuse(c, AddRoomMemberRequestSchema, readJsonBody(c));
   if (body instanceof Response) return body;
   return roomRoute(c, 'POST /:id/members', (caller) =>
-    c.json(getRoomService().addMember(c.req.param('id'), caller().id, body), 201)
+    c.json(getRoomService().addMember(c.req.param('id'), caller.viewer(), body), 201)
   );
 });
 
@@ -442,7 +443,7 @@ router.patch('/:id/members/:authorId', (c) => {
     c.json(
       getRoomService().updateMembership(
         c.req.param('id'),
-        caller().id,
+        caller.viewer(),
         c.req.param('authorId'),
         body.responseMode
       )
@@ -503,7 +504,7 @@ router.patch('/authors/:authorId/handle', (c) => {
 /** DELETE /:id/members/:authorId — remove a member. */
 router.delete('/:id/members/:authorId', (c) =>
   roomRoute(c, 'DELETE /:id/members/:authorId', (caller) => {
-    getRoomService().removeMember(c.req.param('id'), caller().id, c.req.param('authorId'));
+    getRoomService().removeMember(c.req.param('id'), caller.viewer(), c.req.param('authorId'));
     return c.body(null, 204);
   })
 );
@@ -545,6 +546,7 @@ router.post('/:id/threads', (c) => {
   return roomRoute(c, 'POST /:id/threads', (caller) => {
     const entry = getRoomService().post(
       c.req.param('id'),
+      caller.viewer(),
       {
         authorId: caller().id,
         text: body.text,
@@ -573,7 +575,7 @@ router.post('/:id/threads', (c) => {
  */
 router.post('/:id/halt', (c) =>
   roomRoute(c, 'POST /:id/halt', async (caller) => {
-    const stopped = await getRoomService().haltRoom(c.req.param('id'), caller().id);
+    const stopped = await getRoomService().haltRoom(c.req.param('id'), caller.viewer());
     return c.json({ stopped });
   })
 );
@@ -595,7 +597,7 @@ router.post('/:id/halt/:authorId', (c) =>
     const stopped = await getRoomService().haltAgent(
       c.req.param('id'),
       c.req.param('authorId'),
-      caller().id
+      caller.viewer()
     );
     return c.json({ stopped });
   })
@@ -620,7 +622,7 @@ router.post('/:id/holds/:authorId/promote', (c) =>
     const promoted = getRoomService().promoteHold(
       c.req.param('id'),
       c.req.param('authorId'),
-      caller().id
+      caller.viewer()
     );
     return c.json({ promoted });
   })

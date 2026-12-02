@@ -58,7 +58,7 @@ describe('the sidebar is told which rooms have an agent working', () => {
     ({ service, authors, human, viewer } = createRoomHarness({ agents, runner }));
     room = service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: ['/agents/ana', '/agents/bo'] },
-      human
+      viewer
     );
     ana = authors.resolveAgent('/agents/ana', 'Ana').id;
     bo = authors.resolveAgent('/agents/bo', 'Bo').id;
@@ -66,7 +66,7 @@ describe('the sidebar is told which rooms have an agent working', () => {
     // `engaged`, so a second message would re-trigger an agent whose turn is
     // still held and a scenario about one claim would measure two.
     for (const authorId of [ana, bo])
-      service.updateMembership(room.id, human, authorId, 'mention-only');
+      service.updateMembership(room.id, viewer, authorId, 'mention-only');
     counts = [];
     unsubscribe = eventFanOut.subscribe((name, data) => {
       if (name === 'room_presence') counts.push(data as { roomId: string; working: number });
@@ -89,14 +89,14 @@ describe('the sidebar is told which rooms have an agent working', () => {
   }
 
   it('says a room went busy, and says it once', async () => {
-    service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana can you check the deploy?' });
     await settleUntil(() => counts.length > 0, 'the room to report an agent working');
 
     expect(counts).toEqual([{ roomId: room.id, working: 1 }]);
   });
 
   it('counts the second agent, and counts them down again as each finishes', async () => {
-    service.post(room.id, { authorId: human, text: '@ana @bo can you two look at this?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana @bo can you two look at this?' });
     await settleUntil(() => counts.length === 2, 'both agents claimed');
     expect(counts.map((event) => event.working)).toEqual([1, 2]);
 
@@ -116,15 +116,15 @@ describe('the sidebar is told which rooms have an agent working', () => {
     // rides Ana's next turn — but either way there is no second claim while the
     // first is up, so there is nothing for the sidebar to redraw: the dot was
     // already there, and it means the same thing it meant a moment ago.
-    service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana can you check the deploy?' });
     await settleUntil(() => runner.turns.length === 1, 'Ana handed her first turn');
     expect(counts).toEqual([{ roomId: room.id, working: 1 }]);
 
-    service.post(room.id, { authorId: human, text: '@ana and the migration?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana and the migration?' });
     // Absence is never the condition. Bo is asked next and answers, and his turn
     // running is the proof that the room has finished deciding about Ana's
     // second message — whatever it decided.
-    service.post(room.id, { authorId: human, text: '@bo anything from you?' });
+    service.post(room.id, viewer, { authorId: human, text: '@bo anything from you?' });
     await settleUntil(() => runner.turns.length === 2, 'Bo handed a turn of his own');
 
     expect(runner.turns.filter((turn) => turn.authorId === ana)).toHaveLength(1);
@@ -156,7 +156,7 @@ describe('the sidebar is told which rooms have an agent working', () => {
     // one second after a turn started would show an idle sidebar for as long as
     // the turn ran — which is the whole hour, at the ceiling.
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    service.post(room.id, { authorId: human, text: '@ana @bo can you two look at this?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana @bo can you two look at this?' });
     await vi.waitFor(() => expect(counts).toHaveLength(2));
 
     counts = [];
@@ -172,7 +172,7 @@ describe('the sidebar is told which rooms have an agent working', () => {
 
   it('stops re-stating once the room is quiet', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana can you check the deploy?' });
     await vi.waitFor(() => expect(counts).toHaveLength(1));
     runner.release(ana);
     await vi.waitFor(() => expect(counts.at(-1)?.working).toBe(0));
@@ -186,7 +186,7 @@ describe('the sidebar is told which rooms have an agent working', () => {
   it('carries the count on the room list, so a fresh page load draws its dots', async () => {
     expect(service.listRooms(viewer).map((summary) => summary.working)).toEqual([0]);
 
-    service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana can you check the deploy?' });
     // Waits on the TURN rather than on the event, so this reads the claim map
     // through the list even if nothing were ever broadcast.
     await settleUntil(() => runner.turns.length > 0, 'Ana handed a turn');
@@ -229,12 +229,12 @@ describe('a room read says who is working in it', () => {
     ({ service, authors, human, viewer } = createRoomHarness({ agents, runner }));
     room = service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: ['/agents/ana', '/agents/bo'] },
-      human
+      viewer
     );
     ana = authors.resolveAgent('/agents/ana', 'Ana').id;
     bo = authors.resolveAgent('/agents/bo', 'Bo').id;
     for (const authorId of [ana, bo])
-      service.updateMembership(room.id, human, authorId, 'mention-only');
+      service.updateMembership(room.id, viewer, authorId, 'mention-only');
   });
 
   afterEach(() => {
@@ -255,7 +255,7 @@ describe('a room read says who is working in it', () => {
     expect(service.getRoom(room.id, viewer)?.workingAgents).toEqual([]);
 
     const before = new Date().toISOString();
-    service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana can you check the deploy?' });
     await until(() => runner.turns.length === 1, 'Ana handed a turn');
 
     const working = service.getRoom(room.id, viewer)?.workingAgents ?? [];
@@ -276,7 +276,7 @@ describe('a room read says who is working in it', () => {
   });
 
   it('says the same thing on the SSE hydration snapshot a cold connect opens with', async () => {
-    service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana can you check the deploy?' });
     await until(() => runner.turns.length === 1, 'Ana handed a turn');
 
     // The other way a client arrives at a room, and the one the spec's resolved
@@ -288,9 +288,9 @@ describe('a room read says who is working in it', () => {
   });
 
   it('lists both agents oldest-claim-first when two are working', async () => {
-    service.post(room.id, { authorId: human, text: '@ana can you start?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana can you start?' });
     await until(() => runner.turns.length === 1, 'Ana handed a turn');
-    service.post(room.id, { authorId: human, text: '@bo you too?' });
+    service.post(room.id, viewer, { authorId: human, text: '@bo you too?' });
     await until(() => runner.turns.length === 2, 'Bo handed a turn');
 
     const working = service.getRoom(room.id, viewer)?.workingAgents ?? [];
@@ -314,7 +314,7 @@ describe('a room read says who is working in it', () => {
     const outsider = authors.resolveAgent('/agents/bo', 'Bo').id;
     const priv = service.createRoom(
       { kind: 'channel', title: 'Private', members: [], agentPaths: ['/agents/ana'] },
-      human
+      viewer
     );
     expect(service.getRoom(priv.id, viewerOf(service, outsider))).toBeNull();
   });

@@ -20,7 +20,7 @@ import { honoRequestFacts } from '../http/request-facts.js';
 import type { AuthorRecord } from '../services/rooms/index.js';
 import { callerAccessOf } from './caller-access.js';
 import type { RoomViewer } from '../services/core/member-checks/member-gate.js';
-import { resolveCaller, resolveCallerViewer } from './room-caller.js';
+import { resolveCallerViewer } from './room-caller.js';
 import { isOwnerCaller, sendRoomError } from './room-error-response.js';
 import { validationProblem } from '@dorkos/http-kit';
 
@@ -49,15 +49,15 @@ export function roomErrorResponse(
 }
 
 /**
- * Who a room request is: `resolveCaller` over the request's facts. For a route
- * that answers its own refusals; every other route asks {@link roomRoute}.
+ * Who a room request is, and their room viewer: `resolveCallerViewer` over the request's facts.
+ * For a route that answers its own refusals; every other route asks {@link roomRoute}.
  *
  * @param c - The Hono context.
- * @returns The caller.
+ * @returns The caller, and their viewer at the route's access.
  * @throws {RoomError} `AGENT_IDENTITY_UNVERIFIED`, as `resolveCaller` does.
  */
-export function resolveRoomCaller(c: Context<ApiEnv>): AuthorRecord {
-  return resolveCaller(honoRequestFacts(c), callerAccessOf(c.req.method));
+export function resolveRoomCaller(c: Context<ApiEnv>): ReturnType<typeof resolveCallerViewer> {
+  return resolveCallerViewer(honoRequestFacts(c), callerAccessOf(c.req.method));
 }
 
 /**

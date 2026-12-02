@@ -435,11 +435,12 @@ export type RoomErrorCode =
   /** An agent named a file bigger than `uploads.maxFileSize`. */
   | 'ATTACHMENT_TOO_LARGE'
   | 'NOT_A_BRIDGED_ROOM'
+  /** Owner-only room work asked for while the owner account cannot be read (member checks G8a). */
+  | 'OWNER_ACCOUNT_UNREADABLE'
   /**
-   * A channel's lead was set to somebody who cannot lead it, or on a room that
-   * has none to set (DOR-2823): the id is not an agent member of the room, or
-   * the room is a direct message, where everything a person says is already
-   * addressed to whoever is in it.
+   * A channel's lead was set to somebody who cannot lead it, or on a room that has none to set
+   * (DOR-2823): not an agent member of the room, or a direct message, where everything a
+   * person says is already addressed to whoever is in it.
    */
   | 'INVALID_LEAD'
   /** An agent tried to put the room's own 👀 receipt on a message (DOR-2823). */
@@ -447,12 +448,11 @@ export type RoomErrorCode =
   /** A reaction that is not a single real emoji, from a caller the HTTP schema did not check. */
   | 'INVALID_REACTION'
   /**
-   * `RoomService.rebridge` was asked to re-bridge a `(adapterId, chatId)` that
-   * has no surviving bridge row (chats-as-channels spec §3.5). Re-bridging is
-   * the lifecycle path that reuses or adopts a row a previous bridge left
-   * behind; with nothing to reuse, the caller wanted `createBridgedRoom`
-   * instead. Refused rather than silently falling back to a create, because the
-   * two differ in whether an existing room and its history are adopted.
+   * `RoomService.rebridge` was asked to re-bridge a `(adapterId, chatId)` that has no surviving
+   * bridge row (chats-as-channels spec §3.5). Re-bridging is the lifecycle path that reuses or
+   * adopts a row a previous bridge left behind; with nothing to reuse, the caller wanted
+   * `createBridgedRoom` instead. Refused rather than silently falling back to a create, because
+   * the two differ in whether an existing room and its history are adopted.
    */
   | 'NO_SURVIVING_BRIDGE'
   /**

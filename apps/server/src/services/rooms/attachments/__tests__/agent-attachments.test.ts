@@ -300,7 +300,7 @@ describe('an agent attaches a file it made', () => {
 
   it('takes the bytes back when the post is refused after the room was archived', async () => {
     await fs.writeFile(path.join(anaCwd, 'shot.png'), PNG);
-    harness.service.updateRoom(roomId, harness.human, { archived: true });
+    harness.service.updateRoom(roomId, harness.viewer, { archived: true });
 
     await expect(post({ roomId, text: 'a', attachments: ['shot.png'] })).rejects.toBeDefined();
 

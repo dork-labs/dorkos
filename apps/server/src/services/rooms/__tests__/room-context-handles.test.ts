@@ -34,6 +34,7 @@ import {
   createRoomHarness,
   scriptedRunner,
   type RoomHarness,
+  viewerOf,
 } from './room-test-harness.js';
 
 /** A pinned fence nonce, so the block reads the same on every run. */
@@ -216,22 +217,25 @@ describe('every @name in the room-context block reaches the member it names', ()
         members: [],
         agentPaths: ['/agents/ana', '/agents/art-blocks', '/agents/shadow', '/agents/dotted'],
       },
-      harness.human
+      harness.viewer
     );
     // No lead: this case is about the handles the context names, and a lead
     // would answer the unaddressed post (DOR-2823).
-    service.updateRoom(created.id, harness.human, { leadAuthorId: null });
+    service.updateRoom(created.id, harness.viewer, { leadAuthorId: null });
     // A channel seeds `mention-only`; these tests want every agent triggered by
     // an ordinary message, so the roster is not filtered down to one turn.
     room = service.getRoom(created.id, harness.viewer)!;
     for (const member of room.members) {
       if (member.author.kind !== 'agent') continue;
-      service.updateMembership(created.id, harness.human, member.author.id, 'always');
+      service.updateMembership(created.id, harness.viewer, member.author.id, 'always');
     }
 
-    service.post(created.id, { authorId: harness.human, text: 'is the build green?' });
+    service.post(created.id, harness.viewer, {
+      authorId: harness.human,
+      text: 'is the build green?',
+    });
     await service.triggersIdle();
-    service.post(created.id, { authorId: harness.human, text: 'and the docs?' });
+    service.post(created.id, harness.viewer, { authorId: harness.human, text: 'and the docs?' });
     await service.triggersIdle();
     room = service.getRoom(created.id, harness.viewer)!;
     return harness.runner.turns.map((turn) => turn.roomContext);
@@ -313,7 +317,10 @@ describe('every @name in the room-context block reaches the member it names', ()
     const printed = handlesIn(formatRoomContext(context!, { nonce: NONCE }));
     expect(printed.length).toBeGreaterThan(0);
     for (const token of printed) {
-      const entry = service.post(room.id, { authorId: harness.human, text: `@${token} hi` });
+      const entry = service.post(room.id, harness.viewer, {
+        authorId: harness.human,
+        text: `@${token} hi`,
+      });
       expect(entry.mentions).toHaveLength(1);
       expect(names.get(entry.mentions[0])).toBe(claims.get(token));
     }
@@ -331,7 +338,7 @@ describe('every @name in the room-context block reaches the member it names', ()
     // Analytics`, which the grammar reads as `@Art`, which reaches nobody.
     expect(handlesIn(block)).not.toContain('Art');
 
-    const entry = service.post(room.id, {
+    const entry = service.post(room.id, harness.viewer, {
       authorId: harness.human,
       text: '@art-blocks-analytics hi',
     });
@@ -375,7 +382,7 @@ describe('every @name in the room-context block reaches the member it names', ()
     for (const handle of offered) expect(handlesIn(block)).toContain(handle!);
 
     for (const member of contested) {
-      const entry = service.post(room.id, {
+      const entry = service.post(room.id, harness.viewer, {
         authorId: harness.human,
         text: `@${member.handle} hi`,
       });
@@ -419,20 +426,23 @@ describe('every @name in the room-context block reaches the member it names', ()
     // of them is shown again.
     for (const member of room.members) {
       if (member.author.kind !== 'agent') continue;
-      service.updateMembership(room.id, harness.human, member.author.id, 'mention-only');
+      service.updateMembership(room.id, harness.viewer, member.author.id, 'mention-only');
     }
     const priya = harness.authors.resolve({
       kind: 'human',
       naturalKey: 'user:priya',
       displayName: 'Priya',
     });
-    service.addMember(room.id, harness.human, { authorId: priya.id });
-    service.post(room.id, { authorId: priya.id, text: 'the deploy is stuck' });
+    service.addMember(room.id, harness.viewer, { authorId: priya.id });
+    service.post(room.id, viewerOf(service, priya.id), {
+      authorId: priya.id,
+      text: 'the deploy is stuck',
+    });
     await service.triggersIdle();
-    service.removeMember(room.id, harness.human, priya.id);
+    service.removeMember(room.id, harness.viewer, priya.id);
     harness.runner.turns.length = 0;
 
-    service.post(room.id, { authorId: harness.human, text: '@ana anyone?' });
+    service.post(room.id, harness.viewer, { authorId: harness.human, text: '@ana anyone?' });
     await service.triggersIdle();
 
     const context = harness.runner.turns[0]!.roomContext;

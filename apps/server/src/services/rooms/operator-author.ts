@@ -9,11 +9,8 @@
  *
  * @module server/services/rooms/operator-author
  */
-import { readOwnerAccount } from '../core/auth/index.js';
+import { OwnerAccountUnreadableError, readOwnerAccount } from '../core/auth/index.js';
 import type { AuthorRegistry, AuthorRecord } from './author-registry.js';
-import { authorRoomViewer, type RoomViewer } from '../core/member-checks/member-gate.js';
-import { roomAuthorFacts } from './service/room-author-facts.js';
-import { roomWorkSpace } from './service/room-work-space.js';
 
 /**
  * The author row the person operating this install acts as.
@@ -38,14 +35,5 @@ export function resolveOperatorAuthor(registry: AuthorRegistry): AuthorRecord {
   return owner ? registry.bindOwner(owner.id) : registry.localHuman();
 }
 
-/**
- * The operator's room viewer, for server work that reads the rooms as the owner today (spec
- * `member-checks` §8.4): the named-author maker over the operator's author, so it never
- * throws. It is the Owner member's viewer whenever the operator is the Owner member.
- *
- * @param registry - The rooms' author registry.
- */
-export function operatorRoomViewer(registry: AuthorRegistry): RoomViewer {
-  // G8a PR 4: moves to services/rooms/service/owner-room-viewer-or-wait.ts with the writes.
-  return authorRoomViewer(roomAuthorFacts(resolveOperatorAuthor(registry)), roomWorkSpace());
-}
+/** The failed owner read, as the one helper that waits on it catches it (member checks G8a). */
+export { OwnerAccountUnreadableError };

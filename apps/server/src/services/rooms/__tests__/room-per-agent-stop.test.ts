@@ -43,6 +43,7 @@ import {
   gatedRunner,
   settleUntil,
   type GatedRunner,
+  viewerOf,
 } from './room-test-harness.js';
 
 const agents = agentLookupFor({
@@ -111,7 +112,7 @@ describe('stopping one agent in a room', () => {
         members: [],
         agentPaths: ['/agents/ana', '/agents/bo'],
       },
-      human
+      viewer
     );
     ana = authors.resolveAgent('/agents/ana', 'Ana').id;
     bo = authors.resolveAgent('/agents/bo', 'Bo').id;
@@ -119,7 +120,7 @@ describe('stopping one agent in a room', () => {
     // an engagement window: a second message in a scenario must not re-trigger
     // an agent whose first turn is still being held.
     for (const authorId of [ana, bo]) {
-      service.updateMembership(room.id, human, authorId, 'mention-only');
+      service.updateMembership(room.id, viewer, authorId, 'mention-only');
     }
   }
 
@@ -162,10 +163,10 @@ describe('stopping one agent in a room', () => {
     // `haltAgent` that enumerated the claim map the way the room-wide halt does
     // would take Bo's claim with Ana's, and Bo's answer would never post — which
     // is the exact loss the peek's old single-Stop forced on a person.
-    service.post(room.id, { authorId: human, text: '@ana @bo take a look' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana @bo take a look' });
     await settleUntil(() => runner.turns.length === 2, 'both agents to be mid-turn');
 
-    expect(await service.haltAgent(room.id, ana, human)).toBe(1);
+    expect(await service.haltAgent(room.id, ana, viewer)).toBe(1);
 
     // Ana was interrupted; Bo was not asked to stop at all.
     expect(runner.interrupted.map((call) => call.agentPath)).toEqual(['/agents/ana']);
@@ -186,10 +187,10 @@ describe('stopping one agent in a room', () => {
     // finished producing — so the turn settles inside the stop's own `await`.
     // Red if the mark is set anywhere after that await, which is why the mark is
     // the first statement in the method.
-    service.post(room.id, { authorId: human, text: '@ana write me a slow poem' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana write me a slow poem' });
     await settleUntil(() => runner.holdsFor(ana) > 0, 'Ana to be mid-turn');
 
-    await service.haltAgent(room.id, ana, human);
+    await service.haltAgent(room.id, ana, viewer);
     await service.triggersIdle();
 
     expect(postsBy(ana)).toHaveLength(0);
@@ -203,10 +204,10 @@ describe('stopping one agent in a room', () => {
     // the whole answer in it. Red if the mark is never set, or if it is
     // forgotten when the stop returns rather than at the turn's own terminal.
     open({ runner: gatedRunner({ interruptEndsTurn: false }) });
-    service.post(room.id, { authorId: human, text: '@ana write me a slow poem' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana write me a slow poem' });
     await settleUntil(() => runner.holdsFor(ana) > 0, 'Ana to be mid-turn');
 
-    await service.haltAgent(room.id, ana, human);
+    await service.haltAgent(room.id, ana, viewer);
     // Long afterwards, the runtime finally comes back with what it had.
     runner.release(ana);
     await service.triggersIdle();
@@ -219,10 +220,10 @@ describe('stopping one agent in a room', () => {
   });
 
   it('writes exactly one halted line, naming who stopped whom', async () => {
-    service.post(room.id, { authorId: human, text: '@ana have a look' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana have a look' });
     await settleUntil(() => runner.holdsFor(ana) > 0, 'Ana to be mid-turn');
 
-    await service.haltAgent(room.id, ana, human);
+    await service.haltAgent(room.id, ana, viewer);
 
     const halted = haltedLines();
     expect(halted).toHaveLength(1);
@@ -241,13 +242,13 @@ describe('stopping one agent in a room', () => {
     // Pressing Stop again where nothing has happened since is the same question
     // asked twice. Red if the damping key is the room id, or if `workStarted`
     // forgot the author — the second press would speak, or the third would not.
-    await service.haltAgent(room.id, ana, human);
-    await service.haltAgent(room.id, ana, human);
+    await service.haltAgent(room.id, ana, viewer);
+    await service.haltAgent(room.id, ana, viewer);
     expect(haltedLines()).toHaveLength(1);
 
-    service.post(room.id, { authorId: human, text: '@ana try again' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana try again' });
     await settleUntil(() => runner.holdsFor(ana) > 0, 'Ana to take a fresh claim');
-    await service.haltAgent(room.id, ana, human);
+    await service.haltAgent(room.id, ana, viewer);
 
     expect(haltedLines()).toHaveLength(2);
     expect(haltedLines()[1].body.text).toBe(STOPPED_ANA.interrupted);
@@ -256,8 +257,8 @@ describe('stopping one agent in a room', () => {
   it('stopping one agent does not silence a line about the other', async () => {
     // Two different statements about two different members. Red if the damping
     // key is the room id, which would make Bo's stop silent.
-    await service.haltAgent(room.id, ana, human);
-    await service.haltAgent(room.id, bo, human);
+    await service.haltAgent(room.id, ana, viewer);
+    await service.haltAgent(room.id, bo, viewer);
 
     expect(haltedLines().map((entry) => entry.body.subjectAuthorId)).toEqual([ana, bo]);
     expect(haltedLines()[1].body.text).toBe(
@@ -268,8 +269,8 @@ describe('stopping one agent in a room', () => {
   it('a room-wide stop after a per-agent one still speaks', async () => {
     // The bigger statement is one everybody in the room needs, so the two keys
     // never damp each other. Red if they are merged.
-    await service.haltAgent(room.id, ana, human);
-    await service.haltRoom(room.id, human);
+    await service.haltAgent(room.id, ana, viewer);
+    await service.haltRoom(room.id, viewer);
 
     const lines = haltedLines();
     expect(lines).toHaveLength(2);
@@ -289,15 +290,15 @@ describe('stopping one agent in a room', () => {
     // synchronous path as the release and ahead of it. The runtime here never
     // comes back, so the stop's own release is the only one there is.
     open({ runner: gatedRunner({ interruptEndsTurn: false }) });
-    service.post(room.id, { authorId: human, text: '@ana start on the report' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana start on the report' });
     await settleUntil(() => runner.holdsFor(ana) > 0, 'Ana to be mid-turn');
-    service.post(room.id, { authorId: human, text: '@ana and the appendix too' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana and the appendix too' });
     await settleUntil(
       () => log().some((entry) => entry.body.text === '@ana and the appendix too'),
       'the second message to land and park behind the live turn'
     );
 
-    await service.haltAgent(room.id, ana, human);
+    await service.haltAgent(room.id, ana, viewer);
     // The stopped turn finally closes, which is what would run the parked batch.
     runner.release(ana);
     await service.triggersIdle();
@@ -315,10 +316,10 @@ describe('stopping one agent in a room', () => {
       runner: gatedRunner({ interruptEndsTurn: false }),
       collect: { debounceMs: 40, maxEntries: 20 },
     });
-    service.post(room.id, { authorId: human, text: '@ana @bo what do you both think?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana @bo what do you both think?' });
 
     // Stopped mid-gather: neither has a claim yet, and both are waiting to.
-    expect(await service.haltAgent(room.id, ana, human)).toBe(0);
+    expect(await service.haltAgent(room.id, ana, viewer)).toBe(0);
     await settleUntil(() => runner.holdsFor(bo) > 0, "Bo's gathered batch to become a turn");
 
     expect(runner.turns.map((turn) => turn.authorId)).toEqual([bo]);
@@ -335,10 +336,10 @@ describe('stopping one agent in a room', () => {
     // client wrong, and the republish timer still ticking. The stubborn runtime
     // is what makes this the ONLY release: nothing ever settles that turn.
     open({ runner: gatedRunner({ interruptEndsTurn: false }) });
-    service.post(room.id, { authorId: human, text: '@ana have a look' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana have a look' });
     await settleUntil(() => runner.holdsFor(ana) > 0, 'Ana to be mid-turn');
 
-    await service.haltAgent(room.id, ana, human);
+    await service.haltAgent(room.id, ana, viewer);
 
     expect(presenceFor(ana).map((event) => event.state)).toEqual(['working', 'done']);
     // Bo never claimed anything, so nothing was published about Bo at all.
@@ -354,14 +355,14 @@ describe('stopping one agent in a room', () => {
     // `(room, agent)` ceiling refusing it every message after. Red if the read
     // moves back outside the try.
     open({ runner: gatedRunner({ interruptEndsTurn: false }) });
-    service.post(room.id, { authorId: human, text: '@ana have a look' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana have a look' });
     await settleUntil(() => runner.holdsFor(ana) > 0, 'Ana to be mid-turn');
     vi.spyOn(store, 'getRoomSession').mockImplementation(() => {
       throw new Error('SQLITE_BUSY: database is locked');
     });
 
     // It answers, rather than throwing at the person who pressed Stop.
-    expect(await service.haltAgent(room.id, ana, human)).toBe(1);
+    expect(await service.haltAgent(room.id, ana, viewer)).toBe(1);
 
     expect(service.listRooms(viewer, {})[0].working).toBe(0);
     expect(haltedLines()[0].body.text).toBe(STOPPED_ANA.interrupted);
@@ -377,12 +378,12 @@ describe('stopping one agent in a room', () => {
     // have stopped a turn that never existed. The stubborn runtime keeps the
     // claim in place across the await, which is what makes the race reachable.
     open({ runner: gatedRunner({ interruptEndsTurn: false }) });
-    service.post(room.id, { authorId: human, text: '@ana have a look' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana have a look' });
     await settleUntil(() => runner.holdsFor(ana) > 0, 'Ana to be mid-turn');
 
     const [first, second] = await Promise.all([
-      service.haltAgent(room.id, ana, human),
-      service.haltAgent(room.id, ana, human),
+      service.haltAgent(room.id, ana, viewer),
+      service.haltAgent(room.id, ana, viewer),
     ]);
 
     expect([first, second].sort()).toEqual([0, 1]);
@@ -398,7 +399,7 @@ describe('stopping one agent in a room', () => {
     // both facts are true once the dust settles, whichever way round they
     // landed. Red if the notice moves below `releaseClaim`.
     open({ runner: gatedRunner({ interruptEndsTurn: false }) });
-    service.post(room.id, { authorId: human, text: '@ana have a look' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana have a look' });
     await settleUntil(() => runner.holdsFor(ana) > 0, 'Ana to be mid-turn');
     let lineWasAlreadyThere: boolean | null = null;
     onPublish = (roomId, event) => {
@@ -413,7 +414,7 @@ describe('stopping one agent in a room', () => {
       }
     };
 
-    await service.haltAgent(room.id, ana, human);
+    await service.haltAgent(room.id, ana, viewer);
 
     expect(lineWasAlreadyThere).toBe(true);
   });
@@ -427,12 +428,12 @@ describe('stopping one agent in a room', () => {
     // is the "an indicator releases into something durable" invariant.
     const blocking = service.createRoom(
       { kind: 'channel', title: 'Frontend', members: [], agentPaths: ['/agents/ana'] },
-      human
+      viewer
     );
-    service.updateMembership(blocking.id, human, ana, 'mention-only');
-    service.post(blocking.id, { authorId: human, text: '@ana look at the styles' });
+    service.updateMembership(blocking.id, viewer, ana, 'mention-only');
+    service.post(blocking.id, viewer, { authorId: human, text: '@ana look at the styles' });
     await settleUntil(() => runner.holdsFor(ana) > 0, 'Ana to be mid-turn in the other room');
-    service.post(room.id, { authorId: human, text: '@ana and the build?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana and the build?' });
     await settleUntil(
       () => presenceFor(ana).at(-1)?.state === 'held',
       'this room to say it is waiting on Ana'
@@ -440,7 +441,7 @@ describe('stopping one agent in a room', () => {
 
     // Nothing is running HERE, so nothing is interrupted — and that is a
     // success, not a no-op.
-    expect(await service.haltAgent(room.id, ana, human)).toBe(0);
+    expect(await service.haltAgent(room.id, ana, viewer)).toBe(0);
 
     // The indicator is released rather than left to expire, and the line under
     // it says what the stop found.
@@ -465,7 +466,7 @@ describe('stopping one agent in a room', () => {
   it('stopping an idle agent still says so', async () => {
     // Pressing Stop is a question, and silence is not an answer to it. Red if
     // the method returns early before the notice.
-    expect(await service.haltAgent(room.id, ana, human)).toBe(0);
+    expect(await service.haltAgent(room.id, ana, viewer)).toBe(0);
 
     expect(haltedLines()).toHaveLength(1);
     expect(haltedLines()[0].body.text).toBe(STOPPED_ANA.idle);
@@ -476,12 +477,12 @@ describe('stopping one agent in a room', () => {
   it('does not mute: the next message is answered normally', async () => {
     // Stop ends a turn; it does not change a setting. Red if the stop left any
     // per-agent state that refuses the next trigger.
-    service.post(room.id, { authorId: human, text: '@ana have a look' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana have a look' });
     await settleUntil(() => runner.holdsFor(ana) > 0, 'Ana to be mid-turn');
-    await service.haltAgent(room.id, ana, human);
+    await service.haltAgent(room.id, ana, viewer);
     await service.triggersIdle();
 
-    service.post(room.id, { authorId: human, text: '@ana never mind — what is 2 + 2?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana never mind — what is 2 + 2?' });
     await settleUntil(() => runner.turns.length === 2, 'the next message to run a normal turn');
     runner.release(ana);
     await service.triggersIdle();
@@ -495,13 +496,13 @@ describe('stopping one agent in a room', () => {
     // would reach into a conversation this caller may not even be looking at.
     const other = service.createRoom(
       { kind: 'channel', title: 'Frontend', members: [], agentPaths: ['/agents/ana'] },
-      human
+      viewer
     );
-    service.updateMembership(other.id, human, ana, 'mention-only');
-    service.post(other.id, { authorId: human, text: '@ana look at the styles' });
+    service.updateMembership(other.id, viewer, ana, 'mention-only');
+    service.post(other.id, viewer, { authorId: human, text: '@ana look at the styles' });
     await settleUntil(() => runner.holdsFor(ana) > 0, 'Ana to be mid-turn in the other room');
 
-    expect(await service.haltAgent(room.id, ana, human)).toBe(0);
+    expect(await service.haltAgent(room.id, ana, viewer)).toBe(0);
 
     expect(runner.interrupted).toHaveLength(0);
     expect(haltedLines()[0].body.text).toBe(STOPPED_ANA.idle);
@@ -516,7 +517,7 @@ describe('stopping one agent in a room', () => {
     it('refuses an agent trying to stop a room-mate', async () => {
       // Scoping the verb makes it more tempting, not less: an agent stopping one
       // room-mate is the arbitration this domain has declined twice.
-      await expect(service.haltAgent(room.id, bo, ana)).rejects.toMatchObject({
+      await expect(service.haltAgent(room.id, bo, viewerOf(service, ana))).rejects.toMatchObject({
         code: 'PEOPLE_ONLY',
       });
       // A refusal that still speaks would be a way to make a room say things.
@@ -526,7 +527,7 @@ describe('stopping one agent in a room', () => {
     it('refuses a room it cannot resolve before it looks at the roster', async () => {
       // The room gate runs first, so a caller who cannot see the room learns
       // nothing about who is on it.
-      await expect(service.haltAgent('no-such-room', ana, human)).rejects.toMatchObject({
+      await expect(service.haltAgent('no-such-room', ana, viewer)).rejects.toMatchObject({
         code: 'ROOM_NOT_FOUND',
       });
     });
@@ -534,12 +535,12 @@ describe('stopping one agent in a room', () => {
     it('refuses a name that is not an agent on this roster', async () => {
       // Answering `0` for a name that is not there would hide a client bug
       // behind a success.
-      await expect(service.haltAgent(room.id, 'nobody', human)).rejects.toMatchObject({
+      await expect(service.haltAgent(room.id, 'nobody', viewer)).rejects.toMatchObject({
         code: 'MEMBER_NOT_FOUND',
       });
       // A person on the roster is refused by the same code, and the sentence is
       // literally true: there is no AGENT by that id here.
-      await expect(service.haltAgent(room.id, human, human)).rejects.toMatchObject({
+      await expect(service.haltAgent(room.id, human, viewer)).rejects.toMatchObject({
         code: 'MEMBER_NOT_FOUND',
       });
       expect(log()).toHaveLength(0);

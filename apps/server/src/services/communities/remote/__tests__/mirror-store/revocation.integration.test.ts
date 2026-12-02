@@ -218,7 +218,7 @@ describe('RemoteMirrorStore', () => {
     // An ordinary local room is never a revoked mirror.
     const local = harness.service.createRoom(
       { kind: 'channel', slug: 'local', title: '#local', members: [], agentPaths: ['/agents/ana'] },
-      harness.human
+      harness.viewer
     );
     await expect(
       harness.service.haltAgentInRevokedMirror(local.id, agent.id, harness.human)
@@ -227,7 +227,7 @@ describe('RemoteMirrorStore', () => {
     mirrors.revoke(REF_A, harness.human);
     // Revoked: nobody sees it, so the ordinary Stop refuses everyone, its owner included.
     await expect(
-      harness.service.haltAgent(localRoomId, agent.id, harness.human)
+      harness.service.haltAgent(localRoomId, agent.id, harness.viewer)
     ).rejects.toMatchObject({ code: 'ROOM_NOT_FOUND' });
     // And the revocation's stop answers only to the mirror's own owner.
     const stranger = harness.authors.human('someone-else');

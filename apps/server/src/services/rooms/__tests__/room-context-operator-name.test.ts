@@ -18,7 +18,12 @@ import { describe, it, expect } from 'vitest';
 import type { RoomContextData } from '@dorkos/shared/additional-context';
 import { formatRoomContext } from '../../runtimes/shared/room-context-block.js';
 import { OPERATOR_FALLBACK_NAME } from '../room-context.js';
-import { agentLookupFor, createRoomHarness, scriptedRunner } from './room-test-harness.js';
+import {
+  agentLookupFor,
+  createRoomHarness,
+  scriptedRunner,
+  viewerOf,
+} from './room-test-harness.js';
 
 const AGENTS = agentLookupFor({
   '/agents/ana': { name: 'ana', displayName: 'Ana', responseMode: 'mention-only' },
@@ -42,22 +47,31 @@ async function contextFor(opts: {
   });
   const room = harness.service.createRoom(
     { kind: 'channel', title: 'Release train', members: [], agentPaths: ['/agents/ana'] },
-    harness.human
+    harness.viewer
   );
   // No lead: this case is about how the operator is named, and a lead would
   // answer the unaddressed post (DOR-2823).
-  harness.service.updateRoom(room.id, harness.human, { leadAuthorId: null });
+  harness.service.updateRoom(room.id, harness.viewer, { leadAuthorId: null });
   if (opts.secondPerson) {
     const dee = harness.authors.resolve({
       kind: 'human',
       naturalKey: 'user:dee',
       displayName: 'Dee',
     });
-    harness.service.addMember(room.id, harness.human, { authorId: dee.id });
-    harness.service.post(room.id, { authorId: dee.id, text: 'the deploy is stuck' });
+    harness.service.addMember(room.id, harness.viewer, { authorId: dee.id });
+    harness.service.post(room.id, viewerOf(harness.service, dee.id), {
+      authorId: dee.id,
+      text: 'the deploy is stuck',
+    });
   }
-  harness.service.post(room.id, { authorId: harness.human, text: 'ship it on Thursday' });
-  harness.service.post(room.id, { authorId: harness.human, text: '@ana can you take this?' });
+  harness.service.post(room.id, harness.viewer, {
+    authorId: harness.human,
+    text: 'ship it on Thursday',
+  });
+  harness.service.post(room.id, harness.viewer, {
+    authorId: harness.human,
+    text: '@ana can you take this?',
+  });
   await harness.service.triggersIdle();
   const turn = runner.turns.at(-1);
   if (!turn?.roomContext) throw new Error('Ana was never asked');
@@ -135,7 +149,7 @@ describe('texts the room stores, which the next turn reads back, name the operat
         members: [],
         agentPaths: ['/agents/ana', '/agents/bo'],
       },
-      harness.human
+      harness.viewer
     );
     const texts = (): string[] =>
       harness.store.listEntriesFrom(room.id, { afterSeq: 0, limit: 200 }).map((e) => e.body.text);
@@ -146,7 +160,7 @@ describe('texts the room stores, which the next turn reads back, name the operat
     const { harness, room, texts } = roomWithAgents('Dorian');
     const bo = harness.authors.resolveAgent('/agents/bo', 'Bo').id;
 
-    await harness.service.haltAgent(room.id, bo, harness.human);
+    await harness.service.haltAgent(room.id, bo, harness.viewer);
 
     expect(texts().some((t) => t.startsWith('Dorian stopped Bo.'))).toBe(true);
     expect(texts().some((t) => t.startsWith('You '))).toBe(false);
@@ -171,7 +185,7 @@ describe('texts the room stores, which the next turn reads back, name the operat
   it('the archive notice names the operator when they archive through a tool', () => {
     const { harness, room, texts } = roomWithAgents('Dorian');
 
-    harness.service.archiveRoomFromTool(room.id, harness.human);
+    harness.service.archiveRoomFromTool(room.id, harness.viewer);
 
     expect(texts().some((t) => t.startsWith('Dorian put this channel away.'))).toBe(true);
     expect(texts().some((t) => t.startsWith('You '))).toBe(false);

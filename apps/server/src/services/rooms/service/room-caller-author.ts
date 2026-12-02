@@ -124,14 +124,18 @@ export function callerAuthor(rooms: RoomService, context: CapabilityHandlerConte
  *
  * @param rooms - The rooms service, for its author registry.
  * @param context - What the registry resolved about this call.
+ * @param access - What the verb is about to do: `'write'` for a verb that changes a room. The
+ *   capability door reads the member its gate already asked at the verb's tier, so no answer
+ *   turns on it today; it is said here so the door is told, as the route door is.
  * @throws {RoomError} As {@link callerAuthor} does.
  */
 export function callerViewer(
   rooms: RoomService,
-  context: CapabilityHandlerContext
+  context: CapabilityHandlerContext,
+  access: 'read' | 'write'
 ): { author: AuthorRecord; viewer: RoomViewer } {
   const author = callerAuthor(rooms, context);
-  const viewer = roomViewerFor({ door: 'capability', context }, 'read', { authorId: author.id });
+  const viewer = roomViewerFor({ door: 'capability', context }, access, { authorId: author.id });
   return { author, viewer };
 }
 

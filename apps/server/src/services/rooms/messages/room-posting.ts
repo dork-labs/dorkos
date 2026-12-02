@@ -25,6 +25,7 @@ import type { RoomStore } from '../room-store.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
 import { isRoomStartAnchor } from '../room-trigger/room-start-anchor.js';
 import type { RoomVisibility } from '../service/room-visibility.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 
 /** Everything one post carries. */
 export interface RoomPostInput {
@@ -121,8 +122,9 @@ export class RoomPosting {
    * rule as one that does not.
    *
    * @param roomId - The room.
-   * @param input - The post itself; see {@link RoomPostInput}, which documents
-   *   each field.
+   * @param viewer - Whose sight of the room decides whether it is visible (G8a: today the
+   *   viewer of `input.authorId`, the post's author, at every caller).
+   * @param input - The post itself; see {@link RoomPostInput}, which documents each field.
    * @param authorLevel - The level the turns this post starts are held to, for
    *   a tool post a verified session made (see {@link RoomPosting.postFromTool}),
    *   or `'runtime-default'` for a person's post from Wi-Fi (DOR-3037).
@@ -131,12 +133,13 @@ export class RoomPosting {
    */
   post(
     roomId: string,
+    viewer: RoomViewer,
     input: RoomPostInput,
     authorLevel?: PostAuthorBound,
     carryWordsFrom?: readonly (string | null | undefined)[],
     postBind?: (entryId: string, tx: DbTransaction, seq: number) => void
   ): PostedEntry {
-    const room = this.visibility.requireVisibleRoom(roomId, input.authorId);
+    const room = this.visibility.requireVisibleRoom(roomId, viewer.authorId);
     if (room.archived) throw new RoomError('ROOM_ARCHIVED', 'This room is archived');
     // Seeing a room is not being in it. The owner can see every room but still
     // has to join one before speaking in it; for everybody else the visibility
@@ -219,8 +222,8 @@ export class RoomPosting {
    * (DOR-1434). Being legible is not a thing this room charges for.
    *
    * @param roomId - The room to post into.
-   * @param input.authorId - The agent posting, resolved from its identity by the
-   *   capability — never read off the tool's arguments.
+   * @param viewer - Whose sight of the room decides whether it is visible (the poster's, today).
+   * @param input.authorId - The agent posting, resolved from its identity by the capability.
    * @param input.text - What to say.
    * @param input.replyTo - The entry this answers, to land it in that thread.
    * @returns The committed entry, carrying what writing it asked of the room —
@@ -228,6 +231,7 @@ export class RoomPosting {
    */
   postFromTool(
     roomId: string,
+    viewer: RoomViewer,
     input: {
       authorId: string;
       text: string;
@@ -256,7 +260,7 @@ export class RoomPosting {
     },
     postBind?: (entryId: string, tx: DbTransaction, seq: number) => void
   ): PostedEntry {
-    const room = this.visibility.requireVisibleRoom(roomId, input.authorId);
+    const room = this.visibility.requireVisibleRoom(roomId, viewer.authorId);
     // The turn this post is being made from inside, when there is one. Read
     // once, before every refusal below, because two separate things need it: the
     // ceiling, and the answer/session pointers a tool post has never carried.
@@ -304,6 +308,7 @@ export class RoomPosting {
     const postInput = { ...rest, ...(replyTo !== undefined ? { replyTo } : {}) };
     const entry: PostedEntry = this.post(
       roomId,
+      viewer,
       {
         ...postInput,
         // **What a tool post has never carried, and now must** (spec
@@ -356,6 +361,7 @@ export class RoomPosting {
    * own turn, rooted at itself at the ceiling: it wakes nobody and is never read as a reply.
    *
    * @param roomId - The room the draft was for.
+   * @param viewer - Whose sight of the room decides whether it is visible (the agent's, today).
    * @param input.authorId - The agent whose room chat it was handed to.
    * @param input.text - The draft, with the line that says where it came from.
    * @param input.replyTo - The thread the sender named, if any.
@@ -367,6 +373,7 @@ export class RoomPosting {
    */
   postStandIn(
     roomId: string,
+    viewer: RoomViewer,
     input: {
       authorId: string;
       text: string;
@@ -377,7 +384,7 @@ export class RoomPosting {
     },
     postBind: (entryId: string, tx: DbTransaction, seq: number) => void
   ): PostedEntry {
-    this.visibility.requireVisibleRoom(roomId, input.authorId);
+    this.visibility.requireVisibleRoom(roomId, viewer.authorId);
     if (this.triggers.stoppedIn(roomId, input.authorId)) {
       throw new RoomError('TURN_WAS_STOPPED', 'This conversation was stopped.');
     }
@@ -390,6 +397,7 @@ export class RoomPosting {
     const replyTo = this.threadForToolPost(roomId, input.replyTo, undefined);
     return this.post(
       roomId,
+      viewer,
       {
         authorId: input.authorId,
         text: input.text,

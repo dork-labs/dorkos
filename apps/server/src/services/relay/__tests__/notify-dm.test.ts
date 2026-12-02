@@ -94,9 +94,12 @@ describe('deliverNotifyDm', () => {
 
     const dm = harness.service.createRoom(
       { kind: 'dm', title: 'Ana', members: [], agentPaths: [ANA_PATH] },
-      harness.human
+      harness.viewer
     );
-    const asked = harness.service.post(dm.id, { authorId: harness.human, text: 'ship it' });
+    const asked = harness.service.post(dm.id, harness.viewer, {
+      authorId: harness.human,
+      text: 'ship it',
+    });
     await harness.service.triggersIdle();
 
     expect(midTurn?.ok).toBe(true);
@@ -130,7 +133,7 @@ describe('deliverNotifyDm', () => {
     const anaAuthorId = harness.authors.resolveAgent(ANA_PATH, 'Ana').id;
     const existing = harness.service.createRoom(
       { kind: 'dm', title: 'Ana', members: [anaAuthorId], agentPaths: [] },
-      harness.human
+      harness.viewer
     );
 
     const first = deliverNotifyDm({ agentId: ANA_ID, message: 'One.' }, deps);

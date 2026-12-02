@@ -170,7 +170,7 @@ export class ExtensionRoomThreads {
     try {
       posted = this.deps
         .rooms()
-        .post(roomId, { authorId: viewer.authorId, text, replyTo: rootEntryId }, false, {
+        .post(roomId, viewer, { authorId: viewer.authorId, text, replyTo: rootEntryId }, false, {
           marks: MINI_APP_REPLY_MARKS,
           ...(heldToDefault ? { heldToDefault: true as const } : {}),
         });

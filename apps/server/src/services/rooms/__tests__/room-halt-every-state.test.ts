@@ -136,7 +136,7 @@ describe('Stop at every moment between the claim and the turn', () => {
     const room = w.rooms[0]!;
     const parked = await park(w, runner);
 
-    await w.h.service.haltRoom(room.id, w.h.human);
+    await w.h.service.haltRoom(room.id, w.h.viewer);
     parked.release();
     await hops();
     // Past every backoff and collect window: nothing asked before Stop starts a turn.
@@ -151,7 +151,7 @@ describe('Stop at every moment between the claim and the turn', () => {
     if (parked.running) expect(runner.interrupted).toHaveLength(1);
     else expect(run?.startedAt ?? null).toBeNull();
     expect(run?.status).not.toBe('queued');
-    expect(w.h.service.promoteHold(room.id, w.ana, w.h.human)).toBe(false);
+    expect(w.h.service.promoteHold(room.id, w.ana, w.h.viewer)).toBe(false);
     const halted = w.h.service
       .listEntries(room.id, w.h.viewer, { limit: 100 })
       .filter((entry) => entry.kind === 'notice' && entry.body.notice === 'halted');
@@ -178,7 +178,7 @@ describe('Stop reaches only what it was pressed for', () => {
     const parked = parkHandOver(w.h.computer!);
     w.ask(b);
     await settleUntil(() => parked.spy.mock.calls.length === 1, 'B handed over');
-    await w.h.service.haltRoom(a.id, w.h.human);
+    await w.h.service.haltRoom(a.id, w.h.viewer);
     expect(w.runOf(b)).toMatchObject({ status: 'queued' });
     expect(w.runOf(b)?.endingDetail.cancelledBecause).toBeUndefined();
     parked.answer.give!({ answer: { accepted: true } });
@@ -197,14 +197,14 @@ describe('Stop reaches only what it was pressed for', () => {
     });
     const room = h.service.createRoom(
       { kind: 'channel', title: 'Pair', members: [], agentPaths: ['/agents/ana', '/agents/bo'] },
-      h.human
+      h.viewer
     );
     const ana = h.authors.resolveAgent('/agents/ana', 'ana').id;
     const bo = h.authors.resolveAgent('/agents/bo', 'bo').id;
     const parked = parkHandOver(h.computer!);
-    h.service.post(room.id, { authorId: h.human, text: '@bo are the docs done?' });
+    h.service.post(room.id, h.viewer, { authorId: h.human, text: '@bo are the docs done?' });
     await settleUntil(() => parked.spy.mock.calls.length === 1, 'Bo handed over');
-    await h.service.haltAgent(room.id, ana, h.human);
+    await h.service.haltAgent(room.id, ana, h.viewer);
     const boRun = h.record.line.latestFor(room.id, bo);
     expect(boRun).toMatchObject({ status: 'queued' });
     expect(boRun?.endingDetail.cancelledBecause).toBeUndefined();

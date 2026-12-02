@@ -62,7 +62,7 @@ describe('seat receipt ownership and reply classification', () => {
       if (turns.length === 1) {
         harness.runner.sayInRoom(request, 'The private answer is ready.');
         expect(harness.runner.refusals).toEqual([]);
-        asked = harness.service.post(roomId, {
+        asked = harness.service.post(roomId, harness.viewer, {
           authorId: harness.human,
           text: '@bo is the answer ready?',
         });
@@ -299,7 +299,7 @@ describe('seat receipt ownership and reply classification', () => {
       const template = askRow('template-ask');
       const other = harness.service.createRoom(
         roomSpec('channel', 'Other seat', ['/agents/bo']),
-        harness.human
+        harness.viewer
       );
       harness.store.bindRoomSession(other.id, bo, 'other-seat', new Date().toISOString());
       receipts.insert({

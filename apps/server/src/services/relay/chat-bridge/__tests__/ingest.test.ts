@@ -88,16 +88,18 @@ describe('ChatBridge.ingest (chats-as-channels §5)', () => {
    * ingests one message into it.
    */
   function bridgedChat(group: boolean, now?: () => number) {
-    const room = harness.service.createBridgedRoom({
-      adapterId: ADAPTER,
-      chatId: '555',
-      bindingId: BINDING_ID,
-      chatType: group ? 'group' : 'private',
-      channelType: group ? 'group' : null,
-      title: group ? 'Team' : 'Miguel',
-      agentPath: AGENT_PATH,
-      operatorAuthorId: harness.human,
-    });
+    const room = harness.service.createBridgedRoom(
+      {
+        adapterId: ADAPTER,
+        chatId: '555',
+        bindingId: BINDING_ID,
+        chatType: group ? 'group' : 'private',
+        channelType: group ? 'group' : null,
+        title: group ? 'Team' : 'Miguel',
+        agentPath: AGENT_PATH,
+      },
+      harness.viewer
+    );
     const binding = bindingFor(room.id, '555');
     const bridge = makeBridge(binding, now);
     const send = (opts: Omit<EnvelopeOpts, 'chatId' | 'group'>, envelope?: RelayEnvelope) =>
@@ -300,7 +302,7 @@ describe('ChatBridge.ingest (chats-as-channels §5)', () => {
   it('§10.9: a room archived out of band turns the bridge off and tells the chat once (A10.5)', async () => {
     const { room, send } = bridgedChat(false);
     // Archive the room out from under the live bridge.
-    harness.service.updateRoom(room.id, harness.human, { archived: true });
+    harness.service.updateRoom(room.id, harness.viewer, { archived: true });
 
     const a = await send({ messageId: 1, content: 'still there?' });
     const b = await send({ messageId: 2, content: 'hello?' });

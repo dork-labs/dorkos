@@ -38,6 +38,7 @@ import {
 } from '../../services/core/agent-identity/agent-identity-service.js';
 import { createServerPrincipal } from '../../services/connectors/principal/server-principal.js';
 import { env } from '../../env.js';
+import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 
 vi.mock('../../services/core/tunnel-manager.js', () => ({
   tunnelManager: {
@@ -315,7 +316,7 @@ describe('mounted document HTTP endpoints', () => {
     const owner = rooms.authors.bindOwner(readOwnerAccount()!.id).id;
     const room = rooms.service.createRoom(
       { kind: 'channel', title: 'Shared', members: [], agentPaths: [project] },
-      owner
+      viewerOf(rooms.service, owner)
     );
     documentId = rooms.canvas.open(`room:${room.id}`, owner, {
       type: 'url',
@@ -457,7 +458,7 @@ describe('mounted document HTTP endpoints', () => {
     const owner = rooms.authors.bindOwner(readOwnerAccount()!.id).id;
     const room = rooms.service.createRoom(
       { kind: 'channel', title: 'Private', members: [], agentPaths: [] },
-      owner
+      viewerOf(rooms.service, owner)
     );
     documentId = rooms.canvas.open(`room:${room.id}`, owner, {
       type: 'url',

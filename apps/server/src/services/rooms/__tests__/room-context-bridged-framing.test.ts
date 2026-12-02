@@ -34,7 +34,7 @@ describe('what a bridged turn is told beyond visibility and origin (task 1.13)',
   let service: RoomService;
   let bridges: BridgeStore;
   let runner: ScriptedTurnRunner;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
 
   /** A bridge request for a Telegram group, every field overridable. */
   function groupRequest(
@@ -66,13 +66,13 @@ describe('what a bridged turn is told beyond visibility and origin (task 1.13)',
 
   /** Trigger one turn by addressing Ana as the operator, and return it. */
   async function triggerAna(roomId: string): Promise<(typeof runner.turns)[number]> {
-    service.post(roomId, { authorId: human, text: '@ana status?' });
+    service.post(roomId, viewer, { authorId: human, text: '@ana status?' });
     await settleUntil(() => runner.turns.length > 0, 'Ana taking her turn');
     return runner.turns[0];
   }
 
   beforeEach(() => {
-    ({ service, bridges, runner, human } = createRoomHarness({
+    ({ service, bridges, runner, human, viewer } = createRoomHarness({
       agents: agentLookup,
       // Silent: these tests read `roomContext` off the recorded turn, not off
       // what Ana says back.
@@ -116,7 +116,7 @@ describe('what a bridged turn is told beyond visibility and origin (task 1.13)',
     it('carries no visibility field for an unbridged room', async () => {
       const room = service.createRoom(
         { kind: 'channel', title: 'private-notes', members: [], agentPaths: ['/agents/ana'] },
-        human
+        viewer
       );
       const { roomContext } = await triggerAna(room.id);
       expect(roomContext.room.bridged).toBe(false);
@@ -156,7 +156,7 @@ describe('what a bridged turn is told beyond visibility and origin (task 1.13)',
     it('carries no formatting guidance for an unbridged room', async () => {
       const room = service.createRoom(
         { kind: 'channel', title: 'private-notes', members: [], agentPaths: ['/agents/ana'] },
-        human
+        viewer
       );
       const { roomContext } = await triggerAna(room.id);
       expect(roomContext.room.formatting).toBeUndefined();
@@ -273,7 +273,7 @@ describe('what a bridged turn is told beyond visibility and origin (task 1.13)',
     // every turn of the agent through `list_member_rooms`, `get_room` and room search.
     it('stays out of the room tools: list_member_rooms, get_room and search', () => {
       const room = service.createBridgedRoom(groupRequest({ title: hostileTitle }));
-      service.post(room.id, { authorId: human, text: 'a findable word: lighthouse' });
+      service.post(room.id, viewer, { authorId: human, text: 'a findable word: lighthouse' });
       const ana = service.authorRegistry.resolveAgent('/agents/ana', 'Ana').id;
 
       const listed = service
@@ -294,7 +294,7 @@ describe('what a bridged turn is told beyond visibility and origin (task 1.13)',
 
     it('shows the name the owner gives the room instead', async () => {
       const room = service.createBridgedRoom(groupRequest({ title: hostileTitle }));
-      service.updateRoom(room.id, human, { title: 'Ops' });
+      service.updateRoom(room.id, viewer, { title: 'Ops' });
       const { roomContext } = await triggerAna(room.id);
 
       expect(roomContext.room.name).not.toBe('Bridged channel');
@@ -304,7 +304,7 @@ describe('what a bridged turn is told beyond visibility and origin (task 1.13)',
     it('leaves an unbridged channel named by its slug', async () => {
       const room = service.createRoom(
         { kind: 'channel', title: 'backend', members: [], agentPaths: ['/agents/ana'] },
-        human
+        viewer
       );
       const { roomContext } = await triggerAna(room.id);
       expect(roomContext.room.name).toBe('#backend');

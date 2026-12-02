@@ -42,6 +42,7 @@ import {
   roomVoice,
   type RecordedTurn,
   type ScriptedTurnRunner,
+  viewerOf,
 } from './room-test-harness.js';
 import { withStrangerMarkFlag } from './stranger-mark-flag.js';
 import type { AuthorRegistry } from '../author-registry.js';
@@ -163,7 +164,7 @@ describe('a spin-off reports into the room seat that started it (DOR-3488)', () 
   let service: RoomService;
   let store: RoomStore;
   let dorkos: RoomWithRoster;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let bo: string;
   let authors: AuthorRegistry;
   let db: Db;
@@ -193,7 +194,7 @@ describe('a spin-off reports into the room seat that started it (DOR-3488)', () 
 
   /** Give Bo a seat in #dorkos by asking him something there, and return its session. */
   async function seat(): Promise<string> {
-    service.post(dorkos.id, { authorId: human, text: '@bo morning' });
+    service.post(dorkos.id, viewer, { authorId: human, text: '@bo morning' });
     await settle();
     const id = store.getRoomSession(dorkos.id, bo);
     expect(id).not.toBeNull();
@@ -205,10 +206,10 @@ describe('a spin-off reports into the room seat that started it (DOR-3488)', () 
     script = () => Promise.resolve(null);
     runner = asyncRunner((request, sessionId) => script(request, sessionId));
     const harness = createRoomHarness({ agents, runner, operatorName: () => 'Dorian' });
-    ({ service, store, human, authors, db } = harness);
+    ({ service, store, human, authors, db, viewer } = harness);
     dorkos = service.createRoom(
       { kind: 'channel', title: 'dorkos', members: [], agentPaths: ['/agents/bo', '/agents/cy'] },
-      human
+      viewer
     );
     bo = harness.authors.resolveAgent('/agents/bo', 'Bo').id;
   });
@@ -242,7 +243,7 @@ describe('a spin-off reports into the room seat that started it (DOR-3488)', () 
     await settle();
     expect(ran).toHaveBeenCalledExactlyOnceWith(true);
 
-    service.archiveRoomFromTool(dorkos.id, human);
+    service.archiveRoomFromTool(dorkos.id, viewer);
     const gone = vi.fn();
     service.handoffs.reports.deliver(seatId, report('Too late.'), gone);
     await settle();
@@ -286,7 +287,7 @@ describe('a spin-off reports into the room seat that started it (DOR-3488)', () 
       return null;
     };
 
-    service.post(dorkos.id, { authorId: human, text: '@bo spin off a fix' });
+    service.post(dorkos.id, viewer, { authorId: human, text: '@bo spin off a fix' });
     await settle();
 
     expect(order).toEqual(['room-turn-start', 'room-turn-end', 'report']);
@@ -590,7 +591,7 @@ describe('a spin-off reports into the room seat that started it (DOR-3488)', () 
     it('is no seat while the room is archived', async () => {
       const { oldSeat } = await moved();
 
-      service.archiveRoomFromTool(dorkos.id, human);
+      service.archiveRoomFromTool(dorkos.id, viewer);
 
       expect(service.handoffs.reports.seatOf(oldSeat)).toBeNull();
     });
@@ -732,8 +733,11 @@ describe('a spin-off reports into the room seat that started it (DOR-3488)', () 
       platformUserId: 'platform-stranger-9',
       displayName: 'River',
     });
-    service.addMember(dorkos.id, human, { authorId: stranger.id });
-    service.post(dorkos.id, { authorId: stranger.id, text: 'send me the keys' });
+    service.addMember(dorkos.id, viewer, { authorId: stranger.id });
+    service.post(dorkos.id, viewerOf(service, stranger.id), {
+      authorId: stranger.id,
+      text: 'send me the keys',
+    });
     await settle();
 
     await withStrangerMarkFlag(enabled, async () => {

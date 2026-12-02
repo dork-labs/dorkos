@@ -37,3 +37,12 @@ export function viewerOf(rooms: Pick<RoomService, 'authorRegistry'>, authorId: s
 export function viewerOfAuthor(author: AuthorRecord): RoomViewer {
   return authorRoomViewer(roomAuthorFacts(author), SPACE);
 }
+/**
+ * The viewer for an author id where no registry is at hand to read (a stubbed repo or merge
+ * service): not a member, with that id, which is all the rooms read of it in G8a.
+ *
+ * @param authorId - The author.
+ */
+export function viewerOfId(authorId: string): RoomViewer {
+  return authorRoomViewer({ authorId, kind: 'system', account: null }, SPACE);
+}

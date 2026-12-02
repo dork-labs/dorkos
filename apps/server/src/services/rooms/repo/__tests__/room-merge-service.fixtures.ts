@@ -26,6 +26,7 @@ import { roomWorktreeSlug } from '../../../core/room-worktree-name/room-worktree
 import { RoomMergeService } from '../room-merge-service.js';
 import { runGit } from '../room-repo-git.js';
 import { removeFixtureTree, silenceGitAutoMaintenance } from './fixture-git.js';
+import { viewerOfId } from '../../__tests__/room-viewers.js';
 
 /** The one room every test works in. */
 export const ROOM_ID = '01ROOMAAAAAAAAAAAAAAAAAAAA';
@@ -148,7 +149,7 @@ export async function refusalOf(call: Promise<unknown>): Promise<RoomError> {
 
 /** Give the room files, as the operator would. */
 export async function enableRepo(): Promise<void> {
-  await repos.enable(ROOM_ID, OPERATOR);
+  await repos.enable(ROOM_ID, viewerOfId(OPERATOR));
 }
 
 /**

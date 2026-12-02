@@ -125,7 +125,7 @@ describe('BridgeLifecycle', () => {
     it('turns the bridge off exactly once and notifies the chat once, under a racing double call', async () => {
       const room = harness.service.createBridgedRoom(bridgeDm());
       // Archive the room out of band, the way something outside the bridge would.
-      harness.service.updateRoom(room.id, harness.human, { archived: true });
+      harness.service.updateRoom(room.id, harness.viewer, { archived: true });
 
       const bindings = fakeBindings({
         id: 'binding-ana',

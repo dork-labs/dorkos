@@ -82,7 +82,7 @@ describe('RemoteRedactionSync', () => {
   // change remembered, so the post's own late echo is stored as it is now.
   it("remembers a change to a delivered post, so its late echo can't bring the text back", async () => {
     const s = setup();
-    const local = s.harness.service.post(s.room.id, {
+    const local = s.harness.service.post(s.room.id, s.harness.viewer, {
       authorId: s.harness.human,
       text: 'zqxechoword here',
     });
@@ -166,7 +166,7 @@ describe('RemoteRedactionSync', () => {
     s.mirrors.importEntries(REF, ROOM, [native(1, 'zqxquoted words', 'Zephyrine Quill')]);
     const cachedId = s.harness.store.listEntriesAfter(s.room.id, 0)[0]!.id;
     quoteNotification(s, cachedId, 'Zephyrine Quill', 'zqxquoted words');
-    const local = s.harness.service.post(s.room.id, {
+    const local = s.harness.service.post(s.room.id, s.harness.viewer, {
       authorId: s.harness.human,
       text: 'zqxagentquote here',
     });

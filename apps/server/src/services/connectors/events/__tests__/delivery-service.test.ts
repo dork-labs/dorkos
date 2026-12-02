@@ -45,11 +45,11 @@ async function fixture(destination: 'room' | 'channel' = 'room') {
   const { db, service: rooms } = harness;
   const room = rooms.createRoom(
     { kind: 'channel', title: 'Event room', members: [], agentPaths: ['/agents/event'] },
-    harness.human
+    harness.viewer
   );
   rooms.updateMembership(
     room.id,
-    harness.human,
+    harness.viewer,
     harness.authors.resolveAgent('/agents/event', 'event').id,
     'always'
   );

@@ -28,7 +28,7 @@ import type { AuthorRegistry } from '../author-registry.js';
 import type { RoomService, CreateBridgedRoomRequest } from '../room-service.js';
 import type { RoomStore } from '../room-store.js';
 import type { BridgeStore } from '../../relay/chat-bridge/bridge-store.js';
-import { agentLookupFor, createRoomHarness } from './room-test-harness.js';
+import { agentLookupFor, createRoomHarness, viewerOf } from './room-test-harness.js';
 
 const agentLookup = agentLookupFor({
   '/agents/ana': { name: 'ana', displayName: 'Ana', responseMode: 'always', emoji: '🐙' },
@@ -187,7 +187,7 @@ describe('RoomService.createBridgedRoom', () => {
     it('creates a second, distinct room when bridging a private chat to an agent the operator already has a private DM with (A3.2b)', () => {
       const existingDm = service.createRoom(
         { kind: 'dm', title: 'Ana', members: [], agentPaths: ['/agents/ana'] },
-        human
+        viewer
       );
       const before = {
         id: existingDm.id,
@@ -306,7 +306,7 @@ describe('RoomService.createBridgedRoom', () => {
     it('appends -2 on a slug collision with a live channel, never throwing (A3.4)', () => {
       service.createRoom(
         { kind: 'channel', title: 'Ops Team', members: [], agentPaths: [] },
-        human
+        viewer
       );
 
       const bridged = service.createBridgedRoom(
@@ -316,8 +316,8 @@ describe('RoomService.createBridgedRoom', () => {
     });
 
     it('keeps appending suffixes past -2 when those are taken too', () => {
-      service.createRoom({ kind: 'channel', title: 'Ops', members: [], agentPaths: [] }, human);
-      service.createRoom({ kind: 'channel', title: 'Ops 2', members: [], agentPaths: [] }, human);
+      service.createRoom({ kind: 'channel', title: 'Ops', members: [], agentPaths: [] }, viewer);
+      service.createRoom({ kind: 'channel', title: 'Ops 2', members: [], agentPaths: [] }, viewer);
 
       const bridged = service.createBridgedRoom(
         bridgeDm({ chatType: 'group', channelType: 'group', title: 'Ops' })
@@ -363,7 +363,7 @@ describe('RoomService.createBridgedRoom', () => {
     it('reports no bridge at all on a plain, unbridged room', () => {
       const room = service.createRoom(
         { kind: 'channel', title: 'Ordinary', members: [], agentPaths: [] },
-        human
+        viewer
       );
       expect(room.bridge).toBeNull();
     });
@@ -400,7 +400,25 @@ describe('RoomService.createBridgedRoom', () => {
       const harness = createRoomHarness({ agents: agentLookup, ownerUserId: 'owner-1' });
       const stranger = harness.authors.resolveAgent('/agents/ana', 'Ana').id;
       expect(() =>
-        harness.service.createBridgedRoom({
+        harness.service.createBridgedRoom(
+          {
+            adapterId: 'tg-main',
+            chatId: '555',
+            bindingId: 'binding-ana',
+            chatType: 'private',
+            channelType: null,
+            title: 'Miguel',
+            agentPath: '/agents/ana',
+          },
+          viewerOf(harness.service, stranger)
+        )
+      ).toThrow(expect.objectContaining({ code: 'OPERATOR_ONLY' }));
+    });
+
+    it('lets the bound-owner author create the bridge', () => {
+      const harness = createRoomHarness({ agents: agentLookup, ownerUserId: 'owner-1' });
+      const room = harness.service.createBridgedRoom(
+        {
           adapterId: 'tg-main',
           chatId: '555',
           bindingId: 'binding-ana',
@@ -408,23 +426,9 @@ describe('RoomService.createBridgedRoom', () => {
           channelType: null,
           title: 'Miguel',
           agentPath: '/agents/ana',
-          operatorAuthorId: stranger,
-        })
-      ).toThrow(expect.objectContaining({ code: 'OPERATOR_ONLY' }));
-    });
-
-    it('lets the bound-owner author create the bridge', () => {
-      const harness = createRoomHarness({ agents: agentLookup, ownerUserId: 'owner-1' });
-      const room = harness.service.createBridgedRoom({
-        adapterId: 'tg-main',
-        chatId: '555',
-        bindingId: 'binding-ana',
-        chatType: 'private',
-        channelType: null,
-        title: 'Miguel',
-        agentPath: '/agents/ana',
-        operatorAuthorId: harness.human,
-      });
+        },
+        harness.viewer
+      );
       expect(room.kind).toBe('dm');
     });
 
@@ -444,7 +448,7 @@ describe('RoomService.createBridgedRoom', () => {
 
       const stranger = harness.authors.resolveAgent('/agents/bo', 'Bo').id;
       expect(() =>
-        harness.service.createBridgedRoom({ ...request, operatorAuthorId: stranger })
+        harness.service.createBridgedRoom({ ...request }, viewerOf(harness.service, stranger))
       ).toThrow(expect.objectContaining({ code: 'OPERATOR_ONLY' }));
     });
   });
@@ -453,7 +457,7 @@ describe('RoomService.createBridgedRoom', () => {
     it('refuses a second agent added to a bridged room, and writes the notice naming the per-binding-consent reason', () => {
       const room = service.createBridgedRoom(bridgeDm());
 
-      expect(() => service.addMember(room.id, human, { agentPath: '/agents/bo' })).toThrow(
+      expect(() => service.addMember(room.id, viewer, { agentPath: '/agents/bo' })).toThrow(
         expect.objectContaining({ code: 'BRIDGE_SECOND_AGENT_REFUSED' })
       );
 
@@ -475,7 +479,7 @@ describe('RoomService.createBridgedRoom', () => {
       // Re-adding the room's own bound agent is a harmless idempotent replay
       // one call down (`RoomStore.addMember`'s `onConflictDoNothing`); this
       // gate must not turn that into a refusal.
-      expect(() => service.addMember(room.id, human, { agentPath: '/agents/ana' })).not.toThrow();
+      expect(() => service.addMember(room.id, viewer, { agentPath: '/agents/ana' })).not.toThrow();
       expect(
         service.getRoom(room.id, viewer)?.members.filter((m) => m.author.kind === 'agent')
       ).toHaveLength(1);
@@ -486,16 +490,16 @@ describe('RoomService.createBridgedRoom', () => {
       const priya = authors.human('user-priya');
       // A human addition is unrelated to per-binding agent consent; the gate
       // only ever looks at whether the CANDIDATE resolves to an agent.
-      expect(() => service.addMember(room.id, human, { authorId: priya.id })).not.toThrow();
+      expect(() => service.addMember(room.id, viewer, { authorId: priya.id })).not.toThrow();
     });
 
     it('does not refuse the first agent on an UNBRIDGED room — the gate is bridge-scoped', () => {
       const plain = service.createRoom(
         { kind: 'channel', title: 'Ops', members: [], agentPaths: [] },
-        human
+        viewer
       );
-      service.addMember(plain.id, human, { agentPath: '/agents/ana' });
-      expect(() => service.addMember(plain.id, human, { agentPath: '/agents/bo' })).not.toThrow();
+      service.addMember(plain.id, viewer, { agentPath: '/agents/ana' });
+      expect(() => service.addMember(plain.id, viewer, { agentPath: '/agents/bo' })).not.toThrow();
     });
   });
 
@@ -525,7 +529,7 @@ describe('RoomService.createBridgedRoom', () => {
 
     const normalDm = service.createRoom(
       { kind: 'dm', title: 'Ana', members: [], agentPaths: ['/agents/ana'] },
-      human
+      viewer
     );
 
     expect(normalDm.id).not.toBe(bridged.id);

@@ -22,6 +22,7 @@ import {
   agentLookupFor,
   createRoomHarness,
   type RoomHarness,
+  viewerOf,
 } from '../../../rooms/__tests__/room-test-harness.js';
 import type { CreateBridgedRoomRequest } from '../../../rooms/room-service.js';
 import {
@@ -254,7 +255,7 @@ export function useDeliveryFixture(): DeliveryFixture {
     /** Post as the bound agent, optionally as a reply to an inbound entry. */
     agentPost(roomId: string, text: string, replyToInbound?: string) {
       const agent = t.harness.authors.resolveAgent(AGENT_PATH, 'Ana');
-      return t.harness.service.post(roomId, {
+      return t.harness.service.post(roomId, viewerOf(t.harness.service, agent.id), {
         authorId: agent.id,
         text,
         ...(replyToInbound ? { trigger: { root: replyToInbound, depth: 1 } } : {}),
@@ -263,7 +264,7 @@ export function useDeliveryFixture(): DeliveryFixture {
 
     /** Post as the operator — self-rooted, an initiate. */
     operatorPost(roomId: string, text: string) {
-      return t.harness.service.post(roomId, { authorId: t.harness.human, text });
+      return t.harness.service.post(roomId, t.harness.viewer, { authorId: t.harness.human, text });
     },
   } as DeliveryFixture;
 

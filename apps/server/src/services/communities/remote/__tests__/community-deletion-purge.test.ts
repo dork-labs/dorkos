@@ -15,7 +15,11 @@ import path from 'node:path';
 import { ulid } from 'ulidx';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CommunityEntry, CommunityRef } from '@dorkos/shared/community-adapter';
-import { agentLookupFor, createRoomHarness } from '../../../rooms/__tests__/room-test-harness.js';
+import {
+  agentLookupFor,
+  createRoomHarness,
+  viewerOf,
+} from '../../../rooms/__tests__/room-test-harness.js';
 import { AttachmentRowStore } from '../../../rooms/attachments/attachment-row-store.js';
 import { LocalRoomAttachmentStore } from '../../../rooms/attachments/local-room-attachment-store.js';
 import { searchMessages } from '../../../search/index.js';
@@ -116,7 +120,7 @@ describe('a community going away', () => {
         },
         '2026-09-29T00:00:00.000Z'
       );
-      harness.service.post(room.id, {
+      harness.service.post(room.id, viewerOf(harness.service, ownerAuthorId), {
         authorId: ownerAuthorId,
         text: `${word} post`,
         attachmentIds: [attachmentId],

@@ -161,11 +161,14 @@ describe('an unverifiable agent token on the rooms capability surfaces', () => {
     ownerAuthorId = harness.human;
     roomId = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA_PATH] },
-      ownerAuthorId
+      viewerOf(harness.service, ownerAuthorId)
     ).id;
     // Something for a read to find, written by the operator — the content the
     // laundered caller used to be handed.
-    harness.service.post(roomId, { authorId: ownerAuthorId, text: 'a private note' });
+    harness.service.post(roomId, viewerOf(harness.service, ownerAuthorId), {
+      authorId: ownerAuthorId,
+      text: 'a private note',
+    });
     // That post wakes Ana (she answers everything), and her turn's claim moves
     // her read cursor past it. Wait for that turn: until it runs, Ana has not
     // read the note, so her own post below is held as stale (`posted: false`,

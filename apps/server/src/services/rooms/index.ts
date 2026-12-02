@@ -53,7 +53,7 @@ import type { RoomWorktreeManager } from './repo/room-worktree-manager.js';
 import type { RoomMergeService } from './repo/room-merge-service.js';
 import type { RoomAgentLookup } from './room-errors.js';
 import { resolveRoomLimits, type RoomLimitsResolver } from './limits/room-limits.js';
-import { RoomService } from './room-service.js';
+import { postAuthorViewer, RoomService } from './room-service.js';
 import type { RoomMirrorAccess, RoomMirrorWritePolicy } from './service/room-service-deps.js';
 import { RoomStore } from './room-store.js';
 import { createRoomMessageLookup } from './session-bindings/room-message-lookup.js';
@@ -718,7 +718,8 @@ export function createRoomSubsystem(opts: {
     // like any other, so membership, the cascade stamp and the turn budget
     // bind it without this module restating any of them. The entry id comes
     // back because an offer turn is framed around the line it follows.
-    post: (roomId, input) => service.post(roomId, input).id,
+    // Written as the agent it greets for, which is also the viewer that decides the room is visible.
+    post: (roomId, input) => service.post(roomId, postAuthorViewer(authors, input), input).id,
     // The one thing here that can spend a model turn, and only when
     // `welcomeBack.offersEnabled` says it may. It goes through the room's own
     // turn machinery, so the session binding, both busy ceilings and the
@@ -991,7 +992,7 @@ export {
   type RoomAgentLookup,
 } from './room-errors.js';
 export { isOwnerRecord, toAuthorRef, type AuthorRecord } from './author-registry.js';
-export { operatorRoomViewer, resolveOperatorAuthor } from './operator-author.js';
+export { resolveOperatorAuthor } from './operator-author.js';
 export { agentCaller, authorOf, callerViewer } from './service/room-caller-author.js';
 export { roomAuthorFactsById, roomWorkSpace } from './service/room-author-facts.js';
 export { shareRoomCanvasMedia } from './canvas/room-canvas-media.js';

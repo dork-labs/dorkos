@@ -202,7 +202,6 @@ import {
   type CapabilityDomain,
 } from '../core/capabilities/capability-definition.js';
 import { configManager } from '../core/config-manager.js';
-import type { AuthorRecord } from './author-registry.js';
 import { RoomError } from './room-errors.js';
 import { POST_TO_ROOM_DESCRIPTION } from './handoff/room-post-description.js';
 import { registerRoomPreGateChecks } from './attachments/protected-file-checks.js';
@@ -355,7 +354,7 @@ export const roomsDomain: CapabilityDomain = {
         // Inside `answering`, because resolving WHO is calling can itself refuse
         // — a login-on install that could name nobody — and a refusal a model
         // gets as a stack trace is a refusal it cannot act on.
-        const author = answering(() => callerViewer(rooms, context).author);
+        const { author, viewer } = answering(() => callerViewer(rooms, context, 'write'));
         const authorId = author.id;
         // One seat per agent per room (DOR-3397): another chat's post goes to the seat instead.
         const seat = await answeringAsync(() =>
@@ -419,6 +418,7 @@ export const roomsDomain: CapabilityDomain = {
           entry = answering(() =>
             rooms.postFromTool(
               input.roomId,
+              viewer,
               {
                 authorId,
                 text: seat.text,
@@ -517,7 +517,7 @@ export const roomsDomain: CapabilityDomain = {
           rooms.toggleReaction(
             input.roomId,
             input.entryId,
-            callerViewer(rooms, context).author.id,
+            callerViewer(rooms, context, 'write').viewer,
             input.emoji,
             input.on
           )
@@ -584,13 +584,13 @@ export const roomsDomain: CapabilityDomain = {
         // Inside `answeringAsync` with the merge itself, because resolving WHO
         // is calling can refuse too — and every refusal in this contract is one
         // an agent is meant to read and act on.
-        let caller: AuthorRecord | undefined;
+        let called: ReturnType<typeof callerViewer> | undefined;
         const result = await answeringAsync(
           () => {
-            caller = callerViewer(rooms, context).author;
-            return merges.merge(input.roomId, caller.id, { summary: input.summary });
+            called = callerViewer(rooms, context, 'write');
+            return merges.merge(input.roomId, called.viewer, { summary: input.summary });
           },
-          () => isOwnerCaller(caller)
+          () => isOwnerCaller(called?.author)
         );
         return { merged: true, ...result };
       },
@@ -624,13 +624,13 @@ export const roomsDomain: CapabilityDomain = {
       invoke: async (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
         const merges = requireMergeDeps(deps);
-        let caller: AuthorRecord | undefined;
+        let called: ReturnType<typeof callerViewer> | undefined;
         return answeringAsync(
           () => {
-            caller = callerViewer(rooms, context).author;
-            return merges.status(input.roomId, caller.id);
+            called = callerViewer(rooms, context, 'read');
+            return merges.status(input.roomId, called.viewer);
           },
-          () => isOwnerCaller(caller)
+          () => isOwnerCaller(called?.author)
         );
       },
     }),
@@ -671,7 +671,7 @@ export const roomsDomain: CapabilityDomain = {
       },
       invoke: (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
-        const reader = answering(() => callerViewer(rooms, context));
+        const reader = answering(() => callerViewer(rooms, context, 'read'));
         const entries = answering(() =>
           rooms.readHistory(input.roomId, reader.viewer, {
             limit: input.limit,
@@ -722,7 +722,7 @@ export const roomsDomain: CapabilityDomain = {
       invoke: (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
         const entries = answering(() =>
-          rooms.searchHistory(input.roomId, callerViewer(rooms, context).viewer, {
+          rooms.searchHistory(input.roomId, callerViewer(rooms, context, 'read').viewer, {
             query: input.query,
             limit: input.limit,
             ...(input.threadRootEntryId !== undefined
@@ -760,7 +760,7 @@ export const roomsDomain: CapabilityDomain = {
       },
       invoke: (deps, _input, context) => {
         const rooms = requireRoomDeps(deps);
-        const viewer = answering(() => callerViewer(rooms, context).viewer);
+        const viewer = answering(() => callerViewer(rooms, context, 'read').viewer);
         const listed = answering(() => rooms.listMemberRooms(viewer));
         return Promise.resolve({ rooms: projectMemberRoomList(rooms, context, viewer, listed) });
       },
@@ -807,7 +807,7 @@ export const roomsDomain: CapabilityDomain = {
       invoke: (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
         const matches = answering(() =>
-          rooms.searchMemberRooms(callerViewer(rooms, context).viewer, {
+          rooms.searchMemberRooms(callerViewer(rooms, context, 'read').viewer, {
             query: input.query,
             limit: input.limit,
           })
@@ -852,7 +852,7 @@ export const roomsDomain: CapabilityDomain = {
       invoke: (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
         const detail = answering(() =>
-          rooms.describeRoom(input.roomId, callerViewer(rooms, context).viewer)
+          rooms.describeRoom(input.roomId, callerViewer(rooms, context, 'read').viewer)
         );
         return Promise.resolve(projectRoomsRead(rooms, context, [detail])[0]);
       },
@@ -926,7 +926,7 @@ export const roomsDomain: CapabilityDomain = {
           });
         }
         const found = answering(() =>
-          rooms.findMemberRooms(callerViewer(rooms, context).viewer, {
+          rooms.findMemberRooms(callerViewer(rooms, context, 'read').viewer, {
             ...(name ? { name } : {}),
             ...(members.length > 0 ? { memberHandles: members } : {}),
           })
@@ -992,7 +992,7 @@ export const roomsDomain: CapabilityDomain = {
       },
       invoke: (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
-        const { author: caller, viewer } = callerViewer(rooms, context);
+        const { author: caller, viewer } = callerViewer(rooms, context, 'write');
         // **A handle that names nobody refuses the whole call**, unlike the two
         // member verbs beside it, and the asymmetry is deliberate. There, the
         // room already exists and a partial application is recoverable — the
@@ -1040,7 +1040,7 @@ export const roomsDomain: CapabilityDomain = {
               members: resolved.map((author) => author.id),
               agentPaths: [],
             },
-            caller.id
+            viewer
           )
         );
         // Described rather than projected from the create result, so the shape an
@@ -1091,10 +1091,10 @@ export const roomsDomain: CapabilityDomain = {
       },
       invoke: (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
-        const { author: caller, viewer } = callerViewer(rooms, context);
+        const { viewer } = callerViewer(rooms, context, 'write');
         return Promise.resolve(
           applyPerMember(rooms, input.roomId, viewer, input.members, (authorId) => {
-            rooms.addMemberFromTool(input.roomId, caller.id, { authorId });
+            rooms.addMemberFromTool(input.roomId, viewer, { authorId });
           })
         );
       },
@@ -1142,10 +1142,10 @@ export const roomsDomain: CapabilityDomain = {
       },
       invoke: (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
-        const { author: caller, viewer } = callerViewer(rooms, context);
+        const { viewer } = callerViewer(rooms, context, 'write');
         return Promise.resolve(
           applyPerMember(rooms, input.roomId, viewer, input.members, (authorId) => {
-            rooms.removeMemberFromTool(input.roomId, caller.id, authorId);
+            rooms.removeMemberFromTool(input.roomId, viewer, authorId);
           })
         );
       },
@@ -1210,7 +1210,7 @@ export const roomsDomain: CapabilityDomain = {
       },
       invoke: (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
-        const { author: caller, viewer } = callerViewer(rooms, context);
+        const { viewer } = callerViewer(rooms, context, 'write');
         if (input.title === undefined && input.topic === undefined && input.lead === undefined) {
           throw new CapabilityToolError({
             error: 'Give a title, a topic, a lead, or any of them together.',
@@ -1227,7 +1227,7 @@ export const roomsDomain: CapabilityDomain = {
           // calls (DOR-608): this verb's whole audience is an agent on the
           // room's roster, and the two field refusals it takes are what stand
           // between that agent and somebody else's room name.
-          rooms.updateRoomFromTool(input.roomId, caller.id, {
+          rooms.updateRoomFromTool(input.roomId, viewer, {
             ...(input.title !== undefined ? { title: input.title } : {}),
             ...(input.topic !== undefined ? { topic: input.topic } : {}),
             ...(leadAuthorId !== undefined ? { leadAuthorId } : {}),
@@ -1269,8 +1269,8 @@ export const roomsDomain: CapabilityDomain = {
       },
       invoke: (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
-        const caller = callerViewer(rooms, context).author;
-        answering(() => rooms.leaveRoom(input.roomId, caller.id));
+        const { viewer } = callerViewer(rooms, context, 'write');
+        answering(() => rooms.leaveRoom(input.roomId, viewer));
         return Promise.resolve({ left: true, roomId: input.roomId });
       },
     }),
@@ -1306,8 +1306,8 @@ export const roomsDomain: CapabilityDomain = {
       },
       invoke: (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
-        const caller = callerViewer(rooms, context).author;
-        answering(() => rooms.archiveRoomFromTool(input.roomId, caller.id));
+        const { viewer } = callerViewer(rooms, context, 'write');
+        answering(() => rooms.archiveRoomFromTool(input.roomId, viewer));
         return Promise.resolve({ archived: true, roomId: input.roomId });
       },
     }),
@@ -1351,7 +1351,7 @@ export const roomsDomain: CapabilityDomain = {
       },
       invoke: (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
-        const called = callerViewer(rooms, context);
+        const called = callerViewer(rooms, context, 'read');
         return answeringAsync(() => readRoomCanvas(rooms, input, called, context.cwd));
       },
     }),

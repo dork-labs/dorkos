@@ -13,7 +13,7 @@ function directChat() {
   const harness = createRoomHarness({ agents: AGENTS, runner });
   const room = harness.service.createRoom(
     { kind: 'dm', title: 'ana', members: [], agentPaths: ['/agents/ana'] },
-    harness.human
+    harness.viewer
   );
   return { ...harness, runner, room };
 }
@@ -34,8 +34,8 @@ describe('the to-do card', () => {
     const parsed = PostToRoomRequestSchema.parse({ text: 'hi', todo: { todoId: 'todo-1' } });
     expect(parsed).not.toHaveProperty('todo');
 
-    const { service, room, human } = directChat();
-    const entry = service.post(room.id, {
+    const { service, room, human, viewer: ownerViewer } = directChat();
+    const entry = service.post(room.id, ownerViewer, {
       authorId: human,
       text: 'hi',
       // A caller that slipped the field past its schema still writes no card.

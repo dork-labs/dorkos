@@ -206,7 +206,7 @@ export function createRoomCollaborators(
       (roomId, entryId, body, within, bind) =>
         systemPosts.postServiceNotification(roomId, entryId, body, within, bind),
       // A hand-off its busy room chat did not take in time is posted for it (DOR-4252).
-      { post: (roomId, input, bind) => posting.postStandIn(roomId, input, bind) }
+      { post: (roomId, viewer, input, bind) => posting.postStandIn(roomId, viewer, input, bind) }
     ),
     introductions,
   };

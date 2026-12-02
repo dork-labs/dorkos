@@ -41,7 +41,7 @@ describe('a room canvas and files its members cannot read (DOR-4110)', () => {
     });
     room = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA] },
-      harness.human
+      harness.viewer
     );
     ana = harness.authors.resolveAgent(ANA, 'Ana').id;
   }

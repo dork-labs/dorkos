@@ -42,7 +42,7 @@ function fixture() {
   setRoomService(f.service);
   const room = f.service.createRoom(
     { kind: 'channel', title: 'Fixture', members: [], agentPaths: [] },
-    f.human
+    f.viewer
   );
   const scope = `room:${room.id}`;
   const doc = f.service.canvas.open(room.id, f.human, {
@@ -100,7 +100,7 @@ function fixture() {
     live.notifyCommitted(doc.id);
     return event;
   };
-  const post = (text = 'hello') => f.service.post(room.id, { authorId: f.human, text });
+  const post = (text = 'hello') => f.service.post(room.id, f.viewer, { authorId: f.human, text });
   return {
     ...f,
     room,

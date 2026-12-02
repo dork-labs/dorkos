@@ -35,6 +35,7 @@ import { RoomRepoMutex } from '../room-repo-mutex.js';
 import { ROOM_MD_FILENAME } from '../room-md.js';
 import { commitAll, commitsAheadOfMain, hasUncommittedChanges, runGit } from '../room-repo-git.js';
 import { removeFixtureTree, silenceGitAutoMaintenance } from './fixture-git.js';
+import { viewerOfId } from '../../__tests__/room-viewers.js';
 
 vi.mock('../../../audit/audit-trail.js', () => ({ recordAudit: vi.fn() }));
 
@@ -165,7 +166,7 @@ describe('RoomRepoService', () => {
 
   describe('enable', () => {
     it('makes a repo on main with ROOM.md in its first commit, authored as the operator', async () => {
-      const result = await service.enable(ROOM_ID, OPERATOR);
+      const result = await service.enable(ROOM_ID, viewerOfId(OPERATOR));
 
       expect(result.created).toBe(true);
       expect(result.repo).toMatchObject({
@@ -193,14 +194,14 @@ describe('RoomRepoService', () => {
     });
 
     it('puts the room’s notes on its canvas, once, as the person who asked', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       // A room with files starts with the one document everybody in it shares.
       expect(pinned).toEqual([{ roomId: ROOM_ID, authorId: OPERATOR }]);
 
       // …and the enable that finds a repo already there does not do it again:
       // the notes are the room's now, and a second pin would put back a tab
       // somebody may have closed on purpose.
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       expect(pinned).toHaveLength(1);
     });
 
@@ -208,21 +209,24 @@ describe('RoomRepoService', () => {
       // Nothing is on the canvas for a room that never got files — a tab naming
       // a file that does not exist is worse than no tab.
       vi.stubEnv('PATH', '');
-      await expectRoomError(service.enable(ROOM_ID, OPERATOR), 'ROOM_REPO_GIT_UNAVAILABLE');
+      await expectRoomError(
+        service.enable(ROOM_ID, viewerOfId(OPERATOR)),
+        'ROOM_REPO_GIT_UNAVAILABLE'
+      );
       expect(pinned).toEqual([]);
       vi.unstubAllEnvs();
 
       // And the other direction: a canvas that throws is a missing tab, never a
       // reason to tear a working repo back down.
       pinRefuses = true;
-      const result = await service.enable(ROOM_ID, OPERATOR);
+      const result = await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       expect(result.created).toBe(true);
       expect(existsSync(store.sidecarPath(ROOM_ID))).toBe(true);
       expect(await git(['ls-files'], store.repoPath(ROOM_ID))).toBe(ROOM_MD_FILENAME);
     });
 
     it('writes the sidecar outside the repo, where the repo cannot rewrite it', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       expect(existsSync(store.sidecarPath(ROOM_ID))).toBe(true);
       expect(await git(['ls-files'], store.repoPath(ROOM_ID))).not.toContain('room-repo.json');
       expect(store.getRow(ROOM_ID)).toMatchObject({ roomId: ROOM_ID, mode: 'owned' });
@@ -230,7 +234,7 @@ describe('RoomRepoService', () => {
 
     it('falls back to a plain name when this install has no name for the operator', async () => {
       operatorName = null;
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       expect(await git(['log', '--format=%an'], store.repoPath(ROOM_ID))).toBe('DorkOS operator');
     });
 
@@ -239,15 +243,15 @@ describe('RoomRepoService', () => {
       // commit failed. It now goes through the same gitAuthorName people's
       // saves use.
       operatorName = '<"">';
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       expect(await git(['log', '--format=%an'], store.repoPath(ROOM_ID))).toBe('DorkOS operator');
     });
 
     it('is idempotent: the second call changes nothing and answers the binding it found', async () => {
-      const first = await service.enable(ROOM_ID, OPERATOR);
+      const first = await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const head = await git(['rev-parse', 'HEAD'], store.repoPath(ROOM_ID));
 
-      const second = await service.enable(ROOM_ID, OPERATOR);
+      const second = await service.enable(ROOM_ID, viewerOfId(OPERATOR));
 
       expect(second.created).toBe(false);
       expect(second.repo).toEqual(first.repo);
@@ -263,8 +267,8 @@ describe('RoomRepoService', () => {
       // exits 0, and takes its seed commit with it. Measured before the queue
       // existed: two `created: true` answers and a repo with no `ROOM.md`.
       const [first, second] = await Promise.all([
-        service.enable(ROOM_ID, OPERATOR),
-        service.enable(ROOM_ID, OPERATOR),
+        service.enable(ROOM_ID, viewerOfId(OPERATOR)),
+        service.enable(ROOM_ID, viewerOfId(OPERATOR)),
       ]);
 
       // Exactly one call made it; the other found the binding the first wrote.
@@ -283,10 +287,10 @@ describe('RoomRepoService', () => {
     });
 
     it('rebuilds a cache row the second call finds missing', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       store.removeRow(ROOM_ID);
 
-      const again = await service.enable(ROOM_ID, OPERATOR);
+      const again = await service.enable(ROOM_ID, viewerOfId(OPERATOR));
 
       expect(again.created).toBe(false);
       expect(store.getRow(ROOM_ID)).not.toBeNull();
@@ -295,7 +299,7 @@ describe('RoomRepoService', () => {
     it('sets up files for a member agent, committed under its name, never the operator’s', async () => {
       authors.set(AGENT, { kind: 'agent', displayName: 'Ana', naturalKey: '/agents/ana' });
 
-      const result = await service.enable(ROOM_ID, AGENT);
+      const result = await service.enable(ROOM_ID, viewerOfId(AGENT));
 
       expect(result.created).toBe(true);
       expect(result.repo.createdBy).toBe(AGENT);
@@ -307,7 +311,7 @@ describe('RoomRepoService', () => {
     it('keeps an agent whose name git refuses off the operator’s label', async () => {
       authors.set(AGENT, { kind: 'agent', displayName: '<"">', naturalKey: '/agents/ana' });
 
-      await service.enable(ROOM_ID, AGENT);
+      await service.enable(ROOM_ID, viewerOfId(AGENT));
 
       expect(await git(['log', '--format=%an'], store.repoPath(ROOM_ID))).toBe('an agent');
     });
@@ -315,7 +319,7 @@ describe('RoomRepoService', () => {
     it('commits a member person’s setup under their own name', async () => {
       authors.set(GUEST, { kind: 'human', displayName: 'Priya', naturalKey: 'priya' });
 
-      await service.enable(ROOM_ID, GUEST);
+      await service.enable(ROOM_ID, viewerOfId(GUEST));
 
       const author = await git(['log', '--format=%an <%ae>'], store.repoPath(ROOM_ID));
       expect(author).toBe(`Priya <person-${GUEST}@dorkos.local>`);
@@ -326,8 +330,8 @@ describe('RoomRepoService', () => {
       audit.mockClear();
       authors.set(AGENT, { kind: 'agent', displayName: 'Ana', naturalKey: '/agents/ana' });
 
-      await service.enable(ROOM_ID, AGENT);
-      await service.enable(ROOM_ID, AGENT);
+      await service.enable(ROOM_ID, viewerOfId(AGENT));
+      await service.enable(ROOM_ID, viewerOfId(AGENT));
 
       // Once: the repeat changed nothing, so it has nothing to record.
       expect(audit).toHaveBeenCalledTimes(1);
@@ -341,35 +345,35 @@ describe('RoomRepoService', () => {
     });
 
     it('does not let the agent that set up files repair them', async () => {
-      await service.enable(ROOM_ID, AGENT);
+      await service.enable(ROOM_ID, viewerOfId(AGENT));
       await expectRoomError(
-        service.repairMainCheckout(ROOM_ID, AGENT, { action: 'commit' }),
+        service.repairMainCheckout(ROOM_ID, viewerOfId(AGENT), { action: 'commit' }),
         'OPERATOR_ONLY'
       );
     });
 
     it('refuses an archived room, and leaves nothing behind', async () => {
       room = { ...room, archived: true };
-      await expectRoomError(service.enable(ROOM_ID, OPERATOR), 'ROOM_ARCHIVED');
+      await expectRoomError(service.enable(ROOM_ID, viewerOfId(OPERATOR)), 'ROOM_ARCHIVED');
       expect(existsSync(store.homeDir(ROOM_ID))).toBe(false);
       expect(store.getRow(ROOM_ID)).toBeNull();
     });
 
     it('answers a room the caller cannot see the same way reading it would', async () => {
       visible = false;
-      await expectRoomError(service.enable(ROOM_ID, OPERATOR), 'ROOM_NOT_FOUND');
+      await expectRoomError(service.enable(ROOM_ID, viewerOfId(OPERATOR)), 'ROOM_NOT_FOUND');
     });
 
     it('answers an agent outside the room the same way, so probing tells nothing apart', async () => {
       visible = false;
       // Same 404 for an agent as for the operator: an agent walking room ids
       // must not be able to separate "exists, not yours" from "no such room".
-      await expectRoomError(service.enable(ROOM_ID, AGENT), 'ROOM_NOT_FOUND');
+      await expectRoomError(service.enable(ROOM_ID, viewerOfId(AGENT)), 'ROOM_NOT_FOUND');
     });
 
     it('refuses while the feature is switched off, and touches nothing', async () => {
       enabled = false;
-      await expectRoomError(service.enable(ROOM_ID, OPERATOR), 'ROOM_REPOS_DISABLED');
+      await expectRoomError(service.enable(ROOM_ID, viewerOfId(OPERATOR)), 'ROOM_REPOS_DISABLED');
       expect(existsSync(store.homeDir(ROOM_ID))).toBe(false);
     });
 
@@ -379,7 +383,7 @@ describe('RoomRepoService', () => {
       await mkdir(store.homeDir(ROOM_ID), { recursive: true });
       await writeFile(store.repoPath(ROOM_ID), 'in the way', 'utf-8');
 
-      await expect(service.enable(ROOM_ID, OPERATOR)).rejects.toThrow();
+      await expect(service.enable(ROOM_ID, viewerOfId(OPERATOR))).rejects.toThrow();
 
       expect(existsSync(store.sidecarPath(ROOM_ID))).toBe(false);
       expect(store.getRow(ROOM_ID)).toBeNull();
@@ -402,7 +406,7 @@ describe('RoomRepoService', () => {
         await realRm(target, options);
       });
 
-      await expect(service.enable(ROOM_ID, OPERATOR)).rejects.toThrow();
+      await expect(service.enable(ROOM_ID, viewerOfId(OPERATOR))).rejects.toThrow();
 
       // The cleanup failed, and the binding is still gone.
       expect(existsSync(store.sidecarPath(ROOM_ID))).toBe(false);
@@ -415,11 +419,11 @@ describe('RoomRepoService', () => {
       // leaves a room that reports having files and has none. Answering
       // `created: false` forever would make that permanent, with no way back
       // except deleting the sidecar by hand.
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       await rm(store.repoPath(ROOM_ID), { recursive: true, force: true });
       expect(existsSync(store.sidecarPath(ROOM_ID))).toBe(true);
 
-      const healed = await service.enable(ROOM_ID, OPERATOR);
+      const healed = await service.enable(ROOM_ID, viewerOfId(OPERATOR));
 
       expect(healed.created).toBe(true);
       expect(await git(['rev-parse', '--abbrev-ref', 'HEAD'], store.repoPath(ROOM_ID))).toBe(
@@ -441,8 +445,13 @@ describe('RoomRepoService', () => {
       // PATH would break every later test in this worker that spawns anything.
       vi.stubEnv('PATH', '');
       try {
-        await expectRoomError(service.enable(ROOM_ID, OPERATOR), 'ROOM_REPO_GIT_UNAVAILABLE');
-        await expect(service.enable(ROOM_ID, OPERATOR)).rejects.toThrow(/git installed/);
+        await expectRoomError(
+          service.enable(ROOM_ID, viewerOfId(OPERATOR)),
+          'ROOM_REPO_GIT_UNAVAILABLE'
+        );
+        await expect(service.enable(ROOM_ID, viewerOfId(OPERATOR))).rejects.toThrow(
+          /git installed/
+        );
       } finally {
         vi.unstubAllEnvs();
       }
@@ -454,7 +463,7 @@ describe('RoomRepoService', () => {
 
   describe('setUpForNewRoom (DOR-2112)', () => {
     it('gives a channel the person opened its files and ROOM.md, committed as them', async () => {
-      expect(await service.setUpForNewRoom(ROOM_ID, OPERATOR)).toBe(true);
+      expect(await service.setUpForNewRoom(ROOM_ID, viewerOfId(OPERATOR))).toBe(true);
 
       const repoDir = store.repoPath(ROOM_ID);
       expect(await git(['ls-files'], repoDir)).toBe(ROOM_MD_FILENAME);
@@ -467,27 +476,27 @@ describe('RoomRepoService', () => {
 
     it('writes nothing for a room an agent opened, and never asks enable to refuse', async () => {
       const enable = vi.spyOn(service, 'enable');
-      expect(await service.setUpForNewRoom(ROOM_ID, AGENT)).toBe(false);
+      expect(await service.setUpForNewRoom(ROOM_ID, viewerOfId(AGENT))).toBe(false);
       expect(enable).not.toHaveBeenCalled();
       expect(existsSync(store.homeDir(ROOM_ID))).toBe(false);
     });
 
     it('writes nothing while room files are switched off', async () => {
       enabled = false;
-      expect(await service.setUpForNewRoom(ROOM_ID, OPERATOR)).toBe(false);
+      expect(await service.setUpForNewRoom(ROOM_ID, viewerOfId(OPERATOR))).toBe(false);
       expect(existsSync(store.homeDir(ROOM_ID))).toBe(false);
       expect(store.getRow(ROOM_ID)).toBeNull();
     });
 
     it('leaves a direct message without files', async () => {
       room = { ...ROOM, kind: 'dm', slug: null };
-      expect(await service.setUpForNewRoom(ROOM_ID, OPERATOR)).toBe(false);
+      expect(await service.setUpForNewRoom(ROOM_ID, viewerOfId(OPERATOR))).toBe(false);
       expect(existsSync(store.homeDir(ROOM_ID))).toBe(false);
     });
 
     it('never throws: a machine without git leaves a room without files', async () => {
       vi.stubEnv('PATH', '');
-      await expect(service.setUpForNewRoom(ROOM_ID, OPERATOR)).resolves.toBe(false);
+      await expect(service.setUpForNewRoom(ROOM_ID, viewerOfId(OPERATOR))).resolves.toBe(false);
       vi.unstubAllEnvs();
       expect(store.getRow(ROOM_ID)).toBeNull();
       expect(existsSync(store.sidecarPath(ROOM_ID))).toBe(false);
@@ -497,12 +506,12 @@ describe('RoomRepoService', () => {
   describe('hasRepo', () => {
     it('is false for a room with no repo, true once it has one', async () => {
       expect(service.hasRepo(ROOM_ID)).toBe(false);
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       expect(service.hasRepo(ROOM_ID)).toBe(true);
     });
 
     it('is false for every room while the feature is off, without deleting anything', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       enabled = false;
       expect(service.hasRepo(ROOM_ID)).toBe(false);
       // Off is not gone: the files are exactly where they were.
@@ -519,7 +528,7 @@ describe('RoomRepoService', () => {
     }
 
     it('allows a delete when every worktree is clean and merged', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       await addWorktree('ana');
 
       await expect(service.listStrandedWorktrees(ROOM_ID)).resolves.toEqual([]);
@@ -531,7 +540,7 @@ describe('RoomRepoService', () => {
     });
 
     it('refuses while a worktree holds uncommitted work, and names it', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const dir = await addWorktree('ana');
       await writeFile(path.join(dir, 'draft.md'), 'half an idea', 'utf-8');
 
@@ -541,7 +550,7 @@ describe('RoomRepoService', () => {
     });
 
     it('refuses while a worktree is ahead of main, even though it is clean', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const dir = await addWorktree('bo');
       await writeFile(path.join(dir, 'done.md'), 'finished, unmerged', 'utf-8');
       await commitAll(
@@ -557,7 +566,7 @@ describe('RoomRepoService', () => {
     });
 
     it('lets the operator force past stranded work', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const dir = await addWorktree('ana');
       await writeFile(path.join(dir, 'draft.md'), 'half an idea', 'utf-8');
 
@@ -567,7 +576,7 @@ describe('RoomRepoService', () => {
     });
 
     it('removeHome refuses without force, leaving every file where it was', async () => {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const dir = await addWorktree('ana');
       await writeFile(path.join(dir, 'draft.md'), 'half an idea', 'utf-8');
 
@@ -585,7 +594,7 @@ describe('RoomRepoService', () => {
       // zero, the guard calls it disposable, and `removeHome` deletes it. With
       // the ceiling, git refuses to leave the room's own home, the read fails,
       // and the conservative handler calls it unfinished work.
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       await mkdir(path.join(store.worktreesPath(ROOM_ID), 'mystery'), { recursive: true });
       await writeFile(
         path.join(store.worktreesPath(ROOM_ID), 'mystery', 'notes.md'),
@@ -605,7 +614,7 @@ describe('RoomRepoService', () => {
       // The same escape, asked directly of the git layer rather than through
       // the guard: a directory that is not a checkout must fail, not inherit an
       // answer from somewhere up the tree.
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const outside = path.join(store.worktreesPath(ROOM_ID), 'notarepo');
       await mkdir(outside, { recursive: true });
 
@@ -640,7 +649,7 @@ describe('RoomRepoService', () => {
       // Archiving is a `rooms.archived` flip and nothing else; this pins that
       // the repo domain has no hook on it. The service exposes no archive
       // method BY DESIGN, so the assertion is that the files survive the flip.
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const head = await git(['rev-parse', 'HEAD'], store.repoPath(ROOM_ID));
 
       db.update(rooms).set({ archived: true }).run();
@@ -654,7 +663,7 @@ describe('RoomRepoService', () => {
   describe('repairMainCheckout', () => {
     /** Enable the room's files and hand back its checkout. */
     async function withFiles(): Promise<string> {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       return store.repoPath(ROOM_ID);
     }
 
@@ -665,7 +674,9 @@ describe('RoomRepoService', () => {
       await writeFile(path.join(repoDir, ROOM_MD_FILENAME), '# edited by hand\n', 'utf-8');
       await writeFile(path.join(repoDir, 'notes.md'), 'jotted down\n', 'utf-8');
 
-      const result = await service.repairMainCheckout(ROOM_ID, OPERATOR, { action: 'commit' });
+      const result = await service.repairMainCheckout(ROOM_ID, viewerOfId(OPERATOR), {
+        action: 'commit',
+      });
 
       expect(result).toMatchObject({ action: 'commit', paths: 2, clean: true });
       expect(result.commit).not.toBe(before);
@@ -684,7 +695,9 @@ describe('RoomRepoService', () => {
       operatorName = '<"">';
       await writeFile(path.join(repoDir, 'notes.md'), 'jotted down\n', 'utf-8');
 
-      const result = await service.repairMainCheckout(ROOM_ID, OPERATOR, { action: 'commit' });
+      const result = await service.repairMainCheckout(ROOM_ID, viewerOfId(OPERATOR), {
+        action: 'commit',
+      });
 
       expect(result).toMatchObject({ action: 'commit', paths: 1, clean: true });
       expect(await git(['log', '--format=%an', '-n', '1'], repoDir)).toBe('DorkOS operator');
@@ -698,7 +711,7 @@ describe('RoomRepoService', () => {
       await writeFile(path.join(repoDir, 'keep.md'), 'still wanted\n', 'utf-8');
       await writeFile(path.join(repoDir, 'throw-away.md'), 'not wanted\n', 'utf-8');
 
-      const result = await service.repairMainCheckout(ROOM_ID, OPERATOR, {
+      const result = await service.repairMainCheckout(ROOM_ID, viewerOfId(OPERATOR), {
         action: 'discard',
         paths: [ROOM_MD_FILENAME, 'throw-away.md'],
       });
@@ -724,7 +737,7 @@ describe('RoomRepoService', () => {
 
       // Whatever the room reports is what the operator can name, so discarding
       // "everything on the list" is the case to prove.
-      const listed = await service.repairMainCheckout(ROOM_ID, OPERATOR, {
+      const listed = await service.repairMainCheckout(ROOM_ID, viewerOfId(OPERATOR), {
         action: 'discard',
         paths: ['renamed.md'],
       });
@@ -743,7 +756,7 @@ describe('RoomRepoService', () => {
       // The stale-screen case, and the invented-path case, are the same case:
       // if it is not on the list right now, it is not discarded.
       await expectRoomError(
-        service.repairMainCheckout(ROOM_ID, OPERATOR, {
+        service.repairMainCheckout(ROOM_ID, viewerOfId(OPERATOR), {
           action: 'discard',
           paths: ['notes.md', ROOM_MD_FILENAME],
         }),
@@ -757,12 +770,12 @@ describe('RoomRepoService', () => {
       await withFiles();
 
       await expectRoomError(
-        service.repairMainCheckout(ROOM_ID, AGENT, { action: 'commit' }),
+        service.repairMainCheckout(ROOM_ID, viewerOfId(AGENT), { action: 'commit' }),
         'OPERATOR_ONLY'
       );
       visible = false;
       await expectRoomError(
-        service.repairMainCheckout(ROOM_ID, AGENT, { action: 'commit' }),
+        service.repairMainCheckout(ROOM_ID, viewerOfId(AGENT), { action: 'commit' }),
         'ROOM_NOT_FOUND'
       );
     });
@@ -772,7 +785,7 @@ describe('RoomRepoService', () => {
       await git(['checkout', '-q', '-b', 'somebody-elses-work'], repoDir);
 
       await expectRoomError(
-        service.repairMainCheckout(ROOM_ID, OPERATOR, { action: 'commit' }),
+        service.repairMainCheckout(ROOM_ID, viewerOfId(OPERATOR), { action: 'commit' }),
         'MAIN_CHECKOUT_DIRTY'
       );
       // Still where they left it: DorkOS does not check out over work it did
@@ -784,7 +797,9 @@ describe('RoomRepoService', () => {
       const repoDir = await withFiles();
       const before = await git(['rev-parse', 'HEAD'], repoDir);
 
-      const result = await service.repairMainCheckout(ROOM_ID, OPERATOR, { action: 'commit' });
+      const result = await service.repairMainCheckout(ROOM_ID, viewerOfId(OPERATOR), {
+        action: 'commit',
+      });
 
       expect(result).toEqual({ action: 'commit', commit: null, paths: 0, clean: true });
       expect(await git(['rev-parse', 'HEAD'], repoDir)).toBe(before);
@@ -792,7 +807,7 @@ describe('RoomRepoService', () => {
 
     it('refuses a room with no files of its own', async () => {
       await expectRoomError(
-        service.repairMainCheckout(ROOM_ID, OPERATOR, { action: 'commit' }),
+        service.repairMainCheckout(ROOM_ID, viewerOfId(OPERATOR), { action: 'commit' }),
         'ROOM_HAS_NO_REPO'
       );
     });

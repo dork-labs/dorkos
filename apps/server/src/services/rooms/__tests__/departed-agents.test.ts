@@ -37,7 +37,7 @@ import {
   sweepDepartedAgentSeats,
   type DepartedAgentEvidence,
 } from '../manage/departed-agents.js';
-import { createRoomHarness, type RoomHarness } from './room-test-harness.js';
+import { createRoomHarness, type RoomHarness, viewerOf } from './room-test-harness.js';
 
 const ANA_PATH = '/agents/ana';
 const BO_PATH = '/agents/bo';
@@ -111,7 +111,7 @@ function liveHarness(): RoomHarness {
 function channel(harness: RoomHarness, slug: string, agentPaths: string[]): RoomWithRoster {
   const room = harness.service.createRoom(
     { kind: 'channel', slug, title: `#${slug}`, members: [], agentPaths },
-    harness.human
+    harness.viewer
   );
   return harness.service.getRoom(room.id, harness.viewer)!;
 }
@@ -119,7 +119,7 @@ function channel(harness: RoomHarness, slug: string, agentPaths: string[]): Room
 function dm(harness: RoomHarness, agentPaths: string[]): RoomWithRoster {
   const room = harness.service.createRoom(
     { kind: 'dm', title: 'DM', members: [], agentPaths },
-    harness.human
+    harness.viewer
   );
   return harness.service.getRoom(room.id, harness.viewer)!;
 }
@@ -195,7 +195,10 @@ describe('unregistering an agent cascades into its rooms', () => {
     registerAgent(harness.db, { id: 'ULID_ANA', projectPath: ANA_PATH, name: 'ana' });
     const general = channel(harness, 'general', [ANA_PATH]);
     const ana = harness.authors.resolveAgent(ANA_PATH, 'Ana');
-    const said = harness.service.post(general.id, { authorId: ana.id, text: 'shipped it' });
+    const said = harness.service.post(general.id, viewerOf(harness.service, ana.id), {
+      authorId: ana.id,
+      text: 'shipped it',
+    });
     const mesh = fakeMesh(harness.db);
     registerRoomUnregisterCascade(mesh, harness.service, quiet);
     expect(read(harness, general.id).formerAuthors).toEqual([]);
@@ -223,9 +226,12 @@ describe('unregistering an agent cascades into its rooms', () => {
     registerAgent(harness.db, { id: 'ULID_ANA', projectPath: ANA_PATH, name: 'ana' });
     const general = channel(harness, 'general', [ANA_PATH]);
     const ana = harness.authors.resolveAgent(ANA_PATH, 'Ana');
-    harness.service.post(general.id, { authorId: ana.id, text: 'hello' });
+    harness.service.post(general.id, viewerOf(harness.service, ana.id), {
+      authorId: ana.id,
+      text: 'hello',
+    });
 
-    harness.service.removeMember(general.id, harness.human, ana.id);
+    harness.service.removeMember(general.id, harness.viewer, ana.id);
 
     const former = read(harness, general.id).formerAuthors ?? [];
     expect(former.map((f) => f.author.id)).toEqual([ana.id]);
@@ -237,7 +243,7 @@ describe('unregistering an agent cascades into its rooms', () => {
     registerAgent(harness.db, { id: 'ULID_ANA', projectPath: ANA_PATH, name: 'ana' });
     const general = channel(harness, 'general', [ANA_PATH]);
     const ana = harness.authors.resolveAgent(ANA_PATH, 'ana').id;
-    harness.service.setLead(general.id, harness.human, ana);
+    harness.service.setLead(general.id, harness.viewer, ana);
     const mesh = fakeMesh(harness.db);
     registerRoomUnregisterCascade(mesh, harness.service, quiet);
 
@@ -391,8 +397,8 @@ describe('an agent that comes back gets its channels back', () => {
     registerAgent(harness.db, { id: 'ULID_ANA', projectPath: ANA_PATH, name: 'ana' });
     const general = channel(harness, 'general', [ANA_PATH]);
     const ana = harness.authors.resolveAgent(ANA_PATH, 'ana').id;
-    harness.service.updateMembership(general.id, harness.human, ana, 'mention-only');
-    harness.service.setLead(general.id, harness.human, ana);
+    harness.service.updateMembership(general.id, harness.viewer, ana, 'mention-only');
+    harness.service.setLead(general.id, harness.viewer, ana);
     harness.db
       .update(roomMembers)
       .set({ lastReadSeq: 7 })
@@ -423,7 +429,7 @@ describe('an agent that comes back gets its channels back', () => {
   it('gives nothing back twice', () => {
     const { harness, general, ana, mesh } = departed();
     mesh.register('ULID_ANA', ANA_PATH, 'ana');
-    harness.service.removeMember(general.id, harness.human, ana);
+    harness.service.removeMember(general.id, harness.viewer, ana);
 
     // A second registration signal for the same agent replays nothing: the
     // tombstone went with the first replay, and a seat the person has since
@@ -457,9 +463,9 @@ describe('an agent that comes back gets its channels back', () => {
     const { harness, general, ana, mesh } = departed();
     // Somebody else took the fallback seat while Ana was away.
     registerAgent(harness.db, { id: 'ULID_BO', projectPath: BO_PATH, name: 'bo' });
-    harness.service.addMember(general.id, harness.human, { agentPath: BO_PATH });
+    harness.service.addMember(general.id, harness.viewer, { agentPath: BO_PATH });
     const bo = harness.authors.resolveAgent(BO_PATH, 'bo').id;
-    harness.service.setLead(general.id, harness.human, bo);
+    harness.service.setLead(general.id, harness.viewer, bo);
 
     mesh.register('ULID_ANA', ANA_PATH, 'ana');
 
@@ -526,22 +532,24 @@ describe('a returning agent still meets the room’s join rules', () => {
     const harness = liveHarness();
     registerAgent(harness.db, { id: 'ULID_ANA', projectPath: ANA_PATH, name: 'ana' });
     registerAgent(harness.db, { id: 'ULID_BO', projectPath: BO_PATH, name: 'bo' });
-    const room = harness.service.createBridgedRoom({
-      adapterId: 'tg-main',
-      chatId: '555',
-      bindingId: 'binding-ana',
-      chatType: 'group',
-      channelType: 'group',
-      title: 'Ops Team',
-      agentPath: ANA_PATH,
-      operatorAuthorId: harness.human,
-    });
+    const room = harness.service.createBridgedRoom(
+      {
+        adapterId: 'tg-main',
+        chatId: '555',
+        bindingId: 'binding-ana',
+        chatType: 'group',
+        channelType: 'group',
+        title: 'Ops Team',
+        agentPath: ANA_PATH,
+      },
+      harness.viewer
+    );
     const ana = harness.authors.resolveAgent(ANA_PATH, 'ana').id;
     const mesh = fakeMesh(harness.db);
     registerRoomUnregisterCascade(mesh, harness.service, quiet);
     mesh.unregister('ULID_ANA', ANA_PATH);
     // The chat is bound to Bo while Ana is away.
-    harness.service.addMember(room.id, harness.human, { agentPath: BO_PATH });
+    harness.service.addMember(room.id, harness.viewer, { agentPath: BO_PATH });
     const bo = harness.authors.resolveAgent(BO_PATH, 'bo').id;
 
     mesh.register('ULID_ANA', ANA_PATH, 'ana');
@@ -562,11 +570,11 @@ describe('a returning agent still meets the room’s join rules', () => {
     registerAgent(harness.db, { id: 'ULID_BO', projectPath: BO_PATH, name: 'bo' });
     const general = channel(harness, 'general', [ANA_PATH]);
     const ana = harness.authors.resolveAgent(ANA_PATH, 'ana').id;
-    harness.service.removeMember(general.id, harness.human, harness.human);
+    harness.service.removeMember(general.id, harness.viewer, harness.human);
     const mesh = fakeMesh(harness.db);
     registerRoomUnregisterCascade(mesh, harness.service, quiet);
     mesh.unregister('ULID_ANA', ANA_PATH);
-    harness.service.addMember(general.id, harness.human, { agentPath: BO_PATH });
+    harness.service.addMember(general.id, harness.viewer, { agentPath: BO_PATH });
 
     mesh.register('ULID_ANA', ANA_PATH, 'ana');
 
@@ -582,11 +590,11 @@ describe('a returning agent still meets the room’s join rules', () => {
     const general = channel(harness, 'general', [ANA_PATH]);
     const other = channel(harness, 'other', [ANA_PATH]);
     const ana = harness.authors.resolveAgent(ANA_PATH, 'ana').id;
-    harness.service.removeMember(general.id, harness.human, harness.human);
+    harness.service.removeMember(general.id, harness.viewer, harness.human);
     const mesh = fakeMesh(harness.db);
     registerRoomUnregisterCascade(mesh, harness.service, quiet);
     mesh.unregister('ULID_ANA', ANA_PATH);
-    harness.service.addMember(general.id, harness.human, { agentPath: BO_PATH });
+    harness.service.addMember(general.id, harness.viewer, { agentPath: BO_PATH });
 
     mesh.register('ULID_ANA', ANA_PATH, 'ana');
 
@@ -608,7 +616,7 @@ describe('what a replay must get right about identity and timing', () => {
     // Back before the replay runs, and re-seated in #general the ordinary way —
     // what `ensureTeamRoom` does to #team for every registered agent.
     registerAgent(harness.db, { id: 'ULID_ANA', projectPath: ANA_PATH, name: 'ana' });
-    harness.service.addMember(general.id, harness.human, { agentPath: ANA_PATH });
+    harness.service.addMember(general.id, harness.viewer, { agentPath: ANA_PATH });
 
     expect(() => harness.service.restoreReturningAgentAt(ANA_PATH)).not.toThrow();
     expect(memberIds(read(harness, other.id))).toContain(ana);
@@ -670,7 +678,7 @@ describe('the weekend away, end to end through the real Mesh', () => {
       const manifest = await mesh.registerByPath(dee, { name: 'dee', runtime: 'claude-code' });
       const weekend = channel(harness, 'weekend', [dee]);
       const author = harness.authors.resolveAgent(dee, 'dee').id;
-      harness.service.updateMembership(weekend.id, harness.human, author, 'mention-only');
+      harness.service.updateMembership(weekend.id, harness.viewer, author, 'mention-only');
 
       // The drive goes away — out of every root the reconciler walks — and
       // stays away past the 24-hour grace.

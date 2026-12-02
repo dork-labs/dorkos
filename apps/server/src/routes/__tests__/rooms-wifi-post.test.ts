@@ -51,6 +51,7 @@ import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { createRoomSubsystem, getRoomService, setRoomService } from '../../services/rooms/index.js';
 import roomsRouter from '../rooms.js';
+import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 
 const target = swappableServer();
 let roomId: string;
@@ -75,9 +76,12 @@ beforeEach(() => {
   const phone = service.authorRegistry.human(PHONE_PERSON).id;
   roomId = service.createRoom(
     { kind: 'channel', title: 'Backend', members: [phone], agentPaths: [] },
-    human
+    viewerOf(service, human)
   ).id;
-  rootEntryId = service.post(roomId, { authorId: human, text: 'start of a thread' }).id;
+  rootEntryId = service.post(roomId, viewerOf(service, human), {
+    authorId: human,
+    text: 'start of a thread',
+  }).id;
   vi.spyOn(service, 'post');
   target.mount(
     honoGroupListener(

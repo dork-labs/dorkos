@@ -13,7 +13,7 @@ function setup(members: Array<Pick<AuthorRecord, 'id' | 'kind' | 'naturalKey'> |
   const harness = createRoomHarness({ agents: AGENTS });
   const room = harness.service.createRoom(
     { kind: 'channel', title: 'Work', members: [], agentPaths: ['/agents/ana'] },
-    harness.human
+    harness.viewer
   );
   const records = new Map<string, AuthorRecord>(
     members.flatMap((m, i) => (m === null ? [] : [[`m${i}`, m as AuthorRecord] as const]))

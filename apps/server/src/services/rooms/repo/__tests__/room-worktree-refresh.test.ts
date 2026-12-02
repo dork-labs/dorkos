@@ -33,6 +33,7 @@ import {
   type RoomWorktreeRefreshTarget,
 } from '../room-worktree-refresh.js';
 import { removeFixtureTree, silenceGitAutoMaintenance } from './fixture-git.js';
+import { viewerOfId } from '../../__tests__/room-viewers.js';
 
 const ROOM_ID = '01ROOMREFRESHAAAAAAAAAAAAA';
 const OPERATOR = 'author-operator';
@@ -159,7 +160,7 @@ describe('the turn-start refresh', () => {
       reapAfterDays: () => 14,
       busyAgentPaths: () => [],
     });
-    await service.enable(ROOM_ID, OPERATOR);
+    await service.enable(ROOM_ID, viewerOfId(OPERATOR));
     repo = store.repoPath(ROOM_ID);
     const place = await resolveRoomTurnPlace(manager, ROOM_ID, ana, 'Ana');
     copy = place.worktree!;

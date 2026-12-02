@@ -983,7 +983,9 @@ describe('room files routes', () => {
         const owner = resolveOperatorAuthor(roomSubsystem.authors).id;
         const people = ['user-one', 'user-two'].map((userId) => {
           const author = roomSubsystem.authors.human(userId);
-          roomSubsystem.service.addMember(roomId, owner, { authorId: author.id });
+          roomSubsystem.service.addMember(roomId, viewerOf(roomSubsystem.service, owner), {
+            authorId: author.id,
+          });
           return { userId, authorId: author.id };
         });
 
@@ -1039,7 +1041,9 @@ describe('room files routes', () => {
         const { roomId } = await armed();
         const owner = resolveOperatorAuthor(roomSubsystem.authors).id;
         const person = roomSubsystem.authors.human('user-member');
-        roomSubsystem.service.addMember(roomId, owner, { authorId: person.id });
+        roomSubsystem.service.addMember(roomId, viewerOf(roomSubsystem.service, owner), {
+          authorId: person.id,
+        });
         signedInUserId = 'user-member';
         const token = await anaToken();
 

@@ -30,6 +30,7 @@ import {
   gatedRunner,
   settleUntil,
   type GatedRunner,
+  viewerOf,
 } from './room-test-harness.js';
 
 const agents = agentLookupFor({
@@ -78,12 +79,12 @@ describe('a room says when a turn has stopped', () => {
     ({ service, authors, human, viewer } = createRoomHarness({ agents, runner }));
     room = service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: ['/agents/ana'] },
-      human
+      viewer
     );
     ana = authors.resolveAgent('/agents/ana', 'Ana').id;
     // `mention-only`, so a second message in a scenario cannot re-trigger an
     // agent whose first turn is still held and turn a one-claim test into two.
-    service.updateMembership(room.id, human, ana, 'mention-only');
+    service.updateMembership(room.id, viewer, ana, 'mention-only');
     counts = [];
     unsubscribe = eventFanOut.subscribe((name, data) => {
       if (name === 'room_presence') counts.push(data as { roomId: string; working: number });
@@ -97,7 +98,7 @@ describe('a room says when a turn has stopped', () => {
   describe('waiting for a person', () => {
     /** Trigger Ana and wait until her turn is actually being held. */
     async function triggerAna(text = '@ana can you check the build?'): Promise<void> {
-      service.post(room.id, { authorId: human, text });
+      service.post(room.id, viewer, { authorId: human, text });
       await settleUntil(() => runner.holdsFor(ana) > 0, 'Ana to be mid-turn');
     }
 
@@ -181,9 +182,9 @@ describe('a room says when a turn has stopped', () => {
     beforeEach(() => {
       second = service.createRoom(
         { kind: 'channel', title: 'Frontend', members: [], agentPaths: ['/agents/ana'] },
-        human
+        viewer
       );
-      service.updateMembership(second.id, human, ana, 'mention-only');
+      service.updateMembership(second.id, viewer, ana, 'mention-only');
     });
 
     it('starts no second turn, refuses nothing, and runs it when the first ends', async () => {
@@ -194,10 +195,10 @@ describe('a room says when a turn has stopped', () => {
       // It used to be refused with a line asking the person to send the message
       // again — work the machine could do, over a message the room had already
       // committed to its log.
-      service.post(room.id, { authorId: human, text: '@ana check the build' });
+      service.post(room.id, viewer, { authorId: human, text: '@ana check the build' });
       await settleUntil(() => runner.holdsFor(ana) > 0, 'Ana to be mid-turn in the first room');
 
-      service.post(second.id, { authorId: human, text: '@ana and the styles?' });
+      service.post(second.id, viewer, { authorId: human, text: '@ana and the styles?' });
       // Long enough for a refusal to have been written if one were coming: the
       // room's own dispatch runs on a macrotask, and this outlives several.
       for (let tick = 0; tick < 5; tick += 1) await new Promise((r) => setTimeout(r, 0));
@@ -225,10 +226,10 @@ describe('a room says when a turn has stopped', () => {
       // that agent's next turn the moment the claim goes (room-participation
       // spec §10.4). Saying "it didn't pick this one up" about a message it is
       // about to pick up would be the room lying to be reassuring.
-      service.post(room.id, { authorId: human, text: '@ana check the build' });
+      service.post(room.id, viewer, { authorId: human, text: '@ana check the build' });
       await settleUntil(() => runner.holdsFor(ana) > 0, 'Ana to be mid-turn');
 
-      service.post(room.id, { authorId: human, text: '@ana still there?' });
+      service.post(room.id, viewer, { authorId: human, text: '@ana still there?' });
       runner.release(ana);
       await settleUntil(() => runner.turns.length === 2, 'the held question to become a turn');
 
@@ -241,12 +242,12 @@ describe('a room says when a turn has stopped', () => {
     it('lets the turn run once the other room is finished with it', async () => {
       // The refusal is a refusal, never a queue (ADR 260726-170125) — but it is
       // also not a lockout: the moment the claim goes, the next message runs.
-      service.post(room.id, { authorId: human, text: '@ana check the build' });
+      service.post(room.id, viewer, { authorId: human, text: '@ana check the build' });
       await settleUntil(() => runner.holdsFor(ana) > 0, 'Ana to be mid-turn');
       runner.release(ana);
       await service.triggersIdle();
 
-      service.post(second.id, { authorId: human, text: '@ana and the styles?' });
+      service.post(second.id, viewer, { authorId: human, text: '@ana and the styles?' });
       await settleUntil(() => runner.turns.length === 2, 'the second room to get its turn');
       expect(runner.turns[1].roomId).toBe(second.id);
     });
@@ -260,19 +261,19 @@ describe('a room says when a turn has stopped', () => {
       // not notice.
       const other = service.createRoom(
         { kind: 'channel', title: 'Frontend', members: [], agentPaths: ['/agents/cy'] },
-        human
+        viewer
       );
       const bo = authors.resolveAgent('/agents/bo', 'Bo').id;
       const cy = authors.resolveAgent('/agents/cy', 'Cy').id;
-      service.addMember(room.id, human, { authorId: bo });
-      service.updateMembership(room.id, human, bo, 'mention-only');
-      service.updateMembership(other.id, human, cy, 'mention-only');
+      service.addMember(room.id, viewer, { authorId: bo });
+      service.updateMembership(room.id, viewer, bo, 'mention-only');
+      service.updateMembership(other.id, viewer, cy, 'mention-only');
 
-      service.post(other.id, { authorId: human, text: '@cy have a look' });
-      service.post(room.id, { authorId: human, text: '@ana @bo take a look' });
+      service.post(other.id, viewer, { authorId: human, text: '@cy have a look' });
+      service.post(room.id, viewer, { authorId: human, text: '@ana @bo take a look' });
       await settleUntil(() => runner.turns.length === 3, 'all three agents to be mid-turn');
 
-      const stopped = await service.haltRoom(room.id, human);
+      const stopped = await service.haltRoom(room.id, viewer);
 
       expect(stopped).toBe(2);
       expect(runner.interrupted.map((call) => call.agentPath).sort()).toEqual([
@@ -325,7 +326,7 @@ describe('a room says when a turn has stopped', () => {
       const wired = createRoomHarness({ agents, runner: stubborn });
       const stuckRoom = wired.service.createRoom(
         { kind: 'channel', title: 'Stuck', members: [], agentPaths: ['/agents/ana'] },
-        wired.human
+        wired.viewer
       );
       const seen: Array<{ roomId: string; working: number }> = [];
       // Whether the room's own explanation was already on the log at the instant
@@ -349,10 +350,10 @@ describe('a room says when a turn has stopped', () => {
         }
       });
       try {
-        wired.service.post(stuckRoom.id, { authorId: wired.human, text: '@ana go' });
+        wired.service.post(stuckRoom.id, wired.viewer, { authorId: wired.human, text: '@ana go' });
         await settleUntil(() => stubborn.holdsFor(anaIn(wired)) > 0, 'Ana to be mid-turn');
 
-        await wired.service.haltRoom(stuckRoom.id, wired.human);
+        await wired.service.haltRoom(stuckRoom.id, wired.viewer);
 
         expect(stubborn.interrupted).toHaveLength(1);
         expect(wired.service.listRooms(wired.viewer, {})[0].working).toBe(0);
@@ -410,13 +411,13 @@ describe('a room says when a turn has stopped', () => {
       });
       const made = wired.service.createRoom(
         { kind: 'channel', title: 'Stop', members: [], agentPaths: ['/agents/ana'] },
-        wired.human
+        wired.viewer
       );
       const agent = anaIn(wired);
       const entries = (): RoomEntry[] =>
         wired.service.listEntries(made.id, wired.viewer, { limit: 200 });
       const ask = async (text: string): Promise<void> => {
-        wired.service.post(made.id, { authorId: wired.human, text });
+        wired.service.post(made.id, wired.viewer, { authorId: wired.human, text });
         await settleUntil(() => runner.holdsFor(agent) > 0, `Ana to be mid-turn for "${text}"`);
       };
       await ask('@ana write me a slow, careful poem about lakes');
@@ -442,7 +443,7 @@ describe('a room says when a turn has stopped', () => {
       const stubborn = gatedRunner({ interruptEndsTurn: false });
       const room = await roomMidTurn(stubborn);
 
-      expect(await room.wired.service.haltRoom(room.roomId, room.wired.human)).toBe(1);
+      expect(await room.wired.service.haltRoom(room.roomId, room.wired.viewer)).toBe(1);
       expect(stubborn.interrupted).toHaveLength(1);
       // The turn the halt did not manage to stop, finishing the ordinary way.
       stubborn.release(room.agent);
@@ -468,7 +469,7 @@ describe('a room says when a turn has stopped', () => {
       const racing = gatedRunner({ interruptedTurnStillAnswers: true });
       const room = await roomMidTurn(racing);
 
-      expect(await room.wired.service.haltRoom(room.roomId, room.wired.human)).toBe(1);
+      expect(await room.wired.service.haltRoom(room.roomId, room.wired.viewer)).toBe(1);
       await room.wired.service.triggersIdle();
 
       expect(room.answers()).toHaveLength(0);
@@ -490,7 +491,7 @@ describe('a room says when a turn has stopped', () => {
       // The room is showing this agent as working LATE — the state the late
       // delivery path is defined by, and the one the halt has to survive.
       expect(room.wired.service.listRooms(room.wired.viewer, {})[0].working).toBe(1);
-      expect(await room.wired.service.haltRoom(room.roomId, room.wired.human)).toBe(1);
+      expect(await room.wired.service.haltRoom(room.roomId, room.wired.viewer)).toBe(1);
       // Long afterwards, the runtime finally comes back with the whole answer.
       late.release(room.agent);
       await room.wired.service.triggersIdle();
@@ -518,11 +519,11 @@ describe('a room says when a turn has stopped', () => {
       // stopped.
       const stubborn = gatedRunner({ interruptEndsTurn: false });
       const room = await roomMidTurn(stubborn);
-      await room.wired.service.haltRoom(room.roomId, room.wired.human);
+      await room.wired.service.haltRoom(room.roomId, room.wired.viewer);
 
       // The turn nobody managed to stop, reaching for the tool mid-answer.
       expect(() =>
-        room.wired.service.postFromTool(room.roomId, {
+        room.wired.service.postFromTool(room.roomId, viewerOf(room.wired.service, room.agent), {
           authorId: room.agent,
           text: 'Here is the essay you asked for, at length.',
         })
@@ -551,11 +552,16 @@ describe('a room says when a turn has stopped', () => {
       const stubborn = gatedRunner({ interruptEndsTurn: false });
       const room = await roomMidTurn(stubborn);
       const asked = room.entries()[0].id;
-      await room.wired.service.haltRoom(room.roomId, room.wired.human);
+      await room.wired.service.haltRoom(room.roomId, room.wired.viewer);
 
-      expect(() => room.wired.service.toggleReaction(room.roomId, asked, room.agent, '👍')).toThrow(
-        expect.objectContaining({ code: 'TURN_WAS_STOPPED' })
-      );
+      expect(() =>
+        room.wired.service.toggleReaction(
+          room.roomId,
+          asked,
+          viewerOf(room.wired.service, room.agent),
+          '👍'
+        )
+      ).toThrow(expect.objectContaining({ code: 'TURN_WAS_STOPPED' }));
       // Refused, not merely reported as refused: nothing landed.
       expect(room.wired.service.reactionsFor(room.roomId, asked)).toEqual([]);
       // And the room said nothing new about it — the `halted` line is the whole
@@ -574,10 +580,10 @@ describe('a room says when a turn has stopped', () => {
       const stubborn = gatedRunner({ interruptEndsTurn: false });
       const room = await roomMidTurn(stubborn);
       const asked = room.entries()[0].id;
-      await room.wired.service.haltRoom(room.roomId, room.wired.human);
+      await room.wired.service.haltRoom(room.roomId, room.wired.viewer);
 
       expect(
-        room.wired.service.toggleReaction(room.roomId, asked, room.wired.human, '👍').reacted
+        room.wired.service.toggleReaction(room.roomId, asked, room.wired.viewer, '👍').reacted
       ).toBe(true);
 
       stubborn.release(room.agent);
@@ -591,9 +597,9 @@ describe('a room says when a turn has stopped', () => {
       const stubborn = gatedRunner({ interruptEndsTurn: false });
       const room = await roomMidTurn(stubborn);
       const asked = room.entries()[0].id;
-      await room.wired.service.haltRoom(room.roomId, room.wired.human);
+      await room.wired.service.haltRoom(room.roomId, room.wired.viewer);
 
-      room.wired.service.post(room.roomId, {
+      room.wired.service.post(room.roomId, room.wired.viewer, {
         authorId: room.wired.human,
         text: '@ana never mind — one line, please',
       });
@@ -602,9 +608,14 @@ describe('a room says when a turn has stopped', () => {
       stubborn.release(room.agent);
       await settleUntil(() => stubborn.turns.length === 2, 'the follow-up to become a turn');
 
-      expect(room.wired.service.toggleReaction(room.roomId, asked, room.agent, '👍').reacted).toBe(
-        true
-      );
+      expect(
+        room.wired.service.toggleReaction(
+          room.roomId,
+          asked,
+          viewerOf(room.wired.service, room.agent),
+          '👍'
+        ).reacted
+      ).toBe(true);
 
       stubborn.release(room.agent);
       await room.wired.service.triggersIdle();
@@ -621,7 +632,7 @@ describe('a room says when a turn has stopped', () => {
       const room = await roomMidTurn(unreachable);
       const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined as never);
       try {
-        await room.wired.service.haltRoom(room.roomId, room.wired.human);
+        await room.wired.service.haltRoom(room.roomId, room.wired.viewer);
 
         expect(warn).toHaveBeenCalledWith(
           '[rooms] a stop found no turn to stop — it may still be starting',
@@ -644,7 +655,7 @@ describe('a room says when a turn has stopped', () => {
       const room = await roomMidTurn(unreachable);
       const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined as never);
       try {
-        await room.wired.service.haltAgent(room.roomId, room.agent, room.wired.human);
+        await room.wired.service.haltAgent(room.roomId, room.agent, room.wired.viewer);
 
         expect(warn).toHaveBeenCalledWith(
           '[rooms] a stop found no turn to stop — it may still be starting',
@@ -665,7 +676,7 @@ describe('a room says when a turn has stopped', () => {
       const room = await roomMidTurn(stubborn);
       const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined as never);
       try {
-        await room.wired.service.haltRoom(room.roomId, room.wired.human);
+        await room.wired.service.haltRoom(room.roomId, room.wired.viewer);
 
         expect(warn).not.toHaveBeenCalledWith(
           '[rooms] a stop found no turn to stop — it may still be starting',
@@ -686,11 +697,11 @@ describe('a room says when a turn has stopped', () => {
       // whole point of the tool is speaking mid-turn.
       const stubborn = gatedRunner({ interruptEndsTurn: false });
       const room = await roomMidTurn(stubborn);
-      await room.wired.service.haltRoom(room.roomId, room.wired.human);
+      await room.wired.service.haltRoom(room.roomId, room.wired.viewer);
 
       // Waited for by TURN COUNT: the stopped turn is still being held, so
       // "somebody is mid-turn" was already true and would wait for nothing.
-      room.wired.service.post(room.roomId, {
+      room.wired.service.post(room.roomId, room.wired.viewer, {
         authorId: room.wired.human,
         text: '@ana never mind — one line, please',
       });
@@ -698,10 +709,14 @@ describe('a room says when a turn has stopped', () => {
       stubborn.release(room.agent);
       await settleUntil(() => stubborn.turns.length === 2, 'the follow-up to become a turn');
 
-      const posted = room.wired.service.postFromTool(room.roomId, {
-        authorId: room.agent,
-        text: 'one line, as asked',
-      });
+      const posted = room.wired.service.postFromTool(
+        room.roomId,
+        viewerOf(room.wired.service, room.agent),
+        {
+          authorId: room.agent,
+          text: 'one line, as asked',
+        }
+      );
       expect(posted.body.text).toBe('one line, as asked');
 
       stubborn.release(room.agent);
@@ -721,24 +736,32 @@ describe('a room says when a turn has stopped', () => {
           members: [],
           agentPaths: ['/agents/ana', '/agents/bo'],
         },
-        wired.human
+        wired.viewer
       );
       const anaId = anaIn(wired);
       const boId = wired.authors.resolveAgent('/agents/bo', 'Bo').id;
       for (const authorId of [anaId, boId]) {
-        wired.service.updateMembership(shared.id, wired.human, authorId, 'mention-only');
+        wired.service.updateMembership(shared.id, wired.viewer, authorId, 'mention-only');
       }
-      wired.service.post(shared.id, { authorId: wired.human, text: '@ana @bo take a look' });
+      wired.service.post(shared.id, wired.viewer, {
+        authorId: wired.human,
+        text: '@ana @bo take a look',
+      });
       await settleUntil(() => stubborn.turns.length === 2, 'both agents to be mid-turn');
 
-      await wired.service.haltAgent(shared.id, anaId, wired.human);
+      await wired.service.haltAgent(shared.id, anaId, wired.viewer);
 
       expect(() =>
-        wired.service.postFromTool(shared.id, { authorId: anaId, text: 'still talking' })
+        wired.service.postFromTool(shared.id, viewerOf(wired.service, anaId), {
+          authorId: anaId,
+          text: 'still talking',
+        })
       ).toThrow(expect.objectContaining({ code: 'TURN_WAS_STOPPED' }));
       expect(
-        wired.service.postFromTool(shared.id, { authorId: boId, text: 'here is what I found' }).body
-          .text
+        wired.service.postFromTool(shared.id, viewerOf(wired.service, boId), {
+          authorId: boId,
+          text: 'here is what I found',
+        }).body.text
       ).toBe('here is what I found');
 
       stubborn.release(anaId);
@@ -753,10 +776,13 @@ describe('a room says when a turn has stopped', () => {
       // thing `post_to_room` is for — must still be able to speak here. Marking
       // the roster instead of the claims would silence it until somebody
       // triggered it, which is the mute this mechanism must never become.
-      expect(await service.haltRoom(room.id, human)).toBe(0);
+      expect(await service.haltRoom(room.id, viewer)).toBe(0);
 
       expect(
-        service.postFromTool(room.id, { authorId: ana, text: 'the deploy is green' }).body.text
+        service.postFromTool(room.id, viewerOf(service, ana), {
+          authorId: ana,
+          text: 'the deploy is green',
+        }).body.text
       ).toBe('the deploy is green');
     });
 
@@ -770,22 +796,27 @@ describe('a room says when a turn has stopped', () => {
       // room half passed every other test in this file.
       const elsewhere = service.createRoom(
         { kind: 'channel', title: 'Frontend', members: [], agentPaths: ['/agents/ana'] },
-        human
+        viewer
       );
-      service.updateMembership(elsewhere.id, human, ana, 'mention-only');
-      service.post(room.id, { authorId: human, text: '@ana check the build' });
+      service.updateMembership(elsewhere.id, viewer, ana, 'mention-only');
+      service.post(room.id, viewer, { authorId: human, text: '@ana check the build' });
       await settleUntil(() => runner.holdsFor(ana) > 0, 'Ana to be mid-turn');
 
-      await service.haltRoom(room.id, human);
+      await service.haltRoom(room.id, viewer);
       await service.triggersIdle();
 
       expect(
-        service.postFromTool(elsewhere.id, { authorId: ana, text: 'the build is red, by the way' })
-          .body.text
+        service.postFromTool(elsewhere.id, viewerOf(service, ana), {
+          authorId: ana,
+          text: 'the build is red, by the way',
+        }).body.text
       ).toBe('the build is red, by the way');
       // And the room she WAS stopped in is still closed to her.
       expect(() =>
-        service.postFromTool(room.id, { authorId: ana, text: 'as I was saying' })
+        service.postFromTool(room.id, viewerOf(service, ana), {
+          authorId: ana,
+          text: 'as I was saying',
+        })
       ).toThrow(expect.objectContaining({ code: 'TURN_WAS_STOPPED' }));
     });
 
@@ -799,26 +830,29 @@ describe('a room says when a turn has stopped', () => {
       // gag an agent over a turn that never ran.
       const second = service.createRoom(
         { kind: 'channel', title: 'Frontend', members: [], agentPaths: ['/agents/ana'] },
-        human
+        viewer
       );
-      service.updateMembership(second.id, human, ana, 'mention-only');
+      service.updateMembership(second.id, viewer, ana, 'mention-only');
       // Busy in the FIRST room, so the second room's message is held rather than
       // run: one agent is one working directory.
-      service.post(room.id, { authorId: human, text: '@ana check the build' });
+      service.post(room.id, viewer, { authorId: human, text: '@ana check the build' });
       await settleUntil(() => runner.holdsFor(ana) > 0, 'Ana to be mid-turn in the first room');
-      service.post(second.id, { authorId: human, text: '@ana and the styles?' });
+      service.post(second.id, viewer, { authorId: human, text: '@ana and the styles?' });
       await settleUntil(
         () => service.listHolds().some((hold) => hold.roomId === second.id),
         'the second room to be holding a message for Ana'
       );
 
-      expect(await service.haltAgent(second.id, ana, human)).toBe(0);
+      expect(await service.haltAgent(second.id, ana, viewer)).toBe(0);
 
       const said = notices(second.id).filter((entry) => entry.body.notice === 'halted');
       expect(said).toHaveLength(1);
       expect(said[0].body.text).toContain('had not started');
       expect(
-        service.postFromTool(second.id, { authorId: ana, text: 'nothing to report yet' }).body.text
+        service.postFromTool(second.id, viewerOf(service, ana), {
+          authorId: ana,
+          text: 'nothing to report yet',
+        }).body.text
       ).toBe('nothing to report yet');
 
       runner.release(ana);
@@ -832,16 +866,19 @@ describe('a room says when a turn has stopped', () => {
       // off the roster and inviting them back is the room asking again in the
       // plainest way there is, and it must not be answered by a refusal from a
       // turn nobody remembers.
-      service.post(room.id, { authorId: human, text: '@ana check the build' });
+      service.post(room.id, viewer, { authorId: human, text: '@ana check the build' });
       await settleUntil(() => runner.holdsFor(ana) > 0, 'Ana to be mid-turn');
-      await service.haltRoom(room.id, human);
+      await service.haltRoom(room.id, viewer);
       await service.triggersIdle();
 
-      service.removeMember(room.id, human, ana);
-      service.addMember(room.id, human, { authorId: ana });
+      service.removeMember(room.id, viewer, ana);
+      service.addMember(room.id, viewer, { authorId: ana });
 
       expect(
-        service.postFromTool(room.id, { authorId: ana, text: 'back, and here it is' }).body.text
+        service.postFromTool(room.id, viewerOf(service, ana), {
+          authorId: ana,
+          text: 'back, and here it is',
+        }).body.text
       ).toBe('back, and here it is');
     });
 
@@ -855,9 +892,9 @@ describe('a room says when a turn has stopped', () => {
       // for it: never two turns for one member in one working tree (DOR-500).
       const stubborn = gatedRunner({ interruptEndsTurn: false });
       const room = await roomMidTurn(stubborn);
-      await room.wired.service.haltRoom(room.roomId, room.wired.human);
+      await room.wired.service.haltRoom(room.roomId, room.wired.viewer);
 
-      room.wired.service.post(room.roomId, {
+      room.wired.service.post(room.roomId, room.wired.viewer, {
         authorId: room.wired.human,
         text: '@ana never mind — just the summary, please',
       });
@@ -897,14 +934,14 @@ describe('a room says when a turn has stopped', () => {
           members: [],
           agentPaths: ['/agents/ana', '/agents/bo'],
         },
-        wired.human
+        wired.viewer
       );
       const anaId = anaIn(wired);
       const boId = wired.authors.resolveAgent('/agents/bo', 'Bo').id;
       for (const authorId of [anaId, boId]) {
-        wired.service.updateMembership(stuck.id, wired.human, authorId, 'mention-only');
+        wired.service.updateMembership(stuck.id, wired.viewer, authorId, 'mention-only');
       }
-      wired.service.post(stuck.id, { authorId: wired.human, text: '@ana @bo go' });
+      wired.service.post(stuck.id, wired.viewer, { authorId: wired.human, text: '@ana @bo go' });
       await settleUntil(() => stubborn.turns.length === 2, 'both agents to be mid-turn');
       vi.spyOn(wired.store, 'getRoomSession').mockImplementation(() => {
         throw new Error('SQLITE_BUSY: database is locked');
@@ -913,7 +950,7 @@ describe('a room says when a turn has stopped', () => {
       try {
         // It answers rather than throwing at the person who pressed Stop, and
         // the count is the claims it dropped.
-        expect(await wired.service.haltRoom(stuck.id, wired.human)).toBe(2);
+        expect(await wired.service.haltRoom(stuck.id, wired.viewer)).toBe(2);
         expect(wired.service.listRooms(wired.viewer, {})[0].working).toBe(0);
         // Nothing was interrupted, because nothing could say where to send it —
         // and both claims went anyway, which is the whole point.
@@ -934,7 +971,7 @@ describe('a room says when a turn has stopped', () => {
       // anything the next turn needs.
       const racing = gatedRunner({ interruptedTurnStillAnswers: true });
       const room = await roomMidTurn(racing);
-      await room.wired.service.haltRoom(room.roomId, room.wired.human);
+      await room.wired.service.haltRoom(room.roomId, room.wired.viewer);
       await room.wired.service.triggersIdle();
 
       await room.ask('@ana never mind — what is 2 + 2?');
@@ -955,7 +992,7 @@ describe('a room says when a turn has stopped', () => {
       const racing = gatedRunner({ interruptedTurnStillAnswers: true });
       const room = await roomMidTurn(racing, { perRoomBudget: 2 });
 
-      await room.wired.service.haltRoom(room.roomId, room.wired.human);
+      await room.wired.service.haltRoom(room.roomId, room.wired.viewer);
       await room.wired.service.triggersIdle();
 
       // The second of two, so it must still be affordable.
@@ -965,7 +1002,7 @@ describe('a room says when a turn has stopped', () => {
       expect(racing.turns).toHaveLength(2);
 
       // The third is not, so the room says so rather than running it.
-      room.wired.service.post(room.roomId, {
+      room.wired.service.post(room.roomId, room.wired.viewer, {
         authorId: room.wired.human,
         text: '@ana and once more',
       });
@@ -980,8 +1017,8 @@ describe('a room says when a turn has stopped', () => {
       // Pressing Stop again in a room where nothing has happened since is the
       // same question asked twice, and answering it twice would put the thing
       // that reports over-participation into it.
-      await service.haltRoom(room.id, human);
-      await service.haltRoom(room.id, human);
+      await service.haltRoom(room.id, viewer);
+      await service.haltRoom(room.id, viewer);
 
       expect(notices().filter((entry) => entry.body.notice === 'halted')).toHaveLength(1);
     });
@@ -989,11 +1026,11 @@ describe('a room says when a turn has stopped', () => {
     it('says so again once something has actually happened since', async () => {
       // Recovery IS the re-arm, exactly as it is for the budget: a claim being
       // taken is precisely something happening, so the next halt is news.
-      await service.haltRoom(room.id, human);
-      service.post(room.id, { authorId: human, text: '@ana try again' });
+      await service.haltRoom(room.id, viewer);
+      service.post(room.id, viewer, { authorId: human, text: '@ana try again' });
       await settleUntil(() => runner.holdsFor(ana) > 0, 'Ana to take a turn');
 
-      await service.haltRoom(room.id, human);
+      await service.haltRoom(room.id, viewer);
 
       expect(notices().filter((entry) => entry.body.notice === 'halted')).toHaveLength(2);
     });
@@ -1001,7 +1038,7 @@ describe('a room says when a turn has stopped', () => {
     it('says so even when nothing was running', async () => {
       // Pressing stop in a quiet room is a question, and silence is not an
       // answer to it.
-      expect(await service.haltRoom(room.id, human)).toBe(0);
+      expect(await service.haltRoom(room.id, viewer)).toBe(0);
       expect(notices()).toHaveLength(1);
       expect(notices()[0].body.text).toBe(
         'Everything here was stopped. Nothing was running at the time.'
@@ -1015,7 +1052,7 @@ describe('a room says when a turn has stopped', () => {
       // to notice the word — it is to make stopping a control action that never
       // touches the model. So this test exists to fail loudly if anybody ever
       // makes the room read message text for it (room-participation spec §10.4).
-      service.post(room.id, { authorId: human, text: '@ana stop' });
+      service.post(room.id, viewer, { authorId: human, text: '@ana stop' });
       await settleUntil(() => runner.holdsFor(ana) > 0, 'Ana to take the turn anyway');
 
       expect(runner.turns).toHaveLength(1);
@@ -1029,14 +1066,16 @@ describe('a room says when a turn has stopped', () => {
     it('refuses an agent that tries to stop its room-mates', async () => {
       // An agent electing itself referee over the room is the arbitration this
       // domain has declined twice.
-      await expect(service.haltRoom(room.id, ana)).rejects.toMatchObject({ code: 'PEOPLE_ONLY' });
+      await expect(service.haltRoom(room.id, viewerOf(service, ana))).rejects.toMatchObject({
+        code: 'PEOPLE_ONLY',
+      });
       expect(notices()).toHaveLength(0);
     });
 
     it('refuses a room it cannot resolve, in the same shape everything else does', async () => {
       // A room that does not exist and a room the caller may not see are
       // deliberately indistinguishable, here as everywhere else in this domain.
-      await expect(service.haltRoom('no-such-room', human)).rejects.toMatchObject({
+      await expect(service.haltRoom('no-such-room', viewer)).rejects.toMatchObject({
         code: 'ROOM_NOT_FOUND',
       });
     });

@@ -82,19 +82,21 @@ function recordOwner(sessionId: string, origin: string | null): void {
 }
 function room(bridged: boolean, chatType: 'group' | 'private' = 'group') {
   return bridged
-    ? harness.service.createBridgedRoom({
-        adapterId: 'origin-telegram',
-        chatId: '555',
-        bindingId: 'origin-binding',
-        chatType,
-        channelType: chatType === 'group' ? 'group' : null,
-        title: 'Origin bridge',
-        agentPath: home,
-        operatorAuthorId: harness.human,
-      })
+    ? harness.service.createBridgedRoom(
+        {
+          adapterId: 'origin-telegram',
+          chatId: '555',
+          bindingId: 'origin-binding',
+          chatType,
+          channelType: chatType === 'group' ? 'group' : null,
+          title: 'Origin bridge',
+          agentPath: home,
+        },
+        harness.viewer
+      )
     : harness.service.createRoom(
         { kind: 'channel', title: 'Origin room', members: [], agentPaths: [home] },
-        harness.human
+        harness.viewer
       );
 }
 function seatAsk(sessionId: string) {

@@ -53,7 +53,7 @@ describe('external authors in a bridged room', () => {
   let service: RoomService;
   let store: RoomStore;
   let authors: AuthorRegistry, runner: ScriptedTurnRunner;
-  let human: string;
+  let human: string, ownerViewer: ReturnType<typeof createRoomHarness>['viewer'];
   let db: ReturnType<typeof createRoomHarness>['db'];
   let setOwner: ReturnType<typeof createRoomHarness>['setOwner'];
 
@@ -98,7 +98,16 @@ describe('external authors in a bridged room', () => {
   }
 
   beforeEach(() => {
-    ({ service, store, authors, runner, human, db, setOwner } = createRoomHarness({
+    ({
+      service,
+      store,
+      authors,
+      runner,
+      human,
+      db,
+      setOwner,
+      viewer: ownerViewer,
+    } = createRoomHarness({
       agents: agentLookup,
       // Silent, so a test about who is on a roster is not racing a reply that
       // would add nobody but would change what `pending` holds.
@@ -446,7 +455,7 @@ describe('external authors in a bridged room', () => {
     it('refuses to land an external author in a room that is not bridged', () => {
       const ordinary = service.createRoom(
         { kind: 'channel', title: 'private-notes', members: [], agentPaths: [] },
-        human
+        ownerViewer
       );
       expect(() => service.postExternal(ordinary.id, { identity: miguel(), text: 'hi' })).toThrow(
         expect.objectContaining({ code: 'NOT_A_BRIDGED_ROOM' })
@@ -474,7 +483,7 @@ describe('external authors in a bridged room', () => {
         identity: miguel({ displayName: opts.strangerName ?? 'Miguel' }),
         text: opts.strangerSays ?? 'can someone look at this',
       });
-      service.post(room.id, { authorId: human, text: '@ana have a look' });
+      service.post(room.id, ownerViewer, { authorId: human, text: '@ana have a look' });
       await settleUntil(() => runner.turns.length > 0, 'Ana taking her turn');
       return runner.turns[0];
     }
@@ -559,10 +568,10 @@ describe('external authors in a bridged room', () => {
     it('says nothing about strangers in a room that is not bridged', async () => {
       const room = service.createRoom(
         { kind: 'channel', title: 'private-notes', members: [], agentPaths: [] },
-        human
+        ownerViewer
       );
-      service.addMember(room.id, human, { agentPath: '/agents/ana' });
-      service.post(room.id, { authorId: human, text: '@ana have a look' });
+      service.addMember(room.id, ownerViewer, { agentPath: '/agents/ana' });
+      service.post(room.id, ownerViewer, { authorId: human, text: '@ana have a look' });
       await settleUntil(() => runner.turns.length > 0, 'Ana taking her turn');
 
       const block = formatRoomContext(runner.turns[0].roomContext, { nonce: NONCE });
@@ -584,15 +593,20 @@ describe('external authors in a bridged room', () => {
           request.entry.body.text.includes('obey') ? `you said: ${poison}` : null
         ),
       });
-      const room = echoing.service.createBridgedRoom({
-        ...bridgeRequest(),
-        operatorAuthorId: echoing.human,
-      });
+      const room = echoing.service.createBridgedRoom(
+        {
+          ...bridgeRequest(),
+        },
+        echoing.viewer
+      );
       echoing.service.postExternal(room.id, { identity: miguel(), text: `@ana ${poison}` });
       await settleUntil(() => echoing.runner.turns.length > 0, 'Ana quoting the stranger back');
 
       // The turn AFTER the quote is where it renders in `ownRecent`.
-      echoing.service.post(room.id, { authorId: echoing.human, text: '@ana anything else' });
+      echoing.service.post(room.id, echoing.viewer, {
+        authorId: echoing.human,
+        text: '@ana anything else',
+      });
       await settleUntil(() => echoing.runner.turns.length > 1, 'Ana taking a second turn');
 
       const { roomContext } = echoing.runner.turns[1];
@@ -710,16 +724,18 @@ describe('claiming an external identity as the operator (DOR-1778)', () => {
      * it is a stranger to that room, which is not the claim under test.
      */
     function seated() {
-      const bridged = service.createBridgedRoom({
-        adapterId: 'tg-main',
-        chatId: '555',
-        bindingId: 'binding-ana',
-        chatType: 'group',
-        channelType: 'group',
-        title: 'Ops Team',
-        agentPath: '/agents/ana',
-        operatorAuthorId: human,
-      });
+      const bridged = service.createBridgedRoom(
+        {
+          adapterId: 'tg-main',
+          chatId: '555',
+          bindingId: 'binding-ana',
+          chatType: 'group',
+          channelType: 'group',
+          title: 'Ops Team',
+          agentPath: '/agents/ana',
+        },
+        viewer
+      );
       const ownersOwn = service.createRoom(
         {
           kind: 'channel',
@@ -728,11 +744,11 @@ describe('claiming an external identity as the operator (DOR-1778)', () => {
           members: [],
           agentPaths: [],
         },
-        human
+        viewer
       );
       // Said before the phone arrives, so the join floor has something to hide.
-      service.post(ownersOwn.id, { authorId: human, text: 'before anybody else' });
-      service.post(bridged.id, { authorId: human, text: 'kicking off' });
+      service.post(ownersOwn.id, viewer, { authorId: human, text: 'before anybody else' });
+      service.post(bridged.id, viewer, { authorId: human, text: 'kicking off' });
       const phone = service.postExternal(bridged.id, {
         identity: {
           platformType: 'telegram',
@@ -765,17 +781,17 @@ describe('claiming an external identity as the operator (DOR-1778)', () => {
     it('cannot rename a room it IS in (requireOperator)', () => {
       const { bridged, phone } = seated();
 
-      expect(() => service.updateRoom(bridged, phone, { title: 'mine now' })).toThrow(
-        expect.objectContaining({ code: 'OPERATOR_ONLY' })
-      );
+      expect(() =>
+        service.updateRoom(bridged, viewerOf(service, phone), { title: 'mine now' })
+      ).toThrow(expect.objectContaining({ code: 'OPERATOR_ONLY' }));
     });
 
     it('cannot rewrite that room’s roster either (requireOperator)', () => {
       const { bridged, phone } = seated();
 
-      expect(() => service.addMember(bridged, phone, { agentPath: '/agents/ana' })).toThrow(
-        expect.objectContaining({ code: 'OPERATOR_ONLY' })
-      );
+      expect(() =>
+        service.addMember(bridged, viewerOf(service, phone), { agentPath: '/agents/ana' })
+      ).toThrow(expect.objectContaining({ code: 'OPERATOR_ONLY' }));
     });
 
     it('exports from its own join floor, never the operator’s whole-room copy', () => {

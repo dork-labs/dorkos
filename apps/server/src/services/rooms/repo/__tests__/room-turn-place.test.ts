@@ -52,6 +52,7 @@ import {
 } from '../room-turn-place.js';
 import type { AuthorRecord } from '../../author-registry.js';
 import { removeFixtureTree, silenceGitAutoMaintenance } from './fixture-git.js';
+import { viewerOfId } from '../../__tests__/room-viewers.js';
 
 const ROOM_ID = '01ROOMAAAAAAAAAAAAAAAAAAAA';
 const OPERATOR = 'author-operator';
@@ -216,7 +217,7 @@ describe('room turn placement and grants', () => {
   }
 
   it('stands the turn at home and grants exactly the six folders in a room with files', async () => {
-    await service.enable(ROOM_ID, OPERATOR);
+    await service.enable(ROOM_ID, viewerOfId(OPERATOR));
 
     const place = await resolveRoomTurnPlace(manager, ROOM_ID, ana, 'Ana');
 
@@ -248,7 +249,7 @@ describe('room turn placement and grants', () => {
   });
 
   it('never grants the shared hooks, config or info — nor all of .git', async () => {
-    await service.enable(ROOM_ID, OPERATOR);
+    await service.enable(ROOM_ID, viewerOfId(OPERATOR));
     const { additionalDirectories: grants } = await resolveRoomTurnPlace(
       manager,
       ROOM_ID,
@@ -278,7 +279,7 @@ describe('room turn placement and grants', () => {
   });
 
   it('lets a sandboxed shell commit and sync in its copy with nothing but the grants', async () => {
-    await service.enable(ROOM_ID, OPERATOR);
+    await service.enable(ROOM_ID, viewerOfId(OPERATOR));
     const place = await resolveRoomTurnPlace(manager, ROOM_ID, ana, 'Ana');
     const copy = place.worktree!;
     // Main moves on first, so `git merge main` has something to bring in.
@@ -304,7 +305,7 @@ describe('room turn placement and grants', () => {
     // detached one keeps writing `repo/.git` after the server's call returns.
     // Asked of the server's own git, so it is the effective setting a commit or
     // merge runs with. Seeded: dropping either setting reddens this.
-    await service.enable(ROOM_ID, OPERATOR);
+    await service.enable(ROOM_ID, viewerOfId(OPERATOR));
     const repo = store.repoPath(ROOM_ID);
     const home = store.homeDir(ROOM_ID);
 
@@ -313,7 +314,7 @@ describe('room turn placement and grants', () => {
   });
 
   it('refuses a sandboxed shell a hook or a config edit in the room`s shared git', async () => {
-    await service.enable(ROOM_ID, OPERATOR);
+    await service.enable(ROOM_ID, viewerOfId(OPERATOR));
     const place = await resolveRoomTurnPlace(manager, ROOM_ID, ana, 'Ana');
     const git = path.join(store.repoPath(ROOM_ID), '.git');
     sandboxTo(place.additionalDirectories);
@@ -334,7 +335,7 @@ describe('room turn placement and grants', () => {
   it('runs no hook planted in the room`s shared hooks folder, in the server`s merge', async () => {
     // What an UNsandboxed shell could plant (spec §5.2). A config pointing hook
     // lookup elsewhere is refused outright — see the config cases below.
-    await service.enable(ROOM_ID, OPERATOR);
+    await service.enable(ROOM_ID, viewerOfId(OPERATOR));
     const place = await resolveRoomTurnPlace(manager, ROOM_ID, ana, 'Ana');
     const repo = store.repoPath(ROOM_ID);
     const git = path.join(repo, '.git');
@@ -378,7 +379,7 @@ describe('room turn placement and grants', () => {
     // what the config defines. Seeded: skipping the audit in `runGitRaw` reddens
     // the filter-on-merge case (the smudge runs as the server).
     async function armed(key: string, value: string) {
-      await service.enable(ROOM_ID, OPERATOR);
+      await service.enable(ROOM_ID, viewerOfId(OPERATOR));
       const place = await resolveRoomTurnPlace(manager, ROOM_ID, ana, 'Ana');
       const copy = place.worktree!;
       const marker = path.join(scratch, `ran-${key.replace(/\W/g, '-')}`);
@@ -480,7 +481,7 @@ describe('room turn placement and grants', () => {
     // a git folder it controls, whose config names a filter program, an
     // ordinary `git status` would run that program as the server — unless the
     // server's git is pinned to the room's own storage.
-    await service.enable(ROOM_ID, OPERATOR);
+    await service.enable(ROOM_ID, viewerOfId(OPERATOR));
     const place = await resolveRoomTurnPlace(manager, ROOM_ID, ana, 'Ana');
     const copy = place.worktree!;
     const marker = path.join(scratch, 'filter-ran');
@@ -517,7 +518,7 @@ describe('room turn placement and grants', () => {
     // program and a `.gitattributes` naming it: a plain `git status` in the
     // copy recurses into the submodule and runs that program as the server.
     // The worktree pin does not help — the submodule's git folder is its own.
-    await service.enable(ROOM_ID, OPERATOR);
+    await service.enable(ROOM_ID, viewerOfId(OPERATOR));
     const place = await resolveRoomTurnPlace(manager, ROOM_ID, ana, 'Ana');
     const copy = place.worktree!;
     const marker = path.join(scratch, 'submodule-filter-ran');
@@ -554,7 +555,7 @@ describe('room turn placement and grants', () => {
     // is only a program when a config the SERVER reads defines it — and the
     // only such config is `repo/.git/config`, which no agent is granted. So a
     // merge of a branch carrying such attributes runs nothing.
-    await service.enable(ROOM_ID, OPERATOR);
+    await service.enable(ROOM_ID, viewerOfId(OPERATOR));
     const place = await resolveRoomTurnPlace(manager, ROOM_ID, ana, 'Ana');
     const copy = place.worktree!;
     const marker = path.join(scratch, 'driver-ran');

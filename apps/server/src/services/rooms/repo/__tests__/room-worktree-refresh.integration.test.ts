@@ -30,6 +30,7 @@ import {
   type RoomHarness,
   type ScriptedTurnRunner,
   viewerOf,
+  viewerOfId,
 } from '../../__tests__/room-test-harness.js';
 import type { RoomTurnRequest, RoomTurnResult } from '../../room-turn-port.js';
 import { RoomRepoStore } from '../room-repo-store.js';
@@ -153,15 +154,15 @@ describe('an agent’s copy of the room’s files is brought up to date at turn 
   async function openRoom(): Promise<RoomWithRoster> {
     const room = harness.service.createRoom(
       { kind: 'channel', title: 'Release train', members: [], agentPaths: [anaPath, boPath] },
-      harness.human
+      harness.viewer
     );
-    await repos.enable(room.id, harness.human);
+    await repos.enable(room.id, harness.viewer);
     return room;
   }
 
   /** Ask one agent something, and wait for every turn it causes. */
   async function ask(roomId: string, text: string): Promise<void> {
-    harness.service.post(roomId, { authorId: harness.human, text });
+    harness.service.post(roomId, harness.viewer, { authorId: harness.human, text });
     await harness.service.triggersIdle();
   }
 
@@ -216,7 +217,9 @@ describe('an agent’s copy of the room’s files is brought up to date at turn 
 
     // Ana works in her copy and merges.
     await commitIn(anaCopy, 'PLAN.md', '# plan v1\n', 'Plan v1');
-    await merges.merge(room.id, authorIdOf(room.id, anaPath), { summary: 'Add the plan' });
+    await merges.merge(room.id, viewerOfId(authorIdOf(room.id, anaPath)), {
+      summary: 'Add the plan',
+    });
 
     // Bo's next turn finds his clean copy brought up to date, and is told so.
     await ask(room.id, '@bo what changed?');
@@ -233,7 +236,7 @@ describe('an agent’s copy of the room’s files is brought up to date at turn 
     // Only Bo's launch-time refresh is under test; another Ana turn repeats its reads.
     await runGit(['merge', '--ff-only', '--quiet', 'main'], anaCopy, repoStore.homeDir(room.id));
     await commitIn(anaCopy, 'PLAN.md', '# plan v2\n', 'Plan v2');
-    await merges.merge(room.id, authorIdOf(room.id, anaPath), { summary: 'Plan v2' });
+    await merges.merge(room.id, viewerOfId(authorIdOf(room.id, anaPath)), { summary: 'Plan v2' });
     await writeFile(path.join(boCopy, 'PLAN.md'), '# plan, Bo’s edit\n', 'utf-8');
 
     await ask(room.id, '@bo and now?');

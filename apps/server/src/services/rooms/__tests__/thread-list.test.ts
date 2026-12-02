@@ -64,19 +64,23 @@ describe('listThreads — every thread the reader is in, across every room', () 
   const channel = (title: string): RoomWithRoster =>
     service.createRoom(
       { kind: 'channel', title, members: [], agentPaths: ['/agents/ana', '/agents/bo'] },
-      human
+      viewer
     );
 
   /** Post at the top level and answer with the entry id. */
   const post = (roomId: string, authorId: string, text: string): string => {
     tick();
-    return service.post(roomId, { authorId, text }).id;
+    return service.post(roomId, viewerOf(service, authorId), { authorId, text }).id;
   };
 
   /** Reply inside a thread. */
   const reply = (roomId: string, authorId: string, rootEntryId: string, text: string): string => {
     tick();
-    return service.post(roomId, { authorId, text, replyTo: rootEntryId }).id;
+    return service.post(roomId, viewerOf(service, authorId), {
+      authorId,
+      text,
+      replyTo: rootEntryId,
+    }).id;
   };
 
   it('lists a thread the reader replied in, counting everybody else’s replies too', () => {
@@ -152,7 +156,11 @@ describe('listThreads — every thread the reader is in, across every room', () 
     const room = channel('Backend');
     const root = post(room.id, human, 'question');
     reply(room.id, ana, root, 'one');
-    const second = service.post(room.id, { authorId: bo, text: 'two', replyTo: root });
+    const second = service.post(room.id, viewerOf(service, bo), {
+      authorId: bo,
+      text: 'two',
+      replyTo: root,
+    });
 
     expect(service.listThreads(viewer, 50)[0]!.unreadCount).toBe(2);
 
@@ -179,7 +187,7 @@ describe('listThreads — every thread the reader is in, across every room', () 
     // as `countUnread` counts it for the room's own badge. One rule, one place.
     expect(service.listThreads(viewerOf(service, ana), 50)[0]!.unreadCount).toBe(2);
 
-    service.removeMember(room.id, human, ana);
+    service.removeMember(room.id, viewer, ana);
     expect(service.listThreads(viewerOf(service, ana), 50)).toEqual([]);
 
     // And it stays gone as the conversation moves on without them — the check
@@ -195,7 +203,7 @@ describe('listThreads — every thread the reader is in, across every room', () 
     reply(room.id, ana, root, 'answer');
     expect(service.listThreads(viewer, 50)).toHaveLength(1);
 
-    service.updateRoom(room.id, human, { archived: true });
+    service.updateRoom(room.id, viewer, { archived: true });
     expect(service.listThreads(viewer, 50)).toEqual([]);
   });
 
@@ -225,7 +233,7 @@ describe('listThreads — every thread the reader is in, across every room', () 
     // room row from, so the thread row and the DM row below it cannot disagree.
     const dm = service.createRoom(
       { kind: 'dm', title: 'Ana', members: [], agentPaths: ['/agents/ana'] },
-      human
+      viewer
     );
     const root = post(dm.id, human, 'can you summarise yesterday?');
     reply(dm.id, ana, root, 'here it is');

@@ -411,6 +411,8 @@ export function createAdapterRoutes(deps: AdapterRouteDeps): Hono<ApiEnv> {
     }
 
     let updated: Awaited<ReturnType<typeof bindingStore.update>>;
+    // Whether a refusal may carry its detail: the rooms domain's table words it, either way.
+    const detailed = () => refuseUnlessAccountOwner(honoRequestFacts(c)) === undefined;
 
     if (bridgingOn && existing && lifecycle) {
       // A bridged binding must carry a `chatId` — the merged-state check above
@@ -451,12 +453,7 @@ export function createAdapterRoutes(deps: AdapterRouteDeps): Hono<ApiEnv> {
         });
       } catch (err) {
         // The rooms domain's own table words a refusal and logs anything else.
-        return sendRoomError(
-          c,
-          err,
-          'bridge a chat route',
-          () => refuseUnlessAccountOwner(honoRequestFacts(c)) === undefined
-        );
+        return sendRoomError(c, err, 'bridge a chat route', detailed);
       }
       // The lifecycle already flipped `bridge`/`roomId`; apply any other fields
       // the same PATCH carried on top, then read back the fully-updated row.
@@ -465,7 +462,12 @@ export function createAdapterRoutes(deps: AdapterRouteDeps): Hono<ApiEnv> {
       }
       updated = bindingStore.getById(existing.id);
     } else if (bridgingOff && existing && lifecycle) {
-      await lifecycle.unbridge(existing.id);
+      // A person asked: while the owner account cannot be read, the one named refusal.
+      try {
+        await lifecycle.unbridge(existing.id, { requested: true });
+      } catch (err) {
+        return sendRoomError(c, err, 'unbridge a chat route', detailed);
+      }
       if (Object.keys(updates).length > 0) {
         try {
           await bindingStore.update(existing.id, updates as BindingUpdate, stillNarrows);

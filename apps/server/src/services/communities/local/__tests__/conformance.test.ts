@@ -126,7 +126,7 @@ async function seedRoom(adapter: CommunityAdapter): Promise<string> {
     text: 'an answer, inside a thread',
     parentEntryId: first.entryId,
   });
-  harness.service.addMember(room.roomId, harness.human, {
+  harness.service.addMember(room.roomId, harness.viewer, {
     agentPath: PLANTED_AGENT_PATH,
     responseMode: 'silent',
   });

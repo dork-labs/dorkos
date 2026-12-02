@@ -41,7 +41,7 @@ router.post('/reseat', (c) => {
       await getRoomService().reseatAgent(
         c.req.param('id')!,
         c.req.param('authorId')!,
-        caller().id,
+        caller.viewer(),
         {
           ...(body.account !== undefined ? { accountId: body.account } : {}),
         }
