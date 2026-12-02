@@ -4,7 +4,11 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { listCapabilitiesResultSchema } from '../../../core/self-description/catalog-projection.js';
+import { capabilitiesDomain } from '../../../core/self-description/capabilities-domain.js';
+import {
+  listCapabilitiesInputSchema,
+  listCapabilitiesResultSchema,
+} from '../../../core/self-description/catalog-projection.js';
 import { LOOPBACK_HIDDEN_TOOL_NAMES } from '../../../../startup/agent-tool-reach/loopback-hidden-tools.js';
 import { createDorkOsToolServer } from '../../claude-code/mcp-tools/index.js';
 import { TranscriptReader } from '../../claude-code/sessions/transcript-reader.js';
@@ -17,6 +21,10 @@ import { nativeToolsWitness, type NativeToolsWitness } from './native-tools-witn
 
 const CLIENT_ID = { name: 'runtime-tools-witness', version: '1' };
 const CATALOG_INPUT = { domain: 'capabilities', detail: 'full' };
+const CATALOG_INPUT_SCHEMA = z.toJSONSchema(listCapabilitiesInputSchema.strict(), {
+  target: 'draft-7',
+  io: 'input',
+});
 const httpEntrySchema = z.object({
   url: z.string(),
   headers: z.record(z.string(), z.string()),
@@ -41,10 +49,22 @@ function expectCatalog(result: unknown) {
   ]);
 }
 
-/** Check the catalog and the groups whose loopback exposure is pending. */
-function expectExposure(names: string[], audience: 'claude' | 'loopback') {
+interface ListedTool {
+  name: string;
+  description?: string;
+  inputSchema: unknown;
+}
+
+/** Check the common catalog contract and the groups still hidden on loopback. */
+function expectExposure(tools: readonly ListedTool[], audience: 'claude' | 'loopback') {
+  const names = tools.map(({ name }) => name);
   expect(new Set(names).size).toBe(names.length);
   expect(names).toContain('list_capabilities');
+  const definition = capabilitiesDomain.capabilities.find(({ id }) => id === 'capabilities.list');
+  expect(definition).toBeDefined();
+  const catalog = tools.find(({ name }) => name === 'list_capabilities');
+  expect(catalog?.description).toBe(definition?.description);
+  expect(catalog?.inputSchema).toEqual(CATALOG_INPUT_SCHEMA);
   if (audience === 'claude') {
     // A positive reference for the loopback boundary, on the same registry.
     expect(names).toContain('session_start');
@@ -124,10 +144,7 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
         server.instance.connect(serverTransport),
         client.connect(clientTransport),
       ]);
-      expectExposure(
-        (await client.listTools()).tools.map((tool) => tool.name),
-        'claude'
-      );
+      expectExposure((await client.listTools()).tools, 'claude');
       expectCatalog(await client.callTool({ name: 'list_capabilities', arguments: CATALOG_INPUT }));
     } finally {
       await Promise.allSettled([client.close(), server.instance.close()]);
@@ -146,10 +163,7 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
       await client.connect(
         new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } })
       );
-      expectExposure(
-        (await client.listTools()).tools.map((tool) => tool.name),
-        'loopback'
-      );
+      expectExposure((await client.listTools()).tools, 'loopback');
       expectCatalog(await client.callTool({ name: 'list_capabilities', arguments: CATALOG_INPUT }));
       expect((await client.callTool({ name: 'session_start', arguments: {} })).isError).toBe(true);
       // Same client and binding, now without a live run to authorize the call.
@@ -177,7 +191,11 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
       try {
         expect(assembly.hostConnected).toBe(true);
         expectExposure(
-          assembly.tools.map((tool) => tool.name),
+          assembly.tools.map(({ name, description, schema }) => ({
+            name,
+            description,
+            inputSchema: schema,
+          })),
           'loopback'
         );
         const catalog = assembly.tools.find((tool) => tool.name === 'list_capabilities');
