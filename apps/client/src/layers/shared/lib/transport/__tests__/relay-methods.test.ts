@@ -29,6 +29,14 @@ describe('createRelayMethods', () => {
         { url: '/api/relay/bindings/b1', method: 'PATCH', body: '{"label":"Ops"}' },
       ],
       [
+        () => methods.deleteBinding('b 1/x'),
+        { url: '/api/relay/bindings/b%201%2Fx', method: 'DELETE', body: undefined },
+      ],
+      [
+        () => methods.removeRelayAdapter('tg 1'),
+        { url: '/api/relay/adapters/tg%201', method: 'DELETE', body: undefined },
+      ],
+      [
         () => methods.toggleRelayAdapter('tg', true),
         { url: '/api/relay/adapters/tg/enabled', method: 'PUT', body: undefined },
       ],

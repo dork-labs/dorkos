@@ -28,11 +28,17 @@ async function contextFor(operatorTimeZone?: string): Promise<RoomContextData> {
   });
   const room = harness.service.createRoom(
     { kind: 'channel', title: 'Release train', members: [], agentPaths: ['/agents/ana'] },
-    harness.human
+    harness.viewer
   );
-  harness.service.updateRoom(room.id, harness.human, { leadAuthorId: null });
-  harness.service.post(room.id, { authorId: harness.human, text: 'ship it this afternoon' });
-  harness.service.post(room.id, { authorId: harness.human, text: '@ana can you take this?' });
+  harness.service.updateRoom(room.id, harness.viewer, { leadAuthorId: null });
+  harness.service.post(room.id, harness.viewer, {
+    authorId: harness.human,
+    text: 'ship it this afternoon',
+  });
+  harness.service.post(room.id, harness.viewer, {
+    authorId: harness.human,
+    text: '@ana can you take this?',
+  });
   await harness.service.triggersIdle();
   const turn = runner.turns.at(-1);
   if (!turn?.roomContext) throw new Error('Ana was never asked');

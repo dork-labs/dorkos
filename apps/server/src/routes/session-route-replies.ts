@@ -18,6 +18,7 @@ import { modeRaises, wifiRaiseRefusal } from '../services/core/auth/sessions/wif
 import type { AccountNotAllowedError } from '../services/core/usage/account-eligibility.js';
 import type { SessionLaunchRefusal } from '../services/session/launch/launch-session.js';
 import { chatRiseFacts } from '../services/core/turn-power/chat-rise-facts.js';
+import { PACKAGE_COMMAND_UNAVAILABLE } from '../services/session/package-commands/package-command-turn.js';
 
 /**
  * The answer to a chat id that does not parse.
@@ -108,6 +109,10 @@ export function launchRefusalReply(c: Context<ApiEnv>, result: SessionLaunchRefu
     return problem(c, 'protected_folder', { detail });
   }
   if (result.launcherRefused) return problem(c, 'desk_not_own', { detail, status: 403 });
+  // The installed command the person picked is gone or changed (DOR-4440).
+  if (result.refused === PACKAGE_COMMAND_UNAVAILABLE) {
+    return problem(c, 'package_command_unavailable', { detail });
+  }
   // A turn refused for WHERE it would stand is a conflict with the session.
   if (result.refused === 'ROOM_SESSION_MOVED') return problem(c, 'room_session_moved', { detail });
   if (result.refused === 'DESK_NOT_OWN') return problem(c, 'desk_not_own', { detail });

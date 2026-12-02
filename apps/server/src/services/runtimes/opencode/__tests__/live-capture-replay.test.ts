@@ -305,7 +305,8 @@ describe('live capture: the stream dies with the child still running', () => {
       toolCallId: 'per_fef50a146001jQshzG9Vh6W93z',
       toolName: 'bash',
       title: 'The general subagent needs permission',
-      input: '{"patterns":["ls -F"],"command":"ls -F"}',
+      // The call's own input arrives before its ask, so the ask says where it runs: no workdir.
+      input: '{"patterns":["ls -F"],"command":"ls -F","dorkosWorkdir":null}',
     });
     expect(StreamEventSchema.safeParse(approvals[0]).success).toBe(true);
     // Answering it means answering the CHILD session — the reply route is

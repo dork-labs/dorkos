@@ -96,7 +96,7 @@ export function envelopeFor(opts: EnvelopeOpts): RelayEnvelope {
 export function bridgeRequest(
   harness: RoomHarness,
   overrides: Partial<CreateBridgedRoomRequest> = {}
-): CreateBridgedRoomRequest {
+): Omit<CreateBridgedRoomRequest, 'operatorAuthorId'> {
   return {
     adapterId: ADAPTER,
     chatId: '555',
@@ -105,7 +105,6 @@ export function bridgeRequest(
     channelType: 'group',
     title: 'Ops Team',
     agentPath: AGENT_PATH,
-    operatorAuthorId: harness.human,
     ...overrides,
   };
 }
@@ -154,7 +153,7 @@ export function makeIngest(harness: RoomHarness): ChatBridge {
       bridges: harness.bridges,
       bindings,
       chatNotice,
-      operatorAuthorId: () => harness.human,
+      ownerViewer: { orRefuse: () => harness.viewer, orWait: () => harness.viewer },
     }),
     chatNotice,
   });

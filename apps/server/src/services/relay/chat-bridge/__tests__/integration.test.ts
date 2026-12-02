@@ -48,7 +48,7 @@ describe('chat bridge — full inbound → room → turn → outbound (chats-as-
   let publish: ReturnType<typeof vi.fn>;
   let integration: { ingest: ChatBridge; delivery: ChatBridgeDelivery; catchUp: BridgeCatchUp };
 
-  function bridgeRequest(): CreateBridgedRoomRequest {
+  function bridgeRequest(): Omit<CreateBridgedRoomRequest, 'operatorAuthorId'> {
     return {
       adapterId: ADAPTER,
       chatId: CHAT_ID,
@@ -57,7 +57,6 @@ describe('chat bridge — full inbound → room → turn → outbound (chats-as-
       channelType: null,
       title: 'Miguel',
       agentPath: AGENT_PATH,
-      operatorAuthorId: harness.human,
     };
   }
 
@@ -112,7 +111,7 @@ describe('chat bridge — full inbound → room → turn → outbound (chats-as-
       bridges: harness.bridges,
       bindings: bindingWriter,
       chatNotice,
-      operatorAuthorId: () => harness.human,
+      ownerViewer: { orRefuse: () => harness.viewer, orWait: () => harness.viewer },
     });
     const ingest = new ChatBridge({
       rooms: harness.service,
@@ -146,7 +145,7 @@ describe('chat bridge — full inbound → room → turn → outbound (chats-as-
   });
 
   it('an inbound message becomes a post, the turn answers, and the answer reaches the platform — the inbound never round-trips', async () => {
-    const room = harness.service.createBridgedRoom(bridgeRequest());
+    const room = harness.service.createBridgedRoom(bridgeRequest(), harness.viewer);
 
     // Inbound: a real ingest writes the room post and triggers a real turn.
     const result = await integration.ingest.ingest(
@@ -187,7 +186,7 @@ describe('chat bridge — full inbound → room → turn → outbound (chats-as-
   });
 
   it('post_to_room cannot send an agent post outside when the bridge cannot initiate', async () => {
-    const room = harness.service.createBridgedRoom(bridgeRequest());
+    const room = harness.service.createBridgedRoom(bridgeRequest(), harness.viewer);
     binding = makeBinding({ canInitiate: false, bridge: 'room', roomId: 'room-under-test' });
     const author = harness.authors.resolveAgent(AGENT_PATH, 'Ana');
     const sessionId = 'bridge-seat-post-fixture';

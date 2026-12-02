@@ -17,7 +17,7 @@ function open() {
   const h = createRoomHarness({ agents: AGENTS, runner: scriptedRunner(() => 'done') });
   const room = h.service.createRoom(
     { kind: 'channel', title: 'Launch', members: [], agentPaths: ['/agents/ana'] },
-    h.human
+    h.viewer
   );
   const ana = h.authors.resolveAgent('/agents/ana', 'ana').id;
   return { h, room, ana };
@@ -68,7 +68,7 @@ function handedOff(
 
 function haltedLine(w: ReturnType<typeof open>) {
   return w.h.service
-    .listEntries(w.room.id, w.h.human, { limit: 50 })
+    .listEntries(w.room.id, w.h.viewer, { limit: 50 })
     .find((entry) => entry.kind === 'notice' && entry.body.notice === 'halted')!.body;
 }
 
@@ -76,7 +76,7 @@ describe('a room Stop with handed-off work still going (DOR-5563)', () => {
   it('leaves the work running, and the line says it goes on and links its chat', async () => {
     const w = open();
     handedOff(w, 'handoff-1', 'turn_started');
-    await w.h.service.haltRoom(w.room.id, w.h.human);
+    await w.h.service.haltRoom(w.room.id, w.h.viewer);
 
     const line = haltedLine(w);
     expect(line.text).toBe(
@@ -97,7 +97,7 @@ describe('a room Stop with handed-off work still going (DOR-5563)', () => {
   it('says nothing extra once that work has finished', async () => {
     const w = open();
     handedOff(w, 'handoff-1', 'settled');
-    await w.h.service.haltRoom(w.room.id, w.h.human);
+    await w.h.service.haltRoom(w.room.id, w.h.viewer);
     expect(haltedLine(w)).toEqual({
       text: 'Everything here was stopped. Nothing was running at the time.',
       notice: 'halted',
@@ -108,7 +108,7 @@ describe('a room Stop with handed-off work still going (DOR-5563)', () => {
     const w = open();
     handedOff(w, 'handoff-1', 'turn_started');
     handedOff(w, 'handoff-2', 'turn_started', 'chat-ana-other');
-    await w.h.service.haltRoom(w.room.id, w.h.human);
+    await w.h.service.haltRoom(w.room.id, w.h.viewer);
     const line = haltedLine(w);
     expect(line.text).toContain('Handed-off work is still going in 2 chats.');
     expect(line.handedOff).toBeUndefined();

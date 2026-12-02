@@ -250,6 +250,8 @@ export interface AdapterManagerDeps {
   transcriptProbe?: BindingSubsystemDeps['transcriptProbe'];
   /** The install owner's author id, read per call (chats-as-channels §3.5, §10.9). */
   operatorAuthorId?: BindingSubsystemDeps['operatorAuthorId'];
+  /** The install owner's room viewer for the bridge's lifecycle writes (member checks G8a). */
+  ownerViewer?: BindingSubsystemDeps['ownerViewer'];
   /** The real operator-name prefix for a bridged group post, read per call (§6.7, DOR-899). */
   operatorDisplayName?: BindingSubsystemDeps['operatorDisplayName'];
   /** The room store, for outbound delivery's entry reads (chats-as-channels §6). */
@@ -440,9 +442,7 @@ export class AdapterManager {
    */
   private async initBindingSubsystem(): Promise<void> {
     if (!this.deps.relayCore || !this.deps.meshCore) {
-      logger.info(
-        '[AdapterManager] relayCore or meshCore not provided, skipping binding subsystem'
-      );
+      logger.info('[AdapterManager] no relayCore or meshCore, skipping binding subsystem');
       return;
     }
 
@@ -460,6 +460,7 @@ export class AdapterManager {
       roomBridges: this.deps.roomBridges,
       transcriptProbe: this.deps.transcriptProbe,
       operatorAuthorId: this.deps.operatorAuthorId,
+      ownerViewer: this.deps.ownerViewer,
       operatorDisplayName: this.deps.operatorDisplayName,
       roomStore: this.deps.roomStore,
       roomAuthors: this.deps.roomAuthors,

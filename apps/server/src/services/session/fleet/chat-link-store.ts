@@ -1,0 +1,214 @@
+/**
+ * The saved links between a chat and the chats that continue it on another
+ * runtime (ADR `261130-135004`, spec `chat-continues-on-another-runtime` §5).
+ *
+ * One row per new chat (`chat_links`). A person's move saves the summary of the
+ * old chat on the row as the new chat's seed; the turn port takes it with the
+ * person's first message there ({@link ChatLinkStore.takeSeed}), in the
+ * transaction that saves that message, so it is sent once.
+ *
+ * @module services/session/fleet/chat-link-store
+ */
+import {
+  and,
+  chatLinks,
+  count,
+  desc,
+  eq,
+  isNotNull,
+  isNull,
+  type ChatLinkRow,
+  type Db,
+  type DbTransaction,
+} from '@dorkos/db';
+import { SEED_CONTEXT_MAX_LENGTH } from '@dorkos/shared/schemas';
+
+/** A new chat's link, as the move writes it. */
+export type NewChatLink = Omit<ChatLinkRow, 'seed' | 'seedTakenBy'> & { seed: string | null };
+
+/** A seed taken for a new chat's first message, and the runtime it was saved for. */
+export interface TakenSeed {
+  seedContext: string;
+  runtime: string;
+}
+
+/** What a chat's links say about it: where it came from, and where it went. */
+export interface ChatLinkLines {
+  /** The chat this one continues, when it continues one. */
+  continuedFrom?: ChatLinkRow;
+  /** The newest chat that continues this one, and how many others do. */
+  continuedOn?: { link: ChatLinkRow; more: number };
+}
+
+/** Cut a seed to what a turn's seed may hold, marking the cut. */
+function capped(seed: string | null): string | null {
+  if (seed === null || seed.length <= SEED_CONTEXT_MAX_LENGTH) return seed;
+  return `${seed.slice(0, SEED_CONTEXT_MAX_LENGTH - 1)}…`;
+}
+
+/** The chat links, bound to the installation database. */
+export class ChatLinkStore {
+  /**
+   * Bind the store.
+   *
+   * @param db - The installation database.
+   */
+  constructor(private readonly db: Db) {}
+
+  /**
+   * Write a new chat's link inside the caller's transaction, the one that
+   * writes the new chat's first row. The seed is capped here, whoever built it.
+   *
+   * @param tx - The caller's transaction.
+   * @param link - The link.
+   */
+  insertWithin(tx: DbTransaction, link: NewChatLink): void {
+    tx.insert(chatLinks)
+      .values({ ...link, seed: capped(link.seed) })
+      .run();
+  }
+
+  /**
+   * Save a new chat's first row and its link in one transaction: a move with
+   * no link, or a link with no chat, cannot be left behind.
+   *
+   * @param link - The link, with the seed when a person's move saves one.
+   * @param firstSave - Writes the new chat's first row on the same database.
+   */
+  saveMove(link: NewChatLink, firstSave: (db: Db) => void): void {
+    this.db.transaction(
+      (tx) => {
+        firstSave(this.db);
+        this.insertWithin(tx, link);
+      },
+      { behavior: 'immediate' }
+    );
+  }
+
+  /**
+   * Take a new chat's saved seed, once: it is cleared in the same transaction
+   * that reads it. Called by the turn port inside the transaction that saves
+   * the chat's first message, so two first messages at once take it once, and
+   * the seed is either still here or in that message's saved start.
+   *
+   * @param sessionId - The chat a first message is for.
+   * @param runId - The run that message is saved as.
+   * @returns The seed and the runtime it was saved for, or `undefined` when none waits.
+   */
+  takeSeed(sessionId: string, runId: string): TakenSeed | undefined {
+    // Nested in the caller's transaction it is a savepoint: the read and the
+    // clear hold the same write lock, so no other message reads between them.
+    return this.db.transaction((tx) => {
+      const row = tx
+        .select({ seed: chatLinks.seed, runtime: chatLinks.toRuntime })
+        .from(chatLinks)
+        .where(and(eq(chatLinks.toSessionId, sessionId), isNotNull(chatLinks.seed)))
+        .get();
+      if (!row?.seed) return undefined;
+      tx.update(chatLinks)
+        .set({ seed: null, seedTakenBy: runId })
+        .where(eq(chatLinks.toSessionId, sessionId))
+        .run();
+      return { seedContext: row.seed, runtime: row.runtime };
+    });
+  }
+
+  /**
+   * Put a taken seed back, for a first message cancelled before its turn.
+   * Only the run that took it can: a run carrying a seed of its own puts
+   * nothing on the link.
+   *
+   * @param sessionId - The new chat.
+   * @param runId - The cancelled run.
+   * @param seed - The seed it carried.
+   */
+  returnSeed(sessionId: string, runId: string, seed: string): void {
+    this.db
+      .update(chatLinks)
+      .set({ seed: capped(seed), seedTakenBy: null })
+      .where(
+        and(
+          eq(chatLinks.toSessionId, sessionId),
+          eq(chatLinks.seedTakenBy, runId),
+          isNull(chatLinks.seed)
+        )
+      )
+      .run();
+  }
+
+  /**
+   * The link that makes `sessionId` a new chat, if it is one.
+   *
+   * @param sessionId - The chat.
+   */
+  linkTo(sessionId: string): ChatLinkRow | undefined {
+    return this.db.select().from(chatLinks).where(eq(chatLinks.toSessionId, sessionId)).get();
+  }
+
+  /**
+   * What a chat's lines say: the chat it continues, and the newest chat that
+   * continues it with a count of the rest.
+   *
+   * @param sessionId - The chat.
+   */
+  linesFor(sessionId: string): ChatLinkLines {
+    const continuedFrom = this.linkTo(sessionId);
+    const newest = this.db
+      .select()
+      .from(chatLinks)
+      .where(eq(chatLinks.fromSessionId, sessionId))
+      .orderBy(desc(chatLinks.createdAt))
+      .limit(1)
+      .get();
+    const total = newest
+      ? (this.db
+          .select({ value: count() })
+          .from(chatLinks)
+          .where(eq(chatLinks.fromSessionId, sessionId))
+          .get()?.value ?? 1)
+      : 0;
+    return {
+      ...(continuedFrom ? { continuedFrom } : {}),
+      ...(newest ? { continuedOn: { link: newest, more: total - 1 } } : {}),
+    };
+  }
+}
+
+/**
+ * Carry a chat's links onto its new id inside the caller's transaction, on
+ * both sides: as the new chat a link names, and as the old chat a later link
+ * continues (a person can continue a new chat before it has sent anything).
+ * Called wherever a chat's usage-limit row moves, so the two never part.
+ *
+ * @param tx - The caller's transaction.
+ * @param fromId - The id the chat had.
+ * @param toId - The id the chat is now known by.
+ */
+export function rekeyChatLinksWithin(tx: DbTransaction, fromId: string, toId: string): void {
+  if (fromId === toId) return;
+  const held = tx.select().from(chatLinks).where(eq(chatLinks.toSessionId, toId)).get();
+  // A chat has one link that made it: the one already under the new id stands.
+  if (held) tx.delete(chatLinks).where(eq(chatLinks.toSessionId, fromId)).run();
+  else
+    tx.update(chatLinks).set({ toSessionId: toId }).where(eq(chatLinks.toSessionId, fromId)).run();
+  tx.update(chatLinks)
+    .set({ fromSessionId: toId })
+    .where(eq(chatLinks.fromSessionId, fromId))
+    .run();
+}
+
+let sharedStore: ChatLinkStore | undefined;
+
+/**
+ * Wire the process-wide store (startup), or clear it (tests).
+ *
+ * @param store - The store, or `undefined` to clear it.
+ */
+export function setChatLinkStore(store: ChatLinkStore | undefined): void {
+  sharedStore = store;
+}
+
+/** The process-wide store, or `undefined` when none is wired. */
+export function getChatLinkStore(): ChatLinkStore | undefined {
+  return sharedStore;
+}

@@ -158,7 +158,10 @@ describe('a hand-off to a busy room chat (DOR-4252)', () => {
   }
   /** Bo's ordinary turn in the room, asked by a person, still running. */
   async function startLongTurn(): Promise<ClaimView> {
-    service.post(room.id, { authorId: harness.human, text: '@bo please run the long job' });
+    service.post(room.id, harness.viewer, {
+      authorId: harness.human,
+      text: '@bo please run the long job',
+    });
     await reached(() => liveClaim() !== undefined, 'the long room turn holds its claim');
     return { ...liveClaim()! };
   }
@@ -219,7 +222,7 @@ describe('a hand-off to a busy room chat (DOR-4252)', () => {
     });
     room = service.createRoom(
       { kind: 'channel', title: 'launch', members: [], agentPaths: ['/agents/bo'] },
-      harness.human
+      harness.viewer
     );
     bo = harness.authors.resolveAgent('/agents/bo', 'Bo').id;
     store.bindRoomSession(room.id, bo, 'bo-seat', new Date().toISOString());
@@ -324,7 +327,7 @@ describe('a hand-off to a busy room chat (DOR-4252)', () => {
     await readRoomAs('bo-direct-chat');
     const id = await handOff('Release shipped: v1.2 is live.');
     await vi.advanceTimersByTimeAsync(30_000);
-    service.post(room.id, { authorId: harness.human, text: 'lunch at 1?' });
+    service.post(room.id, harness.viewer, { authorId: harness.human, text: 'lunch at 1?' });
 
     await vi.advanceTimersByTimeAsync(SEAT_WAIT_MS);
     const waiting = await statusOf(id);
@@ -342,7 +345,10 @@ describe('a hand-off to a busy room chat (DOR-4252)', () => {
   });
 
   it('never posts for a chat that has not read the room, and says so at once', async () => {
-    service.post(room.id, { authorId: harness.human, text: 'Stop the release plan.' });
+    service.post(room.id, harness.viewer, {
+      authorId: harness.human,
+      text: 'Stop the release plan.',
+    });
     await startLongTurn();
     const { id, instruction } = await handOffFor('Continuing the release plan.');
     expect(instruction).toContain('This chat has not read #launch, so only that chat may post it.');
@@ -387,7 +393,10 @@ describe('a hand-off to a busy room chat (DOR-4252)', () => {
   }
 
   it('never posts for a chat that has not read the room, even in a quiet room', async () => {
-    service.post(room.id, { authorId: harness.human, text: 'Stop the release plan.' });
+    service.post(room.id, harness.viewer, {
+      authorId: harness.human,
+      text: 'Stop the release plan.',
+    });
     await startLongTurn();
     const id = await handOff('Continuing the release plan.');
     await vi.advanceTimersByTimeAsync(SEAT_WAIT_MS * 3);

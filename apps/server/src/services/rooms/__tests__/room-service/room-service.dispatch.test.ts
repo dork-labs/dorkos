@@ -4,6 +4,7 @@ import {
   createRoomHarness,
   roomSpec,
   scriptedRunner,
+  viewerOf,
 } from '../room-test-harness.js';
 
 import { agentLookup } from './room-service.fixtures.js';
@@ -40,24 +41,24 @@ describe('RoomService — the repeat rule holds across a thread boundary', () =>
       // A → B → A loop that is not stopped runs to this number.
       maxAgentDepth: 10,
     });
-    const room = harness.service.createRoom(roomSpec('channel', 'Backend'), harness.human);
+    const room = harness.service.createRoom(roomSpec('channel', 'Backend'), harness.viewer);
 
     // The root goes in before either agent does, so neither is in this cascade
     // by way of a TOP-LEVEL entry. Everything that puts them in it from here is
     // a thread reply — which is exactly the thing the child-room shape kept out
     // of the set, and the thing this test has to be able to see.
-    const root = harness.service.post(room.id, {
+    const root = harness.service.post(room.id, harness.viewer, {
       authorId: harness.human,
       text: 'the deploy is stuck',
     });
     await harness.service.triggersIdle();
     expect(harness.runner.turns).toEqual([]);
 
-    const anaId = harness.service.addMember(room.id, harness.human, {
+    const anaId = harness.service.addMember(room.id, harness.viewer, {
       agentPath: '/agents/ana',
       responseMode: 'always',
     }).authorId;
-    const boId = harness.service.addMember(room.id, harness.human, {
+    const boId = harness.service.addMember(room.id, harness.viewer, {
       agentPath: '/agents/bo',
       responseMode: 'always',
     }).authorId;
@@ -66,7 +67,7 @@ describe('RoomService — the repeat rule holds across a thread boundary', () =>
     // the cascade she is answering under — the same stamp
     // `RoomTriggerDispatcher` puts on a reply, passed explicitly so this is a
     // settled state rather than a race against her own in-flight claim.
-    const anasReply = harness.service.post(room.id, {
+    const anasReply = harness.service.post(room.id, viewerOf(harness.service, anaId), {
       authorId: anaId,
       text: 'taking this to a thread',
       replyTo: root.id,
@@ -92,7 +93,7 @@ describe('RoomService — the repeat rule holds across a thread boundary', () =>
     // Bo answered inside the thread rather than beside it, which is what makes
     // the hop above a real one and not a message that escaped to the top level.
     const bosAnswer = harness.service
-      .listEntries(room.id, harness.human, { limit: 50 })
+      .listEntries(room.id, harness.viewer, { limit: 50 })
       .find((entry) => entry.authorId === boId && entry.kind === 'post');
     expect(bosAnswer?.threadRootEntryId).toBe(root.id);
     expect([...harness.service.turnsByAuthorInCascade(room.id, root.id).keys()].sort()).toEqual(
@@ -118,30 +119,34 @@ describe('RoomService — the repeat rule holds across a thread boundary', () =>
       runner: scriptedRunner(() => 'on it'),
       maxAutomaticTurnsPerRoomPerHour: 0,
     });
-    const room = harness.service.createRoom(roomSpec('channel', 'Backend'), harness.human);
+    const room = harness.service.createRoom(roomSpec('channel', 'Backend'), harness.viewer);
     // The root goes in BEFORE Ana does, so the room's one budget notice is spent
     // on the thread reply rather than on this: the notice is keyed on the room
     // and re-armed only when the room can spend again.
-    const root = harness.service.post(room.id, {
+    const root = harness.service.post(room.id, harness.viewer, {
       authorId: harness.human,
       text: 'the deploy is stuck',
     });
     await harness.service.triggersIdle();
     expect(
       harness.service
-        .listEntries(room.id, harness.human, { limit: 50 })
+        .listEntries(room.id, harness.viewer, { limit: 50 })
         .filter((e) => e.kind === 'notice')
     ).toEqual([]);
 
-    const anaId = harness.service.addMember(room.id, harness.human, {
+    const anaId = harness.service.addMember(room.id, harness.viewer, {
       agentPath: '/agents/ana',
       responseMode: 'always',
     }).authorId;
-    harness.service.post(room.id, { authorId: harness.human, text: 'any idea?', replyTo: root.id });
+    harness.service.post(room.id, harness.viewer, {
+      authorId: harness.human,
+      text: 'any idea?',
+      replyTo: root.id,
+    });
     await harness.service.triggersIdle();
 
     const notices = harness.service
-      .listEntries(room.id, harness.human, { limit: 50 })
+      .listEntries(room.id, harness.viewer, { limit: 50 })
       .filter((entry) => entry.kind === 'notice');
     expect(notices).toHaveLength(1);
     expect(notices[0].body.notice).toBe('budget_reached');
@@ -151,7 +156,7 @@ describe('RoomService — the repeat rule holds across a thread boundary', () =>
     // Ana really was the agent that would have run, so this is a refusal and not
     // an empty room writing a notice about nobody.
     expect(
-      harness.service.getRoom(room.id, harness.human)?.members.map((m) => m.authorId)
+      harness.service.getRoom(room.id, harness.viewer)?.members.map((m) => m.authorId)
     ).toContain(anaId);
   });
 });
@@ -180,24 +185,24 @@ describe('RoomService — a thread reply is an addressing act', () => {
       agents,
       runner: scriptedRunner(() => 'the cache is cold'),
     });
-    const room = harness.service.createRoom(roomSpec('channel', 'Backend'), harness.human);
-    const ana = harness.service.addMember(room.id, harness.human, {
+    const room = harness.service.createRoom(roomSpec('channel', 'Backend'), harness.viewer);
+    const ana = harness.service.addMember(room.id, harness.viewer, {
       agentPath: '/agents/ana',
       responseMode: 'mention-only',
     }).authorId;
     // No lead: this case is about a thread reply as an addressing act, and a
     // lead would answer the unaddressed post (DOR-2823).
-    harness.service.updateRoom(room.id, harness.human, { leadAuthorId: null });
+    harness.service.updateRoom(room.id, harness.viewer, { leadAuthorId: null });
 
     // A root nobody is named in: the thread is the only thing that can trigger her.
-    const root = harness.service.post(room.id, {
+    const root = harness.service.post(room.id, harness.viewer, {
       authorId: harness.human,
       text: 'the build is slow',
     });
     await harness.service.triggersIdle();
     expect(harness.runner.turns).toEqual([]);
 
-    harness.service.post(room.id, {
+    harness.service.post(room.id, harness.viewer, {
       authorId: harness.human,
       text: `@ana any idea?`,
       replyTo: root.id,
@@ -212,7 +217,7 @@ describe('RoomService — a thread reply is an addressing act', () => {
     // And her answer is in the thread, not loose in the room. An answer that
     // surfaced in the channel would move the conversation out from under the
     // aside it belongs to — the thing threads exist to prevent.
-    const log = harness.service.listEntries(room.id, harness.human, { limit: 50 });
+    const log = harness.service.listEntries(room.id, harness.viewer, { limit: 50 });
     const answer = log.find((entry) => entry.authorId === ana);
     expect(answer?.body.text).toBe('the cache is cold');
     expect(answer?.threadRootEntryId).toBe(root.id);
@@ -227,17 +232,20 @@ describe('RoomService — a thread reply is an addressing act', () => {
       runner: scriptedRunner(() => null),
       maxAutomaticTurnsPerRoomPerHour: 1,
     });
-    const room = harness.service.createRoom(roomSpec('channel', 'Backend'), harness.human);
-    harness.service.addMember(room.id, harness.human, {
+    const room = harness.service.createRoom(roomSpec('channel', 'Backend'), harness.viewer);
+    harness.service.addMember(room.id, harness.viewer, {
       agentPath: '/agents/ana',
       responseMode: 'mention-only',
     });
 
-    const root = harness.service.post(room.id, { authorId: harness.human, text: '@ana ping' });
+    const root = harness.service.post(room.id, harness.viewer, {
+      authorId: harness.human,
+      text: '@ana ping',
+    });
     await harness.service.triggersIdle();
     expect(harness.runner.turns).toHaveLength(1);
 
-    harness.service.post(room.id, {
+    harness.service.post(room.id, harness.viewer, {
       authorId: harness.human,
       text: '@ana again',
       replyTo: root.id,
@@ -268,9 +276,9 @@ describe('RoomService — a committed post never fails because dispatching from 
   /** A channel holding Ana and Bo, each answering only when named. */
   function open(): ReturnType<typeof createRoomHarness> & { roomId: string } {
     const harness = createRoomHarness({ agents, runner: scriptedRunner(() => 'on it') });
-    const room = harness.service.createRoom(roomSpec('channel', 'Backend'), harness.human);
+    const room = harness.service.createRoom(roomSpec('channel', 'Backend'), harness.viewer);
     for (const agentPath of ['/agents/ana', '/agents/bo']) {
-      harness.service.addMember(room.id, harness.human, {
+      harness.service.addMember(room.id, harness.viewer, {
         agentPath,
         responseMode: 'mention-only',
       });
@@ -291,7 +299,7 @@ describe('RoomService — a committed post never fails because dispatching from 
       throw new Error('SQLITE_BUSY: database is locked');
     });
 
-    const entry = harness.service.post(harness.roomId, {
+    const entry = harness.service.post(harness.roomId, harness.viewer, {
       authorId: harness.human,
       text: '@ana @bo can you both look?',
     });
@@ -301,14 +309,14 @@ describe('RoomService — a committed post never fails because dispatching from 
     // The message is committed and returned, not a 500.
     expect(entry.body.text).toBe('@ana @bo can you both look?');
     expect(
-      harness.service.listEntries(harness.roomId, harness.human, { limit: 10 })
+      harness.service.listEntries(harness.roomId, harness.viewer, { limit: 10 })
     ).toContainEqual(expect.objectContaining({ id: entry.id }));
     // One agent lost its turn; the other kept it.
     expect(harness.runner.turns).toHaveLength(1);
     // And nothing is left saying somebody is working. A claim taken for a target
     // that never ran would be re-stated every ten seconds forever, which is the
     // one stale indicator a client's TTL cannot heal.
-    expect(harness.service.listRooms(harness.human)[0].working).toBe(0);
+    expect(harness.service.listRooms(harness.viewer)[0].working).toBe(0);
   });
 
   it('keeps the message when trigger selection throws outright', async () => {
@@ -319,7 +327,7 @@ describe('RoomService — a committed post never fails because dispatching from 
       throw new Error('SQLITE_BUSY: database is locked');
     });
 
-    const entry = harness.service.post(harness.roomId, {
+    const entry = harness.service.post(harness.roomId, harness.viewer, {
       authorId: harness.human,
       text: '@ana can you look?',
     });
@@ -327,10 +335,10 @@ describe('RoomService — a committed post never fails because dispatching from 
     provenance.mockRestore();
 
     expect(
-      harness.service.listEntries(harness.roomId, harness.human, { limit: 10 })
+      harness.service.listEntries(harness.roomId, harness.viewer, { limit: 10 })
     ).toContainEqual(expect.objectContaining({ id: entry.id }));
     expect(harness.runner.turns).toHaveLength(0);
-    expect(harness.service.listRooms(harness.human)[0].working).toBe(0);
+    expect(harness.service.listRooms(harness.viewer)[0].working).toBe(0);
   });
 });
 
@@ -340,8 +348,8 @@ describe('RoomService — a presence glimpse stops at this cockpit', () => {
     // this operator's cockpit and their session pane already shows them the
     // identical string; a bridged chat is other people's surface, where the
     // room's durable waiting notice already refuses to name files and commands.
-    const { service, human } = createRoomHarness({ agents: agentLookup });
-    const room = service.createRoom(roomSpec('channel', 'Backend', ['/agents/ana']), human);
+    const { service, human, viewer: ownerViewer } = createRoomHarness({ agents: agentLookup });
+    const room = service.createRoom(roomSpec('channel', 'Backend', ['/agents/ana']), ownerViewer);
 
     const broadcast: unknown[] = [];
     const deliver = service.stream.publish.bind(service.stream);
@@ -381,8 +389,8 @@ describe('RoomService — a presence glimpse stops at this cockpit', () => {
   it('hands the bridge a payload with no reading exactly as it was', () => {
     // Most presence frames carry none — a turn before its first tool, and every
     // `done`. The strip must not mint an empty `activity` for them.
-    const { service, human } = createRoomHarness({ agents: agentLookup });
-    const room = service.createRoom(roomSpec('channel', 'Backend', ['/agents/ana']), human);
+    const { service, human, viewer: ownerViewer } = createRoomHarness({ agents: agentLookup });
+    const room = service.createRoom(roomSpec('channel', 'Backend', ['/agents/ana']), ownerViewer);
     const forwarded: Array<Record<string, unknown> | undefined> = [];
     service.setSignalListener((_roomId, _signal, _authorId, presence) => {
       forwarded.push(presence as Record<string, unknown> | undefined);

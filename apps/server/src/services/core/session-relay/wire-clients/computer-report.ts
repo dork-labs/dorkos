@@ -1,0 +1,58 @@
+/**
+ * What this computer reports to its home in `computer.status` (spec
+ * `space-computer-contract` §4.4 and §5.9, step W7, DOR-5288): its boot, the
+ * boot's key, and the runtimes it runs.
+ *
+ * The boot key decides, with the boot id, whether a dial of this computer may
+ * take over from its live connection as a reconnect. It is made here, once per
+ * report source (one per process), from 32 random bytes, and held only in this
+ * process's memory: never written to disk, a log line or a view.
+ *
+ * The facts that live elsewhere (the run record's boot epoch, the runtimes
+ * registered) are handed in by startup, so this module reads no other domain.
+ *
+ * @module services/core/session-relay/wire-clients/computer-report
+ */
+import { randomBytes } from 'node:crypto';
+import { ulid } from 'ulidx';
+import { COMPUTER_STATUS_MAX_RUNTIMES } from '@dorkos/shared/wire/status';
+import { EMPTY_REPORT, type ComputerReportSource } from './status-reporter.js';
+
+/** A runtime type as a status may name it. */
+const RUNTIME_TYPE = /^[a-z0-9][a-z0-9-]{0,31}$/;
+
+/** The facts a report reads from elsewhere on this computer. */
+export interface ComputerReportFacts {
+  /** This process's boot: the run record's epoch, or `undefined` before it is installed. */
+  bootId(): string | undefined;
+  /** The types of the runtimes registered now. */
+  runtimeTypes(): readonly string[];
+  /** The run of refusals from the home's address not yet reported (W6). */
+  refusals?: ComputerReportSource['refusals'];
+}
+
+/**
+ * This process's report source. The boot is fixed when it is made (a new
+ * ULID if the run record is not installed yet), and so is its key. The other
+ * lists stay empty until the steps that build their sources.
+ *
+ * @param facts - What it reads from elsewhere on this computer.
+ */
+export function computerReport(facts: ComputerReportFacts): ComputerReportSource {
+  const bootId = facts.bootId() ?? ulid();
+  // Held only here, in this process's memory.
+  const bootKey = randomBytes(32).toString('base64url');
+  return {
+    ...(facts.refusals ? { refusals: facts.refusals } : {}),
+    bootId: () => bootId,
+    bootKey: () => bootKey,
+    runs: () => ({
+      ...EMPTY_REPORT,
+      runtimes: facts
+        .runtimeTypes()
+        .filter((type) => RUNTIME_TYPE.test(type))
+        .slice(0, COMPUTER_STATUS_MAX_RUNTIMES)
+        .map((type) => ({ type })),
+    }),
+  };
+}

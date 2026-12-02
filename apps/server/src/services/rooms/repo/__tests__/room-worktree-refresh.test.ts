@@ -33,6 +33,7 @@ import {
   type RoomWorktreeRefreshTarget,
 } from '../room-worktree-refresh.js';
 import { removeFixtureTree, silenceGitAutoMaintenance } from './fixture-git.js';
+import { viewerOfId } from '../../__tests__/room-viewers.js';
 
 const ROOM_ID = '01ROOMREFRESHAAAAAAAAAAAAA';
 const OPERATOR = 'author-operator';
@@ -63,11 +64,7 @@ async function git(cwd: string, ...args: string[]): Promise<string> {
       ['-c', 'user.name=Hand', '-c', 'user.email=hand@example.com', ...args],
       {
         cwd,
-        env: {
-          ...process.env,
-          GIT_CONFIG_GLOBAL: '/dev/null',
-          GIT_CONFIG_SYSTEM: '/dev/null',
-        },
+        env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' },
       },
       (err, stdout, stderr) => (err ? reject(new Error(`${stderr}`)) : resolve(stdout.trim()))
     );
@@ -159,7 +156,7 @@ describe('the turn-start refresh', () => {
       reapAfterDays: () => 14,
       busyAgentPaths: () => [],
     });
-    await service.enable(ROOM_ID, OPERATOR);
+    await service.enable(ROOM_ID, viewerOfId(OPERATOR));
     repo = store.repoPath(ROOM_ID);
     const place = await resolveRoomTurnPlace(manager, ROOM_ID, ana, 'Ana');
     copy = place.worktree!;

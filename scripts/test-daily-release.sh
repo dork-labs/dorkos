@@ -57,8 +57,8 @@ check 'nothing in flight, no hold: cut' CUT "$out"
 d '.hold = "fixing the login bug"'
 check 'a hold stops the cut' 'WAIT DAILY_RELEASE_HOLD is set: fixing the login bug' "$out"
 d '.mainVersion = "0.142.0"'
-check 'main VERSION ahead of the latest release: a hand release is running' \
-  'WAIT main VERSION 0.142.0 is not the latest release v0.141.0 (a release by hand is in progress)' "$out"
+check 'main VERSION ahead of npm, nothing in flight: a hand release is running' \
+  'WAIT main VERSION 0.142.0 is not v0.141.0, the latest dorkos on npm, and no release branch is in flight (a release by hand is in progress)' "$out"
 d '.holdIssue = {number: 77, title: "Release hold: v0.142.0 was rolled back"}'
 check 'an open release-hold issue stops the cut' 'WAIT the release-hold issue #77 is open: Release hold: v0.142.0 was rolled back' "$out"
 d '.holdIssue = null'
@@ -114,8 +114,8 @@ check 'rollback with no rollback facts: refuse' 'REFUSE a rollback needs bad_ver
 i '.pr = "open"'
 check 'release PR open: wait' 'WAIT the release PR #9 for v0.142.0 is open' "$out"
 i '.pr = "none"'
-check 'branch with no release PR: wait for a person' \
-  'WAIT release/v0.142.0 has no merged release PR (cut by hand, or a cut that stopped half way)' "$out"
+check 'branch with no release PR, not at a main commit: wait for a person' \
+  'WAIT release/v0.142.0 has no merged release PR and is not at a main commit (cut by hand?)' "$out"
 i '.tag = false'
 check 'PR merged, no tag: tag' 'TAG 0.142.0' "$out"
 i '.tag = false' '.action = "advance"'
@@ -205,7 +205,8 @@ case "$*" in
   *"--method POST repos/"*"/releases "*) f=release_post ;;
   *"--method PATCH repos/"*"/releases/"*) f=release_patch ;;
   *"--method POST repos/"*"/issues "*) f=issue_post ;;
-  *"/contents/VERSION"*) f=version ;;
+  *"/contents/VERSION?ref=main"*) f=version ;;
+  *"/contents/VERSION?ref="*) f=version_${2##*ref=} ;; # VERSION at a commit: version_<sha>
   *"/contents/CHANGELOG.md"*) f=changelog ;;
   *"/releases/latest"*) f=latest ;;
   *"/releases/tags/"*) f=releasetag ;;
@@ -242,11 +243,8 @@ EOF
 cat >"$tmp/npm" <<'EOF'
 #!/usr/bin/env bash
 printf 'npm %s\n' "$*" >>"$GH_LOG"
-if [ "$*" = 'view dorkos versions --json' ]; then
-  [ -f "$FX/npmversions" ] || exit 1
-  cat "$FX/npmversions"
-  exit 0
-fi
+case "$*" in 'view dorkos versions --json') f=npmversions ;; 'view dorkos dist-tags.latest') f=npmlatest ;; *) f='' ;; esac
+if [ -n "$f" ]; then [ -f "$FX/$f" ] && cat "$FX/$f"; exit $?; fi
 case "${NPM_ANSWER:-missing}" in
   missing) echo 'npm error code E404' >&2; exit 1 ;;
   broken) echo 'npm error code ECONNRESET' >&2; exit 1 ;;
@@ -260,7 +258,15 @@ b64() { printf '%s' "$1" | base64 | tr -d '\n'; }
 fx_base() {
   rm -f "$tmp/fx"/*
   echo "{\"content\":\"$(b64 $'0.141.0\n')\"}" >"$tmp/fx/version"
-  echo '{"tag_name":"v0.141.0"}' >"$tmp/fx/latest"
+  # npm's latest 0.141.0; tag v0.141.0 at $D, the tip of release/v0.141.0, the
+  # commit that made VERSION 0.141.0 (its one parent $A reads 0.140.1).
+  echo 0.141.0 >"$tmp/fx/npmlatest"
+  echo '[{"ref":"refs/tags/v0.141.0"}]' >"$tmp/fx/tags"
+  echo "{\"object\":{\"type\":\"commit\",\"sha\":\"$D\"}}" >"$tmp/fx/tagref"
+  echo "{\"parents\":[{\"sha\":\"$A\"}]}" >"$tmp/fx/rcommit"
+  echo "{\"content\":\"$(b64 $'0.141.0\n')\"}" >"$tmp/fx/version_$D"
+  echo "{\"content\":\"$(b64 $'0.140.1\n')\"}" >"$tmp/fx/version_$A"
+  echo '[]' >"$tmp/fx/releases"
   echo '[]' >"$tmp/fx/holds"
   echo '{"workflow_runs":[]}' >"$tmp/fx/desktopruns"
   echo '{"workflow_runs":[]}' >"$tmp/fx/dockerruns"
@@ -277,10 +283,10 @@ facts
 check 'facts exits 0' 0 "$?"
 check 'old release branches are not in flight' null "$(jq -c .inflight "$tmp/facts.json")"
 check 'main VERSION read and trimmed' 0.141.0 "$(jq -r .mainVersion "$tmp/facts.json")"
-check 'previous is the latest release, without v' 0.141.0 "$(jq -r .previous "$tmp/facts.json")"
+check "previous is npm's latest, its tag agreeing" '0.141.0 null' "$(jq -r '"\(.previous) \(.previousWhy)"' "$tmp/facts.json")"
 check 'action defaults to cut' cut "$(jq -r .action "$tmp/facts.json")"
 check 'facts end to end: cut' CUT "$("$SCRIPT" decide "$tmp/facts.json")"
-check 'nothing in flight: no in-flight reads' no "$(grep -qE 'compare|npm' "$GH_LOG" && echo yes || echo no)"
+check 'nothing in flight: no in-flight reads' no "$(grep -qE 'compare|npm view dorkos@' "$GH_LOG" && echo yes || echo no)"
 
 # One release in flight: the newest branch above main VERSION.
 echo "[{\"ref\":\"refs/heads/release/v0.141.0\",\"object\":{\"sha\":\"$D\"}},{\"ref\":\"refs/heads/release/v0.142.0\",\"object\":{\"sha\":\"$B\"}},{\"ref\":\"refs/heads/release/v0.141.1\",\"object\":{\"sha\":\"$C\"}},{\"ref\":\"refs/heads/release/vbogus\",\"object\":{\"sha\":\"$C\"}}]" >"$tmp/fx/branches"
@@ -349,10 +355,10 @@ echo '{"workflow_runs":[{"id":9}]}' >"$tmp/fx/homebrewruns"
 NPM_ANSWER=0.142.0 facts
 check 'released, Homebrew ran, no back-merge: back-merge' 'BACKMERGE 0.142.0' "$("$SCRIPT" decide "$tmp/facts.json")"
 check 'the back-merge PR lookup is namespaced to this owner' yes "$(grep -qF 'pulls?state=all&head=made-up:release-backmerge/v0.142.0' "$GH_LOG" && echo yes || echo no)"
-echo '[{"state":"open","merged_at":null,"head":{"repo":{"full_name":"stranger/repo"}}}]' >"$tmp/fx/backmerge"
+echo '[{"number":5,"state":"open","merged_at":null,"base":{"ref":"main","repo":{"id":1}},"head":{"ref":"release-backmerge/v0.142.0","repo":{"id":2}}}]' >"$tmp/fx/backmerge"
 NPM_ANSWER=0.142.0 facts
 check 'a back-merge PR from another repository is not the back-merge' none "$(jq -r .inflight.backmerge "$tmp/facts.json")"
-echo '[{"state":"closed","merged_at":null,"head":{"repo":{"full_name":"made-up/repo"}}},{"state":"open","merged_at":null,"head":{"repo":{"full_name":"made-up/repo"}}}]' >"$tmp/fx/backmerge"
+echo '[{"number":5,"state":"closed","merged_at":null,"base":{"ref":"main","repo":{"id":1}},"head":{"ref":"release-backmerge/v0.142.0","repo":{"id":1}}},{"number":6,"state":"open","merged_at":null,"base":{"ref":"main","repo":{"id":1}},"head":{"ref":"release-backmerge/v0.142.0","repo":{"id":1}},"user":{"login":"dorian","type":"User"}}]' >"$tmp/fx/backmerge"
 NPM_ANSWER=0.142.0 facts
 check 'an open back-merge is seen' open "$(jq -r .inflight.backmerge "$tmp/facts.json")"
 rm "$tmp/fx/desktopruns"
@@ -363,10 +369,10 @@ echo '{"workflow_runs":[]}' >"$tmp/fx/desktopruns"
 NPM_ANSWER=broken facts
 check 'an npm error that is not E404 is unreadable' '["npm"]' "$(jq -c .unreadable "$tmp/facts.json")"
 check 'and decide refuses on it' 'REFUSE unreadable: npm' "$("$SCRIPT" decide "$tmp/facts.json")"
-rm "$tmp/fx/latest"
+rm "$tmp/fx/publish"
 facts
 check 'facts still exits 0 when a read fails' 0 "$?"
-check 'a failed read is listed' true "$(jq '.unreadable | index("latest release") != null' "$tmp/facts.json")"
+check 'a failed read is listed' true "$(jq '.unreadable | index("Release Publish runs") != null' "$tmp/facts.json")"
 fx_base
 echo '{"content":"bm90IGEgdmVyc2lvbg=="}' >"$tmp/fx/version"
 facts
@@ -395,7 +401,6 @@ check 'a cut makes no rollback reads' no "$(grep -qE 'versions|compare/main...v'
 echo '["0.140.0","0.141.0-rc.1","0.142.0","0.141.0"]' >"$tmp/fx/npmversions"
 echo "{\"merge_base_commit\":{\"sha\":\"$A\"},\"ahead_by\":1}" >"$tmp/fx/comparetag"
 echo "{\"content\":\"$(b64 $'0.142.0\n')\"}" >"$tmp/fx/version"
-echo '{"tag_name":"v0.142.0"}' >"$tmp/fx/latest"
 ACTION=rollback BAD_VERSION=0.142.0 facts
 check 'rollback facts: newest and the version before, prereleases skipped' \
   "{\"bad\":\"0.142.0\",\"newest\":\"0.142.0\",\"prev\":\"0.141.0\",\"pPrev\":\"$A\",\"aheadBy\":1}" "$(jq -c .rollback "$tmp/facts.json")"
@@ -500,16 +505,16 @@ check 'commits lists v<previous>..P, newest first, with added paths' "$expected"
 "$SCRIPT" commits "$tmp/repo" 0.140.0 "$p" >/dev/null 2>&1
 check 'no tag for previous: exit 2' 2 "$?"
 
-# The latest release, back-merged and published with its .dmg after the
+# The release of PREVIOUS, back-merged and published with its .dmg after the
 # back-merge landed: its Homebrew dispatch is owed, even on a cut day.
 fx_base
-echo '{"tag_name":"v0.141.0","published_at":"2026-11-24T14:00:00Z","assets":[{"name":"DorkOS-0.141.0-arm64.dmg"}]}' >"$tmp/fx/latest"
+echo '[{"tag_name":"v0.141.0","draft":false,"published_at":"2026-11-24T14:00:00Z","assets":[{"name":"DorkOS-0.141.0-arm64.dmg"}]}]' >"$tmp/fx/releases"
 facts
 check 'the latest release owes Homebrew: Homebrew before the cut' 'HOMEBREW 0.141.0' "$("$SCRIPT" decide "$tmp/facts.json")"
 echo '{"workflow_runs":[{"id":1}]}' >"$tmp/fx/homebrewruns"
 facts
 check 'a Homebrew run since its publish: the cut goes ahead' CUT "$("$SCRIPT" decide "$tmp/facts.json")"
-echo '{"tag_name":"v0.141.0","published_at":"2026-11-24T14:00:00Z","assets":[]}' >"$tmp/fx/latest"
+echo '[{"tag_name":"v0.141.0","draft":false,"published_at":"2026-11-24T14:00:00Z","assets":[]}]' >"$tmp/fx/releases"
 echo '{"workflow_runs":[]}' >"$tmp/fx/homebrewruns"
 facts
 check 'no .dmg on the latest release: no Homebrew read, the cut goes ahead' 'CUT no' \
@@ -753,68 +758,6 @@ check 'surfaces: the version must be X.Y.Z' 2 "$rc"
 unset NODE NODE_SHA APP_TOKEN
 fx_base
 
-# --- summary ---
-s() {
-  jq -n --arg p "P $A" '{live: false, decision: "CUT", pick: $p, planExit: 0, planError: "",
-    plan: {version: "0.142.0", previous: "0.141.0", bump: "minor", bumpReason: "x.md adds something",
-      breaking: false, subject: "chore(release): v0.142.0", fragments: ["x.md"],
-      files: [{path: "VERSION", status: "modified"}], unfragmentedCommits: []}}' | jq "${1:-.}" >"$tmp/s.json"
-  out=$("$SCRIPT" summary "$tmp/s.json" 2>&1)
-}
-s
-contains 'dry run is said first' '## Daily release (DRY RUN: nothing was written)' "$out"
-contains 'the decision names the version' 'Decision: **cut v0.142.0**.' "$out"
-contains 'P in full' "| Release point P | \`$A\` |" "$out"
-contains 'the bump and its reason' '| Version | 0.141.0 → 0.142.0 (minor: x.md adds something) |' "$out"
-contains 'the branch it would cut' '1. Create branch `release/v0.142.0` at P.' "$out"
-contains 'the release PR' '3. Open the release PR `release-commit/v0.142.0` → `release/v0.142.0`' "$out"
-contains 'the tag and artifact dispatch' '4. Once it merges: tag `v0.142.0` at the tip and dispatch `browser-native-release-artifact.yml --ref v0.142.0`.' "$out"
-contains 'the publish dispatch with its inputs' "\`version=0.142.0\`, \`expected_sha=<the merged tip>\`, \`mode=routine\`, \`base=$A\`" "$out"
-contains 'how to go live' 'Writes are off until the repository variable `DAILY_RELEASE_LIVE` is `on`' "$out"
-check 'no unfragmented list when there are none' no "$(grep -qF 'Commits with no fragment' <<<"$out" && echo yes || echo no)"
-s '.plan.unfragmentedCommits = [{sha: "eeeeeeeeeeeeeeee", subject: "feat(z): z (#3)"}] | .plan.breaking = true'
-contains 'unfragmented commits are listed' '- `eeeeeeeeeeee` feat(z): z (#3)' "$out"
-contains 'breaking ships as a flagged minor' '| Breaking | yes, shipped as a flagged 0.x minor |' "$out"
-s '.live = true'
-contains 'live says so' '## Daily release (LIVE)' "$out"
-contains 'live says what it does now' '### What it does now' "$out"
-check 'live has no dry-run footer' no "$(grep -qF 'Writes are off' <<<"$out" && echo yes || echo no)"
-s '.pick = "NONE no main commit of the last 48 h has a green full run" | .plan = null | .planExit = null'
-contains 'no pick: no release, with why' 'Decision: **no release today**. no main commit of the last 48 h has a green full run.' "$out"
-s '.plan = null | .planExit = 3'
-contains 'no fragments: no release' "Decision: **no release today**. P \`$A\` has no new changelog fragments." "$out"
-s '.plan = null | .planExit = 1 | .planError = "fragment x.md has no category"'
-contains 'a refused release commit says why' 'was refused: fragment x.md has no category' "$out"
-s '.decision = "TAG 0.142.0" | .pick = "" | .plan = null'
-contains 'tag step' 'Decision: **tag v0.142.0** at the merged release PR tip' "$out"
-s '.decision = "PUBLISH 0.142.0" | .pick = "" | .plan = null'
-contains 'publish step names the dispatch' 'dispatch `release-publish.yml` on main with `version=0.142.0`' "$out"
-s '.decision = "WAIT DAILY_RELEASE_HOLD is set: x" | .pick = "" | .plan = null'
-contains 'wait says why' 'Decision: **wait**. DAILY_RELEASE_HOLD is set: x' "$out"
-rb='.decision = "ROLLBACK 0.142.0 0.141.0 '"$A"'" | .plan.version = "0.142.1" | .plan.previous = "0.140.0"
-  | .plan.bump = "override" | .plan.bumpReason = "rolls back 0.142.0" | .plan.subject = "chore(release): v0.142.1"'
-s "$rb"
-contains 'rollback dry run says nothing was written' '## Daily release (DRY RUN: nothing was written)' "$out"
-contains 'rollback decision names both versions and the rollback line' \
-  'Decision: **roll back v0.142.0**: cut v0.142.1 at P, the commit v0.141.0 was cut at, with the notes of v0.141.0 under `Rolled back 0.142.0.`.' "$out"
-contains 'rollback P is P_prev' "| Release point P | \`$A\` |" "$out"
-contains 'rollback opens the hold first' '1. Open an issue labelled `release-hold` (unless one is open): no daily cut runs while it is open.' "$out"
-contains 'then the same cut path' '2. Create branch `release/v0.142.1` at P.' "$out"
-contains 'and the same publish, based on P_prev' "\`version=0.142.1\`, \`expected_sha=<the merged tip>\`, \`mode=routine\`, \`base=$A\`" "$out"
-contains 'rollback dry run: how to go live' 'Writes are off until the repository variable `DAILY_RELEASE_LIVE` is `on`' "$out"
-s "$rb"' | .pick = "NONE the gate refuses aaaaaaaaaaaa: x" | .plan = null | .planExit = null'
-contains 'gate refuses P_prev: no rollback, with why' 'Decision: **no rollback**. the gate refuses aaaaaaaaaaaa: x.' "$out"
-s "$rb"' | .plan = null | .planExit = 1 | .planError = "--rollback 0.142.0 is not newer"'
-contains 'a refused rollback commit says why' 'Decision: **no rollback**. The release commit for P' "$out"
-s '.decision = "REFUSE 0.141.0 is not the newest published version (npm has 0.142.0); only the newest can be rolled back" | .pick = "" | .plan = null'
-contains 'a refused rollback says why' 'Decision: **refuse**. 0.141.0 is not the newest published version' "$out"
-s '.decision = "WAIT the release-hold issue #77 is open: x" | .pick = "" | .plan = null'
-contains 'a held cut says which issue' 'Decision: **wait**. the release-hold issue #77 is open: x' "$out"
-
-echo nope >"$tmp/s.json"
-"$SCRIPT" summary "$tmp/s.json" >/dev/null 2>&1
-check 'unreadable state: exit 2' 2 "$?"
-
 # --- the workflow: a dry run writes nothing ---
 # Every job that can write (the app token, issues: write, actions: write) runs
 # only when the plan says live, and the rollback's cut only after its hold.
@@ -832,12 +775,12 @@ done
 contains 'hold runs for a rollback only' "needs.plan.outputs.step == 'rollback'" "$(job hold)"
 contains 'hold writes issues and nothing else' $'    permissions:\n      issues: write\n    env:' "$(job hold)"
 contains 'a rollback cuts only once its hold is set' "needs.plan.outputs.step == 'rollback' && needs.hold.result == 'success'" "$(job cut)"
-contains 'the cut passes the rollback to release-commit.ts' '--commit ${rollback[@]+"${rollback[@]}"}' "$(job cut)"
+contains 'the cut passes the rollback on' 'daily-release.sh cut "$VERSION" "$P" "$PREVIOUS" p ${ROLLBACK:+"$ROLLBACK"}' "$(job cut)"
 check 'the plan job writes nothing' no "$(job plan | grep -E ': write$|create-github-app-token|--method' >/dev/null && echo yes || echo no)"
 contains 'bad_version reaches the script through the env only' 'BAD_VERSION: ${{ inputs.bad_version }}' "$(job plan)"
 check 'bad_version is read in that one env line and nowhere else' 1 "$(grep -c 'inputs\.bad_version' "$wf")"
-contains 'a rollback checks bad_version is plain X.Y.Z before facts' '[[ "$BAD_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]' "$(job plan)"
-check 'the format check runs before facts' yes "$(job plan | awk '/BAD_VERSION" =~/ {v = NR} /daily-release.sh facts/ {f = NR} END {print (v && f && v < f) ? "yes" : "no"}')"
+contains 'a rollback checks bad_version (daily-release-inputs.sh) before facts' '          bash tools/scripts/daily-release.sh inputs'$'\n' "$(job plan)"
+check 'the format check runs before facts' yes "$(job plan | awk '/daily-release.sh inputs$/ {v = NR} /daily-release.sh facts/ {f = NR} END {print (v && f && v < f) ? "yes" : "no"}')"
 check 'the format error never echoes bad_version' no "$(job plan | grep -E '::error::.*BAD_VERSION|::error::.*bad_version }' >/dev/null && echo yes || echo no)"
 
 # The advance job (DOR-5574): one token per step, scoped to what it writes;
@@ -847,7 +790,7 @@ mint() { awk -v id="id: $1" '$0 ~ id {on = 1} on && /^      - / && !($0 ~ id) &&
 check 'surfaces token: contents write only' '          permission-contents: write' "$(mint surfaces-token | grep 'permission-')"
 check 'back-merge token: contents and pull requests write only' $'          permission-contents: write\n          permission-pull-requests: write' "$(mint backmerge-token | grep 'permission-')"
 check 'tag token: contents write only' '          permission-contents: write' "$(mint tag-token | grep 'permission-')"
-check 'every app token is for this repository only' 3 "$(grep -c 'repositories: ${{ github.event.repository.name }}' <<<"$adv")"
+check 'every app token is for this repository only' 4 "$(grep -c 'repositories: ${{ github.event.repository.name }}' <<<"$adv")"
 contains 'advance: dispatches and the refusal issue, read otherwise' $'    permissions:\n      contents: read\n      # Dispatches only: the native artifact build, Release Publish, the\n      # desktop release, the Docker images and the Homebrew tap.\n      actions: write\n      # The one issue a refused surfaces or back-merge step opens.\n      issues: write\n    env:' "$adv"
 contains "advance: main's tools at github.sha" $'          ref: ${{ github.sha }}\n          path: tools' "$adv"
 contains 'advance: the mentions check comes from main' '            .claude/scripts/release_mentions.py' "$adv"
@@ -858,7 +801,7 @@ check 'advance: no expression inside a run block' no \
 contains 'advance: surfaces with its own token' 'APP_TOKEN=$SURFACES_TOKEN bash tools/scripts/daily-release.sh surfaces "$VERSION"' "$adv"
 contains 'advance: back-merge with its own token, on the checkout of B' 'APP_TOKEN=$BACKMERGE_TOKEN bash tools/scripts/daily-release.sh backmerge "$VERSION" main "$B"' "$adv"
 contains 'advance: Homebrew with the workflow token only' 'bash tools/scripts/daily-release.sh homebrew "$VERSION"' "$adv"
-contains 'the plan job passes homebrew on' 'cut | rollback | tag | publish | surfaces | homebrew | backmerge)' "$(job plan)"
+contains 'the plan job passes homebrew on' 'cut | rollback | tag | publish | surfaces | homebrew | backmerge | rebackmerge)' "$(cat "$repo_root/scripts/release/daily-release-summary.sh")"
 # The run titles the facts look for are the ones the surface workflows set.
 dr=$(sed -n "s/^DESKTOP_RUN='\(.*\)'$/\1/p" "$SCRIPT")
 dk=$(sed -n "s/^DOCKER_RUN='\(.*\)'$/\1/p" "$SCRIPT")

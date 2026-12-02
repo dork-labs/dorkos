@@ -729,6 +729,12 @@ test('workflow path list covers Security’s complete list and both sides of ren
     ].map((p) => `apps/server/src/services/${p}`),
     'apps/server/src/startup/steps/rooms.ts',
     'apps/server/src/startup/steps/connector-services.ts',
+    // The files that pick the owner's viewer through the one helper, or stop a turn for it
+    // (member checks G8a PR 4, DOR-5150).
+    'apps/server/src/services/rooms/manage/room-turn-control.ts',
+    'apps/server/src/startup/steps/team-room-relay-adapters.ts',
+    'apps/server/src/startup/steps/connector-events-approvals.ts',
+    'apps/server/src/startup/relay-adapters.ts',
     'apps/server/src/services/core/protected-paths/protected-paths.ts',
     'apps/server/src/services/runtimes/claude-code/shell-guard/shell-check.ts',
     'apps/server/src/services/runtimes/claude-code/secret-files/secret-read-deny.ts',
@@ -849,6 +855,40 @@ test('the P0 deep-review list names the identity paths, and only security paths'
   }
 });
 
+test('the shell guard audit line and the OpenCode ask that carries a call folder are security paths (DOR-5469)', () => {
+  for (const filename of [
+    'apps/server/src/services/runtimes/claude-code/audit-tool-hooks.ts',
+    'apps/server/src/services/runtimes/opencode/events/session-event-mapper.ts',
+  ]) {
+    assert.ok(touchesSecurity([{ filename }], pattern), filename);
+  }
+  for (const filename of [
+    'apps/server/src/services/runtimes/claude-code/audit-tool-hooks-notes.ts',
+    'apps/server/src/services/runtimes/claude-code/__tests__/audit-tool-hooks.test.ts',
+    'apps/server/src/services/runtimes/opencode/events/session-event-mappers.ts',
+    'apps/server/src/services/runtimes/opencode/events/event-mapper.ts',
+  ]) {
+    assert.equal(touchesSecurity([{ filename }], pattern), false, filename);
+  }
+});
+
+test('installed package commands, and the person scope that lists them where it moved, are security paths (DOR-4440)', () => {
+  for (const filename of [
+    'apps/server/src/services/session/package-commands/package-command-turn.ts',
+    'apps/server/src/services/session/package-commands/queue-package-command.ts',
+    'apps/server/src/startup/steps/capability-wiring/command-chat-scope.ts',
+    'apps/server/src/startup/steps/capability-wiring/runtime-menu-reader.ts',
+  ]) {
+    assert.ok(touchesSecurity([{ filename }], pattern), filename);
+  }
+  for (const filename of [
+    'apps/server/src/services/session/package-commands-notes.ts',
+    'apps/server/src/services/session/package-command.ts',
+  ]) {
+    assert.equal(touchesSecurity([{ filename }], pattern), false, filename);
+  }
+});
+
 test("Security's 07:13 paths are security paths, and their look-alikes are not", () => {
   for (const filename of [
     'packages/db/drizzle/0000_magenta_gladiator.sql',
@@ -905,6 +945,11 @@ test("Security's 07:13 paths are security paths, and their look-alikes are not",
     ].map((p) => `apps/server/src/services/${p}`),
     'apps/server/src/startup/steps/room.ts',
     'apps/server/src/startup/steps/connector-service.ts',
+    // Look-alikes of the G8a PR 4 entries (member checks G8a, DOR-5150).
+    'apps/server/src/services/rooms/manage/room-turn-controls.ts',
+    'apps/server/src/startup/steps/team-room-relay-adapter.ts',
+    'apps/server/src/startup/steps/connector-events-approval.ts',
+    'apps/server/src/startup/relay-adapter.ts',
   ]) {
     assert.equal(touchesSecurity([{ filename }], pattern), false, filename);
   }

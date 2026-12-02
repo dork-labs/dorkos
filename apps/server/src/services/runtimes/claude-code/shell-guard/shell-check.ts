@@ -21,6 +21,7 @@ import {
 import { realLocation } from '../tool-gate/held-turn-reads.js';
 import { cookieStoreRules, namesCookieStore, writesCookieStore } from './cookie-store-writes.js';
 import { protectedWrites } from './protected-writes.js';
+import { NO_START, startingFolder } from './call-folder.js';
 import {
   commandOf,
   INTERPRETERS,
@@ -30,6 +31,7 @@ import {
   SHELLS,
 } from './shell-command.js';
 import type { ShellSegment } from './shell-words.js';
+import type { ShellWriteVerdict } from './verdict.js';
 
 /**
  * The desktop app's data folders as a command's text names them, from the app-data folder down
@@ -135,6 +137,13 @@ interface RootRule {
 export interface ShellGuardRoots {
   /** The turn's working folder. */
   cwd: string;
+  /**
+   * The folder this call really starts in, which relative words are measured from: Claude Code's
+   * shell keeps a `cd` from one call to the next, and OpenCode's takes a `workdir`. Left out, the
+   * turn's folder. `null` when the runtime couldn't say: a write to a relative path then can't be
+   * read, and reads and absolute paths go on as normal.
+   */
+  start?: string | null;
   /** DorkOS's data folder. */
   dorkHome: string;
   /** The person's home folder. */
@@ -315,7 +324,7 @@ export async function commandReachesProtectedRead(
   // One allowance for the whole command, however many searches it chains.
   const deadline = Date.now() + MAX_TREE_MS;
   const rules = fixedReadRules(roots);
-  const { segments, resolve } = readCommand(command, roots);
+  const { segments, resolve } = readCommand(command, startingFolder(roots));
   const checked = new Set<string>();
   for (const { segment, cwd } of segments) {
     const { verb, args } = commandOf(segment);
@@ -388,7 +397,7 @@ export function namesSetup(name: string): boolean {
 const OPEN_HOME_KEEPS = /^\.dork\/agent\.json$/i;
 
 /** A word a command writes to. */
-interface WrittenWord {
+export interface WrittenWord {
   word: string;
   /** Whether it removes the whole folder it names, and so every home inside it. */
   whole: boolean;
@@ -450,8 +459,13 @@ function moveSources(args: readonly string[]): string[] {
   return into === undefined ? operands.slice(0, -1) : operands;
 }
 
-/** The words of a command that it would write to. */
-function writtenWords(segment: ShellSegment, previous?: ShellSegment): WrittenWord[] {
+/**
+ * The words of a command that it would write to.
+ *
+ * @param segment - One command.
+ * @param previous - The command before it, which feeds an `xargs`.
+ */
+export function writtenWords(segment: ShellSegment, previous?: ShellSegment): WrittenWord[] {
   const { verb, args, viaXargs } = commandOf(segment);
   const plain = (word: string, whole = false): WrittenWord => ({ word, whole, pieces: false });
   const operands = args.filter((arg) => !arg.startsWith('-'));
@@ -567,10 +581,7 @@ function namesLanding(source: string, word: string): string[] {
  * @param command - The command line.
  * @param roots - This launch's folders.
  */
-export function shellWriteVerdict(
-  command: string,
-  roots: ShellGuardRoots
-): 'writes' | 'unreadable' | 'none' {
+export function shellWriteVerdict(command: string, roots: ShellGuardRoots): ShellWriteVerdict {
   if (command.length > MAX_COMMAND) return 'unreadable';
   const full = roots.full === true;
   const cookieStores = cookieStoreRules(roots, spellings, full);
@@ -585,11 +596,13 @@ export function shellWriteVerdict(
     const relative = path.relative(home, target).split(path.sep).join('/');
     return (open.includes(home) ? OPEN_HOME_KEEPS : SETUP).test(relative);
   };
+  // What the command's earlier steps changed, for a path the disk can't resolve yet.
+  const earlier = { changed: [] as string[], folderMoved: false };
   const reaches = (target: string, whole: boolean): boolean => {
     if (homes.some((home) => inHome(home, target, whole))) return true;
     // A browser sign-in store: a planted cookie starts every later agent browser signed in.
     if (writesCookieStore(target, whole, cookieStores)) return true;
-    if (listed?.reaches(target, whole)) return true;
+    if (listed?.reachesAfter(target, whole, earlier)) return true;
     // A home the registry hasn't noticed yet is still a home.
     return agentsFolders.some((agents) => {
       if (!within(agents, target) || target === agents) return whole && within(target, agents);
@@ -597,13 +610,14 @@ export function shellWriteVerdict(
       return inHome(path.join(agents, owner), target, whole);
     });
   };
-  const { segments, resolve } = readCommand(command, roots);
+  const { segments, resolve } = readCommand(command, startingFolder(roots, true));
   // Below Full, a command that writes anything and names the desktop app's data folder in any
   // spelling is refused outright: nothing an agent needs lives there (DOR-4136).
   const namesDesktop = !full && namesDesktopAppData(command);
   const guarded = (name: string): boolean => namesSetup(name) || namesCookieStore(name);
   for (const [index, { segment, cwd }] of segments.entries()) {
     const written = writtenWords(segment, segments[index - 1]?.segment);
+    earlier.folderMoved ||= ['cd', 'pushd', 'popd'].includes(commandOf(segment).verb);
     if (namesDesktop && written.length > 0) return 'writes';
     // `dorkos browser login` saves the session every agent browser starts from, and `forget`
     // rewrites it: a person's commands, and a Full agent's, never one below Full (DOR-4136).
@@ -616,8 +630,13 @@ export function shellWriteVerdict(
       const options = { pieces, writingFrom: cwd, ...(whole ? {} : { keep }) };
       const targets = resolve(word, options)?.paths ?? null;
       if (targets === null) return 'unreadable';
+      // A relative target of a call whose folder isn't known names no folder this can check.
+      if (roots.start === null && targets.some((one) => one.includes(NO_START))) {
+        return 'unreadable';
+      }
       for (const target of targets) {
         if (reaches(target, whole) || reaches(realLocation(target), whole)) return 'writes';
+        earlier.changed.push(target);
         if (!sources || !isFolder(target)) continue;
         for (const source of sources) {
           const from = resolve(source, { pieces: false, writingFrom: cwd })?.paths ?? null;
@@ -646,7 +665,7 @@ export function commandWritesAgentSetup(command: string, roots: ShellGuardRoots)
 
 /** What the check found: whether the command writes setup files, and whether it reaches a secret. */
 export interface ShellCheckAnswer {
-  write: 'writes' | 'unreadable' | 'none';
+  write: ShellWriteVerdict;
   /** Always `false` when the read side was not asked for. */
   reaches: boolean;
 }

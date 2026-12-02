@@ -69,7 +69,7 @@ To move one:
 4. Run `pnpm --filter @dorkos/server census:update`, then `UPDATE_HAND_ROUTE_PENDING=1 pnpm vitest run apps/server/src/http/__tests__/hand-route-census.test.ts`, which only removes entries, and lower `PENDING_CEILING` in that test to the new count.
 5. Regenerate the docs (below) and `pnpm check:api-lint -- --update`.
 
-**When a route belongs on the allowlist instead.** Only for a shape a capability cannot express, in one of ten categories: `stream` (SSE), `bytes` (an upload or a file's raw bytes), `callback` (an OAuth redirect or a webhook another site calls), `sign-in-handshake` (a step that sets a session cookie), `html-page` (a page and the files it loads), `health-docs` (health checks and the API's own document), `invoke` (`POST /api/capabilities/{id}/invoke`), `network-reachable` (a write the app makes from Wi-Fi on purpose, held by hand until the mount can tell an API key from a person; Security's call, DOR-5267) and `confirm-binds-at-ask` (a confirm-first write whose confirm must run what the ask worked out; not for good, these leave when DOR-5540 lands) and `person-bar-differs` (an approval answer that stays a hand route until DOR-5542 rules its person bar; not for good either). Each entry carries its category and a one-line reason. Apart from `network-reachable`, `confirm-binds-at-ask` and `person-bar-differs`, a JSON read or write is never one of these, however person-only or awkward it is.
+**When a route belongs on the allowlist instead.** Only for a shape a capability cannot express, in one of ten categories: `stream` (SSE), `bytes` (an upload or a file's raw bytes), `callback` (an OAuth redirect or a webhook another site calls), `sign-in-handshake` (a step that sets a session cookie), `html-page` (a page and the files it loads), `health-docs` (health checks and the API's own document), `invoke` (`POST /api/capabilities/{id}/invoke`), `network-reachable` (a write the app makes from the network on purpose, held by hand until the mount can tell an API key from a person; Security's call, DOR-5267) and `confirm-binds-at-ask` (a confirm-first write whose confirm must run what the ask worked out; not for good, these leave when DOR-5540 lands) and `person-bar-differs` (an approval answer that stays a hand route until DOR-5542 rules its person bar; not for good either). Each entry carries its category and a one-line reason. Apart from `network-reachable`, `confirm-binds-at-ask` and `person-bar-differs`, a JSON read or write is never one of these, however person-only or awkward it is.
 
 An allowlisted route keeps its hand route and a hand `registerPath` in `services/core/openapi-registry.ts`; validate the body with `Schema.safeParse(readJsonBody(c))` and answer `validationProblem(c, error)` (a 400 problem). Every failure is a problem document; see [Errors](#errors).
 
@@ -79,7 +79,7 @@ Every operation in the document has an `operationId`. It is the name a generated
 
 - **A capability-projected path** uses its capability id (`audit.get`). The REST path and `POST /api/capabilities/:id/invoke` are two documented doors onto one capability definition, so they share its name. Capability ids keep their own style: snake_case words, and sometimes a group other than the path's (`audit.running_chats` on `GET /api/sessions/running`).
 - **A hand-set id wins.** Pass `operationId` to `registerPath` and the generator keeps it.
-- **Every other operation gets a derived id**, `${group}.${verb}${Resource}`, from its method, the document's paths and the operation's query parameters, never from a response schema, so adding a field to a body renames nothing. The rule and a table of examples are in the module doc of `services/core/openapi/operation-ids.ts`. In short: a last segment that is a command word is the verb (`POST /api/devices/sign-out-all` is `devices.signOutAll`), and so is a hyphenated last segment led by one on any method but `GET` (`POST /api/auth/revoke-session` is `auth.revokeSession`); a `GET` is `list` on a collection path, one the document also has with a `{param}` added (`GET /api/sessions` beside `/api/sessions/{sessionId}` is `sessions.list`), and also when it pages, declaring a `limit` or `cursor` query parameter (`GET /api/rooms/{id}/entries` is `rooms.listEntries`); every list pages by cursor, so every list ends up `list`. Otherwise a `GET` is `get` (`sessions.get`, `health.getDeep`); `POST`, `PUT`/`PATCH` and `DELETE` are `create`, `update` and `delete` (`sessions.createMessages`).
+- **Every other operation gets a derived id**, `${group}.${verb}${Resource}`, from its method, the document's paths and the operation's query parameters, never from a response schema, so adding a field to a body renames nothing. The rule and a table of examples are in the module doc of `services/core/openapi/operation-ids.ts`. In short: a last segment that is a command word is the verb (`POST /api/agents/{agentId}/pause` is `agents.pause`), and so is a hyphenated last segment led by one on any method but `GET` (`POST /api/auth/revoke-session` is `auth.revokeSession`); a `GET` is `list` on a collection path, one the document also has with a `{param}` added (`GET /api/sessions` beside `/api/sessions/{sessionId}` is `sessions.list`), and also when it pages, declaring a `limit` or `cursor` query parameter (`GET /api/rooms/{id}/entries` is `rooms.listEntries`); every list pages by cursor, so every list ends up `list`. Otherwise a `GET` is `get` (`sessions.get`, `health.getDeep`); `POST`, `PUT`/`PATCH` and `DELETE` are `create`, `update` and `delete` (`sessions.createMessages`).
 
 **Every id is pinned.** `services/core/openapi/__tests__/operation-ids.snapshot.json` maps every `METHOD path` to its id, and `operation-ids-snapshot.test.ts` beside it fails with a line diff when any id changes, appears or goes. A new route changes it too, so commit the snapshot with the route. To accept a change on purpose:
 
@@ -295,6 +295,55 @@ pnpm --filter=@dorkos/site generate:api-docs  # 2. that JSON -> docs/api/api/**/
 
 The `docs-openapi-check` workflow runs both and fails on any difference, so CI catches it. Catching it locally costs one extra command.
 
+## Naming routes
+
+One page for how a route is named. The lint rules enforce most of it; this says why, with real changes from this repo. The rules themselves are in [The API lint gate](#the-api-lint-gate) and are not repeated here.
+
+**One parameter name per resource.** A resource has one name for its id, in every path. A session is `{sessionId}`, never `{id}` in one path and `{sessionId}` in another. The lint rule `param-name` counts the strays.
+
+**Collections are plural nouns.** `/api/sessions`, `/api/notifications`, `/api/approvals`. A single thing is the collection plus its id: `/api/sessions/{sessionId}`.
+
+**An action that is not create, read, update or delete becomes a noun under the thing.** The method says what happens; the last segment says what it happens to. Never end a path in a verb. Real changes (DOR-4982):
+
+| Before                                       | After                                            | Why                                                        |
+| -------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------- |
+| `POST /api/tasks/runs/{id}/cancel`           | `DELETE /api/tasks/runs/{id}`                    | A cancel is the run going away: `DELETE` on the thing.     |
+| `POST /api/connectors/holds/{holdId}/cancel` | `DELETE /api/connectors/holds/{holdId}`          | The same cancel, on a hold.                                |
+| `POST /api/cloud/link/cancel`                | `DELETE /api/cloud/link-flows/current`           | The sign-in in progress is a thing you can remove.         |
+| `POST /api/workbench/probe`                  | `POST /api/workbench/port-checks`                | A check is made, so it is created: `POST` on `.../checks`. |
+| `POST /api/todo-promises/{id}/confirm`       | `POST /api/todo-promises/{id}/confirmation`      | A confirmation is a thing that comes to exist.             |
+| `POST /api/devices/sign-out-all`             | `DELETE /api/devices/sessions`                   | Signing out everywhere else removes the other sign-ins.    |
+| `POST /api/session-relay/passkeys/finish`    | `POST /api/session-relay/passkeys/registrations` | The passkey's registration is what is made.                |
+
+The second passkey path is not `POST .../passkeys` because the login gate lets that one path through with no session, by path alone: a shorter path would let the list and the removals through too.
+
+The command words the lint refuses are in `COMMAND_WORDS` in `scripts/api-lint/rules.ts` (`verb-path`).
+
+**A few paths keep a command word on purpose.** Each is in `scripts/api-lint/verb-path-exceptions.ts` with its reason, and `verb-path` never counts it:
+
+- `POST /api/capabilities/{id}/invoke`: the documented RPC door onto every capability (ADR `261123-170830`).
+- `POST /api/auth/api-key/create` and `POST /api/auth/api-key/update`: Better Auth's own API key plugin paths. The library names them; this API serves them as they are.
+- `POST /api/hub/link`: a cloud-api contract path between a computer and its hub, which can run different versions. Renaming it is a contract change on both sides, not a rename here.
+
+**Every list pages by cursor.** `cursor` and `limit` go in, `nextCursor` comes out (`null` on the last page). A cursor the list did not give is a `400`, never read as page one. Paging must not change the order the app shows: write down today's order first and test that all pages read in that order.
+
+**A few lists do not page.** They live in `scripts/api-lint/list-paging-exemptions.ts`, each with a category and a one-line reason. See "Lists that never page" under [The rules](#the-rules). Paging being work is never a reason.
+
+**A rename lands in one change.** When a route is renamed, the same change fixes every caller: the app, the desktop app, the CLI, MCP tools, extensions, the site, the browser specs and the docs. There is no alias, no old path kept, no deprecation period (ADR `261123-170832`). Search for the last path segment in every quoting form, and for its regex-escaped form in `page.route` mocks.
+
+## Two kinds of approval
+
+DorkOS has two systems that both ask a person "yes or no". They share a word and nothing else, so each has a name here.
+
+|                | Tool approval                                                                                                                                                                   | Capability approval                                                                                                                                                                                                                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What it is for | A person says yes or no to one tool call an agent wants to make in a chat (a shell command, a file edit).                                                                       | A person signs off on a DorkOS action declared `destructive` (its tier, set by `defineCapability`) before it runs.                                                                                                                                                                                |
+| What it holds  | A pending interaction on the session, keyed by `toolCallId`. The runtime waits on it.                                                                                           | A one-time `approvalToken`, hashed at rest, bound to the capability and its exact input, spent once, and expiring.                                                                                                                                                                                |
+| Answered with  | `POST /api/sessions/{id}/answers` with `kind: "approve"` or `"deny"`.                                                                                                           | `POST /api/approvals/{id}/decision`. The agent then retries with the token (`approvalToken` argument or header), or an in-session hold resumes the call.                                                                                                                                          |
+| Where it lives | `apps/server/src/services/session/pending-interactions.ts`; the Claude Code runtime's `messaging/interactive-handlers.ts`. Guide: [interactive-tools.md](interactive-tools.md). | `apps/server/src/services/core/approvals/` (the service and the token); `services/core/capabilities/tier-enforcement.ts` (what is gated), `capability-approval-hold.ts` and `approval-wording.ts`. Routes: `apps/server/src/routes/approvals.ts`. User guide: `docs/guides/action-approvals.mdx`. |
+
+How they differ: a tool approval is about the runtime's own tools and ends when that one call is answered. A capability approval is about DorkOS's own tools, and leaves a token that proves the person agreed to exactly that input. Whether the two should become one is DOR-4925's decision; until then, nothing is merged or renamed in code.
+
 ## The API lint gate
 
 The API lint gate (DOR-4996) stops the HTTP API from getting worse while old routes are migrated area by area (DOR-4977). It reads committed files: `docs/api/openapi.json` with its internal part `docs/api/openapi-internal.json` merged in (internal operations are documented, only not published, so they count as documented and every rule holds them), and the route census `apps/server/src/http/__tests__/route-census.baseline.json`, and holds what it finds to a baseline that may only go down. It is one of the ratchets `pnpm ratchet` runs (`scripts/ratchets/registry.ts`), in the `Ratchets (DOR-4948)` step of the required `typecheck` job.
@@ -381,7 +430,7 @@ The marketplace routes are mounted at `/api/marketplace` and backed by injected 
 | `POST`   | `/api/marketplace/cache/prune`                  | Remove cached packages no install needs (no options)                                                |
 | `GET`    | `/api/marketplace/packages`                     | Aggregate packages from all enabled sources                                                         |
 | `GET`    | `/api/marketplace/packages/:name`               | Fetch and validate a single package entry (`?marketplace=` to pin source)                           |
-| `POST`   | `/api/marketplace/packages/:name/preview`       | Build a `PermissionPreview` without installing                                                      |
+| `POST`   | `/api/marketplace/packages/:name/previews`      | Build a `PermissionPreview` without installing                                                      |
 | `POST`   | `/api/marketplace/packages/:name/install`       | Install a package (`{ marketplace?, source?, force?, yes?, projectPath? }`)                         |
 | `POST`   | `/api/marketplace/packages/:name/uninstall`     | Uninstall a package (`{ purge?, projectPath? }`)                                                    |
 | `POST`   | `/api/marketplace/packages/:name/update-checks` | Advisory update check; applying one goes through `POST /updates`                                    |
@@ -425,7 +474,7 @@ A program is one of the owner's API keys, with what the owner set for it: a leve
 - **The level** is one of four fixed pairs (`PROGRAM_LEVELS` in `program-schemas.ts`): Read only `{ always, read }`, and the agent Files & commands picker's three, Ask first `{ always, edit }`, Act `{ when-risky, edit }` and Full autonomy `{ never, everything }`. Any other pair is refused `400 invalid_request` before any hold. Read only has two forms in a view: `level: null` for a program whose owner never set one (every carried-over key), and the pair `{ asks: 'always', reach: 'read' }` once the owner sets Read only; both mean the same.
 - **Carried-over keys.** Keys that existed when programs were added kept `all` reach (`carriedOver: true`) at the lowest level, until the owner sets each one's reach. One standing notice tells the owner, by name, until then: raised at boot while any is left, looked at again after every reach change or revoke, closed once none is (`services/core/auth/programs/carried-over-notice.ts`).
 - **The name** is 1 to 32 characters (`PROGRAM_NAME_MAX`), the limit Better Auth's api-key plugin holds a key's name to; making and renaming both refuse a longer one with `400` before any hold.
-- **Where they answer.** A program is an API key, so the four doors are refused over Wi-Fi, reads included, as `/api/auth/api-key/*` is (`services/core/auth/sessions/wifi-level.ts`), and an agent computer, where nobody signs in, refuses their writes.
+- **Where they answer.** A program is an API key, so the four doors are refused from the network, reads included, as `/api/auth/api-key/*` is (`services/core/auth/sessions/wifi-level.ts`), and an agent computer, where nobody signs in, refuses their writes.
 - The CLI's one verb is `dorkos program list`. A call carrying a key is that program, and one from an agent's shell carries its token; both are told "Programs are managed in the app, in Settings." Settings → Login & security → Programs lists them, makes them and changes them.
 
 ## Connected apps lists (`/api/connectors/*`)
@@ -565,7 +614,7 @@ Fetch the current task list (task state, built from `TaskCreate`/`TaskUpdate` to
 - `304` - Not Modified (when `If-None-Match` matches current `ETag`)
 - `404` - Session not found
 
-### POST /api/sessions/:sessionId/tasks/:taskId/stop
+### DELETE /api/sessions/:sessionId/tasks/:taskId
 
 Stop a running background task (subagent or bash command). Delegates to the active runtime's `stopTask`. A capability the mount serves (`sessions.stop_task`), person-only: an agent or a program with an `Authorization` header gets `403 person_only`. Works from a sign-in on your network, since it only lowers power.
 
@@ -576,6 +625,18 @@ Stop a running background task (subagent or bash command). Delegates to the acti
 - `404` - `session_not_found`.
 - `409` - `task_not_running`: that task already stopped.
 - `500` - The runtime threw.
+
+### POST /api/sessions/:sessionId/background-stops
+
+Stop every background task the chat holds, whichever reply started it: background commands, helper agents and watchers ("Stop all background work", DOR-3844). It stops what it can see was started by the chat. The computer face's `stopBackgroundWork` asks the chat's runtime. A capability the mount serves (`chat.stop_background_work`), person-only: an agent or a program with an `Authorization` header gets `403 person_only`. Works from a sign-in on your network, since it only lowers power.
+
+Body: `{ requestId?: uuid }`, a fresh id per press, so a retried request saves one line.
+
+**Responses:**
+
+- `200` - `{ answer }`, one of `none` (nothing was running), `ended` (everything it could see stopped), `may-remain` (some may still be running) or `unsupported` (this chat's runtime cannot say what it runs in the background: OpenCode, Doe). Never a count. On `ended` and `may-remain` the chat shows a line, saved as a chat-message `stop` row with no sender chat, and its next turn is told once. On Codex, work started in a reply that is still open is reached by that reply's own Stop.
+- `400` - Invalid session ID.
+- `404` - `session_not_found`.
 
 ### POST /api/sessions/:sessionId/interrupt
 
@@ -744,9 +805,9 @@ Schedules support an optional `agentId` field for agent-linked scheduling. When 
 
 `POST /api/tasks` requires `reason` when the caller does not clear the agent bar (no session cookie, presenting an agent identity or an approval token), and one with no `reason` is refused with `400`. Such a schedule is clamped, and is armed at once only when the caller presented a verified agent token on a Trusted install (ADR 261006-225605); otherwise it is parked at `status: 'pending_approval'`. The `tasks_create` MCP tool (both the in-session and external `/mcp` servers) requires `reason` unconditionally, since every call there is by construction an agent asking; the in-session server arms on a Trusted install, the external one always parks. A parked schedule's row carries `reason`, `proposedBySessionId`, and `proposedByAgentPath` (DOR-1394; `packages/db/src/schema/tasks.ts`); `GET`/`PATCH` responses additionally resolve `proposedByName` live from agent identity rather than storing it, and populate `nextRuns` (the next three occurrences, from `previewNextRuns`) only for `pending_approval` rows, since that is the only state the live scheduler cannot answer for itself.
 
-## Notifications (`routes/notifications.ts`) and Push (`routes/push.ts`)
+## Notifications and Push
 
-Always mounted, no feature flag: `/api/notifications` and `/api/push` (spec `notification-system`, DOR-1383/1385).
+Always mounted, no feature flag: `/api/notifications` and `/api/push` (spec `notification-system`, DOR-1383/1385). Every push path is a capability on the mount (`services/notifications/doors/push-door-capabilities.ts`, DOR-4978); the two reads are a person's only, so an agent or a key is refused `403 person_only`.
 
 | Method | Path                          | Description                                                    |
 | ------ | ----------------------------- | -------------------------------------------------------------- |
@@ -902,7 +963,7 @@ Maximum 20 paths per request.
 
 ## Permissions Endpoints (`routes/permissions.ts`)
 
-What agents may do on their own, what waits for a person's yes, and what they cannot do at all (spec `agent-permissions` D10). Mounted at `/api`. Every mutating HTTP route in this group requires a person: `resolveDecisionAuthority` refuses a caller presenting `X-DorkOS-Agent` (resolved or not) or holding an approval token, and `requireOperatorCookieUnderLogin` requires a browser session wherever `personSessionRequired` applies, including local changes once an owner exists — see `contributing/agent-operator-surface.md`. The user guide is `docs/guides/permissions.mdx`; the schemas live in `@dorkos/shared/permissions`. On Wi-Fi, writes may lower permissions but cannot raise them, and Undo is refused. Agents use the separate `permissions.change` capability under its invocation-time permission and approval checks; HTTP person-only routes are not a statement that no agent-facing write exists.
+What agents may do on their own, what waits for a person's yes, and what they cannot do at all (spec `agent-permissions` D10). Mounted at `/api`. Every mutating HTTP route in this group requires a person: `resolveDecisionAuthority` refuses a caller presenting `X-DorkOS-Agent` (resolved or not) or holding an approval token, and `requireOperatorCookieUnderLogin` requires a browser session wherever `personSessionRequired` applies, including local changes once an owner exists — see `contributing/agent-operator-surface.md`. The user guide is `docs/guides/permissions.mdx`; the schemas live in `@dorkos/shared/permissions`. From the network, writes may lower permissions but cannot raise them, and Undo is refused. Agents use the separate `permissions.change` capability under its invocation-time permission and approval checks; HTTP person-only routes are not a statement that no agent-facing write exists.
 
 ### GET /api/permissions
 
@@ -1028,7 +1089,7 @@ Grouped request/response exchanges with human-readable labels. Builds structured
 - `200` - `{ conversations: Conversation[] }`
 - `500` - Server error
 
-### GET /api/relay/messages/:id
+### GET /api/relay/messages/:messageId
 
 Get a single message by ID.
 
@@ -1105,7 +1166,7 @@ Relay system metrics.
 
 - `200` - `{ totalMessages: number, totalEndpoints: number, totalDeadLetters: number }`
 
-### GET /api/relay/messages/:id/trace
+### GET /api/relay/messages/:messageId/trace
 
 Get delivery trace for a specific message. Available only when Relay is on.
 
@@ -1780,7 +1841,7 @@ The server operates in **stateless mode** — each POST request creates a fresh 
 
 `honoMcpAuth('mcp')` in `apps/server/src/middleware/mcp-auth.ts` uses `gateAccessFor` from `apps/server/src/services/core/auth/gate-policy.ts`. The caller's route and server role decide whether local-token or tokenless access is available; `auth.enabled` only controls the password requirement on this computer.
 
-The credential acceptors are the static `MCP_API_KEY` override, a per-user API key or browser session via `verifyRequestAuth`, the not-yet-seeded legacy config key, then the local MCP token where the request policy permits it. A refused request class cannot enter through any of them. On Wi-Fi, this verifier ignores session cookies for MCP and A2A and requires a bearer key.
+The credential acceptors are the static `MCP_API_KEY` override, a per-user API key or browser session via `verifyRequestAuth`, the not-yet-seeded legacy config key, then the local MCP token where the request policy permits it. A refused request class cannot enter through any of them. From the network, this verifier ignores session cookies for MCP and A2A and requires a bearer key.
 
 Where the earlier app-wide session gate requires a credential on `/mcp`, a browser session or per-user API key must clear it before this middleware runs; a local token or static MCP override alone does not clear that gate. On an open local request, the parsed JSON-RPC body can use the closed read-only carve-out. Mutating or unknown calls still need a credential. Another device and a sealed agent computer get no tokenless carve-out.
 

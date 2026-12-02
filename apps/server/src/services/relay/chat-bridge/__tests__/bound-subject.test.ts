@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createRoomHarness, scriptedRunner } from '../../../rooms/__tests__/room-test-harness.js';
 import { lexWithoutComments } from '../../../../../../../scripts/lib/code-only.mjs';
-import { BridgeCatchUp, ChatBridgePresence, subjectWhileBound } from '../index.js';
+import { BridgeCatchUp, ChatBridgePresence, signalSubjectWhileBound } from '../index.js';
+import type { LifecycleBinding } from '../lifecycle.js';
 import {
   BINDING_ID,
   agentLookup,
@@ -29,7 +30,7 @@ describe('delivery requires the chat binding to point at the room', () => {
 
   /** A bridged DM on chat 555 with one inbound message, its delivery and its scan. */
   function bridgedDm() {
-    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'));
+    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'), t.harness.viewer);
     const delivery = makeDelivery(bindingRow(room.id, '555'));
     const catchUp = new BridgeCatchUp({
       bridges: t.harness.bridges,
@@ -86,21 +87,65 @@ describe('delivery requires the chat binding to point at the room', () => {
     expect(t.publish).toHaveBeenCalledTimes(1);
   });
 
-  it('binding turned off: presence sends no typing signal, and does once it is bound', () => {
-    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'));
-    const rows = new Map([[BINDING_ID, { ...bindingRow(room.id, '555'), bridge: 'off' }]]);
+  it('binding re-pointed at another chat: the old chat gets nothing', async () => {
+    const { room, delivery, inbound } = bridgedDm();
+    t.bindingRows.set(BINDING_ID, bindingRow(room.id, '777'));
+    t.publish.mockClear();
+    const answer = agentPost(room.id, 'for the old chat', inbound.id);
+
+    expect(await delivery.deliverEntry(answer)).toBe('no_bridge');
+    expect(t.publish).not.toHaveBeenCalled();
+  });
+
+  it('binding turned off while a failed send waits to retry: the retry sends nothing', async () => {
+    const { room, delivery, inbound } = bridgedDm();
+    t.nextAdapterResult = () => {
+      setBinding('off', null);
+      return { success: false, error: 'ECONNRESET' };
+    };
+    t.publish.mockClear();
+    const answer = agentPost(room.id, 'sent once, then unbound', inbound.id);
+
+    expect(await delivery.deliverEntry(answer)).toBe('no_bridge');
+    expect(t.publish).toHaveBeenCalledTimes(1);
+    // The entry is not marked sent; it waits with every other unsent entry.
+    expect(t.harness.bridges.findRefByEntry(answer.id)).toBeNull();
+  });
+
+  it('a paused binding still reaches the consent gate, which refuses it for good', async () => {
+    const { room, delivery, inbound } = bridgedDm();
+    // One binding, paused: the gate and the resolver both read it.
+    t.binding = { ...t.binding, enabled: false };
+    const paused: LifecycleBinding & { enabled: boolean } = {
+      ...t.bindingRows.get(BINDING_ID)!,
+      enabled: false,
+    };
+    t.bindingRows.set(BINDING_ID, paused);
+    t.publish.mockClear();
+    const answer = agentPost(room.id, 'to a paused chat', inbound.id);
+
+    // Not held back as unbound: held, it would go out as a surprise once the chat is resumed.
+    expect(await delivery.deliverEntry(answer)).toBe('blocked');
+    expect(t.publish).toHaveBeenCalledTimes(1);
+  });
+
+  const working = { state: 'working', entryId: 'entry-1', since: '2026-01-01T00:00:00Z' } as const;
+
+  it.each([
+    ['turned off', { bridge: 'off', roomId: null }],
+    ['moved to another room', { roomId: 'room-elsewhere' }],
+    ['paused', { enabled: false }],
+  ])('binding %s: presence sends no typing signal, and does once it is bound', (_l, change) => {
+    const room = t.harness.service.createBridgedRoom(bridgeRequest('555'), t.harness.viewer);
+    const rows = new Map<string, LifecycleBinding & { enabled?: boolean }>([
+      [BINDING_ID, { ...bindingRow(room.id, '555'), ...change }],
+    ]);
     const signal = vi.fn();
     const presence = new ChatBridgePresence({
       bridges: t.harness.bridges,
-      resolveSubject: subjectWhileBound(subjectFor, { getById: (id) => rows.get(id) }),
+      resolveSubject: signalSubjectWhileBound(subjectFor, { getById: (id) => rows.get(id) }),
       publisher: { signal },
     });
-
-    const working = {
-      state: 'working',
-      entryId: 'entry-1',
-      since: '2026-01-01T00:00:00Z',
-    } as const;
 
     presence.forward(room.id, 'author-1', working);
     expect(signal).not.toHaveBeenCalled();
@@ -113,12 +158,11 @@ describe('delivery requires the chat binding to point at the room', () => {
     const path = fileURLToPath(new URL('../../binding-subsystem.ts', import.meta.url));
     const { code, parseErrors } = lexWithoutComments(readFileSync(path, 'utf8'), path);
     expect(parseErrors).toBe(0);
-    const bare = code.split('deps.resolveBridgeSubject').length - 1;
-    const wrapped =
-      code.split('subjectWhileBound(deps.resolveBridgeSubject, bindingStore)').length - 1;
-    // One read in the guard, one inside the wrap; no sender gets the bare resolver.
-    expect(wrapped).toBe(1);
-    expect(bare).toBe(2);
+    const count = (s: string) => code.split(s).length - 1;
+    // Two guards and two wraps: delivery and the card take one, presence the other.
+    expect(count('subjectWhileBound(deps.resolveBridgeSubject, bindingStore)')).toBe(1);
+    expect(count('signalSubjectWhileBound(deps.resolveBridgeSubject, bindingStore)')).toBe(1);
+    expect(count('deps.resolveBridgeSubject')).toBe(4);
     expect(code).not.toMatch(/resolveSubject:\s*deps\.resolveBridgeSubject/);
   });
 

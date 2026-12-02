@@ -51,10 +51,13 @@ import {
 import {
   getRoomService,
   RoomError,
+  roomAuthorFactsById,
+  roomWorkSpace,
+  shareRoomCanvasMedia,
   tryGetRoomRepoService,
   type RoomService,
 } from '../../rooms/index.js';
-import { shareRoomCanvasMedia } from '../../rooms/canvas/room-canvas-media.js';
+import { authorRoomViewer } from '../../core/member-checks/member-gate.js';
 import type { RawSessionEvent } from '../session-state-projector.js';
 // The leaf module rather than the `core/capabilities` barrel, for the reason
 // `./devtools-reads` states in full: the barrel closes an import cycle back to
@@ -694,7 +697,11 @@ async function applyToTargetedRoom(input: {
   // and refuses an archived room, which therefore gets no copy either.
   let archived: boolean;
   try {
-    archived = rooms.requireMembership(roomId, authorId).archived;
+    const viewer = authorRoomViewer(
+      roomAuthorFactsById(rooms.authorRegistry, authorId),
+      roomWorkSpace()
+    );
+    archived = rooms.requireMembership(roomId, viewer).archived;
   } catch {
     throw new CapabilityToolError({
       success: false,

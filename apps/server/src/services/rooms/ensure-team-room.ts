@@ -47,6 +47,8 @@ import { DORKBOT_AGENT_NAME } from '../mesh/ensure-dorkbot.js';
 import { CHANNEL_RESPONSE_MODE } from './room-roster.js';
 import { seedTeamBoard as teamBoardContent } from './team-board.js';
 import type { RoomService } from './room-service.js';
+import type { RoomViewer } from '../core/member-checks/member-gate.js';
+import { ownerRoomViewerOrWait } from './service/owner-room-viewer-or-wait.js';
 
 /**
  * The key #team answers to for the life of the install. Never derived from the
@@ -84,14 +86,12 @@ export interface TeamAgent {
 
 /** What the team room needs from the rest of the server. */
 export interface TeamRoomDeps {
-  /** The wired room service. */
-  service: RoomService;
   /**
-   * The install owner's author id, resolved per call rather than captured: an
-   * install becomes owned partway through its life (the enable-login flow), and
-   * a value read at boot would leave this hook writing as a stranger afterwards.
+   * The wired room service. Every pass acts as the install owner, whose viewer is read per pass
+   * through `ownerRoomViewerOrWait` rather than captured: an install becomes owned partway
+   * through its life (the enable-login flow), and a viewer read at boot would go stale.
    */
-  operatorAuthorId: () => string;
+  service: RoomService;
   /**
    * Every registered agent. Read at boot to backfill the roster, so an install
    * that predates this hook — or one whose agents were registered while it was
@@ -106,6 +106,21 @@ export interface TeamRoomDeps {
    * is that changing it in Settings takes effect without a restart.
    */
   defaultAgentName: () => string | null;
+}
+
+/** The deps of one pass, with the owner's viewer it acts as. */
+type OwnedTeamRoomDeps = TeamRoomDeps & { readonly viewer: RoomViewer };
+
+/**
+ * The deps with the owner's viewer for one pass, or `null` while the owner account cannot be
+ * read. Then the pass does not run: the one log line says why, and the whole reconcile is kept
+ * as the `ensure-team-room` job, so it runs once the account reads (member checks G8a).
+ *
+ * @param deps - The service, the agents, and the default-agent setting.
+ */
+function owned(deps: TeamRoomDeps): OwnedTeamRoomDeps | null {
+  const viewer = ownerRoomViewerOrWait(deps.service.authorRegistry, 'ensure-team-room');
+  return viewer ? { ...deps, viewer } : null;
 }
 
 /**
@@ -142,7 +157,9 @@ export interface TeamRoomConfigSource {
  * @param deps - The service, the owner, the agents to seat, and the default.
  * @returns The room, or `null` when it could not be opened.
  */
-export function ensureTeamRoom(deps: TeamRoomDeps): Room | null {
+export function ensureTeamRoom(teamDeps: TeamRoomDeps): Room | null {
+  const deps = owned(teamDeps);
+  if (!deps) return null;
   const opened = openTeamRoom(deps);
   if (!opened) return null;
   const room = opened.room;
@@ -190,7 +207,9 @@ export function ensureTeamRoom(deps: TeamRoomDeps): Room | null {
  * @param deps - The service, the owner, and the default-agent setting.
  * @param agentPath - The new agent's directory.
  */
-export function joinTeamRoom(deps: TeamRoomDeps, agentPath: string): void {
+export function joinTeamRoom(teamDeps: TeamRoomDeps, agentPath: string): void {
+  const deps = owned(teamDeps);
+  if (!deps) return;
   const opened = openTeamRoom(deps);
   if (!opened) return;
   seatAgent(deps, opened.room, agentPath);
@@ -213,8 +232,9 @@ export function joinTeamRoom(deps: TeamRoomDeps, agentPath: string): void {
 export function watchDefaultAgent(deps: TeamRoomDeps, source: TeamRoomConfigSource): () => void {
   return source.onChange((change) => {
     if (!change.sections.includes('agents')) return;
-    const opened = openTeamRoom(deps);
-    if (opened) syncDefaultAgent(deps, opened.room);
+    const team = owned(deps);
+    const opened = team && openTeamRoom(team);
+    if (team && opened) syncDefaultAgent(team, opened.room);
   });
 }
 
@@ -229,13 +249,13 @@ export function watchDefaultAgent(deps: TeamRoomDeps, source: TeamRoomConfigSour
  * @returns The room and whether this call created it, or `null`.
  */
 function openTeamRoom(
-  deps: Pick<TeamRoomDeps, 'service' | 'operatorAuthorId'>
+  deps: Pick<OwnedTeamRoomDeps, 'service' | 'viewer'>
 ): { room: Room; created: boolean } | null {
   try {
     const { room, created } = deps.service.ensureSystemChannel(
       TEAM_ROOM_WELL_KNOWN,
       TEAM_ROOM_SEED,
-      deps.operatorAuthorId()
+      deps.viewer
     );
     if (created)
       logger.info('[Rooms] Opened your team room at #%s', room.slug ?? TEAM_ROOM_WELL_KNOWN);
@@ -257,9 +277,9 @@ function openTeamRoom(
  * @param deps - The service and the owner.
  * @param room - The team room, just created.
  */
-function seedTeamBoard(deps: Pick<TeamRoomDeps, 'service' | 'operatorAuthorId'>, room: Room): void {
+function seedTeamBoard(deps: Pick<OwnedTeamRoomDeps, 'service' | 'viewer'>, room: Room): void {
   try {
-    deps.service.canvas.open(room.id, deps.operatorAuthorId(), teamBoardContent(), {
+    deps.service.canvas.open(room.id, deps.viewer.authorId, teamBoardContent(), {
       pinned: true,
     });
   } catch (err) {
@@ -285,12 +305,12 @@ function seedTeamBoard(deps: Pick<TeamRoomDeps, 'service' | 'operatorAuthorId'>,
  * @returns The agent's author id, or `null` when it could not be seated.
  */
 function seatAgent(
-  deps: Pick<TeamRoomDeps, 'service' | 'operatorAuthorId'>,
+  deps: Pick<OwnedTeamRoomDeps, 'service' | 'viewer'>,
   room: Room,
   agentPath: string
 ): string | null {
   try {
-    return deps.service.addMember(room.id, deps.operatorAuthorId(), { agentPath }).authorId;
+    return deps.service.addMember(room.id, deps.viewer, { agentPath }).authorId;
   } catch (err) {
     logger.warn('[Rooms] could not seat an agent in the team room', {
       agentPath,
@@ -330,7 +350,7 @@ function seatAgent(
  * @param deps - The service, the owner, the agents, and the default-agent setting.
  * @param room - The team room.
  */
-function syncDefaultAgent(deps: TeamRoomDeps, room: Room): void {
+function syncDefaultAgent(deps: OwnedTeamRoomDeps, room: Room): void {
   const defaultPath = resolveDefaultAgentPath(deps);
   if (!defaultPath) {
     logger.warn('[Rooms] no default agent resolves yet; leaving the team room seat as it was');
@@ -345,7 +365,7 @@ function syncDefaultAgent(deps: TeamRoomDeps, room: Room): void {
 
   let roster: readonly RoomRosterEntry[];
   try {
-    roster = deps.service.getRoom(room.id, deps.operatorAuthorId())?.members ?? [];
+    roster = deps.service.getRoom(room.id, deps.viewer)?.members ?? [];
   } catch (err) {
     logger.warn('[Rooms] could not read the team room roster', {
       error: err instanceof Error ? err.message : String(err),
@@ -368,7 +388,7 @@ function syncDefaultAgent(deps: TeamRoomDeps, room: Room): void {
   if (incoming) setResponseMode(deps, room, incoming, DEFAULT_AGENT_RESPONSE_MODE);
   if (previous === seatAuthorId) return;
   try {
-    deps.service.setLead(room.id, deps.operatorAuthorId(), seatAuthorId);
+    deps.service.setLead(room.id, deps.viewer, seatAuthorId);
   } catch (err) {
     logger.warn('[Rooms] could not record the team room seat', {
       error: err instanceof Error ? err.message : String(err),
@@ -423,14 +443,14 @@ function resolveDefaultAgentPath(
  * @param mode - What it should be.
  */
 function setResponseMode(
-  deps: Pick<TeamRoomDeps, 'service' | 'operatorAuthorId'>,
+  deps: Pick<OwnedTeamRoomDeps, 'service' | 'viewer'>,
   room: Room,
   member: RoomRosterEntry,
   mode: ResponseMode
 ): void {
   if (member.responseMode === mode) return;
   try {
-    deps.service.updateMembership(room.id, deps.operatorAuthorId(), member.authorId, mode);
+    deps.service.updateMembership(room.id, deps.viewer, member.authorId, mode);
     logger.info('[Rooms] %s now answers %s in the team room', member.author.displayName, mode);
   } catch (err) {
     logger.warn('[Rooms] could not set a response mode in the team room', {

@@ -83,6 +83,8 @@ export class StartTurns implements HandedStarts {
     const to = run.status;
     // Only a run that really left the line may be woken again; `starting` and back is a refusal.
     if (to !== 'queued' && to !== 'starting') this.woken.delete(run.id);
+    // A moved chat's seed goes back before the start that held it ends.
+    if (to === 'cancelled') this.port()?.cancelledBeforeTurn(run);
     if (to === 'started' || to === 'superseded' || to === 'cancelled') {
       this.effects.endStartOf(run.id, 'done', { runStatus: to });
     }

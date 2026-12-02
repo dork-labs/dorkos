@@ -139,16 +139,32 @@ export const SPACE_COMPUTER_EVENT_CODES = [
   'renamed',
   // Made by the boot's repair, never from a code (W5).
   'repaired',
+  // A second copy dialled while the first was heard: once per run of refusals (W7).
+  'duplicate',
+  // A Mac home's key is gone while this computer is linked to it: link it again (W6).
+  'home-key-lost',
+  // The computer was refused by an address it took for its home, `count` times
+  // since `at`, as it reported once it reached its home again (W6).
+  'home-refused',
 ] as const;
 
 /** Most events one record keeps; the oldest go first. */
 export const SPACE_COMPUTER_MAX_EVENTS = 50;
 
-/** One notable event: a fixed code and when. No text from anywhere. */
-export const SpaceComputerEventSchema = z.strictObject({
-  code: z.enum(SPACE_COMPUTER_EVENT_CODES),
-  at: z.string().datetime(),
-});
+/** Most refusals one `home-refused` event counts; a longer run reads as this many. */
+export const SPACE_COMPUTER_MAX_REFUSAL_COUNT = 1_000_000;
+
+/** One notable event: a fixed code and when, and for `home-refused` how many. No text from anywhere. */
+export const SpaceComputerEventSchema = z
+  .strictObject({
+    code: z.enum(SPACE_COMPUTER_EVENT_CODES),
+    at: z.string().datetime(),
+    count: z.number().int().min(1).max(SPACE_COMPUTER_MAX_REFUSAL_COUNT).optional(),
+  })
+  .refine((event) => (event.count !== undefined) === (event.code === 'home-refused'), {
+    message: 'only a home-refused event counts, and it always does',
+    path: ['count'],
+  });
 
 /** One {@link SpaceComputerEventSchema}. */
 export type SpaceComputerEvent = z.infer<typeof SpaceComputerEventSchema>;
@@ -178,6 +194,12 @@ export const SpaceComputerViewSchema = z
     linkedAt: z.string().describe('When it was linked (the home: when its record was made).'),
     unlinkedAt: z.string().nullable().describe('When it was unlinked; null while linked.'),
     lastSeenAt: z.string().nullable().describe('When it was last present; null before then.'),
+    present: z
+      .boolean()
+      .describe(
+        'Whether the computer has reported in the last 90 seconds. The home itself always is; a ' +
+          'computer too old to report is present while it is connected.'
+      ),
     features: z
       .array(z.string())
       .nullable()
@@ -214,6 +236,7 @@ export const SPACE_COMPUTER_SHARED_FIELDS = [
   'linkedAt',
   'unlinkedAt',
   'lastSeenAt',
+  'present',
   'features',
   'appVersion',
   'agents',

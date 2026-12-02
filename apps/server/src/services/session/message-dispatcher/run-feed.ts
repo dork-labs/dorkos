@@ -66,7 +66,7 @@ export function reportRun(fact: RunFact): void {
   } catch (err) {
     logger.error('[MessageDispatcher] the run record refused a fact', {
       kind: fact.kind,
-      runId: fact.runId,
+      runId: 'runId' in fact ? fact.runId : undefined,
       error: err instanceof Error ? err.message : String(err),
     });
   }

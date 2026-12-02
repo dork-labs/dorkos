@@ -53,9 +53,9 @@ function mutableLookup(table: Record<string, Partial<RoomAgent> & { name: string
 function channelWith(harness: RoomHarness, slug: string, agentPaths: string[]) {
   const room = harness.service.createRoom(
     { kind: 'channel', slug, title: `#${slug}`, members: [], agentPaths },
-    harness.human
+    harness.viewer
   );
-  return harness.service.getRoom(room.id, harness.human)!;
+  return harness.service.getRoom(room.id, harness.viewer)!;
 }
 
 /** The roster row for the member whose display name is `displayName`. */
@@ -96,7 +96,7 @@ describe('the roster tells a picker what to insert', () => {
     expect(ab.handle).toBe('art-blocks-analytics');
     expect(HANDLE_PATTERN.test(ab.handle!)).toBe(true);
     // And it reaches them, which is the part a slug on its own would not prove.
-    const entry = harness.service.post(room.id, {
+    const entry = harness.service.post(room.id, harness.viewer, {
       authorId: harness.human,
       text: `@${ab.handle} can you look`,
     });
@@ -122,9 +122,9 @@ describe('the roster tells a picker what to insert', () => {
 
     harness.authors.setHandle(harness.human, 'dorian');
 
-    const asked = harness.service.getRoom(room.id, harness.human)!;
+    const asked = harness.service.getRoom(room.id, harness.viewer)!;
     expect(memberNamed(asked, 'You').handle).toBe('dorian');
-    const entry = harness.service.post(room.id, {
+    const entry = harness.service.post(room.id, harness.viewer, {
       authorId: harness.human,
       text: 'cc @dorian',
     });
@@ -143,7 +143,7 @@ describe('what the picker inserts is what the server resolves', () => {
 
     // The round trip: take the handle off the wire, write it the way the picker
     // does, and check it lands on that exact author — not on "somebody".
-    const entry = harness.service.post(room.id, {
+    const entry = harness.service.post(room.id, harness.viewer, {
       authorId: harness.human,
       text: `@${mio.handle} can you look`,
     });
@@ -163,13 +163,13 @@ describe('what the picker inserts is what the server resolves', () => {
     // it addressable would keep a second mechanism whose only distinguishing
     // property is being worse — non-unique, sometimes untypeable, resolving by
     // roster order.
-    const byDisplayName = harness.service.post(room.id, {
+    const byDisplayName = harness.service.post(room.id, harness.viewer, {
       authorId: harness.human,
       text: '@Reyes can you look',
     });
     expect(byDisplayName.mentions).toEqual([]);
 
-    const byHandle = harness.service.post(room.id, {
+    const byHandle = harness.service.post(room.id, harness.viewer, {
       authorId: harness.human,
       text: '@ana can you look',
     });
@@ -182,7 +182,7 @@ describe('what the picker inserts is what the server resolves', () => {
     const room = channelWith(harness, 'general', ['/agents/ana']);
 
     // Usually an email address or a price, which is why this is not an error.
-    const entry = harness.service.post(room.id, {
+    const entry = harness.service.post(room.id, harness.viewer, {
       authorId: harness.human,
       text: 'write to dorian@dorkos.ai or @nobody about the @99 charge',
     });
@@ -230,7 +230,7 @@ describe('two agents cannot be handed the same handle', () => {
     // advertised FOR — not merely on somebody.
     const addressable = room.members.filter((m) => m.author.handle !== null);
     for (const member of addressable) {
-      const entry = harness.service.post(room.id, {
+      const entry = harness.service.post(room.id, harness.viewer, {
         authorId: harness.human,
         text: `@${member.author.handle} hi`,
       });
@@ -253,7 +253,7 @@ describe('resolution happens once, at write time', () => {
     const room = channelWith(harness, 'general', ['/agents/ana']);
     const ana = memberNamed(room, 'Ana Reyes');
 
-    const sentToday = harness.service.post(room.id, {
+    const sentToday = harness.service.post(room.id, harness.viewer, {
       authorId: harness.human,
       text: '@ana please look',
     });
@@ -263,7 +263,7 @@ describe('resolution happens once, at write time', () => {
     rename('/agents/ana', 'ana-the-second');
 
     // The message sent today still addresses exactly who it addressed today.
-    const [reread] = harness.service.listEntries(room.id, harness.human, { limit: 10 });
+    const [reread] = harness.service.listEntries(room.id, harness.viewer, { limit: 10 });
     expect(reread!.id).toBe(sentToday.id);
     expect(reread!.mentions).toEqual([ana.id]);
     expect(reread!.body.text).toBe('@ana please look');
@@ -287,13 +287,13 @@ describe('resolution happens once, at write time', () => {
     // path that used to refresh every cached field on the row.
     harness.authors.resolveAgent('/agents/ana', 'Ana The Second');
 
-    const after = harness.service.getRoom(room.id, harness.human)!;
+    const after = harness.service.getRoom(room.id, harness.viewer)!;
     const anaAfter = after.members.find((m) => m.author.id === ana.id)!.author;
     expect(anaAfter.handle).toBe('ana');
     expect(anaAfter.displayName).toBe('Ana The Second');
 
     // And the address still works, which is the user-visible half.
-    const addressed = harness.service.post(room.id, {
+    const addressed = harness.service.post(room.id, harness.viewer, {
       authorId: harness.human,
       text: '@ana hi',
     });

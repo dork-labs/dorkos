@@ -34,7 +34,7 @@ describe('createDeviceMethods', () => {
     const calls: Array<[() => Promise<unknown>, ReturnType<typeof sent>]> = [
       [
         () => methods.listSignedInDevices(),
-        { url: '/api/devices/sessions', method: 'GET', body: undefined, type: json },
+        { url: '/api/devices/sessions?limit=200', method: 'GET', body: undefined, type: json },
       ],
       [
         () => methods.signOutDevice('s 1/x'),
@@ -60,7 +60,7 @@ describe('createDeviceMethods', () => {
       ],
       [
         () => methods.signOutEverywhereElse(),
-        { url: '/api/devices/sign-out-all', method: 'POST', body: undefined, type: json },
+        { url: '/api/devices/sessions', method: 'DELETE', body: undefined, type: json },
       ],
       [
         () => methods.listWifiSignInRequests(),
@@ -117,11 +117,31 @@ describe('createDeviceMethods', () => {
       ],
     ];
     for (const [call, expected] of calls) {
-      const fetchMock = answer({ code: 'C0DE', expiresAt: '2026-11-27T00:00:00.000Z' });
+      const fetchMock = answer({
+        code: 'C0DE',
+        expiresAt: '2026-11-27T00:00:00.000Z',
+        sessions: [],
+        nextCursor: null,
+      });
       await call();
       expect(sent(fetchMock)).toEqual(expected);
       expect(fetchMock.mock.calls[0]![1]).toMatchObject({ credentials: 'include' });
     }
+  });
+
+  it('reads every page of signed-in devices, in server order', async () => {
+    const pages = [
+      { sessions: [{ id: 'd1' }], canSignOutOthers: true, nextCursor: 'c1' },
+      { sessions: [{ id: 'd2' }], canSignOutOthers: false, nextCursor: null },
+    ];
+    const fetchMock = answer(null).mockImplementation(
+      async () => new Response(JSON.stringify(pages.shift()))
+    );
+    const list = await methods.listSignedInDevices();
+    expect(list.sessions.map((device) => device.id)).toEqual(['d1', 'd2']);
+    // Whether others may be signed out is the first page's answer.
+    expect(list.canSignOutOthers).toBe(true);
+    expect(fetchMock.mock.calls[1]![0]).toBe('/api/devices/sessions?limit=200&cursor=c1');
   });
 
   it('answers the approved code, and still reads a passkey check from a 428', async () => {

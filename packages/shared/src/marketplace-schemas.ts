@@ -130,7 +130,7 @@ export interface AggregatedPackage {
 
 /**
  * A simplified manifest shape as surfaced by the `GET /api/marketplace/packages/:name`
- * and `POST /api/marketplace/packages/:name/preview` endpoints.
+ * and `POST /api/marketplace/packages/:name/previews` endpoints.
  *
  * The full `MarketplacePackageManifest` lives in `@dorkos/marketplace` and
  * has stricter Zod validation. This interface represents what the server

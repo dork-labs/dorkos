@@ -36,7 +36,7 @@ async function reachedWithin(reached: () => boolean, ms: number): Promise<void> 
 /** The room's notice kinds about Ana. */
 function noticesAboutAna(w: World, roomId: string): string[] {
   return w.h.service
-    .listEntries(roomId, w.h.human, { limit: 100 })
+    .listEntries(roomId, w.h.viewer, { limit: 100 })
     .filter((entry) => entry.kind === 'notice' && entry.body.subjectAuthorId === w.ana)
     .map((entry) => entry.body.notice ?? 'unknown');
 }
@@ -199,7 +199,7 @@ describe('the cap (rooms.collectMaxEntries)', () => {
     expect(second.id).not.toBe(first.id);
     expect(w.h.record.line.holdOf(second.id)!.triggers).toHaveLength(1);
     // The second waits its own minute-long window; Stop takes it back so the room settles.
-    await w.h.service.haltRoom(room.id, w.h.human);
+    await w.h.service.haltRoom(room.id, w.h.viewer);
     runner.releaseAll();
     await w.h.service.triggersIdle();
   });

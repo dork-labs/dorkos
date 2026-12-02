@@ -86,6 +86,7 @@ function makeMockNotifyDm(overrides: Partial<AgentToolDeps['notifyDm']> = {}) {
     rooms: {
       createRoom: vi.fn().mockReturnValue({ id: 'room-dm-1' }),
       post: vi.fn().mockReturnValue({ id: 'entry-1' }),
+      workSpace: () => ({ private: true }),
     },
     authors: { resolveAgent: vi.fn().mockReturnValue({ id: 'author-ana' }) },
     mesh: {
@@ -293,13 +294,14 @@ describe('relay_notify_user', () => {
       // person — never a room per notification.
       expect(notifyDm.rooms.createRoom).toHaveBeenCalledWith(
         { kind: 'dm', title: 'Ana', members: ['author-human'], agentPaths: [] },
-        'author-ana'
+        expect.objectContaining({ authorId: 'author-ana', operates: false })
       );
       // An ordinary post in the agent's own name, carrying its words verbatim.
-      expect(notifyDm.rooms.post).toHaveBeenCalledWith('room-dm-1', {
-        authorId: 'author-ana',
-        text: 'Deploy finished.',
-      });
+      expect(notifyDm.rooms.post).toHaveBeenCalledWith(
+        'room-dm-1',
+        expect.objectContaining({ authorId: 'author-ana' }),
+        { authorId: 'author-ana', text: 'Deploy finished.' }
+      );
       // Nothing was published to the bus: there was no channel to publish to.
       expect(deps.relayCore!.publish).not.toHaveBeenCalled();
     });
@@ -414,11 +416,15 @@ describe('relay_notify_user', () => {
         // sessionMap fully vacated — nothing for the router to find (§7.2).
         bindingRouter: noActiveChats(),
         bridgeStore: makeMockBridgeStore({
-          listLiveBridges: vi
-            .fn()
-            .mockReturnValue([
-              { bindingId: 'b-1', chatId: 'chat-42', lastActivityAt: '2026-01-01T00:05:00.000Z' },
-            ]),
+          listLiveBridges: vi.fn().mockReturnValue([
+            {
+              bindingId: 'b-1',
+              roomId: 'room-1',
+              adapterId: 'tg-main',
+              chatId: 'chat-42',
+              lastActivityAt: '2026-01-01T00:05:00.000Z',
+            },
+          ]),
         }) as unknown as AgentToolDeps['bridgeStore'],
       });
       const handler = makeHandler(deps);
@@ -449,7 +455,11 @@ describe('relay_notify_user', () => {
         ]),
         bindingRouter: noActiveChats(),
         bridgeStore: makeMockBridgeStore({
-          listLiveBridges: vi.fn().mockReturnValue([{ bindingId: 'b-1', chatId: 'chat-42' }]),
+          listLiveBridges: vi
+            .fn()
+            .mockReturnValue([
+              { bindingId: 'b-1', roomId: 'room-1', adapterId: 'tg-main', chatId: 'chat-42' },
+            ]),
         }) as unknown as AgentToolDeps['bridgeStore'],
       });
       const handler = makeHandler(deps);

@@ -137,13 +137,13 @@ describe('mention spans survive the write and read back', () => {
       '/agents/ana': { name: 'ana', displayName: 'Ana', responseMode: 'silent' },
       '/agents/bo': { name: 'bo', displayName: 'Bo', responseMode: 'silent' },
     });
-    const { service, human } = createRoomHarness({ agents });
+    const { service, human, viewer } = createRoomHarness({ agents });
     const room = service.createRoom(
       { kind: 'channel', title: 'Spans', members: [], agentPaths: [] },
-      human
+      viewer
     );
-    const ana = service.addMember(room.id, human, { agentPath: '/agents/ana' }).authorId;
-    const bo = service.addMember(room.id, human, { agentPath: '/agents/bo' }).authorId;
+    const ana = service.addMember(room.id, viewer, { agentPath: '/agents/ana' }).authorId;
+    const bo = service.addMember(room.id, viewer, { agentPath: '/agents/bo' }).authorId;
 
     const text = 'hey @ana and @ana again, cc @bo';
     const expected = [
@@ -154,14 +154,14 @@ describe('mention spans survive the write and read back', () => {
       { offset: text.indexOf('@bo'), length: 3, authorId: bo, cc: true },
     ];
 
-    const written = service.post(room.id, { authorId: human, text });
+    const written = service.post(room.id, viewer, { authorId: human, text });
     expect(written.mentionSpans).toEqual(expected);
     // The deduped mentions are unchanged by any of this.
     expect(written.mentions).toEqual([ana, bo]);
 
     // The row, read back through the deserializing path, carries the same spans.
     const reread = service
-      .listEntries(room.id, human, { limit: 10 })
+      .listEntries(room.id, viewer, { limit: 10 })
       .find((entry) => entry.id === written.id);
     expect(reread?.mentionSpans).toEqual(expected);
     expect(reread?.mentions).toEqual([ana, bo]);

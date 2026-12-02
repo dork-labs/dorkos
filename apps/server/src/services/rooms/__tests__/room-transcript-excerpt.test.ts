@@ -24,6 +24,10 @@ import {
   buildRoomTranscriptExcerpt,
   getRoomTranscriptExcerpt,
 } from '../messages/room-transcript-excerpt.js';
+import { viewerOf } from './room-viewers.js';
+
+/** The reporter, as their room viewer. */
+const VIEWER = viewerOf({} as never, 'viewer-1');
 
 /** A minimal room entry with the fields the excerpt reads. */
 function entry(seq: number, authorId: string, text: string, extra: Partial<RoomEntry> = {}) {
@@ -136,11 +140,11 @@ describe('getRoomTranscriptExcerpt', () => {
   it('reads that one room as the reporter, and names authors from the registry', async () => {
     listEntries.mockReturnValue([entry(1, 'a', 'hi')]);
     getById.mockImplementation((id: string) => (id === 'a' ? { displayName: 'Sam' } : null));
-    await expect(getRoomTranscriptExcerpt('room-1', 'viewer-1')).resolves.toEqual({
+    await expect(getRoomTranscriptExcerpt('room-1', VIEWER)).resolves.toEqual({
       text: 'Sam: hi',
       throughSeq: 1,
     });
-    expect(listEntries).toHaveBeenCalledWith('room-1', 'viewer-1', {
+    expect(listEntries).toHaveBeenCalledWith('room-1', VIEWER, {
       limit: ROOM_TRANSCRIPT_MAX_MESSAGES,
     });
   });
@@ -153,7 +157,7 @@ describe('getRoomTranscriptExcerpt', () => {
     ]);
     getById.mockReturnValue({ displayName: 'Sam' });
 
-    const out = await getRoomTranscriptExcerpt('room-1', 'viewer-1', 5);
+    const out = await getRoomTranscriptExcerpt('room-1', VIEWER, 5);
 
     expect(out).toEqual({ text: 'Sam: seen one\n\nSam: seen two', throughSeq: 5 });
     // Read past the cap, so late arrivals do not push seen messages out.
@@ -167,11 +171,7 @@ describe('getRoomTranscriptExcerpt', () => {
     listEntries.mockReturnValue(page);
     getById.mockReturnValue({ displayName: 'Sam' });
 
-    const out = await getRoomTranscriptExcerpt(
-      'room-1',
-      'viewer-1',
-      ROOM_TRANSCRIPT_MAX_MESSAGES + 5
-    );
+    const out = await getRoomTranscriptExcerpt('room-1', VIEWER, ROOM_TRANSCRIPT_MAX_MESSAGES + 5);
 
     expect(out?.throughSeq).toBe(ROOM_TRANSCRIPT_MAX_MESSAGES + 5);
     expect(out?.text.split('\n\n')).toHaveLength(ROOM_TRANSCRIPT_MAX_MESSAGES);
@@ -181,6 +181,6 @@ describe('getRoomTranscriptExcerpt', () => {
     listEntries.mockImplementation(() => {
       throw new Error('not a member');
     });
-    await expect(getRoomTranscriptExcerpt('room-1', 'viewer-1')).resolves.toBeUndefined();
+    await expect(getRoomTranscriptExcerpt('room-1', VIEWER)).resolves.toBeUndefined();
   });
 });

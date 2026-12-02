@@ -25,8 +25,8 @@ import {
   type CommunityMoveUploads,
 } from '../services/core/cloud/community-move-upload.js';
 import { problemRefusalUnlessOwner, runAccountWrite } from './cloud-owner-bar.js';
+import { SPACE_NOT_LINKED as NOT_LINKED } from '../services/core/cloud/cloud-write-refusals.js';
 import {
-  NOT_LINKED,
   OWNER_ONLY,
   MOVE_ALREADY_CANCELLED,
   declaredLength,

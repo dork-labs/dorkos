@@ -13,7 +13,7 @@ import type { ProblemCode } from '@dorkos/shared/problem';
 export const NOTIFICATION_DOOR_SENTENCES = {
   /** `routes/notifications.ts` before the move. */
   inbox: 'Only the person a notification was for can mark it read, in DorkOS.',
-  /** `routes/push.ts`, which still says it on the reads. */
+  /** `routes/push.ts` before the move. */
   push: 'Deciding which devices DorkOS may reach is something only you can do, from inside DorkOS.',
 } as const;
 

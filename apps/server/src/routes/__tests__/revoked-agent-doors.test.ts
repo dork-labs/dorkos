@@ -56,7 +56,10 @@ const server = listeningServer(
         notificationReadDeps: { service: { list: ran, markRead: ran, markAllRead: ran } as never },
       }),
       capabilityGroup(pushDoorDomain, {
-        pushDoorDeps: { subscriptions: { upsert: ran, remove: ran } as never },
+        pushDoorDeps: {
+          subscriptions: { upsert: ran, remove: ran } as never,
+          channel: {} as never,
+        },
       }),
       capabilityGroup(clientErrorDomain, { clientErrorDeps: { capture: ran } }),
       capabilityGroup(workbenchPortCheckDomain, {

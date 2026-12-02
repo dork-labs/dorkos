@@ -8,6 +8,7 @@ import { setDirectNotesSource } from '../../session/context-assembler.js';
 import { onDispatchLifecycle } from '../../session/message-dispatcher.js';
 import type { AuthorRegistry } from '../author-registry.js';
 import { resolveOperatorAuthor } from '../operator-author.js';
+import { ownerRoomViewerOrRefuse } from '../service/owner-room-viewer-or-wait.js';
 import { DirectChats, type DirectChatRooms, type DirectChatsDeps } from './direct-chats.js';
 
 export { DirectChats, DIRECT_NOTES_LIMIT } from './direct-chats.js';
@@ -32,6 +33,7 @@ export function wireDirectChats(deps: {
   const chats = new DirectChats({
     ...deps,
     operator: () => resolveOperatorAuthor(deps.authors),
+    ownerViewer: () => ownerRoomViewerOrRefuse(deps.authors),
   });
   active = chats;
   setDirectNotesSource((sessionId) => chats.takeUnseen(sessionId));

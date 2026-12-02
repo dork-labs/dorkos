@@ -872,9 +872,9 @@ contractSuite('the session routes, login off, nothing started', [
 
   // ---- stopping --------------------------------------------------------------
   {
-    name: 'POST /api/sessions/:id/tasks/:taskId/stop of a session nobody started is a 404',
-    method: 'POST',
-    path: `${S}/${fresh()}/tasks/t1/stop`,
+    name: 'DELETE /api/sessions/:id/tasks/:taskId of a session nobody started is a 404',
+    method: 'DELETE',
+    path: `${S}/${fresh()}/tasks/t1`,
     // On the mount (DOR-4978): its refusals repeat the title as their detail.
     expect: {
       status: 404,
@@ -1307,7 +1307,6 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
       `${S}/${person}/messages`,
       `${S}/${person}/tasks`,
       `${S}/${person}/canvas`,
-      `${S}/${person}/continue-options`,
       `${S}/${person}/limit-history`,
     ]) {
       const answer = await call(server, 'GET', url, undefined, AGENT);
@@ -1383,10 +1382,12 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
         code: 'person_only',
       },
     });
-    for (const url of [`${S}/${agents}/continue-options`]) {
+    // Where a chat could continue is a person's own read on the mount (Security R2): an
+    // unverified agent token is refused before the handler, on its chat and on a person's.
+    for (const url of [`${S}/${agents}/continue-options`, `${S}/${person}/continue-options`]) {
       const answer = await call(server, 'GET', url, undefined, AGENT);
-      expect(answer.status, url).toBe(401);
-      expect(answer.json, url).toMatchObject({ code: 'agent_identity_unverified' });
+      expect(answer.status, url).toBe(403);
+      expect(answer.json, url).toMatchObject({ code: 'person_only' });
     }
     const canvas = await call(server, 'GET', `${S}/${agents}/canvas`, undefined, AGENT);
     expect(canvas).toMatchObject({ status: 401, json: { code: 'agent_identity_unverified' } });

@@ -110,10 +110,12 @@ describe('watchRoomAwaiting', () => {
   });
 
   it('sends only to member streams and rechecks membership on each change', () => {
-    const { service, authors, human, store } = createRoomHarness({ agents: agentLookupFor({}) });
+    const { service, authors, human, store, viewer } = createRoomHarness({
+      agents: agentLookupFor({}),
+    });
     const room = service.createRoom(
       { kind: 'channel', title: 'Ops', slug: 'ops', members: [], agentPaths: [] },
-      human
+      viewer
     );
     const member = authors.human('member');
     store.addMember({
@@ -160,7 +162,7 @@ describe('watchRoomAwaiting', () => {
       });
       expect(outside.send).not.toHaveBeenCalled();
 
-      service.removeMember(room.id, human, member.id);
+      service.removeMember(room.id, viewer, member.id);
       expect(JSON.parse(inside.send.mock.calls.at(-1)![0].json)).toMatchObject({
         type: 'room_member_removed',
         payload: { roomId: room.id, authorId: member.id },

@@ -96,7 +96,7 @@ import { createPermissionsRoutes, type PermissionsRouterDeps } from '../routes/p
 import { createProfileRouter, type ProfileRouterDeps } from '../routes/profile.js';
 import projectRoutes from '../routes/projects.js';
 import { createRuntimesRoutes } from '../routes/runtimes.js';
-import { createPushRoutes, type PushRouterDeps } from '../routes/push.js';
+import type { PushDoorDeps } from '../services/notifications/doors/push-door-capabilities.js';
 import { createRelayRoutes, type RelayRouteDeps } from '../routes/relay.js';
 import { relayWebhookBodyRule } from '../routes/relay-webhooks.js';
 import readCursorRoutes from '../routes/read-cursors.js';
@@ -111,6 +111,7 @@ import { PERSON_SESSION_PATH } from '@dorkos/shared/person-session';
 import { STEP_UP_PATH } from '@dorkos/shared/step-up';
 import { createStepUpRoutes } from '../routes/step-up.js';
 import { createRelayPasskeyPageRoutes } from '../routes/relay-passkey-page.js';
+import { MAC_HOME_PATHS, createMacHomePathsRoutes } from '../routes/mac-home-paths.js';
 import { createDevicesRoutes } from '../routes/devices.js';
 import { createOwnerFactorRoutes } from '../routes/owner-factors.js';
 import { createDocLinkRoutes } from '../routes/docs-links.js';
@@ -181,8 +182,8 @@ export interface ComposedGroupDeps {
   marketplace?: MarketplaceRouteDeps;
   /** The Inbox (`/api/notifications`). */
   notifications?: NotificationService;
-  /** Web push devices (`/api/push`). */
-  push?: PushRouterDeps;
+  /** Web push devices and their key, for the `/api/push` doors on the mount. */
+  push?: PushDoorDeps;
   /** Request cards and their answers (`/api/approvals`). */
   approvals?: { service: ApprovalService; options: ApprovalsRouterOptions };
   /** Answers to extension decisions (`/api/extension-decisions`). */
@@ -460,7 +461,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
     app.route('/api/tasks', createTasksRoutes(deps.tasks));
   }
   if (deps.connectors) app.route('/api/connectors', createConnectorRoutes(deps.connectors));
-  if (deps.push) app.route('/api/push', createPushRoutes(deps.push));
   if (deps.approvals) {
     const { service, options } = deps.approvals;
     app.route('/api/approvals', createApprovalsRoutes(service, options));
@@ -542,6 +542,8 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   app.route('/api/hub/computers', createHubComputerRoutes());
   // A computer redeeming its owner's link code; the `/api` 404 elsewhere.
   app.route('/api/hub/link', createHubLinkRoutes());
+  // A Mac home's link and dial paths: served only on its pipes' own listeners, 404 here (W6).
+  for (const macHomePath of MAC_HOME_PATHS) app.route(macHomePath, createMacHomePathsRoutes());
   // This computer's own switch for chatting from the web; the `/api` 404 on a hub.
   app.route('/api/session-relay', createSessionRelayRoutes());
   // The owner's one password step-up at this computer (DOR-3330).

@@ -94,6 +94,7 @@ describe('hub-relay/ is person-only, like session-relay/', () => {
           command: command(),
           roots: roots(),
           full,
+          raisesCard: true,
           runtime,
           check: (line, shellRoots, reads) =>
             check(line, { ...shellRoots, env: { DORK_HOME: data } }, reads),
@@ -107,6 +108,7 @@ describe('hub-relay/ is person-only, like session-relay/', () => {
         command: `echo x > ${desk}/notes.md`,
         roots: roots(),
         full: true,
+        raisesCard: true,
         runtime,
         check,
       });
@@ -132,6 +134,7 @@ describe('hub-relay/ is person-only, like session-relay/', () => {
       tool_name: 'Bash',
       tool_input: { command: `echo x > ${data}/hub-relay/computers.json` },
       tool_use_id: 'toolu_hub_relay',
+      cwd: desk,
     } as unknown as HookInput;
     expect(await hook(input, undefined, { signal: new AbortController().signal })).toEqual({});
   });

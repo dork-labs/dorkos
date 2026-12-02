@@ -85,9 +85,12 @@ describe('context.request', () => {
       'frontDoorOwner',
       'heldWifiOwner',
       'managesNotifications',
+      'markedCrossSite',
+      'notAnAgentCaller',
       'ownerOrNoAccount',
       'ownerProven',
       'personOnRestPath',
+      'trustedOrigin',
       'wifiTurnHeld',
     ]);
     const everything = JSON.stringify(seen);
@@ -159,6 +162,26 @@ describe('context.request', () => {
     );
   });
 
+  it('works out markedCrossSite and trustedOrigin from the request, never the input (amendment 15)', async () => {
+    const server = fixtureTarget.mount(honoGroupListener(capabilityGroup(probeDomain)));
+    const facts = async (headers: Record<string, string>) => {
+      seen = undefined;
+      expect((await request(server).get('/api/probe-echo').set(headers)).status).toBe(200);
+      const { markedCrossSite, trustedOrigin } = seen!.request!;
+      return { markedCrossSite, trustedOrigin };
+    };
+    // A tool that is not a browser says neither word, and names no Origin.
+    expect(await facts({})).toEqual({ markedCrossSite: false, trustedOrigin: true });
+    expect(await facts({ 'Sec-Fetch-Site': 'cross-site' })).toEqual({
+      markedCrossSite: true,
+      trustedOrigin: true,
+    });
+    expect(await facts({ 'Sec-Fetch-Site': 'same-origin' })).toMatchObject({
+      markedCrossSite: false,
+    });
+    expect(() => Object.assign(seen!.request!, { markedCrossSite: false })).toThrow(TypeError);
+  });
+
   it('works out fromWifi and wifiTurnHeld from the gate on the REST path and /invoke, never from the input (DOR-4978)', async () => {
     const viaWifi: MiddlewareHandler<ApiEnv> = async (c, next) => {
       markIngress(c.env.incoming, 'wifi');
@@ -196,5 +219,27 @@ describe('context.request', () => {
       .send({ fromWifi: true, wifiTurnHeld: true })
       .expect(200);
     expect(facts()).toEqual({ fromWifi: false, wifiTurnHeld: false });
+  });
+
+  it('works out notAnAgentCaller from the caller principal: the person and a key yes, an agent no (amendment 14)', async () => {
+    const asks = async (headers: Record<string, string>) => {
+      seen = undefined;
+      const server = fixtureTarget.mount(honoGroupListener(capabilityGroup(probeDomain)));
+      await request(server).get('/api/probe-echo').set(headers).expect(200);
+      return seen!.request!.notAnAgentCaller;
+    };
+    // The person at this computer, login off.
+    expect(await asks({})).toBe(true);
+    // A program: a live key passes, where clearsAgentBar refuses it.
+    expect(await asks({ Authorization: 'Bearer authorization-secret-value' })).toBe(true);
+    // An agent token, verified or not, reads as an agent, even beside a key.
+    expect(await asks({ 'X-DorkOS-Agent': 'not-a-real-agent-token' })).toBe(false);
+    expect(
+      await asks({
+        'X-DorkOS-Agent': 'not-a-real-agent-token',
+        Authorization: 'Bearer authorization-secret-value',
+      })
+    ).toBe(false);
+    expect(() => Object.assign(seen!.request!, { notAnAgentCaller: true })).toThrow(TypeError);
   });
 });

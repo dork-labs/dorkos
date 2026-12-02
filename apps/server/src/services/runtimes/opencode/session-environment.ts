@@ -6,6 +6,10 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
 import {
+  installedCommandPlugin,
+  OpenCodeInstalledCommandBindings,
+} from './messaging/installed-command-bindings.js';
+import {
   TURN_REFERENCE_ENV_NAMES,
   type TurnReferenceEnv,
 } from '../shared/references/turn-reference-env.js';
@@ -15,11 +19,13 @@ const BOUND_ENV_NAMES = ['DORKOS_SESSION_ID', ...TURN_REFERENCE_ENV_NAMES] as co
 
 /** Generate the dependency-free plugin that OpenCode loads inside its own process. */
 export function sessionEnvironmentPlugin(directory: string): string {
-  return `import { readFile } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
+  return `import { readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 const NAMES = ${JSON.stringify(BOUND_ENV_NAMES)};
-export default async ({ client }) => ({
+${installedCommandPlugin(directory)}
+export default async ({ client, directory }) => ({
+  ...commandHooks(directory),
   'shell.env': async (input, output) => {
     // OpenCode sessionID is a vendor id, never the DorkOS chat id.
     // Children inherit their root chat's binding, without changing process.env.
@@ -53,9 +59,10 @@ export default async ({ client }) => ({
 `;
 }
 
-/** Owns only generated plugin code and non-secret bindings; never credentials. */
+/** Owns the generated plugin, shell metadata and temporary per-message command context. */
 export class OpenCodeSessionEnvironment {
   private files?: { directory: string; plugin: string };
+  readonly installedCommands = new OpenCodeInstalledCommandBindings(() => this.prepare().directory);
 
   private prepare(): { directory: string; plugin: string } {
     if (this.files) return this.files;

@@ -1118,9 +1118,7 @@ export class CodexRuntime implements AgentRuntime {
         this.creditsTurns.delete(controller);
         // Guard against clearing a NEWER turn's controller: this turn's entry
         // may already have been replaced if a second send raced in.
-        if (this.activeTurns.get(sessionId) === controller) {
-          this.activeTurns.delete(sessionId);
-        }
+        if (this.activeTurns.get(sessionId) === controller) this.activeTurns.delete(sessionId);
       }
     }
   }
@@ -1330,6 +1328,10 @@ export class CodexRuntime implements AgentRuntime {
     if (this.transport.stopTask) return this.transport.stopTask(sessionId, taskId);
     return { outcome: 'not-running', reason: 'no-open-turn', runtime: this.type };
   }
+
+  /** @inheritdoc On exec nothing outlives a turn, so there is never anything to stop. */
+  stopBackgroundWork = async (sessionId: string) =>
+    (await this.transport.stopBackgroundWork?.(sessionId)) ?? 'none';
 
   /**
    * @inheritdoc

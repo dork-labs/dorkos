@@ -38,6 +38,7 @@ export const REPO_WIDE_SUITES = [
   // census and the server's hand-written OpenAPI registry (DOR-4996).
   '__tests__/check-api-lint.test.ts',
   '__tests__/check-api-lint-list-paging-exemptions.test.ts',
+  '__tests__/check-api-lint-verb-path-exceptions.test.ts',
   '__tests__/check-boundary.test.ts',
   // Reads package.json, lefthook.yml and ci/required-checks.json (DOR-4947).
   '__tests__/check-cli.test.ts',
@@ -47,6 +48,8 @@ export const REPO_WIDE_SUITES = [
   '__tests__/check-design-tokens-floors.test.ts',
   // Reads apps/server/src/services and the services import boundary's baseline (DOR-4924).
   '__tests__/check-import-boundary.test.ts',
+  // Loads the import boundary's rule, which reads apps/server's side map (DOR-4924, folder moves).
+  '__tests__/import-boundary-moves.test.ts',
   // Reads the owner-checks baseline; builds a TypeScript program over a fixture (DOR-5331).
   '__tests__/check-owner-checks.test.ts',
   '__tests__/check-own-mocks.test.ts',

@@ -45,7 +45,6 @@ import {
 import { SERVER_VERSION } from '../../lib/version.js';
 import { registerExtensionDecisionsOpenApi } from '../extensions/inbox/extension-decisions-openapi.js';
 import { registerExtensionApprovalSetOpenApi } from '../extensions/groups/extension-approval-set-openapi.js';
-import { registerExtensionListOpenApi } from '../extensions/listing/extension-list-openapi.js';
 import { registerExtensionMediaOpenApi } from '../extensions/http/media-openapi.js';
 import { registerConfigBackupsOpenApi } from './config/backups-openapi.js';
 import {
@@ -818,6 +817,8 @@ registry.registerPath({
 registry.registerPath({
   method: 'get',
   path: '/api/sessions/{sessionId}/tasks',
+  // Pinned: `DELETE .../tasks/{taskId}` made this path a collection, which would rename it.
+  operationId: 'sessions.getTasks',
   tags: ['Sessions'],
   summary: 'Get task state from session transcript',
   request: {
@@ -943,7 +944,8 @@ registry.registerPath({
         '(`desk_not_own`, `room_session_moved`), or because the account may not work in ' +
         'this project (`account_not_allowed_here`, whose body also names `project` and ' +
         '`accountId`), or because the agent is paused (`agent_paused`, whose body also ' +
-        'names `agentId`); the body says what to do instead'
+        'names `agentId`), or because the installed command the message runs is gone or ' +
+        'changed (`package_command_unavailable`); the body says what to do instead'
     ),
   },
 });
@@ -1639,11 +1641,11 @@ const RelayMessageDetailSchema = IndexedMessageSchema.extend({
 
 registry.registerPath({
   method: 'get',
-  path: '/api/relay/messages/{id}',
+  path: '/api/relay/messages/{messageId}',
   tags: ['Relay'],
   summary: 'Get a specific message',
   request: {
-    params: z.object({ id: z.string() }),
+    params: z.object({ messageId: z.string() }),
   },
   responses: {
     200: {
@@ -2062,7 +2064,8 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/marketplace/packages/{name}/preview',
+  path: '/api/marketplace/packages/{name}/previews',
+  operationId: 'marketplace.previewPackages',
   tags: ['Marketplace'],
   summary: 'Build a permission preview without installing',
   request: {
@@ -2605,31 +2608,7 @@ const HUB_LINKED_BY_CLOUD_409 = {
 /** A read that can only fail inside the server. */
 const INTERNAL_ONLY = { 500: { $ref: '#/components/responses/InternalErrorProblem' } };
 
-/** The DorkOS account didn't answer a read or the link start. */
-const CLOUD_UNREACHABLE_502 = {
-  502: problemResponse('The DorkOS account could not be reached (`upstream_unavailable`)'),
-};
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/cloud/link-flows',
-  operationId: 'cloud.start_link_flow',
-  tags: ['Cloud'],
-  summary: 'Begin the device flow to link this instance to a DorkOS account',
-  description:
-    'Requests a device code from the DorkOS cloud and starts a background poll. Returns the ' +
-    'user code + verification URI for the human to approve; poll GET /api/cloud/account-link for ' +
-    'the outcome. Independent of local login (config.auth.enabled).',
-  responses: {
-    200: {
-      description: 'Device codes to display',
-      content: { 'application/json': { schema: StartLinkResultSchema } },
-    },
-    ...CLOUD_OWNER_ONLY,
-    ...HUB_LINKED_BY_CLOUD_409,
-    ...CLOUD_UNREACHABLE_502,
-  },
-});
+// `POST /api/cloud/link-flows` is `cloud.start_link_flow`, described by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'get',
@@ -2704,145 +2683,8 @@ registry.registerPath({
   },
 });
 
-// --- Cloud billing pages (DOR-2632) ---
-
-/**
- * Simplified documentation mirror of the `/v1` problem envelope
- * (`ProblemSchema` in `@dork-labs/cloud-api`), passed through verbatim.
- */
-const CloudProblemDocSchema = z
-  .object({
-    code: z.string(),
-    status: z.number().int(),
-    title: z.string(),
-    detail: z.string().optional(),
-    requiredPlanDisplayName: z.string().optional(),
-    actionUrl: z.string().optional(),
-    actionLabel: z.string().optional(),
-  })
-  .passthrough()
-  .openapi({ description: 'The service`s own refusal, in its own words.' });
-
-const CloudBillingSessionResponseDocSchema = z
-  .union([
-    z.object({
-      ok: z.literal(true),
-      url: z.string().openapi({ description: 'A short-lived https address to open.' }),
-    }),
-    z.object({ ok: z.literal(false), problem: CloudProblemDocSchema }),
-    z.object({ ok: z.literal(false), message: z.string() }),
-  ])
-  .openapi('CloudBillingSessionResponse');
-
-// `GET /api/cloud/offers` is `cloud.offers`, described by the mount (DOR-4978).
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/cloud/billing/{page}',
-  tags: ['Cloud'],
-  summary: 'Start a billing session and get its web address to open in the browser',
-  description:
-    '`portal` is where a plan is changed or ended and invoices live, `checkout` starts one offer ' +
-    '(body `{ skuId }` from GET /api/cloud/offers), and `topup` buys credits. Only an address is ' +
-    'returned; nothing is paid in the app. A refusal answers 200 with the service`s own problem ' +
-    'envelope, or one plain sentence when the service could not be asked or does not offer the ' +
-    'page to this account. Sent `no-store`.',
-  request: {
-    params: z.object({ page: z.enum(['portal', 'checkout', 'topup']) }),
-    body: {
-      required: false,
-      content: { 'application/json': { schema: z.object({ skuId: z.string().optional() }) } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'The page address, or a refusal',
-      content: { 'application/json': { schema: CloudBillingSessionResponseDocSchema } },
-    },
-    ...CLOUD_OWNER_ONLY,
-    400: problemResponse('A checkout that names no offer (`invalid_request`)'),
-    404: problemResponse('Not a billing page this server opens (`not_found`)'),
-  },
-});
-
-const CloudAccountExportResponseDocSchema = z
-  .union([
-    z.object({
-      ok: z.literal(true),
-      export: z.object({
-        requestedAt: z.string(),
-        readyAt: z.string().nullable(),
-        downloadUrl: z.string().nullable().openapi({
-          description:
-            'An https link the person opens in their own browser to get the export; it may ask them to sign in. Null until the export is ready.',
-        }),
-        emailRequested: z.boolean().openapi({
-          description:
-            'Whether an email for when the export is ready was asked for. Asked only when the first answer had no link.',
-        }),
-      }),
-    }),
-    z.object({ ok: z.literal(false), problem: CloudProblemDocSchema }),
-    z.object({ ok: z.literal(false), message: z.string() }),
-  ])
-  .openapi('CloudAccountExportResponse');
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/cloud/account/exports',
-  operationId: 'cloud.request_account_export',
-  tags: ['Cloud'],
-  summary: 'Ask for a copy of everything the DorkOS account holds',
-  description:
-    'The answer carries the download link once the export is ready; until then, ask again. ' +
-    'A refusal answers 200 with the ' +
-    'service`s own problem envelope, or one plain sentence. Sent `no-store`.',
-  responses: {
-    200: {
-      description: 'Where the export stands, or a refusal',
-      content: { 'application/json': { schema: CloudAccountExportResponseDocSchema } },
-    },
-    ...CLOUD_OWNER_ONLY,
-  },
-});
-
-const CloudAccountDeletionResponseDocSchema = z
-  .union([
-    z.object({
-      ok: z.literal(true),
-      deletion: z.object({
-        requestedAt: z.string(),
-        confirmationSentTo: z.string().openapi({
-          description: 'Where the confirmation link went, as the service chose to show it.',
-        }),
-        confirmBy: z
-          .string()
-          .nullable()
-          .openapi({ description: 'When the emailed link stops working, or null for no limit.' }),
-      }),
-    }),
-    z.object({ ok: z.literal(false), problem: CloudProblemDocSchema }),
-    z.object({ ok: z.literal(false), message: z.string() }),
-  ])
-  .openapi('CloudAccountDeletionResponse');
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/cloud/account/deletion',
-  tags: ['Cloud'],
-  summary: 'Ask for the DorkOS account to be deleted',
-  description:
-    'Deletes nothing: the service emails the account a confirmation link, and the account ' +
-    'is deleted only when the person follows it. A refusal answers 200 with the ' +
-    'service`s own problem envelope, or one plain sentence. Sent `no-store`.',
-  responses: {
-    200: {
-      description: 'Where the confirmation link went, or a refusal',
-      content: { 'application/json': { schema: CloudAccountDeletionResponseDocSchema } },
-    },
-    ...CLOUD_OWNER_ONLY,
-  },
-});
+// The billing page, export and deletion writes are account doors the mount describes
+// (`services/core/cloud/cloud-account-capabilities.ts`, DOR-4978).
 
 // --- Shapes (DOR-355) ---
 
@@ -5497,7 +5339,6 @@ const capabilityRoutes = registerCapabilitiesInOpenApi(
 // Extension decisions and per-project settings (spec `flow-multiproject` §7).
 registerExtensionDecisionsOpenApi(registry);
 registerExtensionApprovalSetOpenApi(registry);
-registerExtensionListOpenApi(registry);
 registerExtensionMediaOpenApi(registry);
 registerConfigBackupsOpenApi(registry);
 registerStreamOpenApi(registry);

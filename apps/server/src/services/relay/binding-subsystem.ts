@@ -38,8 +38,10 @@ import {
   BridgeCatchUp,
   BridgedAskDelivery,
   ChatBridgePresence,
+  signalSubjectWhileBound,
   subjectWhileBound,
   type BridgeStore,
+  type BridgeOwnerViewer,
   type BridgeRoomOps,
   type IngestRoomOps,
   type AdoptRoomOps,
@@ -114,6 +116,8 @@ export interface BindingSubsystemDeps {
    * lifecycle writes (§3.5, §10.9).
    */
   operatorAuthorId?: () => string;
+  /** The install owner's room viewer for the bridge's lifecycle writes (member checks G8a). */
+  ownerViewer?: BridgeOwnerViewer;
   /**
    * The REAL name to prefix an operator-authored post with in a bridged chat
    * (§6.7), or `null` when nothing is configured, read per call. Threaded
@@ -458,7 +462,7 @@ export class BindingSubsystem {
       // not wired (some unit tests), and the router then refuses a bridged
       // binding rather than routing it as an unbridged one.
       let bridgeIngest: ChatBridge | undefined;
-      if (deps.roomService && deps.roomBridges && deps.operatorAuthorId) {
+      if (deps.roomService && deps.roomBridges && deps.operatorAuthorId && deps.ownerViewer) {
         const roomService = deps.roomService;
         // Session adoption at bridge time (chats-as-channels §7.3). The
         // `takeChatSession` seam reads the router built LATER in this same init
@@ -482,7 +486,7 @@ export class BindingSubsystem {
           bridges: deps.roomBridges,
           bindings: bindingStore,
           chatNotice,
-          operatorAuthorId: deps.operatorAuthorId,
+          ownerViewer: deps.ownerViewer,
           adopter,
           refreshVisibility: deps.refreshVisibility,
         });
@@ -566,12 +570,11 @@ export class BindingSubsystem {
           });
         }
 
-        // The presence forwarder (chats-as-channels §6.8), independent of entry delivery:
-        // it needs only the bridge store, the same resolver and a live relay signal emit.
-        if (resolveSubject && deps.relaySignal) {
+        // The presence forwarder (§6.8): the same rule plus a pause (a signal skips the gate).
+        if (deps.resolveBridgeSubject && deps.relaySignal) {
           const presence = new ChatBridgePresence({
             bridges: deps.roomBridges,
-            resolveSubject,
+            resolveSubject: signalSubjectWhileBound(deps.resolveBridgeSubject, bindingStore),
             publisher: { signal: deps.relaySignal },
           });
           deps.registerSignalListener?.((roomId, signal, authorId, payload) => {

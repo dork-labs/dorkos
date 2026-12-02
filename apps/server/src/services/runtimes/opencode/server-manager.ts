@@ -181,7 +181,7 @@ export interface OpenCodeServerManagerOptions extends Partial<OpenCodeSidecarPla
  */
 export class OpenCodeServerManager implements OpenCodeClientProvider {
   private readonly sessionEnvironment = new OpenCodeSessionEnvironment();
-  /** Hand chat metadata to the shell plugin without modifying the shared process env. */
+  readonly installedCommands = this.sessionEnvironment.installedCommands;
   bindSessionEnvironment(sessionId: string, openCodeSessionId: string, agentId?: string) {
     return this.sessionEnvironment.bind(sessionId, openCodeSessionId, turnReferenceEnv(agentId));
   }

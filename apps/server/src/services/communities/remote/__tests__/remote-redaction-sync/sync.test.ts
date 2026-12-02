@@ -117,7 +117,7 @@ describe('RemoteRedactionSync', () => {
   // cached remote entries are rewritten.
   it("rewrites a local agent's delivered post when its remote entry changes", async () => {
     const s = setup();
-    const local = s.harness.service.post(s.room.id, {
+    const local = s.harness.service.post(s.room.id, s.harness.viewer, {
       authorId: s.harness.human,
       text: 'zqxagentpost is here',
     });

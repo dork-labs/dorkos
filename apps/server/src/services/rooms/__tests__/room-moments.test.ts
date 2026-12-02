@@ -22,6 +22,7 @@ import {
   createRoomHarness,
   scriptedRunner,
   type ScriptedTurnRunner,
+  viewerOf,
 } from './room-test-harness.js';
 
 const TANGERINES = '/agents/tangerines';
@@ -48,32 +49,32 @@ describe('moments', () => {
   let authors: AuthorRegistry;
   let runner: ScriptedTurnRunner;
   let room: RoomWithRoster;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let ana: string;
   let tangerines: string;
 
   beforeEach(() => {
-    ({ service, authors, runner, human } = createRoomHarness({
+    ({ service, authors, runner, human, viewer } = createRoomHarness({
       agents,
       runner: scriptedRunner(() => 'on it'),
       maxAgentDepth: MAX_AGENT_DEPTH,
     }));
     room = service.createRoom(
       { kind: 'channel', title: 'Team', members: [], agentPaths: [TANGERINES, ANA] },
-      human
+      viewer
     );
     ana = authors.resolveAgent(ANA, 'Ana').id;
     tangerines = authors.resolveAgent(TANGERINES, 'tangerines').id;
     // A channel seeds `engaged`, which answers inside a window. Both are moved
     // to `always` so every "nothing ran" below is the guard refusing rather
     // than a window that had not opened.
-    service.updateMembership(room.id, human, ana, 'always');
-    service.updateMembership(room.id, human, tangerines, 'always');
+    service.updateMembership(room.id, viewer, ana, 'always');
+    service.updateMembership(room.id, viewer, tangerines, 'always');
   });
 
   /** Every entry in the room, oldest first. */
   function log(): RoomEntry[] {
-    return service.listEntries(room.id, human, { limit: 200 });
+    return service.listEntries(room.id, viewer, { limit: 200 });
   }
 
   it('writes a moment as a post, carrying what it was derived from', () => {
@@ -99,7 +100,7 @@ describe('moments', () => {
     // The control, so "nothing ran" cannot pass in a room where nothing ever
     // runs: two agents on `always` live here, and a line from a person wakes
     // them.
-    service.post(room.id, { authorId: human, text: 'morning' });
+    service.post(room.id, viewer, { authorId: human, text: 'morning' });
     await service.triggersIdle();
     const woken = runner.turns.length;
     expect(woken).toBeGreaterThan(0);
@@ -147,7 +148,10 @@ describe('moments', () => {
   });
 
   it('bounds an agent-minted moment with the same cascade guard as any other agent post', async () => {
-    const said = service.post(room.id, { authorId: ana, text: 'the build is green' });
+    const said = service.post(room.id, viewerOf(service, ana), {
+      authorId: ana,
+      text: 'the build is green',
+    });
     const minted = service.postMoment(room.id, {
       authorId: ana,
       text: 'that was our hundredth session',
@@ -170,7 +174,7 @@ describe('moments', () => {
   });
 
   it('refuses to write a moment into an archived room', () => {
-    service.updateRoom(room.id, human, { archived: true });
+    service.updateRoom(room.id, viewer, { archived: true });
     expect(() =>
       service.postMoment(room.id, { text: 'tangerines joined your team', moment: JOINED })
     ).toThrow(RoomError);

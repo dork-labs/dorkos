@@ -394,6 +394,9 @@ export function createPlaygroundTransport(): Transport {
         });
       }
       if (prop === 'continueSession') return async () => ({});
+      // No other runtime to continue a chat on, and no chat continues another.
+      if (prop === 'getRuntimeMoveTargets') return async () => [];
+      if (prop === 'getChatLinks') return async () => ({});
       if (prop === 'waitForReset' || prop === 'cancelAutoContinue') {
         return async () => undefined;
       }

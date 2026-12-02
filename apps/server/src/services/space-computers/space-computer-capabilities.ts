@@ -30,7 +30,7 @@ import {
 } from '../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../core/capabilities/registry.js';
 import { keysetPage } from '../../lib/paging/keyset-page.js';
-import { keepsNoComputerRecords, spaceComputerStore } from './index.js';
+import { computerPresence, keepsNoComputerRecords, spaceComputerStore } from './index.js';
 import type { SpaceComputerStore } from './record-store.js';
 import { viewOf } from './views.js';
 
@@ -93,7 +93,7 @@ export const listSpaceComputersCapability = defineCapability({
     const placements = store.placementsOn(page.items.map((record) => record.id));
     const person = isPerson(context);
     return {
-      computers: page.items.map((record) => viewOf(record, placements, person)),
+      computers: page.items.map((record) => viewOf(record, placements, person, computerPresence())),
       nextCursor: page.nextCursor,
     };
   },
@@ -113,7 +113,7 @@ export const getSpaceComputerCapability = defineCapability({
     const store = storeOf();
     const record = store.get(input.hostId);
     if (!record) throw notFound();
-    return viewOf(record, store.placementsOn([record.id]), isPerson(context));
+    return viewOf(record, store.placementsOn([record.id]), isPerson(context), computerPresence());
   },
 });
 
@@ -150,7 +150,7 @@ export const renameSpaceComputerCapability = defineCapability({
     const store = storeOf();
     const record = store.rename(input.hostId, input.name);
     if (!record) throw notFound();
-    return viewOf(record, store.placementsOn([record.id]), true);
+    return viewOf(record, store.placementsOn([record.id]), true, computerPresence());
   },
 });
 

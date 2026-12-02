@@ -38,6 +38,39 @@ export interface WordFacts {
   undecoded?: true;
 }
 
+/**
+ * The `date` formats whose output can't steer a path: one `+FMT` of these codes and `-_:` only,
+ * at least one code, no flags, widths or `E`/`O` forms. Their output is digits, `:`, `+` and `-`,
+ * never empty, never a `/`, a `.`, a space or a letter.
+ */
+const DATE_FORMAT = String.raw`(?<quote>['"]?)\+(?=[^'"\s)]*%)(?:%[YCyGgmdjHMSsuwUWVFTRz%]|[-_:])+\k<quote>`;
+
+/**
+ * A `$(…)` whose output this reads without running it: `date` with a {@link DATE_FORMAT}, or
+ * `mktemp`/`mktemp -d` with no template, which names a new file in the temp folder. Whether the
+ * command shadows either is the reader's to judge (`word-exactness.ts`).
+ */
+export const KNOWN_OUTPUT = new RegExp(
+  String.raw`\$\((?:(?<mktemp>mktemp(?: -d)?)|(?:/bin/)?date ${DATE_FORMAT})\)`,
+  'y'
+);
+
+/**
+ * Put stand-ins for every {@link KNOWN_OUTPUT} in a word: a digit for `date`, and a file in the
+ * temp folder for `mktemp`, so the path it names lands where the real one does.
+ *
+ * @param word - A word.
+ * @param tempFolder - The temp folder `mktemp` uses.
+ */
+export function withKnownOutputs(word: string, tempFolder: string): string {
+  if (!word.includes('$(')) return word;
+  const every = new RegExp(KNOWN_OUTPUT.source, 'g');
+  return word.replace(every, (...found: unknown[]) => {
+    const groups = found.at(-1) as { mktemp?: string };
+    return groups.mktemp ? `${tempFolder.replace(/\/+$/, '')}/tmp.XXXXXXXXXX` : '0';
+  });
+}
+
 /** The most brace alternatives one word opens into before it counts as too much to check. */
 const MAX_BRACE_RESULTS = 256;
 /** A word this long, with no spaces, opening braces, counts as too much to check. */
@@ -226,6 +259,14 @@ export function parseShell(command: string): ShellSegment[] {
       }
       // An unquoted `$(…)` or backtick ends this parse's word, but not the shell's: the shell puts
       // the output in. A redirect it ends still has a target, so it is kept, empty.
+      // A `$(…)` whose output is read without running it stays in the word, as the shell's does.
+      KNOWN_OUTPUT.lastIndex = i - 1;
+      const known = char === '(' && word.endsWith('$') ? KNOWN_OUTPUT.exec(command) : null;
+      if (known) {
+        word += command.slice(i, i - 1 + known[0].length);
+        i += known[0].length - 1;
+        continue;
+      }
       const opens = (char === '(' && word.endsWith('$')) || (char === '`' && !inBackticks);
       if (char === '`') inBackticks = !inBackticks;
       if (opens) {

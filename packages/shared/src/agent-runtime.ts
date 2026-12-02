@@ -1138,8 +1138,31 @@ export type TurnStarter =
   | 'room-messages'
   | 'unknown';
 
+/** An installed command resolved for this exact, already-owned turn. */
+export interface PackageCommandInvocation {
+  reference: string;
+  name: string;
+  arguments: string;
+}
+
+/**
+ * Thrown by a runtime's turn when the installed command it was handed cannot
+ * run: the runtime cannot carry one here, or the verified install changed
+ * since it was chosen (DOR-4440). The launch path turns it into the chat's
+ * "isn't available" line; the words are never sent as plain text.
+ */
+export class PackageCommandUnavailableError extends Error {
+  /** Say which command could not run. */
+  constructor() {
+    super('This installed command isn’t available here.');
+    this.name = 'PackageCommandUnavailableError';
+  }
+}
+
 /** Options for sending a message to a session. */
 export interface MessageOpts extends SessionSettings {
+  /** Verified package choice; the runtime still owns the native turn boundary. */
+  packageCommand?: PackageCommandInvocation;
   /** The current send’s starter, for notices only. Never read from message content or persisted as a session origin. */
   turnStarter?: TurnStarter;
   cwd?: string;
@@ -1553,6 +1576,9 @@ export interface SessionUpdateResult {
  * `AgentRuntime`, never on a specific implementation like `ClaudeCodeRuntime`.
  */
 export interface AgentRuntime {
+  /** Present only when this runtime can carry an installed command through its normal turn. */
+  resolvePackageCommand?(cwd: string | undefined, name: string): Promise<string | undefined>;
+
   /** Runtime type identifier, e.g. 'claude-code' */
   readonly type: string;
 
@@ -1718,6 +1744,21 @@ export interface AgentRuntime {
    * @returns A receipt naming which of the five endings the stop reached
    */
   stopTask(sessionId: string, taskId: string): Promise<InterruptReceipt>;
+
+  /**
+   * Stop every background task the chat's runtime holds: work from earlier
+   * replies as well as the current one (DOR-3844, "Stop all background
+   * work"). A person's door only; an agent stops its own tasks with its own
+   * tools.
+   *
+   * Answers what became of the work, never a count that could read as "zero
+   * stopped" ({@link BackgroundStopAnswer}). Optional: a runtime that cannot
+   * list a chat's background work omits it, and the computer face answers
+   * `unsupported` for it.
+   *
+   * @param sessionId - The chat, in any id it answers to.
+   */
+  stopBackgroundWork?(sessionId: string): Promise<Exclude<BackgroundStopAnswer, 'unsupported'>>;
 
   /**
    * Interrupt the active query for a session.
@@ -2569,3 +2610,15 @@ export interface AgentRuntime {
   /** Inject the core session-settings store for durable hydrate/write-through. */
   setSessionSettings?(port: SessionSettingsPort): void;
 }
+
+/**
+ * What "Stop all background work" did for a chat (DOR-3844). Plain data, so
+ * it crosses the computer face as it is.
+ *
+ * - `none`: nothing was running in the background.
+ * - `ended`: everything DorkOS could see was stopped.
+ * - `may-remain`: DorkOS asked, but some of it may still be running (a stop
+ *   it could not confirm, or leftovers it could not attribute).
+ * - `unsupported`: this chat's runtime cannot say what it runs in the background.
+ */
+export type BackgroundStopAnswer = 'none' | 'ended' | 'may-remain' | 'unsupported';

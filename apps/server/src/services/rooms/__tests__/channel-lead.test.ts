@@ -17,6 +17,7 @@ import {
   createRoomHarness,
   scriptedRunner,
   type ScriptedTurnRunner,
+  viewerOf,
 } from './room-test-harness.js';
 
 const AGENTS = agentLookupFor({
@@ -53,7 +54,7 @@ function open(opts: { leadAgentPath?: string; quiet?: boolean } = {}): Wired {
       agentPaths: ['/agents/ana', '/agents/bo'],
       ...(opts.leadAgentPath ? { leadAgentPath: opts.leadAgentPath } : {}),
     },
-    harness.human
+    harness.viewer
   );
   return {
     service: harness.service,
@@ -67,7 +68,7 @@ function open(opts: { leadAgentPath?: string; quiet?: boolean } = {}): Wired {
 }
 
 async function say(w: Wired, text: string, replyTo?: string): Promise<RoomEntry> {
-  const entry = w.service.post(w.room.id, {
+  const entry = w.service.post(w.room.id, viewerOf(w.service, w.human), {
     authorId: w.human,
     text,
     ...(replyTo ? { replyTo } : {}),
@@ -81,7 +82,7 @@ function turnsFor(w: Wired, authorId: string): number {
 }
 
 function leadOf(w: Wired): string | null | undefined {
-  return w.service.getRoom(w.room.id, w.human)?.leadAuthorId;
+  return w.service.getRoom(w.room.id, viewerOf(w.service, w.human))?.leadAuthorId;
 }
 
 function refusal(fn: () => unknown): string | undefined {
@@ -116,7 +117,7 @@ describe('who leads a channel', () => {
             agentPaths: ['/agents/ana'],
             leadAgentPath: '/agents/bo',
           },
-          harness.human
+          harness.viewer
         )
       )
     ).toBe('INVALID_LEAD');
@@ -126,7 +127,7 @@ describe('who leads a channel', () => {
     const harness = createRoomHarness({ agents: AGENTS, runner: scriptedRunner() });
     const dm = harness.service.createRoom(
       { kind: 'dm', title: 'Ana', members: [], agentPaths: ['/agents/ana'] },
-      harness.human
+      harness.viewer
     );
     expect(dm.leadAuthorId ?? null).toBeNull();
   });
@@ -135,20 +136,20 @@ describe('who leads a channel', () => {
     const harness = createRoomHarness({ agents: AGENTS, runner: scriptedRunner() });
     const room = harness.service.createRoom(
       { kind: 'channel', title: 'Empty', members: [], agentPaths: [] },
-      harness.human
+      harness.viewer
     );
     expect(room.leadAuthorId ?? null).toBeNull();
-    harness.service.addMember(room.id, harness.human, { agentPath: '/agents/bo' });
-    expect(harness.service.getRoom(room.id, harness.human)?.leadAuthorId).toBe(
+    harness.service.addMember(room.id, harness.viewer, { agentPath: '/agents/bo' });
+    expect(harness.service.getRoom(room.id, harness.viewer)?.leadAuthorId).toBe(
       harness.authors.resolveAgent('/agents/bo', 'bo').id
     );
   });
 
   it('passes to the agent that has been here longest when the lead leaves', () => {
     const w = open();
-    w.service.removeMember(w.room.id, w.human, w.ana);
+    w.service.removeMember(w.room.id, viewerOf(w.service, w.human), w.ana);
     expect(leadOf(w)).toBe(w.bo);
-    w.service.removeMember(w.room.id, w.human, w.bo);
+    w.service.removeMember(w.room.id, viewerOf(w.service, w.human), w.bo);
     expect(leadOf(w) ?? null).toBeNull();
   });
 
@@ -158,7 +159,7 @@ describe('who leads a channel', () => {
     const bo = harness.authors.resolveAgent('/agents/bo', 'bo').id;
     const room = harness.service.createRoom(
       { kind: 'channel', title: 'Opened by Ana', members: [harness.human, bo], agentPaths: [] },
-      ana
+      viewerOf(harness.service, ana)
     );
     expect(room.leadAuthorId).toBe(bo);
   });
@@ -166,19 +167,21 @@ describe('who leads a channel', () => {
   it('is never set on a channel connected to an outside chat', () => {
     const harness = createRoomHarness({ agents: AGENTS, runner: scriptedRunner() });
     const ana = harness.authors.resolveAgent('/agents/ana', 'ana').id;
-    const room = harness.service.createBridgedRoom({
-      adapterId: 'tg-main',
-      chatId: '-100',
-      bindingId: 'binding-ana',
-      chatType: 'group',
-      channelType: null,
-      title: 'Strangers',
-      agentPath: '/agents/ana',
-      operatorAuthorId: harness.human,
-    });
+    const room = harness.service.createBridgedRoom(
+      {
+        adapterId: 'tg-main',
+        chatId: '-100',
+        bindingId: 'binding-ana',
+        chatType: 'group',
+        channelType: null,
+        title: 'Strangers',
+        agentPath: '/agents/ana',
+      },
+      harness.viewer
+    );
     expect(room.leadAuthorId ?? null).toBeNull();
     expect(
-      refusal(() => harness.service.updateRoom(room.id, harness.human, { leadAuthorId: ana }))
+      refusal(() => harness.service.updateRoom(room.id, harness.viewer, { leadAuthorId: ana }))
     ).toBe('INVALID_LEAD');
   });
 });
@@ -186,41 +189,47 @@ describe('who leads a channel', () => {
 describe('changing the lead', () => {
   it('lets the person hand it to another agent, or to nobody', () => {
     const w = open();
-    w.service.updateRoom(w.room.id, w.human, { leadAuthorId: w.bo });
+    w.service.updateRoom(w.room.id, viewerOf(w.service, w.human), { leadAuthorId: w.bo });
     expect(leadOf(w)).toBe(w.bo);
-    w.service.updateRoom(w.room.id, w.human, { leadAuthorId: null });
+    w.service.updateRoom(w.room.id, viewerOf(w.service, w.human), { leadAuthorId: null });
     expect(leadOf(w) ?? null).toBeNull();
   });
 
   it('lets the lead hand it on with update_room', () => {
     const w = open();
-    w.service.updateRoomFromTool(w.room.id, w.ana, { leadAuthorId: w.bo });
+    w.service.updateRoomFromTool(w.room.id, viewerOf(w.service, w.ana), { leadAuthorId: w.bo });
     expect(leadOf(w)).toBe(w.bo);
   });
 
   it('never lets an agent take the lead from another agent', () => {
     const w = open();
     expect(
-      refusal(() => w.service.updateRoomFromTool(w.room.id, w.bo, { leadAuthorId: w.bo }))
+      refusal(() =>
+        w.service.updateRoomFromTool(w.room.id, viewerOf(w.service, w.bo), { leadAuthorId: w.bo })
+      )
     ).toBe('INVALID_LEAD');
     expect(leadOf(w)).toBe(w.ana);
   });
 
   it('lets an agent take the lead when nobody holds it', () => {
     const w = open();
-    w.service.updateRoom(w.room.id, w.human, { leadAuthorId: null });
-    w.service.updateRoomFromTool(w.room.id, w.bo, { leadAuthorId: w.bo });
+    w.service.updateRoom(w.room.id, viewerOf(w.service, w.human), { leadAuthorId: null });
+    w.service.updateRoomFromTool(w.room.id, viewerOf(w.service, w.bo), { leadAuthorId: w.bo });
     expect(leadOf(w)).toBe(w.bo);
   });
 
   it('refuses somebody who is not an agent in the channel', () => {
     const w = open();
-    expect(refusal(() => w.service.updateRoom(w.room.id, w.human, { leadAuthorId: w.cy }))).toBe(
-      'INVALID_LEAD'
-    );
-    expect(refusal(() => w.service.updateRoom(w.room.id, w.human, { leadAuthorId: w.human }))).toBe(
-      'INVALID_LEAD'
-    );
+    expect(
+      refusal(() =>
+        w.service.updateRoom(w.room.id, viewerOf(w.service, w.human), { leadAuthorId: w.cy })
+      )
+    ).toBe('INVALID_LEAD');
+    expect(
+      refusal(() =>
+        w.service.updateRoom(w.room.id, viewerOf(w.service, w.human), { leadAuthorId: w.human })
+      )
+    ).toBe('INVALID_LEAD');
     expect(leadOf(w)).toBe(w.ana);
   });
 
@@ -229,10 +238,10 @@ describe('changing the lead', () => {
     const ana = harness.authors.resolveAgent('/agents/ana', 'ana').id;
     const dm = harness.service.createRoom(
       { kind: 'dm', title: 'Ana', members: [], agentPaths: ['/agents/ana'] },
-      harness.human
+      harness.viewer
     );
     expect(
-      refusal(() => harness.service.updateRoom(dm.id, harness.human, { leadAuthorId: ana }))
+      refusal(() => harness.service.updateRoom(dm.id, harness.viewer, { leadAuthorId: ana }))
     ).toBe('INVALID_LEAD');
   });
 });
@@ -247,7 +256,7 @@ describe('the lead answers what nobody else is answering', () => {
 
   it('takes it whatever its response mode', async () => {
     const w = open({ quiet: true });
-    w.service.updateMembership(w.room.id, w.human, w.ana, 'mention-only');
+    w.service.updateMembership(w.room.id, viewerOf(w.service, w.human), w.ana, 'mention-only');
     await say(w, 'anyone around?');
     expect(turnsFor(w, w.ana)).toBe(1);
     expect(w.runner.turns.at(-1)?.authorId).toBe(w.ana);
@@ -255,14 +264,14 @@ describe('the lead answers what nobody else is answering', () => {
 
   it('answers even when set to Silent, because it leads the channel', async () => {
     const w = open({ quiet: true });
-    w.service.updateMembership(w.room.id, w.human, w.ana, 'silent');
+    w.service.updateMembership(w.room.id, viewerOf(w.service, w.human), w.ana, 'silent');
     await say(w, 'anyone around?');
     expect(turnsFor(w, w.ana)).toBe(1);
   });
 
   it('is told the message is its to answer, and is never offered silence', async () => {
     const w = open({ quiet: true });
-    w.service.updateMembership(w.room.id, w.human, w.ana, 'mention-only');
+    w.service.updateMembership(w.room.id, viewerOf(w.service, w.human), w.ana, 'mention-only');
     await say(w, 'anyone around?');
     const turn = w.runner.turns.at(-1)!;
     expect(turn.roomContext.addressing.answerOwed).toBe('lead');
@@ -285,7 +294,7 @@ describe('the lead answers what nobody else is answering', () => {
 
   it('leaves an `always` lead answering everything, beside the agent you named', async () => {
     const w = open({ quiet: true });
-    w.service.updateMembership(w.room.id, w.human, w.ana, 'always');
+    w.service.updateMembership(w.room.id, viewerOf(w.service, w.human), w.ana, 'always');
     await say(w, '@bo can you ship the release?');
     expect(turnsFor(w, w.bo)).toBe(1);
     expect(turnsFor(w, w.ana)).toBe(1);
@@ -315,14 +324,14 @@ describe('the lead answers what nobody else is answering', () => {
 
   it('never answers an agent’s post', async () => {
     const w = open({ quiet: true });
-    w.service.post(w.room.id, { authorId: w.bo, text: 'deploy is out' });
+    w.service.post(w.room.id, viewerOf(w.service, w.bo), { authorId: w.bo, text: 'deploy is out' });
     await w.service.triggersIdle();
     expect(turnsFor(w, w.ana)).toBe(0);
   });
 
   it('answers nothing in a channel with no lead', async () => {
     const w = open({ quiet: true });
-    w.service.updateRoom(w.room.id, w.human, { leadAuthorId: null });
+    w.service.updateRoom(w.room.id, viewerOf(w.service, w.human), { leadAuthorId: null });
     await say(w, 'what should we work on next?');
     expect(w.runner.turns).toHaveLength(0);
   });

@@ -53,6 +53,7 @@
  * @module services/session/turn-port/computer-turn-port
  */
 import type { MeshCore } from '@dorkos/mesh';
+import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import {
   isRelayOrigin,
   personsOwnStart,
@@ -87,6 +88,7 @@ import { chatBoxLaunchOf, landedWithoutTurn } from './chat-box-launch.js';
 import { protectedRuntimeMoved, protectedTurnOf } from './protected-start.js';
 import { markLaunchDead } from './protected-line.js';
 import { stopRunTurn } from './run-events.js';
+import { stopChatBackground } from './stop-background-work.js';
 import type { ComputerTurnPort, HandOverResult } from './computer-face.js';
 import { turnPortClientId } from './client-id.js';
 import { launchRoomTurn, type RoomLaunchDeps } from './room-launch.js';
@@ -108,6 +110,8 @@ export interface ComputerTurnPortDeps {
    * default): what a protected start's binding is checked against (T11b).
    */
   boundRuntimeOf?: (sessionId: string) => string | undefined;
+  /** The runtime a chat runs on; without it "Stop all background work" is `unsupported`. */
+  runtimeOf?: (sessionId: string) => Promise<Pick<AgentRuntime, 'stopBackgroundWork'>>;
 }
 
 /** The launch path's refusals, as the port names them. */
@@ -118,6 +122,7 @@ const DOOR_REFUSALS: Record<SessionLaunchRefusal['refused'], RefusalReason> = {
   DESK_NOT_OWN: 'desk_not_own',
   ACCOUNT_NOT_ALLOWED: 'account_not_allowed',
   AGENT_PAUSED: 'agent_paused',
+  PACKAGE_COMMAND_UNAVAILABLE: 'package_command_unavailable',
 };
 
 /**
@@ -375,6 +380,7 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       // Only this run's own turn: the queue and any other run are left alone (§3.6).
       return stopRunTurn(runId);
     },
+    stopBackgroundWork: (sessionId) => stopChatBackground(deps.runtimeOf, sessionId),
     async start(input) {
       const handed = await handOver(input);
       // The worker's hand-over retries with its backoff, as it always has.

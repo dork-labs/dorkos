@@ -10,6 +10,9 @@
  * | `relay.list_chat_routes`     | `GET /api/relay/bindings`         |
  * | `relay.get_chat_route`       | `GET /api/relay/bindings/{id}`    |
  *
+ * Its domain also carries removing a connection, the person's own door behind
+ * "Confirm it's you" (`relay-connection-removal.ts`).
+ *
  * ## Who may read them: the hand routes' readers
  *
  * None of the hand routes asked who was calling, so none is person-only: an
@@ -47,12 +50,20 @@ import {
 import { assertPageCursor, keysetPage, listPosition } from '../../../lib/paging/keyset-page.js';
 import { logger } from '../../../lib/logger.js';
 import type { AdapterManager } from '../adapter-manager.js';
+import { removeConnectionCapability } from './relay-connection-removal.js';
 
 /** What the setup reads read: the chat-connection manager the hand routes held. */
 export interface RelaySetupReadDeps {
   readonly adapterManager: Pick<
     AdapterManager,
-    'listAdapters' | 'getAdapter' | 'getCatalog' | 'getBindingStore'
+    | 'listAdapters'
+    | 'getAdapter'
+    | 'getCatalog'
+    | 'getBindingStore'
+    | 'getBindingRouter'
+    | 'listUnparsedEntryIds'
+    | 'removeAdapter'
+    | 'resolveAdapterName'
   >;
 }
 
@@ -276,8 +287,9 @@ export const getChatRouteCapability = defineCapability({
 });
 
 /**
- * The setup reads, served on `/api/relay` by the mount. The kinds come before
- * one connection, so `/adapters/catalog` is never read as a connection's id.
+ * The setup reads and removing a connection, served on `/api/relay` by the mount.
+ * The kinds come before one connection, so `/adapters/catalog` is never read as a
+ * connection's id.
  */
 export const relaySetupReadDomain: CapabilityDomain = {
   name: 'relay',
@@ -288,5 +300,6 @@ export const relaySetupReadDomain: CapabilityDomain = {
     getConnectionCapability,
     listChatRoutesCapability,
     getChatRouteCapability,
+    removeConnectionCapability,
   ],
 };

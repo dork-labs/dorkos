@@ -175,7 +175,7 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
     );
   });
 
-  it('pins the exact set of surfaces with any network mode: the pause, the two chat stops, a person’s four to-do writes, the credits answer and twenty-four handler-rules doors', () => {
+  it('pins the exact set of surfaces with any network mode: the pause, the three chat stops, a person’s four to-do writes, the credits answer and twenty-four handler-rules doors', () => {
     const declaring = composeCapabilityRegistryForDocs()
       .capabilities.filter((capability) => capability.wifi !== undefined)
       .map((capability) => [
@@ -188,6 +188,13 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
       .sort(([a], [b]) => String(a).localeCompare(String(b)));
     expect(declaring).toEqual([
       ['agent.pause', 'lowers-power', 'post', '/api/agents/{agentId}/pause', undefined],
+      [
+        'chat.stop_background_work',
+        'lowers-power',
+        'post',
+        '/api/sessions/{sessionId}/background-stops',
+        'person',
+      ],
       [
         'config.set_default_agent',
         'handler-rules',
@@ -311,8 +318,8 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
       [
         'sessions.stop_task',
         'lowers-power',
-        'post',
-        '/api/sessions/{sessionId}/tasks/{taskId}/stop',
+        'delete',
+        '/api/sessions/{sessionId}/tasks/{taskId}',
         'person',
       ],
       ['todos.add_as_person', 'person-held', 'post', '/api/todos', 'person'],
@@ -416,6 +423,15 @@ describe('a confirm-first hold is a reviewed list’s alone (ADR 261125-114705, 
       .map((capability) => [capability.id, capability.confirmFirst?.bar])
       .sort(([a], [b]) => String(a).localeCompare(String(b)));
     expect(declaring).toEqual([
+      ['cloud.assign_seat', 'account-owner'],
+      ['cloud.keep_community', 'account-owner'],
+      ['cloud.open_billing_page', 'account-owner'],
+      ['cloud.request_account_deletion', 'account-owner'],
+      ['cloud.request_account_export', 'account-owner'],
+      ['cloud.restore_community', 'account-owner'],
+      ['cloud.start_community', 'account-owner'],
+      ['cloud.start_link_flow', 'account-owner'],
+      ['cloud.take_community_claim_link', 'account-owner'],
       ['connectors.answer_agent_request', 'front-door'],
       ['connectors.let_agent_back_in', 'front-door'],
       ['connectors.start_agent_request_sign_in', 'front-door'],
@@ -424,6 +440,7 @@ describe('a confirm-first hold is a reviewed list’s alone (ADR 261125-114705, 
       ['mcp.replace_global_server', 'front-door'],
       ['program.create', 'front-door'],
       ['program.update', 'front-door'],
+      ['relay.remove_connection', 'front-door'],
     ]);
     expect(Object.fromEntries(declaring)).toEqual(Object.fromEntries(CONFIRM_FIRST_CAPABILITY_IDS));
   });

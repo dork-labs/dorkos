@@ -123,9 +123,9 @@ export class RoomFollowService {
     if (followerId === leaderId) {
       throw new RoomError('CANNOT_FOLLOW_YOURSELF', 'You are already where you are.');
     }
-    // The leader's membership is asked with the FOLLOWER as the viewer, so a
-    // stranger learns nothing about who is in a room they cannot see: the call
-    // above already refused them.
+    // The leader is a person the request names, so their membership is a fact about the
+    // room, asked of the leader alone: no room viewer is made for them. A stranger learns
+    // nothing about who is in a room they cannot see: the call above already refused them.
     this.deps.visibility.requireMembership(roomId, leaderId);
     this.requirePerson(followerId, 'Only a person can follow somebody.');
     this.requirePerson(leaderId, 'You can only follow a person.');

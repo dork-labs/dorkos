@@ -1,0 +1,142 @@
+/**
+ * Which run each loopback turn binding belongs to (spec
+ * `computer-side-starts-alone` §5.1, step C10-2).
+ *
+ * A runtime opens a binding for its DorkOS tools after its run started, and
+ * never knows the run's id, so the `bound` fact names the chat. This module
+ * links the binding to that chat's run in one transaction, and only when the
+ * answer is certain:
+ *
+ * - exactly one run of the chat is live (never the newest, never a guess);
+ * - that run is the binding's agent's, when the run records its agent (a run
+ *   the dispatcher launched may record none, which is not another agent);
+ * - it started before the binding began to open, so a turn can never land on
+ *   a run that began after it.
+ *
+ * Anything else links nothing, and the tools port refuses every call on an
+ * unlinked binding. A link is written once: the table's primary key is the
+ * binding, so a second link of it is refused and it never moves to another
+ * run, even after its run ends.
+ *
+ * Only this file reads or writes `turn_run_bindings`.
+ *
+ * @module services/runs/run-bindings
+ */
+import { eq, turnRunBindings, LIVE_TURN_RUN_STATUSES, type Db } from '@dorkos/db';
+import type { RunFact } from '@dorkos/shared/turn-port';
+import { logger } from '../../lib/logger.js';
+import type { TurnFactsSink } from '../session/turn-port/index.js';
+import type { TurnNotices } from './effects/turn-notices.js';
+import { createRunBackgroundWork } from './run-background-work.js';
+import { createRunFactsSink, type HandedStarts } from './run-facts-sink.js';
+import { isUniqueViolation, type RunStore } from './run-store.js';
+import type { TurnRun } from './run-types.js';
+
+type BoundFact = Extract<RunFact, { kind: 'bound' }>;
+
+const LIVE: ReadonlySet<string> = new Set(LIVE_TURN_RUN_STATUSES);
+
+/** Links bindings to runs, and reads the link back. */
+export interface RunBindings {
+  /**
+   * Link a binding to its chat's one live run, when that is certain.
+   *
+   * @param fact - The `bound` fact.
+   * @returns Whether it linked.
+   */
+  link(fact: BoundFact): boolean;
+  /**
+   * The run a binding was linked to, whatever that run's status is now, or
+   * `undefined` when it was never linked.
+   *
+   * @param bindingId - `connector_runtime_bindings.id`.
+   */
+  runOf(bindingId: string): TurnRun | undefined;
+}
+
+/**
+ * Open the binding links over the machine store.
+ *
+ * @param db - The machine store.
+ * @param store - The run record, for the chat's runs and its transaction.
+ */
+export function createRunBindings(db: Db, store: RunStore): RunBindings {
+  /** The one run this fact may link to, or why there is none. */
+  function candidate(fact: BoundFact): TurnRun | string {
+    // Retire what a gone boot left live first, as every live read does.
+    store.liveRunOf(fact.sessionId);
+    const live = store.listForChat(fact.sessionId).filter((run) => LIVE.has(run.status));
+    if (live.length !== 1) return live.length === 0 ? 'no live run' : 'more than one live run';
+    const run = live[0]!;
+    if (run.status === 'starting') return 'a run still starting';
+    // A run the dispatcher launched may not record its agent (its `started` fact carries
+    // none): that is an unknown agent, not another one. The chat and the live run still decide.
+    if (run.agentId !== null && run.agentId !== fact.agentId) return 'another agent’s run';
+    if (run.startedAt === null || Date.parse(run.startedAt) > fact.openedAt) {
+      return 'a run that started after the binding';
+    }
+    return run;
+  }
+
+  return {
+    link(fact) {
+      return store.transaction(() => {
+        const run = candidate(fact);
+        if (typeof run === 'string') {
+          logger.warn('[runs] a tool binding was left unlinked', {
+            bindingId: fact.turnBindingId,
+            why: run,
+          });
+          return false;
+        }
+        try {
+          db.insert(turnRunBindings)
+            .values({ bindingId: fact.turnBindingId, runId: run.id, linkedAt: store.stamp() })
+            .run();
+          return true;
+        } catch (error) {
+          if (!isUniqueViolation(error)) throw error;
+          logger.warn('[runs] a tool binding was already linked', {
+            bindingId: fact.turnBindingId,
+          });
+          return false;
+        }
+      });
+    },
+    runOf(bindingId) {
+      const row = db
+        .select({ runId: turnRunBindings.runId })
+        .from(turnRunBindings)
+        .where(eq(turnRunBindings.bindingId, bindingId))
+        .get();
+      return row ? store.get(row.runId) : undefined;
+    },
+  };
+}
+
+/**
+ * The run record's facts sink, with `bound` facts linked here, records
+ * registered by {@link createRunBackgroundWork}, and every other fact written
+ * as {@link createRunFactsSink} writes it.
+ *
+ * @param db - The machine store.
+ * @param store - The run record.
+ * @param notices - The runs that owe a "finished" notice, when the outbox is wired.
+ * @param starts - The turn port's hand-overs, when the outbox is wired.
+ */
+export function linkingFactsSink(
+  db: Db,
+  store: RunStore,
+  notices?: TurnNotices,
+  starts?: HandedStarts
+): TurnFactsSink {
+  const sink = createRunFactsSink(store, notices, starts);
+  const bindings = createRunBindings(db, store);
+  const work = createRunBackgroundWork(db, store);
+  return {
+    report: (fact) => (fact.kind === 'bound' ? void bindings.link(fact) : sink.report(fact)),
+    dispatcher: sink.dispatcher,
+    // One kind so far (C10): every record is a background-work registration.
+    record: (record) => void work.register(record),
+  };
+}

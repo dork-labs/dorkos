@@ -19,6 +19,7 @@ import type { Db } from '@dorkos/db';
 import type { AccountIds } from '../../audit/account-ids.js';
 import { readerFor } from '../../audit/audit-capabilities.js';
 import { readableSessionIds } from '../../audit/session-visibility.js';
+import type { RoomViewer } from '../member-checks/member-gate.js';
 import type { AuthorRecord } from '../../rooms/author-registry.js';
 import { entryLocations } from '../../rooms/messages/entry-rooms.js';
 import { RoomError } from '../../rooms/room-errors.js';
@@ -34,10 +35,10 @@ export interface DorkLinkLookupDeps {
   /** The rooms service: who the caller is in rooms, and what they may see. */
   rooms: Pick<RoomService, 'getRoom' | 'readEntry'>;
   /**
-   * Who the caller is, as a room author: `callerAuthor`, the ladder every room
-   * capability asks. Throws a `RoomError` for a caller rooms refuse.
+   * Who the caller is, as a room author with its room viewer: `callerViewer`, the ladder every
+   * room capability asks. Throws a `RoomError` for a caller rooms refuse.
    */
-  roomCaller: (context: CapabilityHandlerContext) => AuthorRecord;
+  roomCaller: (context: CapabilityHandlerContext) => { author: AuthorRecord; viewer: RoomViewer };
   /** Names an agent caller by its stable account id, for the chat read check. */
   accounts?: Pick<AccountIds, 'forAgentIdentity' | 'unidentified'> | undefined;
   /** Whether this server has a chat under the id (`sessionExists`). */
@@ -53,7 +54,7 @@ export interface DorkLinkLookupDeps {
 function roomCallerOrNull(
   deps: DorkLinkLookupDeps,
   context: CapabilityHandlerContext
-): AuthorRecord | null {
+): { author: AuthorRecord; viewer: RoomViewer } | null {
   try {
     return deps.roomCaller(context);
   } catch (err) {
@@ -65,15 +66,15 @@ function roomCallerOrNull(
 /** The message, when this caller may read it in this room. */
 function readableEntry(
   deps: DorkLinkLookupDeps,
-  caller: AuthorRecord,
+  caller: { author: AuthorRecord; viewer: RoomViewer },
   entryId: string,
   location: LinkedEntry
 ): LinkedEntry | null {
-  if (caller.kind !== 'agent') {
-    return deps.rooms.getRoom(location.roomId, caller.id) ? location : null;
+  if (caller.author.kind !== 'agent') {
+    return deps.rooms.getRoom(location.roomId, caller.viewer) ? location : null;
   }
   try {
-    return deps.rooms.readEntry(location.roomId, caller.id, entryId) ? location : null;
+    return deps.rooms.readEntry(location.roomId, caller.viewer, entryId) ? location : null;
   } catch (err) {
     // "Not a member" reads as "no such room", which is a RoomError.
     if (err instanceof RoomError) return null;
@@ -97,7 +98,7 @@ export function createDorkLinkLookups(deps: DorkLinkLookupDeps): DorkLinkLookups
     },
     roomVisible(roomId, context) {
       const caller = roomCallerOrNull(deps, context);
-      return caller !== null && deps.rooms.getRoom(roomId, caller.id) !== null;
+      return caller !== null && deps.rooms.getRoom(roomId, caller.viewer) !== null;
     },
     entryVisible(entryId, context) {
       const caller = roomCallerOrNull(deps, context);

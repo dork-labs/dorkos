@@ -28,6 +28,7 @@
  *
  * @module services/session/turn-port/facts
  */
+import type { ComputerRecord } from '@dorkos/shared/computer-records';
 import type { RunFact, TurnOrigin, WaitReason, RunEnding } from '@dorkos/shared/turn-port';
 
 /**
@@ -300,9 +301,49 @@ export interface TurnFactsSink {
   report(fact: RunFact): void;
   /** The Mac dispatcher's own moments. */
   readonly dispatcher: DispatcherRunFeed;
+  /**
+   * One record a computer reports beside its run facts (spec
+   * `computer-side-starts-alone` §5.5): every field a claim the record checks.
+   * Optional so a test's sink need not take records; a boot whose turn code
+   * produces records refuses to go on without one ({@link requireRecordSink}).
+   *
+   * @param record - What the computer reports.
+   */
+  record?(record: ComputerRecord): void;
 }
 
 let sink: TurnFactsSink | undefined;
+
+/** The turn code that reports records, by name, declared as each module loads. */
+const recordProducers = new Set<string>();
+
+/**
+ * Declare a record producer, and get the one way it reports (security R4).
+ * With no sink a record is dropped, as every fact is; the boot is what makes
+ * that impossible in production, by calling {@link requireRecordSink} once the
+ * run record is composed and before any turn can start.
+ *
+ * @param name - The producer, as a boot failure names it.
+ * @returns Reports one record to the sink.
+ */
+export function recordProducer(name: string): (record: ComputerRecord) => void {
+  recordProducers.add(name);
+  return (record) => sink?.record?.(record);
+}
+
+/**
+ * Refuse to boot when turn code produces records and no sink takes them
+ * (security R4): the composition-time check, called by each boot right after
+ * it composes the run record.
+ *
+ * @throws Naming every producer, when one is declared and no sink takes records.
+ */
+export function requireRecordSink(): void {
+  if (recordProducers.size === 0 || sink?.record) return;
+  throw new Error(
+    `No facts sink takes records, but these record producers are loaded: ${[...recordProducers].sort().join(', ')}.`
+  );
+}
 
 /**
  * The runs whose in-memory owner this process holds right now: a launch under
@@ -348,6 +389,33 @@ export function isRunHeld(runId: string): boolean {
  */
 export function forgetHeldRuns(): void {
   heldRuns.clear();
+}
+
+/** Which agent lives in a folder, handed in at boot; see {@link setRunAgentResolver}. */
+let agentOfFolder: ((folder: string) => string | undefined) | undefined;
+
+/**
+ * Hand turn code the lookup from an agent's folder to its Mesh id, so a run the
+ * dispatcher launches records its agent on its `started` fact (Security's
+ * fast follow to C10-4). Startup wires it with Mesh; without it a run records
+ * no agent, as before.
+ *
+ * @param resolve - The folder-to-agent lookup, or `undefined` to clear it.
+ */
+export function setRunAgentResolver(
+  resolve: ((folder: string) => string | undefined) | undefined
+): void {
+  agentOfFolder = resolve;
+}
+
+/**
+ * The agent a turn runs as, from the folder its DorkOS tools are bound to.
+ *
+ * @param folder - The agent's folder the turn was dispatched as, if any.
+ * @returns The agent's id, or `undefined` when there is no folder or no agent there.
+ */
+export function runAgentOf(folder: string | undefined): string | undefined {
+  return folder ? agentOfFolder?.(folder) : undefined;
 }
 
 /**

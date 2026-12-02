@@ -36,12 +36,12 @@ describe('moment detectors', () => {
   let service: RoomService;
   let store: RoomStore;
   let authors: AuthorRegistry;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let roomId: string;
   let detectors: MomentDetectors;
 
   beforeEach(() => {
-    ({ db, service, store, authors, human } = createRoomHarness({
+    ({ db, service, store, authors, human, viewer } = createRoomHarness({
       agents: agentLookupFor({}),
     }));
     // The real #team, opened the way boot opens it — so the detectors find it by
@@ -49,7 +49,7 @@ describe('moment detectors', () => {
     roomId = service.ensureSystemChannel(
       TEAM_ROOM_WELL_KNOWN,
       { slug: 'team', topic: 'You and every agent you run.' },
-      human
+      viewer
     ).room.id;
     detectors = build();
   });
@@ -179,7 +179,7 @@ describe('moment detectors', () => {
   /** Every moment the room has marked, oldest first. */
   function moments(): RoomEntry[] {
     return service
-      .listEntries(roomId, human, { limit: 500 })
+      .listEntries(roomId, viewer, { limit: 500 })
       .filter((entry) => entry.body.moment !== undefined);
   }
 
@@ -201,7 +201,7 @@ describe('moment detectors', () => {
    */
   function moveThePageOn(): void {
     for (let i = 0; i < 101; i += 1) {
-      service.post(roomId, { authorId: human, text: `message ${i}` });
+      service.post(roomId, viewer, { authorId: human, text: `message ${i}` });
     }
   }
 

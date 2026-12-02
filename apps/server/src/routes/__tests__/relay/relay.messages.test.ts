@@ -299,7 +299,7 @@ describe('Relay routes', () => {
     });
   });
 
-  describe('GET /api/relay/messages/:id', () => {
+  describe('GET /api/relay/messages/:messageId', () => {
     it('returns a message with its per-endpoint delivery breakdown when found', async () => {
       const row = {
         id: 'msg-1',

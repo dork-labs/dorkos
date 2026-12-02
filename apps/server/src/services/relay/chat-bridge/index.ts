@@ -19,10 +19,16 @@ export {
   type IngestRoomOps,
   type IngestLifecycle,
 } from './ingest.js';
-export { bridgedRoomOf, subjectWhileBound } from './bound-subject.js';
+export {
+  bindingStillBridges,
+  bridgedRoomOf,
+  signalSubjectWhileBound,
+  subjectWhileBound,
+} from './bound-subject.js';
 export {
   BridgeLifecycle,
   type BridgeLifecycleDeps,
+  type BridgeOwnerViewer,
   type BridgeRoomOps,
   type BridgeBindingWriter,
   type LifecycleBinding,

@@ -4,10 +4,12 @@
  * @module services/runtimes/claude-code/shell-guard/guard-protocol
  */
 import type { ShellCheckAnswer } from './shell-check.js';
+import { isShellWriteVerdict } from './verdict.js';
 
 /** The folders a check is measured from, as plain data: what crosses to the child. */
 export interface WireRoots {
   cwd: string;
+  start?: string | null;
   dorkHome: string;
   home: string;
   accounts: readonly string[];
@@ -49,5 +51,5 @@ export function answerFrom(message: unknown, id: number): ShellCheckAnswer | nul
   if (candidate?.type !== 'answer' || candidate.id !== id) return null;
   const answer = candidate.answer;
   if (typeof answer?.reaches !== 'boolean') return null;
-  return ['writes', 'unreadable', 'none'].includes(answer.write) ? answer : null;
+  return isShellWriteVerdict(answer.write) ? answer : null;
 }

@@ -24,6 +24,7 @@ import { scanSkillCommands } from '../scan-skill-commands.js';
 import { setAgentHomeRegistry } from '../../../core/agent-identity/index.js';
 import { getOrCreateProjector } from '../../../session/session-state-projector.js';
 import { feedProjector } from '../../../session/session-event-normalizer.js';
+import { extractTranscriptFacts } from '../../../session/fleet/carry-over-summary.js';
 import { wrapKickoff, filterKickoffHistory } from '@dorkos/shared/kickoff';
 import {
   THREAD_ID,
@@ -976,8 +977,8 @@ describe('CodexRuntime', () => {
       });
 
       const history = await runtime.getMessageHistory('/projects/demo', sessionId);
-      expect(history.length).toBeGreaterThan(0);
-      expect(history.some((m) => m.role === 'user' && m.content === 'hello')).toBe(true);
+      // What a moved chat's summary reads from a Codex chat (`chat-history-source.ts`).
+      expect(extractTranscriptFacts(history).firstUserMessage).toBe('hello');
       expect(history.some((m) => m.role === 'assistant')).toBe(true);
     });
 

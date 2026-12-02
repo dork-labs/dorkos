@@ -202,3 +202,76 @@ export function isOlderHubVersionRefusal(status: number, body: unknown): boolean
     code === RELAY_LINK_OLDER_NOT_A_REQUEST.code && error === RELAY_LINK_OLDER_NOT_A_REQUEST.error
   );
 }
+
+/** Where a computer redeems a link code at a Mac home (step W6), outside `/api`. */
+export const RELAY_MAC_LINK_PATH = '/relay/link';
+
+/**
+ * The host's address as the local sealed computer's VM sees it: Lima's
+ * user-mode network gateway (spec `space-computer-contract` §10). The only
+ * host a `local-vm` pin may name; it is not loopback, and no other private
+ * address stands in for it.
+ */
+export const LOCAL_VM_HOST_ADDRESS = '192.168.5.2';
+
+/**
+ * The hosts an `ssh-forward` pin may name: the far computer's own loopback, the
+ * near end of the SSH forward, written as an address and never a name.
+ */
+export const SSH_FORWARD_HOSTS: readonly string[] = ['127.0.0.1', '[::1]'];
+
+/** What a home origin is checked against: what the signed link answer named. */
+export interface HomeOriginLink {
+  /** What the link made this computer. */
+  role: ComputerRole;
+  /** The pipe it was linked over. */
+  linkedVia: LinkedVia;
+  /** The path it dials on the home. */
+  dialPath: RelayDialPath;
+}
+
+/**
+ * Whether a computer may pin, and dial, a home at this origin, given what the
+ * signed link answer made it (spec `space-computer-contract` §4.7, step W6).
+ *
+ * - `https`: an https origin, as for every hub.
+ * - `ssh-forward`: plain `http` to exactly `127.0.0.1` or `[::1]` with a port,
+ *   for an agent computer dialling a Mac's `/relay/computer`.
+ * - `local-vm`: plain `http` to exactly {@link LOCAL_VM_HOST_ADDRESS} with a
+ *   port, for the same.
+ *
+ * Nothing else: no host name (so no DNS answer can move it), no other address,
+ * no `http` for a `computer` or for the hub's path. The origin must be bare:
+ * scheme, host and port, nothing more.
+ *
+ * @param origin - The origin the computer would pin.
+ * @param link - What the signed answer named.
+ */
+export function homeOriginAllowed(origin: string, link: HomeOriginLink): boolean {
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    return false;
+  }
+  if (url.origin !== origin) return false;
+  if (link.linkedVia === 'https') return url.protocol === 'https:';
+  if (link.role !== 'agent-computer' || link.dialPath !== RELAY_MAC_DIAL_PATH) return false;
+  if (url.protocol !== 'http:' || url.port === '') return false;
+  return link.linkedVia === 'ssh-forward'
+    ? SSH_FORWARD_HOSTS.includes(url.hostname)
+    : url.hostname === LOCAL_VM_HOST_ADDRESS;
+}
+
+/**
+ * The WebSocket URL a computer dials for its pinned home: `wss:` for an https
+ * origin, `ws:` only where {@link homeOriginAllowed} lets an `http` origin
+ * through, and `null` for anything else, which is never dialled.
+ *
+ * @param pin - The pinned origin and what the signed answer named.
+ */
+export function relayDialUrl(pin: HomeOriginLink & { hubOrigin: string }): string | null {
+  if (!homeOriginAllowed(pin.hubOrigin, pin)) return null;
+  const scheme = pin.hubOrigin.startsWith('https:') ? 'wss:' : 'ws:';
+  return `${scheme}${pin.hubOrigin.slice(pin.hubOrigin.indexOf(':') + 1)}${pin.dialPath}`;
+}

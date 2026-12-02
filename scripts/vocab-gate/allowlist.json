@@ -1157,6 +1157,36 @@
       "terms": ["we"],
       "contains": "We sent a link to",
       "reason": "Seeded from the hits on the day wave 9 joined the gate (DOR-4943), so the gate started green and the list only shrinks. The app has no speaker: rewrite it with a named actor or \"you\", then delete this entry."
+    },
+    {
+      "path": "apps/server/src/services/relay/setup-reads/relay-connection-removal.ts",
+      "terms": ["connection"],
+      "contains": "Remove a chat connection",
+      "reason": "Removing a chat connection (A1 ruling R6, DOR-4978): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
+    },
+    {
+      "path": "apps/server/src/services/relay/setup-reads/relay-connection-removal.ts",
+      "terms": ["connection"],
+      "contains": "the built-in connection is turned off",
+      "reason": "Removing a chat connection (A1 ruling R6, DOR-4978): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
+    },
+    {
+      "path": "apps/server/src/services/relay/setup-reads/relay-connection-removal.ts",
+      "terms": ["connection"],
+      "contains": "no connection has that id",
+      "reason": "Removing a chat connection (A1 ruling R6, DOR-4978): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
+    },
+    {
+      "path": "apps/server/src/services/relay/setup-reads/relay-setup-words.ts",
+      "terms": ["connection"],
+      "contains": "A built-in connection can’t be removed.",
+      "reason": "Removing a chat connection (A1 ruling R6, DOR-4978): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
+    },
+    {
+      "path": "apps/server/src/services/relay/setup-reads/relay-setup-words.ts",
+      "terms": ["connection"],
+      "contains": "Couldn’t remove that connection.",
+      "reason": "Removing a chat connection (A1 ruling R6, DOR-4978): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
     }
   ]
 }

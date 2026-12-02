@@ -52,6 +52,7 @@ import crypto from 'node:crypto';
 import { configManager } from '../../core/config-manager.js';
 import { logConfigWrite } from '../../core/operator/config-write.js';
 import { defuseReplyMarkdown } from './reply-markdown.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 import type { AuthorRecord } from '../../rooms/index.js';
 import type { PersonPostBound } from '../../rooms/messages/room-entry-writer.js';
 
@@ -131,11 +132,12 @@ export interface PersonForwardDeps {
     | {
         post(
           roomId: string,
+          viewer: RoomViewer,
           input: { authorId: string; text: string; via: ForwardVia },
           unverifiedAgent: boolean,
           bound?: PersonPostBound
         ): RoomEntry;
-        readEntry(roomId: string, viewerAuthorId: string, entryId: string): RoomEntry | null;
+        readEntry(roomId: string, viewer: RoomViewer, entryId: string): RoomEntry | null;
         entriesAfter(roomId: string, afterSeq: number): RoomEntry[];
       }
     | undefined;
@@ -264,13 +266,14 @@ export class PersonForwards {
    * Post the person's words into their Direct chat with an allowed agent.
    *
    * @param request - The forward.
+   * @param seen - The person's room viewer, made by the route: it decides the room is visible.
    * @returns The receipt.
    * @throws {PersonForwardError} `no_agent` when the agent is not allowed
    *   (with `suggestedAgentId` when the request named a registered one),
    *   `not_found` when it is gone, `invalid_input` when the list has several
    *   and none was named, `unavailable` when rooms or Mesh are not running.
    */
-  forward(request: ForwardRequest): ForwardReceipt {
+  forward(request: ForwardRequest, seen: RoomViewer): ForwardReceipt {
     const agent = this.resolve(this.targetOf(request));
     const rooms = this.deps.rooms();
     if (!rooms) throw new PersonForwardError('unavailable', 'Rooms aren’t running. Try again.');
@@ -287,6 +290,7 @@ export class PersonForwards {
     // person's own typing would be, and from Wi-Fi to the same default.
     const posted = rooms.post(
       agent.roomId,
+      seen,
       { authorId: request.viewer.id, text: request.text, via },
       false,
       request.bound
@@ -347,6 +351,7 @@ export class PersonForwards {
    * @param pendingId - The held comment.
    * @param clientId - The app window asking (`X-Client-Id`). Only the window
    *   that sent the comment may allow it.
+   * @param seen - The person's room viewer, made by this Allow's own route, never the held one's.
    * @returns The receipt, and the item the comment was on, for the audit row.
    * @throws {PersonForwardError} `not_found` when nothing is held under that
    *   id for this mini app, person and window, it lapsed, or the agent is gone.
@@ -355,7 +360,8 @@ export class PersonForwards {
     extensionId: string,
     viewer: AuthorRecord,
     pendingId: string,
-    clientId: string
+    clientId: string,
+    seen: RoomViewer
   ): ForwardReceipt & { itemId: string } {
     this.prune();
     const held = this.held.get(pendingId);
@@ -371,7 +377,7 @@ export class PersonForwards {
       throw new PersonForwardError('not_found', 'That agent is gone. Nothing was sent.');
     }
     setForwardAgents(extensionId, [...forwardAgentsOf(extensionId), agentId]);
-    return { ...this.forward(held.request), itemId: held.request.itemId };
+    return { ...this.forward(held.request, seen), itemId: held.request.itemId };
   }
 
   /** Whether a held comment is this mini app's, this person's, from this window. */
@@ -412,7 +418,7 @@ export class PersonForwards {
    * @throws {PersonForwardError} `not_found` when it is not this mini app's
    *   forward in the Direct chat of an agent on its list.
    */
-  replies(extensionId: string, viewer: AuthorRecord, forwardId: string): ForwardReply[] {
+  replies(extensionId: string, viewer: RoomViewer, forwardId: string): ForwardReply[] {
     const rooms = this.deps.rooms();
     if (!rooms) throw new PersonForwardError('unavailable', 'Rooms aren’t running. Try again.');
     for (const id of forwardAgentsOf(extensionId)) {
@@ -422,7 +428,7 @@ export class PersonForwards {
       } catch {
         continue;
       }
-      const forward = rooms.readEntry(agent.roomId, viewer.id, forwardId);
+      const forward = rooms.readEntry(agent.roomId, viewer, forwardId);
       if (!forward || forward.body.via?.extensionId !== extensionId) continue;
       return rooms
         .entriesAfter(agent.roomId, forward.seq)
@@ -452,11 +458,13 @@ export class PersonForwards {
    *
    * @param extensionId - The mini app.
    * @param viewer - The person.
+   * @param seen - The person's room viewer, made by the route.
    * @param forwardIds - The ids to look up.
    */
   stamps(
     extensionId: string,
     viewer: AuthorRecord,
+    seen: RoomViewer,
     forwardIds: readonly string[]
   ): Record<string, ForwardStamp> {
     const rooms = this.deps.rooms();
@@ -471,7 +479,7 @@ export class PersonForwards {
         continue;
       }
       for (const id of wanted) {
-        const entry = rooms.readEntry(agent.roomId, viewer.id, id);
+        const entry = rooms.readEntry(agent.roomId, seen, id);
         if (!entry || entry.authorId !== viewer.id) continue;
         if (entry.body.via?.extensionId !== extensionId) continue;
         out[id] = {

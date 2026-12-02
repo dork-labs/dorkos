@@ -30,10 +30,10 @@ describe('a group message named after its roster keeps up with it (DOR-772)', ()
   let service: RoomService;
   let store: RoomStore;
   let authors: AuthorRegistry;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
 
   beforeEach(() => {
-    ({ db, service, store, authors, human } = createRoomHarness({ agents: agentLookup }));
+    ({ db, service, store, authors, human, viewer } = createRoomHarness({ agents: agentLookup }));
   });
 
   /** What the room is called right now, read from the store rather than a response. */
@@ -44,10 +44,10 @@ describe('a group message named after its roster keeps up with it (DOR-772)', ()
   it('renames a one-to-one into a group message when a second agent joins', () => {
     const room = service.createRoom(
       { kind: 'dm', title: 'Ana', members: [], agentPaths: ['/agents/ana'] },
-      human
+      viewer
     );
 
-    service.addMember(room.id, human, { agentPath: '/agents/bo' });
+    service.addMember(room.id, viewer, { agentPath: '/agents/bo' });
 
     // The roster's own order decides which name leads — it is oldest-first with
     // the author id breaking a seeded roster's tie — so the assertion is about
@@ -69,15 +69,15 @@ describe('a group message named after its roster keeps up with it (DOR-772)', ()
     // was never entered.
     const room = service.createRoom(
       { kind: 'dm', title: 'seeded', members: [], agentPaths: ['/agents/ana', '/agents/bo'] },
-      human
+      viewer
     );
-    const rosterOrder = dmTitleNames(service.getRoom(room.id, human)?.members ?? []);
+    const rosterOrder = dmTitleNames(service.getRoom(room.id, viewer)?.members ?? []);
     expect(rosterOrder).toHaveLength(2);
     const written = directMessageTitle([...rosterOrder].reverse());
     expect(written).not.toBe(directMessageTitle(rosterOrder));
-    service.updateRoom(room.id, human, { title: written });
+    service.updateRoom(room.id, viewer, { title: written });
 
-    service.addMember(room.id, human, { agentPath: '/agents/cy' });
+    service.addMember(room.id, viewer, { agentPath: '/agents/cy' });
 
     const title = titleOf(room.id);
     expect(title).not.toBe(written);
@@ -87,11 +87,11 @@ describe('a group message named after its roster keeps up with it (DOR-772)', ()
   it('leaves a title somebody typed alone', () => {
     const room = service.createRoom(
       { kind: 'dm', title: 'Ana', members: [], agentPaths: ['/agents/ana'] },
-      human
+      viewer
     );
-    service.updateRoom(room.id, human, { title: 'Launch' });
+    service.updateRoom(room.id, viewer, { title: 'Launch' });
 
-    service.addMember(room.id, human, { agentPath: '/agents/bo' });
+    service.addMember(room.id, viewer, { agentPath: '/agents/bo' });
 
     expect(titleOf(room.id)).toBe('Launch');
   });
@@ -107,11 +107,11 @@ describe('a group message named after its roster keeps up with it (DOR-772)', ()
         members: [],
         agentPaths: ['/agents/ana', '/agents/bo', '/agents/cy', '/agents/di'],
       },
-      human
+      viewer
     );
     const before = titleOf(room.id);
 
-    service.addMember(room.id, human, { agentPath: '/agents/ana' });
+    service.addMember(room.id, viewer, { agentPath: '/agents/ana' });
 
     expect(titleOf(room.id)).toBe(before);
   });
@@ -119,10 +119,10 @@ describe('a group message named after its roster keeps up with it (DOR-772)', ()
   it('never renames a channel', () => {
     const room = service.createRoom(
       { kind: 'channel', title: 'Ana', members: [], agentPaths: ['/agents/ana'] },
-      human
+      viewer
     );
 
-    service.addMember(room.id, human, { agentPath: '/agents/bo' });
+    service.addMember(room.id, viewer, { agentPath: '/agents/bo' });
 
     expect(titleOf(room.id)).toBe('Ana');
   });
@@ -130,7 +130,7 @@ describe('a group message named after its roster keeps up with it (DOR-772)', ()
   it('never renames when the person joining is not an agent', () => {
     const room = service.createRoom(
       { kind: 'dm', title: 'Ana', members: [], agentPaths: ['/agents/ana'] },
-      human
+      viewer
     );
     const robin = authors.resolveExternal({
       platformType: 'telegram',
@@ -139,7 +139,7 @@ describe('a group message named after its roster keeps up with it (DOR-772)', ()
       displayName: 'Robin',
     }).id;
 
-    service.addMember(room.id, human, { authorId: robin });
+    service.addMember(room.id, viewer, { authorId: robin });
 
     expect(titleOf(room.id)).toBe('Ana');
   });
@@ -147,11 +147,11 @@ describe('a group message named after its roster keeps up with it (DOR-772)', ()
   it('tells open cockpits the name moved', () => {
     const room = service.createRoom(
       { kind: 'dm', title: 'Ana', members: [], agentPaths: ['/agents/ana'] },
-      human
+      viewer
     );
     const broadcast = vi.spyOn(eventFanOut, 'broadcast');
 
-    service.addMember(room.id, human, { agentPath: '/agents/bo' });
+    service.addMember(room.id, viewer, { agentPath: '/agents/bo' });
 
     const renamed = broadcast.mock.calls.filter(([event]) => event === 'room_updated');
     expect(renamed).toHaveLength(1);
@@ -162,11 +162,11 @@ describe('a group message named after its roster keeps up with it (DOR-772)', ()
   it('says nothing when re-adding an agent that is already there', () => {
     const room = service.createRoom(
       { kind: 'dm', title: 'Ana', members: [], agentPaths: ['/agents/ana'] },
-      human
+      viewer
     );
     const broadcast = vi.spyOn(eventFanOut, 'broadcast');
 
-    service.addMember(room.id, human, { agentPath: '/agents/ana' });
+    service.addMember(room.id, viewer, { agentPath: '/agents/ana' });
 
     expect(broadcast.mock.calls.filter(([event]) => event === 'room_updated')).toHaveLength(0);
     expect(titleOf(room.id)).toBe('Ana');
@@ -179,10 +179,10 @@ describe('a group message named after its roster keeps up with it (DOR-772)', ()
     // survive a join.
     const room = service.createRoom(
       { kind: 'dm', title: 'Ana', members: [], agentPaths: ['/agents/ana'] },
-      human
+      viewer
     );
 
-    service.addMember(room.id, human, { agentPath: '/agents/bo' });
+    service.addMember(room.id, viewer, { agentPath: '/agents/bo' });
 
     const after = store.getRoom(room.id);
     expect(after?.kind).toBe('dm');

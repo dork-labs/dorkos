@@ -8,6 +8,7 @@
  * @module startup/steps/capabilities
  */
 import { LOOPBACK_HIDDEN_TOOL_NAMES } from '../agent-tool-reach/loopback-hidden-tools.js';
+import { agentToolsServer } from '../agent-tool-reach/agent-tools-port.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
 import { mcpCapabilityDepsOf } from './capability-wiring/mcp-capability-deps.js';
 import { routeDoorDeps } from './capability-wiring/route-door-deps.js';
@@ -16,15 +17,13 @@ import { composeDorkOsCapabilityRegistry } from '../../services/core/self-descri
 import { logger } from '../../lib/logger.js';
 import { auditCapabilityDeps } from '../../services/audit/index.js';
 import { createDorkLinkLookups } from '../../services/core/links/link-lookups.js';
-import { callerAuthor } from '../../services/rooms/service/room-caller-author.js';
+import { callerViewer } from '../../services/rooms/service/room-caller-author.js';
 import { sessionExists } from '../../services/session/launch/session-exists.js';
 import { AgentCompactionService } from '../../services/session/agent-compaction/agent-compaction-service.js';
 import * as heartbeats from '../../services/heartbeats/index.js';
 import {
   createCapabilityAttributionObserver,
   createCapabilityGateAuditObserver,
-  ensureInSessionAgentIdentity,
-  getAgentIdentityService,
 } from '../../services/core/agent-identity/index.js';
 import { wireCapabilitiesChangedBroadcast } from '../../services/core/streams/screen/live-change-broadcasts.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
@@ -41,11 +40,10 @@ import {
   personWriter,
 } from '../../services/core/permissions/index.js';
 import {
-  AgentIdentitySnapshotPrincipalPort,
   startConnectorRuntimeMcpListener,
   agentRuntimeCallerFacts,
-  createAgentRuntimeMcpServer,
 } from '../../services/runtimes/connector-mcp/index.js';
+import { agentScopedPrincipals } from '../agent-tool-reach/agent-scoped-principals.js';
 import { createConnectorRuntimeMcpServer } from '../../services/connectors/execution/runtime-mcp-server.js';
 import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
 import { compactionToolsHiddenFor } from '../../services/session/agent-compaction/compaction-capabilities.js';
@@ -217,8 +215,6 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       activityDeps: { activityService },
       // The Inbox's history, on `/api/notifications` wherever it was mounted by hand (DOR-4978).
       ...(deps.notifications && { notificationReadDeps: { service: deps.notifications } }),
-      // The push devices, on `/api/push/subscriptions` (DOR-4978).
-      ...(deps.push && { pushDoorDeps: { subscriptions: deps.push.subscriptions } }),
       // The app's crash reports and the dev-server port check, on every server (DOR-4978).
       clientErrorDeps: { capture: captureClientError },
       portCheckDeps: { probe: probeLoopbackPort, personalComputer: isPersonalComputer },
@@ -310,7 +306,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         lookups: createDorkLinkLookups({
           db,
           rooms: roomService,
-          roomCaller: (context) => callerAuthor(roomService, context),
+          roomCaller: (context) => callerViewer(roomService, context, 'read'),
           accounts: auditAccounts,
           chatExists: (sessionId) => sessionExists(sessionId),
           agents: { get: (agentId) => refs.meshCore?.get(agentId) },
@@ -455,12 +451,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   });
   configureDocFrameSdkProbe(undefined);
   if (connectorRuntimePrincipals) {
-    const agentScopedRuntimePrincipals = new AgentIdentitySnapshotPrincipalPort({
-      principals: connectorRuntimePrincipals,
-      snapshotIdentity: ensureInSessionAgentIdentity,
-      identityWasRevoked: async (agentPath) =>
-        (await getAgentIdentityService()?.describeAgent(agentPath))?.inactive === 'revoked',
-    });
+    const agentScopedRuntimePrincipals = agentScopedPrincipals(connectorRuntimePrincipals);
     refs.connectorRuntimeMcpListener = await startConnectorRuntimeMcpListener({
       principals: agentScopedRuntimePrincipals,
       // Only the test runtime's server-run probes speak as Claude Code here.
@@ -491,12 +482,13 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
                 ?.getCapabilities()
             : undefined;
         // Converted tools stay off this listener until their C12 step (C9a, C9b).
-        const hidden = new Set([
-          ...visibility.hiddenToolNames,
+        const runtimeHidden = new Set([
           ...LOOPBACK_HIDDEN_TOOL_NAMES,
           ...(runtimeCaps ? compactionToolsHiddenFor(runtimeCaps) : []),
         ]);
-        return createAgentRuntimeMcpServer(refs.capabilityRegistry!, principal, identity, hidden);
+        const hidden = new Set([...visibility.hiddenToolNames, ...runtimeHidden]);
+        const registry = refs.capabilityRegistry!;
+        return agentToolsServer(db, registry, principal, identity, hidden, runtimeHidden);
       },
     });
     for (const runtime of runtimeRegistry.listRuntimes()) {

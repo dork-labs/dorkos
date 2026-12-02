@@ -248,6 +248,10 @@ filter=.
 args=("$@")
 for ((i = 0; i < ${#args[@]}; i++)); do [ "${args[$i]}" = --jq ] && filter=${args[$((i + 1))]}; done
 case "$*" in
+  *"/actions/artifacts?name="*)
+    f=artifacts-$(sed -n 's#.*/actions/artifacts?name=\([^&]*\).*#\1#p' <<<"$*")
+    [ -f "$FX/$f" ] || f=artifacts-none
+    ;;
   *"/actions/runs/"*"/jobs"*)
     id=$(sed -n 's#.*/actions/runs/\([0-9]*\)/jobs.*#\1#p' <<<"$*")
     f=jobs-$id
@@ -266,11 +270,12 @@ EOF
 chmod +x "$tmp/gh"
 fx=$tmp/fx
 mkdir -p "$fx"
-export GH="$tmp/gh" GH_LOG="$tmp/gh.log" REPO=made-up/repo FX=$fx
+export GH="$tmp/gh" GH_LOG="$tmp/gh.log" REPO=made-up/repo REPO_ID=42 FX=$fx
+echo '{"total_count":0,"artifacts":[]}' >"$fx/artifacts-none"
 run_json() { # id event sha attempt conclusion title (WF names the workflow; browser-test by default)
   jq -n --argjson id "$1" --arg e "$2" --arg s "$3" --argjson a "$4" --arg co "$5" --arg t "$6" --arg wf "${WF:-browser-test}" \
     '{id: $id, run_attempt: $a, status: "completed", conclusion: $co, event: $e, head_branch: "main", head_sha: $s,
-      workflow_id: 9, name: $wf, path: ".github/workflows/\($wf).yml",
+      workflow_id: 9, name: $wf, path: ".github/workflows/\($wf).yml", repository: {id: 42}, head_repository: {id: 42},
       html_url: "https://example.invalid/run/\($id)", display_title: $t, created_at: "2026-11-24T05:00:00Z"}'
 }
 run_json 77 push "$H" 2 failure 'feat: merge 102 (#102)' >"$fx/run-77"
@@ -351,7 +356,12 @@ jq -n --arg g "$G" --arg a "$(c 0)" --arg b "$(c 1)" --arg h "$H" '{status: "ahe
   {sha: $h, parents: [{sha: $b}], commit: {message: "feat: merge 102 (#102)"}}]}' >"$fx/compare"
 WF='test' run_json 77 push "$H" 1 failure 'feat: merge 102 (#102)' >"$fx/run-77"
 WF='test' run_json 603 workflow_dispatch "$H" 1 failure "bisect $H for run 77" >"$fx/run-603"
-jq -n --arg h "$H" '{workflow_runs: [{id: 603, display_title: "bisect \($h) for run 77", status: "completed", conclusion: "failure", run_attempt: 1}]}' >"$fx/bisects"
+disp() { # id title attempt [updated] [path]: one workflow_dispatch run on main of this repository
+  jq -n --argjson id "$1" --arg t "$2" --argjson a "$3" --arg u "${4:-2026-11-24T06:00:00Z}" --arg p "${5:-.github/workflows/test.yml}" \
+    '{id: $id, display_title: $t, status: "completed", conclusion: "failure", run_attempt: $a, event: "workflow_dispatch",
+      head_branch: "main", path: $p, repository: {id: 42}, head_repository: {id: 42}, workflow_id: 9, updated_at: $u}'
+}
+jq -n --argjson a "$(disp 603 "bisect $H for run 77" 1)" '{workflow_runs: [$a]}' >"$fx/bisects"
 echo '{"jobs":[{"name":"test-shard (3/10)","conclusion":"failure"},{"name":"test-shard (1/10)","conclusion":"success"},{"name":"test-binary","conclusion":"success"},{"name":"test","conclusion":"failure"}]}' >"$fx/jobs-77"
 echo '{"jobs":[{"name":"test-shard (7/10)","conclusion":"failure"},{"name":"test","conclusion":"failure"}]}' >"$fx/jobs-603"
 "$SCRIPT" facts 77 >"$tmp/facts.json" 2>"$tmp/err"
@@ -374,14 +384,15 @@ echo '{"files":[]}' >"$fx/compare-main"
 
 # rolling-bisect.yml's own decide step, read from the workflow and run with gh
 # stubbed on PATH: it dispatches the failed run's workflow file, on main, with
-# the bisect inputs.
+# the bisect inputs. No wait here (0 reads); scripts/test-rolling-bisect-wait.sh
+# pins the wait.
 step=$(awk '/- name: Decide, and dispatch or re-run/ { s = 1 }
-  s && /^        run: [|]$/ { r = 1; next }
-  r && !/^          / && !/^$/ { exit }
-  r' "$repo_root/.github/workflows/rolling-bisect.yml" | sed 's/^          //')
-check 'the decide step was read from rolling-bisect.yml' yes "$(grep -q 'gh workflow run' <<<"$step" && echo yes || echo no)"
+  s && /^        run: / { sub(/^        run: /, ""); print; exit }' "$repo_root/.github/workflows/rolling-bisect.yml")
+# shellcheck disable=SC2016 # the step's literal text
+check 'the decide step was read from rolling-bisect.yml' 'bash scripts/rolling-bisect-next.sh "$RUN_ID"' "$step"
+export ROLLING_BISECT_POLLS=0
 mkdir -p "$tmp/bin" "$tmp/ws/scripts"
-cp "$SCRIPT" "$tmp/ws/scripts/rolling-bisect.sh"
+cp "$SCRIPT" "$repo_root/scripts/rolling-bisect-next.sh" "$tmp/ws/scripts/"
 cat >"$tmp/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 case "$1 $2" in
@@ -397,6 +408,58 @@ check 'the workflow step exits 0' 0 "$?"
 check 'test.yml: the step dispatches test.yml on main with the bisect inputs' \
   "workflow run test.yml --repo made-up/repo --ref main -f bisect_sha=$(c 0) -f bisect_of=77" "$(cat "$tmp/writes")"
 check 'test.yml: the step names the workflow for the report' 'workflow=test' "$(grep '^workflow=' "$tmp/ws/out")"
+
+# --- THE RECORD (Dec 1): one decision per bisect run, however it was reached ---
+"$SCRIPT" facts 77 >"$tmp/facts.json" 2>/dev/null
+check 'facts: the key is the newest finished bisect run, and its attempt' '603-1 rolling-bisect-decided-603-1 false' \
+  "$(jq -r '"\(.key) \(.record) \(.decided)"' "$tmp/facts.json")"
+check 'tick 1: the step records the decision it made' 'record=rolling-bisect-decided-603-1' "$(grep '^record=' "$tmp/ws/out")"
+check 'tick 1: the record holds the decision' "dispatch $(c 0)" "$(cat "$tmp/ws/decision.txt")"
+# The two-ticks row: a second run (the schedule, or a slow or manual one) sees
+# the same finished bisect run and the record, and does nothing.
+echo '{"total_count":1,"artifacts":[{"id":1,"name":"rolling-bisect-decided-603-1"}]}' >"$fx/artifacts-rolling-bisect-decided-603-1"
+: >"$tmp/writes"
+rm -f "$tmp/ws/decision.txt"
+(cd "$tmp/ws" && PATH="$tmp/bin:$PATH" GH=gh STUB="$tmp/gh" WRITES="$tmp/writes" RUN_ID=77 \
+  GITHUB_OUTPUT="$tmp/ws/out2" bash -c "$step") >/dev/null 2>&1
+check 'tick 2: the step exits 0' 0 "$?"
+check 'tick 2: the same finished bisect run, already decided: no dispatch, no re-run' '' "$(cat "$tmp/writes")"
+check 'tick 2: decided, which neither report nor revert acts on' 'decision=decided 603-1' "$(grep '^decision=' "$tmp/ws/out2")"
+check 'tick 2: nothing new is recorded' '' "$(grep '^record=' "$tmp/ws/out2")"
+: >"$tmp/writes"
+(cd "$tmp/ws" && PATH="$tmp/bin:$PATH" GH=gh STUB="$tmp/gh" WRITES="$tmp/writes" RUN_ID=603 \
+  GITHUB_OUTPUT="$tmp/ws/out3" bash -c "$step") >/dev/null 2>&1
+check 'a manual resume with the bisect run id finds the same record' 'decision=decided 603-1' "$(grep '^decision=' "$tmp/ws/out3")"
+check '... and writes nothing' '' "$(cat "$tmp/writes")"
+reset 1
+d '.decided = true | .key = "590-1"'
+check 'a recorded culprit is never named twice' 'decided 590-1' "$out"
+d '.decided = true | .key = "77-1" | .newerGreen = true'
+check 'the record is read before anything else' 'decided 77-1' "$out"
+# A re-run bisect run is a new state; a bisect run of another origin is not this one's.
+jq -n --argjson a "$(disp 603 "bisect $H for run 77" 2 2026-11-24T07:00:00Z)" --argjson b "$(disp 604 "bisect $H for run 66" 1 2026-11-24T08:00:00Z)" \
+  '{workflow_runs: [$a, $b]}' >"$fx/bisects"
+echo '{"jobs":[]}' >"$fx/jobs-604"
+"$SCRIPT" facts 77 >"$tmp/facts.json" 2>/dev/null
+check 'a re-run bisect run is decided again, after its new attempt' '603-2 false' "$(jq -r '"\(.key) \(.decided)"' "$tmp/facts.json")"
+jq -n --argjson a "$(disp 603 "bisect $H for run 77" 1 2026-11-24T07:00:00Z)" --argjson b "$(disp 607 "bisect $H for run 77" 1 2026-11-24T09:00:00Z)" \
+  '{workflow_runs: [$b, $a]}' >"$fx/bisects"
+echo '{"jobs":[]}' >"$fx/jobs-607"
+"$SCRIPT" facts 77 >"$tmp/facts.json" 2>/dev/null
+check 'of two finished bisect runs, the newer one is the key' '607-1' "$(jq -r .key "$tmp/facts.json")"
+jq -n --argjson a "$(disp 603 "bisect $H for run 77" 1 2026-11-24T07:00:00Z .github/workflows/other.yml)" '{workflow_runs: [$a]}' >"$fx/bisects"
+"$SCRIPT" facts 77 >"$tmp/facts.json" 2>/dev/null
+check 'a titled run of another workflow file is not a bisect run' '77-1' "$(jq -r .key "$tmp/facts.json")"
+WF='browser-test' run_json 66 push "$H" 1 failure 'feat: merge 102 (#102)' | jq '.workflow_id = 8' >"$fx/run-66"
+WF='test' run_json 605 workflow_dispatch "$H" 1 failure "bisect $H for run 66" >"$fx/run-605"
+"$SCRIPT" facts 605 >/dev/null 2>"$tmp/err"
+check 'a bisect run of a run of another workflow: exit 2' 2 "$?"
+check '... and says so' 'rolling-bisect: run 605 bisects a run of another workflow' "$(cat "$tmp/err")"
+WF='test' run_json 606 workflow_dispatch "$H" 1 failure "bisect $H for run 77" | jq '.head_repository.id = 7' >"$fx/run-606"
+echo '{"jobs":[]}' >"$fx/jobs-606"
+"$SCRIPT" facts 606 >"$tmp/facts2.json" 2>/dev/null
+check 'a titled run from another repository is not a bisect run' '606 skip not-a-push-to-main' \
+  "$(jq -r .origin "$tmp/facts2.json") $("$SCRIPT" decide "$tmp/facts2.json")"
 
 rm "$fx/pushes"
 "$SCRIPT" facts 77 >/dev/null 2>&1

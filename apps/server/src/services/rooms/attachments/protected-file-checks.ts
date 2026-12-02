@@ -13,6 +13,9 @@ import { canvasSourcePath } from '../../canvas/index.js';
 import { registerPreGateRefusal } from '../../core/capabilities/pre-gate-refusals.js';
 import { protectedSourceRefusal } from '../../core/protected-paths/protected-file-guard.js';
 import { getRoomService } from '../index.js';
+import { authorRoomViewer } from '../../core/member-checks/member-gate.js';
+import { roomAuthorFacts } from '../service/room-author-facts.js';
+import { roomWorkSpace } from '../service/room-work-space.js';
 
 /** A string field off an unknown input, or `undefined`. */
 function field(input: unknown, name: string): unknown {
@@ -43,7 +46,7 @@ export function registerRoomPreGateChecks(): void {
     // Only for a member: anyone else gets the handler's own not-found, which names no file.
     const member = rooms.authorRegistry.agentRowsAt(caller.agentPath).some((author) => {
       try {
-        rooms.requireMembership(roomId, author.id);
+        rooms.requireMembership(roomId, authorRoomViewer(roomAuthorFacts(author), roomWorkSpace()));
         return true;
       } catch {
         return false;

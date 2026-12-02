@@ -22,6 +22,7 @@ export * from './opencode.js';
 export * from './session-events.js';
 export * from './session/message-acceptance.js';
 export * from './session/session-limits.js';
+export * from './session/chat-links.js';
 export * from './session/session-limit-history.js';
 export * from './session/session-context.js';
 export * from './session/session-started-by.js';
@@ -75,6 +76,8 @@ export * from './heartbeats/heartbeats.js';
 export * from './remote/remote-commands.js';
 export * from './runs/turn-runs.js';
 export * from './runs/turn-effects.js';
+export * from './runs/turn-run-bindings.js';
+export * from './runs/run-background-work.js';
 export * from './space-computers/space-computers.js';
 
 export * from './session/room-seat-launch-requirements.js';

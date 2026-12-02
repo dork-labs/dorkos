@@ -10,17 +10,8 @@ import { sessionLocations } from '@dorkos/db';
 import { initBoundary } from '../../lib/boundary.js';
 import { createSessionLocationsRoutes, MAX_SESSION_LOCATIONS } from '../session-locations.js';
 import { sessionLocationStore } from '../../services/core/runtime-seam/session-location-store.js';
-import type { RequestFacts } from '../../http/request-facts.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 
-vi.mock('../../lib/http/person-bar.js', () => ({
-  PERSON_BAR_CROSS_SITE: 'Open this from the DorkOS app.',
-  logPersonBarTrustedHosts: () => {},
-  assessPerson: (facts: RequestFacts) =>
-    facts.headers['x-dorkos-agent']
-      ? { status: 403, body: { title: 'Person required', status: 403, code: 'person_only' } }
-      : null,
-}));
 // The routes are served through the `/api` chain, whose host guard and session
 // gate read the login setting: off, as on a fresh install.
 vi.mock('../../services/core/config-manager.js', () => ({

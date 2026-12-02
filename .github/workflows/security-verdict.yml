@@ -58,7 +58,9 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
-          sparse-checkout: scripts/security-verdict-check.sh
+          sparse-checkout: |
+            scripts/security-verdict-check.sh
+            .github/scripts/required-workflow-runs.jq
           sparse-checkout-cone-mode: false
 
       - name: Post the Security lens verdict for the reviewed head
@@ -103,6 +105,10 @@ jobs:
       # every run reading the PR live and never leaves a cancelled check. A
       # re-run keeps the run on the PR's head. Best effort: a failure here only
       # warns, and the next push or label re-runs pr-gates anyway.
+      # The runs are the head's runs of either copy of pr-gates, by workflow
+      # id: the repository's own and the one organization ruleset 28474099 runs
+      # in its place (.github/scripts/required-workflow-runs.jq). A list by
+      # workflow file shows only the repository's copy.
       - name: Re-run pr-gates for this head
         if: steps.post.outputs.state == 'success'
         env:
@@ -110,9 +116,10 @@ jobs:
           REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          ids=$(gh api "repos/$REPO/actions/workflows/pr-gates.yml/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=30" \
-            --jq '[.workflow_runs[] | select(.status == "completed" and .conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral")]
-                  | sort_by(.created_at) | reverse | .[:6] | .[].id') || {
+          set -o pipefail
+          ids=$(gh api --paginate "repos/$REPO/actions/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=100" \
+            --jq '.workflow_runs[]' |
+            jq -rs -L .github/scripts 'include "required-workflow-runs"; unpassed_reruns("pr-gates"; 6) | .[]') || {
             echo "::warning::could not list pr-gates runs for ${HEAD_SHA:0:7}"
             exit 0
           }
@@ -121,7 +128,9 @@ jobs:
             exit 0
           fi
           for id in $ids; do
-            if gh run rerun "$id" --repo "$REPO"; then
+            # The REST call, not `gh run rerun`: gh first looks up the run's
+            # workflow, which 404s for an org ruleset's copy of pr-gates.
+            if gh api --method POST "repos/$REPO/actions/runs/$id/rerun" >/dev/null; then
               echo "Re-ran pr-gates run $id"
             else
               echo "::warning::could not re-run pr-gates run $id"

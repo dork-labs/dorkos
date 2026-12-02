@@ -12,7 +12,12 @@
 import { describe, it, expect } from 'vitest';
 import type { ResponseMode } from '@dorkos/shared/mesh-schemas';
 import { reachOf } from '../messages/post-reach.js';
-import { agentLookupFor, createRoomHarness, scriptedRunner } from './room-test-harness.js';
+import {
+  agentLookupFor,
+  createRoomHarness,
+  scriptedRunner,
+  viewerOf,
+} from './room-test-harness.js';
 
 const AGENTS = agentLookupFor({
   '/agents/ana': { name: 'ana' },
@@ -41,12 +46,12 @@ function open(
     kind === 'dm' ? ['/agents/ana', '/agents/bo'] : ['/agents/ana', '/agents/bo', '/agents/pm'];
   const room = harness.service.createRoom(
     { kind, title: 'Build', members: [], agentPaths },
-    harness.human
+    harness.viewer
   );
-  harness.service.updateMembership(room.id, harness.human, ana, 'mention-only');
-  harness.service.updateMembership(room.id, harness.human, bo, opts.boMode ?? 'mention-only');
+  harness.service.updateMembership(room.id, harness.viewer, ana, 'mention-only');
+  harness.service.updateMembership(room.id, harness.viewer, bo, opts.boMode ?? 'mention-only');
   if (kind === 'channel')
-    harness.service.updateMembership(room.id, harness.human, pm, 'mention-only');
+    harness.service.updateMembership(room.id, harness.viewer, pm, 'mention-only');
   return { ...harness, runner, room, ana, bo, pm };
 }
 
@@ -56,9 +61,9 @@ const turnsOf = (runner: { turns: readonly { agentPath: string }[] }) =>
 
 describe('cc addressing in a channel', () => {
   it('wakes every agent a message names', async () => {
-    const { service, human, runner, room } = open('channel');
+    const { service, human, runner, room, viewer } = open('channel');
 
-    service.post(room.id, { authorId: human, text: '@ana ship it, and tell @bo' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana ship it, and tell @bo' });
     await service.triggersIdle();
 
     expect(turnsOf(runner).sort()).toEqual(['/agents/ana', '/agents/bo']);
@@ -66,7 +71,7 @@ describe('cc addressing in a channel', () => {
 
   it('wakes both agents a post assigns work to after naming a person first', async () => {
     // The PM's 15:39 shape: answer the person, then hand work to two agents.
-    const { service, human, authors, runner, room } = open('channel', {
+    const { service, human, authors, runner, room, viewer } = open('channel', {
       reply: (agentPath) =>
         agentPath === '/agents/pm'
           ? '@dorian yes, that is the plan.\n@ana take the build. @bo take the tests.'
@@ -74,7 +79,7 @@ describe('cc addressing in a channel', () => {
     });
     authors.setHandle(human, 'dorian');
 
-    service.post(room.id, { authorId: human, text: '@pm is that the plan?' });
+    service.post(room.id, viewer, { authorId: human, text: '@pm is that the plan?' });
     await service.triggersIdle();
 
     expect(turnsOf(runner)[0]).toBe('/agents/pm');
@@ -82,9 +87,9 @@ describe('cc addressing in a channel', () => {
   });
 
   it('wakes neither agent of `cc @a @b`', async () => {
-    const { service, human, runner, room, ana, bo } = open('channel', { boMode: 'always' });
+    const { service, human, runner, room, ana, bo, viewer } = open('channel', { boMode: 'always' });
 
-    const copied = service.post(room.id, { authorId: human, text: 'cc @ana @bo' });
+    const copied = service.post(room.id, viewer, { authorId: human, text: 'cc @ana @bo' });
     await service.triggersIdle();
 
     expect(turnsOf(runner)).toEqual([]);
@@ -95,19 +100,19 @@ describe('cc addressing in a channel', () => {
   it('gives a cc no turn, and tells that agent next time it reads', async () => {
     // Bo answers everything here, and still takes no turn for a cc. Nobody
     // replies, so Ana's answer cannot be what wakes Bo.
-    const { service, human, runner, room, bo } = open('channel', {
+    const { service, human, runner, room, bo, viewer } = open('channel', {
       boMode: 'always',
       reply: () => '',
     });
 
-    const copied = service.post(room.id, { authorId: human, text: '@ana ship it, cc @bo' });
+    const copied = service.post(room.id, viewer, { authorId: human, text: '@ana ship it, cc @bo' });
     await service.triggersIdle();
 
     expect(turnsOf(runner)).toEqual(['/agents/ana']);
     expect(copied.mentions).toContain(bo);
     expect(copied.mentionSpans?.find((span) => span.authorId === bo)?.cc).toBe(true);
 
-    service.post(room.id, { authorId: human, text: '@bo your turn' });
+    service.post(room.id, viewer, { authorId: human, text: '@bo your turn' });
     await service.triggersIdle();
 
     const boTurn = runner.turns.find((turn) => turn.agentPath === '/agents/bo');
@@ -118,11 +123,11 @@ describe('cc addressing in a channel', () => {
   });
 
   it('holds for an agent writing as well as a person', async () => {
-    const { service, human, runner, room } = open('channel', {
+    const { service, human, runner, room, viewer } = open('channel', {
       reply: (agentPath) => (agentPath === '/agents/ana' ? 'done, cc @bo' : 'thanks'),
     });
 
-    service.post(room.id, { authorId: human, text: '@ana ship it' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana ship it' });
     await service.triggersIdle();
 
     expect(turnsOf(runner)).toEqual(['/agents/ana']);
@@ -131,9 +136,9 @@ describe('cc addressing in a channel', () => {
 
 describe('a post tells its author who it reached (DOR-3454)', () => {
   it('names the agent it woke and the one it only cc’d', () => {
-    const { service, human, room } = open('channel');
+    const { service, human, room, viewer } = open('channel');
 
-    const entry = service.post(room.id, { authorId: human, text: '@ana ship it, cc @bo' });
+    const entry = service.post(room.id, viewer, { authorId: human, text: '@ana ship it, cc @bo' });
 
     expect(reachOf(service, entry)).toEqual({ reached: 'Woke @ana. Cc: @bo.' });
   });
@@ -142,7 +147,7 @@ describe('a post tells its author who it reached (DOR-3454)', () => {
     const { service, human, authors, room, pm } = open('channel');
     authors.setHandle(human, 'dorian');
 
-    const entry = service.post(room.id, {
+    const entry = service.post(room.id, viewerOf(service, pm), {
       authorId: pm,
       text: '@dorian yes.\n@pm noted. @ana take the build. @bo take the tests.',
     });
@@ -151,17 +156,17 @@ describe('a post tells its author who it reached (DOR-3454)', () => {
   });
 
   it('says a post that names nobody woke nobody', () => {
-    const { service, human, room } = open('channel');
+    const { service, human, room, viewer } = open('channel');
 
-    const entry = service.post(room.id, { authorId: human, text: 'morning, all' });
+    const entry = service.post(room.id, viewer, { authorId: human, text: 'morning, all' });
 
     expect(reachOf(service, entry)).toEqual({ reached: 'Woke nobody.' });
   });
 
   it('says nothing in a DM, where a post is for everyone in it', () => {
-    const { service, human, room } = open('dm');
+    const { service, human, room, viewer } = open('dm');
 
-    const entry = service.post(room.id, { authorId: human, text: '@ana ship it' });
+    const entry = service.post(room.id, viewer, { authorId: human, text: '@ana ship it' });
 
     expect(reachOf(service, entry)).toEqual({});
   });
@@ -169,10 +174,10 @@ describe('a post tells its author who it reached (DOR-3454)', () => {
 
 describe('cc addressing leaves a DM alone', () => {
   it('still wakes everyone a person writes to in a DM', async () => {
-    const { service, human, runner, room, ana } = open('dm', { boMode: 'always' });
-    service.updateMembership(room.id, human, ana, 'always');
+    const { service, human, runner, room, ana, viewer } = open('dm', { boMode: 'always' });
+    service.updateMembership(room.id, viewer, ana, 'always');
 
-    const posted = service.post(room.id, { authorId: human, text: '@ana ship it, cc @bo' });
+    const posted = service.post(room.id, viewer, { authorId: human, text: '@ana ship it, cc @bo' });
     await service.triggersIdle();
 
     expect(turnsOf(runner).sort()).toEqual(['/agents/ana', '/agents/bo']);
@@ -180,11 +185,11 @@ describe('cc addressing leaves a DM alone', () => {
   });
 
   it('still lets an agent reach another in a DM with a cc', async () => {
-    const { service, human, runner, room } = open('dm', {
+    const { service, human, runner, room, viewer } = open('dm', {
       reply: (agentPath) => (agentPath === '/agents/ana' ? 'done, cc @bo' : 'on it'),
     });
 
-    service.post(room.id, { authorId: human, text: '@ana can you take the migration?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana can you take the migration?' });
     await service.triggersIdle();
 
     expect(turnsOf(runner)).toEqual(['/agents/ana', '/agents/bo']);

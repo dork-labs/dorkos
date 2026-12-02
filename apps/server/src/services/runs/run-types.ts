@@ -101,7 +101,6 @@ export interface TurnRun {
   warnings: SessionLaunchWarning[];
   runtime: string | null;
   runtimeTurnRef: number | null;
-  turnBindingId: string | null;
   ownerEpoch: string | null;
   leaseUntil: number | null;
   waitingOnPerson: boolean;
@@ -186,7 +185,6 @@ export type RunPatch = Partial<
     | 'waitReason'
     | 'runtime'
     | 'runtimeTurnRef'
-    | 'turnBindingId'
     | 'ownerEpoch'
     | 'leaseUntil'
     | 'waitingOnPerson'

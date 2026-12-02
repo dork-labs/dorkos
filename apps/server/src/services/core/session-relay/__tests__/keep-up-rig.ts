@@ -83,6 +83,7 @@ export function rig(options: RigOptions = {}) {
   let home: HubComputerConnection | null = null;
   const dials: number[] = [];
   const refusals: RelayHomeRefusal[] = [];
+  const refusedDials = { count: 0 };
   const connect = () => {
     dials.push(Date.now());
     wire = new Wire();
@@ -127,6 +128,7 @@ export function rig(options: RigOptions = {}) {
     connect,
     ...(options.random ? { random: options.random } : {}),
     onHomeProblem: (refusal) => refusals.push(refusal),
+    onRefusedDial: () => (refusedDials.count += 1),
   });
   return {
     dialer,
@@ -135,6 +137,8 @@ export function rig(options: RigOptions = {}) {
     dials,
     /** Each refusal the dialer named, once per run. */
     refusals,
+    /** How many dials the home's address refused, each one counted (W6). */
+    refusedDials,
     /** What the home is from the next dial on. */
     set home(next: HomeMode) {
       mode = next;

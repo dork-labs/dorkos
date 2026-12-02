@@ -32,14 +32,24 @@ import { INSTANCE_ID_FILENAME } from '../lib/instance-id.js';
 import { logger } from '../lib/logger.js';
 import type { ServerRole } from '../lib/server-role.js';
 import {
+  homeComputers,
   readLinkedComputersChecked,
   setLinkedComputerHostId,
+  type ComputerRecordPort,
 } from '../services/core/hub-relay/index.js';
 import {
+  inRecordQueue,
   installSpaceComputerStore,
   keepNoComputerRecords,
+  readComputerPresenceFrom,
+  recordForChannel,
   repairLinkedComputers,
+  type SpaceComputerRecord,
+  type SpaceComputerStore,
 } from '../services/space-computers/index.js';
+import { hostRefOf } from '@dorkos/shared/space-computers';
+import { auditTrail, recordAudit } from '../services/audit/audit-trail.js';
+import { notify } from '../services/notifications/notification-service.js';
 
 /** The home's own record's name, until a person renames it. */
 export const OWN_COMPUTER_NAME = 'This computer';
@@ -67,6 +77,65 @@ async function ownInstallHash(dorkHome: string): Promise<string | null> {
 }
 
 /**
+ * What the home's channel writes to the computer records (spec §4.4, §4.5):
+ * when each was last present, what its hello named, and a second copy turned
+ * away, with one audit entry and one notice. Every write finds its record by
+ * the join rule (`recordForChannel`) inside the record queue, so it never
+ * writes to a record no linked computer names.
+ *
+ * @param store - The records.
+ * @param dorkHome - The data folder, whose linked computers' file the join reads.
+ */
+export function channelRecordPort(store: SpaceComputerStore, dorkHome: string): ComputerRecordPort {
+  const onRecord = (computerId: string, write: (record: SpaceComputerRecord) => void): void => {
+    void inRecordQueue(async () => {
+      const read = readLinkedComputersChecked(dorkHome);
+      const record = read.ok ? recordForChannel(store, read.rows, computerId) : null;
+      if (record) write(record);
+    }).catch((error: unknown) => {
+      logger.warn('[SpaceComputers] could not write what the channel saw', {
+        error: (error as Error).name,
+      });
+    });
+  };
+  return {
+    seen: (computerId, at) => onRecord(computerId, (record) => store.seen(record.id, at)),
+    hello: (computerId, hello) => onRecord(computerId, (record) => store.heard(record.id, hello)),
+    duplicate: (computerId) =>
+      onRecord(computerId, (record) => {
+        store.duplicateRefused(record.id);
+        tellDuplicate(record);
+      }),
+    refused: (computerId, run) =>
+      onRecord(computerId, (record) => store.homeRefused(record.id, run)),
+  };
+}
+
+/** One audit entry and one notice for a second copy turned away. */
+function tellDuplicate(record: SpaceComputerRecord): void {
+  const hostId = hostRefOf(record.id);
+  const system = auditTrail()?.accounts.system();
+  recordAudit({
+    ...(system ? { actor: system } : {}),
+    source: { surface: 'relay' },
+    action: 'hub.relay.computer.duplicate',
+    operation: 'auth',
+    outcome: 'refused',
+    summary: 'A second copy of a computer was turned away',
+    target: { type: 'computer', id: hostId, name: record.name },
+    // Read by the person who linked it, when a person did; otherwise by the space.
+    ...(record.linkedBy
+      ? { visibility: 'participants' as const, participants: [record.linkedBy] }
+      : {}),
+  });
+  void notify('computer.duplicate', { hostId, name: record.name }).catch((error: unknown) => {
+    logger.warn('[SpaceComputers] could not raise the duplicate notice', {
+      error: (error as Error).name,
+    });
+  });
+}
+
+/**
  * Install the computer records and repair them. Logs and goes on when the
  * repair fails: a record is made again at the next boot or link.
  *
@@ -82,6 +151,11 @@ export async function startSpaceComputers(input: {
     return;
   }
   const store = installSpaceComputerStore(input.db);
+  homeComputers.setRecord(channelRecordPort(store, input.dorkHome));
+  readComputerPresenceFrom({
+    present: (computerId) => homeComputers.present(computerId),
+    lastHeardAt: (computerId) => homeComputers.presence.lastHeardAt(computerId),
+  });
   try {
     store.ensureOwn({
       name: OWN_COMPUTER_NAME,

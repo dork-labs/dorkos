@@ -72,7 +72,7 @@ describe('an agent attaches a file it made', () => {
 
     expect(result.attached).toBe(1);
     const entry = harness.service
-      .readHistory(roomId, harness.human, { limit: 10 })
+      .readHistory(roomId, harness.viewer, { limit: 10 })
       .find((e) => e.id === result.entryId);
     expect(entry?.attachments).toHaveLength(1);
     const attached = entry!.attachments![0];
@@ -166,7 +166,7 @@ describe('an agent attaches a file it made', () => {
     };
 
     const entry = harness.service
-      .readHistory(roomId, harness.human, { limit: 10 })
+      .readHistory(roomId, harness.viewer, { limit: 10 })
       .find((e) => e.id === result.entryId);
     expect(entry?.attachments?.[0].preview).toBeNull();
     expect(entry?.attachments?.[0].mimeType).toBe('application/octet-stream');
@@ -178,7 +178,7 @@ describe('an agent attaches a file it made', () => {
       entryId: string;
     };
     const entry = harness.service
-      .readHistory(roomId, harness.human, { limit: 10 })
+      .readHistory(roomId, harness.viewer, { limit: 10 })
       .find((e) => e.id === result.entryId)!;
 
     const file = entry.attachments![0];
@@ -223,7 +223,7 @@ describe('an agent attaches a file it made', () => {
     })) as { entryId: string };
 
     const entry = harness.service
-      .readHistory(roomId, harness.human, { limit: 10 })
+      .readHistory(roomId, harness.viewer, { limit: 10 })
       .find((e) => e.id === result.entryId);
     const file = entry!.attachments![0];
     expect(file.name).toBe('run.gif');
@@ -277,7 +277,7 @@ describe('an agent attaches a file it made', () => {
       entryId: string;
     };
     const posted = harness.service
-      .readHistory(roomId, harness.human, { limit: 10 })
+      .readHistory(roomId, harness.viewer, { limit: 10 })
       .find((e) => e.id === result.entryId)!.attachments![0];
 
     // The row is BOUND to a message now, so the rollback cannot win it — and it
@@ -293,14 +293,14 @@ describe('an agent attaches a file it made', () => {
     expect(await store.get(roomId, posted.id, 'png', posted.mimeType)).not.toBeNull();
     expect(
       harness.service
-        .readHistory(roomId, harness.human, { limit: 10 })
+        .readHistory(roomId, harness.viewer, { limit: 10 })
         .find((e) => e.id === result.entryId)?.attachments
     ).toHaveLength(1);
   });
 
   it('takes the bytes back when the post is refused after the room was archived', async () => {
     await fs.writeFile(path.join(anaCwd, 'shot.png'), PNG);
-    harness.service.updateRoom(roomId, harness.human, { archived: true });
+    harness.service.updateRoom(roomId, harness.viewer, { archived: true });
 
     await expect(post({ roomId, text: 'a', attachments: ['shot.png'] })).rejects.toBeDefined();
 
@@ -349,7 +349,7 @@ describe('an agent attaches a file it made', () => {
     // The message landed; no file did, and the attachment stores were never
     // asked for — a post with no files must work on a surface that has no
     // working directory at all.
-    expect(harness.service.readHistory(roomId, harness.human, { limit: 10 })).toHaveLength(1);
+    expect(harness.service.readHistory(roomId, harness.viewer, { limit: 10 })).toHaveLength(1);
     expect(unboundRows()).toHaveLength(0);
     expect(await storedFiles()).toEqual([]);
   });

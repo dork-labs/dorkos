@@ -117,6 +117,7 @@ export function directRoomTurnLine(
     holds: () => false,
     removeQueued: () => false,
     stop: async (runId) => stopRunTurn(runId),
+    stopBackgroundWork: async () => 'unsupported',
   };
   installRunRecord(db, {
     epoch: ulid(),

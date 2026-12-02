@@ -30,7 +30,7 @@
  * - **verb**, in this order:
  *   1. the last segment is a command word ({@link COMMAND_WORDS}, or any word
  *      ending in `-all`): that word in camelCase, and it leaves the Resource
- *      (`/pause` → `pause`, `/sign-out-all` → `signOutAll`, `/passkeys/start`
+ *      (`/pause` → `pause`, `/clear-all` → `clearAll`, `/passkeys/start`
  *      → `startPasskeys`);
  *   2. on any method but `GET`, the last segment is hyphenated and its first
  *      word is a command word: the whole segment in camelCase, and it leaves
@@ -59,7 +59,6 @@
  * | `POST`   | `/api/connectors/connections/{id}/events/subscriptions` | `connectors.createConnectionsEventsSubscriptions` |
  * | `POST`   | `/api/session-relay/passkeys/start`                     | `sessionRelay.startPasskeys`                      |
  * | `POST`   | `/api/agents/{agentId}/pause`                           | `agents.pause`                                    |
- * | `POST`   | `/api/devices/sign-out-all`                             | `devices.signOutAll`                              |
  * | `POST`   | `/api/auth/revoke-session`                              | `auth.revokeSession`                              |
  * | `POST`   | `/api/hub/computers/link-code` (a named segment)        | `hub.createComputersLinkCode`                     |
  * | `POST`   | `/api/remote-access/close`                              | `remoteAccess.close`                              |

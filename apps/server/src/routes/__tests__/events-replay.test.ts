@@ -38,7 +38,7 @@ const rooms = {
   authorRegistry: { human: (id: string) => ({ id }) } as Parameters<
     typeof roomAudience
   >[1]['authorRegistry'],
-  requireMembership: (_roomId: string, authorId: string) => {
+  requireMembership: (_roomId: string, { authorId }: { authorId: string }) => {
     if (!members.has(authorId)) throw new Error('not a member');
   },
 };

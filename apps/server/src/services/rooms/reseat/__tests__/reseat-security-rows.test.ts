@@ -246,7 +246,7 @@ describe('Musts 5 and 6: the tool and the audit', () => {
       });
       const room = harness.service.createRoom(
         { kind: 'channel', title: 'Work', members: [], agentPaths: ['/agents/ana', '/agents/bo'] },
-        harness.human
+        harness.viewer
       );
       // An agent may move only its own seat (DOR-3145): Ana asking to move Bo is refused.
       const bo = harness.authors.resolveAgent('/agents/bo', 'Bo').id;
@@ -288,7 +288,7 @@ describe('Musts 5 and 6: the tool and the audit', () => {
       });
       const room = harness.service.createRoom(
         { kind: 'channel', title: 'Work', members: [], agentPaths: ['/agents/ana'] },
-        harness.human
+        harness.viewer
       );
       const ana = harness.authors.resolveAgent('/agents/ana', 'Ana').id;
       const registry = composeRegistry([roomsDomain], {

@@ -21,6 +21,9 @@ import {
 } from '@dorkos/shared/signed-in-devices';
 import { createTransportApiClient } from './api-client';
 import { fetchJSON, fetchNoContent } from './http-client';
+import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
+
+const SESSIONS = '/devices/sessions';
 
 /** The fields of an error `http-client` throws that these methods read. */
 type HttpError = Error & { code?: string; status?: number; body?: { options?: unknown } };
@@ -46,14 +49,20 @@ function passkeyStepOf(error: unknown): Exclude<PasskeyCheckedStep, { kind: 'don
 export function createDeviceMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   return {
+    // The list comes in pages (DOR-4982); the settings screen shows it whole.
     async listSignedInDevices(): Promise<SignedInDeviceList> {
-      return (await api.call('devices.listSessions', {})) as SignedInDeviceList;
+      const read = (cursor?: string) =>
+        api.call('devices.listSessions', {
+          query: { limit: LIST_PAGE_LIMIT, ...(cursor && { cursor }) },
+        });
+      const { first, rows } = await readAllPages(read, (page) => page.sessions, SESSIONS);
+      return { sessions: rows, canSignOutOthers: first.canSignOutOthers };
     },
     async signOutDevice(id: string): Promise<void> {
       await api.call('devices.deleteSessions', { path: { id } });
     },
     async signOutEverywhereElse(): Promise<SignOutEverywhereElseResult> {
-      return (await api.call('devices.signOutAll', {})) as SignOutEverywhereElseResult;
+      return (await api.call('devices.deleteOtherSessions', {})) as SignOutEverywhereElseResult;
     },
     async setDeviceRunsAgents(
       id: string,

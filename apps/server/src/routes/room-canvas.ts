@@ -133,7 +133,7 @@ function requireCanvasAccess(
   opts: { write?: boolean; personOnly?: string } = {}
 ): string {
   const callerId = caller().id;
-  const room = getRoomService().requireMembership(roomOf(c), callerId);
+  const room = getRoomService().requireMembership(roomOf(c), caller.viewer());
   if (opts.write === true && room.archived) {
     throw new RoomError('ROOM_ARCHIVED', 'This room is archived');
   }

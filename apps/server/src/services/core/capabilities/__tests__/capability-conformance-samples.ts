@@ -65,6 +65,11 @@ export function conformanceRestDeps(): Pick<
         getAdapter: () => undefined,
         getCatalog: () => [],
         getBindingStore: () => undefined,
+        getBindingRouter: () => undefined,
+        // Nothing to remove (`relay.remove_connection`): every id is refused before a hold.
+        listUnparsedEntryIds: () => [],
+        removeAdapter: async () => undefined,
+        resolveAdapterName: (id: string) => id,
       },
     },
     // `/api/program-claims` (DOR-5463): no call here is a program, so the program bar refuses each.
@@ -210,8 +215,10 @@ export function conformanceSampleInputs(
     'sessions.get_settings': { id: 'conformance-not-a-chat-id' },
     'sessions.interrupt': { id: 'conformance-not-a-chat-id' },
     'sessions.stop_task': { id: 'conformance-not-a-chat-id', taskId: 'conformance-task' },
+    'chat.stop_background_work': { id: 'conformance-not-a-chat-id' },
     'sessions.queue': { id: 'conformance-not-a-chat-id' },
     'sessions.report_stream_health': { id: 'conformance-not-a-chat-id' },
+    'sessions.get_continue_options': { sessionId: 'conformance-not-a-chat-id' },
     // No Tasks running in conformance, so the handler answers its own `TASKS_UNAVAILABLE`.
     'tasks.view_run': { id: 'conformance-no-such-run' },
     // A person's writes, valid input for each; the person-only door refuses the anonymous call.
@@ -258,6 +265,14 @@ export function conformanceSampleInputs(
     'heartbeat.end_beat': { summary: 'A conformance beat.' },
     // A valid answer; the person-only door refuses the anonymous call before it runs.
     'heartbeat.choose_triage_credits': { useCredits: false },
+    // The account doors, each with its required fields; the person-only door refuses the
+    // anonymous call before it runs.
+    'cloud.assign_seat': { seatId: 'conformance-seat', subject: { kind: 'user', id: 'u1' } },
+    'cloud.open_billing_page': { page: 'portal' },
+    'cloud.start_community': { idempotencyKey: 'conformance-key', name: 'Conformance' },
+    'cloud.take_community_claim_link': { communityId: 'conformance-space' },
+    'cloud.keep_community': { communityId: 'conformance-space', expectedHeldCommunityIds: [] },
+    'cloud.restore_community': { communityId: 'conformance-space' },
     // The runtime setup reads, each with its required field; the person-only door refuses
     // the anonymous call before it runs.
     'runtimes.account_usage': { runtime: 'claude-code' },

@@ -146,13 +146,22 @@ const additions = [
   ['scripts/queue-reentry.sh', 'scripts/test-queue-reentry.sh'],
   // queue-supersede cancels queue runs with an actions: write token (DOR-5579).
   ['scripts/queue-supersede.sh', 'scripts/test-queue-supersede.sh'],
-  // The daily release's driver and its tag and branch checks (DOR-5574), and the scripts the
-  // review and security-verdict workflows run. Their tests and fixtures stay ungated, except
-  // the daily release's two suites, which pin its permissions and skips (Security S2).
+  // The daily release's driver, the scripts it sources, its tag and branch checks (DOR-5574),
+  // and the scripts the review and security-verdict workflows run. Their tests and fixtures stay
+  // ungated, except the daily release's suites, which pin its permissions, skips and bounds (S2).
   ['scripts/daily-release.sh', 'scripts/daily-releases.sh'],
   ['scripts/test-daily-release.sh', 'scripts/test-daily-releases.sh'],
   ['scripts/test-daily-release-rehearse.sh', 'scripts/test-daily-release.sh.bak'],
+  // The REBACKMERGE suite pins the close-and-delete step's bounds and its token (DOR-5574).
+  ['scripts/test-daily-release-rebackmerge.sh', 'scripts/test-daily-release-rebackmerges.sh'],
+  // The cut suite pins the cut's order, its recovery, PREVIOUS and the Chromium check (DOR-5123).
+  ['scripts/test-daily-release-cut.sh', 'scripts/test-daily-release-cuts.sh'],
+  // The inputs suite pins the manual release's checks and the marker a dispatched cut writes (Q7).
+  ['scripts/test-daily-release-inputs.sh', 'scripts/test-daily-release-input.sh'],
+  ['scripts/release/daily-release-inputs.sh', 'scripts/test-daily-release-inputss.sh'],
   ['scripts/release/daily-release-rehearse.sh', 'scripts/test-daily-release-rehearsal.sh'],
+  ['scripts/release/daily-release-cut.sh', 'scripts/ci/daily-release-cut.sh'],
+  ['scripts/release/daily-release-previous.sh', 'scripts/test-daily-release-previous.sh'],
   ['scripts/classify-review-failure.sh', 'scripts/classify-review-failures.sh'],
   ['scripts/review-gh.sh', 'scripts/fixtures/review-gh/permissive-helper.sh'],
   ['scripts/review-mode.sh', 'scripts/test-review-mode.sh'],
@@ -168,6 +177,9 @@ const additions = [
   ['packages/cli/scripts/release-branch/proof.ts', 'packages/cli/scripts/release-branchx/proof.ts'],
   ['packages/cli/scripts/release-cli.ts', 'packages/cli/scripts/release-cli.tsx'],
   ['scripts/test-release-gate.sh', 'scripts/test-release-gates.sh'],
+  // The release record (DOR-5574, Security R4): its suite pins the job's permissions.
+  ['scripts/release-record.sh', 'scripts/ci/release-record.sh'],
+  ['scripts/test-release-record.sh', 'scripts/test-release-records.sh'],
   ['ci/required-checks.json', 'ci/required-checks.md'],
   // DOR-4972: the work graph's reads decide what a reader sees of a chat, the claim
   // service writes their history, `namesPerson` in the registry is the owner rule, the
@@ -197,6 +209,8 @@ const additions = [
   ],
   // DOR-5286 (W2): the link messages and their signed transcripts, v1 of them.
   ['packages/shared/src/session-relay-link.ts', 'packages/shared/src/session-relay-links.ts'],
+  // DOR-5484 (C10-2): the run fact that links a tool binding to its run.
+  ['packages/shared/src/run-fact-bound.ts', 'packages/shared/src/run-fact-bounds.ts'],
   // DOR-5168 (W5): the computer record, its shapes, and the boot that repairs it and decides
   // `linkedBy`.
   [
@@ -205,6 +219,49 @@ const additions = [
   ],
   ['packages/shared/src/space-computers.ts', 'packages/shared/src/space-computers-old.ts'],
   ['apps/server/src/startup/space-computers.ts', 'apps/server/src/startup/space-computer.ts'],
+  // DOR-5484 (C10-3): the tools port (its tool source is under startup/agent-tool-reach/).
+  [
+    'apps/server/src/services/tools-port/run-of-call.ts',
+    'apps/server/src/services/tools-ports/index.ts',
+  ],
+  // DOR-5484 (C10-4): the loopback listener, now calling DorkOS tools through the port.
+  [
+    'apps/server/src/services/runtimes/connector-mcp/agent-runtime-server.ts',
+    'apps/server/src/services/runtimes/connector-mcps/agent-runtime-server.ts',
+  ],
+  // DOR-5484 (C10-5): where each runtime is handed the DorkOS tool server.
+  [
+    'apps/server/src/services/runtimes/opencode/mcp/mcp-manager.ts',
+    'apps/server/src/services/runtimes/opencode/mcps/mcp-manager.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/doe/mcp.ts',
+    'apps/server/src/services/runtimes/doe/mcp-old.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/shared/dorkos-mcp-injection.ts',
+    'apps/server/src/services/runtimes/shared/dorkos-mcp-injections.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/connector-tools.ts',
+    'apps/server/src/services/runtimes/connector-tools-old.ts',
+  ],
+  [
+    'apps/server/src/startup/computer-mcp-bridge.ts',
+    'apps/server/src/startup/computer-mcp-bridges.ts',
+  ],
+  // DOR-5484 (C10-1): the tools port's contract and what a computer reports.
+  ['packages/shared/src/tools-port.ts', 'packages/shared/src/tools-ports.ts'],
+  ['packages/shared/src/computer-records.ts', 'packages/shared/src/computer-record.ts'],
+  // DOR-5170 (W6): a Mac as the home, its pipes' listeners and key, what classes a request as
+  // this computer, and this server's role, which the agent computer's dial gate reads.
+  [
+    'apps/server/src/services/core/mac-home/pipe-listener.ts',
+    'apps/server/src/services/core/mac-homes/pipe-listener.ts',
+  ],
+  ['apps/server/src/startup/mac-home/mac-home.ts', 'apps/server/src/startup/mac-homes/mac-home.ts'],
+  ['apps/server/src/lib/request-classifier.ts', 'apps/server/src/lib/request-classifiers.ts'],
+  ['apps/server/src/lib/server-role.ts', 'apps/server/src/lib/server-roles.ts'],
 ];
 for (const [match, miss] of additions) {
   test(`new trust path and rename: ${match}`, () => {

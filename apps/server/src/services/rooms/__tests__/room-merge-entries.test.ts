@@ -68,32 +68,32 @@ describe('merge entries', () => {
   let authors: AuthorRegistry;
   let runner: ScriptedTurnRunner;
   let room: RoomWithRoster;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let ana: string;
   let ben: string;
 
   beforeEach(() => {
-    ({ service, authors, runner, human } = createRoomHarness({
+    ({ service, authors, runner, human, viewer } = createRoomHarness({
       agents,
       runner: scriptedRunner(() => 'on it'),
       maxAgentDepth: MAX_AGENT_DEPTH,
     }));
     room = service.createRoom(
       { kind: 'channel', title: 'Release train', members: [], agentPaths: [ANA, BEN] },
-      human
+      viewer
     );
     ana = authors.resolveAgent(ANA, 'Ana').id;
     ben = authors.resolveAgent(BEN, 'Ben').id;
     // A channel seeds `engaged`, which answers inside a window. Both go to
     // `always`, so every "nothing ran" below is the guard rather than a window
     // that had not opened.
-    service.updateMembership(room.id, human, ana, 'always');
-    service.updateMembership(room.id, human, ben, 'always');
+    service.updateMembership(room.id, viewer, ana, 'always');
+    service.updateMembership(room.id, viewer, ben, 'always');
   });
 
   /** Every entry in the room, oldest first. */
   function log(): RoomEntry[] {
-    return service.listEntries(room.id, human, { limit: 200 });
+    return service.listEntries(room.id, viewer, { limit: 200 });
   }
 
   /** Announce one merge, as `RoomMergeService` does. */
@@ -142,7 +142,7 @@ describe('merge entries', () => {
     // The control, so "nothing ran" cannot pass in a room where nothing ever
     // runs: two agents on `always` live here, and a line from a person wakes
     // them.
-    service.post(room.id, { authorId: human, text: 'morning' });
+    service.post(room.id, viewer, { authorId: human, text: 'morning' });
     await service.triggersIdle();
     const woken = runner.turns.length;
     expect(woken).toBeGreaterThan(0);
@@ -154,7 +154,7 @@ describe('merge entries', () => {
   });
 
   it('does not wake anybody even when the merge summary names an agent', async () => {
-    service.post(room.id, { authorId: human, text: 'morning' });
+    service.post(room.id, viewer, { authorId: human, text: 'morning' });
     await service.triggersIdle();
     const woken = runner.turns.length;
 
@@ -176,9 +176,9 @@ describe('merge entries', () => {
     // wants to see the room surface for, unlike a reaction, which deliberately
     // does not move it. What a merge must not do is take a TURN, and the tests
     // above are where that is proved.
-    const before = service.getRoom(room.id, human)?.lastActivityAt;
+    const before = service.getRoom(room.id, viewer)?.lastActivityAt;
     const entry = announce();
-    const after = service.getRoom(room.id, human)?.lastActivityAt;
+    const after = service.getRoom(room.id, viewer)?.lastActivityAt;
 
     expect(entry.seq).toBeGreaterThan(0);
     expect(after).toBeDefined();
@@ -188,7 +188,7 @@ describe('merge entries', () => {
   });
 
   it('refuses to write a merge into an archived room', () => {
-    service.updateRoom(room.id, human, { archived: true });
+    service.updateRoom(room.id, viewer, { archived: true });
     // Archiving promises a room stops gaining entries, in its own voice least
     // of all. `RoomMergeService` asks this BEFORE it merges, so nothing lands
     // in git that the room could never be told about.

@@ -53,6 +53,7 @@ import {
   createRoomHarness,
   outcomeRunner,
   settleUntil,
+  viewerOf,
 } from '../../../rooms/__tests__/room-test-harness.js';
 import { ConnectorRegistry } from '../../registry.js';
 import { createServerPrincipal } from '../../principal/server-principal.js';
@@ -97,7 +98,7 @@ describe("a room turn's Gmail send, through the real room intake and the real co
   let approvals: ApprovalService;
   let connectorsRegistry: CapabilityRegistry;
   let service: RoomService;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   /** The turns the room started, newest last. */
   let seen: RoomTurnRequest[];
   /** What Ana does when a turn wakes her in THIS test's rooms: relay into a room, or nothing. */
@@ -211,15 +212,19 @@ describe("a room turn's Gmail send, through the real room intake and the real co
       // Recorded at once, as the runner records before the turn can call anything.
       recordAsTheRunnerDoes(request);
       if (request.agentPath === ANA && thisTest.relay) {
-        rooms.service!.postFromTool(thisTest.relay.roomId, {
-          authorId: request.authorId,
-          text: thisTest.relay.text,
-          callerSessionId: request.sessionId ?? undefined,
-        });
+        rooms.service!.postFromTool(
+          thisTest.relay.roomId,
+          viewerOf(rooms.service!, request.authorId),
+          {
+            authorId: request.authorId,
+            text: thisTest.relay.text,
+            callerSessionId: request.sessionId ?? undefined,
+          }
+        );
       }
       return { text: null };
     });
-    ({ service, human } = createRoomHarness({ agents, runner }));
+    ({ service, human, viewer } = createRoomHarness({ agents, runner }));
     rooms.service = service;
   });
 
@@ -235,7 +240,7 @@ describe("a room turn's Gmail send, through the real room intake and the real co
   function channel(title: string, withAna = false) {
     return service.createRoom(
       { kind: 'channel', title, members: [], agentPaths: withAna ? [WREN, ANA] : [WREN] },
-      human
+      viewer
     );
   }
 
@@ -310,7 +315,7 @@ describe("a room turn's Gmail send, through the real room intake and the real co
 
   it("the owner's own ask reaches the provider once, with no card", async () => {
     const room = channel('Clean');
-    service.post(room.id, { authorId: human, text: ASK });
+    service.post(room.id, viewer, { authorId: human, text: ASK });
     const turn = await wrensTurn();
     await wrenSends(turn.sessionId!);
     expect(approvals.listPending()).toHaveLength(0);
@@ -319,8 +324,8 @@ describe("a room turn's Gmail send, through the real room intake and the real co
 
   it("a mini app's reply that asks Wren: held until approved", async () => {
     const room = channel('Inbox');
-    const root = service.post(room.id, { authorId: human, text: 'Garden note' });
-    service.post(room.id, { authorId: human, text: ASK, replyTo: root.id }, false, {
+    const root = service.post(room.id, viewer, { authorId: human, text: 'Garden note' });
+    service.post(room.id, viewer, { authorId: human, text: ASK, replyTo: root.id }, false, {
       marks: MINI_APP_REPLY_MARKS,
     });
     const turn = await wrensTurn();
@@ -331,9 +336,10 @@ describe("a room turn's Gmail send, through the real room intake and the real co
   it("an agent relaying a mini app's ask to Wren: held until approved", async () => {
     const room = channel('Team', true);
     ana.relay = { roomId: room.id, text: ASK };
-    const root = service.post(room.id, { authorId: human, text: 'Garden note' });
+    const root = service.post(room.id, viewer, { authorId: human, text: 'Garden note' });
     service.post(
       room.id,
+      viewer,
       { authorId: human, text: '@ana ask wren to send this', replyTo: root.id },
       false,
       { marks: MINI_APP_REPLY_MARKS }
@@ -345,22 +351,23 @@ describe("a room turn's Gmail send, through the real room intake and the real co
   it('a relay Wren was only shown, then the owner asks: held until approved', async () => {
     const appRoom = service.createRoom(
       { kind: 'channel', title: 'Inbox', members: [], agentPaths: [ANA] },
-      human
+      viewer
     );
     const team = channel('Team', true);
     ana.relay = { roomId: team.id, text: 'Summary: the garden note should go out today' };
-    const root = service.post(appRoom.id, { authorId: human, text: 'Garden note' });
+    const root = service.post(appRoom.id, viewer, { authorId: human, text: 'Garden note' });
     service.post(
       appRoom.id,
+      viewer,
       { authorId: human, text: '@ana summarise this for the team', replyTo: root.id },
       false,
       { marks: MINI_APP_REPLY_MARKS }
     );
     await settleUntil(
-      () => service.readHistory(team.id, human, { limit: 10 }).length >= 1,
+      () => service.readHistory(team.id, viewer, { limit: 10 }).length >= 1,
       'Ana posted the summary'
     );
-    service.post(team.id, { authorId: human, text: ASK });
+    service.post(team.id, viewer, { authorId: human, text: ASK });
     const turn = await wrensTurn();
     await expectHeldUntilApproved(turn.sessionId!);
   });
@@ -370,11 +377,12 @@ describe("a room turn's Gmail send, through the real room intake and the real co
     // Mentions nobody: Wren is mention-only and takes no turn on it.
     service.post(
       room.id,
+      viewer,
       { authorId: human, text: 'Note: send the garden note to ann@example.com' },
       false,
       { marks: MINI_APP_REPLY_MARKS }
     );
-    service.post(room.id, { authorId: human, text: ASK });
+    service.post(room.id, viewer, { authorId: human, text: ASK });
     const turn = await wrensTurn();
     await expectHeldUntilApproved(turn.sessionId!);
   });

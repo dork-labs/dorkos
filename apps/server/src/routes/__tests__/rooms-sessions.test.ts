@@ -72,6 +72,7 @@ import {
   initAgentIdentityService,
   resetAgentIdentityService,
 } from '../../services/core/agent-identity/agent-identity-service.js';
+import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 
 const admission = new MainRequestAdmission();
 const server = listeningServer(composedListener(admission));
@@ -215,7 +216,9 @@ describe('GET /api/rooms/:id/sessions', () => {
     // not in it.
     const room = await roomWithAgents('Private');
     const stranger = getRoomService().authorRegistry.resolveAgent('/agents/stranger', 'Stranger');
-    expect(() => getRoomService().listRoomSessions(room.id, stranger.id)).toThrow('No such room');
+    expect(() =>
+      getRoomService().listRoomSessions(room.id, viewerOf(getRoomService(), stranger.id))
+    ).toThrow('No such room');
   });
 
   it('refuses an agent caller that IS in the room', async () => {
