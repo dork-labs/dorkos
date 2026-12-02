@@ -905,13 +905,17 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     // Watched from DOR-2328. A schedule that leaves its runtime, model or effort
     // unset follows its agent, so a write of those three moves work a person
     // approved. Every door below refuses them from an agent or asks a person.
+    // operator-tool-handlers: `update_agent` refuses runtime, model, effort and account outright, and
+    // `update_agent_boundaries` writes only the NOPE fields. agent-execution-tool:
+    // `update_agent_execution` is tier `destructive`, so a person approved the call; an account is
+    // written only with a person behind it, after the shared filter ran again (DOR-3591).
     what: "writes an agent's manifest, including the runtime, model and effort its schedules follow",
     call: 'updateAgentManifest(',
     allowed: {
       'routes/agents.ts':
         '`PATCH /api/agents/current`, mounted behind `refuseAgentExecutionWrites`, which refuses the three from a caller that has not cleared the agent bar',
-      'services/core/operator/operator-tool-handlers.ts':
-        '`update_agent` refuses the three outright; `update_agent_boundaries` writes only the NOPE fields; `update_agent_execution` is tier `destructive`, so a person approved the call before it gets here',
+      'services/core/operator/operator-tool-handlers.ts': 'refuses the four; NOPE fields only',
+      'services/core/operator/agent-execution/agent-execution-tool.ts': 'a person said yes',
       'services/core/operator/agent-updater.ts': 'the definition itself',
       'routes/onboarding.ts':
         "`POST /api/onboarding/first-run` writes DorkBot's `runtime` and nothing else, to the runtime the person picked on the Welcome screen or back to the one before it, after the loopback and refuseUnlessAccountOwner bars, which refuse an agent in every posture (spec `one-minute-onboarding` §4.1)",

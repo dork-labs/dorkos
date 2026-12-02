@@ -283,20 +283,37 @@ export async function projectOfFolder(
 ): Promise<ProjectRef | null> {
   if (!cwd || !path.isAbsolute(cwd)) return null;
   try {
-    // A repository git will not be run in (a dotfiles `$HOME` whose settings
-    // name a program, DOR-3343) is no project here, and only here and at chat
-    // start: the chat runs in its folder and no git runs. Git reads in it stay
-    // refused by the runner. The lookup is cached, so the registry asks no git.
-    // A project a person kept to some accounts stays that project, though: one
-    // settings line in its repo must not lift the limit (Security, DOR-3343).
-    if ((await lookupProjectRoot(cwd)).kind === 'refused') {
-      const root = ruleRootHolding(config, cwd);
-      return root === null ? null : projectRefFor(root);
-    }
-    return await projectRegistry.resolve(cwd);
+    return await projectOfFolderOrThrow(cwd, config);
   } catch {
     return null;
   }
+}
+
+/**
+ * The project an absolute folder belongs to, or `null` for a folder in no
+ * project, and a throw when the lookup fails. For a check that must not read a
+ * failure as "no project", whose account rules are the loosest: an agent's
+ * proposed account (DOR-3591 M3).
+ *
+ * @param cwd - An absolute folder.
+ * @param config - Where the account rules live, for a refused repository.
+ */
+export async function projectOfFolderOrThrow(
+  cwd: string,
+  config: EligibilityConfigReader = configManager
+): Promise<ProjectRef | null> {
+  if (!path.isAbsolute(cwd)) throw new Error('The folder is not an absolute path.');
+  // A repository git will not be run in (a dotfiles `$HOME` whose settings
+  // name a program, DOR-3343) is no project here, and only here and at chat
+  // start: the chat runs in its folder and no git runs. Git reads in it stay
+  // refused by the runner. The lookup is cached, so the registry asks no git.
+  // A project a person kept to some accounts stays that project, though: one
+  // settings line in its repo must not lift the limit (Security, DOR-3343).
+  if ((await lookupProjectRoot(cwd)).kind === 'refused') {
+    const root = ruleRootHolding(config, cwd);
+    return root === null ? null : projectRefFor(root);
+  }
+  return await projectRegistry.resolve(cwd);
 }
 
 /**
