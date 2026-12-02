@@ -108,17 +108,17 @@ export interface RoomExternalPostInput {
 
 /**
  * What a post's author hands on to the turns it starts: the level its turn ran
- * at; `'runtime-default'`, a hold to the runtime's default (a post from Wi-Fi,
+ * at; `'runtime-default'`, a hold to the runtime's default (a post from the network,
  * DOR-3037); or only marks when the level is unknown (DOR-3107), which may
- * carry that hold too (an unverified agent's post from Wi-Fi). A hold only
+ * carry that hold too (an unverified agent's post from the network). A hold only
  * ever lowers: a held post is never read as the owner's own circle.
  */
 export type PostAuthorBound = TurnPermissionBound | { marks: TurnMarks; heldToDefault?: true };
 
 /**
  * What a person's post hands on to the turns it starts, as `RoomService.post`
- * takes it: `'runtime-default'` from Wi-Fi (DOR-3037), or marks kept on its row
- * in the insert's own transaction, with that hold beside them from Wi-Fi. A
+ * takes it: `'runtime-default'` from the network (DOR-3037), or marks kept on its row
+ * in the insert's own transaction, with that hold beside them from the network. A
  * mini app's reply carries the outsider mark (DOR-3017).
  */
 export type PersonPostBound = 'runtime-default' | { marks: TurnMarks; heldToDefault?: true };
@@ -126,7 +126,7 @@ export type PersonPostBound = 'runtime-default' | { marks: TurnMarks; heldToDefa
 /**
  * The bound `RoomService.post` hands its post. A post from an agent named by a
  * header nothing verifies is kept as an outsider's (DOR-3107; trust first
- * covers only a verified own agent's unknown marks), with any marks and Wi-Fi
+ * covers only a verified own agent's unknown marks), with any marks and network
  * hold it came with, so neither reading can loosen the other.
  *
  * @param unverifiedAgent - The post is from an agent nothing verified.
@@ -295,7 +295,7 @@ export class RoomEntryWriter {
        * post so the turns it starts are held to it. Only a tool post a verified
        * session made carries one; never derived from `input.sessionId`, which a
        * request body can name. `'runtime-default'` holds the turns to the
-       * runtime's default: a person's post from Wi-Fi (DOR-3037).
+       * runtime's default: a person's post from the network (DOR-3037).
        */
       authorLevel?: PostAuthorBound;
       /**
@@ -377,7 +377,7 @@ export class RoomEntryWriter {
     // Marks kept without a level (an unverified caller's, or an unknown
     // sender's) are written in the insert's own transaction (DOR-3107): a post
     // whose marks could not be written must not land and read as trusted later.
-    // A post held to the default (a person's or an agent's from Wi-Fi,
+    // A post held to the default (a person's or an agent's from the network,
     // DOR-3037) says so on its row the same way, so the hold outlives a restart.
     const kept = opts?.authorLevel;
     const keptMarks = typeof kept === 'object' && 'marks' in kept ? kept.marks : undefined;

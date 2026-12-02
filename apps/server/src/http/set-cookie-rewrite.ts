@@ -2,7 +2,7 @@
  * Rewrite every `Set-Cookie` a response sends, whichever way it is set:
  * `setHeader`, `appendHeader`, or the headers given to `writeHead`. Shared by
  * the listeners that rename DorkOS's sign-in cookies for where a request came
- * from: the Wi-Fi listener (`services/core/lan-access/lan-cookies.ts`) and a
+ * from: the network listener (`services/core/lan-access/lan-cookies.ts`) and a
  * hub (`services/core/hub/hub-cookies.ts`).
  *
  * @module http/set-cookie-rewrite

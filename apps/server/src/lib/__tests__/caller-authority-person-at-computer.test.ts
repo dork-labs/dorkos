@@ -3,7 +3,7 @@
  * decide whether this computer can be reached from the web. Only the owner,
  * using the app: a browser session of the owner at this computer or on an
  * encrypted connection (DOR-3172), or the open gate at this computer with no
- * credential at all. Never plain-`http` Wi-Fi or the relay.
+ * credential at all. Never plain-`http` network or the relay.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 

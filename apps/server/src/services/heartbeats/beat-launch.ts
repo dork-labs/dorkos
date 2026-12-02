@@ -52,7 +52,7 @@ export interface BeatLaunchRequest {
   account?: string;
   /** The ceiling the beat carries when it reads words written under a turn mark (DOR-3036). */
   permissionCeiling?: TurnPermissionCeiling;
-  /** A Wi-Fi hold the beat carries on from what it reads, as a mark (DOR-3561). */
+  /** A network hold the beat carries on from what it reads, as a mark (DOR-3561). */
   carriedMarks?: { outsider: true };
   /** Heartbeats stopped: a turn still waiting to start is taken back. */
   signal?: AbortSignal;

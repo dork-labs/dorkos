@@ -32,7 +32,7 @@ import { ingressOf, type RequestIngress } from '../services/core/remote/ingress-
 export interface RequestFacts extends TransportFacts {
   /**
    * Which listener admitted this request: `direct` for the main one, otherwise
-   * the marked listener (managed remote access, the own tunnel, Wi-Fi). The two
+   * the marked listener (managed remote access, the own tunnel, the network). The two
    * ngrok ones forward from loopback, so a policy deciding whether a person is
    * at this machine must read this, never the peer alone.
    */

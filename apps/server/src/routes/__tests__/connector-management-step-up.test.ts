@@ -208,7 +208,7 @@ describe('connected-app decision confirmation', () => {
     expect(reviews.resolve).not.toHaveBeenCalled();
   });
 
-  it('keeps approving a review from Wi-Fi refused', async () => {
+  it('keeps approving a review from the network refused', async () => {
     const res = await owner
       .call('post', '/api/connectors/reviews/review-a/decision', 'wifi')
       .send({ decision: 'approved' });

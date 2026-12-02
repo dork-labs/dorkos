@@ -8,7 +8,7 @@
  * - {@link personProof}: whether an HTTP request proves the person who owns this DorkOS. Only the
  *   owner's own session cookie does. This computer's open gate (`isOwner` with login off) does not:
  *   any program here can reach it with no agent headers, and it must not mint `person` authority.
- *   Nor does a request from Wi-Fi that the shared Wi-Fi hold holds (DOR-5070): a to-do runs at
+ *   Nor does a request from the network that the shared network hold holds (DOR-5070): a to-do runs at
  *   the agent's own level, so it follows the same rule as a message from that device.
  *
  * @module services/todos/caller
@@ -53,7 +53,7 @@ export function callerAgentId(
 /**
  * Whether a request proves the owner in person: no agent identity, no approval token, the
  * owner's own session cookie (the sign-in, or the step-up that leaves the same cookie), and not
- * a Wi-Fi request the Wi-Fi hold holds. From Wi-Fi only a sign-in the owner let run agents
+ * a network request the network hold holds. From the network only a sign-in the owner let run agents
  * proves the person, the same rule every path that starts a turn asks (`wifiTurnHeld`).
  *
  * @param facts - The request's facts.
@@ -68,7 +68,7 @@ export function personProof(
 }
 
 /**
- * Whether a request is the owner's own sign-in on a Wi-Fi device the Wi-Fi hold holds (DOR-5070,
+ * Whether a request is the owner's own sign-in on a network device the network hold holds (DOR-5070,
  * Security's option 1): their cookie, from the app's own page, on a device not let run agents.
  * It never proves the person ({@link personProof} stays false), so it mints no `person`
  * authority. The capability mount hands it to a `person-held` capability as a request fact

@@ -57,7 +57,7 @@ describe('allowing a document route waits for the owner', () => {
     }
   );
 
-  it('keeps allowing a route from Wi-Fi refused', async () => {
+  it('keeps allowing a route from the network refused', async () => {
     const res = await owner
       .call('put', '/api/canvas/docs/northwind-doc/routes/northwind-orders/grant', 'wifi')
       .send(body);

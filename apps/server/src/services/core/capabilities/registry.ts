@@ -366,7 +366,7 @@ export function composeRegistry(
         );
       }
 
-      // A cancel window or Wi-Fi reach lets a call skip a protection; only the
+      // A cancel window or network reach lets a call skip a protection; only the
       // reviewed ids may declare one (`declarations/narrow-declarations.ts`).
       assertNarrowDeclarations(capability);
       if (!id.startsWith(`${domain.name}.`)) {

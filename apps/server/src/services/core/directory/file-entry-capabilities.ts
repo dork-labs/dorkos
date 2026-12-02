@@ -15,8 +15,8 @@
  * own runtime's tools, so these doors give it nothing. Every path keeps the hand
  * routes' checks exactly: confined to `cwd` by `resolveWithinCwd` (a `..` walk
  * or a symlinked parent is refused), and the chat's top folder is never
- * replaced, deleted or moved. From another device on the Wi-Fi, all of them
- * stay refused by the Wi-Fi level (`wifi-level.ts`), as before.
+ * replaced, deleted or moved. From another device on the network, all of them
+ * stay refused by the network level (`wifi-level.ts`), as before.
  *
  * @module services/core/directory/file-entry-capabilities
  */

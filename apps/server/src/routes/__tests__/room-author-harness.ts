@@ -13,7 +13,7 @@
  *   the identity step would), login off.
  * - `unverified token`: an `X-DorkOS-Agent` token that resolves to nobody.
  * - `program key`: the owner's API key, login on.
- * - `Wi-Fi`: the owner's Wi-Fi sign-in, on the Wi-Fi route, login on.
+ * - `Wi-Fi`: the owner's network sign-in, on the network route, login on.
  *
  * @module routes/__tests__/room-author-harness
  */
@@ -88,7 +88,7 @@ export interface RoomAuthorInstall {
   asSharedKey(method: 'get' | 'post' | 'put' | 'patch' | 'delete', url: string): Test;
   /** A request with no session, login on and an owner present. */
   asNoSessionLoginOn(method: 'get' | 'post' | 'put' | 'patch' | 'delete', url: string): Test;
-  /** A request with no session over Wi-Fi or a tunnel, login off. */
+  /** A request with no session over the network or a tunnel, login off. */
   asUnsignedFrom(
     via: 'wifi' | 'own-tunnel',
     method: 'get' | 'post' | 'put' | 'patch' | 'delete',

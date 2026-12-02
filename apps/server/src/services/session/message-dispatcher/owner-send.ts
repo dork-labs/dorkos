@@ -41,7 +41,7 @@ export function isOwnersCleanSend(plan: DispatchPlan): boolean {
   if (launchCarriesWords(clientId, messageId) || launchCarriesHold(clientId, messageId)) {
     return false;
   }
-  // A Wi-Fi sign-in's hold, or any bound at all, reads as not the owner's own clean words.
+  // A network sign-in's hold, or any bound at all, reads as not the owner's own clean words.
   const heldToDefault = getMessageQueueStore()?.get(messageId)?.heldToDefault === true;
   return launchCeiling(clientId, messageId, turn.permissionCeiling, heldToDefault) === undefined;
 }

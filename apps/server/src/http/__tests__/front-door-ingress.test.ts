@@ -1,7 +1,7 @@
 /**
- * The Wi-Fi listener is a second front-door server, and it must mark every
+ * The network listener is a second front-door server, and it must mark every
  * request and upgrade it takes, so the request classifier names a phone on
- * Wi-Fi by its route. Real sockets, because an upgrade never runs the request
+ * the network by its route. Real sockets, because an upgrade never runs the request
  * handler and so needs its own mark.
  */
 import { once } from 'node:events';
@@ -75,10 +75,10 @@ async function upgrade(port: number): Promise<void> {
 }
 
 describe('createFrontDoorServer ingress marking', () => {
-  // Purpose: a request from another machine through the Wi-Fi listener must
+  // Purpose: a request from another machine through the network listener must
   // read as `wifi`, or the classifier can only say "network" and session route
   // binding has nothing to bind to.
-  it('marks requests and upgrades from another machine on the Wi-Fi listener', async () => {
+  it('marks requests and upgrades from another machine on the network listener', async () => {
     const { port, upgrades } = await serve('wifi', '192.168.1.40');
     const res = await fetch(`http://127.0.0.1:${port}/ingress`);
     expect(await res.json()).toEqual({ ingress: 'wifi' });
@@ -88,10 +88,10 @@ describe('createFrontDoorServer ingress marking', () => {
     expect(ingressOf(upgrades[0]!)).toBe('wifi');
   });
 
-  // Purpose: the Wi-Fi listener binds every interface while the main one binds
+  // Purpose: the network listener binds every interface while the main one binds
   // `::1` on macOS, so a client dialing 127.0.0.1 (the desktop shell, a tab at
   // 127.0.0.1) lands here. It is this computer and must stay unmarked.
-  it('leaves a loopback peer on the Wi-Fi listener unmarked', async () => {
+  it('leaves a loopback peer on the network listener unmarked', async () => {
     for (const peer of ['127.0.0.1', '::ffff:127.0.0.1', '::1']) {
       const { port, upgrades } = await serve('wifi', peer);
       const res = await fetch(`http://127.0.0.1:${port}/ingress`);

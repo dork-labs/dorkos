@@ -1,9 +1,9 @@
 /**
- * The owner's sign-in on a Wi-Fi device not let run agents (DOR-5070) gives an agent no work
+ * The owner's sign-in on a network device not let run agents (DOR-5070) gives an agent no work
  * (Security, 2026-11-25): every promise is an agent's, and a change or a Not yet can wake it, so
  * the promise doors refuse that device `person_only` with one fixed sentence. A real owner account
- * backs the check, as the Wi-Fi hold reads it; `todo-promises.test.ts` keeps the install with no
- * owner, where the same Wi-Fi request is no held device and behaves as before.
+ * backs the check, as the network hold reads it; `todo-promises.test.ts` keeps the install with no
+ * owner, where the same network request is no held device and behaves as before.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -29,7 +29,7 @@ const fixtureServer = fixtureTarget.server;
 /** The one sentence a held device reads, whatever it asked. */
 const HELD = 'Give an agent work at this computer, or let this device run agents.';
 
-describe("an agent's promise from a held Wi-Fi device", () => {
+describe("an agent's promise from a held network device", () => {
   let db: Db;
   let service: TodoPromiseService;
   let confirm: TodoConfirm;
@@ -39,7 +39,7 @@ describe("an agent's promise from a held Wi-Fi device", () => {
     db = createTestDb();
     authHome = mkdtempSync(join(tmpdir(), 'dorkos-promises-held-'));
     // The real config and auth stores, in a throwaway home: the host guard reads the one, the
-    // Wi-Fi hold the other.
+    // network hold the other.
     initConfigManager(authHome);
     initAuth(db, authHome);
     db.insert(user)
@@ -68,8 +68,8 @@ describe("an agent's promise from a held Wi-Fi device", () => {
     const app = honoGroupListener(
       [capabilityGroup(todoPromiseWriteDomain, { todoPromiseWriteDeps: deps })],
       {
-        // Stand in for the Wi-Fi listener and the session gate: the owner's own sign-in, on a
-        // Wi-Fi device they did not let run agents.
+        // Stand in for the network listener and the session gate: the owner's own sign-in, on a
+        // network device they did not let run agents.
         before: (c, next) => {
           markIngress(c.env.incoming, 'wifi');
           c.set('user', {

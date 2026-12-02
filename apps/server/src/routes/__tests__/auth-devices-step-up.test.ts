@@ -41,7 +41,7 @@ describe('device confirmation through the auth endpoints', () => {
         ).toBeNull();
       }
     );
-    it('keeps other-device sign-out from Wi-Fi refused', async () => {
+    it('keeps other-device sign-out from the network refused', async () => {
       await owner.renew('wifi');
       const res = await owner
         .call('post', `/api/auth/${action}`, 'wifi')

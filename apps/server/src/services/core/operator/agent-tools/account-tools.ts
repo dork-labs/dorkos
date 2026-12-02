@@ -17,7 +17,7 @@ import { jsonContent, structuredJsonContent } from '../../agent-tool-kit/agent-t
 import type { CoreToolReach } from './core-tool-reach.js';
 
 /**
- * Refused in a turn that read words DorkOS cannot vouch for (a Wi-Fi sign-in's
+ * Refused in a turn that read words DorkOS cannot vouch for (a network sign-in's
  * hold), ceiling or not (Security on #3201, DOR-3289): the
  * answer carries account ids, plan, credits and spend, and the turn could post
  * it where the stranger reads. Read from the turn's own record: its mark or its outside-words

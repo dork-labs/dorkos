@@ -2,10 +2,10 @@
  * DOR-4982 (A5): MCP server switches and checks, removing a connection from the
  * list, stopping a chat's task, the agent computer's power and sign-in, and a
  * package preview name a thing instead of an action. Each rename answers a
- * device on the Wi-Fi as its old path did, read through the real central list,
+ * device on the network as its old path did, read through the real central list,
  * which no rule here needed editing for: the one rule that named an old path
  * (`/api/connectors/connections/...`) names the new one by the same prefix.
- * The one signed Wi-Fi reach row that moved keeps its values exactly.
+ * The one signed network reach row that moved keeps its values exactly.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -14,7 +14,7 @@ import reach from '../../../../http/hand-routes/wifi-reach.baseline.json' with {
 
 const split = (line: string) => line.split(' ') as [string, string];
 
-/** What a request from the Wi-Fi gets, through the real refusal. */
+/** What a request from the network gets, through the real refusal. */
 function now(line: string) {
   const [method, path] = split(line);
   const facts = {
@@ -27,7 +27,7 @@ function now(line: string) {
   return refusal?.surface;
 }
 
-describe('the Wi-Fi level after the A5 renames', () => {
+describe('the network level after the A5 renames', () => {
   it.each([
     [
       undefined,
@@ -58,7 +58,7 @@ describe('the Wi-Fi level after the A5 renames', () => {
       'POST /api/marketplace/packages/p1/preview',
       'POST /api/marketplace/packages/p1/previews',
     ],
-  ])('answered Wi-Fi with %s for %s, as %s answers now', (surface, old, renamed) => {
+  ])('answered the network with %s for %s, as %s answers now', (surface, old, renamed) => {
     expect(now(old)).toBe(surface);
     expect(now(renamed)).toBe(surface);
   });

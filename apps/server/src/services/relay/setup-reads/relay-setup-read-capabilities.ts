@@ -28,7 +28,7 @@
  *
  * Each list keeps its hand route's order (`routes/relay-adapter-lists.ts` until
  * now): connections in config-file order, kinds in the catalog's order, chat
- * routes newest first. A Wi-Fi sign-in reads them as before.
+ * routes newest first. A network sign-in reads them as before.
  *
  * @module services/relay/setup-reads/relay-setup-read-capabilities
  */

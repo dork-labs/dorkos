@@ -748,7 +748,7 @@ describe('a pause between a queued turn’s start and its first model request (D
   });
 
   it('keeps the author and every mark on the rerun, never the resumer’s (Security Must 2)', async () => {
-    // A Wi-Fi hold (held to the default) and a chat-recorded outsider mark. No
+    // A network hold (held to the default) and a chat-recorded outsider mark. No
     // chat ceiling, so the default level can only come from the row's own hold.
     setQueuedChatCeilingResolver(undefined);
     setQueuedChatHoldResolver(() => true);

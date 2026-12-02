@@ -19,7 +19,7 @@
  *
  * None of the hand routes asked who was calling, so none is person-only and
  * none has a permission area: an agent or a key reaches them as before, now
- * also through `dorkos call`, and gets no MCP tool for them. A Wi-Fi sign-in
+ * also through `dorkos call`, and gets no MCP tool for them. A network sign-in
  * answered the three writes on purpose, so each declares `handler-rules` with
  * no rule of its own (`http/hand-routes/wifi-reach.baseline.json`), and reads
  * the list as before.

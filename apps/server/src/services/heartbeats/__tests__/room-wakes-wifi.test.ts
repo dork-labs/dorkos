@@ -1,5 +1,5 @@
 /**
- * A room post a person wrote from Wi-Fi wakes no beat when its turn is refused
+ * A room post a person wrote from the network wakes no beat when its turn is refused
  * (DOR-3037): a beat runs at the agent's own level, so it would answer the post
  * uncapped. The same post written at this computer still wakes one.
  */
@@ -25,7 +25,7 @@ describe('shouldWakeForRefusal', () => {
     expect(shouldWakeForRefusal(agent, 'mention', post('here-1'), 'depth', AUTHORS)).toBe(true);
   });
 
-  it('wakes none for a post written from Wi-Fi', () => {
+  it('wakes none for a post written from the network', () => {
     noteEntryHeldToDefault('wifi-1');
     expect(shouldWakeForRefusal(agent, 'mention', post('wifi-1'), 'depth', AUTHORS)).toBe(false);
   });

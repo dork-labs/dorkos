@@ -28,9 +28,9 @@
  * router builds those writes and the owner test (`profileDoorDeps` in
  * `routes/profile.ts`), so the upload and these doors share one copy.
  *
- * ## Wi-Fi
+ * ## Network
  *
- * A Wi-Fi sign-in changed its own profile on the hand routes, so each declares
+ * A network sign-in changed its own profile on the hand routes, so each declares
  * `handler-rules` with no rule of its own
  * (`http/hand-routes/wifi-reach.baseline.json`). No MCP surface.
  *

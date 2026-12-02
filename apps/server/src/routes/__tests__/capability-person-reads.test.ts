@@ -160,7 +160,7 @@ describe('a person reads an area agents are Blocked in (DOR-4978)', () => {
     return target.mount(honoGroupListener({ path: '/', routes }, before ? { before } : {}));
   }
 
-  /** A request the gate asked a credential of (Wi-Fi), with this caller, if any. */
+  /** A request the gate asked a credential of (the network), with this caller, if any. */
   function gated(caller?: {
     credential: 'cookie' | 'api-key';
     sessionId?: string;

@@ -2,7 +2,7 @@
  * The bound a person's post into a room starts its turn at (DOR-3088, Security's G2 for to-do
  * turns in the Direct chat).
  *
- * - A Wi-Fi sign-in's post is held to the runtime's default, as before (`wifiTurnBound`).
+ * - A network sign-in's post is held to the runtime's default, as before (`wifiTurnBound`).
  * - While to-dos are on (`DORKOS_TODOS_ENABLED`), on an install with an owner account, a post
  *   into a Direct chat that does not prove the owner (`personProof`: their own sign-in) is held to
  *   the stranger's bound too. A program at this computer can post as the person without their
@@ -62,7 +62,7 @@ export function unprovenDirectChatBound(
 }
 
 /**
- * The ceiling a person's turn in one session carries, as the spread a dispatch takes: the Wi-Fi
+ * The ceiling a person's turn in one session carries, as the spread a dispatch takes: the network
  * hold, or the stranger's bound for a message into a Direct chat's own session that doesn't prove
  * the owner ({@link unprovenDirectChatBound}). For the doors that reach a session without a room
  * post: a widget's action, a mini app's forward.

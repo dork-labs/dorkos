@@ -7,7 +7,7 @@
  * in or out, a callback another site calls, a sign-in handshake that sets a
  * cookie, an HTML page, the health and docs routes, or the invoke endpoint
  * every capability already runs through. One more holds writes the app makes
- * from Wi-Fi on purpose until the mount can tell an API key from a person
+ * from the network on purpose until the mount can tell an API key from a person
  * (`network-reachable`, DOR-5267), and three confirm-first connector writes
  * wait until the mount can hand a confirm what was bound at the ask
  * (`confirm-binds-at-ask`, DOR-5540). Three approval answers stay until
@@ -34,7 +34,7 @@ export type HandRouteCategory =
   | 'health-docs'
   | 'invoke'
   /**
-   * A write reachable from Wi-Fi by design, held by hand until the mount can
+   * A write reachable from the network by design, held by hand until the mount can
    * tell an API key from a person (A5, DOR-5267). Security's ruling, 2026-11-25.
    */
   | 'network-reachable'
@@ -397,7 +397,7 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     reason: "The API reference page's files.",
   },
 
-  // Scheduled-task writes the app makes from Wi-Fi on purpose (Security, DOR-5267).
+  // Scheduled-task writes the app makes from the network on purpose (Security, DOR-5267).
   {
     method: 'POST',
     path: '/api/tasks',

@@ -15,8 +15,8 @@
  *   for the owner to confirm it's them on the "Confirm it's you" sheet, and the
  *   front-door and owner bars run again then. **Not now** stops spending, so it
  *   runs at once.
- * - **`person-held` from Wi-Fi**: the owner may say Not now from their phone,
- *   as they always could. Use credits from Wi-Fi is refused by the front-door
+ * - **`person-held` from the network**: the owner may say Not now from their phone,
+ *   as they always could. Use credits from the network is refused by the front-door
  *   bar before anything is held.
  *
  * The answer is a record row, written only when it changes the choice.

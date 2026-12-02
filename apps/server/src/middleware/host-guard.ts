@@ -27,7 +27,7 @@
  *    boundary; the official Docker image sets this, and its behaviour is
  *    unchanged.
  * 3. **Otherwise enforce.** The request's host name must be loopback, listed in
- *    `DORKOS_TRUSTED_HOSTS`, the live tunnel host, or, while Wi-Fi access is
+ *    `DORKOS_TRUSTED_HOSTS`, the live tunnel host, or, while network access is
  *    open, this computer's own `.local` name or network address. Anything else
  *    gets a 403.
  *

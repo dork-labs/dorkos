@@ -61,7 +61,7 @@ describe('provider key confirmation', () => {
     }
   );
 
-  it('keeps saving one from Wi-Fi refused', async () => {
+  it('keeps saving one from the network refused', async () => {
     const res = await owner.call('put', PATH, 'wifi').send({ secret: SECRET });
     expect(res.status).toBe(403);
     expect(res.body.heldActionId).toBeUndefined();

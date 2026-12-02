@@ -1,7 +1,7 @@
 /**
  * The to-do doors (DOR-3088), served by the capability mount (DOR-4978): views and the badge,
  * person authority only with proof, an app window asked to step up before it writes, agents and
- * programs refused, the owner's held Wi-Fi sign-in given only the no-owner allowance, and a
+ * programs refused, the owner's held network sign-in given only the no-owner allowance, and a
  * source's marks read by the server, never the body.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -41,7 +41,7 @@ describe('to-do routes', () => {
   let todos: TodoService;
   /** Whether the request carries the owner's own session cookie; flipped per test. */
   let proven: boolean;
-  /** Whether the request is the owner's sign-in on a held Wi-Fi device (DOR-5070); flipped per test. */
+  /** Whether the request is the owner's sign-in on a held network device (DOR-5070); flipped per test. */
   let heldOwner: boolean;
   /** The to-do whose turn has run, for "Show work". */
   let workedOn: string | undefined;
@@ -105,7 +105,7 @@ describe('to-do routes', () => {
             workSessionOf: (todoId) => (todoId === workedOn ? 'session-work' : null),
           },
         }),
-        // So are the writes, person-only and person-held from Wi-Fi.
+        // So are the writes, person-only and person-held from the network.
         capabilityGroup(todoWriteDomain, {
           todoWriteDeps: {
             todos,
@@ -124,8 +124,8 @@ describe('to-do routes', () => {
         }),
       ],
       {
-        // Stand in for the session gate and the Wi-Fi listener: the owner's cookie at this
-        // computer, or their sign-in on a Wi-Fi device they did not let run agents.
+        // Stand in for the session gate and the network listener: the owner's cookie at this
+        // computer, or their sign-in on a network device they did not let run agents.
         before: (c, next) => {
           if (c.req.header(AGENT_IDENTITY_HEADER)) {
             c.set('agentIdentity', { agentPath: '/agents/ana', displayName: 'ana', createdAt: '' });
@@ -248,8 +248,8 @@ describe('to-do routes', () => {
     });
   });
 
-  describe('the owner on a Wi-Fi device not let run agents (DOR-5070)', () => {
-    /** A to-do the proven person made, then the request becomes the held Wi-Fi owner. */
+  describe('the owner on a network device not let run agents (DOR-5070)', () => {
+    /** A to-do the proven person made, then the request becomes the held network owner. */
     async function made(assignee: Record<string, string>, what = 'Call the bank'): Promise<string> {
       prove();
       const res = await request(fixtureServer).post('/api/todos').send({ what, assignee });

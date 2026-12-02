@@ -95,7 +95,7 @@ vi.mock('../../../../core/credential-env.js', () => ({
   resolveClaudeCredentialEnv: vi.fn().mockResolvedValue({}),
 }));
 
-// Chats that carry a mark that holds (a Wi-Fi sign-in's), as `marksOf` reads them; every other
+// Chats that carry a mark that holds (a network sign-in's), as `marksOf` reads them; every other
 // chat reads its real marks.
 const heldChats = vi.hoisted(() => new Set<string>());
 vi.mock('../../../../core/turn-power/turn-levels.js', async (importOriginal) => {

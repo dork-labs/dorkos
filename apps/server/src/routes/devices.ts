@@ -8,7 +8,7 @@
  *   whose gate asked for no password sees the owner's.
  * - `DELETE /sessions/:id`: sign one out. Your own current one from anywhere;
  *   any other only from the owner at this computer or on an encrypted
- *   connection ({@link requirePersonAtThisComputer}, DOR-3172), so a Wi-Fi
+ *   connection ({@link requirePersonAtThisComputer}, DOR-3172), so a network
  *   sign-in, which anyone on that network can copy, cannot sign the owner's
  *   other devices out. The desk itself never needs a sign-in to undo it.
  * - `DELETE /sessions`: the same bar. Signs out every sign-in but the one
@@ -200,7 +200,7 @@ export function createDevicesRoutes(auth: () => Auth | undefined = getAuth): Hon
   });
 
   /**
-   * The bar for approving a Wi-Fi device or letting one run agents: the owner,
+   * The bar for approving a network device or letting one run agents: the owner,
    * signed in, at this computer by the classifier's verdict (never an
    * encrypted route, never a header), from one of this server's own pages.
    */

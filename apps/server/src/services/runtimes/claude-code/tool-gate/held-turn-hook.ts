@@ -1,7 +1,7 @@
 /**
  * A held turn asks about the calls the folder's own allow rules would have run (DOR-3204).
  *
- * A turn held for words DorkOS cannot vouch for (a stranger's message, a Wi-Fi sign-in, a teammate,
+ * A turn held for words DorkOS cannot vouch for (a stranger's message, a network sign-in, a teammate,
  * a chat or spin-off one of those reached: `heldForOutsider`) runs Claude Code in Default mode. Default
  * still honours the `permissions.allow` lines in the folder's `.claude/settings*.json`, so a rule
  * such as `Bash(python3 *)` would run that command without ever reaching `canUseTool`, and the

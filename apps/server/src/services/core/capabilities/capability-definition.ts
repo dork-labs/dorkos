@@ -81,14 +81,14 @@ export interface CapabilityDeps {
  *   `agent.resume` stays refused.
  * - `person-held`: a person's own action they may take from another device on
  *   purpose. Only a person-only capability (`surfaces.http.audience: 'person'`)
- *   may declare it, and the mount holds it to the Wi-Fi hold: from a device
+ *   may declare it, and the mount holds it to the network hold: from a device
  *   the owner did not let run agents, the request never proves the owner
  *   (`context.request.ownerProven` is false) and says so
  *   (`context.request.heldWifiOwner`), so the handler can give no more than its
  *   no-owner allowance.
- * - `handler-rules`: a hand route that answered Wi-Fi on purpose, moved onto
+ * - `handler-rules`: a hand route that answered the network on purpose, moved onto
  *   the mount (DOR-4978). The mount lets the call through and the handler's
- *   own Wi-Fi rules decide: no raise, no standing yes, the turn limit, no
+ *   own network rules decide: no raise, no standing yes, the turn limit, no
  *   reason on a held Deny, each read from `context.request.fromWifi` or
  *   `context.request.wifiTurnHeld`. It grants nothing the hand route did not:
  *   each moved route's reach and rules are pinned by method and path in
@@ -425,8 +425,8 @@ export interface CapabilityDefinition<
     context: CapabilityInvocationContext
   ) => Promise<CapabilityPreflightResult>;
   /**
-   * Whether a sign-in on the network (Wi-Fi) may run this `act` or
-   * `destructive` capability over HTTP, and on what terms. A Wi-Fi sign-in
+   * Whether a sign-in on the network may run this `act` or
+   * `destructive` capability over HTTP, and on what terms. A network sign-in
    * reads, and acts at the computer (DOR-2969), unless the capability declares
    * a mode (ADR 261125-114705, decision 3); see {@link CapabilityWifiMode}.
    * The registry allows each mode only on the ids `WIFI_MODE_CAPABILITY_IDS`

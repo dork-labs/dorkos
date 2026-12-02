@@ -146,7 +146,7 @@ beforeAll(async () => {
   initAuth(db, dir);
   configManager.set('auth', { enabled: false });
   const listener = composedListener(new MainRequestAdmission(), withCanvasDocReads(deps, db));
-  // A test-only header stands in for the Wi-Fi listener's own ingress mark.
+  // A test-only header stands in for the network listener's own ingress mark.
   fixture.mount((req, res) => {
     if (req.headers['x-test-ingress'] === 'wifi') markIngress(req, 'wifi');
     // With no password asked here, a request naming no caller is the owner in
@@ -450,17 +450,17 @@ describe('document work review over the mounted app', () => {
     expect(signedIn.status).toBe(200);
   });
 
-  it('lets a person replay and clear from Wi-Fi: one run under an allowed route', async () => {
+  it('lets a person replay and clear from the network: one run under an allowed route', async () => {
     allowTasks();
     const expired = await work('expired');
-    // Wi-Fi takes no password; a device signs in by code (DOR-4744).
+    // The network takes no password; a device signs in by code (DOR-4744).
     const wifi = (await wifiSignInCookie(getAuth()!, 'localhost')).split('; ');
     // A replay asks an agent to run, so the device must be one the owner let run agents.
     db.update(session).set({ wifiAgentTurnsAt: new Date() }).where(eq(session.route, 'wifi')).run();
     const replayed = await act(expired, 'replay').set('x-test-ingress', 'wifi').set('Cookie', wifi);
     expect(replayed.status).toBe(200);
     const pending = replayed.body.nextBatchId as string;
-    // The replayed work becomes in-doubt work in its turn, and Wi-Fi can clear it.
+    // The replayed work becomes in-doubt work in its turn, and the network can clear it.
     db.update(canvasDocBatches)
       .set({ status: 'in_doubt' })
       .where(eq(canvasDocBatches.batchId, pending))
@@ -469,10 +469,10 @@ describe('document work review over the mounted app', () => {
     expect(cleared.status).toBe(200);
   });
 
-  it('runs in-doubt work again from Wi-Fi once the person confirms it may repeat', async () => {
+  it('runs in-doubt work again from the network once the person confirms it may repeat', async () => {
     allowTasks();
     const uncertain = await work('in_doubt');
-    // Wi-Fi takes no password; a device signs in by code (DOR-4744).
+    // The network takes no password; a device signs in by code (DOR-4744).
     const wifi = (await wifiSignInCookie(getAuth()!, 'localhost')).split('; ');
     // A replay asks an agent to run, so the device must be one the owner let run agents.
     db.update(session).set({ wifiAgentTurnsAt: new Date() }).where(eq(session.route, 'wifi')).run();

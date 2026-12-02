@@ -1,8 +1,8 @@
 /**
- * When a Wi-Fi sign-in was last used, for its 12-hour idle limit (DOR-4744;
+ * When a network sign-in was last used, for its 12-hour idle limit (DOR-4744;
  * `./session-route.ts` reads it).
  *
- * The session gate stamps `session.last_active_at` each time a Wi-Fi sign-in
+ * The session gate stamps `session.last_active_at` each time a network sign-in
  * works, at most once per {@link WIFI_ACTIVITY_WRITE_MS}, straight on the row.
  * The limit is counted on the server, so a device cannot keep its sign-in alive
  * by saying it was busy. Better Auth's own renewal is not used for this: it
@@ -24,7 +24,7 @@ const lastWrite = new Map<string, number>();
 const MAX_REMEMBERED = 1000;
 
 /**
- * Record that a Wi-Fi sign-in was just used.
+ * Record that a network sign-in was just used.
  *
  * @param sessionId - The session's id.
  * @param now - The current time, for tests.

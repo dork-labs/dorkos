@@ -1,5 +1,5 @@
 /**
- * Which Wi-Fi requests hold the turns they start (DOR-3242): every one, except
+ * Which network requests hold the turns they start (DOR-3242): every one, except
  * the owner's own verified sign-in from the app's own page. An API key, no
  * sign-in, a teammate, an agent, a sign-in made on another route, or a request
  * another page sent is still held to the runtime's default, as DOR-3037 made it.
@@ -16,7 +16,7 @@ vi.mock('../index.js', () => ({
 
 import { createDb, runMigrations, session, user, type Db } from '@dorkos/db';
 
-/** Wi-Fi sign-ins on the owner's account; `allowed` are the ones let run agents. */
+/** Network sign-ins on the owner's account; `allowed` are the ones let run agents. */
 function seedSessions(allowed: readonly string[]): void {
   const db = createDb(':memory:');
   runMigrations(db);
@@ -58,7 +58,7 @@ const OWNER_ON_WIFI: RequestUser = {
   route: 'wifi',
 };
 
-/** A request's facts: from Wi-Fi unless `ingress` says otherwise. */
+/** A request's facts: from the network unless `ingress` says otherwise. */
 function facts(
   user: RequestUser | undefined,
   headers: Record<string, string> = {},
@@ -84,7 +84,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('a Wi-Fi device runs agents only once the owner allowed it at the computer', () => {
+describe('a network device runs agents only once the owner allowed it at the computer', () => {
   const fromAppPage = facts(OWNER_ON_WIFI, {
     origin: `http://${HOST}`,
     'sec-fetch-site': 'same-origin',
@@ -126,7 +126,7 @@ describe('a Wi-Fi device runs agents only once the owner allowed it at the compu
   });
 });
 
-describe('the owner signed in on Wi-Fi, on an allowed device, is not held', () => {
+describe('the owner signed in on the network, on an allowed device, is not held', () => {
   it('runs a turn from the app page as at the desk', () => {
     const own = facts(OWNER_ON_WIFI, {
       origin: `http://${HOST}`,
@@ -142,7 +142,7 @@ describe('the owner signed in on Wi-Fi, on an allowed device, is not held', () =
   });
 });
 
-describe('everything else on Wi-Fi is still held', () => {
+describe('everything else on the network is still held', () => {
   const held: [string, RequestFacts][] = [
     ['no sign-in', facts(undefined)],
     ['an API key', facts({ userId: 'owner-1', credential: 'api-key', credentialId: 'k1' })],
@@ -169,7 +169,7 @@ describe('everything else on Wi-Fi is still held', () => {
     expect(wifiTurnHeld(facts(OWNER_ON_WIFI))).toBe(true);
   });
 
-  it('never holds a request that did not come over Wi-Fi', () => {
+  it('never holds a request that did not come over the network', () => {
     expect(wifiTurnHeld(facts(undefined, {}, 'direct'))).toBe(false);
     expect(wifiTurnHeld(facts({ ...OWNER_ON_WIFI, userId: 'teammate-1' }, {}, 'direct'))).toBe(
       false

@@ -13,7 +13,7 @@ import type { Options } from '@anthropic-ai/claude-agent-sdk';
 vi.mock('../../../../../lib/logger.js', () => ({
   logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
-// Which chats carry a mark that holds (a Wi-Fi sign-in's), as `marksOf` would read them; the
+// Which chats carry a mark that holds (a network sign-in's), as `marksOf` would read them; the
 // real `marksHold` decides.
 const held = vi.hoisted(() => new Set<string>());
 vi.mock('../../../../core/turn-power/turn-levels.js', () => ({

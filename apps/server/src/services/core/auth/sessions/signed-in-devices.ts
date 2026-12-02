@@ -36,7 +36,7 @@ interface SessionRow {
 }
 
 /**
- * Whether a row is still a live sign-in: unexpired, and for Wi-Fi not past its
+ * Whether a row is still a live sign-in: unexpired, and for the network not past its
  * 12-hour idle limit, which ends it as surely as its expiry (DOR-4744).
  */
 function isLiveRow(row: SessionRow, now: number): boolean {
@@ -270,7 +270,7 @@ export async function signOutOtherSessions(
 
 /**
  * Sign out every one of a person's sign-ins made away from this computer (the
- * tunnel, managed access, Wi-Fi, any other route), except `keepSessionId`.
+ * tunnel, managed access, the network, any other route), except `keepSessionId`.
  * Sign-ins at this computer stay.
  *
  * @param auth - The Better Auth instance.

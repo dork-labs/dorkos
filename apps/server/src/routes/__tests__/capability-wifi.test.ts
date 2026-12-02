@@ -1,6 +1,6 @@
 /**
  * The `handler-rules` network mode (DOR-4978; Security t2d, architect t1m):
- * the mount's one Wi-Fi rule lets it through, and compose takes it behind a
+ * the mount's one network rule lets it through, and compose takes it behind a
  * caller bar (the only mode it takes there), never with an MCP surface, and
  * never with the account-owner hold.
  */
@@ -25,7 +25,7 @@ afterEach(() => {
   for (const [id, mode] of saved) listed.set(id, mode);
 });
 
-/** List one id for a mode, as a Wi-Fi batch's reviewed edit would. */
+/** List one id for a mode, as a network batch's reviewed edit would. */
 function listFor(id: string, mode: CapabilityWifiMode): void {
   listed.set(id, mode);
 }

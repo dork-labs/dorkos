@@ -113,7 +113,7 @@ const REFUSALS = Object.fromEntries(
 
 /**
  * Why this caller may not act, or `undefined` for a person at this computer
- * (or the owner over an encrypted connection). The owner on plain-http Wi-Fi is
+ * (or the owner over an encrypted connection). The owner on plain-http network is
  * told where to go, not that only they can do it.
  */
 function personRefusal(c: Context<ApiEnv>): RouteRefusal | undefined {

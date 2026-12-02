@@ -154,7 +154,7 @@ export interface VerifyRequestAuthOptions {
   sessionFreshness?: 'server-store';
   /**
    * Skip the session-cookie leg, so only a valid bearer key can prove an
-   * identity. `/mcp` and A2A set it on the Wi-Fi route (DOR-2969): a Wi-Fi
+   * identity. `/mcp` and A2A set it on the network route (DOR-2969): a network
    * sign-in is never an agent tool's credential there.
    */
   ignoreSessionCookie?: boolean;
@@ -372,7 +372,7 @@ export const AUTH_REQUIRED_BODY = { error: 'Unauthorized', code: 'AUTH_REQUIRED'
 /**
  * The session gate's `401`, saying how to sign in: on a hub, with a DorkOS
  * account (`services/core/hub/hub-sign-in.ts`), since a hub has no passwords;
- * over Wi-Fi, with a one-time code from this computer (DOR-4744), since Wi-Fi
+ * over the network, with a one-time code from this computer (DOR-4744), since the network
  * takes no password. Elsewhere the app's own sign-in form.
  *
  * @param ingress - The listener the request came in on, when known.

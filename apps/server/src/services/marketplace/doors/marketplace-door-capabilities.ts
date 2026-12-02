@@ -8,7 +8,7 @@
  * None of them changes what runs or who may do what, so any caller the session
  * gate let in may call them, as on the hand routes: the CLI an agent runs
  * (`dorkos cache prune`, `dorkos marketplace check-files`) calls them too. A
- * sign-in on the network (Wi-Fi) may as well (`handler-rules`, with no rule of
+ * sign-in on the network may as well (`handler-rules`, with no rule of
  * its own, `http/hand-routes/wifi-reach.baseline.json`). Raising a card only
  * asks a person; deciding it stays the person's hand route. No MCP surface.
  *

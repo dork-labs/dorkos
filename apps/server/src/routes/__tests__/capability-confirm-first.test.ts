@@ -77,7 +77,7 @@ describe('Use credits waits for the owner to confirm it’s them', () => {
     expect(record).toHaveBeenCalledExactlyOnceWith(true, false);
   });
 
-  it('takes Not now from a Wi-Fi sign-in, and refuses Use credits there before holding', async () => {
+  it('takes Not now from a network sign-in, and refuses Use credits there before holding', async () => {
     const yes = await owner.call('put', PATH, 'wifi').send({ useCredits: true });
     expect(yes.status).toBe(403);
     expect(yes.body.code).toBe('operator_only');

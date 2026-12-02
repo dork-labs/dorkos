@@ -96,7 +96,7 @@ export function principalTurnOf(principal: ServerPrincipalProof | undefined): {
 
 /**
  * A connected-app card the turn's outside words raised, saying so (DOR-3969): the card gets the
- * `outside-words` reason, unless it already names one (a paid run's or Wi-Fi's), which it keeps.
+ * `outside-words` reason, unless it already names one (a paid run's or the network's), which it keeps.
  *
  * @param serviceAction - The card's connected-app action, if any.
  * @param forOutsideWords - Whether the permission gate asked because of the turn's outside words.

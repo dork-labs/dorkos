@@ -18,9 +18,9 @@
  * a refused caller hears nothing about its body and a person's bad body
  * answers the hand route's own `400`.
  *
- * ## Wi-Fi
+ * ## Network
  *
- * A Wi-Fi sign-in marked its Inbox read on the hand routes, so each declares
+ * A network sign-in marked its Inbox read on the hand routes, so each declares
  * `handler-rules` with no rule of its own
  * (`http/hand-routes/wifi-reach.baseline.json`). No MCP surface.
  *

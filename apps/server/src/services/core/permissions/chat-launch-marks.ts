@@ -11,7 +11,7 @@
  * - **Any origin that is not our own** (`isOwnLaunchOrigin`): outside.
  * - **A chat another chat's message opened**: marked when the opening message's
  *   stored sender level carries a mark, or its sending chat was itself launched
- *   from outside or, as below, opened by a person during a Wi-Fi sign-in.
+ *   from outside or, as below, opened by a person during a network sign-in.
  * - **A chat an agent launched** (`session_start`): it must have been started
  *   from a chat (`session_started_by` kind `chat`); a launch with no starting
  *   chat came through the external `/mcp` server or HTTP, unverified, and counts
@@ -19,11 +19,11 @@
  * - **A room turn's chat**: outside unless its room is found, is not bridged to
  *   a chat app, is not a space's copy, holds no post from an author outside this
  *   computer (or with no author record), holds no post whose kept marks carry
- *   one, and holds no post held to the runtime's default (a Wi-Fi sign-in's,
+ *   one, and holds no post held to the runtime's default (a network sign-in's,
  *   `room_entries.held_to_default`, read only where that column exists). A
  *   superset of the post that started it: entries do not record which one did.
  * - **A chat a person opened** (`interactive`, or no origin recorded): marked
- *   when any Wi-Fi sign-in was live as the chat was made (signed in no later
+ *   when any network sign-in was live as the chat was made (signed in no later
  *   than the chat was made, and expiring no earlier). A chat is not linked to
  *   the sign-in that opened it, so this errs toward keeping it capped.
  *
@@ -54,7 +54,7 @@ import { isOwnLaunchOrigin, openingMessageMarked } from './existing-chats-raise.
 /** The natural-key prefix of an author outside this computer (`author-registry.ts`). */
 const EXTERNAL_AUTHOR_PREFIX = 'platform:';
 
-/** The route a Wi-Fi sign-in's session records (`session.route`, DOR-2969). */
+/** The route a network sign-in's session records (`session.route`, DOR-2969). */
 const WIFI_ROUTE = 'wifi';
 
 /**
@@ -73,7 +73,7 @@ export type ChatLaunchMarked = (sessionId: string, launchOrigin: string | null) 
  * Whether a room is outside or holds a marked or outside post: bridged to a
  * chat app, a space's copy, holding a post from an author outside this
  * computer (or with no author record), a post whose kept marks carry one, or a
- * post held to the runtime's default (a Wi-Fi sign-in's). What a room turn's
+ * post held to the runtime's default (a network sign-in's). What a room turn's
  * chat is judged by, and what decides whether a room's own lines may name the
  * owner's accounts (re-seat, Security Must 7).
  *
@@ -163,7 +163,7 @@ export function chatLaunchMarks(db: Db, cacheRooms = false): ChatLaunchMarked {
     return seat === undefined || roomMarked(seat.roomId);
   };
 
-  /** Whether a Wi-Fi sign-in was live when a chat was made; unknown when it was made is not. */
+  /** Whether a network sign-in was live when a chat was made; unknown when it was made is not. */
   const madeDuringWifiSignIn = (sessionId: string): boolean => {
     const row = db
       .select({ createdAt: sessionMetadata.createdAt })
@@ -189,7 +189,7 @@ export function chatLaunchMarks(db: Db, cacheRooms = false): ChatLaunchMarked {
     );
   };
 
-  /** Whether a chat that sent or started another was itself launched from outside, or over Wi-Fi. */
+  /** Whether a chat that sent or started another was itself launched from outside, or over the network. */
   const starterOutside = (sessionId: string): boolean => {
     const row = db
       .select({ origin: sessionMetadata.launchOrigin })

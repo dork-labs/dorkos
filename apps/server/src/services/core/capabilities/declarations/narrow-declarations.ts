@@ -28,11 +28,11 @@ export const CANCEL_WINDOW_CAPABILITY_IDS: ReadonlySet<string> = new Set([
  *   on the network must be able to take: pausing an agent, and stopping a chat
  *   or one of its background tasks (DOR-4978).
  * - `person-held`: a person's own to-do writes, which the app makes from any
- *   device on purpose (DOR-5070); the mount holds them to the Wi-Fi hold. And
+ *   device on purpose (DOR-5070); the mount holds them to the network hold. And
  *   the owner's answer to the credits offer, which a phone could always give:
  *   Not now runs; Use credits is confirm-first, and the front-door bar refuses
- *   it from Wi-Fi before anything is held.
- * - `handler-rules`: a hand route that answered Wi-Fi on purpose, once it
+ *   it from the network before anything is held.
+ * - `handler-rules`: a hand route that answered the network on purpose, once it
  *   moves (DOR-4978). Each id joins here with its batch, and its route must be
  *   a `handler-rules` row of `http/hand-routes/wifi-reach.baseline.json`,
  *   which holds the one-line reason and the rules its handler keeps
@@ -48,7 +48,7 @@ export const WIFI_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityWifiMode> =
   ['todos.change_promise', 'person-held'],
   ['todos.confirm_promise', 'person-held'],
   ['heartbeat.choose_triage_credits', 'person-held'],
-  // Wi-Fi batch 1 (DOR-4978): each a `handler-rules` row whose handler keeps no rule.
+  // Network batch 1 (DOR-4978): each a `handler-rules` row whose handler keeps no rule.
   ['notifications.mark_all_read', 'handler-rules'],
   ['notifications.mark_read', 'handler-rules'],
   ['push.save_subscription', 'handler-rules'],
@@ -74,7 +74,7 @@ export const WIFI_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityWifiMode> =
   ['profile.link_identity', 'handler-rules'],
   ['profile.unlink_identity', 'handler-rules'],
   ['read-cursors.advance', 'handler-rules'],
-  // Wi-Fi batch 2 (DOR-4978): each a `handler-rules` row whose handler keeps no rule.
+  // Network batch 2 (DOR-4978): each a `handler-rules` row whose handler keeps no rule.
   ['marketplace.clear_cache', 'handler-rules'],
   ['marketplace.prune_cache', 'handler-rules'],
   ['marketplace.review_held_back', 'handler-rules'],
@@ -168,10 +168,10 @@ export function assertNarrowDeclarations(
   if (capability.wifi === 'person-held' && capability.surfaces.http?.audience !== 'person') {
     throw new Error(`Capability registry: "${id}" is person-held, so only a person may call it.`);
   }
-  // handler-rules keeps its Wi-Fi rules over HTTP only, so it has no MCP surface (DOR-4978).
+  // handler-rules keeps its network rules over HTTP only, so it has no MCP surface (DOR-4978).
   if (capability.wifi === 'handler-rules' && capability.surfaces.mcp !== undefined) {
     throw new Error(
-      `Capability registry: "${id}" keeps its Wi-Fi rules over HTTP only, so it has no MCP surface.`
+      `Capability registry: "${id}" keeps its network rules over HTTP only, so it has no MCP surface.`
     );
   }
   // handler-rules takes no account-owner hold (DOR-4978).
@@ -227,7 +227,7 @@ function assertCallerBar(
     fail('has the person bar, so it names its own copy');
   }
   if (surfaces.mcp !== undefined) fail('has a caller bar, so it has no MCP surface');
-  // A hand route behind its bar that answered Wi-Fi keeps doing so (Security
+  // A hand route behind its bar that answered the network keeps doing so (Security
   // t2d, DOR-4978); the census pins which routes those are.
   if (capability.wifi !== undefined && capability.wifi !== 'handler-rules') {
     fail('has a caller bar, so its only network mode is handler-rules');

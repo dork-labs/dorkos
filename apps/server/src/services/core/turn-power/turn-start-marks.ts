@@ -1,6 +1,6 @@
 /**
  * How a conversation's latest turn STARTED (DOR-4693): with the outsider mark (a stranger's hold,
- * a Wi-Fi sign-in's, a mark carried on from earlier work, a continuation of a held turn) or clean.
+ * a network sign-in's, a mark carried on from earlier work, a continuation of a held turn) or clean.
  * A read during the turn adds the mark later (`markRunningTurnOutsider`) and never writes here, so
  * a check can tell a page the agent read from a turn somebody outside started. Written only as a
  * turn starts, under the id it was sent with and the conversation's first id; kept in memory and

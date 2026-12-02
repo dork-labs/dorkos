@@ -7,7 +7,7 @@ import {
  * Whether a chat's latest turn read words DorkOS cannot vouch for, kept on the
  * chat's row so it outlives a restart (DOR-3037).
  *
- * A turn a Wi-Fi sign-in started (or a stranger's) runs at the runtime's
+ * A turn a network sign-in started (or a stranger's) runs at the runtime's
  * default at most. Every turn that later picks the same chat up on its own,
  * with nobody newly asking — an approval's answer delivered, an automatic
  * resume or handoff after a usage limit, a nudge after a sign-in, a wake after

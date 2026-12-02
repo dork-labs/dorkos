@@ -102,7 +102,7 @@ const strangerHeld = new Set<string>();
 const entryLevels = new Map<string, TurnPermissionLevel>();
 /** Marks kept for posts whose level is unknown (`noteEntryMarks`). */
 const entryMarks = new Map<string, TurnMarks>();
-/** Posts whose turns are held to the runtime's default (a Wi-Fi sign-in's, DOR-3037); insertion-ordered. */
+/** Posts whose turns are held to the runtime's default (a network sign-in's, DOR-3037); insertion-ordered. */
 const heldEntries = new Set<string>();
 /** How many turns this process has sent on each conversation, so a per-turn count knows when a turn is new. */
 const turnSerials = new Map<string, number>();
@@ -130,7 +130,7 @@ export function lastTurnLevelOf(sessionId: string): TurnPermissionLevel | undefi
 
 /**
  * The level a conversation hands on to what its turn causes: a room post, a
- * chat message, a spin-off. Its latest turn's own power, without a Wi-Fi hold
+ * chat message, a spin-off. Its latest turn's own power, without a network hold
  * or its mark: neither follows the turn's words anywhere else. Only a teammate's
  * chain rides on. `undefined` when this process ran no turn on it.
  *
@@ -265,7 +265,7 @@ export function markedBoundOf(
 }
 
 /**
- * The Wi-Fi hold work a caller starts must carry, as the spread a launch takes, or empty when
+ * The network hold work a caller starts must carry, as the spread a launch takes, or empty when
  * the caller's turn holds none (DOR-3561). A mark, never a ceiling: the new turn keeps its level
  * and is refused raises, the same carry a spin-off's seat gets (`carryFrom`).
  *
@@ -438,7 +438,7 @@ export function entryMarksOf(entryId: string, roomId?: string): TurnMarks | null
 
 /**
  * Hold the turns a room post starts to the runtime's default: the post came
- * from somewhere DorkOS cannot vouch for, such as a Wi-Fi sign-in (DOR-3037).
+ * from somewhere DorkOS cannot vouch for, such as a network sign-in (DOR-3037).
  * Called as the post is written, before anything it triggers is dispatched.
  *
  * Kept in memory like the levels: a room's pending replies do not outlive the
@@ -576,7 +576,7 @@ export function entryLevelOf(entryId: string): TurnPermissionLevel | undefined {
 }
 
 /**
- * The level one turn runs at, marked when a Wi-Fi hold or a teammate's chain bound it. A
+ * The level one turn runs at, marked when a network hold or a teammate's chain bound it. A
  * continuation's hold bounds the power and marks nothing (`marksForTurn`, DOR-3203).
  */
 function levelForTurn(

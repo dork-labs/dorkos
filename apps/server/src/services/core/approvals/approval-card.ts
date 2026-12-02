@@ -210,7 +210,7 @@ export interface ApprovalAnswerScope {
   tier: CapabilityTier;
   /**
    * Whether this card is a person's yes to one paid run (DOR-4204 PR 2): it is
-   * answered only Allow once, by the owner in DorkOS, never from Wi-Fi.
+   * answered only Allow once, by the owner in DorkOS, never from the network.
    */
   spend: boolean;
 }

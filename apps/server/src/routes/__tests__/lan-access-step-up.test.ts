@@ -3,7 +3,7 @@ import { createLanAccessStatus } from '@dorkos/test-utils';
 import { createLanAccessRoutes } from '../lan-access.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
-describe('Wi-Fi access confirmation', () => {
+describe('Network access confirmation', () => {
   const status = createLanAccessStatus({ supported: true });
   const writeSetting = vi.fn();
   const owner = frontDoorStepUpHarness(() => [
@@ -33,7 +33,7 @@ describe('Wi-Fi access confirmation', () => {
     }
   );
 
-  it('keeps the Wi-Fi refusal before holding or writing', async () => {
+  it('keeps the network refusal before holding or writing', async () => {
     const res = await owner.call('post', '/api/lan-access', 'wifi').send({ enabled: true });
     expect(res.status).toBe(403);
     expect(writeSetting).not.toHaveBeenCalled();

@@ -23,7 +23,7 @@
  * this one path through (`services/core/auth/session-gate.ts`). In its place:
  *
  * 1. a direct loopback caller: the request classifier's `this-computer`, so no
- *    marked listener (Wi-Fi, a tunnel, the relay), no proxy forwarding header,
+ *    marked listener (the network, a tunnel, the relay), no proxy forwarding header,
  *    a loopback peer and `Host`, and no page elsewhere in `Origin`; and no
  *    agent identity or approval token;
  * 2. an `Origin` that is exactly the return page's own (the live statement's

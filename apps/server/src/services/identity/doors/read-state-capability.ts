@@ -18,9 +18,9 @@
  * makes, with its membership checks and broadcast; a room thread's is moved
  * only by the mini app showing it.
  *
- * ## Wi-Fi
+ * ## Network
  *
- * A Wi-Fi sign-in marked its own threads read on the hand route, so it
+ * A network sign-in marked its own threads read on the hand route, so it
  * declares `handler-rules` with no rule of its own
  * (`http/hand-routes/wifi-reach.baseline.json`). No MCP surface.
  *

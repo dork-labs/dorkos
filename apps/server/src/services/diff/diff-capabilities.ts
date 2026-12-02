@@ -119,7 +119,7 @@ export const diffAdvanceBaselineCapability = defineCapability({
     'Move a file’s diff base to what is on disk now, so the chat’s later edits diff from ' +
     'the reviewed state. Changes no file. Does nothing when the chat has no base for it.',
   // A review mark that changes no file and no power, so it is allowed from
-  // Wi-Fi like a read cursor (`wifi-level-census.test.ts`). Only a person
+  // the network like a read cursor (`wifi-level-census.test.ts`). Only a person
   // reviews: an agent marking its own edits reviewed would clear the badges
   // that tell the person what changed.
   tier: 'observe',

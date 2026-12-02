@@ -4,7 +4,7 @@
  * same body, answer and refusal the hand route had.
  *
  * Any caller the session gate let in may set it, as on the hand route, a
- * sign-in on the network (Wi-Fi) included (`handler-rules`, with no rule of its
+ * sign-in on the network included (`handler-rules`, with no rule of its
  * own, `http/hand-routes/wifi-reach.baseline.json`). No MCP surface. The write
  * itself is the config routes' purpose-built writer (`writeDefaultAgent` in
  * `routes/config.ts`), handed in by the composition layer, so this module

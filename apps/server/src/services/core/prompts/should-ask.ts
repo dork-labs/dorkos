@@ -25,7 +25,7 @@
  * ### Fails closed
  *
  * Sources live in memory beside the read record only (`live-outsider-turns.ts`). A mark a turn
- * started with (a carried mark, a continuation, a Wi-Fi hold, a stranger's message) has no
+ * started with (a carried mark, a continuation, a network hold, a stranger's message) has no
  * source, so the turn does not count as started clean, and asks. A restart forgets every source,
  * and a caller that names no turn (an external `/mcp` client) never qualifies. Sends elsewhere,
  * the destructive cancel window, the spend ask and every raise are untouched.

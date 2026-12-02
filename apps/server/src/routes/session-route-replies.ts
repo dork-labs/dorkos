@@ -2,7 +2,7 @@
  * Answers the chat routes (`sessions.ts` and its handler files) give, kept
  * here so those files stay small: a chat id that does not parse or names no
  * chat, why a message could not start its chat, an owner-only refusal, and the
- * refusal for a Wi-Fi sign-in raising a chat's permission mode (DOR-3037).
+ * refusal for a network sign-in raising a chat's permission mode (DOR-3037).
  * Every one is a problem document (DOR-4979).
  *
  * @module routes/session-route-replies
@@ -121,8 +121,8 @@ export function launchRefusalReply(c: Context<ApiEnv>, result: SessionLaunchRefu
 }
 
 /**
- * The refusal for a chat's permission mode raised from Wi-Fi, or `undefined`
- * when the request is not from Wi-Fi, names no mode, or does not raise it.
+ * The refusal for a chat's permission mode raised from the network, or `undefined`
+ * when the request is not from the network, names no mode, or does not raise it.
  * Measured against the chat's stored mode, else its runtime's default.
  *
  * @param c - The request context.

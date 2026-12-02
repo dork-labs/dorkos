@@ -264,7 +264,7 @@ describe('forwarding a comment', () => {
     expect(createEntryMarksStore(db).read(turn!.entry.roomId, res.body.id)).toBeNull();
   });
 
-  it('holds a forward from Wi-Fi to the default, as a person’s own post from Wi-Fi is', async () => {
+  it('holds a forward from the network to the default, as a person’s own post from the network is', async () => {
     pick(ANA_ID);
     const res = await request(server)
       .post(FORWARD)
@@ -631,7 +631,7 @@ describe('the forward agents setting', () => {
     });
   });
 
-  it('is refused from Wi-Fi, and so is the first-use Allow', () => {
+  it('is refused from the network, and so is the first-use Allow', () => {
     expect(
       matchWifiRefusedRoute('PUT', ['/api/extensions/desk/forward-agents'], false)
     ).toBeDefined();

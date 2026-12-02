@@ -251,7 +251,7 @@ describe('a destructive connected-app call from a turn that answered outside wor
     authorityBinding: { approvalScope: { digest: 'digest-a' } },
   } as unknown as CapabilityPreflightResult;
 
-  /** A Trusted install, a known agent, Wi-Fi closed; the stranger check is the live one. */
+  /** A Trusted install, a known agent, network access closed; the stranger check is the live one. */
   const sources: Omit<HoldEligibilitySources, 'strangerTurn'> = {
     trusted: () => true,
     describeAgent: async () => AGENT,

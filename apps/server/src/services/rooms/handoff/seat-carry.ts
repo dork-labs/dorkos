@@ -81,7 +81,7 @@ export function withRoomMarks(
 
 /**
  * What a chat's turn carries into a seat's (DOR-3397 scenario E): a stranger's words, the
- * ceiling every bound work it starts is held to, and a mark that holds. A Wi-Fi sign-in's hold
+ * ceiling every bound work it starts is held to, and a mark that holds. A network sign-in's hold
  * marks the seat's turn so every raise gate refuses it, and caps nothing (Security on DOR-3561):
  * a report must not launder the mark away, nor lower the seat's level.
  *

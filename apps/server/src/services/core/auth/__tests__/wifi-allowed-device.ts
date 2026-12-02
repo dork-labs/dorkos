@@ -1,12 +1,12 @@
 /**
- * A database where one Wi-Fi sign-in has "Run agents from this device" on
+ * A database where one network sign-in has "Run agents from this device" on
  * (DOR-4744), for tests of what the owner's own allowed device may do over
- * Wi-Fi. Hand it to a test's auth stand-in as `readAuthDb`.
+ * the network. Hand it to a test's auth stand-in as `readAuthDb`.
  */
 import { createDb, runMigrations, session, user, type Db } from '@dorkos/db';
 
 /**
- * An in-memory database with one owner and one allowed Wi-Fi sign-in.
+ * An in-memory database with one owner and one allowed network sign-in.
  *
  * @param userId - The owner's id.
  * @param sessionIds - The sign-ins to allow.

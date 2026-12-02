@@ -164,8 +164,8 @@ describe('POST /api/extensions/:id/start-work', () => {
     });
   });
 
-  it('holds a chat an extension starts to the runtime default from Wi-Fi, and not from here', async () => {
-    // A Wi-Fi sign-in is always a session cookie.
+  it('holds a chat an extension starts to the runtime default from the network, and not from here', async () => {
+    // A network sign-in is always a session cookie.
     signedInUser = { userId: 'owner', credential: 'cookie' };
     const wifi = await request(server)
       .post('/api/extensions/hello/start-work')

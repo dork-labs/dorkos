@@ -148,7 +148,7 @@ describe('isAtThisComputer', () => {
   it.each<IngressKind>(['own-tunnel', 'wifi', 'relay'])(
     'refuses the %s listener under any Host and any flag, where isLocalCaller admitted it',
     async (kind) => {
-      // F1 changed this: the own tunnel and Wi-Fi are other devices, so a
+      // F1 changed this: the own tunnel and the network are other devices, so a
       // loopback `Host` through them no longer reads as this computer, and the
       // container flag never widens a marked listener.
       viaIngress = kind;
@@ -189,7 +189,7 @@ describe('isOnEncryptedConnection', () => {
     }
   });
 
-  it('never counts plain-http Wi-Fi, the relay or this computer itself', async () => {
+  it('never counts plain-http network, the relay or this computer itself', async () => {
     for (const ingress of ['wifi', 'relay'] as const) {
       viaIngress = ingress;
       expect(await encrypted({ 'x-forwarded-proto': 'https' })).toBe(false);
@@ -217,7 +217,7 @@ describe('isOnEncryptedConnection', () => {
     mockEnv.DORKOS_TEST_RUNTIME = true;
     expect(isOnEncryptedConnection(facts('192.168.86.200', true))).toBe(true);
     expect(isOnEncryptedConnection(facts('192.168.86.200', false))).toBe(false);
-    // A TLS socket marked as Wi-Fi is still Wi-Fi.
+    // A TLS socket marked as the network is still the network.
     expect(isOnEncryptedConnection({ ...facts('192.168.86.200', true), ingress: 'wifi' })).toBe(
       false
     );

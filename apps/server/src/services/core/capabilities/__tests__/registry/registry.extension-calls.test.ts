@@ -131,7 +131,7 @@ describe('extension layer — the handler sees a narrowed call (DOR-2685 review)
   });
 });
 
-describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125-114705)', () => {
+describe('only a reviewed list runs from the network, each in its one mode (ADR 261125-114705)', () => {
   /** An `act` capability no list names, to smuggle a network mode onto. */
   function smuggler(id: `${string}.${string}`, surfaces: Record<string, unknown> = {}) {
     return defineCapability({

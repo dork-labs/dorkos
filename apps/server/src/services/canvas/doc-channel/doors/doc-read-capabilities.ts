@@ -24,7 +24,7 @@
  * Every refusal is the hand route's own status, code and sentence
  * (`doc-refusals.ts`), checked in the hand route's order, and the channel and
  * receipt reads count their outcomes in the document metrics as before. The
- * routes, work and file-save reads answer `Cache-Control: no-store`. A Wi-Fi
+ * routes, work and file-save reads answer `Cache-Control: no-store`. A network
  * device reads as it did; the file-save evidence stays refused from the
  * network by the central list (`wifi-level.ts`), before routing.
  *

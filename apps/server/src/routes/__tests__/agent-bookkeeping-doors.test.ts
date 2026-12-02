@@ -1,5 +1,5 @@
 /**
- * The doors Wi-Fi batch 2 moved onto the capability mount (DOR-4978): the
+ * The doors network batch 2 moved onto the capability mount (DOR-4978): the
  * package cache, a held-back package's card, a package's files check and the
  * default agent. An active agent still runs each one, as on the hand routes,
  * because none has a permission area. An agent whose access was turned off now

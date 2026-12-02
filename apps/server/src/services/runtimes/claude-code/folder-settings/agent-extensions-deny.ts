@@ -178,7 +178,7 @@ export function otherAgentsExtensionsDenyRules(
 
 /**
  * The home whose own extensions this launch may write: the turn's agent's,
- * unless the turn runs under a ceiling or carries a mark that holds (a Wi-Fi
+ * unless the turn runs under a ceiling or carries a mark that holds (a network
  * sign-in's, `marksHold`). Then its own mini apps are denied like every other
  * agent's: path trust runs those files without a click, so an edit there is a
  * raise, which a mark still holds back (Security S1 on #3280). It lowers

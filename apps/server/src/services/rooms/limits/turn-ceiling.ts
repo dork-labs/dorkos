@@ -1,7 +1,7 @@
 /**
  * What a room turn's triggering messages mean for it. A turn runs at its agent's set level, whoever
  * wrote what it answers (Dorian 2026-10-30, DOR-3440). One thing still bounds one: a post held to
- * the runtime's default because of who was calling (a Wi-Fi sign-in, DOR-3037). A teammate in a
+ * the runtime's default because of who was calling (a network sign-in, DOR-3037). A teammate in a
  * shared space (DOR-2955) adds a record for the space's monthly limit, which lowers nothing.
  *
  * @module server/services/rooms/limits/turn-ceiling
@@ -69,7 +69,7 @@ export type ReadEntry = Pick<RoomEntry, 'authorId'> & {
 /**
  * Whether any of these messages holds words from outside the team first-hand, by its own record,
  * whoever its author is: a mini app's post (kept with the outsider mark), a comment a mini app
- * forwarded (`via`), or a post held to the default for who was calling (a Wi-Fi sign-in).
+ * forwarded (`via`), or a post held to the default for who was calling (a network sign-in).
  *
  * Another agent's post written from a chat that had read outside words is left out on purpose:
  * it carries the outside-words note to the turn that answers it ({@link answersOutsideWords}),
@@ -116,7 +116,7 @@ export function strangerMarkForEntries(
 /**
  * The ceiling a turn this entry starts runs under, as the spread a `RoomTurnRequest` takes. A
  * teammate's only carries their mark (DOR-3036, `ceilingCarrying`). A post held to the default (a
- * person's from Wi-Fi, DOR-3037) is held to the runtime's default. Every other post has none.
+ * person's from the network, DOR-3037) is held to the runtime's default. Every other post has none.
  *
  * @param authors - The registry holding the stored author records.
  * @param entry - The entry that triggered the turn.
@@ -176,7 +176,7 @@ type AnsweredEntry = Pick<RoomEntry, 'id' | 'authorId'> & {
  * Whether any of these messages came from outside the team (DOR-4023): a stranger on a bridged
  * chat (or an author nobody can resolve), a mini app's post (kept with the outsider mark), a
  * comment a mini app forwarded (`via`: its page wrote the request), or a post held to the default
- * for who was calling (a Wi-Fi sign-in). Another agent's own post is not: it is inside the team.
+ * for who was calling (a network sign-in). Another agent's own post is not: it is inside the team.
  * But one it wrote from a chat that had read outside words carries them on (marks spread through
  * agent hops), so the turn it wakes counts them too.
  *

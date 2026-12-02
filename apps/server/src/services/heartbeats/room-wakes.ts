@@ -76,7 +76,7 @@ export function shouldWakeForRefusal(
   if (target?.kind !== 'agent' || !WAKING_REASONS.has(reason as TriggerReason)) return false;
   if (refusal === 'depth' && entry.cascadeRoot === entry.id) return false;
   if (isBeatRoomPost(entry.id)) return false;
-  // A post held to the default (a person's from Wi-Fi, DOR-3037) wakes no beat:
+  // A post held to the default (a person's from the network, DOR-3037) wakes no beat:
   // a beat runs at the agent's own level, so it would answer the post uncapped.
   if (entryHeldToDefault(entry.id, entry.roomId)) return false;
   const author = authors.getMany([entry.authorId]).get(entry.authorId);

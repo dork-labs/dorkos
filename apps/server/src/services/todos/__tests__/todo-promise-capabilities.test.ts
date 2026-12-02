@@ -62,7 +62,7 @@ async function call(
 }
 
 /**
- * Record a turn on `sessionId` held to the runtime default, as a Wi-Fi turn is, in a chat set to
+ * Record a turn on `sessionId` held to the runtime default, as a network turn is, in a chat set to
  * Ask first: a chat set to Full is not refused for its mark (DOR-3412, `todo-turn-marks`).
  */
 async function ranHeld(sessionId: string): Promise<void> {
@@ -217,7 +217,7 @@ describe('to-dos domain', () => {
       expect(result).toMatchObject({ ok: false, code: 'UNKNOWN_AGENT' });
     });
 
-    it('refuses a promise from a turn that read outsider words, such as a Wi-Fi turn (DOR-3037)', async () => {
+    it('refuses a promise from a turn that read outsider words, such as a network turn (DOR-3037)', async () => {
       await ranHeld('chat-held');
       const result = await call(
         deps,

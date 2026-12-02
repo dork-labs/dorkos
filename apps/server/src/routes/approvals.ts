@@ -628,7 +628,7 @@ export function createApprovalsRoutes(
       commit: async (confirming) => {
         const person = personFromFacts(confirming);
         if (!('facts' in person)) return person;
-        // The same Wi-Fi rule as the request: a confirmation finished on Wi-Fi allows nothing.
+        // The same network rule as the request: a confirmation finished on the network allows nothing.
         const wifi = refuseApprovalYesFromWifi(confirming);
         if (wifi) return refused(problemBody('not_from_wifi', { detail: wifi.error }));
         const spendAtConfirm = refuseSpend(confirming);
@@ -688,7 +688,7 @@ export function createApprovalsRoutes(
    * would have answered, so it meets the same person bars as a yes.
    */
   const deny = async (c: DecisionContext, authority: Person, reason: string | undefined) => {
-    // From Wi-Fi a Deny carries no reason: the agent reads it, in a turn that
+    // From the network a Deny carries no reason: the agent reads it, in a turn that
     // may run at its own level (DOR-3037). A bare Deny still lands, and so does
     // the owner's own reason (DOR-3242).
     if (reason?.trim() && wifiTurnHeld(honoRequestFacts(c))) {
@@ -713,13 +713,13 @@ export function createApprovalsRoutes(
 
   // POST /:id/decision -- a person's answer: once, always, or deny with a reason.
   // The order is the old grant's and deny's: the person bars, then (for anything
-  // but a deny) the Wi-Fi refusal, and only then the body's own checks.
+  // but a deny) the network refusal, and only then the body's own checks.
   router.post('/:id/decision', async (c) => {
     const authority = personOrRefuse(c);
     if (authority instanceof Response) return authority;
     const raw = readJsonBody(c, { emptyAs: {} });
     if ((raw as { answer?: unknown } | null)?.answer !== 'deny') {
-      // Wi-Fi may only deny (DOR-3648). That covers every narrower Wi-Fi bar:
+      // The network may only deny (DOR-3648). That covers every narrower network bar:
       // destructive (DOR-2969), raising what agents may do (DOR-3037) and a
       // paid run (DOR-4204 PR 2, Security Must 2).
       const wifi = refuseApprovalYesFromWifi(honoRequestFacts(c));

@@ -442,7 +442,7 @@ export function registerApprovalStepUpCases(): void {
       expect(approvals.answerScope(second.approvalId)?.state).toBe('pending');
     });
 
-    it('keeps Wi-Fi’s destructive and standing refusals', async () => {
+    it('keeps the network’s destructive and standing refusals', async () => {
       const once = ask();
       const always = await request(app('wifi'))
         .post(`/api/approvals/${once.approvalId}/decision`)
@@ -457,11 +457,11 @@ export function registerApprovalStepUpCases(): void {
       expect((await grant(once.approvalId, 'wifi')).status).toBe(403);
     });
 
-    it('allows nothing when a held yes is finished on Wi-Fi', async () => {
+    it('allows nothing when a held yes is finished on the network', async () => {
       const ticket = ask();
       const held = await grant(ticket.approvalId, 'own-tunnel');
       expect(held.status).toBe(428);
-      // Refused by the sheet (no password over plain Wi-Fi) or by the commit's own Wi-Fi rule.
+      // Refused by the sheet (no password over plain network) or by the commit's own network rule.
       const finished = await confirm(held.body.heldActionId, 'wifi');
       expect(finished.body.ok === true ? finished.body.result.code : finished.body.code).toMatch(
         /^(not_from_wifi|insecure_connection)$/
@@ -469,7 +469,7 @@ export function registerApprovalStepUpCases(): void {
       expect(approvals.answerScope(ticket.approvalId)?.state).toBe('pending');
     });
 
-    it('keeps passwords off plain-http Wi-Fi', async () => {
+    it('keeps passwords off plain-http network', async () => {
       const ticket = ask();
       const refused = await grant(ticket.approvalId, 'wifi');
       expect(refused.status).toBe(403);

@@ -93,7 +93,7 @@ describe('chat from the web confirmation', () => {
         expect(effect).toHaveBeenCalledOnce();
       }
     );
-    it('keeps the Wi-Fi refusal', async () => {
+    it('keeps the network refusal', async () => {
       expect(
         (await owner.call(method, `/api/session-relay${path}`, 'wifi').send(body)).status
       ).toBe(403);

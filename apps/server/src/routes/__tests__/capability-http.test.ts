@@ -527,7 +527,7 @@ describe('turning a request into input', () => {
       expect(retried.body).toEqual({ got: { agentId: 'a1' } });
     });
 
-    it('refuses an act capability from a Wi-Fi sign-in before it runs', async () => {
+    it('refuses an act capability from a network sign-in before it runs', async () => {
       const listener = serve(
         [demo('demo.act', { method: 'post', path: '/api/demo/{agentId}' }, 'act')],
         async (c, next) => {
@@ -619,7 +619,7 @@ describe('agent pause, served by the mount', () => {
   });
 });
 
-describe('agent pause from a Wi-Fi sign-in, through both doors', () => {
+describe('agent pause from a network sign-in, through both doors', () => {
   let registry: CapabilityRegistry;
   let pauses: AgentPauseService;
 
@@ -655,7 +655,7 @@ describe('agent pause from a Wi-Fi sign-in, through both doors', () => {
     vi.restoreAllMocks();
   });
 
-  /** The mount and the invoke endpoint, reached by the owner signed in over Wi-Fi. */
+  /** The mount and the invoke endpoint, reached by the owner signed in over the network. */
   function overWifi() {
     return target.mount(
       honoGroupListener(

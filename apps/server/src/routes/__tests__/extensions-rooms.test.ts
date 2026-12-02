@@ -347,14 +347,14 @@ describe('replying as the person', () => {
     expect(createEntryMarksStore(db).read(roomId, res.body.id)).toMatchObject({ outsider: true });
   });
 
-  it('from Wi-Fi, keeps the hold to the default on the row beside the outsider mark', async () => {
+  it('from the network, keeps the hold to the default on the row beside the outsider mark', async () => {
     const heldOf = (id: string) =>
       db
         .select({ held: roomEntries.heldToDefault })
         .from(roomEntries)
         .where(and(eq(roomEntries.roomId, roomId), eq(roomEntries.id, id)))
         .get()?.held;
-    // Wi-Fi always asks for a password: a signed-in person who is in the room,
+    // The network always asks for a password: a signed-in person who is in the room,
     // on a thread started after they joined.
     state.authEnabled = true;
     signedInUser = { userId: 'acct-wifi', credential: 'cookie' };
@@ -619,11 +619,11 @@ describe('choosing rooms', () => {
     expect((state.extensions.roomAccess as Record<string, string[]>).plain).toBeUndefined();
   });
 
-  it('is on the Wi-Fi refused list, so rooms are picked only at the computer', () => {
+  it('is on the network refused list, so rooms are picked only at the computer', () => {
     expect(
       matchWifiRefusedRoute('PUT', ['/api/extensions/social/room-access'], false)
     ).toMatchObject({ surface: 'host' });
-    // Reading the choice, replying and marking read stay allowed on Wi-Fi.
+    // Reading the choice, replying and marking read stay allowed on the network.
     expect(
       matchWifiRefusedRoute('GET', ['/api/extensions/social/room-access'], false)
     ).toBeUndefined();

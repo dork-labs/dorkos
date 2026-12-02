@@ -378,7 +378,7 @@ export function isPersonTurn(
 /**
  * Why a caller may not use a switch reserved for the owner in person:
  * `not-at-this-computer` for a request that is neither at this computer nor on
- * an encrypted connection (plain-`http` Wi-Fi, a bare network bind, the
+ * an encrypted connection (plain-`http` network, a bare network bind, the
  * relay), `not-a-person` for anything else that is not the owner using the app.
  */
 export type PersonAtThisComputerRefusal = 'not-at-this-computer' | 'not-a-person';
@@ -435,16 +435,16 @@ export function personHereRefusal(
  *
  * Where the owner connects from changes nothing (DOR-3172): signed in over the
  * own tunnel, managed remote access or DorkOS's own `https` listener, they get
- * exactly what they get at the desk. Plain-`http` Wi-Fi is
+ * exactly what they get at the desk. Plain-`http` network is
  * the exception, and it is about proof, not place: anyone on that network can
- * copy the sign-in cookie, so a Wi-Fi sign-in does not prove the owner well
+ * copy the sign-in cookie, so a network sign-in does not prove the owner well
  * enough for these.
  *
  * All of these must hold:
  *
  * - **At this computer** ({@link isAtThisComputer}), **or on an encrypted
  *   connection** ({@link isOnEncryptedConnection}) with the owner's own
- *   browser session. Never Wi-Fi, the relay, a hub (which has its own form of
+ *   browser session. Never the network, the relay, a hub (which has its own form of
  *   this bar), a bare network bind or a page on another site.
  * - **No agent identity and no approval token**, in every posture.
  * - **A person's own credential, or none at all.** With a proved identity it
@@ -480,7 +480,7 @@ export const NEEDS_PERSON_AT_THIS_COMPUTER = 'NEEDS_PERSON_AT_THIS_COMPUTER';
  * reached, who may sign in, the credentials it holds, where code may come
  * from): {@link requirePersonAtThisComputer}, as the refusal a route answers
  * with. One function, so every front-door route refuses the same callers in
- * the same words: plain-`http` Wi-Fi, the relay, an agent, an API key, and any
+ * the same words: plain-`http` network, the relay, an agent, an API key, and any
  * signed-in person who is not this install's owner. The owner signed in over
  * the own tunnel, managed remote access or DorkOS's own `https` listener
  * passes, as at the desk.

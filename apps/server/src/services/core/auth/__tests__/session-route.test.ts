@@ -36,7 +36,7 @@ describe('sessionWorksOn', () => {
     expect(sessionWorksOn({ route: 'local' }, null, NOW)).toBe(false);
   });
 
-  it('holds a Wi-Fi session to 7 days, and refuses one with no sign-in time', () => {
+  it('holds a network session to 7 days, and refuses one with no sign-in time', () => {
     const inUse = new Date(NOW);
     expect(
       sessionWorksOn(
@@ -55,7 +55,7 @@ describe('sessionWorksOn', () => {
     expect(sessionWorksOn({ route: 'wifi' }, 'wifi', NOW)).toBe(false);
   });
 
-  it('ends a Wi-Fi session left unused for 12 hours (DOR-4744)', () => {
+  it('ends a network session left unused for 12 hours (DOR-4744)', () => {
     const idle = WIFI_SESSION_IDLE_SECONDS * 1000;
     const signedIn = new Date(NOW - 2 * idle);
     const used = (ago: number) =>
@@ -68,7 +68,7 @@ describe('sessionWorksOn', () => {
     expect(used(idle + 1)).toBe(false);
   });
 
-  it('ends a Wi-Fi session with no use time, however new (DOR-4744)', () => {
+  it('ends a network session with no use time, however new (DOR-4744)', () => {
     for (const lastActiveAt of [null, undefined]) {
       expect(
         sessionWorksOn({ route: 'wifi', createdAt: new Date(NOW), lastActiveAt }, 'wifi', NOW)
@@ -86,7 +86,7 @@ describe('sessionWorksOn', () => {
     }
   });
 
-  it('a recent use never stretches a Wi-Fi session past 7 days', () => {
+  it('a recent use never stretches a network session past 7 days', () => {
     expect(
       sessionWorksOn(
         { route: 'wifi', createdAt: new Date(NOW - WEEK - 1), lastActiveAt: new Date(NOW) },

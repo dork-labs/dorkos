@@ -1,6 +1,6 @@
 /**
  * Messages held to the runtime's default level (DOR-3037): words DorkOS cannot
- * vouch for, such as a Wi-Fi sign-in's, carry `'runtime-default'` in their
+ * vouch for, such as a network sign-in's, carry `'runtime-default'` in their
  * turn's ceiling.
  *
  * Two things follow here. Their queue row is marked, so the hold survives a
@@ -59,7 +59,7 @@ export function heldMessageMayJoin(
 }
 
 /**
- * Whether words that carry a Wi-Fi hold as a mark (`MessageOpts.carriedMarks`, DOR-3561) may
+ * Whether words that carry a network hold as a mark (`MessageOpts.carriedMarks`, DOR-3561) may
  * land as asked rather than queue: a steer only into a turn on this session that already carries
  * the hold, since a running turn cannot be marked; a stage never, since it rides whatever turn
  * runs next. A mark lowers nothing, so the running turn's level is not compared.

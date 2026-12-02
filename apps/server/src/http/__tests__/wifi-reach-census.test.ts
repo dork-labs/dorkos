@@ -1,9 +1,9 @@
 /**
- * A route keeps its Wi-Fi reach when it moves onto the capability mount
+ * A route keeps its network reach when it moves onto the capability mount
  * (DOR-4978, ADR 261125-114705 decision 3; Security t2d, architect t1m).
  *
  * `../hand-routes/wifi-reach.baseline.json` pins, per method and path, what a
- * Wi-Fi caller met on each pending hand route: the central list (`list`), a
+ * network caller met on each pending hand route: the central list (`list`), a
  * refusal (`refused`, which the mount answers `not_from_wifi`), a read
  * (`observe`), or the handler's own rules (`handler-rules`, with the rules it
  * keeps). This census works out each moved route's reach with the functions
@@ -73,7 +73,7 @@ function samplePath(route: string): string {
   return route.replace(/:[A-Za-z]+(?:\{[^}]*\})?/g, 'x');
 }
 
-/** Whether the central Wi-Fi list refuses `METHOD /path` before routing. */
+/** Whether the central network list refuses `METHOD /path` before routing. */
 function listRefuses(entry: string): boolean {
   const [method, route] = entry.split(' ') as [string, string];
   return matchWifiRefusedRoute(method, [samplePath(route)], false) !== undefined;
@@ -85,7 +85,7 @@ function shapeOf(capability: CapabilityDefinition): string {
   return routeKey(http.method, honoPath(http.path));
 }
 
-/** What a Wi-Fi caller meets on a moved route, worked out as the server does. */
+/** What a network caller meets on a moved route, worked out as the server does. */
 function reachOf(entry: string, capability: CapabilityDefinition): Reach {
   if (listRefuses(entry)) return 'list';
   if (mountRefusesWifi(capability)) return 'refused';
@@ -102,7 +102,7 @@ const movedTo = (entry: string): CapabilityDefinition | undefined => {
 };
 const moved = rows.filter(([entry]) => movedTo(entry) !== undefined);
 
-describe('the Wi-Fi reach baseline', () => {
+describe('the network reach baseline', () => {
   it('holds its rows: 137, by reach (Security signed the first 122)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
@@ -159,14 +159,14 @@ describe('the Wi-Fi reach baseline', () => {
   });
 });
 
-describe('a moved route keeps its Wi-Fi reach', () => {
+describe('a moved route keeps its network reach', () => {
   it.each(moved)('%s', (entry, row) => {
     const capability = movedTo(entry)!;
     expect(reachOf(entry, capability)).toBe(row.reach);
     // The pass-through is declared, never inferred: a reachable act route says so.
     if (row.reach === 'handler-rules') expect(capability.wifi).toBe('handler-rules');
     else if (row.reach !== 'observe') expect(capability.wifi).toBeUndefined();
-    // Nothing may answer before the Wi-Fi line on a refused row: it must say not_from_wifi.
+    // Nothing may answer before the network line on a refused row: it must say not_from_wifi.
     if (row.reach === 'refused') {
       expect(capability.surfaces.http?.callerBar, 'caller bar').toBeUndefined();
       expect(capability.confirmFirst?.bar, 'front-door hold').not.toBe('front-door');
@@ -193,7 +193,7 @@ describe('a moved route keeps its Wi-Fi reach', () => {
     expect(missing).toEqual([]);
   });
 
-  it('asks a no-yes row to prove a no from Wi-Fi still runs', () => {
+  it('asks a no-yes row to prove a no from the network still runs', () => {
     expect(requiredProofs(['no-yes', 'no-reason-on-held-deny'])).toEqual([
       'no-yes',
       'no-reason-on-held-deny',
