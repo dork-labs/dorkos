@@ -69,7 +69,7 @@ const REFUSED: readonly [string, Method, string][] = [
   ['a new folder', 'post', '/api/directory'],
   ['a package install', 'post', '/api/marketplace/packages/p1/install'],
   ['revealing the MCP token', 'post', '/api/config/mcp/reveal-token'],
-  ['signing out everywhere', 'post', '/api/devices/sign-out-all'],
+  ['signing out everywhere', 'delete', '/api/devices/sessions'],
   ['MCP by cookie', 'post', '/mcp'],
   ['A2A by cookie', 'post', '/a2a'],
 ];

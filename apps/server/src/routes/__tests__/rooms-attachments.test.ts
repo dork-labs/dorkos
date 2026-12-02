@@ -29,6 +29,7 @@ import path from 'path';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { Db } from '@dorkos/db';
 import type { AuthorRecord } from '../../services/rooms/author-registry.js';
+import { viewerOfAuthor, viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 import { captureUncaughtExceptions } from './uncaught-exceptions.js';
 
 /**
@@ -63,6 +64,7 @@ let caller: AuthorRecord;
 
 vi.mock('../room-caller.js', () => ({
   resolveCaller: () => caller,
+  resolveCallerViewer: () => ({ author: caller, viewer: () => viewerOfAuthor(caller) }),
 }));
 
 /** The `uploads` block the route builds multer from. Mutable per test. */
@@ -133,7 +135,7 @@ describe('/api/rooms/:id/attachments', () => {
 
     const room = service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: ['/agents/ana'] },
-      human.id
+      viewerOf(service, human.id)
     );
     roomId = room.id;
 
@@ -182,7 +184,7 @@ describe('/api/rooms/:id/attachments', () => {
     });
 
     it('refuses an archived room', async () => {
-      service.updateRoom(roomId, human.id, { archived: true });
+      service.updateRoom(roomId, viewerOf(service, human.id), { archived: true });
 
       const res = await upload(TEXT, 'notes.log');
 

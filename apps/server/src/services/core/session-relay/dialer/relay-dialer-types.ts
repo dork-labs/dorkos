@@ -78,6 +78,8 @@ export interface RelayDialerDeps {
   onDevice?: (device: RelayDevice) => void;
   /** Told once when dials start failing with a refusal from the home, and again only after a new kind. */
   onHomeProblem?: (problem: RelayHomeRefusal) => void;
+  /** Told on every dial the home's address refused (401, or a home that failed the pinned key). */
+  onRefusedDial?: () => void;
   /** What this computer reports in `computer.status`, read per connection; none, no status. */
   report?: () => ComputerReportSource | null;
 }

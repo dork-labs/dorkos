@@ -39,9 +39,16 @@ text=$(cat "$wf")
     "$(awk '/^        env:$/ {e = 1; next} e && /^        run:/ {exit} e {print}' "$wf" | paste -sd'|' -)"
   check 'no PR-controlled field anywhere' 0 \
     "$(count 'label\.name\)?[^)]*\}\}|pull_request\.(title|body|head\.ref|user)|head_ref|label\.name \}\}' "$text")"
-  # P5: per-PR concurrency, cancel in progress.
-  check 'concurrency per PR, cancel in progress' 2 \
-    "$(count '^  group: required-workflows-on-label-\$\{\{ github\.event\.pull_request\.number \}\}$|^  cancel-in-progress: true$' "$text")"
+  # P5: per-PR concurrency, cancel in progress, held by the job and not the
+  # workflow. Two labels back to back (#4927, Dec 1: security-reviewed, then
+  # security-deep-reviewed a moment later): the second run's job is skipped by
+  # its `if`, and a skipped job never joins a job-level group, so the first
+  # run is not cancelled. A workflow-level group would cancel it.
+  check 'concurrency per PR, cancel in progress, at the job' 2 \
+    "$(count '^      group: required-workflows-on-label-\$\{\{ github\.event\.pull_request\.number \}\}$|^      cancel-in-progress: true$' "$text")"
+  check 'two labels back to back: no workflow-level concurrency' 0 "$(count '^concurrency:' "$text")"
+  check '... the job holds it, after its label if' 'if concurrency' \
+    "$(awk '/^  rerun:$/ {j = 1; next} j && /^    (if|concurrency):/ {sub(/:.*/, ""); gsub(/ /, ""); printf "%s ", $0} j && /^    runs-on:/ {exit}' "$wf" | sed 's/ $//')"
 }
 
 # The step, run on stubs.

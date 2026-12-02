@@ -18,7 +18,7 @@ describe('createHubMethods', () => {
     const calls: Array<[() => Promise<unknown>, ReturnType<typeof sent>]> = [
       [
         () => methods.listHubComputers(),
-        { url: '/api/hub/computers', method: 'GET', body: undefined },
+        { url: '/api/hub/computers?limit=200', method: 'GET', body: undefined },
       ],
       [
         () => methods.createHubLinkCode(),
@@ -86,10 +86,23 @@ describe('createHubMethods', () => {
       ],
     ];
     for (const [call, expected] of calls) {
-      const fetchMock = answer({});
+      const fetchMock = answer({ computers: [], nextCursor: null });
       await call();
       expect(sent(fetchMock)).toEqual(expected);
       expect(fetchMock.mock.calls[0]![1]).toMatchObject({ credentials: 'include' });
     }
+  });
+
+  it('reads every page of linked computers, in server order', async () => {
+    const pages = [
+      { computers: [{ computerId: 'c1' }], nextCursor: 'p1' },
+      { computers: [{ computerId: 'c2' }], nextCursor: null },
+    ];
+    const fetchMock = answer(null).mockImplementation(
+      async () => new Response(JSON.stringify(pages.shift()))
+    );
+    const { computers } = await methods.listHubComputers();
+    expect(computers.map((computer) => computer.computerId)).toEqual(['c1', 'c2']);
+    expect(fetchMock.mock.calls[1]![0]).toBe('/api/hub/computers?limit=200&cursor=p1');
   });
 });

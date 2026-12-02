@@ -13,7 +13,6 @@ import { Hono, type Context } from 'hono';
 import {
   SetSpendingLimitBodySchema,
   SetSpendingPriceBodySchema,
-  type SpendingSummary,
 } from '@dorkos/shared/connector-spending';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, sendProblem } from '@dorkos/http-kit';
@@ -21,11 +20,10 @@ import { honoRequestFacts } from '../http/request-facts.js';
 import {
   SPENDING_LIMIT_MAX_MICRO,
   SPENDING_MIN_MICRO,
-  SpendingMeterUnreadableError,
-  nextMonthStart,
   type SpendingStore,
 } from '../services/connectors/spending/spending-store.js';
-import { SPEND_CURRENCY, limitMoney, money } from '../services/connectors/spending/spend-copy.js';
+import { limitMoney, money } from '../services/connectors/spending/spend-copy.js';
+import { spendingSummary } from '../services/connectors/spending/spending-summary.js';
 import { problemRefusalUnlessOwner, type AccountOwnerWording } from './cloud-owner-bar.js';
 import { holdForStepUp } from './step-up-guard.js';
 import type { ActivityService } from '../services/activity/activity-service.js';
@@ -67,36 +65,6 @@ function parseAmount(
   return error === null ? micro : problem(c, 'invalid_request', { detail: error });
 }
 
-/** What the Spending block reads (spec §2.1); amounts are micro-unit strings. */
-function summary(spending: SpendingStore, now: Date): SpendingSummary {
-  const limitMicro = spending.limit();
-  const base = {
-    currency: SPEND_CURRENCY,
-    limitMicro: limitMicro === null ? null : String(limitMicro),
-    maxMicro: String(SPENDING_LIMIT_MAX_MICRO),
-    resetsAt: nextMonthStart(now).toISOString(),
-    prices: Object.fromEntries(
-      Object.entries(spending.prices()).map(([toolkit, micro]) => [toolkit, String(micro)])
-    ),
-  };
-  try {
-    const meter = spending.meter();
-    return {
-      ...base,
-      meterReadable: true,
-      month: meter.month,
-      usedMicro: String(meter.usedMicro),
-      leftMicro: limitMicro === null ? null : String(Math.max(0, limitMicro - meter.usedMicro)),
-      overMicro: limitMicro === null ? null : String(Math.max(0, meter.usedMicro - limitMicro)),
-      approximate: meter.estimated || meter.unknownRuns > 0,
-      byApp: meter.byApp.map((share) => ({ ...share, amountMicro: String(share.amountMicro) })),
-    };
-  } catch (error) {
-    if (!(error instanceof SpendingMeterUnreadableError)) throw error;
-    return { ...base, meterReadable: false };
-  }
-}
-
 /**
  * The spending routes.
  *
@@ -117,7 +85,7 @@ export function createConnectorSpendingRoutes(deps: ConnectorSpendingRouteDeps):
       summary,
     });
 
-  router.get('/', (c) => c.json(summary(spending, now())));
+  // GET / is `connectors.get_spending` on the capability mount, behind the owner's bar (DOR-4978).
 
   router.put('/limit', async (c) => {
     const refused = refusal(c);
@@ -131,7 +99,7 @@ export function createConnectorSpendingRoutes(deps: ConnectorSpendingRouteDeps):
     const apply = (caller: RequestFacts, confirmed = false) => {
       // Re-read: the limit may have moved while "Confirm it's you" was open.
       const before = spending.limit();
-      if (next === before) return { status: 200, body: summary(spending, now()) };
+      if (next === before) return { status: 200, body: spendingSummary(spending, now()) };
       spending.setLimit(next);
       record(
         caller,
@@ -140,7 +108,7 @@ export function createConnectorSpendingRoutes(deps: ConnectorSpendingRouteDeps):
           : `${before !== null && next < before ? 'Lowered' : 'Raised'} the monthly limit to ${limitMoney(next)}${confirmed ? ' · confirmed with password' : ''}`,
         'spending.limit_changed'
       );
-      return { status: 200, body: summary(spending, now()) };
+      return { status: 200, body: spendingSummary(spending, now()) };
     };
     // From "Ask every time" to a limit, or higher: more money may now leave with no card.
     const raises = next !== null && (current === null || next > current);
@@ -173,7 +141,8 @@ export function createConnectorSpendingRoutes(deps: ConnectorSpendingRouteDeps):
     if (next instanceof Response) return next;
     const current = spending.price(toolkit);
     const apply = (caller: RequestFacts, confirmed = false) => {
-      if (next === spending.price(toolkit)) return { status: 200, body: summary(spending, now()) };
+      if (next === spending.price(toolkit))
+        return { status: 200, body: spendingSummary(spending, now()) };
       spending.setPrice(toolkit, next);
       record(
         caller,
@@ -182,7 +151,7 @@ export function createConnectorSpendingRoutes(deps: ConnectorSpendingRouteDeps):
           : `Set ${toolkit}'s price to about ${money(next)} a run${confirmed ? ' · confirmed with password' : ''}`,
         'spending.price_set'
       );
-      return { status: 200, body: summary(spending, now()) };
+      return { status: 200, body: spendingSummary(spending, now()) };
     };
     // A first price, or a lower one, lets more runs through quietly: a raise in disguise.
     const loosens = next !== null && (current === null || next < current);

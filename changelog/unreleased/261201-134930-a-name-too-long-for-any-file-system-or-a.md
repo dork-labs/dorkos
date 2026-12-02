@@ -1,0 +1,8 @@
+---
+covers:
+  - 'fix(protected-paths): a name too long for any file system, or a path through a file, names nothing'
+---
+
+### Fixed
+
+- An agent's shell command with a very long word in it, or a path that runs through a file, is no longer stopped as one DorkOS couldn't check.

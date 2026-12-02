@@ -294,8 +294,8 @@ export const removeConnectionCapability = defineCapability({
   output: z.unknown(),
   surfaces: {
     http: {
-      method: 'post',
-      path: '/api/connectors/connections/{connectionId}/remove',
+      method: 'delete',
+      path: '/api/connectors/connections/{connectionId}/listing',
       success: 204,
       ...OWNER_BAR,
     },

@@ -10,7 +10,7 @@ import {
   type RoomHarness,
 } from '../../../rooms/__tests__/room-test-harness.js';
 import { LocalCommunityAdapter } from '../local-community-adapter.js';
-import { localCommunityIdentity } from '../register-local-community.js';
+import { localCommunityIdentity, localCommunityViewer } from '../register-local-community.js';
 
 /** The one agent this file can put on a roster, for the cases that need a second member. */
 export const AGENT_PATH = '/Users/planted/agents/ana';
@@ -35,6 +35,7 @@ export function setup(): {
     // The production resolver, not a stub — it reads the store, which is what
     // makes "the store will not answer" reachable below.
     resolveIdentity: localCommunityIdentity(harness.authors),
+    resolveViewer: localCommunityViewer(harness.authors),
   });
   return { adapter, harness, store };
 }

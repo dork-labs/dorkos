@@ -54,7 +54,7 @@ export function createTestDocRouteGroup(
       http.grants.configure(
         documentId,
         declaration,
-        http.actor(honoRequestFacts(c)),
+        http.actor(honoRequestFacts(c), 'write'),
         openerAgentId
       );
     } catch (error) {

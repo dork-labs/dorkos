@@ -76,7 +76,7 @@ router.post('/:id/attachments', (c) =>
     }
     // Also before the body: a non-member gets the same 404 every room read
     // gives, and an archived room refuses, both without reading a byte.
-    getRoomService().assertCanAttach(roomId, caller.id);
+    getRoomService().assertCanAttach(roomId, resolveCaller.viewer());
 
     // Read per request from the same config chat uses, so one setting governs
     // every upload in the product.
@@ -204,7 +204,7 @@ router.get('/:id/attachments/:attachmentId', (c) =>
     try {
       const caller = resolveCaller();
       const row = getAttachmentRowStore().get(roomId, c.req.param('attachmentId'));
-      if (!row || !getRoomService().canReadAttachment(roomId, caller.id, row)) {
+      if (!row || !getRoomService().canReadAttachment(roomId, resolveCaller.viewer(), row)) {
         return problem(c, 'attachment_not_found', { detail: 'No such file.' });
       }
 

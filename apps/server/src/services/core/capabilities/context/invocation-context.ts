@@ -159,6 +159,15 @@ export interface CapabilityInvocationContext {
    */
   turnSessionIds?: readonly string[];
   /**
+   * The tools the calling agent's runtime is not shown yet (the C12 groups, and compaction on
+   * a runtime that cannot compact). Set only by the loopback tools port, from its caller. Such
+   * a tool is not callable (security M3), so a tool that reaches another by name
+   * (`request_permission`) reads one of these as a tool that does not exist. A tool a person
+   * Blocked is not here: asking past Blocked is what `request_permission` is for (spec
+   * `agent-permissions` D8, D15). Informational, never an authorization.
+   */
+  runtimeHiddenToolNames?: ReadonlySet<string>;
+  /**
    * The invoking session's turn runs right now at a level where the status reads run unasked
    * (Never ask, Ask first, Accept edits: DOR-3971, DOR-4601), set only by the in-session server
    * from the live session. It only narrows what a read returns, never what may run, so a handler
@@ -338,6 +347,8 @@ export interface CapabilityHandlerContext {
   cwd?: string;
   /** See {@link CapabilityInvocationContext.turnSessionIds}. */
   turnSessionIds?: readonly string[];
+  /** See {@link CapabilityInvocationContext.runtimeHiddenToolNames}. */
+  runtimeHiddenToolNames?: ReadonlySet<string>;
   /** See {@link CapabilityInvocationContext.narrowedReads}. */
   narrowedReads?: true;
   /** See {@link CapabilityInvocationContext.sessionTurnFacts}. Only on the in-session server. */

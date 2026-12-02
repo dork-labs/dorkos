@@ -209,7 +209,7 @@ export type { PersistentDispatchArgs } from './dispatch/state.js';
 import { drainUnprojected } from './dispatch/unprojected-window.js';
 import { openTurnsForAsks } from './dispatch/asks-between-turns.js';
 import { resetPerTurnState } from './dispatch/per-turn-state.js';
-import { endSessionTimers } from './dispatch/session-timers.js';
+import { endSessionTimers, reportWorkEnded } from './dispatch/session-timers.js';
 
 /**
  * Every claude-code session that holds its process open, and the one path a
@@ -1230,6 +1230,8 @@ export class PersistentDispatch {
           since: Date.now(),
         });
       },
+      // DorkOS ended work this process held: the chat's line and next turn say why (DOR-3844).
+      onWorkEnded: reportWorkEnded(key),
       ...createPumpLaunchOptions(
         session,
         opts,
@@ -1312,23 +1314,19 @@ export class PersistentDispatch {
         // Session timers live in the process, so they end with it, and one
         // DorkOS took away still pending is owed a note to the agent (DOR-3755).
         endSessionTimers(key, session, change.to, bundle.pump.teardownReason);
+        const shuttingDown = change.to === 'cold' && bundle.pump.teardownReason === 'shutdown';
         // Work still held when DorkOS ends the process dies with it. Only a
         // shutdown keeps the record, for the next boot to wake the chat; every
         // other ending (the ceiling, an eviction, a replace, a slot reclaim)
-        // clears it, and the CLI's own "stopped" notice reaches the agent on
-        // its next turn. Waking for those could loop on a shell that never
-        // ends, every four hours.
-        if (
-          change.to === 'reaped' ||
-          (change.to === 'cold' && bundle.pump.teardownReason !== 'shutdown')
-        ) {
+        // clears it, and the chat is told why (`onWorkEnded`, DOR-3844).
+        // Waking for those could loop on a shell that never ends, every four hours.
+        if (change.to === 'reaped' || (change.to === 'cold' && !shuttingDown)) {
           this.clearBackgroundWork(key, bundle);
         }
         // With the process gone there is nothing left to end: a message held
         // for its work may run. Except at a server shutdown: the held row is
         // durable and is adopted after the next boot, and releasing it now
         // would launch it on a fresh process in the middle of the shutdown.
-        const shuttingDown = change.to === 'cold' && bundle.pump.teardownReason === 'shutdown';
         if (
           !shuttingDown &&
           (change.to === 'cold' || change.to === 'reaped' || change.to === 'crashed')

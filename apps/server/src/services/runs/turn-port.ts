@@ -169,6 +169,15 @@ export interface WordSource {
    */
   started?(id: string, run: TurnRun): void;
   /**
+   * Where a continuation of a run a restart cut keeps its words (T10b-2): its
+   * own `source_ref`, so the source builds the continuation's turn as it built
+   * the first. Absent, the continuation reads DorkOS's own words (`restart:`).
+   *
+   * @param id - The source's own id, from the dead run's `source_ref`.
+   * @param dead - The run a restart cut.
+   */
+  continuationRef?(id: string, dead: TurnRun): string;
+  /**
    * The run was cancelled before any turn of its own (a refusal at the door,
    * a throw, a `withdraw`, a lost start): a source that marked the run as sent
    * when it was saved rolls that mark back here (§3.9, an account's resume).
@@ -301,6 +310,24 @@ export interface SpaceTurnPortDeps {
   sessionEvents?: RunSessionEventsWatch;
   /** Whether a room turn's run is parked on a person (`runTurnWaitsOnPerson` on this computer). */
   waitsOnPerson?: (runId: string) => boolean;
+  /**
+   * Take the seed a person's move to another runtime saved for this chat's
+   * first message (ADR `261130-135004`), and the runtime it was saved for.
+   * Called inside the transaction that saves a person's message, so the seed
+   * moves into that run's saved start exactly once; the caller's own store
+   * keeps it until then. Absent, nothing is taken.
+   */
+  takeSeed?: (
+    sessionId: string,
+    runId: string
+  ) => { seedContext: string; runtime: string } | undefined;
+  /**
+   * Put back a seed {@link takeSeed} moved into a run that was cancelled
+   * before its turn, so the next first message carries it. Only the run that
+   * took it can (the hook checks the run id). Called inside the transaction
+   * that cancels the run.
+   */
+  returnSeed?: (sessionId: string, runId: string, seedContext: string) => void;
 }
 
 /** How a room reads its turn: the chat's events of that run's turn, then its end. */
@@ -442,7 +469,8 @@ export class SpaceTurnPort {
         ...(start.startKey !== undefined ? { startKey: start.startKey } : {}),
         ...(start.askedByRef !== undefined ? { askedByRef: start.askedByRef } : {}),
       });
-      const waits = this.deps.preview?.(created, startPayloadOf(start));
+      const saved = this.withSavedSeed(start, created.id);
+      const waits = this.deps.preview?.(created, startPayloadOf(saved));
       if (waits !== undefined) created = runs.move(created, 'queued', { waitReason: waits });
       effects.insert({
         kind: 'start_turn',
@@ -451,7 +479,7 @@ export class SpaceTurnPort {
         // The chat it orders behind: only a run whose words stay at their
         // source waits in line here; a composer's words wait as a queue row.
         ...(wordsWaitInComposer(start) ? {} : { sessionId: created.sessionId }),
-        payload: savedStartOf(start),
+        payload: savedStartOf(saved),
         delivery: 'repeatable',
         notAfter: start.notAfter ?? null,
         ...(opts.handOverAt !== undefined ? { availableAt: opts.handOverAt } : {}),
@@ -461,6 +489,32 @@ export class SpaceTurnPort {
     if (!again && !start.protectedWords) this.words.set(run.id, start.content);
     if (start.room) this.roomContexts.set(run.id, start.room.context);
     return { runId: run.id, status: run.status, queuePosition: this.queuePositionOf(run) };
+  }
+
+  /**
+   * A person's message with the seed a move saved for the chat, when one
+   * waits; any other start as it came. Inside `start()`'s transaction only.
+   * The move's runtime binds the chat, whatever the window asked for.
+   */
+  private withSavedSeed(start: StartTurnInput, runId: string): StartTurnInput {
+    if (start.origin.kind !== 'interactive' || start.seedContext !== undefined) return start;
+    const taken = this.deps.takeSeed?.(start.sessionId, runId);
+    return taken ? { ...start, seedContext: taken.seedContext, runtime: taken.runtime } : start;
+  }
+
+  /**
+   * A person's message was cancelled before its turn (refused at the door,
+   * withdrawn, lost): a seed it took goes back where
+   * {@link SpaceTurnPortDeps.takeSeed} took it from, and only if this run took
+   * it. Inside the cancelling transaction, before the run's start loses its seed.
+   *
+   * @param run - The run, `cancelled`.
+   */
+  cancelledBeforeTurn(run: TurnRun): void {
+    if (run.origin?.kind !== 'interactive' || !this.deps.returnSeed) return;
+    const seed = (this.deps.effects.openStartOf(run.id)?.payload as { seedContext?: unknown })
+      ?.seedContext;
+    if (typeof seed === 'string') this.deps.returnSeed(run.sessionId, run.id, seed);
   }
 
   /**
@@ -912,6 +966,17 @@ export class SpaceTurnPort {
         });
       }
     });
+  }
+
+  /**
+   * The `source_ref` a continuation of `dead` is made under, when its source
+   * answers one ({@link WordSource.continuationRef}).
+   *
+   * @param dead - The run a restart cut.
+   */
+  continuationRefOf(dead: TurnRun): string | undefined {
+    const found = this.sourceOf(dead);
+    return found?.source.continuationRef?.(found.id, dead);
   }
 
   private sourceOf(

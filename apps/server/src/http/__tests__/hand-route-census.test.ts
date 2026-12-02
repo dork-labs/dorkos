@@ -40,7 +40,7 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
  * change that shrinks the pending list. A route added to the pending list fails
  * here, and a PR that raises this number needs the API lead's OK first.
  */
-const PENDING_CEILING = 436;
+const PENDING_CEILING = 420;
 
 /**
  * The census's `ALL` entries that are neither allowlisted nor capabilities, each
@@ -179,8 +179,8 @@ describe('hand route census', () => {
     ).map((entry) => `${entry.method} ${entry.path}`);
     expect(steps.sort()).toEqual([
       'POST /api/owner-factors/passkeys/options',
-      'POST /api/session-relay/passkeys/finish',
       'POST /api/session-relay/passkeys/options',
+      'POST /api/session-relay/passkeys/registrations',
       'POST /api/session-relay/resume',
     ]);
     expect(steps.filter((step) => /[*:]/.test(step))).toEqual([]);

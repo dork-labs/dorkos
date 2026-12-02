@@ -143,7 +143,24 @@ export function WorkLeftRunningRow({ sessionId, part }: WorkLeftRunningRowProps)
       data-testid="work-left-running-row"
       className="text-status-warning-fg py-1 text-xs"
     >
-      <p>Stopped. {running.length} commands are still running.</p>
+      <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
+        <p>Stopped. {running.length} commands are still running.</p>
+        {/* Every command this line lists, and nothing else the chat runs (DOR-3844). */}
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          className="h-11 w-full shrink-0 sm:h-6 sm:w-auto"
+          disabled={running.every((task) => stops[task.taskId] === 'stopping')}
+          onClick={() => {
+            for (const task of running) {
+              if (stops[task.taskId] !== 'stopping') void stop(task.taskId);
+            }
+          }}
+        >
+          Stop these too
+        </Button>
+      </div>
       <ul className="mt-1 flex flex-col gap-1.5">
         {running.map((task) => (
           <li

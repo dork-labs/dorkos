@@ -114,9 +114,10 @@ export function createComputerRoutes(service: ComputerRoutesService): Hono<ApiEn
   };
   routes.get('/', (c) => execute(c, () => service.status(), ComputerStatusSchema));
   routes.post('/', (c) => execute(c, () => service.create(), ComputerStatusSchema));
-  routes.post('/start', (c) => execute(c, () => service.start(), ComputerStatusSchema));
-  routes.post('/stop', (c) => execute(c, () => service.stop(), ComputerStatusSchema));
-  routes.post('/sign-in', (c) => execute(c, () => service.signIn(), ComputerStatusSchema));
+  // Running is a state of the computer: put it there to start, take it away to stop.
+  routes.put('/running', (c) => execute(c, () => service.start(), ComputerStatusSchema));
+  routes.delete('/running', (c) => execute(c, () => service.stop(), ComputerStatusSchema));
+  routes.post('/sign-in-window', (c) => execute(c, () => service.signIn(), ComputerStatusSchema));
   routes.post('/sessions', (c) => execute(c, () => service.session(), ComputerSessionSchema));
   routes.get('/frame', (c) => execute(c, () => service.frame(owner(c)), ComputerFrameSchema));
   routes.post('/control', (c) =>

@@ -23,7 +23,8 @@ import { extensionListDomain } from '../extension-list-capabilities.js';
  * The doors' routes, at `/api/extensions/{id}/…`, and the lists' (DOR-4978).
  *
  * @param manager - The manager the doors act on (a narrow fake is fine).
- * @param extra - The broadcast and the Activity feed, when the test reads them.
+ * @param extra - The broadcast, the Activity feed and the waiting list's request code,
+ *   when the test reads them.
  */
 export function extensionDoorRoutes(
   manager: Partial<ExtensionManager>,
@@ -35,6 +36,7 @@ export function extensionDoorRoutes(
       manager: manager as ExtensionManager,
       broadcastReloaded: extra.broadcastReloaded ?? (() => {}),
       ...(extra.activity ? { activity: extra.activity } : {}),
+      ...(extra.approvalRequestCode ? { approvalRequestCode: extra.approvalRequestCode } : {}),
     },
   });
   return createCapabilityHttpRoutes({

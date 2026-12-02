@@ -13,6 +13,7 @@ import {
   testServer,
   useRoomsApp,
 } from './rooms.fixtures.js';
+import { viewerOf } from '../../../services/rooms/__tests__/room-viewers.js';
 
 const db = useRoomsApp();
 
@@ -146,7 +147,7 @@ describe('/api/rooms', () => {
       await request(testServer).post(`/api/rooms/${last.id}/entries`).send({ text: 'hi' });
 
       const viewer = (await request(testServer).get(`/api/rooms/${first.id}`)).body.viewerAuthorId;
-      const direct = getRoomService().listRooms(viewer, {});
+      const direct = getRoomService().listRooms(viewerOf(getRoomService(), viewer), {});
 
       const res = await request(testServer).get('/api/rooms');
       expect(res.status).toBe(200);
@@ -157,16 +158,18 @@ describe('/api/rooms', () => {
       // `bridge` is the only field that tells a hand-made DM from one a bridged
       // private chat projects; a bridged PRIVATE chat carries no other marker.
       const service = getRoomService();
-      const bridged = service.createBridgedRoom({
-        adapterId: 'tg-main',
-        chatId: '950',
-        bindingId: 'binding-950',
-        chatType: 'private',
-        channelType: null,
-        title: 'Miguel',
-        agentPath: ANA_PATH,
-        operatorAuthorId: service.authorRegistry.localHuman().id,
-      });
+      const bridged = service.createBridgedRoom(
+        {
+          adapterId: 'tg-main',
+          chatId: '950',
+          bindingId: 'binding-950',
+          chatType: 'private',
+          channelType: null,
+          title: 'Miguel',
+          agentPath: ANA_PATH,
+        },
+        viewerOf(service, service.authorRegistry.localHuman().id)
+      );
       const plain = await createChannel();
 
       const res = await request(testServer).get('/api/rooms');
@@ -225,16 +228,18 @@ describe('/api/rooms', () => {
       ['a bridged dm', '901', false, false],
     ])('sets the override on %s and it sticks', async (_case, chatId, group, value) => {
       const service = getRoomService();
-      const room = service.createBridgedRoom({
-        adapterId: 'tg-main',
-        chatId,
-        bindingId: `binding-${chatId}`,
-        chatType: group ? 'group' : 'private',
-        channelType: group ? 'group' : null,
-        title: group ? 'Team' : 'Miguel',
-        agentPath: ANA_PATH,
-        operatorAuthorId: service.authorRegistry.localHuman().id,
-      });
+      const room = service.createBridgedRoom(
+        {
+          adapterId: 'tg-main',
+          chatId,
+          bindingId: `binding-${chatId}`,
+          chatType: group ? 'group' : 'private',
+          channelType: group ? 'group' : null,
+          title: group ? 'Team' : 'Miguel',
+          agentPath: ANA_PATH,
+        },
+        viewerOf(service, service.authorRegistry.localHuman().id)
+      );
       const res = await request(testServer)
         .patch(`/api/rooms/${room.id}`)
         .send({ deliverNotices: value });

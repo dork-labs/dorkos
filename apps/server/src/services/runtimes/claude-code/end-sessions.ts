@@ -11,12 +11,14 @@ import {
   picksSession,
   type InterruptReceipt,
   type LiveSessionRef,
+  type SessionEndReason,
 } from '@dorkos/shared/agent-runtime';
 import { logger } from '../../../lib/logger.js';
 import { editBaselineStore } from '../../diff/index.js';
 import { disposeProjector, peekProjector } from '../../session/index.js';
 import type { SessionLockManager } from '../../session/session-lock.js';
 import { isCreditsClaudeRoot } from './credits-root.js';
+import { stopEveryTask } from './sdk/turn-work-stop.js';
 import type { PluginReloadScheduler } from './messaging/plugin-reload-policy.js';
 import type { SessionStore } from './sessions/session-store.js';
 import type { SessionRecordPolicy } from './sessions/records/capacity.js';
@@ -33,15 +35,41 @@ export interface SessionEndingPort {
   /** The warm processes. */
   readonly pumps: Pick<SessionPumpRegistry, 'warmth' | 'evict' | 'peek'>;
   /** The persistent-dispatch wiring, forgotten with the process. */
-  readonly persistent: Pick<PersistentDispatch, 'forget' | 'bootingQuery' | 'runtimeTurnQuery'>;
+  readonly persistent: Pick<
+    PersistentDispatch,
+    'forget' | 'bootingQuery' | 'runtimeTurnQuery' | 'liveTaskIds'
+  >;
   /** The session locks the health check reads. */
   readonly lockManager: SessionLockManager;
   /** Plugin reloads held back, dropped with an evicted session. */
   readonly pluginReloads: Pick<PluginReloadScheduler, 'cancel'>;
   /** Interrupt the session's turn. */
   interruptQuery(sessionId: string): Promise<InterruptReceipt>;
+  /** Stop one background task by its id. */
+  stopTask(sessionId: string, taskId: string): Promise<InterruptReceipt>;
   /** The folder the session runs in, when known. */
   getSessionCwd(sessionId: string): string | undefined;
+}
+
+/**
+ * "Stop all background work" (DOR-3844): every task the chat holds, whichever
+ * reply started it: its process's live tasks, the current reply's, and any a
+ * Stop left running.
+ *
+ * @param port - The runtime's ending port.
+ * @param sessionId - The chat.
+ */
+export function stopHeldWork(
+  port: SessionEndingPort,
+  sessionId: string
+): Promise<'none' | 'ended' | 'may-remain'> {
+  const session = port.sessionStore.findSession(sessionId);
+  const ids = [
+    ...port.persistent.liveTaskIds(sessionId),
+    ...(session?.turnTaskIds?.keys() ?? []),
+    ...(session?.leftRunningTasks?.keys() ?? []),
+  ];
+  return stopEveryTask(ids, (taskId) => port.stopTask(sessionId, taskId));
 }
 
 /** The three live-turn witnesses shared with capacity admission. */
@@ -101,13 +129,19 @@ function isLive(port: SessionEndingPort, sessionId: string): boolean {
  *
  * @param port - The runtime's session wiring.
  * @param id - The session.
+ * @param reason - Why DorkOS is ending it (a pause, a credits unlink).
  * @returns Whether anything was running that this stopped
  */
-async function endSession(port: SessionEndingPort, id: string): Promise<boolean> {
+async function endSession(
+  port: SessionEndingPort,
+  id: string,
+  reason?: SessionEndReason
+): Promise<boolean> {
   const wasWarm = port.pumps.warmth(id) !== 'cold';
   const receipt = await port.interruptQuery(id).catch(() => undefined);
   port.persistent.forget(id);
-  await port.pumps.evict(id, 'stop').catch(() => undefined);
+  // The reason rides to the pump, so the chat's line says why (DOR-3844).
+  await port.pumps.evict(id, 'stop', reason).catch(() => undefined);
   const stopped = receipt?.outcome === 'acked' || receipt?.outcome === 'closed';
   return stopped || (wasWarm && port.pumps.warmth(id) === 'cold');
 }
@@ -119,11 +153,13 @@ async function endSession(port: SessionEndingPort, id: string): Promise<boolean>
  *
  * @param port - The runtime's session wiring.
  * @param belongs - Picks the sessions to end.
+ * @param reason - Why DorkOS is ending them.
  * @returns The ids of the sessions this stopped something in
  */
 export async function endSessionsWhere(
   port: SessionEndingPort,
-  belongs: (session: LiveSessionRef) => boolean
+  belongs: (session: LiveSessionRef) => boolean,
+  reason?: SessionEndReason
 ): Promise<string[]> {
   const ids = port.sessionStore
     .sessionIdsWhere(() => true)
@@ -131,7 +167,9 @@ export async function endSessionsWhere(
     .filter((sessionId) =>
       picksSession(belongs, { sessionId, cwd: port.getSessionCwd(sessionId) })
     );
-  const results = await Promise.all(ids.map(async (id) => [id, await endSession(port, id)]));
+  const results = await Promise.all(
+    ids.map(async (id) => [id, await endSession(port, id, reason)])
+  );
   return results.filter(([, ended]) => ended).map(([id]) => id as string);
 }
 
@@ -145,7 +183,7 @@ export async function stopCreditsSessions(port: SessionEndingPort): Promise<void
     const root = session.launchedAccountRoot ?? session.accountRoot;
     return root !== undefined && isCreditsClaudeRoot(root);
   });
-  for (const id of ids) await endSession(port, id);
+  for (const id of ids) await endSession(port, id, 'credits');
 }
 
 /**

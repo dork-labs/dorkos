@@ -75,7 +75,7 @@ describe('reading a hand-off by its id', () => {
   let store: RoomStore;
   let registry: CapabilityRegistry;
   let room: RoomWithRoster;
-  let human: string;
+  let human: string, viewer: RoomHarness['viewer'];
   let bo: string;
   /** What Bo's seat does on a turn; set by each test. */
   let seatTurn: (request: RoomTurnRequest, sessionId: string) => Promise<string | null>;
@@ -149,7 +149,7 @@ describe('reading a hand-off by its id', () => {
       runner: runner(),
       operatorName: () => 'Dorian',
     });
-    ({ service, store, human } = harness);
+    ({ service, store, human, viewer } = harness);
     service.handoffs.initializeDurable(() => {});
     registry = composeRegistry([roomsDomain], {
       logger: { debug() {}, info() {}, warn() {}, error() {} },
@@ -157,11 +157,11 @@ describe('reading a hand-off by its id', () => {
     });
     room = service.createRoom(
       { kind: 'channel', title: 'dorkos', members: [], agentPaths: ['/agents/bo', '/agents/cy'] },
-      human
+      viewer
     );
     bo = harness.authors.resolveAgent('/agents/bo', 'Bo').id;
     store.bindRoomSession(room.id, bo, 'bo-seat', new Date().toISOString());
-    service.post(room.id, { authorId: human, text: 'morning' });
+    service.post(room.id, viewer, { authorId: human, text: 'morning' });
   });
 
   afterEach(async () => {
@@ -199,7 +199,7 @@ describe('reading a hand-off by its id', () => {
       await new Promise<void>((resolve) => (finishTurn = resolve));
       return null;
     };
-    service.post(room.id, { authorId: human, text: '@bo long job' });
+    service.post(room.id, viewer, { authorId: human, text: '@bo long job' });
     await midTurn;
 
     const id = await handOff('ship it');

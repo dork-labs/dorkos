@@ -14,6 +14,7 @@ import {
   agentLookupFor,
   createRoomHarness,
   scriptedRunner,
+  viewerOf,
 } from '../../rooms/__tests__/room-test-harness.js';
 
 /** What each test runs against; the hooks below reset it. */
@@ -90,7 +91,7 @@ beforeEach(() => {
   st.canvas = st.service.canvas;
   st.room = st.service.createRoom(
     { kind: 'channel', title: 'Release train', members: [], agentPaths: [ANA, BEN] },
-    st.human
+    viewerOf(st.service, st.human)
   );
   st.ana = st.authors.resolveAgent(ANA, 'Ana').id;
   st.ben = st.authors.resolveAgent(BEN, 'Ben').id;
@@ -107,4 +108,5 @@ export const applyAs = (authorId: string, turnId: string, command: UiCommand, cw
   });
 
 /** Every entry in the room, oldest first. */
-export const log = (): RoomEntry[] => st.service.listEntries(st.room.id, st.human, { limit: 200 });
+export const log = (): RoomEntry[] =>
+  st.service.listEntries(st.room.id, viewerOf(st.service, st.human), { limit: 200 });

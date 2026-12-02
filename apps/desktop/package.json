@@ -50,7 +50,7 @@
     "uuid": "^13.0.2",
     "zod": "^4.6.6",
     "playwright-core": "1.65.0-alpha-2026-10-30",
-    "ws": "^8.22.0"
+    "ws": "^8.23.0"
   },
   "devDependencies": {
     "@dorkos/client": "workspace:*",

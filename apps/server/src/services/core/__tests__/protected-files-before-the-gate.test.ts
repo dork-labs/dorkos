@@ -248,7 +248,7 @@ describe('at Ask, a protected file is refused with no card', () => {
     fs.linkSync(path.join(dork, 'host.key'), path.join(agent, 'hk-link.txt'));
     const roomId = harness.service.createRoom(
       { kind: 'channel', title: 'qa', members: [], agentPaths: [ANA] },
-      harness.human
+      harness.viewer
     ).id;
     expectRefusedBeforeTheGate(
       await invoke('rooms.post', { roomId, text: 'qa m1', attachments: [name] }, cwd()),
@@ -259,7 +259,7 @@ describe('at Ask, a protected file is refused with no card', () => {
   it('read_canvas of a room document swapped for a hard link', async () => {
     const roomId = harness.service.createRoom(
       { kind: 'channel', title: 'qa', members: [], agentPaths: [ANA] },
-      harness.human
+      harness.viewer
     ).id;
     const ana = harness.authors.resolveAgent(ANA, 'Ana').id;
     harness.service.canvas.apply({
@@ -286,7 +286,7 @@ describe('read_canvas for a room the caller is not in', () => {
   it('leaves the answer to the handler, which names no file', async () => {
     const roomId = harness.service.createRoom(
       { kind: 'channel', title: 'other', members: [], agentPaths: [] },
-      harness.human
+      harness.viewer
     ).id;
     harness.service.canvas.apply({
       roomId,

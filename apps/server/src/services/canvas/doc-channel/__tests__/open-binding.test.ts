@@ -30,6 +30,7 @@ import { DocChannelStore } from '../store.js';
 import { DocChannelGrants } from '../grants.js';
 import { DocRouteGrantError } from '../grant-policy.js';
 import { parseScope, SESSION_OWNER_AUTHOR } from '../../scopes.js';
+import { viewerOf } from '../../../rooms/__tests__/room-viewers.js';
 
 vi.mock('../../../core/config-manager.js', () => ({ configManager: { get: vi.fn(() => null) } }));
 vi.mock('../../../session/browser-seat/session-reach.js', () => ({ emitToSession: () => true }));
@@ -112,7 +113,7 @@ beforeEach(() => {
       if (claims.kind !== 'runtime') return undefined;
       const author = rooms.authors.resolveAgent(claims.agentPath, claims.agentId);
       try {
-        return rooms.service.requireMembership(roomId, author.id);
+        return rooms.service.requireMembership(roomId, viewerOf(rooms.service, author.id));
       } catch {
         return undefined;
       }
@@ -145,7 +146,7 @@ beforeEach(() => {
         let sessionId = parsed.kind === 'session' ? parsed.id : null;
         if (parsed.kind === 'room') {
           const author = rooms.authors.resolveAgent(agent.projectPath, agent.name);
-          rooms.service.requireMembership(parsed.id, author.id);
+          rooms.service.requireMembership(parsed.id, viewerOf(rooms.service, author.id));
           sessionId = rooms.store.getRoomSession(parsed.id, author.id);
         }
         if (!sessionId) throw new DocChannelNotFoundError();
@@ -230,7 +231,7 @@ describe('common canvas open origin binding', () => {
     const human = rooms.authors.localHuman().id;
     const room = rooms.service.createRoom(
       { kind: 'channel', title: 'Shared', members: [], agentPaths: ['/agents/one', '/agents/two'] },
-      human
+      viewerOf(rooms.service, human)
     );
     const first = rooms.authors.resolveAgent('/agents/one', 'one');
     const second = rooms.authors.resolveAgent('/agents/two', 'two');

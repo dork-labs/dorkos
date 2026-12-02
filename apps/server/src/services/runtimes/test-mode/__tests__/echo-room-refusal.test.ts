@@ -48,7 +48,7 @@ describe('simple-text room echoes', () => {
         }
         return { sessionId, text: 'Echo: @echo please answer' };
       };
-      const { service, human } = createRoomHarness({
+      const { service, human, viewer } = createRoomHarness({
         agents: agentLookupFor({
           '/agents/echo': { name: 'echo', displayName: 'Echo', responseMode: 'always' },
         }),
@@ -56,15 +56,15 @@ describe('simple-text room echoes', () => {
       });
       const room = service.createRoom(
         { kind: 'channel', title: 'Echo regression', members: [], agentPaths: ['/agents/echo'] },
-        human
+        viewer
       );
 
-      service.post(room.id, { authorId: human, text: '@echo please answer' });
+      service.post(room.id, viewer, { authorId: human, text: '@echo please answer' });
       await service.triggersIdle();
 
       expect(sayInRoom).toHaveBeenCalledOnce();
       const notices = service
-        .listEntries(room.id, human, { limit: 100 })
+        .listEntries(room.id, viewer, { limit: 100 })
         .filter((entry) => entry.kind === 'notice')
         .map((entry) => entry.body.notice);
       expect(notices).toContain('turn_failed');

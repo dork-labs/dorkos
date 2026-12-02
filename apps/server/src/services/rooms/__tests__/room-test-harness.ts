@@ -56,8 +56,12 @@ import { overThePort, scriptedRunner, type ScriptedTurnRunner } from './room-tes
 import { setRoomSlotSeat, type RoomSlotSeat, type RunRecord } from '../../runs/index.js';
 import { createHarnessRecord, type HarnessComputer } from './room-test-record.js';
 import '../../../__tests__/wire-member-directory.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
+import { viewerOf } from './room-viewers.js';
+import { RoomTurnAnswers } from '../turn-answers/turn-answers.js';
 
 export * from './room-test-runners.js';
+export * from './room-viewers.js';
 export * from './room-test-gated-runner.js';
 
 /** How many macrotask hops a room gets to reach a state before a test gives up. */
@@ -170,6 +174,8 @@ export interface RoomHarness {
   computer: HarnessComputer | undefined;
   /** The owner's human author id — the `'local'` sentinel, or the bound account. */
   human: string;
+  /** The owner's room viewer (spec `member-checks` §8.4), made for {@link human} when read. */
+  readonly viewer: RoomViewer;
   /**
    * Give this install an owner account, the way enabling login does.
    *
@@ -363,6 +369,8 @@ export function createRoomHarness(opts: {
   record?: RunRecord;
   /** The clock of the harness's own record (leases, deadlines), for a restart test. */
   runNow?: () => number;
+  /** The test runtime carries on a turn a restart cut (`continuesInterruptedTurn`, T10b-2). */
+  continuesCut?: boolean;
   /** A pause admission reads, for the harness's own record. */
   pausedAgent?: (agentId: string | null, cwd: string | undefined) => { name: string } | undefined;
 }): RoomHarness {
@@ -526,6 +534,17 @@ export function createRoomHarness(opts: {
         roomSlots: () => seat.slots,
         ...(opts.runNow ? { now: opts.runNow } : {}),
         ...(opts.pausedAgent ? { pausedAgent: opts.pausedAgent } : {}),
+        ...(opts.continuesCut
+          ? {
+              recovery: {
+                capabilitiesOf: () => ({
+                  continuesInterruptedTurn: true,
+                  wakesForLostBackgroundWork: false,
+                }),
+                chainAnswered: (chainId: string) => new RoomTurnAnswers(db).answered(chainId),
+              },
+            }
+          : {}),
       });
   const record = opts.record ?? own!.record;
   const computer = own?.computer;
@@ -554,6 +573,9 @@ export function createRoomHarness(opts: {
     record,
     computer,
     human: human.id,
+    get viewer() {
+      return viewerOf(service, human.id);
+    },
     setOwner(userId) {
       ownerUserId = userId;
       return authors.bindOwner(userId).id;

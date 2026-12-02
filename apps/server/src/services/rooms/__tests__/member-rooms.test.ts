@@ -90,6 +90,7 @@ import {
   createRoomHarness,
   scriptedRunner,
   type RoomHarness,
+  viewerOf,
 } from './room-test-harness.js';
 
 /**
@@ -153,7 +154,7 @@ let harness: RoomHarness;
 let service: RoomService;
 let authors: AuthorRegistry;
 let registry: CapabilityRegistry;
-let human: string;
+let human: string, viewer: RoomHarness['viewer'];
 let ana: string;
 let bo: string;
 
@@ -161,13 +162,13 @@ let bo: string;
 function channel(slug: string) {
   return service.createRoom(
     { kind: 'channel', title: slug, slug, members: [], agentPaths: [] },
-    human
+    viewer
   );
 }
 
 /** Say something as the operator. */
 function say(roomId: string, text: string): number {
-  return service.post(roomId, { authorId: human, text }).seq;
+  return service.post(roomId, viewer, { authorId: human, text }).seq;
 }
 
 /**
@@ -223,7 +224,7 @@ beforeEach(() => {
   installState.ownerId = null;
   installState.loginEnabled = false;
   harness = createRoomHarness({ agents, runner: scriptedRunner(() => null) });
-  ({ service, authors, human } = harness);
+  ({ service, authors, human, viewer } = harness);
   registry = composeRegistry([roomsDomain], {
     logger: { debug() {}, info() {}, warn() {}, error() {} },
     roomDeps: { rooms: service },
@@ -254,7 +255,7 @@ describe('list_member_rooms', () => {
     seat(backend.id, ana);
     const dm = service.createRoom(
       { kind: 'dm', title: 'Ana', members: [], agentPaths: ['/agents/ana'] },
-      human
+      viewer
     );
 
     const listed = await listAs(ANA_IDENTITY);
@@ -650,7 +651,7 @@ describe('search_member_rooms — the ordinary contracts', () => {
     // wired, and an agent that is in a room does reach it.
     const room = spied.service.createRoom(
       { kind: 'channel', title: 'anywhere', slug: 'anywhere', members: [], agentPaths: [] },
-      spied.human
+      spied.viewer
     );
     spied.store.addMember({
       roomId: room.id,
@@ -708,7 +709,7 @@ describe('who the two lookups act as', () => {
     expect(listed.rooms.map((room) => room.roomId)).not.toContain(theirs.id);
     // The control: that room exists, is not archived, and the owner CAN see it —
     // `listRooms` is the surface that hands it over, and it is a different verb.
-    expect(service.listRooms(owner).map((room) => room.id)).toContain(theirs.id);
+    expect(service.listRooms(viewerOf(service, owner)).map((room) => room.id)).toContain(theirs.id);
   });
 
   it('SEARCHES the operator’s memberships too, not every room on the machine', async () => {

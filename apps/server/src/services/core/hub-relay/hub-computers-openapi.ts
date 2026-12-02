@@ -11,8 +11,10 @@ import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import {
   RelayResultBodySchemas,
+  SESSION_RELAY_MAX_CHATS,
   SESSION_RELAY_MAX_MESSAGE_LENGTH,
 } from '@dorkos/shared/session-relay';
+import { PageQuerySchema, nextCursorOutput } from '@dorkos/shared/paging';
 import { MessageDispositionSchema } from '@dorkos/shared/schemas';
 import { HubComputerListSchema } from '@dorkos/shared/session-relay-link';
 import { problemResponse } from '../openapi/problem-openapi.js';
@@ -28,6 +30,17 @@ const json = (schema: z.ZodType, description: string) => ({
   description,
   content: { 'application/json': { schema } },
 });
+
+/** What both lists say about paging. */
+const PAGES =
+  ' A page at a time: pass `nextCursor` back as `cursor` for the next page; null on the ' +
+  'last one.';
+
+/** The `400` a list answers for a bad query or cursor. */
+const PAGE_REFUSED_WORDS =
+  '`invalid_request`: `limit` is out of range, the query has another field, or the cursor was ' +
+  'not given by this list';
+const PAGE_REFUSED = problemResponse(PAGE_REFUSED_WORDS);
 
 /**
  * Every refusal these routes can answer with, beside the success: problem
@@ -70,9 +83,16 @@ export function registerHubComputersOpenApi(registry: OpenAPIRegistry): void {
     summary: 'List linked computers',
     description:
       'On a hub: each computer it serves, the name it linked with, whether it is connected now, ' +
-      'and the relay features it advertised. Elsewhere this path is not found.',
+      'and the relay features it advertised, in the order they were linked. Elsewhere this ' +
+      'path is not found.' +
+      PAGES,
+    request: { query: PageQuerySchema },
     responses: {
-      200: json(HubComputerListSchema, 'The linked computers'),
+      200: json(
+        HubComputerListSchema.extend({ nextCursor: nextCursorOutput }),
+        'One page of the linked computers'
+      ),
+      400: PAGE_REFUSED,
       403: REFUSALS[403],
       404: REFUSALS[404],
     },
@@ -83,8 +103,22 @@ export function registerHubComputersOpenApi(registry: OpenAPIRegistry): void {
     path: '/api/hub/computers/{computerId}/agents/{agentId}/chats',
     tags: TAGS,
     summary: "List an agent's chats on a linked computer",
-    request: { params: ComputerParams.extend({ agentId: z.string().describe('A Mesh agent id') }) },
-    responses: { 200: json(RelayResultBodySchemas['chats.list'], 'The chats'), ...REFUSALS },
+    description:
+      'Newest first, as the computer sends them (at most ' +
+      `${SESSION_RELAY_MAX_CHATS}). Each page asks the computer again.` +
+      PAGES,
+    request: {
+      params: ComputerParams.extend({ agentId: z.string().describe('A Mesh agent id') }),
+      query: PageQuerySchema,
+    },
+    responses: {
+      200: json(
+        RelayResultBodySchemas['chats.list'].extend({ nextCursor: nextCursorOutput }),
+        'One page of the chats'
+      ),
+      ...REFUSALS,
+      400: problemResponse(`${PAGE_REFUSED_WORDS}; or not a request the relay carries`),
+    },
   });
 
   registry.registerPath({

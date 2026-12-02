@@ -6,17 +6,17 @@
  *
  * The list itself (`GET /`) is the mount's `session-relay.passkeys`
  * (`services/core/session-relay-doors/session-relay-capabilities.ts`, DOR-4978).
- * `/options` and `/finish` stay here as a WebAuthn ceremony, a challenge and its
+ * `/options` and `/registrations` stay here as a WebAuthn ceremony, a challenge and its
  * answer (`http/hand-routes/allowlist.ts`, `sign-in-handshake`).
  *
  * - `POST /options`: the person at this computer, with the owner's password, on
  *   a linked computer. Writes an enrol statement
  *   (`services/core/session-relay/passkeys/passkey-enrolment.ts`) and answers the
  *   approve page to open.
- * - `POST /finish`: the loopback return page at `GET /relay-passkey`
- *   (`routes/relay-passkey-page.ts`). See "Why `/finish` needs no session".
+ * - `POST /registrations`: the loopback return page at `GET /relay-passkey`
+ *   (`routes/relay-passkey-page.ts`). See "Why `/registrations` needs no session".
  *
- * ## Why `/finish` needs no session
+ * ## Why `/registrations` needs no session
  *
  * The return page opens in the system browser, which may not be signed in
  * here even when this computer asks for a password, so the login gate lets
@@ -307,7 +307,7 @@ export function createSessionRelayPasskeyRoutes(
     });
   });
 
-  router.post('/finish', bars.on, async (c) => {
+  router.post('/registrations', bars.on, async (c) => {
     // No session here (see the module doc): the strict loopback bar instead.
     const facts = honoRequestFacts(c);
     if (

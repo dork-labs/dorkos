@@ -8,15 +8,32 @@
 #
 # It opens one issue titled "Released vX.Y.Z", labelled release-record, assigns
 # it to doriancollier so GitHub notifies him, and closes it. The body holds the
-# version, the release point P, the run id with its link and the rollback
-# command, nothing else; the issue is public. Every argument is checked for its
-# exact format before any call, and a refusal does not repeat the argument.
+# version, the release point P, the run id with its link, the rollback command,
+# and who started the cut with which dispatch inputs (Security Q7), nothing
+# else; the issue is public. Every argument is checked for its exact format
+# before any call, and a refusal does not repeat the argument.
+#
+# The dispatcher and the inputs come from the cut record: the artifact
+# daily-release-cut-v<X.Y.Z> that daily-release.yml's cut job uploads (its
+# github.actor, github.triggering_actor, the event, and the version, p and
+# confirm it was dispatched with). Only an artifact from a run of
+# .github/workflows/daily-release.yml on main in this repository counts, the
+# newest one; every field is checked for its format. It is used only when its
+# p is this release's P: a record for another P (one left by an earlier cut of
+# the same version) makes the dispatcher and the inputs unknown, with a
+# warning, and its actor is not printed. A re-run by someone other than
+# github.actor is shown as "re-run by". A schedule or backstop cut has no
+# dispatcher and no inputs. With
+# no cut record (a release cut by hand) the body says so; a lookup that fails
+# says so too, with a warning, and the record is still opened. It is a record,
+# not an approval.
 #
 # Re-runs open nothing new: an issue with this title and label (open or closed)
 # is the record; an open one is closed. Assigning is best effort: when it does
 # not take, the record is still opened and closed, with a warning. The label is
 # created when it is missing. GH=<path> swaps the gh binary (the fixtures).
 #
+# GH_TOKEN needs issues: write and actions: read (the cut record).
 # Exit 0 recorded (or already recorded); 1 a GitHub call failed; 2 usage or a
 # malformed argument.
 set -euo pipefail
@@ -52,6 +69,57 @@ fail() {
   exit 1
 }
 
+# who: sets DISPATCHER and INPUTS from the newest cut record for the version;
+# returns 1 when GitHub could not be read or the record is malformed.
+DISPATCHER="none recorded (no daily-release cut record for v$version)"
+INPUTS='none recorded'
+who() {
+  local name="daily-release-cut-v$version" listing ids id run dir lines
+  listing=$("$GH" api "repos/$REPO/actions/artifacts?name=$name&per_page=100") || return 1
+  ids=$(jq -r --arg n "$name" '[.artifacts[] | select(.name == $n and .expired == false
+    and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)]
+    | sort_by(.created_at, .id) | reverse | .[].workflow_run.id' <<<"$listing") || return 1
+  for id in $ids; do
+    [[ "$id" =~ ^[1-9][0-9]{0,19}$ ]] || return 1
+    run=$("$GH" api "repos/$REPO/actions/runs/$id") || return 1
+    run=$(jq -r '"\(.path // "" | split("@")[0]) \(.head_branch) \(.repository.full_name)"' <<<"$run") || return 1
+    [ "$run" = ".github/workflows/daily-release.yml main $REPO" ] || continue
+    dir=$(mktemp -d) || return 1
+    "$GH" run download "$id" --repo "$REPO" --name "$name" --dir "$dir" >/dev/null 2>&1 || return 1
+    lines=$(jq -r --arg v "$version" --arg point "$point" --arg id "$id" \
+      --arg url "https://github.com/$REPO/actions/runs/$id" '
+      def ok($re): type == "string" and test($re);
+      def login: ok("^[A-Za-z0-9](-?[A-Za-z0-9])*(\\[bot\\])?$");
+      def shown: if . == "" then "none" else "`\(.)`" end;
+      select(type == "object" and .version == $v and .run == $id and (.p | ok("^[0-9a-f]{40}$"))
+        and (.event | ok("^(schedule|workflow_run|workflow_dispatch)$"))
+        and (.event != "workflow_dispatch" or (.actor | login))
+        and ((.triggering_actor // "") | . == "" or login)
+        and (.inputs.version | ok("^$|^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"))
+        and (.inputs.p | ok("^$|^[0-9a-f]{40}$")) and (.inputs.confirm | type == "boolean"))
+      | (.triggering_actor // "") as $by
+      | ("cut run [\($id)](\($url))" + if $by != "" and $by != .actor then ", re-run by `\($by)`" else "" end) as $cut
+      | if .p != $point then
+          "unknown (the newest cut record, cut run [\($id)](\($url)), is for another release point)",
+          "unknown (the newest cut record is for another release point)"
+        elif .event == "workflow_dispatch" then
+          "`\(.actor)` (workflow_dispatch, \($cut))",
+          "version=\(.inputs.version | shown), p=\(.inputs.p | shown), confirm=`\(.inputs.confirm)`"
+        else
+          (if .event == "schedule" then "schedule" else "backstop" end) as $e
+          | "none (\($e), \($cut))", "none (\($e))"
+        end' "$dir/cut-record.json" 2>/dev/null) || lines=''
+    rm -rf "$dir"
+    [ "$(grep -c . <<<"$lines")" = 2 ] || return 1
+    DISPATCHER=$(head -1 <<<"$lines")
+    INPUTS=$(tail -1 <<<"$lines")
+    [[ "$DISPATCHER" != unknown* ]] ||
+      echo "::warning::release-record: the newest cut record for v$version is for another release point; the record says the dispatcher is unknown." >&2
+    return 0
+  done
+  return 0
+}
+
 close() {
   "$GH" api --method PATCH "repos/$REPO/issues/$1" -f state=closed -f state_reason=completed >/dev/null ||
     fail "could not close #$1."
@@ -70,6 +138,15 @@ if [ -n "$existing" ]; then
   echo "v$version is already recorded: #$number."
   exit 0
 fi
+
+if ! who; then
+  DISPATCHER="could not be read (the cut record for v$version)"
+  INPUTS='could not be read'
+  echo "::warning::release-record: the cut record for v$version could not be read; the record says so." >&2
+fi
+body+="
+- Dispatcher: $DISPATCHER
+- Inputs: $INPUTS"
 
 # The label first, so the record is never opened without it.
 if ! "$GH" api "repos/$REPO/labels/$LABEL" >/dev/null 2>&1; then

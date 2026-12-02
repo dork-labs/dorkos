@@ -50,7 +50,6 @@ import type {
   RuntimeDeliveryResult,
   SessionUpdateResult,
   InterruptReceipt,
-  LiveSessionRef,
 } from '@dorkos/shared/agent-runtime';
 import type {
   SessionSnapshot,
@@ -92,6 +91,7 @@ import {
   sweepEvictedSessions,
   sessionCapacityPolicy,
   sessionTurnIsOpen,
+  stopHeldWork,
   type SessionEndingPort,
 } from './end-sessions.js';
 import { detectAuthError } from '@dorkos/shared/runtime-error-classification';
@@ -217,6 +217,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
     lockManager: this.lockManager,
     pluginReloads: this.pluginReloads,
     interruptQuery: (id) => this.interruptQuery(id),
+    stopTask: (id, taskId) => this.stopTask(id, taskId),
     getSessionCwd: (id) => this.getSessionCwd(id),
   };
   private commandRegistries = new Map<string, CommandRegistryService>();
@@ -1083,9 +1084,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
    * @param entry - What was paid, and whether it waited first
    */
   private recordPaidPluginReload(entry: PaidPluginReload): void {
-    const port = this.pluginReloadActivity;
-    if (!port) return;
-    port(entry);
+    this.pluginReloadActivity?.(entry);
   }
 
   /**
@@ -1296,6 +1295,9 @@ export class ClaudeCodeRuntime implements AgentRuntime {
     return this.sessionStore.stopTask(sessionId, taskId, held);
   }
 
+  /** @inheritdoc Every task the chat holds, from any reply (DOR-3844, `end-sessions.ts`). */
+  stopBackgroundWork = (sessionId: string) => stopHeldWork(this.ending, sessionId);
+
   /** @inheritdoc */
   async interruptQuery(sessionId: string): Promise<InterruptReceipt> {
     const connectorCancellation = this.sessionStore.findSession(sessionId)?.connectorTurn?.cancel();
@@ -1503,8 +1505,8 @@ export class ClaudeCodeRuntime implements AgentRuntime {
    * at once, as an unlink ends a credits session: its turn interrupted, its
    * process evicted (`end-sessions.ts`).
    */
-  async endSessionsWhere(belongs: (session: LiveSessionRef) => boolean): Promise<string[]> {
-    return endSessionsWhere(this.ending, belongs);
+  async endSessionsWhere(...args: Parameters<AgentRuntime['endSessionsWhere']>) {
+    return endSessionsWhere(this.ending, ...args);
   }
 
   /** @inheritdoc */
@@ -2000,9 +2002,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
   private recordWarmFailure(cwd: string): void {
     const now = Date.now();
     for (const [key, at] of this.warmFailedAt) {
-      if (now - at >= ClaudeCodeRuntime.WARM_FAILURE_COOLDOWN_MS) {
-        this.warmFailedAt.delete(key);
-      }
+      if (now - at >= ClaudeCodeRuntime.WARM_FAILURE_COOLDOWN_MS) this.warmFailedAt.delete(key);
     }
     this.warmFailedAt.set(cwd, now);
   }

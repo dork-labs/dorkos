@@ -57,8 +57,8 @@ export const readStateDoorDeps: ReadStateDoorDeps = {
     advance: (userId, kind, threadId, seq) =>
       getReadCursorService().advance(userId, kind, threadId, seq),
   },
-  setRoomCursor: (roomId, authorId, seq) => {
-    getRoomService().setReadCursor(roomId, authorId, seq);
+  setRoomCursor: (roomId, viewer, seq) => {
+    getRoomService().setReadCursor(roomId, viewer, seq);
   },
   personSeen: (authorId) => getWelcomeBackGreeter()?.personSeen(authorId),
 };

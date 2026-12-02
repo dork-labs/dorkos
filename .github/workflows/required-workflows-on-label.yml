@@ -34,13 +34,17 @@ on:
 permissions:
   actions: write
 
-concurrency:
-  group: required-workflows-on-label-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
   rerun:
     if: contains(fromJSON('["hold", "requeue-ok", "security-reviewed"]'), github.event.label.name)
+    # At the job, not the workflow: a run for another label is skipped by the
+    # `if` above and never joins the group, so it cannot cancel a real one
+    # (#4927, Dec 1: security-reviewed then security-deep-reviewed a moment
+    # apart cancelled the first run). Two matching labels in a row still
+    # leave the later one running.
+    concurrency:
+      group: required-workflows-on-label-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

@@ -70,16 +70,14 @@ describe('the pin the dialer may use', () => {
   it('is none while the experiment is off, even with a pin saved', () => {
     state.enabled = false;
     expect(sessionRelayEnabled()).toBe(false);
-    const read = vi.fn(() => PIN);
-    expect(dialablePin(read)).toBeNull();
-    expect(read).not.toHaveBeenCalled();
+    // The pin is read first: only an agent computer's own link to its home skips the switches.
+    expect(dialablePin(() => PIN)).toBeNull();
   });
 
   it('is none while Remote Access is off, even with a pin saved (DOR-3650)', () => {
     state.remoteAccess = false;
-    const read = vi.fn(() => PIN);
-    expect(dialablePin(read)).toBeNull();
-    expect(read).not.toHaveBeenCalled();
+    // The pin is read first: only an agent computer's own link to its home skips the switches.
+    expect(dialablePin(() => PIN)).toBeNull();
   });
 
   it('is none while the owner has paused the link', () => {

@@ -106,6 +106,66 @@ export const TimersStoppedDataSchema = z.object({
   at: z.number().int().nonnegative(),
 });
 
+/**
+ * Why DorkOS itself ended a chat's background work (DOR-3844), when no person
+ * pressed "Stop all background work":
+ *
+ * - `ceiling`: it ran four hours past its reply.
+ * - `reclaim`: its slot was needed for another chat.
+ * - `pause`: the agent was paused.
+ * - `credits`: this computer was unlinked from DorkOS credits.
+ */
+export const BackgroundEndReasonSchema = z.enum(['ceiling', 'reclaim', 'pause', 'credits']);
+
+/** One of {@link BackgroundEndReasonSchema}. */
+export type BackgroundEndReason = z.infer<typeof BackgroundEndReasonSchema>;
+
+/**
+ * This chat's background work was stopped between its turns (DOR-3844): by a
+ * person's "Stop all background work", or by DorkOS itself, with its
+ * `reason`. The agent is told once, on its next turn, so it does not wait on
+ * work that will never report. SERVER-derived from the runtime's answer.
+ */
+export interface BackgroundStoppedData {
+  /** `ended` when DorkOS saw it all stop; `may-remain` when some may still run. */
+  answer: 'ended' | 'may-remain';
+  /** When it was stopped, as epoch ms. */
+  at: number;
+  /** Why DorkOS ended it; absent when a person stopped it. */
+  reason?: BackgroundEndReason;
+  /** How many background jobs it ended, when the runtime counted them. */
+  jobs?: number;
+}
+
+/** Zod schema for {@link BackgroundStoppedData}. */
+export const BackgroundStoppedDataSchema = z.object({
+  answer: z.enum(['ended', 'may-remain']),
+  at: z.number().int().nonnegative(),
+  reason: BackgroundEndReasonSchema.optional(),
+  jobs: z.number().int().positive().optional(),
+});
+
+/** The `turn_cutoff` context entry, as the additional-context union holds it. */
+export const TurnCutoffEntrySchema = z.object({
+  kind: z.literal('turn_cutoff'),
+  scope: z.literal('per-turn'),
+  data: TurnCutoffDataSchema,
+});
+
+/** The `timers_stopped` context entry, as the additional-context union holds it. */
+export const TimersStoppedEntrySchema = z.object({
+  kind: z.literal('timers_stopped'),
+  scope: z.literal('per-turn'),
+  data: TimersStoppedDataSchema,
+});
+
+/** The `background_stopped` context entry, as the additional-context union holds it. */
+export const BackgroundStoppedEntrySchema = z.object({
+  kind: z.literal('background_stopped'),
+  scope: z.literal('per-turn'),
+  data: BackgroundStoppedDataSchema,
+});
+
 /** Compiled release facts owed to an agent's first ordinary turn after an update. */
 export interface NewSinceData {
   previousVersion: string;

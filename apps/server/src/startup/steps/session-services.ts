@@ -31,7 +31,14 @@ import {
   AgentSendService,
 } from '../../services/extensions/agent-send/agent-send.js';
 import { AgentSendStore } from '../../services/extensions/agent-send/agent-send-store.js';
-import { wireChatMessaging } from '../../services/session/chat-messages/chat-message-wiring.js';
+import {
+  canonicalChatId,
+  emitChatActivity,
+  wireChatMessaging,
+} from '../../services/session/chat-messages/chat-message-wiring.js';
+import { backgroundEndingWriter } from '../../services/session/chat-messages/stops/background-stop-record.js';
+import { backgroundEndingReport } from '../../services/session/turn-cutoff/background-ended.js';
+import { connectBackgroundEndingReporter } from '../../services/runtimes/shared/background/background-endings.js';
 import { setSpinOffTurnPort } from '../../services/session/chat-messages/startup/spin-off-startup.js';
 import { handOverTurn, turnPort } from '../../services/runs/index.js';
 import { ChatMessageStore } from '../../services/session/chat-messages/chat-message-store.js';
@@ -154,6 +161,8 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
         runtimeRegistry.getSessionBindings([sessionId]).get(sessionId)?.runtime,
       // The accounts a run could use, read here for the space side's account rule (DOR-5190).
       accountFacts: readTurnAccountFacts,
+      // "Stop all background work" reaches the chat's own runtime (DOR-3844).
+      runtimeOf: (sessionId) => runtimeRegistry.resolveForSession(sessionId),
     })
   );
   // A room turn's worktree refresh, run when the turn launches, by name (`room-files`).
@@ -188,6 +197,18 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   });
   // The computer side's view of those rows: a rekey carries them, a history reads stops.
   wireChatRowsPort(chatMessageStore);
+  // When DorkOS itself ends a chat's background work, the chat keeps a line saying why (DOR-3844).
+  // A line saved before its close whose outcome a stop cut off says some may still run.
+  chatMessageStore.settlePendingBackgroundStops();
+  connectBackgroundEndingReporter(
+    backgroundEndingReport(
+      backgroundEndingWriter({
+        store: chatMessageStore,
+        canonicalId: canonicalChatId,
+        announce: emitChatActivity,
+      })
+    )
+  );
   // A spin-off's first turn starts through the turn port (T6).
   setSpinOffTurnPort({ handOver: handOverTurn, port: turnPort });
   // What agents promised (spec `heartbeats` §12). The due timers are rebuilt

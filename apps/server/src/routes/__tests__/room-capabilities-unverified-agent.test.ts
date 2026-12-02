@@ -120,6 +120,7 @@ import {
   createRoomHarness,
   scriptedRunner,
   type RoomHarness,
+  viewerOf,
 } from '../../services/rooms/__tests__/room-test-harness.js';
 import {
   ANA_PATH,
@@ -160,11 +161,14 @@ describe('an unverifiable agent token on the rooms capability surfaces', () => {
     ownerAuthorId = harness.human;
     roomId = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA_PATH] },
-      ownerAuthorId
+      viewerOf(harness.service, ownerAuthorId)
     ).id;
     // Something for a read to find, written by the operator — the content the
     // laundered caller used to be handed.
-    harness.service.post(roomId, { authorId: ownerAuthorId, text: 'a private note' });
+    harness.service.post(roomId, viewerOf(harness.service, ownerAuthorId), {
+      authorId: ownerAuthorId,
+      text: 'a private note',
+    });
     // That post wakes Ana (she answers everything), and her turn's claim moves
     // her read cursor past it. Wait for that turn: until it runs, Ana has not
     // read the note, so her own post below is held as stale (`posted: false`,
@@ -183,7 +187,9 @@ describe('an unverifiable agent token on the rooms capability surfaces', () => {
 
   /** How many entries the room holds — what a refused post must not change. */
   function entryCount(): number {
-    return harness.service.readHistory(roomId, ownerAuthorId, { limit: 50 }).length;
+    return harness.service.readHistory(roomId, viewerOf(harness.service, ownerAuthorId), {
+      limit: 50,
+    }).length;
   }
 
   describe('POST /api/capabilities/:id/invoke', () => {
@@ -306,7 +312,9 @@ describe('an unverifiable agent token on the rooms capability surfaces', () => {
       // Posted, not held: a held post is not an error either.
       expect(JSON.parse(jsonRpc(res).result!.content![0]!.text!)).toMatchObject({ posted: true });
       const anaAuthorId = harness.authors.resolveAgent(ANA_PATH, 'Ana').id;
-      const posted = harness.service.readHistory(roomId, ownerAuthorId, { limit: 5 });
+      const posted = harness.service.readHistory(roomId, viewerOf(harness.service, ownerAuthorId), {
+        limit: 5,
+      });
       expect(posted.find((entry) => entry.body.text === 'on it')?.authorId).toBe(anaAuthorId);
     });
   });

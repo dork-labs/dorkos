@@ -33,29 +33,21 @@
  */
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { CommunityShortNameSchema, type CommunityMove } from '@dork-labs/cloud-api';
+import type { CommunityMove } from '@dork-labs/cloud-api';
 import type {
-  CloudCommunityClaimLinkResponse,
-  CloudCommunityKeepResponse,
   CloudCommunityMove,
   CloudCommunityMovePollResponse,
   CloudCommunityMoveResponse,
   CloudCommunityMoveRoomResponse,
   CloudCommunityRefusal,
-  CloudCommunityRestoreResponse,
   CloudCommunitySignInResponse,
-  CloudCommunityStartResponse,
   CloudHostedCommunitiesResponse,
 } from '@dorkos/shared/cloud-schemas';
 import {
   cancelMove,
-  keepCommunity,
   readAccountSignInOrigins,
   readHostedCommunities,
   readMove,
-  restoreCommunity,
-  startCommunity,
-  takeClaimLink,
 } from '../services/core/cloud/hosted-communities.js';
 import {
   checkRoom,
@@ -67,13 +59,15 @@ import { isCloudLinked } from '../services/core/cloud/v1-client.js';
 import { problemRefusalUnlessOwner, runAccountWrite } from './cloud-owner-bar.js';
 import { officialOnlyOrigin } from '../middleware/spaces-enabled.js';
 import type { ApiEnv } from '../http/api-chain.js';
-import { readJsonBody, sendProblem, validationProblem } from '@dorkos/http-kit';
+import { sendProblem, validationProblem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { readQuery } from '../http/request-query.js';
 import { startHostedSpaceMove } from './cloud-community-move-http.js';
 import {
-  UNREACHABLE,
-  NOT_LINKED,
+  SPACE_NOT_LINKED as NOT_LINKED,
+  SPACE_UNREACHABLE as UNREACHABLE,
+} from '../services/core/cloud/cloud-write-refusals.js';
+import {
   OWNER_ONLY,
   roomCheckMessage,
   writeFailed,
@@ -87,24 +81,6 @@ const FINISHED_MOVE_STATES: ReadonlySet<string> = new Set([
   'cancelled',
   'claimed',
 ]);
-
-/** A community's display name, as the contract takes it. */
-const NameSchema = z.string().trim().min(1).max(80);
-
-/** A caller-chosen idempotency key, as the contract takes it. */
-const IdempotencyKeySchema = z.string().min(1).max(200);
-
-/** The body `POST /` takes. */
-const StartBodySchema = z.object({
-  idempotencyKey: IdempotencyKeySchema,
-  name: NameSchema,
-  shortName: CommunityShortNameSchema.optional(),
-});
-
-/** The body `POST /:communityId/keep` takes. */
-const KeepBodySchema = z.object({
-  expectedHeldCommunityIds: z.array(z.string().min(1)).max(1000),
-});
 
 /** The query `GET /moves/room` takes: the export's size in bytes. */
 const RoomQuerySchema = z.object({
@@ -197,7 +173,9 @@ export function createCloudCommunitiesRoutes(
     }
   });
 
-  // GET /name-check is `cloud.check_community_name` on the capability mount (DOR-4978).
+  // GET /name-check is `cloud.check_community_name`, and starting a space, its claim link,
+  // keeping one open and reopening one are account doors on the capability mount (DOR-4978,
+  // `services/core/cloud/cloud-account-capabilities.ts`).
 
   /**
    * GET /sign-in — the space servers where the linked account signs a person
@@ -224,35 +202,6 @@ export function createCloudCommunitiesRoutes(
     } catch (error) {
       return readFailed(c, error, 'where the account signs in');
     }
-  });
-
-  /** POST / — start a hosted community. The claim link stays on this server. */
-  router.post('/', async (c) => {
-    const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.start);
-    if (refusal) return sendProblem(c, refusal);
-    if (!isCloudLinked())
-      return c.json({ ok: false, message: NOT_LINKED } satisfies CloudCommunityRefusal);
-    const body = StartBodySchema.safeParse(readJsonBody(c));
-    if (!body.success)
-      return validationProblem(c, body.error, { detail: 'Give the space a name.' });
-    return runAccountWrite(c, {
-      kind: 'cloud.space',
-      target: 'hosted-space',
-      input: body.data,
-      reason: 'Create a space on your DorkOS account.',
-      run: async () => {
-        try {
-          const started = await startCommunity(body.data);
-          return c.json({
-            ok: true,
-            community: started.community,
-            claimReady: started.claimReady,
-          } satisfies CloudCommunityStartResponse);
-        } catch (error) {
-          return writeFailed(c, error, 'start a community');
-        }
-      },
-    });
   });
 
   /**
@@ -346,88 +295,6 @@ export function createCloudCommunitiesRoutes(
           return c.json({ ok: true, move: withUpload(move) } satisfies CloudCommunityMoveResponse);
         } catch (error) {
           return writeFailed(c, error, 'read a move');
-        }
-      },
-    });
-  });
-
-  /**
-   * POST /:communityId/claim-link — the owner-claim link, to open at once in
-   * the person's own browser. The only answer in this family that carries one.
-   */
-  router.post('/:communityId/claim-link', async (c) => {
-    const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.claimLink);
-    if (refusal) return sendProblem(c, refusal);
-    if (!isCloudLinked())
-      return c.json({ ok: false, message: NOT_LINKED } satisfies CloudCommunityRefusal);
-    return runAccountWrite(c, {
-      kind: 'cloud.space',
-      target: c.req.param('communityId'),
-      input: { communityId: c.req.param('communityId') },
-      reason: 'Open the link that chooses this space’s owner.',
-      run: async () => {
-        try {
-          const claim = await takeClaimLink(c.req.param('communityId'));
-          return c.json({
-            ok: true,
-            claimUrl: claim.claimUrl,
-            expiresAt: claim.expiresAt,
-          } satisfies CloudCommunityClaimLinkResponse);
-        } catch (error) {
-          return writeFailed(c, error, 'get an owner-claim link');
-        }
-      },
-    });
-  });
-
-  /** POST /:communityId/keep — keep one community open, confirming what it holds. */
-  router.post('/:communityId/keep', async (c) => {
-    const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.keep);
-    if (refusal) return sendProblem(c, refusal);
-    if (!isCloudLinked())
-      return c.json({ ok: false, message: NOT_LINKED } satisfies CloudCommunityRefusal);
-    const body = KeepBodySchema.safeParse(readJsonBody(c));
-    if (!body.success) return validationProblem(c, body.error, { detail: 'Nothing to confirm.' });
-    return runAccountWrite(c, {
-      kind: 'cloud.space',
-      target: c.req.param('communityId'),
-      input: body.data,
-      reason: 'Choose which DorkOS spaces stay open.',
-      run: async () => {
-        try {
-          const kept = await keepCommunity(
-            c.req.param('communityId'),
-            body.data.expectedHeldCommunityIds
-          );
-          return c.json({
-            ok: true,
-            community: kept.community,
-            heldCommunityIds: kept.heldCommunityIds,
-          } satisfies CloudCommunityKeepResponse);
-        } catch (error) {
-          return writeFailed(c, error, 'keep a community');
-        }
-      },
-    });
-  });
-
-  /** POST /:communityId/restorations — reopen a held community. */
-  router.post('/:communityId/restorations', async (c) => {
-    const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.keep);
-    if (refusal) return sendProblem(c, refusal);
-    if (!isCloudLinked())
-      return c.json({ ok: false, message: NOT_LINKED } satisfies CloudCommunityRefusal);
-    return runAccountWrite(c, {
-      kind: 'cloud.space',
-      target: c.req.param('communityId'),
-      input: { communityId: c.req.param('communityId') },
-      reason: 'Reopen this space on your DorkOS account.',
-      run: async () => {
-        try {
-          const community = await restoreCommunity(c.req.param('communityId'));
-          return c.json({ ok: true, community } satisfies CloudCommunityRestoreResponse);
-        } catch (error) {
-          return writeFailed(c, error, 'reopen a community');
         }
       },
     });

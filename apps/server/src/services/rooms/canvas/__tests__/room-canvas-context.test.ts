@@ -55,6 +55,7 @@ import {
   type RoomHarness,
 } from '../../__tests__/room-test-harness.js';
 import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';
+import { postAs } from '../../__tests__/room-viewers.js';
 
 // What the server's startup registers (DOR-4928): unregistered, the protected-path policy
 // refuses every path and turn code knows no Claude transcript.
@@ -239,7 +240,7 @@ describe('read_canvas', () => {
     harness = createRoomHarness({ agents, runner: scriptedRunner(() => null) });
     roomId = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA, BEN] },
-      harness.human
+      harness.viewer
     ).id;
     ana = harness.authors.resolveAgent(ANA, 'Ana').id;
   });
@@ -500,9 +501,7 @@ describe('read_canvas', () => {
       registry.invoke(
         'rooms.read_canvas',
         { roomId: 'no-such-room' },
-        {
-          identity: identityFor(ANA, 'Ana'),
-        }
+        { identity: identityFor(ANA, 'Ana') }
       )
     ).rejects.toThrow();
   });
@@ -552,7 +551,7 @@ describe('read_canvas', () => {
       const held = createRoomHarness({ agents, runner });
       const room = held.service.createRoom(
         { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA] },
-        held.human
+        held.viewer
       );
       const anaHere = held.authors.resolveAgent(ANA, 'Ana').id;
       const document = held.service.canvas.open(room.id, held.human, {
@@ -561,7 +560,7 @@ describe('read_canvas', () => {
         title: 'the plan',
       });
 
-      held.service.post(room.id, { authorId: held.human, text: '@ana what is on the canvas?' });
+      postAs(held.service, room.id, { authorId: held.human, text: '@ana what is on the canvas?' });
       await vi.waitFor(() => expect(runner.holdsFor(anaHere)).toBe(1));
 
       const midTurn = watchPresence(held, room.id);
@@ -582,7 +581,7 @@ describe('read_canvas', () => {
 
   it('answers for an ARCHIVED room — reads never stop', async () => {
     harness.service.canvas.open(roomId, ana, { type: 'json', data: {}, title: 'the plan' });
-    harness.service.updateRoom(roomId, harness.human, { archived: true });
+    harness.service.updateRoom(roomId, harness.viewer, { archived: true });
     const result = (await registryFor(harness).invoke(
       'rooms.read_canvas',
       { roomId },
@@ -629,7 +628,7 @@ describe('a room canvas and protected files (DOR-4060)', () => {
     harness = createRoomHarness({ agents, runner: scriptedRunner(() => null) });
     roomId = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA, BEN] },
-      harness.human
+      harness.viewer
     ).id;
     ana = harness.authors.resolveAgent(ANA, 'Ana').id;
   });

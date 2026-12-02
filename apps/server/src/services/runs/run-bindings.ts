@@ -8,7 +8,8 @@
  * answer is certain:
  *
  * - exactly one run of the chat is live (never the newest, never a guess);
- * - that run is the binding's agent's;
+ * - that run is the binding's agent's, when the run records its agent (a run
+ *   the dispatcher launched may record none, which is not another agent);
  * - it started before the binding began to open, so a turn can never land on
  *   a run that began after it.
  *
@@ -68,7 +69,9 @@ export function createRunBindings(db: Db, store: RunStore): RunBindings {
     if (live.length !== 1) return live.length === 0 ? 'no live run' : 'more than one live run';
     const run = live[0]!;
     if (run.status === 'starting') return 'a run still starting';
-    if (run.agentId !== fact.agentId) return 'another agent’s run';
+    // A run the dispatcher launched may not record its agent (its `started` fact carries
+    // none): that is an unknown agent, not another one. The chat and the live run still decide.
+    if (run.agentId !== null && run.agentId !== fact.agentId) return 'another agent’s run';
     if (run.startedAt === null || Date.parse(run.startedAt) > fact.openedAt) {
       return 'a run that started after the binding';
     }

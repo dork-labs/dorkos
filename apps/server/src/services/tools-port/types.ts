@@ -35,6 +35,12 @@ export interface LoopbackCaller {
    * one by name reads exactly like a missing tool (security M3).
    */
   readonly hiddenToolNames: ReadonlySet<string>;
+  /**
+   * The part of {@link hiddenToolNames} the caller's runtime is not shown yet (the C12 groups,
+   * and compaction on a runtime that cannot compact), without the tools a person Blocked. A
+   * tool that reaches another by name refuses these; a Blocked tool goes through its gate.
+   */
+  readonly runtimeHiddenToolNames: ReadonlySet<string>;
 }
 
 /** One tool as the registry advertises it on the in-session server. */

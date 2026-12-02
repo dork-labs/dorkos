@@ -137,7 +137,7 @@ describe('POST /api/rooms/:id/repo', () => {
         mutex: new RoomRepoMutex(),
         queueWaitMs: () => 5000,
         enabled: () => enabled,
-        getRoom: (roomId, viewerAuthorId) => rooms.service.getRoom(roomId, viewerAuthorId),
+        getRoom: (roomId, viewer) => rooms.service.getRoom(roomId, viewer),
         isOwnerAuthor: (authorId) =>
           rooms.authors.isOwner(authorId, readOwnerAccount()?.id ?? null),
         operatorGitName: () => 'Dorian',
@@ -291,10 +291,7 @@ describe('POST /api/rooms/:id/repo', () => {
   it('answers an outsider agent the same 404 an unknown room gets', async () => {
     const roomId = await channel();
     const identity = initAgentIdentityService(db);
-    const token = await identity.mint({
-      agentPath: '/agents/outsider',
-      displayName: 'Outsider',
-    });
+    const token = await identity.mint({ agentPath: '/agents/outsider', displayName: 'Outsider' });
 
     const known = await request(testServer)
       .post(`/api/rooms/${roomId}/repo`)
@@ -493,7 +490,7 @@ describe('the room repo routes', () => {
       mutex,
       queueWaitMs: () => 5000,
       enabled: () => filesOn,
-      getRoom: (roomId, viewerAuthorId) => rooms.service.getRoom(roomId, viewerAuthorId),
+      getRoom: (roomId, viewer) => rooms.service.getRoom(roomId, viewer),
       isOwnerAuthor: (authorId) => rooms.authors.isOwner(authorId, readOwnerAccount()?.id ?? null),
       operatorGitName: () => 'Dorian',
       getAuthor: () => null,
@@ -515,7 +512,7 @@ describe('the room repo routes', () => {
         mutex,
         enabled: () => true,
         mergeQueueWaitMs: () => 5000,
-        requireMembership: (roomId, authorId) => rooms.service.requireMembership(roomId, authorId),
+        requireMembership: (roomId, viewer) => rooms.service.requireMembership(roomId, viewer),
         listAgentMembers: (roomId) => rooms.service.listAgentMembers(roomId),
         listStrandedWorktrees: (roomId) => repoService.listStrandedWorktrees(roomId),
         announce: (roomId, input) => rooms.service.postMergeEvent(roomId, input),

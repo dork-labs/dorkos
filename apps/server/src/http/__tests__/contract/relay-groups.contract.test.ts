@@ -1171,20 +1171,22 @@ describe('contract: the Relay groups, driven by hand (login off)', () => {
       },
     });
     await setup(server, 'POST', '/api/relay/adapters', hook);
+    // Removing a connection is the person's alone (A1 ruling R6): an agent is refused.
     await check(server, {
       method: 'DELETE',
       path: '/api/relay/adapters/contract-agent-hook',
       headers: AGENT,
-      expect: { status: 200, body: { ok: true } },
+      expect: { status: 403, schema: problemWith('person_only') },
     });
+    // With no owner yet, the person removes it at once, and the feed names them.
+    await setup(server, 'DELETE', '/api/relay/adapters/contract-agent-hook');
     const feed = await setup(server, 'GET', '/api/activity?categories=relay');
-    const removed = (
-      feed.json.items as { eventType: string; resourceId: string; actorLabel: string }[]
-    ).find(
-      (item) =>
-        item.eventType === 'relay.adapter_removed' && item.resourceId === 'contract-agent-hook'
+    type Row = { eventType: string; resourceId: string; actorLabel: string };
+    // One removal, by the person: the refused agent left no row.
+    const removed = (feed.json.items as Row[]).filter(
+      (r) => r.eventType === 'relay.adapter_removed' && r.resourceId === 'contract-agent-hook'
     );
-    expect(removed?.actorLabel).toBe('Unidentified caller');
+    expect(removed.map((r) => r.actorLabel)).toEqual(['You']);
   });
 });
 

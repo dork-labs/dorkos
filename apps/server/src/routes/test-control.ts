@@ -33,9 +33,9 @@ import {
   getRoomService,
   getBridgeStore,
   getRoomAuthors,
-  resolveOperatorAuthor,
   tryGetRoomWorktreeManager,
 } from '../services/rooms/index.js';
+import { ownerRoomViewerOrRefuse } from '../services/rooms/service/owner-room-viewer-or-wait.js';
 import { commitAll } from '../services/rooms/repo/room-repo-git.js';
 import { getAgentIdentityService } from '../services/core/agent-identity/agent-identity-service.js';
 import type { ApprovalService } from '../services/core/approvals/index.js';
@@ -961,21 +961,22 @@ export function createTestControlRoutes(deps: TestControlDeps = {}): Hono<ApiEnv
       // it), and the unbound local human otherwise — the same resolution the
       // production bridge lifecycle uses, so `createBridgedRoom`'s owner check
       // passes on a real (onboarded) server the same way it does in prod.
-      const authors = getRoomAuthors();
-      const operatorAuthorId = resolveOperatorAuthor(authors).id;
       const adapterId = 'tg-e2e';
       const chatId = ulid();
 
-      const opened = rooms.createBridgedRoom({
-        adapterId,
-        chatId,
-        bindingId: `bind-e2e-${chatId}`,
-        chatType: 'group',
-        channelType: 'group',
-        title: 'E2E Ops Channel',
-        agentPath: result.data.agentPath,
-        operatorAuthorId,
-      });
+      const opened = rooms.createBridgedRoom(
+        {
+          adapterId,
+          chatId,
+          bindingId: `bind-e2e-${chatId}`,
+          chatType: 'group',
+          channelType: 'group',
+          title: 'E2E Ops Channel',
+          agentPath: result.data.agentPath,
+        },
+        // A request: while the owner account cannot be read, the one named refusal.
+        ownerRoomViewerOrRefuse(getRoomAuthors())
+      );
 
       // §8: the header badge reads the bridge row's visibility, sourced from the
       // platform's `getMe` in production — stamped directly here.

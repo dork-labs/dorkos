@@ -47,6 +47,13 @@ interface SessionListStoreState {
    */
   statusCwds: Record<string, string>;
   /**
+   * How many background jobs each chat reports running, kept while it is
+   * above zero even once its turn is over (DOR-3844): the "working in the
+   * background" mark. Absent means none reported, never a count of zero, so a
+   * runtime that cannot say shows nothing.
+   */
+  backgroundJobs: Record<string, number>;
+  /**
    * Retained live context reading per session (from `session_status.contextUsage`).
    * Unlike {@link statuses}, this is NOT pruned when a session settles to
    * idle/interrupted — a settled session keeps showing its last known context
@@ -137,6 +144,7 @@ export const useSessionListStore = create<SessionListStoreState & SessionListAct
       sessions: {},
       statuses: {},
       statusCwds: {},
+      backgroundJobs: {},
       contextReadings: {},
       limits: {},
       unseen: {},
@@ -157,6 +165,7 @@ export const useSessionListStore = create<SessionListStoreState & SessionListAct
             delete state.sessions[sessionId];
             delete state.statuses[sessionId];
             delete state.statusCwds[sessionId];
+            delete state.backgroundJobs[sessionId];
             delete state.contextReadings[sessionId];
             delete state.limits[sessionId];
             delete state.unseen[sessionId];
@@ -171,6 +180,9 @@ export const useSessionListStore = create<SessionListStoreState & SessionListAct
             state.statuses[sessionId] = status;
             state.limits[sessionId] = status.limit ?? null;
             if (cwd !== undefined) state.statusCwds[sessionId] = cwd;
+            if ((status.runningSubagentCount ?? 0) > 0) {
+              state.backgroundJobs[sessionId] = status.runningSubagentCount;
+            } else delete state.backgroundJobs[sessionId];
           },
           false,
           'session-list/setSessionStatus'
@@ -187,6 +199,7 @@ export const useSessionListStore = create<SessionListStoreState & SessionListAct
                 delete state.sessions[event.sessionId];
                 delete state.statuses[event.sessionId];
                 delete state.statusCwds[event.sessionId];
+                delete state.backgroundJobs[event.sessionId];
                 delete state.contextReadings[event.sessionId];
                 delete state.limits[event.sessionId];
                 delete state.unseen[event.sessionId];
@@ -205,6 +218,7 @@ export const useSessionListStore = create<SessionListStoreState & SessionListAct
                   delete state.sessions[event.retiredSessionId];
                   delete state.statuses[event.retiredSessionId];
                   delete state.statusCwds[event.retiredSessionId];
+                  delete state.backgroundJobs[event.retiredSessionId];
                   delete state.contextReadings[event.retiredSessionId];
                   delete state.limits[event.retiredSessionId];
                   delete state.unseen[event.retiredSessionId];
@@ -223,6 +237,10 @@ export const useSessionListStore = create<SessionListStoreState & SessionListAct
                 }
                 // Every status says where the limit stands, settled or not.
                 state.limits[event.sessionId] = event.status.limit ?? null;
+                // Background jobs outlive the turn, so they survive a settle too.
+                const jobs = event.status.runningSubagentCount ?? 0;
+                if (jobs > 0) state.backgroundJobs[event.sessionId] = jobs;
+                else delete state.backgroundJobs[event.sessionId];
                 // Settled lifecycles carry no liveness signal
                 // (borderKindFromLifecycle treats absent and idle identically),
                 // so prune the status/cwd instead of storing — `session_removed`
@@ -268,6 +286,7 @@ export const useSessionListStore = create<SessionListStoreState & SessionListAct
           (state) => {
             state.statuses = {};
             state.statusCwds = {};
+            state.backgroundJobs = {};
             // A reading held across a disconnect could be stale after a server
             // restart (same reasoning as the status drop), so clear it too.
             state.contextReadings = {};
@@ -381,4 +400,15 @@ export function useSessionRekeyTarget(sessionId: string | null): string | null {
   return useSessionListStore(
     useCallback((s) => (sessionId ? (s.rekeys[sessionId] ?? null) : null), [sessionId])
   );
+}
+
+/**
+ * Selector: how many background jobs a chat reports running, or `undefined`
+ * when it reports none (DOR-3844). Never zero: a runtime that cannot say what
+ * it runs in the background leaves this absent.
+ *
+ * @param sessionId - The chat.
+ */
+export function useSessionBackgroundJobs(sessionId: string): number | undefined {
+  return useSessionListStore(useCallback((s) => s.backgroundJobs[sessionId], [sessionId]));
 }

@@ -17,6 +17,7 @@
  */
 import { z } from 'zod';
 import { extendZodWithOpenApiOnce } from './zod-openapi.js';
+import { BackgroundEndReasonSchema } from './owed-notes-context.js';
 
 extendZodWithOpenApiOnce();
 
@@ -364,8 +365,24 @@ export const ChatStopNoticeSchema = z
   .object({
     /** The chat message id of the stop. */
     id: z.string(),
-    /** Who stopped it. */
-    by: ChatMessageSenderSchema,
+    /**
+     * Who stopped it: another chat's agent. Absent on a person's "Stop all
+     * background work" line (`background`).
+     */
+    by: ChatMessageSenderSchema.optional(),
+    /**
+     * Set when the chat's background work was stopped (DOR-3844), by a person
+     * or by DorkOS (`ending`):
+     * `ended` when DorkOS saw it all stop, `may-remain` when some may still run.
+     */
+    background: z.enum(['ended', 'may-remain']).optional(),
+    /**
+     * Set when DorkOS itself ended the background work (DOR-3844): why. Absent
+     * on a person's "Stop all background work".
+     */
+    ending: BackgroundEndReasonSchema.optional(),
+    /** How many background jobs DorkOS ended, beside `ending`. */
+    jobs: z.number().int().positive().optional(),
     /** Why, when a reason was given. */
     reason: z.string().optional(),
     /** When (ISO 8601). */

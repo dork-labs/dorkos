@@ -55,6 +55,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createAdapterRoutes } from '../relay-adapters.js';
+import {
+  chatRouteRemovedRecorder,
+  connectionRemovedRecorder,
+} from '../../startup/steps/capability-wiring/route-door-deps.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { relaySetupReadDomain } from '../../services/relay/setup-reads/relay-setup-read-capabilities.js';
+import { relayMessageAgentToolsDomain } from '../../services/relay/agent-tools/relay-message-capabilities.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { ActivityService } from '../../services/activity/activity-service.js';
 import { BindingStore } from '../../services/relay/binding-store.js';
@@ -97,6 +104,8 @@ const ROUTES: Array<{ name: string; drive: Drive; expectStatus: number; agentsRe
   {
     name: 'DELETE /adapters/:id',
     expectStatus: 200,
+    // A person's door since A1 ruling R6 (DOR-4978): no agent removes a connection.
+    agentsRefused: true,
     drive: (headers) => request(fixtureServer).delete('/api/relay/adapters/tg-bot').set(headers),
   },
   {
@@ -157,6 +166,7 @@ describe('who the Activity feed says changed a connection or a chat route', () =
       // Read by the marked-turn secret gate for an unresolved agent header (DOR-4453, on by default).
       getManifest: vi.fn(() => undefined),
       getAdapter: vi.fn(() => ({ id: 'tg-bot', config: { id: 'tg-bot', label: 'Telegram Bot' } })),
+      listUnparsedEntryIds: vi.fn(() => []),
       getBindingStore: vi.fn(() => bindingStore),
       getBindingRouter: vi.fn(() => undefined),
       getMeshCore: vi.fn(() => ({ getProjectPath: () => '/proj/agent' })),
@@ -169,10 +179,20 @@ describe('who the Activity feed says changed a connection or a chat route', () =
     } as unknown as ActivityService;
     // The `/api` chain resolves the agent header, as `resolveAgentIdentity` did.
     fixtureTarget.mount(
-      honoGroupListener({
-        path: '/api/relay',
-        routes: createAdapterRoutes({ adapterManager, activity }),
-      })
+      honoGroupListener([
+        // Removing a connection and a chat route are on the capability mount (DOR-4978).
+        capabilityGroup(relaySetupReadDomain, {
+          relaySetupReadDeps: { adapterManager },
+          recordConnectionRemoved: connectionRemovedRecorder(activity),
+        }),
+        capabilityGroup(relayMessageAgentToolsDomain, {
+          // Chat connections run wherever these routes do, as boot's registry counts them.
+          runningServices: () => new Set(['chat-connections'] as const),
+          relaySetupReadDeps: { adapterManager },
+          recordChatRouteRemoved: chatRouteRemovedRecorder(activity),
+        }),
+        { path: '/api/relay', routes: createAdapterRoutes({ adapterManager, activity }) },
+      ])
     );
   });
 

@@ -223,6 +223,14 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // `list_extensions` does, and every waiting set is a plugin's.
   'extensions.list': anyExtensionFromPlugin('extensions'),
   'extensions.list_approval_sets': anyRow('sets'),
+  // The approval and step-up lists (DOR-4978, R5): each waiting or risky mini app is named by its
+  // own manifest, and an approval left behind names the plugin that brought it.
+  'extensions.list_pending_approvals': anyRow('approvals'),
+  'extensions.list_stale_approvals': (returned) =>
+    ((returned as { approvals?: { plugin?: unknown }[] } | null)?.approvals ?? []).some(
+      (row) => typeof row.plugin === 'string'
+    ),
+  'extensions.list_step_up_risks': anyRow('risks'),
   // The trusted code sources (DOR-4978): `owner/repo` names a person on this computer chose.
   'extensions.list_trusted_sources': 'local',
   // The rescan answers the same list, bare (DOR-4978).
@@ -293,6 +301,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'connectors.get_owner_access_change': 'outside',
   'connectors.get_writes_back': 'local',
   'connectors.list_mini_app_access': 'local',
+  'connectors.get_spending': 'local',
   'connectors.revoke_mini_app_access': 'local',
   'connectors.set_chat_connection': 'local',
   'connectors.list_providers': 'local',
@@ -308,6 +317,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'relay.list_connections': 'local',
   'relay.get_connection': 'local',
   'relay.list_chat_routes': 'local',
+  // Removing a connection answers `{ ok }` only (DOR-4978, R6).
+  'relay.remove_connection': 'local',
   'relay.get_chat_route': 'local',
   // The claim feed (DOR-4978): ids, counts and the chat's and sender's names the platform gave,
   // never a message body.
@@ -484,9 +495,16 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'sessions.list_daily_counts': 'local',
   'sessions.list_pending_interactions': 'local',
   'sessions.report_stream_health': 'local',
+  // What became of the chat's own background work: four words, nothing another chat sent.
+  'chat.stop_background_work': 'local',
   // A person's own reads (DOR-4978): the accounts a chat could continue on, by their labels,
   // and the folder one of their saved references names.
   'sessions.get_continue_options': 'local',
+  // Continuing a chat on another runtime (DOR-5552): the runtimes it may move to, the new
+  // chat's id, and its links back and on; all the chat's own facts.
+  'sessions.runtime_move_targets': 'local',
+  'sessions.continue_on_runtime': 'local',
+  'sessions.links': 'local',
   // The rest of the registry's doors: ids, health, counts, folders and a person's changes.
   'mesh.status': 'local',
   'mesh.topology': 'local',
@@ -575,6 +593,16 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'cloud.nudge': 'local',
   'cloud.offers': 'local',
   'cloud.check_community_name': 'local',
+  // Its held writes (DOR-4978): the account's own answers, or the service's refusal.
+  'cloud.start_link_flow': 'local',
+  'cloud.assign_seat': 'local',
+  'cloud.open_billing_page': 'local',
+  'cloud.request_account_export': 'local',
+  'cloud.request_account_deletion': 'local',
+  'cloud.start_community': 'local',
+  'cloud.take_community_claim_link': 'local',
+  'cloud.keep_community': 'local',
+  'cloud.restore_community': 'local',
   relay_list_endpoints: 'local',
   relay_notify_user: 'local',
   relay_list_adapters: 'local',

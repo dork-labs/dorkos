@@ -83,10 +83,13 @@ export interface CarryOverSummaryInput extends TranscriptFacts {
   transcriptPath: string | null;
   /**
    * Why the previous session stopped: its account ran out (`limit`, the
-   * default), or it was moved to another account before that (`moved`: a room
-   * seat moved ahead of its limit, or by a person).
+   * default), it was moved to another account before that (`moved`: a room
+   * seat moved ahead of its limit, or by a person), or a person continued it
+   * on another runtime (`runtime`; the account and limit lines are left out).
    */
-  stoppedBecause?: 'limit' | 'moved';
+  stoppedBecause?: 'limit' | 'moved' | 'runtime';
+  /** For `runtime`: the old and new runtimes' names, as a person reads them. */
+  runtimes?: { from: string; to: string };
 }
 
 /** Cut a string to `max` characters, marking the cut. */
@@ -166,9 +169,18 @@ function windowWords(window: string): string {
   return `the ${window} limit`;
 }
 
-function render(input: CarryOverSummaryInput, recent: SummaryMessage[], withDiff: boolean): string {
+/** The opening lines: why the work moved, and from where. */
+function opening(input: CarryOverSummaryInput): string[] {
+  if (input.stoppedBecause === 'runtime' && input.runtimes) {
+    const { from, to } = input.runtimes;
+    return [
+      `This chat continues work from another chat on ${from}, which a person moved to ${to}. Here is where it stopped.`,
+      '',
+      `Previous chat: ${input.sessionId}, on ${from}.`,
+    ];
+  }
   const moved = input.stoppedBecause === 'moved';
-  const lines: string[] = [
+  return [
     moved
       ? 'This session continues work from another session, which was moved to another Claude account. Here is where it stopped.'
       : 'This session continues work from another session, which stopped because its Claude account ran out of usage. Here is where it stopped.',
@@ -179,8 +191,11 @@ function render(input: CarryOverSummaryInput, recent: SummaryMessage[], withDiff
       : [
           `It hit ${windowWords(input.window)}${input.resetsAt ? `, which resets at ${input.resetsAt}` : ''}.`,
         ]),
-    `Folder: ${input.cwd}`,
   ];
+}
+
+function render(input: CarryOverSummaryInput, recent: SummaryMessage[], withDiff: boolean): string {
+  const lines: string[] = [...opening(input), `Folder: ${input.cwd}`];
   if (input.gitBranch) lines.push(`Git branch: ${input.gitBranch}`);
   if (input.gitStatus) lines.push('', 'git status --short:', input.gitStatus);
   if (withDiff && input.gitDiffStat) lines.push('', 'git diff --stat:', input.gitDiffStat);
@@ -264,6 +279,7 @@ export async function gatherCarryOverSummary(
     | 'cwd'
     | 'transcriptPath'
     | 'stoppedBecause'
+    | 'runtimes'
   >,
   deps: SummaryDeps
 ): Promise<string> {

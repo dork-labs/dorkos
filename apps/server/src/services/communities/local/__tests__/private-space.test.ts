@@ -76,14 +76,14 @@ describe('the private space on a hub', () => {
     const harness = createRoomHarness({ agents: agentLookupFor({}) });
     const room = harness.service.createRoom(
       { kind: 'channel', title: 'Plans', members: [], agentPaths: [] },
-      harness.human
+      harness.viewer
     );
     expect(() =>
-      harness.service.addMember(room.id, harness.human, { authorId: 'someone-else' })
+      harness.service.addMember(room.id, harness.viewer, { authorId: 'someone-else' })
     ).toThrow(expect.objectContaining({ code: 'MEMBER_NOT_FOUND' }));
-    expect(harness.service.getRoom(room.id, harness.human)?.members.map((m) => m.authorId)).toEqual(
-      [harness.human]
-    );
+    expect(
+      harness.service.getRoom(room.id, harness.viewer)?.members.map((m) => m.authorId)
+    ).toEqual([harness.human]);
   });
 
   it('keeps a person from a chat bridge out of every other room', () => {
@@ -98,38 +98,42 @@ describe('the private space on a hub', () => {
     });
     const room = harness.service.createRoom(
       { kind: 'channel', title: 'Plans', members: [], agentPaths: [] },
-      harness.human
+      harness.viewer
     );
     expect(() =>
-      harness.service.addMember(room.id, harness.human, { authorId: stranger.id })
+      harness.service.addMember(room.id, harness.viewer, { authorId: stranger.id })
     ).toThrow(expect.objectContaining({ code: 'PRIVATE_SPACE' }));
     expect(() =>
       harness.service.createRoom(
         { kind: 'channel', title: 'Side chat', members: [stranger.id], agentPaths: [] },
-        harness.human
+        harness.viewer
       )
     ).toThrow(expect.objectContaining({ code: 'PRIVATE_SPACE' }));
-    expect(harness.service.listRooms(harness.human).map((r) => r.title)).not.toContain('Side chat');
+    expect(harness.service.listRooms(harness.viewer).map((r) => r.title)).not.toContain(
+      'Side chat'
+    );
 
     // Their own bridged chat is still theirs to come back to.
-    const bridged = harness.service.createBridgedRoom({
-      adapterId: 'bot',
-      chatId: '555',
-      bindingId: 'binding-ana',
-      chatType: 'group',
-      channelType: 'group',
-      title: 'Ops',
-      agentPath: '/agents/ana',
-      operatorAuthorId: harness.human,
-    });
-    harness.service.addMember(bridged.id, harness.human, { authorId: stranger.id });
+    const bridged = harness.service.createBridgedRoom(
+      {
+        adapterId: 'bot',
+        chatId: '555',
+        bindingId: 'binding-ana',
+        chatType: 'group',
+        channelType: 'group',
+        title: 'Ops',
+        agentPath: '/agents/ana',
+      },
+      harness.viewer
+    );
+    harness.service.addMember(bridged.id, harness.viewer, { authorId: stranger.id });
 
     // On a person's own computer, who they bring in is theirs to decide.
     role.value = 'computer';
     try {
-      harness.service.addMember(room.id, harness.human, { authorId: stranger.id });
+      harness.service.addMember(room.id, harness.viewer, { authorId: stranger.id });
       expect(
-        harness.service.getRoom(room.id, harness.human)?.members.map((m) => m.authorId)
+        harness.service.getRoom(room.id, harness.viewer)?.members.map((m) => m.authorId)
       ).toContain(stranger.id);
     } finally {
       role.value = 'hub';

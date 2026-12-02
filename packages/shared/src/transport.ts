@@ -1002,21 +1002,6 @@ export interface Transport extends TransportSlices {
     content?: Record<string, unknown>
   ): Promise<{ ok: boolean }>;
   /**
-   * Stop a running background task.
-   *
-   * Answers the same {@link InterruptReceipt} vocabulary `interruptSession`
-   * does. A missing task is a 404/409 rather than a receipt — a receipt is what
-   * a stop that reached a real task concluded.
-   *
-   * @param sessionId - The parent session containing the task
-   * @param taskId - The background task to stop
-   * @returns The receipt naming which of the five endings the stop reached
-   */
-  stopTask(
-    sessionId: string,
-    taskId: string
-  ): Promise<{ receipt: InterruptReceipt; taskId: string }>;
-  /**
    * Interrupt the active query for a session, and empty its queue.
    *
    * Stop means stop everything queued (spec `persistent-session-runtime` §3.5).

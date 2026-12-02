@@ -200,11 +200,11 @@ describe('owned handoff shutdown', () => {
       });
       room = service.createRoom(
         { kind: 'channel', title: 'clock', members: [], agentPaths: ['/agents/bo', '/agents/cy'] },
-        harness.human
+        harness.viewer
       );
       bo = harness.authors.resolveAgent('/agents/bo', 'Bo').id;
       store.bindRoomSession(room.id, bo, 'bo-seat', new Date().toISOString());
-      service.post(room.id, { authorId: harness.human, text: 'morning' });
+      service.post(room.id, harness.viewer, { authorId: harness.human, text: 'morning' });
     })();
     return setupPromise;
   });

@@ -49,7 +49,16 @@ filter=.
 case "$url" in
   */actions/artifacts\?name=*) f=$dir/artifacts.json ;;
   */actions/runs/[0-9]*) f=$dir/run-${url##*/}.json ;;
-  */actions/workflows/*/runs\?*status=failure*) f=$dir/failed.json ;;
+  */actions/workflows/*/runs\?*status=failure*)
+    # As GitHub answers: the event= filter, total_count over every match, and
+    # one page of per_page runs (newest first).
+    [ -f "$dir/failed.json" ] || exit 1
+    ev=$(sed -n 's/.*[?&]event=\([a-z_]*\).*/\1/p' <<<"$url")
+    pp=$(sed -n 's/.*[?&]per_page=\([0-9]*\).*/\1/p' <<<"$url")
+    jq --arg e "$ev" --argjson pp "${pp:-30}" '[.workflow_runs[] | select($e == "" or .event == $e)]
+      | {total_count: length, workflow_runs: .[:$pp]}' "$dir/failed.json" >"$dir/failed.page" || exit 1
+    [ -z "${FAILED_PAGE:-}" ] || echo "$FAILED_PAGE" >"$dir/failed.page"
+    f=$dir/failed.page ;;
   *) exit 1 ;;
 esac
 [ -f "$f" ] || exit 1
@@ -61,7 +70,13 @@ export GH=$tmp/gh-stub GH_FIXTURES=$tmp/gh REPO=o/r
 reset() {
   rm -f "$tmp/gh/"*
   echo '{"total_count": 0, "artifacts": []}' >"$tmp/gh/artifacts.json"
-  echo '{"total_count": 0}' >"$tmp/gh/failed.json"
+  failed 0
+}
+# failed <cron or backstop runs> [<dispatch runs>]: the failed runs since the
+# slot, newest first: the dispatches are the newer ones.
+failed() {
+  jq -n --argjson n "$1" --argjson d "${2:-0}" '{workflow_runs: (([range($d)] | map({event: "workflow_dispatch"}))
+    + ([range($n)] | map({event: (if . % 2 == 0 then "schedule" else "workflow_run" end)})))}' >"$tmp/gh/failed.json"
 }
 # artifact <run-id> [<head_branch> [<same-repo: true|false>]]
 artifact() {
@@ -139,7 +154,12 @@ reset
 artifact 108
 run 108 .github/workflows/daily-release.yml workflow_dispatch
 due 2026-11-24T16:00:00Z
-check 'a dispatch does not do the slot' 'DUE timed-slot-daily-release-2026-11-24' "$out"
+check 'a dispatch on main that uploaded it (a dispatched cut, Q2): done' "NOT_DUE run 108 already did today's 15:07 UTC slot" "$out"
+reset
+artifact 112
+run 112 .github/workflows/daily-release.yml workflow_dispatch my-branch
+due 2026-11-24T16:00:00Z
+check 'a dispatch on another branch does not count' 'DUE timed-slot-daily-release-2026-11-24' "$out"
 reset
 artifact 109
 artifact 110
@@ -155,13 +175,26 @@ check 'and says which' yes "$(has "$out" 'could not read run 111')"
 
 # --- the failure cap ---
 reset
-echo '{"total_count": 2}' >"$tmp/gh/failed.json"
+failed 2
 due 2026-11-24T16:00:00Z
 check 'two failed runs since the slot: try again' 'DUE timed-slot-daily-release-2026-11-24' "$out"
-echo '{"total_count": 3}' >"$tmp/gh/failed.json"
+failed 3
 due 2026-11-24T16:00:00Z
 check 'three failed runs: stop until tomorrow' "NOT_DUE 3 runs failed since today's 15:07 UTC slot; the next try is tomorrow's" "$out"
-echo '{"total_count": 1}' >"$tmp/gh/failed.json"
+failed 2 5
+due 2026-11-24T16:00:00Z
+check 'failed dispatches (refused inputs) do not count toward the cap' 'DUE timed-slot-daily-release-2026-11-24' "$out"
+check 'each trigger is counted by its own event filter' 'yes yes' \
+  "$(has "$(calls)" 'status=failure&event=schedule&') $(has "$(calls)" 'status=failure&event=workflow_run&')"
+failed 3 120
+due 2026-11-24T16:00:00Z
+check 'past 100 runs: three cron failures behind 120 failed dispatches still stop it' "NOT_DUE 3 runs failed since today's 15:07 UTC slot; the next try is tomorrow's" "$out"
+failed 151
+due 2026-11-24T16:00:00Z
+check 'past 100 runs: every failure is counted, not one page' "NOT_DUE 151 runs failed since today's 15:07 UTC slot; the next try is tomorrow's" "$out"
+out=$(NOW=2026-11-24T16:00:00Z FAILED_PAGE='{"workflow_runs": []}' "$SCRIPT" due daily-release.yml 15:07 2>&1)
+check 'an answer with no total_count fails closed (exit 2)' '2 no' "$? $(has "$out" DUE)"
+failed 1
 out=$(NOW=2026-11-24T16:00:00Z MAX_FAILED=1 "$SCRIPT" due daily-release.yml 15:07 2>&1)
 check 'MAX_FAILED overrides the cap' "NOT_DUE 1 runs failed since today's 15:07 UTC slot; the next try is tomorrow's" "$out"
 
@@ -200,7 +233,7 @@ wired() {
   # still shares the one group.
   check "$wf: one concurrency group for the whole run" yes "$(grep -A1 '^concurrency:' <<<"$text" | grep -E "^  group: [a-z-]+(\\\$\\{\\{ inputs\.rehearse && '-rehearsal' \\|\\| '' \\}\\})?$" >/dev/null && echo yes || echo no)"
   # shellcheck disable=SC2016 # a literal workflow expression
-  check "$wf: the marker is the name due printed" yes "$(has "$text" 'name: ${{ needs.due.outputs.marker }}')"
+  check "$wf: the marker is the name due printed" yes "$(grep -qF -e 'name: ${{ needs.due.outputs.marker }}' -e 'MARKER: ${{ needs.due.outputs.marker }}' <<<"$text" && echo yes || echo no)"
 }
 wired daily-release.yml 7 15
 wired daily-sweep.yml 13 17

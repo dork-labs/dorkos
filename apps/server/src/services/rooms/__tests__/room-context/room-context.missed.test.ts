@@ -7,7 +7,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { formatRoomContext } from '../../../runtimes/shared/room-context-block.js';
 import type { ProjectableAttachment } from '../../room-context.js';
 import { RoomStore } from '../../room-store.js';
-import { outcomeRunner, scriptedRunner } from '../room-test-harness.js';
+import { outcomeRunner, scriptedRunner, viewerOf } from '../room-test-harness.js';
 
 import {
   ana,
@@ -72,7 +72,7 @@ describe('the room context a trigger derives', () => {
       });
       await say('who is around?');
       const written = service
-        .listEntries(room.id, human, { limit: 50 })
+        .listEntries(room.id, viewerOf(service, human), { limit: 50 })
         .filter((entry) => entry.kind === 'notice');
       expect(written.map((entry) => entry.body.subjectAuthorId).sort()).toEqual([ana, bo].sort());
 
@@ -98,7 +98,8 @@ describe('the room context a trigger derives', () => {
       const bounded = vi.spyOn(RoomStore.prototype, 'listUnreadEntries');
       try {
         open();
-        for (let i = 1; i <= 40; i += 1) service.post(room.id, { authorId: human, text: `m${i}` });
+        for (let i = 1; i <= 40; i += 1)
+          service.post(room.id, viewerOf(service, human), { authorId: human, text: `m${i}` });
         await service.triggersIdle();
 
         expect(bounded).toHaveBeenCalled();
@@ -123,10 +124,14 @@ describe('the room context a trigger derives', () => {
       // per agent per room, DOR-752), and the turn under test — the one that
       // arrives to a long backlog — is precisely the one that would never run.
       open();
-      service.updateMembership(room.id, human, ana, 'mention-only');
-      for (let i = 1; i <= 31; i += 1) service.post(room.id, { authorId: human, text: `m${i}` });
+      service.updateMembership(room.id, viewerOf(service, human), ana, 'mention-only');
+      for (let i = 1; i <= 31; i += 1)
+        service.post(room.id, viewerOf(service, human), { authorId: human, text: `m${i}` });
       await service.triggersIdle();
-      service.post(room.id, { authorId: human, text: '@ana where are we?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana where are we?',
+      });
       await service.triggersIdle();
 
       const context = contextFor(ana);
@@ -141,7 +146,7 @@ describe('the room context a trigger derives', () => {
     it('reminds the agent of at most its five most recent posts', async () => {
       open({ runner: scriptedRunner((request) => `reply to ${request.entry.body.text}`) });
       for (let i = 1; i <= 7; i += 1) {
-        service.post(room.id, { authorId: human, text: `q${i}` });
+        service.post(room.id, viewerOf(service, human), { authorId: human, text: `q${i}` });
         await service.triggersIdle();
       }
 
@@ -208,9 +213,9 @@ describe('the room context a trigger derives', () => {
       // name, refuses to run, and reads the message on the next turn it does
       // take.
       open({ agentPaths: ['/agents/ana', '/agents/bo'], responseMode: 'mention-only' });
-      service.updateMembership(room.id, human, bo, 'silent');
+      service.updateMembership(room.id, viewerOf(service, human), bo, 'silent');
       await say('@bo can you look?');
-      service.updateMembership(room.id, human, bo, 'mention-only');
+      service.updateMembership(room.id, viewerOf(service, human), bo, 'mention-only');
       await say('@ana @bo anything?');
 
       const mentioning = contextFor(ana).pending.filter((entry) => entry.mentionsMe);
@@ -267,7 +272,7 @@ describe('the room context a trigger derives', () => {
       open({ responseMode: 'mention-only' });
       const first = upload('crash.log');
       const second = upload('trace.txt');
-      const posted = service.post(room.id, {
+      const posted = service.post(room.id, viewerOf(service, human), {
         authorId: human,
         text: 'both of these',
         attachmentIds: [first, second],
@@ -307,7 +312,7 @@ describe('the room context a trigger derives', () => {
     it('plans exactly the files it named, and nothing else', async () => {
       open({ responseMode: 'mention-only' });
       const file = upload('crash.log');
-      const posted = service.post(room.id, {
+      const posted = service.post(room.id, viewerOf(service, human), {
         authorId: human,
         text: 'here it is',
         attachmentIds: [file],
@@ -339,7 +344,7 @@ describe('the room context a trigger derives', () => {
     it('leaves out a file on an entry that fell outside the window', async () => {
       open({ responseMode: 'mention-only' });
       const stale = upload('ancient.log');
-      const staleEntry = service.post(room.id, {
+      const staleEntry = service.post(room.id, viewerOf(service, human), {
         authorId: human,
         text: 'the old one',
         attachmentIds: [stale],
@@ -348,12 +353,12 @@ describe('the room context a trigger derives', () => {
 
       // Push it out: PENDING_MAX_ENTRIES is 30, so 31 more messages guarantee it.
       for (let n = 0; n < 31; n += 1) {
-        service.post(room.id, { authorId: human, text: `filler ${n}` });
+        service.post(room.id, viewerOf(service, human), { authorId: human, text: `filler ${n}` });
       }
       await service.triggersIdle();
 
       const fresh = upload('recent.log');
-      const freshEntry = service.post(room.id, {
+      const freshEntry = service.post(room.id, viewerOf(service, human), {
         authorId: human,
         text: 'the new one',
         attachmentIds: [fresh],

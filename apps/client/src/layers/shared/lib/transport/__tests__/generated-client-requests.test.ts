@@ -83,9 +83,9 @@ const input = {
 const ownHeader: Record<string, () => Promise<unknown>> = {
   'GET /api/computers': () => computer.getComputer(),
   'POST /api/computers': () => computer.createComputer(),
-  'POST /api/computers/start': () => computer.startComputer(),
-  'POST /api/computers/stop': () => computer.stopComputer(),
-  'POST /api/computers/sign-in': () => computer.signInComputer(),
+  'PUT /api/computers/running': () => computer.startComputer(),
+  'DELETE /api/computers/running': () => computer.stopComputer(),
+  'POST /api/computers/sign-in-window': () => computer.signInComputer(),
   'POST /api/computers/sessions': () => computer.createComputerSession(),
   'POST /api/computers/control': () => computer.acquireComputerControl(),
   'DELETE /api/computers/control {"leaseId":"l1"}': () => computer.releaseComputerControl('l1'),
@@ -109,7 +109,7 @@ const plain: Record<string, () => Promise<unknown>> = {
   [`${A} {"kind":"elicitation","interactionId":"i1","action":"decline"}`]: () =>
     chats.submitElicitation('s1', 'i1', 'decline'),
   'POST /api/sessions/s1/interrupt': () => chats.interruptSession('s1'),
-  'POST /api/sessions/s1/tasks/t1/stop': () => chats.stopTask('s1', 't1'),
+  'DELETE /api/sessions/s1/tasks/t1': () => chats.stopTask('s1', 't1'),
   'GET /api/projects?limit=200': () => createProjectMethods(base).listProjects(),
   'GET /api/projects/lookup?cwd=%2Fmy+repo%2B2': () =>
     createProjectMethods(base).resolveProject('/my repo+2'),
@@ -405,9 +405,9 @@ const plain: Record<string, () => Promise<unknown>> = {
   'PATCH /api/agents/a/mcp-servers/s%2F1 {"enabled":false}': () =>
     mcp.updateAgentMcpServer({ agentId: 'a', name: 's/1', enabled: false }),
   'DELETE /api/agents/a/mcp-servers/s%2F1': () => mcp.removeAgentMcpServer('a', 's/1'),
-  'POST /api/agents/a/mcp-servers/s%2F1/enable': () => mcp.enableAgentMcpServer('a', 's/1'),
-  'POST /api/agents/a/mcp-servers/s%2F1/disable': () => mcp.disableAgentMcpServer('a', 's/1'),
-  'POST /api/agents/a/mcp-servers/s%2F1/test': () => mcp.testAgentMcpServer('a', 's/1'),
+  'PUT /api/agents/a/mcp-servers/s%2F1/enabled': () => mcp.enableAgentMcpServer('a', 's/1'),
+  'DELETE /api/agents/a/mcp-servers/s%2F1/enabled': () => mcp.disableAgentMcpServer('a', 's/1'),
+  'POST /api/agents/a/mcp-servers/s%2F1/checks': () => mcp.testAgentMcpServer('a', 's/1'),
   'PUT /api/agents/a/mcp-servers/s%2F1/client {"clientId":"c"}': () =>
     mcp.setMcpClientCredentials('a', 's/1', { clientId: 'c', clientSecret: '' }),
   'PUT /api/agents/a/mcp-servers/s%2F1/client {"clientId":"c","clientSecret":"k"}': () =>
@@ -420,9 +420,9 @@ const plain: Record<string, () => Promise<unknown>> = {
   // Marketplace. A package name with a slash in it goes out escaped; a space in a query goes out as `+`.
   'GET /api/marketplace/packages/%40org%2Fname?marketplace=mk': () =>
     market.getMarketplacePackage('@org/name', 'mk'),
-  'POST /api/marketplace/packages/%40org%2Fname/preview {"marketplace":"mk"}': () =>
+  'POST /api/marketplace/packages/%40org%2Fname/previews {"marketplace":"mk"}': () =>
     market.previewMarketplacePackage('@org/name', { marketplace: 'mk' }),
-  'POST /api/marketplace/packages/n/preview {}': () => market.previewMarketplacePackage('n'),
+  'POST /api/marketplace/packages/n/previews {}': () => market.previewMarketplacePackage('n'),
   'POST /api/marketplace/packages/n/install {"force":true}': () =>
     market.installMarketplacePackage('n', { force: true }),
   'POST /api/marketplace/packages/n/uninstall {"purge":true,"projectPath":"/p"}': () =>

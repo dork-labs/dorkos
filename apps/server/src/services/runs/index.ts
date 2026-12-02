@@ -47,9 +47,9 @@ import { startTurnHandler, type StartTurnDeps } from './effects/handlers/start-t
 import { wakeChatHandler } from './effects/handlers/wake-chat.js';
 import { saveWake, WAKE_SOURCE, wakeWords } from './effects/wakes.js';
 import { admit } from './admission.js';
-import { SpaceTurnPort } from './turn-port.js';
+import { SpaceTurnPort, type SpaceTurnPortDeps } from './turn-port.js';
 import { chatRunsOf, RunAnnouncer } from './run-view.js';
-import { RunRecovery, type BootFacts, type RunRecoveryDeps } from './recovery/run-recovery.js';
+import { RunRecovery, type BootFacts, type RecoveryReads } from './recovery/run-recovery.js';
 import { RESTART_SOURCE, restartWordSource } from './recovery/continue-after-restart.js';
 import { restartHandlers } from './recovery/restart-handlers.js';
 import { RoomOutcomes } from './effects/handlers/room-outcome.js';
@@ -58,6 +58,8 @@ import { WebChatCap } from './web-chat-cap.js';
 import { handOverNow } from './hand-over-now.js';
 import { RoomLine } from './room-line.js';
 import { releaseRoomSlotOnMove, roomTriggerVerdict, type RoomSlotSeat } from './room-admission.js';
+import { RUN_ENDS } from './run-turn-stream.js';
+import { isUndecided } from './run-types.js';
 import { StartPayloadSchema, type StartPayload } from './effects/start-payload.js';
 import type { RunSlots } from './effects/handlers/start-turn.js';
 import type { StartTurnInput } from '@dorkos/shared/turn-port';
@@ -164,16 +166,17 @@ export interface RunRecordOptions {
   admission?: Partial<Pick<StartTurnDeps, 'admission' | 'admit'>>;
   /** A lifted pause, heard so the runs it held go at once (`AgentPauseService.onResumed`). */
   onResumed?: (listener: () => void) => () => void;
-  /** What recovery reads of runtimes and chats (§7.2, §7.3); startup passes the registry's answers. */
   /**
    * The rooms domain's slots (T10b, §3.10), read when admission asks about a
    * room run. Absent where no rooms domain is wired.
    */
   roomSlots?: () => RoomSlotSeat | undefined;
-  recovery?: Pick<
-    RunRecoveryDeps,
-    'capabilitiesOf' | 'runtimeOf' | 'settledElsewhere' | 'ceilingOf' | 'cwdOf' | 'reportLost'
-  >;
+  /** A person's move's saved seed, taken with the chat's first message (`SpaceTurnPortDeps.takeSeed`). */
+  takeSeed?: SpaceTurnPortDeps['takeSeed'];
+  /** A cancelled first message's seed, put back (`SpaceTurnPortDeps.returnSeed`). */
+  returnSeed?: SpaceTurnPortDeps['returnSeed'];
+  /** What recovery reads of runtimes, chats and rooms (§7.2, §7.3); startup passes the answers. */
+  recovery?: RecoveryReads;
 }
 
 /**
@@ -193,6 +196,8 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     onResumed: _onResumed,
     recovery: recoveryDeps,
     roomSlots,
+    takeSeed,
+    returnSeed,
     ...storeOpts
   } = opts;
   // Read per call, never captured: a clock taken while a test fakes `Date` stays frozen.
@@ -213,6 +218,9 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     release: (runId: string) => {
       scheduleCap.release(runId);
       webChatCap.release(runId);
+      // A continuation back in line keeps the place its chain held (T10b-2); its end lets it go.
+      const run = store.get(runId);
+      if (run !== undefined && run.continuesRunId !== null && run.status === 'queued') return;
       seat()?.release(runId);
     },
   };
@@ -245,6 +253,9 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
       }
       // A room trigger's chain that ended owes the room its line; a cut one, at its decision.
       if (run.status === 'ended' && from !== 'ended' && !cut) outcomes.owe(run);
+      // A continuation that never started ends its chain too (M1): the cut first attempt's line.
+      if (run.continuesRunId !== null && run.startedAt === null && RUN_ENDS.has(run.status))
+        outcomes.owe(run, 'restart');
       announcer.changed(run.sessionId);
     },
     onChanged: (chatKey) => announcer.changed(chatKey),
@@ -276,6 +287,8 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     events: watchRunEvents,
     sessionEvents: watchRunSessionEvents,
     waitsOnPerson: runTurnWaitsOnPerson,
+    ...(takeSeed ? { takeSeed } : {}),
+    ...(returnSeed ? { returnSeed } : {}),
     starts: (): StartTurns => starts,
     pausedAgent: (agentId, cwd, sessionId) => admissionSources.pausedAgent(agentId, cwd, sessionId),
     preview: (run, start) => {
@@ -298,7 +311,11 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     now,
     // A dead boot's `once` effect ended at boot is recorded by its kind, as on the worker's pass.
     onUnknown: (effect) => worker.endedUnknown(effect),
-    onDecided: (run, decision) => outcomes.decided(run, decision, store.epoch),
+    onDecided: (run, decision) => {
+      outcomes.decided(run, decision, store.epoch);
+      // Not carried on: the place it kept goes now, after the decision commits (T10b-2).
+      if (decision !== 'continued') queueMicrotask(() => seat()?.release(run.id));
+    },
     chat: {
       keyOf: chatKeyOf,
       restoreDraft: restoreDraftRow,
@@ -332,6 +349,8 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
         effects,
         ...(recoveryDeps?.ceilingOf ? { ceilingOf: recoveryDeps.ceilingOf } : {}),
         ...(recoveryDeps?.cwdOf ? { cwdOf: recoveryDeps.cwdOf } : {}),
+        continuationRef: (dead) => port.continuationRefOf(dead),
+        handOn: (deadRunId, continuationRunId) => seat()?.handOn(deadRunId, continuationRunId),
         wakeLostWork: wakeChatForLostWork,
         release: (key) => recovery.releaseLostWork(key),
       }),
@@ -364,7 +383,13 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     rebuildRoomSlots: () => {
       const slotted = seat();
       if (!slotted) return;
-      const holders = store.liveRunsOfOrigin('room').flatMap((run) => {
+      // A continued run keeps its place only until its continuation is made (T10b-2).
+      const keeping = store.roomRunsKeepingPlaces().filter((run) => {
+        if (run.status !== 'ended' || isUndecided(run)) return true;
+        const effect = effects.byKey(`continue:${run.id}`);
+        return effect?.state === 'pending' || effect?.state === 'leased';
+      });
+      const holders = keeping.flatMap((run) => {
         // Its start is done once it started: read the saved one in whatever state.
         const start = effects
           .listForRun(run.id)

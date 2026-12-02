@@ -11,6 +11,7 @@ import {
   accountNaturalKey,
   LOCAL_HUMAN_NATURAL_KEY,
   type AuthorRecord,
+  type AuthorRegistry,
 } from '../author-registry.js';
 
 /**
@@ -20,7 +21,9 @@ import {
  *
  * @param author - The author row.
  */
-export function roomAuthorFacts(author: AuthorRecord): RoomAuthorFacts {
+export function roomAuthorFacts(
+  author: Pick<AuthorRecord, 'id' | 'kind' | 'naturalKey'>
+): RoomAuthorFacts {
   const { id: authorId, kind, naturalKey } = author;
   if (kind !== 'human') return { authorId, kind, account: null };
   if (naturalKey === LOCAL_HUMAN_NATURAL_KEY) return { authorId, kind, account: null };
@@ -28,4 +31,22 @@ export function roomAuthorFacts(author: AuthorRecord): RoomAuthorFacts {
   return accountNaturalKey(account) === naturalKey
     ? { authorId, kind, account }
     : { authorId, kind: 'external', account: null };
+}
+
+/** The space a maker takes for server work in the rooms: see `room-work-space.ts`. */
+export { roomWorkSpace } from './room-work-space.js';
+
+/**
+ * The facts for an author id, read from the registry. An id the registry does not hold reads
+ * as the system's, which no maker makes a member.
+ *
+ * @param registry - The rooms' author registry.
+ * @param authorId - The author.
+ */
+export function roomAuthorFactsById(
+  registry: Pick<AuthorRegistry, 'getById'>,
+  authorId: string
+): RoomAuthorFacts {
+  const author = registry.getById(authorId);
+  return author ? roomAuthorFacts(author) : { authorId, kind: 'system', account: null };
 }

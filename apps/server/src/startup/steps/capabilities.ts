@@ -17,7 +17,7 @@ import { composeDorkOsCapabilityRegistry } from '../../services/core/self-descri
 import { logger } from '../../lib/logger.js';
 import { auditCapabilityDeps } from '../../services/audit/index.js';
 import { createDorkLinkLookups } from '../../services/core/links/link-lookups.js';
-import { callerAuthor } from '../../services/rooms/service/room-caller-author.js';
+import { callerViewer } from '../../services/rooms/service/room-caller-author.js';
 import { sessionExists } from '../../services/session/launch/session-exists.js';
 import { AgentCompactionService } from '../../services/session/agent-compaction/agent-compaction-service.js';
 import * as heartbeats from '../../services/heartbeats/index.js';
@@ -306,7 +306,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         lookups: createDorkLinkLookups({
           db,
           rooms: roomService,
-          roomCaller: (context) => callerAuthor(roomService, context),
+          roomCaller: (context) => callerViewer(roomService, context, 'read'),
           accounts: auditAccounts,
           chatExists: (sessionId) => sessionExists(sessionId),
           agents: { get: (agentId) => refs.meshCore?.get(agentId) },
@@ -482,12 +482,13 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
                 ?.getCapabilities()
             : undefined;
         // Converted tools stay off this listener until their C12 step (C9a, C9b).
-        const hidden = new Set([
-          ...visibility.hiddenToolNames,
+        const runtimeHidden = new Set([
           ...LOOPBACK_HIDDEN_TOOL_NAMES,
           ...(runtimeCaps ? compactionToolsHiddenFor(runtimeCaps) : []),
         ]);
-        return agentToolsServer(db, refs.capabilityRegistry!, principal, identity, hidden);
+        const hidden = new Set([...visibility.hiddenToolNames, ...runtimeHidden]);
+        const registry = refs.capabilityRegistry!;
+        return agentToolsServer(db, registry, principal, identity, hidden, runtimeHidden);
       },
     });
     for (const runtime of runtimeRegistry.listRuntimes()) {

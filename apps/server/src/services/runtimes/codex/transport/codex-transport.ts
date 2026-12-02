@@ -21,6 +21,7 @@ import type {
   DeliverIntoTurnOpts,
   RuntimeCapabilities,
   RuntimeDeliveryResult,
+  SessionEndReason,
   SessionWarmth,
 } from '@dorkos/shared/agent-runtime';
 import type { CreditsLaunch } from '../../../core/cloud/credits-protocols.js';
@@ -220,9 +221,15 @@ export interface CodexTransport {
   liveSessionIds?(): string[];
   /**
    * End a session (a pause): stop its background work and give back what it
-   * holds. `true` when anything was running. Absent on exec.
+   * holds. `true` when anything was running. Absent on exec. `reason` names
+   * the ending in the line the chat keeps when background work ends (DOR-3844).
    */
-  endSession?(sessionId: string): Promise<boolean>;
+  endSession?(sessionId: string, reason?: SessionEndReason): Promise<boolean>;
+  /**
+   * Stop every background task the session holds ("Stop all background
+   * work", DOR-3844). Absent on exec, where nothing outlives a turn.
+   */
+  stopBackgroundWork?(sessionId: string): Promise<'none' | 'ended' | 'may-remain'>;
   /** Stop the credits-home process, if this transport keeps one (an unlink). */
   closeCreditsProcess?(): Promise<void>;
   /** Stop everything this transport started. */

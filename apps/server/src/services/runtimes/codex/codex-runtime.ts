@@ -57,7 +57,6 @@ import type {
   InteractionAnswerOptions,
   DeliverIntoTurnOpts,
   RuntimeDeliveryResult,
-  LiveSessionRef,
 } from '@dorkos/shared/agent-runtime';
 import { picksSession } from '@dorkos/shared/agent-runtime';
 import type {
@@ -1118,9 +1117,7 @@ export class CodexRuntime implements AgentRuntime {
         this.creditsTurns.delete(controller);
         // Guard against clearing a NEWER turn's controller: this turn's entry
         // may already have been replaced if a second send raced in.
-        if (this.activeTurns.get(sessionId) === controller) {
-          this.activeTurns.delete(sessionId);
-        }
+        if (this.activeTurns.get(sessionId) === controller) this.activeTurns.delete(sessionId);
       }
     }
   }
@@ -1331,6 +1328,10 @@ export class CodexRuntime implements AgentRuntime {
     return { outcome: 'not-running', reason: 'no-open-turn', runtime: this.type };
   }
 
+  /** @inheritdoc On exec nothing outlives a turn, so there is never anything to stop. */
+  stopBackgroundWork = async (sessionId: string) =>
+    (await this.transport.stopBackgroundWork?.(sessionId)) ?? 'none';
+
   /**
    * @inheritdoc
    *
@@ -1369,7 +1370,7 @@ export class CodexRuntime implements AgentRuntime {
    * the session: background work that could wake it, a loaded thread. Each is
    * interrupted, then ended at the transport, so no wake follows.
    */
-  async endSessionsWhere(belongs: (session: LiveSessionRef) => boolean): Promise<string[]> {
+  async endSessionsWhere(...[belongs, reason]: Parameters<AgentRuntime['endSessionsWhere']>) {
     const ids = new Set([...this.activeTurns.keys(), ...(this.transport.liveSessionIds?.() ?? [])]);
     const ended: string[] = [];
     for (const sessionId of ids) {
@@ -1377,7 +1378,7 @@ export class CodexRuntime implements AgentRuntime {
       if (!picksSession(belongs, { sessionId, cwd })) continue;
       const receipt = await this.interruptQuery(sessionId).catch(() => undefined);
       const released = await (
-        this.transport.endSession?.(sessionId) ?? Promise.resolve(false)
+        this.transport.endSession?.(sessionId, reason) ?? Promise.resolve(false)
       ).catch(() => false);
       if (receipt?.outcome === 'acked' || receipt?.outcome === 'closed' || released) {
         ended.push(sessionId);

@@ -16,6 +16,7 @@
 import type { Query } from '@anthropic-ai/claude-agent-sdk';
 import type { AgentSession } from '../agent-types.js';
 import type { SessionEvent } from '@dorkos/shared/session-stream';
+import { turnEnded, type InterruptReceipt } from '@dorkos/shared/schemas';
 import type { RawSessionEvent } from '../../../session/session-state-projector.js';
 import { peekProjector } from '../../../session/session-state-projector.js';
 import { logger } from '../../../../lib/logger.js';
@@ -107,4 +108,27 @@ export async function endTurnTasks(
   for (const task of running) session.leftRunningTasks.set(task.taskId, task.command);
   const event: WorkLeftRunning = { type: 'work_left_running', tasks: running };
   emit(sessionId, event);
+}
+
+/**
+ * "Stop all background work" (DOR-3844): stop every task the chat holds,
+ * whichever reply started it, by its task id. Claude Code ends what a stopped
+ * task's shell started (measured on SDK 0.3.304, `background-shell-end.binary.test.ts`),
+ * so a confirmed stop is the whole of it.
+ *
+ * @param taskIds - Every task id the chat holds: its process's live tasks, the
+ *   current reply's, and any a Stop left running. Duplicates are fine.
+ * @param stopTask - Stop one task by its id.
+ * @returns `none` with nothing to stop, `ended` when every stop was confirmed
+ *   (or the task had just ended), `may-remain` when any was not.
+ */
+export async function stopEveryTask(
+  taskIds: Iterable<string>,
+  stopTask: (taskId: string) => Promise<InterruptReceipt>
+): Promise<'none' | 'ended' | 'may-remain'> {
+  const ids = [...new Set(taskIds)];
+  if (ids.length === 0) return 'none';
+  const receipts = await Promise.allSettled(ids.map((id) => stopTask(id)));
+  const confirmed = receipts.every((r) => r.status === 'fulfilled' && turnEnded(r.value));
+  return confirmed ? 'ended' : 'may-remain';
 }

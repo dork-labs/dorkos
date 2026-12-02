@@ -40,6 +40,7 @@ import {
 } from '@dorkos/shared/schemas';
 
 import { logger } from '../../../lib/logger.js';
+import { rekeyChatLinksWithin } from './chat-link-store.js';
 import {
   hasLimitHistory,
   listLimitHistory,
@@ -450,8 +451,9 @@ export class SessionLimitStore {
   /** Contribute to the caller's actual SQLite transaction; no global store lookup. */
   rekeyWithin(tx: DbTransaction, fromId: string, toId: string): void {
     if (fromId === toId) return;
-    // The history moves whether or not a live limit does.
+    // The history moves whether or not a live limit does, and so do its links.
     rekeyLimitHistory(tx, fromId, toId);
+    rekeyChatLinksWithin(tx, fromId, toId);
     const source = tx.select().from(sessionLimits).where(eq(sessionLimits.sessionId, fromId)).get();
     if (!source) return;
     const destination = tx

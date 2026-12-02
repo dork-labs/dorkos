@@ -21,6 +21,7 @@ import {
   createRoomHarness,
   scriptedRunner,
   type ScriptedTurnRunner,
+  viewerOf,
 } from './room-test-harness.js';
 import type { EngagedWindow } from '../engagement.js';
 
@@ -62,15 +63,15 @@ function open(
   });
   const room = harness.service.createRoom(
     { kind: 'channel', title: 'Backend', members: [], agentPaths },
-    harness.human
+    harness.viewer
   );
   const ana = harness.authors.resolveAgent('/agents/ana', 'ana').id;
   const bo = harness.authors.resolveAgent('/agents/bo', 'bo').id;
-  if (opts.withBo) harness.service.updateMembership(room.id, harness.human, bo, 'silent');
+  if (opts.withBo) harness.service.updateMembership(room.id, harness.viewer, bo, 'silent');
   // No lead: these cases are about the engaged rules alone, and a channel's
   // lead would answer every post they expect to reach nobody (DOR-2823;
   // `channel-lead.test.ts` covers the lead).
-  harness.service.updateRoom(room.id, harness.human, { leadAuthorId: null });
+  harness.service.updateRoom(room.id, harness.viewer, { leadAuthorId: null });
   return {
     service: harness.service,
     authors: harness.authors,
@@ -152,7 +153,7 @@ describe('engaged, end to end', () => {
 
     it('carries no window for a mode that has none', async () => {
       const w = open();
-      w.service.updateMembership(w.room.id, w.human, w.ana, 'always');
+      w.service.updateMembership(w.room.id, viewerOf(w.service, w.human), w.ana, 'always');
       await say(w, 'morning');
 
       const [turn] = w.runner.turns;
@@ -167,7 +168,10 @@ describe('engaged, end to end', () => {
   describe('thread scoping', () => {
     it('does not engage the channel when the agent was addressed in a thread', async () => {
       const w = open();
-      const root = w.service.post(w.room.id, { authorId: w.human, text: 'deploy thread' });
+      const root = w.service.post(w.room.id, viewerOf(w.service, w.human), {
+        authorId: w.human,
+        text: 'deploy thread',
+      });
       await w.service.triggersIdle();
 
       await say(w, '@ana can you take this?', root.id);
@@ -184,7 +188,10 @@ describe('engaged, end to end', () => {
 
     it('does not engage an open thread when the agent was addressed in the channel', async () => {
       const w = open();
-      const root = w.service.post(w.room.id, { authorId: w.human, text: 'deploy thread' });
+      const root = w.service.post(w.room.id, viewerOf(w.service, w.human), {
+        authorId: w.human,
+        text: 'deploy thread',
+      });
       await w.service.triggersIdle();
 
       await say(w, '@ana is the build green?');
@@ -210,7 +217,10 @@ describe('engaged, end to end', () => {
     // Bo is `silent`, so it is never triggered — but an agent may write to a
     // room directly, and what it writes is a turn in the conversation like
     // anybody else's.
-    w.service.post(w.room.id, { authorId: w.bo, text: 'unrelated update' });
+    w.service.post(w.room.id, viewerOf(w.service, w.bo), {
+      authorId: w.bo,
+      text: 'unrelated update',
+    });
     await w.service.triggersIdle();
 
     const before = turnsFor(w, w.ana);
@@ -241,7 +251,7 @@ describe('following the conversation (DOR-2823)', () => {
     const harness = createRoomHarness({ agents: AGENTS, runner: answer });
     const room = harness.service.createRoom(
       { kind: 'channel', title: 'Poster', members: [], agentPaths: ['/agents/ana', '/agents/bo'] },
-      harness.human
+      harness.viewer
     );
     return {
       service: harness.service,
@@ -279,9 +289,12 @@ describe('following the conversation (DOR-2823)', () => {
   it('does not hand an agent’s post to whoever spoke last', async () => {
     const w = twoAgents();
     // Ana spoke last, unprompted; nobody named anybody.
-    w.service.post(w.room.id, { authorId: w.ana, text: 'build is green' });
+    w.service.post(w.room.id, viewerOf(w.service, w.ana), {
+      authorId: w.ana,
+      text: 'build is green',
+    });
     await w.service.triggersIdle();
-    w.service.post(w.room.id, { authorId: w.bo, text: 'deploy is out' });
+    w.service.post(w.room.id, viewerOf(w.service, w.bo), { authorId: w.bo, text: 'deploy is out' });
     await w.service.triggersIdle();
     // Agents talking to each other keep the mention rule, so nobody answers.
     expect(w.runner.turns).toHaveLength(0);
@@ -300,7 +313,7 @@ describe('following the conversation (DOR-2823)', () => {
 
 /** Post as the person and wait out every turn it set off. */
 async function say(w: Wired, text: string, replyTo?: string): Promise<RoomEntry> {
-  const entry = w.service.post(w.room.id, {
+  const entry = w.service.post(w.room.id, viewerOf(w.service, w.human), {
     authorId: w.human,
     text,
     ...(replyTo ? { replyTo } : {}),

@@ -116,8 +116,16 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          read -r tag since < <(gh api "repos/$REPO/releases/latest" --jq '"\(.tag_name) \(.published_at)"')
-          [[ "$tag" =~ ^v[0-9] && "$since" =~ ^[0-9]{4}- ]] || { echo "::error::no latest release to sweep from"; exit 1; }
+          # The highest published vX.Y.Z, not GitHub's Latest flag: Latest
+          # follows the desktop app and can lag (v0.143.0 shipped to npm on
+          # Nov 29 but stayed not Latest without its desktop build), and the
+          # sweep would then list work that already shipped. created_at, not
+          # published_at: a release published days after its cut must not
+          # drop the merges in between.
+          read -r tag since < <(gh api --paginate "repos/$REPO/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | "\(.tag_name) \(.created_at)"' |
+            grep -E '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*) ' | sort -V | tail -n 1)
+          [[ "${tag:-}" =~ ^v[0-9] && "${since:-}" =~ ^[0-9]{4}- ]] || { echo "::error::no published release to sweep from"; exit 1; }
           work=$(mktemp -d)
           bash scripts/daily-sweep.sh collect "$since" "$work/sweep"
 

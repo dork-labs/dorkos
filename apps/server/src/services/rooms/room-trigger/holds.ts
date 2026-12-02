@@ -58,6 +58,8 @@ export function noteHold(
       : { ...open, behindRoomId: busy.blocking.roomId };
   self.held.set(key, record);
   self.publishHold(record, 'held');
+  // Restated on the beat for as long as it waits, claim or none (T10b-2).
+  self.keepBeating();
   // A NEW wait changes what every other waiting room can say: `othersWaiting`
   // is the only thing that decides whether "Answer here first" is offered, and
   // it has just become true for all of them. Restated now rather than left to
@@ -118,6 +120,7 @@ export function releaseHold(
   const record = self.held.get(key);
   if (record === undefined) return;
   self.held.delete(key);
+  self.stopBeatingIfIdle();
   logger.info('[rooms] a message that was waiting on a busy agent stopped waiting', {
     roomId: record.roomId,
     authorId: record.authorId,
@@ -148,6 +151,33 @@ export function restateHolds(self: RoomTriggerDispatcher, agentPath: string): vo
     if (busy === null) continue;
     record.behindRoomId = busy.blocking.roomId;
     self.publishHold(record, 'held');
+  }
+}
+
+/**
+ * After a restart, put back what the room shows for its waiting runs (T10b-2):
+ * the 👀 on each person's message a waiting run still owes an answer to (past
+ * the member's read cursor), and the held indicator for a run waiting on a turn
+ * elsewhere. Boot cleared every recent agent 👀 first (`clearStaleReceipts`), so
+ * the marks are exactly the owed ones. Safe to repeat: both are keyed.
+ *
+ * @param self - The dispatcher.
+ */
+export function restoreWaiting(self: RoomTriggerDispatcher): void {
+  const { store, authors } = self.deps;
+  for (const { hold } of self.line?.waiting() ?? []) {
+    const cursor = store.getMember(hold.roomId, hold.authorId)?.lastReadSeq ?? 0;
+    for (const trigger of hold.triggers) {
+      const entry = store.getEntryById(hold.roomId, trigger.entryId);
+      if (!entry || entry.seq <= cursor || authors.getById(entry.authorId)?.kind !== 'human') {
+        continue;
+      }
+      self.receipts.mark(hold.roomId, entry, hold.authorId);
+    }
+    const busy = self.busyWith(hold.roomId, hold.authorId, hold.agentPath);
+    if (busy?.where === 'elsewhere') {
+      self.noteHold(hold.roomId, hold.authorId, hold.agentPath, hold.firstEntryId, busy);
+    }
   }
 }
 

@@ -377,15 +377,15 @@ contractSuite('marketplace groups', [
 
   // package actions
   {
-    name: 'POST /api/marketplace/packages/:name/preview refuses an empty body',
+    name: 'POST /api/marketplace/packages/:name/previews refuses an empty body',
     method: 'POST',
-    path: '/api/marketplace/packages/anything/preview',
+    path: '/api/marketplace/packages/anything/previews',
     expect: { status: 400, schema: VALIDATION_FAILED },
   },
   {
-    name: 'POST /api/marketplace/packages/:name/preview refuses a project outside the boundary',
+    name: 'POST /api/marketplace/packages/:name/previews refuses a project outside the boundary',
     method: 'POST',
-    path: '/api/marketplace/packages/anything/preview',
+    path: '/api/marketplace/packages/anything/previews',
     body: { projectPath: '/' },
     expect: { status: 403, body: OUTSIDE_BOUNDARY },
   },
@@ -862,7 +862,7 @@ describe('contract: the marketplace groups, driven by hand (login off)', () => {
       const preview = await call(
         server,
         'POST',
-        `/api/marketplace/packages/${SKILL_PACK}/preview`,
+        `/api/marketplace/packages/${SKILL_PACK}/previews`,
         {
           marketplace: 'contract',
         }
@@ -991,7 +991,7 @@ describe('contract: the marketplace groups, driven by hand (login off)', () => {
       const preview = await setup(
         server,
         'POST',
-        `/api/marketplace/packages/${SKILL_PACK}/preview`,
+        `/api/marketplace/packages/${SKILL_PACK}/previews`,
         {
           marketplace: 'contract',
         }

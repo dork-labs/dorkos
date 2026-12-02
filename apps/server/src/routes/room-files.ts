@@ -47,6 +47,7 @@ import {
 import { InvalidRoomAttachmentIdError } from '../services/rooms/attachments/room-attachment-store.js';
 import { describeBytes } from '../services/rooms/repo/room-file-ops.js';
 import type { ApiEnv } from '../http/api-chain.js';
+import type { RoomViewer } from '../services/core/member-checks/member-gate.js';
 import { problem, readJsonBody } from '@dorkos/http-kit';
 import { readQuery } from '../http/request-query.js';
 import { parseUploadForm, UploadLimitError, type UploadForm } from '../http/uploads.js';
@@ -84,7 +85,7 @@ router.post('/:id/repo', (c) =>
   roomRoute(c, 'POST /:id/repo', async (caller) => {
     const person = caller();
     const roomId = c.req.param('id');
-    const result = await getRoomRepoService().enable(roomId, person.id);
+    const result = await getRoomRepoService().enable(roomId, caller.viewer());
     if (!result.created) {
       return problem(c, ROOM_REPO_EXISTS_CODE, {
         detail: 'This room already has files of its own.',
@@ -128,7 +129,7 @@ router.get('/:id/files', (c) =>
     const viewer = caller();
     const query = parseOrRefuse(c, RoomFilesQuerySchema, readQuery(c));
     if (query instanceof Response) return query;
-    getRoomService().assertCanReadFiles(c.req.param('id'), viewer.id);
+    getRoomService().assertCanReadFiles(c.req.param('id'), caller.viewer());
     return c.json(await getRoomFilesService().list(c.req.param('id'), query.path));
   })
 );
@@ -152,7 +153,7 @@ router.get('/:id/files', (c) =>
  */
 router.get('/:id/repo/status', (c) =>
   roomRoute(c, 'GET /:id/repo/status', async (caller) =>
-    c.json(await getRoomMergeService().status(c.req.param('id'), caller().id))
+    c.json(await getRoomMergeService().status(c.req.param('id'), caller.viewer()))
   )
 );
 
@@ -183,7 +184,7 @@ router.get('/:id/files/content', (c) =>
     const viewer = caller();
     const query = parseOrRefuse(c, RoomFileContentQuerySchema, readQuery(c));
     if (query instanceof Response) return query;
-    getRoomService().assertCanReadFiles(c.req.param('id'), viewer.id);
+    getRoomService().assertCanReadFiles(c.req.param('id'), caller.viewer());
     return c.json(await getRoomFilesService().read(c.req.param('id'), query.path));
   })
 );
@@ -205,7 +206,7 @@ router.get('/:id/files/raw', (c) =>
     const viewer = caller();
     const query = parseOrRefuse(c, RoomFileContentQuerySchema, readQuery(c));
     if (query instanceof Response) return query;
-    getRoomService().assertCanReadFiles(c.req.param('id'), viewer.id);
+    getRoomService().assertCanReadFiles(c.req.param('id'), caller.viewer());
     const image = await getRoomFilesService().readImage(c.req.param('id'), query.path);
     return c.body(new Uint8Array(image.bytes), 200, {
       'Content-Type': image.contentType,
@@ -256,7 +257,7 @@ router.get('/:id/files/raw', (c) =>
 router.put('/:id/files/content', (c) =>
   roomRoute(c, 'PUT /:id/files/content', async (caller) => {
     // Caller first, for the reason `GET /:id/files` above writes down.
-    const actor = fileActor(c, caller());
+    const actor = fileActor(c, caller.viewer());
     const body = parseOrRefuse(c, RoomFileSaveRequestSchema, readJsonBody(c));
     if (body instanceof Response) return body;
     const outcome = await getRoomFileEditor().save(c.req.param('id'), actor, {
@@ -285,8 +286,8 @@ router.put('/:id/files/content', (c) =>
  * @param c - The Hono context, for the session the gate resolved.
  * @param caller - The resolved caller.
  */
-function fileActor(c: Context<ApiEnv>, caller: AuthorRecord): RoomFileActor {
-  return { authorId: caller.id, signedIn: c.get('user') !== undefined };
+function fileActor(c: Context<ApiEnv>, viewer: RoomViewer): RoomFileActor {
+  return { viewer, signedIn: c.get('user') !== undefined };
 }
 
 /**
@@ -330,8 +331,9 @@ router.post('/:id/files', async (c) => {
   // being left on disk.
   let reply: () => Response;
   try {
-    caller = resolveRoomCaller(c);
-    const actor = fileActor(c, caller);
+    const resolved = resolveRoomCaller(c);
+    caller = resolved.author;
+    const actor = fileActor(c, resolved.viewer());
     const editor = getRoomFileEditor();
     const prepared = await editor.prepareUpload(roomId, actor);
     stagingDir = prepared.stagingDir;
@@ -446,7 +448,7 @@ function uploadError(err: unknown, maxFileBytes: number): unknown {
  */
 router.patch('/:id/files', (c) =>
   roomRoute(c, 'PATCH /:id/files', async (caller) => {
-    const actor = fileActor(c, caller());
+    const actor = fileActor(c, caller.viewer());
     const body = parseOrRefuse(c, RoomFileMoveRequestSchema, readJsonBody(c));
     if (body instanceof Response) return body;
     const outcome = await getRoomFileEditor().move(c.req.param('id'), actor, body);
@@ -466,7 +468,7 @@ router.patch('/:id/files', (c) =>
  */
 router.delete('/:id/files', (c) =>
   roomRoute(c, 'DELETE /:id/files', async (caller) => {
-    const actor = fileActor(c, caller());
+    const actor = fileActor(c, caller.viewer());
     const body = parseOrRefuse(c, RoomFileDeleteRequestSchema, readQuery(c));
     if (body instanceof Response) return body;
     const outcome = await getRoomFileEditor().remove(c.req.param('id'), actor, body);
@@ -491,7 +493,7 @@ router.post('/:id/files/from-attachment', (c) =>
     const roomId = c.req.param('id');
     const notFound = () => problem(c, 'attachment_not_found', { detail: 'No such file.' });
     try {
-      const viewer = caller();
+      const viewer = caller.viewer();
       const body = parseOrRefuse(c, RoomFileFromAttachmentRequestSchema, readJsonBody(c));
       if (body instanceof Response) return body;
       const actor = fileActor(c, viewer);
@@ -504,7 +506,7 @@ router.post('/:id/files/from-attachment', (c) =>
       if (
         !row ||
         row.entryId === null ||
-        !getRoomService().canReadAttachment(roomId, viewer.id, row)
+        !getRoomService().canReadAttachment(roomId, viewer, row)
       ) {
         return notFound();
       }
@@ -552,12 +554,10 @@ router.post('/:id/files/from-attachment', (c) =>
  */
 router.post('/:id/repo/main/repair', (c) =>
   roomRoute(c, 'POST /:id/repo/main/repair', async (caller) => {
-    const viewer = caller();
+    const viewer = caller.viewer();
     const body = parseOrRefuse(c, RoomMainRepairRequestSchema, readJsonBody(c));
     if (body instanceof Response) return body;
-    return c.json(
-      await getRoomRepoService().repairMainCheckout(c.req.param('id'), viewer.id, body)
-    );
+    return c.json(await getRoomRepoService().repairMainCheckout(c.req.param('id'), viewer, body));
   })
 );
 
@@ -578,10 +578,10 @@ router.post('/:id/repo/main/repair', (c) =>
 router.post('/:id/repo/merge', (c) =>
   roomRoute(c, 'POST /:id/repo/merge', async (caller) => {
     try {
-      const viewer = caller();
+      const viewer = caller.viewer();
       const body = parseOrRefuse(c, MergeRoomRepoRequestSchema, readJsonBody(c));
       if (body instanceof Response) return body;
-      const result = await getRoomMergeService().merge(c.req.param('id'), viewer.id, {
+      const result = await getRoomMergeService().merge(c.req.param('id'), viewer, {
         summary: body.summary,
         ...(body.worktree !== undefined ? { worktree: body.worktree } : {}),
       });

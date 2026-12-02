@@ -221,7 +221,7 @@ export class MarketplaceInstaller implements InstallerLike {
    * Build a {@link PermissionPreview} for a package without installing it.
    *
    * Exposed as a separate method so the HTTP `POST /api/marketplace/
-   * packages/:name/preview` endpoint and the CLI confirmation prompt share
+   * packages/:name/previews` endpoint and the CLI confirmation prompt share
    * the exact same resolve → fetch → validate → preview pipeline that
    * {@link install} uses.
    *

@@ -27,12 +27,14 @@ import { UiStateSchema, type UiState } from './schemas.js';
 import { DirectNotesDataSchema, type DirectNotesData } from './direct-notes-context.js';
 import {
   ContextWarningDataSchema,
-  TurnCutoffDataSchema,
-  TimersStoppedDataSchema,
+  TurnCutoffEntrySchema,
+  TimersStoppedEntrySchema,
+  BackgroundStoppedEntrySchema,
   NewSinceDataSchema,
   type ContextWarningData,
   type TurnCutoffData,
   type TimersStoppedData,
+  type BackgroundStoppedData,
   type NewSinceData,
 } from './owed-notes-context.js';
 
@@ -53,9 +55,12 @@ export type {
   ContextWarningData,
   StalledTurnCutoff,
   TimersStoppedData,
+  BackgroundStoppedData,
+  BackgroundEndReason,
   TurnCutoffData,
   NewSinceData,
 } from './owed-notes-context.js';
+export { BackgroundEndReasonSchema } from './owed-notes-context.js';
 
 /** Kinds of additional context DorkOS can attach to a turn. */
 export type ContextKind =
@@ -74,6 +79,7 @@ export type ContextKind =
   | 'context_warning'
   | 'turn_cutoff'
   | 'timers_stopped'
+  | 'background_stopped'
   | 'new_since_last_run';
 
 /** Lifetime of an entry — informs adapter placement, not yet load-bearing. */
@@ -946,6 +952,7 @@ export type AdditionalContextEntry =
   | { kind: 'context_warning'; scope: 'per-turn'; data: ContextWarningData }
   | { kind: 'turn_cutoff'; scope: 'per-turn'; data: TurnCutoffData }
   | { kind: 'timers_stopped'; scope: 'per-turn'; data: TimersStoppedData }
+  | { kind: 'background_stopped'; scope: 'per-turn'; data: BackgroundStoppedData }
   | { kind: 'new_since_last_run'; scope: 'per-turn'; data: NewSinceData };
 
 /** The per-turn bag a runtime receives via `MessageOpts.additionalContext`. */
@@ -986,6 +993,7 @@ export const CONTEXT_TAG = {
   context_warning: 'context_warning',
   turn_cutoff: 'turn_cutoff',
   timers_stopped: 'timers_stopped',
+  background_stopped: 'background_stopped',
   new_since_last_run: 'new_since_last_run',
 } satisfies Record<ContextKind, string>;
 
@@ -1327,16 +1335,9 @@ export const AdditionalContextEntrySchema = z.discriminatedUnion('kind', [
     scope: z.literal('per-turn'),
     data: ContextWarningDataSchema,
   }),
-  z.object({
-    kind: z.literal('turn_cutoff'),
-    scope: z.literal('per-turn'),
-    data: TurnCutoffDataSchema,
-  }),
-  z.object({
-    kind: z.literal('timers_stopped'),
-    scope: z.literal('per-turn'),
-    data: TimersStoppedDataSchema,
-  }),
+  TurnCutoffEntrySchema,
+  TimersStoppedEntrySchema,
+  BackgroundStoppedEntrySchema,
   z.object({
     kind: z.literal('new_since_last_run'),
     scope: z.literal('per-turn'),
