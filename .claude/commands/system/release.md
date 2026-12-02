@@ -693,6 +693,34 @@ The durable fix (lasts up to ~90 days, no per-publish OTP):
 
 When the token expires (~every couple months), the publish 403s again — repeat step 1 to mint a fresh one. To check auth state without printing the secret: `grep -c "_authToken" ~/.npmrc`.
 
+### 6.10a: Leave the release record (every hand release)
+
+A hand release leaves the same public record the Release Publish workflow leaves
+(`scripts/release-record.sh`, Security R4): one **closed** issue titled `Released vX.Y.Z`,
+labelled `release-record`. Same title and label, so the two never duplicate. Write it once all
+three packages answer on npm, before 6.11:
+
+```bash
+gh issue create --title "Released vX.Y.Z" --label release-record --assignee doriancollier \
+  --body "Version: X.Y.Z
+Merged SHA: <the 40-hex SHA tagged in 6.9>
+Released by: <who ran this release>
+How: hand release (release.md)
+npm: https://www.npmjs.com/package/dorkos/v/X.Y.Z"
+gh issue close <the issue number it printed>
+```
+
+The body holds those five lines and nothing else: the issue is public. If an issue with that
+title and label already exists, open or closed, it is the record: close it if open, and open no
+second one.
+
+**This laptop path is ending.** When Dorian turns on npm trusted publishing with tokens
+disallowed, 6.10's `pnpm run publish:*` stops working. The hand release then dispatches the daily
+release instead (`gh workflow run daily-release.yml --ref main -f action=cut [-f version=X.Y.Z]
+[-f confirm=true]`, from #4958), which publishes through Release Publish, writes this record itself
+and takes the day's slot. That turns on together with `DAILY_RELEASE_LIVE`; the full rewrite of
+this command is DOR-5612.
+
 ### 6.11: GitHub Release notes
 
 **Create the GitHub Release now, as a draft — this is required, not optional, under the unified release model.** The release is the canonical release artifact and the target the "Desktop Release" workflow attaches the macOS + Windows builds to. It is created as a **draft** on purpose: electron-updater ignores draft releases, so installed apps keep reporting "up to date" until every installer + `latest*.yml` is attached and the workflow publishes the draft — closing the window where a "Check for updates" would 404 on a not-yet-uploaded metadata file. That workflow is otherwise **attach-only**: you start it in 6.11b, once this release exists, and it will not create the release itself — it polls for this release and **fails** if it never appears. Skipping this step therefore fails the desktop build and leaves `dorkos.ai/download/mac` with nothing to serve. Do it immediately after the push, before stepping away.
