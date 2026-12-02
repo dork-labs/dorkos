@@ -318,6 +318,34 @@ export function newChatAccount(
 }
 
 /**
+ * The rule's answer for an agent's run whose chat is open, when its caller
+ * carries the work on in a new chat if it must (a room seat): it moves only
+ * when the chat's account is out or signed out, never when it is only nearly
+ * out, since moving it costs a summary.
+ *
+ * @param facts - What the computer reported.
+ * @param run.pinned - Whether its account is pinned.
+ * @param run.afterLimit - Its chat's last turn ran into a limit, so its account counts as out.
+ * @param run.now - Epoch ms now.
+ * @param settings - The person's settings the rule reads.
+ */
+export function openChatAccount(
+  facts: TurnAccountFacts,
+  run: { pinned: boolean; afterLimit?: boolean; now: number },
+  settings: AccountRuleSettings
+): TurnAccountAnswer {
+  return decideTurnAccount(facts, {
+    opensChat: false,
+    personsOwn: false,
+    protectedStart: false,
+    afterLimit: run.afterLimit === true,
+    mainForAgents: settings.mainForAgents,
+    pin: run.pinned ? 'task' : null,
+    now: run.now,
+  });
+}
+
+/**
  * Which account a run admission let go runs on (step 4). Synchronous: the
  * facts were read before `admit`, and nothing awaits between this answer and
  * the slot's claim.

@@ -156,7 +156,7 @@ const NOTICES: Record<NoticeBuilder, () => RoomEntryBody[]> = {
         [
           { kind: 'limit', from: 'Claude4', to: 'Claude3' },
           { kind: 'limit', from: null, to: 'Claude3' },
-          { kind: 'nearly-out', from: 'Claude4', to: 'Claude3' },
+          { kind: 'signed-out', from: 'Claude4', to: 'Claude3' },
           { kind: 'by-hand', by: 'Kai', to: 'Claude3' },
           { kind: 'stranded' },
         ] as const
@@ -268,8 +268,8 @@ describe('buildAgentReseatedNotice', () => {
       notice: 'agent_reseated',
       subjectAuthorId: 'author-qa',
     });
-    expect(line({ kind: 'nearly-out', from: 'Claude4', to: 'Claude3' }).text).toBe(
-      'dorkos-qa is continuing on Claude3, because Claude4 is almost out of usage.'
+    expect(line({ kind: 'signed-out', from: 'Claude4', to: 'Claude3' }).text).toBe(
+      'Claude4 is signed out, so dorkos-qa is continuing on Claude3.'
     );
     expect(line({ kind: 'by-hand', by: 'Dorian', to: 'Claude3' }).text).toBe(
       'Dorian moved dorkos-qa to Claude3.'
@@ -283,7 +283,7 @@ describe('buildAgentReseatedNotice', () => {
   it('names no account in a room with outsiders', () => {
     for (const reason of [
       { kind: 'limit', from: 'Claude4', to: 'Claude3' },
-      { kind: 'nearly-out', from: 'Claude4', to: 'Claude3' },
+      { kind: 'signed-out', from: 'Claude4', to: 'Claude3' },
       { kind: 'by-hand', by: 'Dorian', to: 'Claude3' },
     ] as const) {
       const { text } = line(reason, true);

@@ -108,7 +108,7 @@ export async function runOneInDispatch(
       readOwnerAccount()?.id ?? null
     );
     // The seat this turn runs on: moved first when its transcript expired or
-    // its account is nearly out, and carrying a move's one-shot launch.
+    // its account is out or signed out, and carrying a move's one-shot launch.
     const launch = await prepareSeat(self, room, entry, target);
     // Stop landed while this turn was being placed: the runner had no turn yet to
     // interrupt, so none is started now, and its run is taken back (DOR-5555).

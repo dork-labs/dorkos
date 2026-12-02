@@ -398,7 +398,39 @@ describe('the account outlook a caller asks before it starts', () => {
     expect(await port.previewAccount({ ...probe, pinned: false, freshChat: true })).toEqual({
       kind: 'move',
       to: { id: 'orchard', label: 'orchard' },
+      why: 'out',
     });
+    // A caller that carries the chat's work on elsewhere (a room seat) moves it too.
+    expect(await port.previewAccount({ ...probe, pinned: false, carriesOn: true })).toEqual({
+      kind: 'move',
+      to: { id: 'orchard', label: 'orchard' },
+      why: 'out',
+    });
+  });
+
+  it('carries an open chat on only when its account is out, never when it is only nearly out', async () => {
+    const port = turnPort()!;
+    const open = (room: AccountFact['room']): TurnAccountFacts => ({
+      ledger: true,
+      chatOpen: true,
+      current: account('meadow', { room }),
+      others: [account('orchard')],
+    });
+    facts = open('nearly-out');
+    expect(await port.previewAccount({ ...probe, pinned: false, carriesOn: true })).toEqual({
+      kind: 'stay',
+    });
+    facts = open('signed-out');
+    expect(await port.previewAccount({ ...probe, pinned: false, carriesOn: true })).toEqual({
+      kind: 'move',
+      to: { id: 'orchard', label: 'orchard' },
+      why: 'signed-out',
+    });
+    // A limit its last turn ran into counts as out, whatever the usage says.
+    facts = open('ok');
+    expect(
+      await port.previewAccount({ ...probe, pinned: false, carriesOn: true, afterLimit: true })
+    ).toMatchObject({ kind: 'move', why: 'out' });
   });
 
   it('says when only the main sign-in had room, and when the soonest account is back', async () => {

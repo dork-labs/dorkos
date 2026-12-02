@@ -1,5 +1,8 @@
 /**
- * Which account a room seat moves to when its own runs out (Security Must 4).
+ * Which accounts a turn or a room seat may move to when its own runs out
+ * (Security Must 4), and the facts the turn account rule reads about them
+ * (DOR-5190). A seat's automatic move asks that rule; {@link pickReseatAccount}
+ * is a person's or an agent's own move.
  *
  * The candidates are core's own ranking for the folder's project
  * (`coreRanking` in `account-ranking.ts`): the accounts a person allowed in
@@ -272,14 +275,17 @@ export function accountFactOf(row: RankedAccount, liveRuns: number): AccountFact
  * @param runtime - The run's runtime.
  * @param currentId - The account the run would use.
  * @param liveRunsOn - How many turns run on an account now.
+ * @param opts.signinHealthy - Whether a Claude Code folder's sign-in may be picked
+ *   (the forced-limit seam's test world answers for its own folders).
  */
 export function moveTargetFacts(
   ranking: readonly RankedAccount[],
   runtime: string,
   currentId: string,
-  liveRunsOn: (accountId: string) => number
+  liveRunsOn: (accountId: string) => number,
+  opts: { signinHealthy?: (root: string) => boolean } = {}
 ): AccountFact[] {
-  return reseatCandidates(ranking, runtime)
+  return reseatCandidates(ranking, runtime, opts)
     .filter((row) => row.id !== currentId && row.signedOut !== true && row.usage.spend === null)
     .map((row) => accountFactOf(row, liveRunsOn(row.id)));
 }

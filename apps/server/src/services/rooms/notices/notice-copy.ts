@@ -497,14 +497,14 @@ const REFUSAL_LINES: Partial<Record<string, (agentName: string) => string>> = {
 /** Why a room seat moved to a fresh session, as its room line says it. */
 export type ReseatNoticeReason =
   | { kind: 'limit'; from: string | null; to: string }
-  | { kind: 'nearly-out'; from: string | null; to: string }
+  | { kind: 'signed-out'; from: string | null; to: string }
   | { kind: 'by-hand'; by: string; to: string }
   | { kind: 'stranded' }
   | { kind: 'failed' };
 
 /**
  * The quiet `agent_reseated` line for a room seat that moved to a fresh
- * session: onto another account because its own ran out or nearly did, moved
+ * session: onto another account because its own ran out or is signed out, moved
  * there by somebody, or restarted because its earlier session expired.
  *
  * **No account names where outsiders can read it.** An account's name is the
@@ -539,9 +539,9 @@ export function buildAgentReseatedNotice(
           ? `${agentName} ran out of usage, so it's continuing on ${reason.to}.`
           : `${agentName} ran out of usage on ${reason.from}, so it's continuing on ${reason.to}.`
       );
-    case 'nearly-out':
+    case 'signed-out':
       return body(
-        `${agentName} is continuing on ${reason.to}, because ${reason.from ?? 'its account'} is almost out of usage.`
+        `${reason.from ?? 'Its account'} is signed out, so ${agentName} is continuing on ${reason.to}.`
       );
     case 'by-hand':
       return body(`${reason.by} moved ${agentName} to ${reason.to}.`);

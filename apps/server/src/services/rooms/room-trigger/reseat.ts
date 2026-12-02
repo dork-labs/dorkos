@@ -7,7 +7,7 @@
  *
  * - **Before a turn** ({@link prepareSeat}): the seat's pending launch from an
  *   earlier move, else a move for a seat whose transcript expired or whose
- *   account is nearly out. The turn then runs on the new seat.
+ *   account is out or signed out. The turn then runs on the new seat.
  * - **After a turn failed on a usage limit** ({@link reseatAfterLimit}): move
  *   once per message and answer the same message again on the new seat. The
  *   re-run goes back through the collector exactly as a busy retry does, so its
