@@ -42,6 +42,7 @@ import {
   type TurnStartRequest,
 } from '@dorkos/shared/turn-port';
 import {
+  ACCOUNT_RETRY_MS,
   ACCOUNT_WAIT_ENDED,
   NO_ACCOUNT_LEDGER,
   type TurnAccountFacts,
@@ -52,6 +53,7 @@ import {
   accountWaitDeadline,
   admit,
   admitAccount,
+  lastTurnHitLimit,
   type AccountRuleSettings,
   type AccountVerdict,
   type AdmissionDeps,
@@ -193,7 +195,7 @@ async function handOver(
     ...deps.admission,
   });
   if ('wait' in opened) return endOrWait(deps, run, effect, ctx, opened, start.data);
-  const verdict = admitAccount(admitted, start.data, facts, ctx.now(), accountSettingsOf(deps));
+  const verdict = accountVerdictOf(deps, admitted, start.data, facts, ctx.now());
   if ('wait' in verdict) {
     waitForAccount(deps.runs, deps.starts, run, verdict, ctx.now());
     return endOrWait(deps, run, effect, ctx, verdict, start.data);
@@ -201,6 +203,9 @@ async function handOver(
   if ('refuse' in verdict) {
     deps.starts.cancel(run.id, verdict.refuse, { account: verdict.account });
     return { kind: 'done' };
+  }
+  if ('continueIn' in verdict) {
+    return continueElsewhere(deps, run, effect, ctx, verdict.continueIn, start.data);
   }
   goOnAccount(deps, run, verdict);
   // Nothing awaits between admission's answer and the slot's claim.
@@ -246,7 +251,29 @@ export async function accountFactsOf(
     ...(start.cwd !== undefined ? { cwd: start.cwd } : {}),
     ...(start.accountHint !== undefined ? { accountHint: start.accountHint } : {}),
     ...(run.agentId !== null ? { agentId: run.agentId } : {}),
+    ...(agentPathOf(start) !== undefined ? { agentPath: agentPathOf(start)! } : {}),
   });
+}
+
+/** A room seat's agent home, which its start names. */
+function agentPathOf(start: StartPayload): string | undefined {
+  return start.room?.agentPath ?? start.roomTrigger?.agentPath;
+}
+
+/**
+ * Admission's account step for a run, with whether its chat's last turn ran
+ * into a limit read from the run record (DOR-5190).
+ */
+export function accountVerdictOf(
+  deps: Pick<StartTurnDeps, 'runs' | 'admission'>,
+  run: TurnRun & { origin: NonNullable<TurnRun['origin']> },
+  start: StartPayload,
+  facts: TurnAccountFacts,
+  now: number
+): AccountVerdict {
+  const afterLimit =
+    facts.ledger && lastTurnHitLimit(deps.runs, run.sessionId, facts.current.usableAgainAt, now);
+  return admitAccount(run, start, facts, now, accountSettingsOf(deps), { afterLimit });
 }
 
 /** The person's settings the account rule reads. */
@@ -254,6 +281,83 @@ export function accountSettingsOf(deps: {
   admission: Pick<AdmissionDeps, 'mainForAgents'>;
 }): AccountRuleSettings {
   return { mainForAgents: deps.admission.mainForAgents?.() === true };
+}
+
+/** Admission's `continue`: where the run's work goes on, and why. */
+type ContinueMove = Extract<AccountVerdict, { continueIn: unknown }>['continueIn'];
+
+/**
+ * Admission's `continue` (DOR-5190): the run's chat is on an account that
+ * cannot take the turn, so the computer makes the new chat the work goes on in
+ * and the run moves there before it starts (`StartTurns.continueIn`), with the
+ * old chat's summary as its seed and its new account written, and its source
+ * is told. Shared by every hand-over: the worker's, a hand-over now's and a
+ * built run's.
+ *
+ * @returns The run as it now stands in the new chat, with the seed its start
+ *   now carries, or `undefined` when no new chat was made.
+ */
+export async function continueRunElsewhere(
+  deps: Pick<StartTurnDeps, 'computer' | 'starts' | 'runs' | 'port'>,
+  run: TurnRun,
+  move: ContinueMove
+): Promise<{ run: TurnRun; seedContext?: string } | undefined> {
+  const face = deps.computer();
+  const made = face?.continueChat
+    ? await face.continueChat({ sessionId: run.sessionId, why: move.why, resetsAt: move.resetsAt })
+    : { refused: 'not_supported' };
+  if (!('sessionId' in made)) return undefined;
+  const moved = deps.starts.continueIn(run.id, made.sessionId, move);
+  if (!moved) return undefined;
+  const now = deps.runs.get(run.id) ?? moved.run;
+  deps.port.accountMoved(now, {
+    from: move.from,
+    to: move.to,
+    why: move.why,
+    fromChat: moved.run.sessionId,
+  });
+  return { ...moved, run: now };
+}
+
+/**
+ * The wait for a run whose work could not go on in a new chat: as when no
+ * account has room, until its account's reset when that is known.
+ */
+export function continueRefusedWait(
+  move: ContinueMove,
+  now: number
+): Extract<AccountVerdict, { wait: unknown }> {
+  const resetAt = move.resetsAt === null ? Number.NaN : Date.parse(move.resetsAt);
+  const resetKnown = Number.isFinite(resetAt) && resetAt > now;
+  return {
+    wait: 'account_out',
+    retryAt: resetKnown ? resetAt : now + ACCOUNT_RETRY_MS,
+    resetKnown,
+    onlyMainHadRoom: false,
+    waitsOn: move.from.id,
+  };
+}
+
+/**
+ * The worker's `continue`: once the run moved, it is handed over on the next
+ * pass, in the new chat, where it is never moved again; a computer that makes
+ * no new chat leaves it waiting for an account.
+ */
+async function continueElsewhere(
+  deps: StartTurnDeps,
+  run: TurnRun,
+  effect: TurnEffect,
+  ctx: EffectContext,
+  move: ContinueMove,
+  start: StartPayload
+): Promise<EffectAnswer> {
+  if (await continueRunElsewhere(deps, run, move)) {
+    const outcome = { busyRetries: busyRetriesOf(effect), failures: failuresOf(effect) };
+    return { kind: 'wait', retryAt: ctx.now(), outcome };
+  }
+  const wait = continueRefusedWait(move, ctx.now());
+  waitForAccount(deps.runs, deps.starts, run, wait, ctx.now());
+  return endOrWait(deps, run, effect, ctx, wait, start);
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { SseResponse } from '@dorkos/shared/agent-runtime';
+import type { LockHolder } from '@dorkos/shared/agent-runtime';
 
 // Mock the SDK before importing agent-manager
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({
@@ -21,7 +21,7 @@ interface SessionLock {
   clientId: string;
   acquiredAt: number;
   ttl: number;
-  response: SseResponse;
+  response: LockHolder;
 }
 
 interface LockManagerWithLocks {
@@ -41,8 +41,8 @@ describe('ClaudeCodeRuntime - Session Locking', () => {
   let ClaudeCodeRuntime: typeof import('../claude-code-runtime.js').ClaudeCodeRuntime;
   let agentManager: InstanceType<typeof ClaudeCodeRuntime>;
 
-  // A stand-in for the SSE response a lock is tied to
-  function createMockResponse(): SseResponse & { _triggerClose: () => void } {
+  // A stand-in for the holder a lock is tied to
+  function createMockResponse(): LockHolder & { _triggerClose: () => void } {
     const handlers = new Map<string, Function>();
     const mockRes = {
       on: vi.fn((event: string, cb: Function) => {
@@ -53,7 +53,7 @@ describe('ClaudeCodeRuntime - Session Locking', () => {
         handlers.get('close')?.();
       },
     };
-    return mockRes as unknown as SseResponse & { _triggerClose: () => void };
+    return mockRes as unknown as LockHolder & { _triggerClose: () => void };
   }
 
   beforeEach(async () => {

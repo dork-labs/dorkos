@@ -36,7 +36,7 @@ import { MainRequestAdmission } from '../../services/core/lifecycle/main-request
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { StreamEvent } from '@dorkos/shared/types';
-import type { SseResponse } from '@dorkos/shared/agent-runtime';
+import type { LockHolder } from '@dorkos/shared/agent-runtime';
 import type { SessionEvent, SessionSnapshot } from '@dorkos/shared/session-stream';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 
@@ -322,7 +322,7 @@ describe('cross-client: second-client POST during an open turn', () => {
     // triggerTurn's DetachedTurnLifecycle, which is also the lock's liveness
     // witness (DOR-782). Held so this test can assert the first turn NEVER lost
     // its lock while it was working.
-    let holder: (SseResponse & Partial<LockActivity>) | undefined;
+    let holder: (LockHolder & Partial<LockActivity>) | undefined;
     fakeRuntime.acquireLock.mockImplementation((sid, cid, res, token) => {
       const acquired = lockManager.acquireLock(sid, cid, res, token);
       // Only a SUCCESSFUL acquisition installs a holder; a refused attempt's

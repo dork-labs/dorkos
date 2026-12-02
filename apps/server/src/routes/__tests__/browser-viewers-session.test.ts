@@ -455,9 +455,9 @@ describe('viewer sessions on the real HTTP chain', () => {
             : original(method, params)
         );
       }
-      const copied = await post('copy', { ...op, sequence: 2 });
+      const copied = await post('copies', { ...op, sequence: 2 });
       expect(copied.body.text).toBe('made-up selected marker');
-      const copyReplay = await post('copy', { ...op, sequence: 2 });
+      const copyReplay = await post('copies', { ...op, sequence: 2 });
       expect(copyReplay.body.text).toBeUndefined();
       const pasted = await post('paste', { ...op, sequence: 3, text: 'made-up paste' });
       expect(pasted.body.outcome.status).toBe('done');
@@ -563,7 +563,7 @@ describe('viewer sessions on the real HTTP chain', () => {
     }
   );
 
-  const verbs = ['take-over', 'input', 'hand-back', 'copy', 'paste', 'files'];
+  const verbs = ['take-over', 'input', 'hand-back', 'copies', 'paste', 'files'];
   it.each(verbs)(
     'S1: refuses a valid owner over the encrypted tunnel before parsing %s',
     async (verb) => {

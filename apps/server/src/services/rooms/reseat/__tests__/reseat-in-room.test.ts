@@ -46,6 +46,7 @@ describe('a seat whose account runs out', () => {
     expect(w.posts('done')).toHaveLength(1);
   });
 
+  // The computer's new chat carries the old one's settings (`continueOnAccount`), emulated here.
   it('copies the old seat’s settings onto the new one before its first turn (Must 1)', async () => {
     const w = open({
       accounts: [{ id: 'claude4', limitedUntil: SOON() }, { id: 'claude3' }],
@@ -83,7 +84,7 @@ describe('a seat whose account runs out', () => {
     await w.harness.service.triggersIdle();
     expect(w.activity).toEqual([
       expect.objectContaining({
-        trigger: 'limit',
+        trigger: 'account',
         roomId: w.room.id,
         authorId: w.ana,
         entryId: asked.id,
@@ -474,7 +475,7 @@ describe('the review’s edge cases', () => {
     expect(w.notices().map((n) => n.notice)).toEqual(['agent_reseated']);
   });
 
-  it('Stop pressed while the seat moves: the move is said, and nothing answers', async () => {
+  it('Stop pressed while the room decides what follows a limit: nothing answers, and nothing moves', async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
     const w = open({
@@ -490,10 +491,11 @@ describe('the review’s edge cases', () => {
     await w.harness.service.triggersIdle();
     expect(w.runner.turns).toHaveLength(1);
     expect(w.posts('done')).toHaveLength(0);
-    expect(w.notices().map((n) => n.notice)).toContain('agent_reseated');
+    expect(w.notices().map((n) => n.notice)).not.toContain('agent_reseated');
+    expect(w.harness.store.getRoomSession(w.room.id, w.ana)).toBe('old-seat');
   });
 
-  it('a by-hand move while the seat moves on its own is refused as working', async () => {
+  it('a by-hand move while the room decides what follows a limit is refused as working', async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
     const w = open({
@@ -542,6 +544,6 @@ describe('the review’s edge cases', () => {
     });
     postAs(w.harness.service, w.room.id, { authorId: w.harness.human, text: '@ana go' });
     await w.harness.service.triggersIdle();
-    expect(w.activity.map((a) => a.trigger)).toEqual(['limit']);
+    expect(w.activity.map((a) => a.trigger)).toEqual(['account']);
   });
 });

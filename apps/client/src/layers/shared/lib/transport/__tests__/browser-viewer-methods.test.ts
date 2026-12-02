@@ -56,7 +56,7 @@ describe('browser viewer HTTP transport', () => {
     expect(fetch.mock.calls.map(([url]) => url.split('/').at(-1))).toEqual([
       'take-over',
       'input',
-      'copy',
+      'copies',
       'paste',
       'files',
       'files',

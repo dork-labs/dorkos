@@ -19,6 +19,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { runtimeDisplayName } from '@dorkos/shared/agent-runtime';
+import type { AccountLeaveReason } from '@dorkos/shared/turn-account';
 import type { HistoryMessage } from '@dorkos/shared/types';
 import type {
   ChatLinksResponse,
@@ -33,7 +34,11 @@ import { resolveSessionCwdOrNull } from '../resolution/resolve-read-cwd.js';
 import { sessionExists } from '../launch/session-exists.js';
 import { CarryOverError } from './carry-over-error.js';
 import { carriedSettings, crossRuntimePermissionMode } from './carry-over-power.js';
-import { gatherCarryOverSummary, runGitForSummary } from './carry-over-summary.js';
+import {
+  gatherCarryOverSummary,
+  runGitForSummary,
+  type CarryOverSummaryInput,
+} from './carry-over-summary.js';
 import {
   readChatHistory,
   summaryReadsHistoryOf,
@@ -206,11 +211,6 @@ export async function continueOnRuntime(
   targetRuntime: string,
   by: string | null
 ): Promise<RuntimeMove> {
-  const store = getChatLinkStore();
-  const space = movePorts();
-  if (!store) {
-    throw new CarryOverError(409, 'NOT_READY', 'DorkOS is still starting. Try again in a moment.');
-  }
   const source = await sourceChat(sessionId);
   if (targetRuntime === source.runtime) {
     throw new CarryOverError(400, 'SAME_RUNTIME', 'This chat already runs there.');
@@ -221,51 +221,98 @@ export async function continueOnRuntime(
     const code = why === 'not_ready' ? 'RUNTIME_NOT_SET_UP' : why.toUpperCase();
     throw new CarryOverError(409, code, REFUSALS[why]);
   }
+  const seedInput = {
+    accountLabel: runtimeDisplayName(source.runtime),
+    window: 'unknown',
+    resetsAt: null,
+    stoppedBecause: 'runtime' as const,
+    runtimes: { from: runtimeDisplayName(source.runtime), to: runtimeDisplayName(targetRuntime) },
+  };
+  const newId = await forkChat(source, {
+    targetRuntime,
+    why: 'person',
+    by,
+    seedInput,
+    nameTranscript: true,
+  });
+  return { sessionId: newId, runtime: targetRuntime, cwd: source.cwd };
+}
+
+/** How the old chat stopped, for the new chat's summary. */
+type SeedInput = Pick<
+  CarryOverSummaryInput,
+  'accountLabel' | 'window' | 'resetsAt' | 'stoppedBecause' | 'runtimes'
+>;
+
+/**
+ * Make the new chat a move continues the old one in: its settings row (the old
+ * chat's stop, in the target runtime's words when it crosses), the old chat's
+ * marks and saved hold, and its link with the summary saved as its seed, all
+ * in one transaction. Starts no turn.
+ *
+ * @returns The new chat's id.
+ * @throws {CarryOverError} When the old chat's record cannot be read.
+ */
+async function forkChat(
+  source: SourceChat,
+  opts: {
+    targetRuntime: string;
+    why: 'person' | 'account_out';
+    by: string | null;
+    seedInput: SeedInput;
+    /** Whether the summary may point at the old transcript's path (it can name an account folder). */
+    nameTranscript: boolean;
+  }
+): Promise<string> {
+  const store = getChatLinkStore();
+  const space = movePorts();
+  if (!store) {
+    throw new CarryOverError(409, 'NOT_READY', 'DorkOS is still starting. Try again in a moment.');
+  }
+  const { sessionId } = source;
   // The summary is built here, from the old runtime's own record and git:
   // the old runtime runs no turn for it. A record it cannot read refuses the
   // move rather than carrying an empty summary on.
   let history: HistoryMessage[];
   try {
-    history = await readChatHistory(movePorts().registry, sessionId, source.cwd);
+    history = await readChatHistory(space.registry, sessionId, source.cwd);
   } catch {
     throw new CarryOverError(409, 'HISTORY_UNREADABLE', REFUSALS.history_unreadable);
   }
   const seed = await gatherCarryOverSummary(
     {
       sessionId,
-      accountLabel: runtimeDisplayName(source.runtime),
-      window: 'unknown',
-      resetsAt: null,
+      ...opts.seedInput,
       cwd: source.cwd,
-      transcriptPath: transcriptPointer(source.runtime, source.cwd, sessionId),
-      stoppedBecause: 'runtime',
-      runtimes: {
-        from: runtimeDisplayName(source.runtime),
-        to: runtimeDisplayName(targetRuntime),
-      },
+      transcriptPath: opts.nameTranscript
+        ? transcriptPointer(source.runtime, source.cwd, sessionId)
+        : null,
     },
     { runGit: runGitForSummary, readHistory: async () => history }
   );
-  const capabilities = movePorts().registry.getAllCapabilities();
+  const capabilities = space.registry.getAllCapabilities();
+  const crossRuntime = opts.targetRuntime !== source.runtime;
   const settings = carriedSettings(
-    (await movePorts().registry.getSessionSettings(sessionId)) ?? {},
-    {
-      crossRuntime: {
-        source: capabilities[source.runtime]?.permissionModes,
-        target: capabilities[targetRuntime]?.permissionModes,
-      },
-    }
+    (await space.registry.getSessionSettings(sessionId)) ?? {},
+    crossRuntime
+      ? {
+          crossRuntime: {
+            source: capabilities[source.runtime]?.permissionModes,
+            target: capabilities[opts.targetRuntime]?.permissionModes,
+          },
+        }
+      : {}
   );
   const newId = randomUUID();
   store.saveMove(
     {
       toSessionId: newId,
       fromSessionId: sessionId,
-      why: 'person',
+      why: opts.why,
       fromRuntime: source.runtime,
-      toRuntime: targetRuntime,
+      toRuntime: opts.targetRuntime,
       createdAt: new Date().toISOString(),
-      createdBy: by,
+      createdBy: opts.by,
       seed,
     },
     (db) => {
@@ -276,7 +323,47 @@ export async function continueOnRuntime(
       space.carryMarks(sessionId, newId);
     }
   );
-  return { sessionId: newId, runtime: targetRuntime, cwd: source.cwd };
+  return newId;
+}
+
+/**
+ * An agent's chat whose account is out goes on in a new chat on the same
+ * runtime, for admission's `continue` (DOR-5190): the new chat and its link
+ * (`account_out`), with the old chat's summary saved as its seed, which the
+ * moved run takes for its first turn. Starts no turn. A move this chat already
+ * made that has not started yet is used again, so a retry or a restart never
+ * makes a second chat. The summary names no account and no account folder: it
+ * may be read where outsiders can (Security Must 7).
+ *
+ * @param sessionId - The chat whose account is out.
+ * @param why - Why its account cannot take the turn.
+ * @param resetsAt - When that account is usable again, or `null` when unknown.
+ * @returns The new chat's id.
+ * @throws {CarryOverError} When the chat has not started here, or its record cannot be read.
+ */
+export async function continueOnAccount(
+  sessionId: string,
+  why: AccountLeaveReason,
+  resetsAt: string | null
+): Promise<string> {
+  const pending = getChatLinkStore()?.unstartedMoveFrom(sessionId);
+  if (pending) return pending.toSessionId;
+  const source = await sourceChat(sessionId);
+  if (!summaryReadsHistoryOf(source.runtime)) {
+    throw new CarryOverError(409, 'HISTORY_UNREADABLE', REFUSALS.history_unreadable);
+  }
+  return forkChat(source, {
+    targetRuntime: source.runtime,
+    why: 'account_out',
+    by: null,
+    seedInput: {
+      accountLabel: 'its previous account',
+      window: 'unknown',
+      resetsAt,
+      stoppedBecause: why === 'out' ? 'limit' : 'moved',
+    },
+    nameTranscript: false,
+  });
 }
 
 /**

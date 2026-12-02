@@ -12,12 +12,15 @@ import { marksOf, recordTurnLevels } from '../../../core/turn-power/turn-levels.
 import { AGENT_MAY_RESEAT_OWN_SEAT, mayReseatByHand } from '../seat-mover.js';
 import { mover, OPTS, row, SEAT } from './seat-mover.fixture.js';
 
+/** A person's move to an account with room: the mover's own move, for the rows about what a move carries. */
+const BY_HAND = { accountId: 'claude3', by: 'Dorian', hideAccounts: false };
+
 describe('RoomSeatMover', () => {
   it('remembers the seat the old session held, so reports follow it (DOR-3720)', async () => {
     const recordSeatMove = vi.fn();
     const { m } = mover({ recordSeatMove });
 
-    await m.afterLimit(SEAT, 'entry-1', OPTS);
+    await m.byHand(SEAT, BY_HAND);
 
     expect(recordSeatMove).toHaveBeenCalledWith('old-seat', 'room-1', 'ana');
   });
@@ -29,7 +32,7 @@ describe('RoomSeatMover', () => {
       },
     });
 
-    await m.afterLimit(SEAT, 'entry-1', OPTS);
+    await m.byHand(SEAT, BY_HAND);
 
     expect(bound.get('room-1/ana')).toBe('new-seat');
   });
@@ -38,7 +41,7 @@ describe('RoomSeatMover', () => {
     const recordSeatMove = vi.fn();
     const { m } = mover({ recordSeatMove, rebind: () => false });
 
-    await m.afterLimit(SEAT, 'entry-1', OPTS).catch(() => undefined);
+    await m.byHand(SEAT, BY_HAND).catch(() => undefined);
 
     expect(recordSeatMove).not.toHaveBeenCalled();
   });
@@ -61,7 +64,7 @@ describe('RoomSeatMover', () => {
     }
     const { m } = mover();
 
-    await m.afterLimit(SEAT, 'entry-1', OPTS);
+    await m.byHand(SEAT, BY_HAND);
 
     expect(marksOf('new-seat', undefined)).toEqual({ outsider: true });
   });
@@ -74,7 +77,7 @@ describe('RoomSeatMover', () => {
         return 'bypassPermissions';
       },
     });
-    await m.afterLimit(SEAT, 'entry-1', OPTS);
+    await m.byHand(SEAT, BY_HAND);
     expect(asked).toEqual([['/agents/ana', 'claude-code']]);
     expect(settings.get('new-seat')).toEqual({ permissionMode: 'bypassPermissions' });
   });
@@ -88,33 +91,41 @@ describe('RoomSeatMover', () => {
         return 'bypassPermissions';
       },
     });
-    await m.afterLimit(SEAT, 'entry-1', OPTS);
+    await m.byHand(SEAT, BY_HAND);
     expect(settings.get('new-seat')).toEqual({ permissionMode: 'acceptEdits' });
     expect(asked).toBe(false);
   });
 
   it('pins the runtime default only when the seat’s level is unknown (Must 1)', async () => {
     const { m, settings } = mover();
-    await m.afterLimit(SEAT, 'entry-1', OPTS);
+    await m.byHand(SEAT, BY_HAND);
     expect(settings.get('new-seat')).toEqual({
       permissionMode: CLAUDE_CODE_CAPABILITIES.permissionModes!.default,
     });
   });
 
-  it('moves a seat once per message, and keeps its launch until a turn on it has launched', async () => {
-    const { m } = mover();
-    expect((await m.afterLimit(SEAT, 'entry-1', OPTS)).kind).toBe('moved');
+  // DOR-5190: after a limit the mover moves nothing; the re-run's turn is carried on at admission.
+  it('answers a message again once after a limit, leaving the seat where it is for admission', async () => {
+    const { m, bound } = mover();
+    expect((await m.afterLimit(SEAT, 'entry-1', OPTS)).kind).toBe('carry-on');
     expect((await m.afterLimit(SEAT, 'entry-1', OPTS)).kind).toBe('already-moved');
+    expect(bound.size).toBe(0);
+    // The re-run, on the same seat, is told how the failed turn stopped; no account is named.
+    const launch = m.pendingLaunch('room-1', 'ana', 'old-seat');
+    expect(launch?.seedContext).toContain('its account ran out of usage');
+    expect(launch?.accountHint).toBeUndefined();
     // Read, not spent: a turn refused before launch leaves it for the next.
-    expect(m.pendingLaunch('room-1', 'ana', 'new-seat')).toMatchObject({ accountHint: 'claude3' });
-    expect(m.pendingLaunch('room-1', 'ana', 'new-seat')).toMatchObject({ accountHint: 'claude3' });
-    m.settleLaunch('room-1', 'ana', 'new-seat');
-    expect(m.pendingLaunch('room-1', 'ana', 'new-seat')).toBeUndefined();
+    expect(m.pendingLaunch('room-1', 'ana', 'old-seat')).toBeDefined();
+    m.settleLaunch('room-1', 'ana', 'old-seat');
+    expect(m.pendingLaunch('room-1', 'ana', 'old-seat')).toBeUndefined();
   });
 
-  it('keeps no launch for a seat that has moved on since', async () => {
+  it('tells a re-run that its failed turn already posted to finish, not answer again', async () => {
     const { m } = mover();
-    await m.afterLimit(SEAT, 'entry-1', OPTS);
+    await m.afterLimit(SEAT, 'entry-1', { alreadyPosted: true });
+    expect(m.pendingLaunch('room-1', 'ana', 'old-seat')?.seedContext).toContain(
+      'Do not answer it again'
+    );
     expect(m.pendingLaunch('room-1', 'ana', 'some-other-session')).toBeUndefined();
   });
 
@@ -144,22 +155,33 @@ describe('RoomSeatMover', () => {
         return 'SUMMARY';
       },
     });
-    await m.afterLimit(SEAT, 'entry-1', { alreadyPosted: false, hideAccounts: true });
+    await m.byHand(SEAT, { ...BY_HAND, hideAccounts: true });
     expect(asked).toEqual([
       expect.objectContaining({ accountLabel: 'its previous account', accountPath: null }),
     ]);
   });
 
-  it('counts a move before the turn against the message, so a limit later does not move it again', async () => {
-    const ranking = [row('claude4', { limited: true }), row('claude3'), row('claude2')];
-    const { m } = mover({
-      ranking: async () => ranking,
-      accountOf: async () => ({ id: 'claude4', label: 'claude4', usage: ranking[0]!.usage }),
+  it('counts a move admission made against the message, with its Activity entry and the seat it held', async () => {
+    const recordSeatMove = vi.fn();
+    const { m, activity } = mover({ recordSeatMove });
+    m.noteContinued(SEAT, 'entry-1', {
+      fromChat: 'old-seat',
+      toChat: 'new-chat',
+      from: { id: 'claude4', label: 'Claude4' },
+      to: { id: 'claude3', label: 'Claude3' },
     });
-    expect(await m.beforeTurn(SEAT, 'entry-1', { hideAccounts: false })).not.toBeNull();
-    expect((await m.afterLimit({ ...SEAT, sessionId: 'new-seat' }, 'entry-1', OPTS)).kind).toBe(
+    expect((await m.afterLimit({ ...SEAT, sessionId: 'new-chat' }, 'entry-1', OPTS)).kind).toBe(
       'already-moved'
     );
+    expect(recordSeatMove).toHaveBeenCalledWith('old-seat', 'room-1', 'ana');
+    expect(activity).toEqual([
+      expect.objectContaining({
+        trigger: 'account',
+        fromSessionId: 'old-seat',
+        toSessionId: 'new-chat',
+        toAccountId: 'claude3',
+      }),
+    ]);
   });
 
   // DOR-5190: the turn account rule decides; an open chat moves only when it must.
@@ -173,17 +195,15 @@ describe('RoomSeatMover', () => {
     expect(m.mayMoveFor(SEAT, 'entry-1')).toBe(true);
   });
 
-  it('moves a seat whose account is signed out before a turn, and says so', async () => {
+  it('leaves a seat whose account is out or signed out to admission before a turn', async () => {
     const ranking = [row('claude4', { signedOut: true }), row('claude3')];
-    const { m, activity } = mover({
+    const { m, activity, bound } = mover({
       ranking: async () => ranking,
       accountOf: async () => ({ id: 'claude4', label: 'claude4', usage: ranking[0]!.usage }),
     });
-    const move = await m.beforeTurn(SEAT, 'entry-1', { hideAccounts: false });
-    expect(move).toMatchObject({
-      reason: { kind: 'signed-out', from: 'claude4', to: 'claude3' },
-    });
-    expect(activity).toEqual([expect.objectContaining({ trigger: 'out', toAccountId: 'claude3' })]);
+    expect(await m.beforeTurn(SEAT, 'entry-1', { hideAccounts: false })).toBeNull();
+    expect(activity).toEqual([]);
+    expect(bound.size).toBe(0);
   });
 
   it('moves nowhere on its own without the rule, and says when the soonest account is back', async () => {
@@ -230,7 +250,7 @@ describe('RoomSeatMover', () => {
     expect(activity).toEqual([expect.objectContaining({ trigger: 'person', by: 'Dorian' })]);
   });
 
-  it('never moves a seat onto a kept-out account on its own, before a turn or after a limit', async () => {
+  it('never carries a seat on to a kept-out account on its own after a limit', async () => {
     const ranking = [
       row('claude4', { limited: true }),
       row('claude-ab1', { noAutoMove: true, fiveHour: 0 }),
@@ -240,8 +260,7 @@ describe('RoomSeatMover', () => {
       ranking: async () => ranking,
       accountOf: async () => ({ id: 'claude4', label: 'claude4', usage: ranking[0]!.usage }),
     });
-    await m.beforeTurn(SEAT, 'entry-1', { hideAccounts: false });
-    expect(m.pendingLaunch('room-1', 'ana', 'new-seat')).toMatchObject({ accountHint: 'claude3' });
+    expect((await m.afterLimit(SEAT, 'entry-1', OPTS)).kind).toBe('carry-on');
 
     const only = mover({
       ranking: async () => [
@@ -288,8 +307,7 @@ describe('RoomSeatMover', () => {
       ranking: async () => ranking,
       accountOf: async () => ({ id: 'claude4', label: 'claude4', usage: ranking[0]!.usage }),
     });
-    await m.beforeTurn(SEAT, 'entry-1', { hideAccounts: false });
-    expect(m.pendingLaunch('room-1', 'ana', 'new-seat')).toMatchObject({ accountHint: 'claude3' });
+    expect((await m.afterLimit(SEAT, 'entry-1', OPTS)).kind).toBe('carry-on');
 
     const only = mover({
       ranking: async () => [

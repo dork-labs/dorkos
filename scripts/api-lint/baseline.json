@@ -24,6 +24,7 @@
       "apps/server/src/services/core/onboarding/onboarding-openapi.ts": 2,
       "apps/server/src/services/core/openapi-registry.ts": 121,
       "apps/server/src/services/core/openapi/agents-openapi.ts": 2,
+      "apps/server/src/services/core/openapi/browser-viewers-openapi.ts": 7,
       "apps/server/src/services/core/openapi/connector-agent-requests-openapi.ts": 2,
       "apps/server/src/services/core/openapi/feedback-openapi.ts": 3,
       "apps/server/src/services/core/openapi/mesh-agents-openapi.ts": 2,
@@ -48,7 +49,6 @@
     "param-name": {},
     "undocumented-route": {
       "admin": 3,
-      "browser-viewers": 9,
       "canvas": 1,
       "cloud": 12,
       "communities": 27,

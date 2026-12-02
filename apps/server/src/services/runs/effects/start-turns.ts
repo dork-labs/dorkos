@@ -41,6 +41,7 @@ import { workNotStartedNotice } from './work-not-started.js';
 import { restartNotice } from './restart-notices.js';
 import { cutAtRunEnd, cutWordsAtRow } from './composer-words.js';
 import { RUN_ENDS } from '../run-turn-stream.js';
+import { continueRunInChat, type ContinuedRun } from './move-waiting-run.js';
 import { RUNS } from '../../../config/constants.js';
 
 const LIVE: ReadonlySet<RunStatus> = new Set(['starting', 'started', 'running']);
@@ -314,6 +315,35 @@ export class StartTurns implements HandedStarts {
       this.runs.annotate(runId, { notAfter });
       this.effects.setStartDeadline(runId, notAfter);
     });
+  }
+
+  /**
+   * Carry an agent's waiting run on in the new chat the computer made for it
+   * (DOR-5190, admission's `continue`): the run, its start and the new chat's
+   * seed move there, and its account is written, in one transaction
+   * (`continueRunInChat`). Refused for a run that started.
+   *
+   * @param runId - The run, `queued`.
+   * @param chatKey - The new chat.
+   * @param move - The accounts and why.
+   * @returns The run as it was, with the seed its start now carries, or `undefined` when it did not move.
+   */
+  continueIn(
+    runId: string,
+    chatKey: string,
+    move: ContinuedRun
+  ): { run: TurnRun; seedContext?: string } | undefined {
+    const port = this.port();
+    return continueRunInChat(
+      {
+        runs: this.runs,
+        effects: this.effects,
+        ...(port ? { port, takeSeed: (sessionId, run) => port.takeMovedSeed(sessionId, run) } : {}),
+      },
+      runId,
+      chatKey,
+      move
+    );
   }
 
   /**

@@ -31,7 +31,13 @@ import {
   withRelayPinLock,
   type RelayPin,
 } from './pin-store.js';
-import { liveRelayDeps, relayOwnerActor, type SessionRelayWiring } from './live-deps.js';
+import {
+  liveReadDeps,
+  liveRelayDeps,
+  relayOwnerActor,
+  type SessionRelayWiring,
+} from './live-deps.js';
+import { AgentComputerReadServer } from './agent-computer-server.js';
 import { recordRelayAudit } from './relay-audit.js';
 import { RelayDeviceStore, announceNewDevice } from './relay-devices.js';
 import { RelayPresence } from './relay-presence.js';
@@ -221,6 +227,7 @@ export function createSessionRelayDialer(
     computerKey: () => computerSigningKey(),
     appVersion: SERVER_VERSION,
     server: new SessionRelayRequestServer(liveRelayDeps(() => wiring)),
+    reads: new AgentComputerReadServer(liveReadDeps()),
     onLinkState: (state) => sessionRelayPresence().update(state),
     onDevice: (device) => {
       sessionRelayDevices().seen(device);

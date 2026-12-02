@@ -2,10 +2,11 @@
  * The saved links between a chat and the chats that continue it on another
  * runtime (ADR `261130-135004`, spec `chat-continues-on-another-runtime` §5).
  *
- * One row per new chat (`chat_links`). A person's move saves the summary of the
- * old chat on the row as the new chat's seed; the turn port takes it with the
- * person's first message there ({@link ChatLinkStore.takeSeed}), in the
- * transaction that saves that message, so it is sent once.
+ * One row per new chat (`chat_links`). A move saves the summary of the old
+ * chat on the row as the new chat's seed, taken once ({@link ChatLinkStore.takeSeed}):
+ * a person's first message there takes it in the transaction that saves it,
+ * and an automatic move (`account_out`, DOR-5190) in the transaction that moves
+ * the agent's waiting run into the new chat.
  *
  * @module services/session/fleet/chat-link-store
  */
@@ -134,6 +135,29 @@ export class ChatLinkStore {
         )
       )
       .run();
+  }
+
+  /**
+   * The newest chat an automatic move made from this chat that has not started
+   * yet: its link still holds the seed for its first turn (DOR-5190). A move
+   * that meets one goes on in that chat rather than making a second.
+   *
+   * @param fromSessionId - The chat the work moved from.
+   */
+  unstartedMoveFrom(fromSessionId: string): ChatLinkRow | undefined {
+    return this.db
+      .select()
+      .from(chatLinks)
+      .where(
+        and(
+          eq(chatLinks.fromSessionId, fromSessionId),
+          eq(chatLinks.why, 'account_out'),
+          isNotNull(chatLinks.seed)
+        )
+      )
+      .orderBy(desc(chatLinks.createdAt))
+      .limit(1)
+      .get();
   }
 
   /**

@@ -62,6 +62,17 @@ export interface RunEndingDetail {
    * app can say how many agents wait on an account (DOR-3115).
    */
   waitsOn?: string;
+  /**
+   * The run's work went on in this new chat because its own chat's account
+   * could not take the turn (DOR-5190, admission's `continue`): the chat it
+   * left, the accounts and why. Written with the move, so a room says it once.
+   */
+  continuedFrom?: {
+    chat: string;
+    from: { id: string; label: string | null };
+    to: { id: string; label: string | null };
+    why: 'out' | 'nearly-out' | 'signed-out';
+  };
   /** A private message's attempt whose outcome nobody can know (§4.7). */
   outcomeUnknown?: true;
   /** What recovery decided follows the run after a restart (§7.3), with its line. */

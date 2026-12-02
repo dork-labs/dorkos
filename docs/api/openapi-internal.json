@@ -6598,6 +6598,1201 @@
         "x-stability": "internal"
       }
     },
+    "/api/browser-viewers": {
+      "post": {
+        "tags": [
+          "Local browser"
+        ],
+        "summary": "Watch a chat’s browser page",
+        "description": "Only the owner, signed in to DorkOS on this computer, can call this route: no agent, API key or approval token. Opens a short-lived view of the page the chat already uses. It never opens or picks a page. Keep the `viewerId` and `nonce`: every other route in this group needs both.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "chatId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "chatId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The view is open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "viewerId": {
+                      "type": "string",
+                      "pattern": "^[\\w-]{43}$"
+                    },
+                    "nonce": {
+                      "type": "string",
+                      "pattern": "^[\\w-]{43}$"
+                    },
+                    "binding": {
+                      "type": "object",
+                      "properties": {
+                        "chatId": {
+                          "type": "string"
+                        },
+                        "profileId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "connectionId": {
+                          "type": "string"
+                        },
+                        "tabId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "chatId",
+                        "profileId",
+                        "connectionId",
+                        "tabId"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The page this view shows."
+                    },
+                    "metadata": {
+                      "$ref": "#/components/schemas/BrowserViewerMetadata"
+                    }
+                  },
+                  "required": [
+                    "viewerId",
+                    "nonce",
+                    "binding",
+                    "metadata"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body failed its checks, could not be read, or is over 16 KB",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`operator_only` (not at this computer), `person_only` (no signed-in owner, or an agent, API key or approval token came with the request), or `owner_only` (the chat’s page is not yours to watch)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: the page’s view is closing",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: too many views are open",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: browser viewing is off, or the page stopped or changed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "browserViewers.create",
+        "x-stability": "internal"
+      }
+    },
+    "/api/browser-viewers/{viewerId}/frame": {
+      "post": {
+        "tags": [
+          "Local browser"
+        ],
+        "summary": "Wait for the next frame of a watched page",
+        "description": "Only the owner, signed in to DorkOS on this computer, can call this route: no agent, API key or approval token. Waits a short while for a frame newer than the last one, then answers it as JPEG bytes, or 204 when none came. Send the last frame’s `receipt` once it is painted. One request per view at a time.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{43}$",
+              "description": "The view, as `POST /api/browser-viewers` answered it."
+            },
+            "required": true,
+            "description": "The view, as `POST /api/browser-viewers` answered it.",
+            "name": "viewerId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nonce": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$"
+                  },
+                  "receipt": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$",
+                    "description": "The last frame’s `X-Frame-Receipt`, once it is painted."
+                  },
+                  "paint": {
+                    "type": "object",
+                    "properties": {
+                      "addressReceipt": {
+                        "type": "string",
+                        "pattern": "^[\\w-]{43}$"
+                      },
+                      "viewportGeneration": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "addressReceipt",
+                      "viewportGeneration"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "nonce"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The next frame",
+            "headers": {
+              "X-Frame-Receipt": {
+                "description": "Send it back as `receipt` once this frame is painted.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Frame-Metadata": {
+                "description": "JSON: `sequence`, `generation`, `width`, `height`, `byteLength`, and the view’s state as `view`.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No new frame yet",
+            "headers": {
+              "X-Viewer-Metadata": {
+                "description": "JSON: the view’s state.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body failed its checks, could not be read, or is over 16 KB",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`operator_only` (not at this computer), `person_only` (no signed-in owner, or an agent, API key or approval token came with the request), or `owner_only` (no such view, or it is not yours, or its nonce or receipt is wrong, or it ended)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: another frame request for this view is still waiting",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: browser viewing is off, or the page stopped or changed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "browserViewers.createFrame",
+        "x-stability": "internal"
+      }
+    },
+    "/api/browser-viewers/{viewerId}": {
+      "delete": {
+        "tags": [
+          "Local browser"
+        ],
+        "summary": "Stop watching a page",
+        "description": "Only the owner, signed in to DorkOS on this computer, can call this route: no agent, API key or approval token. Closes this view only. The page and the chat carry on.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{43}$",
+              "description": "The view, as `POST /api/browser-viewers` answered it."
+            },
+            "required": true,
+            "description": "The view, as `POST /api/browser-viewers` answered it.",
+            "name": "viewerId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nonce": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$"
+                  }
+                },
+                "required": [
+                  "nonce"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Closed"
+          },
+          "400": {
+            "description": "`invalid_request`: the body failed its checks, could not be read, or is over 16 KB",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`operator_only` (not at this computer), `person_only` (no signed-in owner, or an agent, API key or approval token came with the request), or `owner_only` (no such view, or it is not yours, or its nonce or receipt is wrong, or it ended)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: browser viewing is off, or the page stopped or changed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "browserViewers.delete",
+        "x-stability": "internal"
+      }
+    },
+    "/api/browser-viewers/{viewerId}/take-over": {
+      "post": {
+        "tags": [
+          "Local browser"
+        ],
+        "summary": "Take control of a watched page",
+        "description": "Only the owner, signed in to DorkOS on this computer, can call this route: no agent, API key or approval token. Answers only while browser controls are on. Takes the page from the agent until the person hands it back. The answer’s `control` names the controller and epoch every control after this needs.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{43}$",
+              "description": "The view, as `POST /api/browser-viewers` answered it."
+            },
+            "required": true,
+            "description": "The view, as `POST /api/browser-viewers` answered it.",
+            "name": "viewerId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nonce": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$"
+                  }
+                },
+                "required": [
+                  "nonce"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done. The view’s state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "metadata": {
+                      "$ref": "#/components/schemas/BrowserViewerMetadata"
+                    }
+                  },
+                  "required": [
+                    "metadata"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body failed its checks, could not be read, or is over 16 KB",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`operator_only` (not at this computer), `person_only` (no signed-in owner, or an agent, API key or approval token came with the request), or `owner_only` (no such view, or it is not yours, or its nonce or receipt is wrong, or it ended)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: another operation holds the view, the result is uncertain, or the file picker got stuck",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: the page, its size or the control changed since the app last read it, or the sequence is out of order",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: browser viewing or browser controls are off, or the page stopped or changed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "browserViewers.createTakeOver",
+        "x-stability": "internal"
+      }
+    },
+    "/api/browser-viewers/{viewerId}/input": {
+      "post": {
+        "tags": [
+          "Local browser"
+        ],
+        "summary": "Send a pointer, wheel, key, touch or text input",
+        "description": "Only the owner, signed in to DorkOS on this computer, can call this route: no agent, API key or approval token. Answers only while browser controls are on. Runs one input on the page the person controls. A point outside the page is refused.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{43}$",
+              "description": "The view, as `POST /api/browser-viewers` answered it."
+            },
+            "required": true,
+            "description": "The view, as `POST /api/browser-viewers` answered it.",
+            "name": "viewerId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nonce": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$"
+                  },
+                  "controllerId": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$"
+                  },
+                  "controlEpoch": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "navigationGeneration": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "viewportGeneration": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "sequence": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "input": {
+                    "$ref": "#/components/schemas/BrowserViewerInput"
+                  }
+                },
+                "required": [
+                  "nonce",
+                  "controllerId",
+                  "controlEpoch",
+                  "navigationGeneration",
+                  "viewportGeneration",
+                  "sequence",
+                  "input"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done. The view’s state, and how the operation ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowserViewerControlAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body failed its checks, could not be read, or is over 16 KB",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`operator_only` (not at this computer), `person_only` (no signed-in owner, or an agent, API key or approval token came with the request), or `owner_only` (no such view, or it is not yours, or its nonce or receipt is wrong, or it ended)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: another operation holds the view, the result is uncertain, or the file picker got stuck",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: the page, its size or the control changed since the app last read it, or the sequence is out of order",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: browser viewing or browser controls are off, or the page stopped or changed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "browserViewers.createInput",
+        "x-stability": "internal"
+      }
+    },
+    "/api/browser-viewers/{viewerId}/hand-back": {
+      "post": {
+        "tags": [
+          "Local browser"
+        ],
+        "summary": "Hand a page back to the agent",
+        "description": "Only the owner, signed in to DorkOS on this computer, can call this route: no agent, API key or approval token. Answers only while browser controls are on. Ends the person’s control. `resume` lets the agent carry on; `abandon` leaves it paused.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{43}$",
+              "description": "The view, as `POST /api/browser-viewers` answered it."
+            },
+            "required": true,
+            "description": "The view, as `POST /api/browser-viewers` answered it.",
+            "name": "viewerId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nonce": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$"
+                  },
+                  "controllerId": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$"
+                  },
+                  "controlEpoch": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "resume",
+                      "abandon"
+                    ]
+                  }
+                },
+                "required": [
+                  "nonce",
+                  "controllerId",
+                  "controlEpoch",
+                  "action"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done. The view’s state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "metadata": {
+                      "$ref": "#/components/schemas/BrowserViewerMetadata"
+                    }
+                  },
+                  "required": [
+                    "metadata"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body failed its checks, could not be read, or is over 16 KB",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`operator_only` (not at this computer), `person_only` (no signed-in owner, or an agent, API key or approval token came with the request), or `owner_only` (no such view, or it is not yours, or its nonce or receipt is wrong, or it ended)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: another operation holds the view, the result is uncertain, or the file picker got stuck",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: the page, its size or the control changed since the app last read it, or the sequence is out of order",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: browser viewing or browser controls are off, or the page stopped or changed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "browserViewers.createHandBack",
+        "x-stability": "internal"
+      }
+    },
+    "/api/browser-viewers/{viewerId}/copies": {
+      "post": {
+        "tags": [
+          "Local browser"
+        ],
+        "summary": "Copy the text selected on a page",
+        "description": "Only the owner, signed in to DorkOS on this computer, can call this route: no agent, API key or approval token. Answers only while browser controls are on. Answers the selected text as `text`. A password field’s text is never copied.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{43}$",
+              "description": "The view, as `POST /api/browser-viewers` answered it."
+            },
+            "required": true,
+            "description": "The view, as `POST /api/browser-viewers` answered it.",
+            "name": "viewerId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nonce": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$"
+                  },
+                  "controllerId": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$"
+                  },
+                  "controlEpoch": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "navigationGeneration": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "viewportGeneration": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "sequence": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "nonce",
+                  "controllerId",
+                  "controlEpoch",
+                  "navigationGeneration",
+                  "viewportGeneration",
+                  "sequence"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done. The view’s state, and how the operation ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowserViewerControlAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body failed its checks, could not be read, or is over 16 KB",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`operator_only` (not at this computer), `person_only` (no signed-in owner, or an agent, API key or approval token came with the request), or `owner_only` (no such view, or it is not yours, or its nonce or receipt is wrong, or it ended)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: another operation holds the view, the result is uncertain, or the file picker got stuck",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: the page, its size or the control changed since the app last read it, or the sequence is out of order",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: browser viewing or browser controls are off, or the page stopped or changed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "browserViewers.createCopies",
+        "x-stability": "internal"
+      }
+    },
+    "/api/browser-viewers/{viewerId}/paste": {
+      "post": {
+        "tags": [
+          "Local browser"
+        ],
+        "summary": "Paste text into a page",
+        "description": "Only the owner, signed in to DorkOS on this computer, can call this route: no agent, API key or approval token. Answers only while browser controls are on. Types the text where the page’s cursor is.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{43}$",
+              "description": "The view, as `POST /api/browser-viewers` answered it."
+            },
+            "required": true,
+            "description": "The view, as `POST /api/browser-viewers` answered it.",
+            "name": "viewerId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nonce": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$"
+                  },
+                  "controllerId": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$"
+                  },
+                  "controlEpoch": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "navigationGeneration": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "viewportGeneration": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "sequence": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "text": {
+                    "type": "string",
+                    "maxLength": 2048
+                  }
+                },
+                "required": [
+                  "nonce",
+                  "controllerId",
+                  "controlEpoch",
+                  "navigationGeneration",
+                  "viewportGeneration",
+                  "sequence",
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done. The view’s state, and how the operation ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowserViewerControlAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body failed its checks, could not be read, or is over 16 KB",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`operator_only` (not at this computer), `person_only` (no signed-in owner, or an agent, API key or approval token came with the request), or `owner_only` (no such view, or it is not yours, or its nonce or receipt is wrong, or it ended)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: another operation holds the view, the result is uncertain, or the file picker got stuck",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: the page, its size or the control changed since the app last read it, or the sequence is out of order",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: browser viewing or browser controls are off, or the page stopped or changed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "browserViewers.createPaste",
+        "x-stability": "internal"
+      }
+    },
+    "/api/browser-viewers/{viewerId}/files": {
+      "post": {
+        "tags": [
+          "Local browser"
+        ],
+        "summary": "Give files to a page’s file picker, or cancel it",
+        "description": "Only the owner, signed in to DorkOS on this computer, can call this route: no agent, API key or approval token. Answers only while browser controls are on. Answers the file picker the page opened, named by its `ticketId`. To give files, send them as multipart (field `files`, at most 10, 25 MB in all) with the operation as JSON in the `X-Viewer-Control` header. To cancel, send JSON with `action: \"cancel\"`. Files are held in memory only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{43}$",
+              "description": "The view, as `POST /api/browser-viewers` answered it."
+            },
+            "required": true,
+            "description": "The view, as `POST /api/browser-viewers` answered it.",
+            "name": "viewerId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 2048,
+              "description": "For multipart only: the operation and `ticketId`, as JSON."
+            },
+            "required": false,
+            "description": "For multipart only: the operation and `ticketId`, as JSON.",
+            "name": "x-viewer-control",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  }
+                },
+                "required": [
+                  "files"
+                ]
+              }
+            },
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nonce": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$"
+                  },
+                  "controllerId": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$"
+                  },
+                  "controlEpoch": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "cancel"
+                    ]
+                  },
+                  "ticketId": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$"
+                  }
+                },
+                "required": [
+                  "nonce",
+                  "controllerId",
+                  "controlEpoch",
+                  "action",
+                  "ticketId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done. The view’s state, and how the operation ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowserViewerControlAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body failed its checks, could not be read, or is over 16 KB",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`operator_only`, `person_only` or `owner_only`, as on every route here, and also `owner_only` when the `X-Viewer-Control` header is missing, too long or not JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: another operation holds the view, the result is uncertain, or the file picker got stuck",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: the page, its size or the control changed since the app last read it, or the sequence is out of order",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: the files are over the size or count limit",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: browser viewing or browser controls are off, or the page stopped or changed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "browserViewers.createFiles",
+        "x-stability": "internal"
+      }
+    },
     "/api/your-browser/profile-scans": {
       "post": {
         "operationId": "yourBrowser.create_profile_scan",
@@ -27574,6 +28769,441 @@
         },
         "required": [
           "agentsMayPick"
+        ]
+      },
+      "BrowserViewerMetadata": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "navigationGeneration": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "controlEpoch": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "viewport": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "generation": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "width": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 100000
+              },
+              "height": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 100000
+              },
+              "offsetTop": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "scale": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 100
+              }
+            },
+            "required": [
+              "generation",
+              "width",
+              "height",
+              "offsetTop",
+              "scale"
+            ],
+            "additionalProperties": false
+          },
+          "control": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[\\w-]{43}$"
+              },
+              "epoch": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "ready": {
+                "type": "boolean"
+              },
+              "nextSequence": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "id",
+              "epoch",
+              "ready",
+              "nextSequence"
+            ],
+            "additionalProperties": false
+          },
+          "chooser": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[\\w-]{43}$"
+              },
+              "host": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255
+              },
+              "multiple": {
+                "type": "boolean"
+              },
+              "navigationGeneration": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "id",
+              "host",
+              "multiple",
+              "navigationGeneration"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "revision",
+          "navigationGeneration",
+          "controlEpoch",
+          "viewport",
+          "control",
+          "chooser"
+        ],
+        "additionalProperties": false
+      },
+      "BrowserViewerControlAnswer": {
+        "type": "object",
+        "properties": {
+          "metadata": {
+            "$ref": "#/components/schemas/BrowserViewerMetadata"
+          },
+          "outcome": {
+            "type": "object",
+            "properties": {
+              "sequence": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "done",
+                  "refused",
+                  "uncertain"
+                ]
+              },
+              "code": {
+                "type": "string",
+                "enum": [
+                  "viewer_denied",
+                  "viewer_busy",
+                  "viewer_limit",
+                  "viewer_stale",
+                  "viewer_uncertain",
+                  "file_picker_stuck"
+                ]
+              }
+            },
+            "required": [
+              "sequence",
+              "status"
+            ],
+            "additionalProperties": false,
+            "description": "How the operation ended. A repeated sequence answers the first outcome again."
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "The text selected on the page, for a copy. Left out when nothing is selected."
+          }
+        },
+        "required": [
+          "metadata"
+        ],
+        "additionalProperties": false
+      },
+      "BrowserViewerInput": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "pointer"
+                ]
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "mouseMoved",
+                  "mousePressed",
+                  "mouseReleased"
+                ]
+              },
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "button": {
+                "type": "string",
+                "enum": [
+                  "left",
+                  "middle",
+                  "right",
+                  "none"
+                ]
+              },
+              "clickCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3
+              },
+              "modifiers": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 15,
+                "default": 0
+              }
+            },
+            "required": [
+              "kind",
+              "type",
+              "x",
+              "y",
+              "button",
+              "clickCount"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "wheel"
+                ]
+              },
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "deltaX": {
+                "type": "number",
+                "minimum": -100000,
+                "maximum": 100000
+              },
+              "deltaY": {
+                "type": "number",
+                "minimum": -100000,
+                "maximum": 100000
+              }
+            },
+            "required": [
+              "kind",
+              "x",
+              "y",
+              "deltaX",
+              "deltaY"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "key"
+                ]
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "keyDown",
+                  "keyUp"
+                ]
+              },
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "code": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "modifiers": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 15
+              }
+            },
+            "required": [
+              "kind",
+              "type",
+              "key",
+              "code",
+              "modifiers"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "touch"
+                ]
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "touchStart",
+                  "touchMove",
+                  "touchEnd",
+                  "touchCancel"
+                ]
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100000
+                    },
+                    "y": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100000
+                    },
+                    "id": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 31
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y",
+                    "id"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 10
+              }
+            },
+            "required": [
+              "kind",
+              "type",
+              "points"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "text"
+                ]
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 2048
+              }
+            },
+            "required": [
+              "kind",
+              "text"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "composition"
+                ]
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 2048
+              },
+              "selectionStart": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2048
+              },
+              "selectionEnd": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2048
+              }
+            },
+            "required": [
+              "kind",
+              "text",
+              "selectionStart",
+              "selectionEnd"
+            ],
+            "additionalProperties": false
+          }
         ]
       },
       "PasskeyCheckRequired": {

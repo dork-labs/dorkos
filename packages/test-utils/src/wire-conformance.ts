@@ -23,8 +23,9 @@
  * @module test-utils/wire-conformance
  */
 import { describe, expect, it } from 'vitest';
+import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { RelayCall } from '@dorkos/shared/session-relay-agent-computer';
-import type { RelayError } from '@dorkos/shared/session-relay';
+import type { RelayComputerFrame, RelayError } from '@dorkos/shared/session-relay';
 import type { AgentComputerFeature } from '@dorkos/shared/wire/features';
 import type { WireSocket } from './relay-socket-pair.js';
 import type { FakeComputer, FakeHome, WireAdmit } from './wire-fakes.js';
@@ -33,6 +34,7 @@ import { DIAL_CASES } from './wire-cases/dial.js';
 import { IDENTITY_CASES } from './wire-cases/identity.js';
 import { STATUS_CASES } from './wire-cases/status.js';
 import { INSTANCE_CASES } from './wire-cases/instance.js';
+import { READ_CASES } from './wire-cases/reads.js';
 import { inProcessRunner, overWireRunner } from './wire-runners.js';
 
 export {
@@ -88,6 +90,53 @@ export interface WireStart extends Partial<WireIdentity> {
   reports?: boolean;
   /** The clock both ends read, steady and wall alike; the live clocks when not given. */
   now?: () => number;
+  /** What the computer's read server reads (step W8); none, it serves no reads. */
+  reads?: WireReadBacking;
+}
+
+/** What a computer's read server reads (step W8): its runtimes, and where each chat is. */
+export interface WireReadBacking {
+  /** Its runtimes, by type. */
+  runtimes: Record<string, AgentRuntime>;
+  /** Its chats: each one's runtime type and folder. */
+  chats: Record<string, { runtime: string; cwd: string }>;
+}
+
+/** A computer's read server, as the server builds it (step W8). */
+export interface WireReadServer {
+  features(): readonly string[];
+  handle(frame: never, emit: (frame: RelayComputerFrame) => void): void;
+  stop(streamId: string): void;
+  closeAll(): void;
+}
+
+/** One stream frame, as the home reads it. */
+export interface WireStreamFrame {
+  event: string;
+  data?: unknown;
+  id?: string;
+}
+
+/** The home's channel to a computer, as a forwarding runtime reads through it (step W8). */
+export interface WireReadChannel {
+  agreed(): readonly string[];
+  open(
+    ask: never,
+    onFrame: (frame: WireStreamFrame) => void,
+    onEnd: (error?: RelayError) => void
+  ): () => void;
+}
+
+/** What a case's forwarding runtime is made over (step W8). */
+export interface WireForwardingOptions {
+  /** The live channel, or `null` while the computer is away. */
+  channel: () => WireReadChannel | null;
+  /** The boot the computer last reported. */
+  bootId: () => string | null;
+  /** The runtime's type on the computer. */
+  runtimeType: string;
+  /** Folders the computer reported for this runtime's chats. */
+  folders: readonly string[];
 }
 
 export { WIRE_BOOT, WIRE_COMPUTER_ID } from './wire-fakes.js';
@@ -178,6 +227,16 @@ export interface WireEnds {
   redial(): Promise<void>;
   /** Stop the home's timers. */
   stop(): void;
+  /**
+   * The home's forwarding runtime for a runtime on this computer (step W8),
+   * over whichever connection is current when it reads.
+   *
+   * @param runtimeType - The runtime's type on the computer.
+   * @param folders - Folders the computer reported for it.
+   */
+  forwarding(runtimeType: string, folders?: readonly string[]): AgentRuntime;
+  /** Every frame the computer's read server was handed, in order. */
+  readsHandled(): readonly unknown[];
 }
 
 /** A home faced by a computer that skips its own checks. */
@@ -279,6 +338,10 @@ export const wireBootKey = (bootId: string): string => `${bootId}${'K'.repeat(17
 export interface HomeParts {
   /** A new home's view of its computers, on `now` (both clocks), writing to `records`. */
   homeState(now: (() => number) | undefined, records: WireRecordLog): WireHomeState;
+  /** A computer's read server over `backing` (step W8). */
+  readServer(backing: WireReadBacking): WireReadServer;
+  /** A home's forwarding runtime (step W8). */
+  forwarding(options: WireForwardingOptions): AgentRuntime;
 }
 
 /** One end of a home's connection, in process: what the home's registry closes. */
@@ -305,7 +368,7 @@ export interface InProcessParts extends HomeParts {
   ): {
     readonly agreed: readonly string[];
     readonly featuresFrame: object | null;
-    read(inner: string): { kind: string };
+    read(inner: string): { kind: string; frame?: unknown };
   } | null;
   /** The home's connection `end` ended. */
   homeClosed(state: WireHomeState, end: InProcessEnd): void;
@@ -313,7 +376,8 @@ export interface InProcessParts extends HomeParts {
   computerHello(
     served: readonly string[],
     role: WireRole,
-    report: WireReport | null
+    report: WireReport | null,
+    reads?: readonly string[]
   ): readonly string[];
   /** The computer's link, for a connection whose `hello` named `named` under a pin of `role`. */
   computerLink(
@@ -324,7 +388,7 @@ export interface InProcessParts extends HomeParts {
   ): {
     readonly agreed: readonly string[];
     readonly duplicate: boolean;
-    read(inner: string): { kind: string };
+    read(inner: string): { kind: string; frame?: unknown };
     call(
       call: RelayCall,
       send?: (text: string) => boolean,
@@ -345,6 +409,8 @@ export interface OverWireParts extends HomeParts {
   ): {
     readonly connected: boolean;
     readonly agreedFeatures: readonly string[];
+    /** The connection as a forwarding runtime reads through it (step W8). */
+    channel(): WireReadChannel;
   };
   /** A new computer process: its dialer, connecting with `connect`. */
   computer(
@@ -352,7 +418,8 @@ export interface OverWireParts extends HomeParts {
     server: FakeComputer,
     now: (() => number) | undefined,
     identity: WireIdentity,
-    report: WireReport | null
+    report: WireReport | null,
+    reads?: WireReadServer
   ): {
     readonly connected: boolean;
     readonly agreedFeatures: readonly string[];
@@ -386,6 +453,7 @@ export const WIRE_CASES: readonly WireCase[] = [
   ...DIAL_CASES,
   ...STATUS_CASES,
   ...INSTANCE_CASES,
+  ...READ_CASES,
 ];
 
 /**

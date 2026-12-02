@@ -85,6 +85,38 @@ describe('chat route confirmation', () => {
   });
 
   // A confirm lands only on the route the sheet showed (DOR-4978, as every front-door hold).
+  it.each([
+    ['turning it on', { enabled: false }, { enabled: true }],
+    ['letting it receive', { canReceive: false }, { canReceive: true }],
+    ['letting it reply', { canReply: false }, { canReply: true }],
+    ['changing its kind of chat', { channelType: 'dm' }, { channelType: 'group' }],
+    ['making it a room channel', {}, { bridge: 'room' }],
+    ['naming a room', {}, { roomId: 'room-1' }],
+  ])('holds %s alone on the widening door until the owner confirms', async (_l, narrow, patch) => {
+    await store.update(bindingId, narrow as never);
+    const before = JSON.stringify(store.getById(bindingId));
+    const held = await owner.call('post', WIDEN, 'own-tunnel').send({ bindingId, ...patch });
+    expect(held.status).toBe(428);
+    expect(JSON.stringify(store.getById(bindingId))).toBe(before);
+    const done = await owner.confirm(held.body.heldActionId, 'own-tunnel');
+    expect(done.body).toMatchObject({ ok: true, status: 200 });
+    expect(store.getById(bindingId)).toMatchObject(patch);
+  });
+
+  // A stored route keeps its connection and the chat kind its claim recorded.
+  it.each([
+    ['its connection', { adapterId: 'tg-other' }],
+    ['its chat kind', { platformChatType: 'channel' }],
+  ])('refuses %s on the widening door for a stored route, and changes nothing', async (_l, f) => {
+    const before = JSON.stringify(store.getById(bindingId));
+    const res = await owner
+      .call('post', WIDEN, 'own-tunnel')
+      .send({ bindingId, canInitiate: true, ...f });
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ code: 'invalid_request' });
+    expect(JSON.stringify(store.getById(bindingId))).toBe(before);
+  });
+
   it('answers 412 for a confirm on a route changed while the sheet was up', async () => {
     const held = await owner
       .call('post', WIDEN, 'own-tunnel')

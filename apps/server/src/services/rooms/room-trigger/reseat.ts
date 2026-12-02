@@ -1,18 +1,19 @@
 /**
  * Where the room dispatcher moves an agent's seat to a fresh session (Re-seat
- * P0), so a seat whose account runs out keeps answering with nobody involved.
- *
- * Two moments, both through the server's {@link RoomSeatMover}, and both while
- * the turn's claim is still HELD:
+ * P0), and how a seat whose account runs out keeps answering with nobody
+ * involved.
  *
  * - **Before a turn** ({@link prepareSeat}): the seat's pending launch from an
- *   earlier move, else a move for a seat whose transcript expired or whose
- *   account is out or signed out. The turn then runs on the new seat.
- * - **After a turn failed on a usage limit** ({@link reseatAfterLimit}): move
- *   once per message and answer the same message again on the new seat. The
+ *   earlier move, else a fresh session for a seat whose transcript expired. A
+ *   seat whose account cannot take the turn is admission's (DOR-5190): its turn
+ *   goes on in a new chat on another account, and the room says so once, keyed
+ *   by that chat ({@link announceContinued}).
+ * - **After a turn failed on a usage limit** ({@link reseatAfterLimit}): when
+ *   another account can take it, answer the same message again, once; the
  *   re-run goes back through the collector exactly as a busy retry does, so its
- *   ceiling is rebuilt from the same entries (Security Must 3). No account
- *   left: today's out-of-usage line, with the soonest reset, once.
+ *   ceiling is rebuilt from the same entries (Security Must 3), and admission
+ *   carries it on in a new chat. No account left: today's out-of-usage line,
+ *   with the soonest reset, once.
  *
  * **Why the claim stays held through the move.** A move reads accounts and
  * summarises the old chat, which takes seconds. With the claim released, a new
@@ -33,7 +34,7 @@ import { agentKey, type TriggerTarget } from '../room-claims.js';
 import { RoomError } from '../room-errors.js';
 import { buildAgentReseatedNotice } from '../notices/notice-copy.js';
 import { usageLimitNow } from '../notices/usage-limit.js';
-import type { RoomTurnReply } from '../room-turn-port.js';
+import type { RoomTurnReply, RoomTurnResult } from '../room-turn-port.js';
 import {
   AGENT_RESEAT_MIN_PCT,
   type PendingLaunch,
@@ -124,6 +125,48 @@ export function announceMove(
       hideAccountsIn(self, room.id)
     ),
     keyed
+  );
+}
+
+/**
+ * Say once that a seat's turn went on in a new chat on another account
+ * (DOR-5190, admission's `continue`); the mover counts it against the
+ * message, records its Activity entry and the seat the old chat held, so its
+ * spin-offs report to it there (DOR-3720). The line is keyed by
+ * the new chat, so a restart or a second report never writes it twice. Accounts
+ * are named only when the room has nobody from outside (Security Must 7).
+ *
+ * @param room - The room.
+ * @param entry - The message the turn answers.
+ * @param agent - The agent whose seat moved.
+ * @param continued - Where the turn's work went on, from the hand-over.
+ */
+export function announceContinued(
+  self: RoomTriggerDispatcher,
+  room: Room,
+  entry: RoomEntry,
+  agent: { authorId: string; displayName: string },
+  continued: NonNullable<RoomTurnResult['continued']>
+): void {
+  self.deps
+    .seatMover?.()
+    ?.noteContinued({ roomId: room.id, authorId: agent.authorId }, entry.id, continued);
+  const from = continued.from.label ?? continued.from.id;
+  const to = continued.to.label ?? continued.to.id;
+  const reason =
+    continued.why === 'signed-out'
+      ? ({ kind: 'signed-out', from, to } as const)
+      : ({ kind: 'limit', from, to } as const);
+  self.notices.reportReseat(
+    room,
+    entry,
+    buildAgentReseatedNotice(
+      agent.displayName,
+      agent.authorId,
+      reason,
+      hideAccountsIn(self, room.id)
+    ),
+    { sourceKey: `account-move:${continued.toChat}` }
   );
 }
 
@@ -279,10 +322,9 @@ export async function reseatAfterLimit(
   try {
     result = await mover.afterLimit(seatOf(room, target), entry.id, {
       alreadyPosted,
-      hideAccounts: hideAccountsIn(self, room.id),
     });
   } catch (err) {
-    logger.warn('[rooms] could not move a seat whose account ran out', {
+    logger.warn('[rooms] could not ask whether a seat whose account ran out can carry on', {
       roomId: room.id,
       authorId: target.authorId,
       entryId: entry.id,
@@ -300,9 +342,9 @@ export async function reseatAfterLimit(
     });
     return true;
   }
-  announceMove(self, room, entry, target, result.move, outcomeKeyOf(self, target));
-  // Somebody pressed Stop while the seat moved: the move stands and is said,
-  // and nothing answers.
+  // Another account can take it: the message is answered again, and admission
+  // carries the re-run on in a new chat there; the room's line comes with it.
+  // Somebody pressed Stop meanwhile: nothing answers.
   if (self.wasHalted(target.dispatchId)) return true;
   if (alreadyPosted) {
     let pending = continuations.get(self);

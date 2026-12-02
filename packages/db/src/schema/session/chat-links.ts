@@ -11,11 +11,13 @@ import { index, sqliteTable, text } from 'drizzle-orm/sqlite-core';
  * Space data, kept beside this computer's session metadata for now; its move to
  * the space store is a ticket of its own (ADR `261122-173853`).
  *
- * `seed` is the summary of the old chat a person's move saves for the new
- * chat's first message (`why = 'person'`). It is written with the row, and it
- * MOVES into that message's saved start in the transaction that accepts it, so
- * it is sent once and a restart keeps it either way. NULL once taken, and
- * always NULL for an automatic move, which sends at once. A first message
+ * `seed` is the summary of the old chat a move saves for the new chat's first
+ * turn. It is written with the row, and it MOVES into that turn's saved start
+ * in the transaction that takes it, so it is sent once and a restart keeps it
+ * either way: a person's first message there takes it (`why = 'person'`), and
+ * an automatic move (`account_out`, DOR-5190) takes it in the transaction that
+ * moves the agent's waiting run into the new chat. NULL once taken: a link that
+ * still holds its seed is a move that has not started. A first message
  * cancelled before its turn puts it back, and only the run that took it can.
  *
  * Both chat ids follow a rekey: a new chat's id can be replaced by its

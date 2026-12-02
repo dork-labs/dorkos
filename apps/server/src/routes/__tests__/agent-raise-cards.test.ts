@@ -472,6 +472,9 @@ describe('an agent raising a chat route', () => {
     expect(detail).toContain('May start chats: No →\u00a0Yes');
     // The app's own level words, never the raw mode ids.
     expect(detail).toContain('Permission level: Ask first →\u00a0Act');
+    // The card names the route's agent and chat, read from the stored route.
+    const card = approvals.listPending().find((p) => p.approvalId === asked.body.approvalId);
+    expect(card?.summary).toContain('chat 123 to agent agent-a');
 
     const done = await yesWithStepUp(asked.body.approvalId);
     expect(done.body).toMatchObject({ ok: true, status: 200 });
@@ -490,8 +493,11 @@ describe('an agent raising a chat route', () => {
     ['clearing its chat', { chatId: null }],
     ['pointing it at another chat', { chatId: '456' }],
     ['naming a room', { roomId: 'room-1' }],
+    ['changing its kind of chat', { channelType: 'group' }],
+    ['making it a room channel', { bridge: 'room' }],
   ])('puts %s alone on a card, and changes nothing yet', async (_label, change) => {
-    await store.update(routeId, { enabled: false, canReceive: false, canReply: false });
+    const narrow = { enabled: false, canReceive: false, canReply: false, channelType: 'dm' };
+    await store.update(routeId, narrow as never);
     const before = JSON.stringify(store.getById(routeId));
     const asked = await agentWidens(change);
     expect(asked.status).toBe(428);

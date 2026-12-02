@@ -9,7 +9,12 @@
 import type { BackgroundStopAnswer } from '@dorkos/shared/agent-runtime';
 import type { InterruptReceipt } from '@dorkos/shared/schemas';
 import type { HandOverReceipt, HandOverRefusal } from '@dorkos/shared/turn-hand-over';
-import type { TurnAccountFacts, TurnAccountFactsQuestion } from '@dorkos/shared/turn-account';
+import type {
+  ContinueChatAnswer,
+  ContinueChatRequest,
+  TurnAccountFacts,
+  TurnAccountFactsQuestion,
+} from '@dorkos/shared/turn-account';
 import type { TurnStartAnswer, TurnStartRequest } from '@dorkos/shared/turn-port';
 
 export type { HandOverReceipt, HandOverRefusal } from '@dorkos/shared/turn-hand-over';
@@ -83,6 +88,18 @@ export interface ComputerTurnPort {
    * @param question - The run's chat, runtime, folder and hinted account.
    */
   accountFacts?(question: TurnAccountFactsQuestion): Promise<TurnAccountFacts>;
+  /**
+   * Make the new chat an agent's run goes on in when its chat's account cannot
+   * take the turn (DOR-5190, admission's `continue`): on the same runtime, with
+   * the old chat's settings, marks and saved hold, and its link with a summary
+   * of the old chat as the seed. Starts no turn. A move the chat already made
+   * that has not started is answered again, so a retry makes no second chat.
+   * Never throws: a chat it cannot move answers `refused`. Absent on a face
+   * that cannot, and then nothing continues elsewhere.
+   *
+   * @param request - The chat, and why its account cannot take the turn.
+   */
+  continueChat?(request: ContinueChatRequest): Promise<ContinueChatAnswer>;
   /**
    * Stop every background task one chat holds, whichever reply started it
    * ("Stop all background work", DOR-3844). The one per-chat verb on this

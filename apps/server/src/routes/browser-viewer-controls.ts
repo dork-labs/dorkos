@@ -75,7 +75,7 @@ export function mountViewerControls(
     await authorize(c);
     return c.json({ metadata: metadata(c, envelope.nonce) });
   });
-  router.post('/:viewerId/copy', async (c) => {
+  router.post('/:viewerId/copies', async (c) => {
     const envelope = viewerOperationSchema.parse(readJsonBody(c));
     const result = await control(c, envelope.nonce).run(
       envelope,

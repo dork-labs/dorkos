@@ -19,7 +19,7 @@
  * 2. **Lock lifetime.** The session write-lock must be held for the turn's REAL
  *    duration, not the lifetime of the (now short-lived) POST response. The lock
  *    is therefore acquired against a {@link DetachedTurnLifecycle} — a tiny
- *    `SseResponse` whose `close` this module emits when the turn finishes — so
+ *    `LockHolder` whose `close` this module emits when the turn finishes — so
  *    the lock manager's close-driven cleanup fires on turn completion, not when
  *    the 202 is sent. The lock is also released explicitly on completion AND on
  *    error (idempotent), so a turn that throws can never strand the lock. The
@@ -85,7 +85,7 @@
 import type {
   DispatchHoldHandshake,
   MessageOpts,
-  SseResponse,
+  LockHolder,
   RuntimeCapabilities,
   TurnPermissionCeiling,
 } from '@dorkos/shared/agent-runtime';
@@ -141,7 +141,7 @@ import { pausedErrorEvent } from './launch/paused-error-event.js';
 type RawOf<T extends SessionEvent['type']> = Omit<Extract<SessionEvent, { type: T }>, 'seq'>;
 
 /**
- * A self-controlled {@link SseResponse} that decouples the session write-lock
+ * A self-controlled {@link LockHolder} that decouples the session write-lock
  * from the HTTP response lifecycle. The lock manager attaches its cleanup to
  * `on('close')`; we emit that close ourselves exactly once, when the detached
  * turn completes — so the lock is held for the turn, not for the 202.
@@ -157,7 +157,7 @@ type RawOf<T extends SessionEvent['type']> = Omit<Extract<SessionEvent, { type: 
  * silence is separately bounded by the stall watchdog, which shares the same
  * probe, so a renewed lock cannot outlive a turn the watchdog would have killed.
  */
-export class DetachedTurnLifecycle implements SseResponse, LockActivity {
+export class DetachedTurnLifecycle implements LockHolder, LockActivity {
   private readonly closeCallbacks: Array<() => void> = [];
   private closed = false;
   private activityAt = Date.now();
@@ -389,7 +389,7 @@ export interface TriggerTurnDeps {
    * The `token` is the per-turn lock identity (I1) so {@link releaseLock} can be
    * token-matched and a superseded same-client turn cannot drop a newer lock.
    */
-  acquireLock(sessionId: string, clientId: string, res: SseResponse, token?: symbol): boolean;
+  acquireLock(sessionId: string, clientId: string, res: LockHolder, token?: symbol): boolean;
   /**
    * Release the session write-lock for this client (idempotent at the manager).
    * When `token` is supplied, release is a no-op unless it matches the current

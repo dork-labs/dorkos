@@ -33,9 +33,13 @@
  *    the soonest is usable again; a beat goes where its loop pointed it, since
  *    its loop asked first. A task pinned to its account ends with the line
  *    that says so. The main sign-in takes agent work only when the person's
- *    `runtimes.agentsUseMainSignIn` allows it. A person's own turn, a room's
- *    and every other kind pass the caller's hint through. The account a run
- *    goes on is written on it once, so a restart starts it on the same one.
+ *    `runtimes.agentsUseMainSignIn` allows it. An agent's run whose chat is
+ *    already open (a room seat's turn included) keeps its chat's account
+ *    unless that account is out or signed out; then its work goes on in a new
+ *    chat on another account (`continueIn`), made by the computer, which the
+ *    run moves into before it starts. A person's own turn and every other kind
+ *    pass the caller's hint through. The account a run goes on is written on it
+ *    once, so a restart starts it on the same one.
 
  * 5. **The scheduler's cap.** A timer's fire of a task (nobody watching it)
  *    waits (`machine_full`) while as many task turns as
@@ -77,6 +81,7 @@ import {
 import type { StartPayload } from './effects/start-payload.js';
 import type { RunStore, TurnRun } from './run-store.js';
 import type { AccountMove } from './turn-port.js';
+import type { ContinuedRun } from './effects/move-waiting-run.js';
 
 /** Admission's answer for one run. */
 export type AdmissionVerdict =
@@ -217,16 +222,17 @@ export function admit(
 }
 
 /**
- * The turn kinds the account rule decides for (DOR-5190): a scheduled run, a
- * beat, an agent's spin-off and a message an agent sends, each for a chat it
- * opens. Room seats keep their own move until they move onto the rule; every
- * other kind, and a person's own turn, passes its caller's hint through.
+ * The turn kinds the account rule decides for at admission (DOR-5190): a
+ * scheduled run, a beat, an agent's spin-off, a message an agent sends and a
+ * room seat's turn, for a chat it opens or one it carries on in a new chat;
+ * every other kind, and a person's own turn, passes its caller's hint through.
  */
 const ACCOUNT_RULE_ORIGINS: ReadonlySet<TurnOrigin['kind']> = new Set([
   'schedule',
   'heartbeat',
   'agent-launch',
   'chat-message',
+  'room',
 ]);
 
 /**
@@ -265,6 +271,26 @@ export function accountWaitDeadline(
   return wait.resetKnown ? wait.retryAt + ACCOUNT_RESET_GRACE_MS : now + SCHEDULED_ACCOUNT_WAIT_MS;
 }
 
+/**
+ * Whether a chat's last turn ran into a usage limit that has not reset: its
+ * account then counts as out, whatever the usage the computer last read says
+ * (a room's re-run after a limit). Read from the run record.
+ *
+ * @param runs - The run record.
+ * @param chatKey - The chat.
+ * @param usableAgainAt - When the chat's account is usable again, when known.
+ * @param now - Epoch ms now.
+ */
+export function lastTurnHitLimit(
+  runs: Pick<RunStore, 'shownRunsOf'>,
+  chatKey: string,
+  usableAgainAt: string | null,
+  now: number
+): boolean {
+  if (runs.shownRunsOf(chatKey).lastEnded?.ending !== 'limited') return false;
+  return usableAgainAt === null || Date.parse(usableAgainAt) > now;
+}
+
 /** Whether the account rule decides a run's account. */
 export function accountRuleDecides(origin: TurnOrigin): boolean {
   return ACCOUNT_RULE_ORIGINS.has(origin.kind);
@@ -279,6 +305,12 @@ export interface AccountRuleSettings {
 /** The account step's answer: go (maybe on another account), wait, or end. */
 export type AccountVerdict =
   | { go: true; accountRef?: string; moved?: AccountMove }
+  /**
+   * The run's chat is on an account that cannot take the turn: the work goes
+   * on in a new chat on `to`, made by the computer, which the run moves into
+   * before it starts (`continueRunInChat`). A chat never changes account.
+   */
+  | { continueIn: ContinuedRun & { resetsAt: string | null } }
   | {
       wait: 'account_out';
       retryAt: number;
@@ -361,7 +393,8 @@ export function admitAccount(
   start: Pick<StartPayload, 'accountHint' | 'task' | 'unattended'>,
   facts: TurnAccountFacts,
   now: number,
-  settings: AccountRuleSettings
+  settings: AccountRuleSettings,
+  opts: { afterLimit?: boolean } = {}
 ): AccountVerdict {
   const hinted = start.accountHint !== undefined ? { accountRef: start.accountHint } : {};
   // Decided once: a run let go before a restart goes on the same account after it.
@@ -369,9 +402,15 @@ export function admitAccount(
   // A person's own turn is never moved without the person.
   const ownTurn = personsOwnStart({ origin: run.origin, unattended: start.unattended });
   if (!accountRuleDecides(run.origin) || !facts.ledger || ownTurn) return { go: true, ...hinted };
-  // A chat that already runs on an account keeps it, as a resumed task chat
-  // always has, until a chat can be continued on another account.
-  if (facts.chatOpen) return { go: true, accountRef: facts.current.id };
+  // A chat that already runs on an account keeps it, unless that account
+  // cannot take the turn: then the work goes on in a new chat. A beat's loop
+  // starts a fresh chat itself when it must (it carries nothing on), so a
+  // beat's open chat keeps its account.
+  if (facts.chatOpen) {
+    return run.origin.kind === 'heartbeat'
+      ? { go: true, accountRef: facts.current.id }
+      : openChatVerdict(run, start, facts, now, settings, opts.afterLimit === true);
+  }
   const answer = newChatAccount(
     facts,
     { pinned: start.task?.accountPinned === true, now },
@@ -388,22 +427,80 @@ export function admitAccount(
         moved: { from: answer.from, to: answer.to, why: answer.why },
       };
     case 'wait':
-      if (!ACCOUNT_WAIT_ORIGINS.has(run.origin.kind)) return { go: true, ...hinted };
-      return {
-        wait: 'account_out',
-        retryAt: answer.retryAt,
-        resetKnown: answer.resetKnown,
-        onlyMainHadRoom: answer.onlyMainHadRoom,
-        waitsOn: facts.current.id,
-      };
     case 'refuse':
+      return heldVerdict(run, start, facts, answer);
+  }
+}
+
+/**
+ * The account step for an agent's run whose chat is open (DOR-5190): it stays
+ * on its chat's account unless that account is out or signed out, and then
+ * goes on in a new chat (`continueIn`), waits for an account with room, or,
+ * pinned, ends saying so.
+ */
+function openChatVerdict(
+  run: TurnRun & { origin: TurnOrigin },
+  start: Pick<StartPayload, 'accountHint' | 'task'>,
+  facts: Extract<TurnAccountFacts, { ledger: true }>,
+  now: number,
+  settings: AccountRuleSettings,
+  afterLimit: boolean
+): AccountVerdict {
+  const answer = openChatAccount(
+    facts,
+    { pinned: start.task?.accountPinned === true, afterLimit, now },
+    settings
+  );
+  switch (answer.kind) {
+    case 'stay':
+    case 'start-on':
+      return { go: true, accountRef: facts.current.id };
+    case 'continue':
       return {
-        refuse: 'account_pinned',
-        account: {
-          name: facts.current.label ?? facts.current.id,
+        continueIn: {
+          from: answer.from,
+          to: answer.to,
           why: answer.why,
-          until: facts.current.usableAgainAt,
+          resetsAt: facts.current.usableAgainAt,
         },
       };
+    case 'wait':
+    case 'refuse':
+      return heldVerdict(run, start, facts, answer);
   }
+}
+
+/**
+ * What admission does when the rule finds no account to move to: a run that
+ * waits for one waits on its own account's reset, any other goes where its
+ * caller pointed it, and a pinned run ends with the line that names its account.
+ */
+function heldVerdict(
+  run: TurnRun & { origin: TurnOrigin },
+  start: Pick<StartPayload, 'accountHint'>,
+  facts: Extract<TurnAccountFacts, { ledger: true }>,
+  answer: Extract<TurnAccountAnswer, { kind: 'wait' | 'refuse' }>
+): AccountVerdict {
+  if (answer.kind === 'refuse') {
+    return {
+      refuse: 'account_pinned',
+      account: {
+        name: facts.current.label ?? facts.current.id,
+        why: answer.why,
+        until: facts.current.usableAgainAt,
+      },
+    };
+  }
+  if (!ACCOUNT_WAIT_ORIGINS.has(run.origin.kind)) {
+    return start.accountHint !== undefined
+      ? { go: true, accountRef: start.accountHint }
+      : { go: true };
+  }
+  return {
+    wait: 'account_out',
+    retryAt: answer.retryAt,
+    resetKnown: answer.resetKnown,
+    onlyMainHadRoom: answer.onlyMainHadRoom,
+    waitsOn: facts.current.id,
+  };
 }

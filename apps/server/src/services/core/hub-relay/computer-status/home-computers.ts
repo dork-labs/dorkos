@@ -97,6 +97,7 @@ export class HomeComputers<C extends ChannelEnd = ChannelEnd> {
   /** Each computer's latest report. */
   readonly reports: ComputerReports;
   private record: ComputerRecordPort | null = null;
+  private readonly reportListeners = new Set<(computerId: string) => void>();
 
   /**
    * Build a home's view over its registry.
@@ -124,6 +125,18 @@ export class HomeComputers<C extends ChannelEnd = ChannelEnd> {
    */
   setRecord(port: ComputerRecordPort | null): void {
     this.record = port;
+  }
+
+  /**
+   * Be told each time a computer's report is applied (step W8: the forwarding
+   * runtimes are made from the runtimes it names). A throw is logged.
+   *
+   * @param listener - Called with the computer's channel id.
+   * @returns Stop listening.
+   */
+  onReport(listener: (computerId: string) => void): () => void {
+    this.reportListeners.add(listener);
+    return () => this.reportListeners.delete(listener);
   }
 
   /**
@@ -180,10 +193,22 @@ export class HomeComputers<C extends ChannelEnd = ChannelEnd> {
     // Once per status: a repeat after a drop writes no second event.
     const refusals = call.refusals;
     if (applied && refusals) this.toRecord((port) => port.refused(computerId, refusals));
+    if (applied) this.toListeners(computerId);
     return {
       kind: 'answer',
       body: { ok: true, earlierCalls: this.calls.earlier(computerId, end) },
     };
+  }
+
+  /** Tell each listener a report was applied; a listener's throw is logged. */
+  private toListeners(computerId: string): void {
+    for (const listener of this.reportListeners) {
+      try {
+        listener(computerId);
+      } catch (error) {
+        logger.warn('[HubRelay] A report listener threw', { error: (error as Error).name });
+      }
+    }
   }
 
   /** Write to the record, if there is a writer; a writer's throw is logged. */

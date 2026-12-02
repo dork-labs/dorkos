@@ -380,12 +380,18 @@ export function createSessionRoomTurnRunner(
         sessionId: canonicalId,
         roomId: request.room.id,
       });
-      return { sessionId: canonicalId, text: null, late: collecting.afterDeadline };
+      return {
+        sessionId: canonicalId,
+        text: null,
+        late: collecting.afterDeadline,
+        ...(answer.continued ? { continued: answer.continued } : {}),
+      };
     }
     return {
       sessionId: canonicalId,
       text: reply.text,
       ...(reply.failed ? failedReply(reply) : {}),
+      ...(answer.continued ? { continued: answer.continued } : {}),
     };
   };
 

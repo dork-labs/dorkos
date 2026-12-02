@@ -53,7 +53,7 @@ This guide covers everything between an agent's edit and a change on `main`: the
 ```
 EDIT     Claude Code hooks (.claude/settings.json): PreToolUse guards on every Bash call; eslint and an any-ban warning on every edit. No typecheck per edit
 TURN END prettier --write on changed files (Stop hook); checkpoint in worktrees
-COMMIT   lefthook pre-commit: prettier, drizzle generate, dir-size, turbo lint --affected (under the machine-wide slot cap). No typecheck at commit
+COMMIT   lefthook pre-commit: prettier, drizzle generate, dir-size, ESLint on the staged files (under the machine-wide slot cap). No typecheck at commit
 PUSH     lefthook pre-push: fast checks that each front-run a CI check (formatting, fragments, the ratchets (`pnpm ratchet --pre-push`), ledger coverage; lefthook.yml lists them), and CI still running from the last push. No tests run at push (DOR-2160)
 PR       ~19-25 Actions jobs; the required checks below must pass ON THE PR before it may enter the queue
 AUTO     open-pr.sh turns on auto-merge at open; GitHub queues the PR once every required check (pr-gates: Security) is green
@@ -168,7 +168,7 @@ Checks run at three moments. The `pre-commit` and `pre-push` blocks of `lefthook
 
 | when      | what                                                                                                                        |
 | --------- | --------------------------------------------------------------------------------------------------------------------------- |
-| at commit | prettier on staged files, Drizzle migrations, a directory-size check, and `lint` of the affected packages                   |
+| at commit | prettier on staged files, Drizzle migrations, a directory-size check, and ESLint on the staged files (DOR-5629)             |
 | at push   | fast, deterministic checks only: the `pre-push:` block of `lefthook.yml` lists them, each gate's `--help` says what it does |
 | at merge  | everything, on the real merged tree                                                                                         |
 

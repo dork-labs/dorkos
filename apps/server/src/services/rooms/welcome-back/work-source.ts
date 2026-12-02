@@ -16,9 +16,7 @@
  *
  * @module server/services/rooms/welcome-back/work-source
  */
-import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { Session } from '@dorkos/shared/types';
-import { listRecentSessions } from '../../session/catalog/recent-sessions.js';
 import type { AuthorRegistry } from '../author-registry.js';
 import type { RoomStore } from '../room-store.js';
 import type { AgentAbsenceWork, WelcomeBackWorkSource } from './greeter.js';
@@ -34,6 +32,9 @@ import type { AgentAbsenceWork, WelcomeBackWorkSource } from './greeter.js';
  * undercounts rather than inventing anything.
  */
 const SESSION_SCAN_LIMIT = 500;
+
+/** The newest chats in some agents' folders, newest first, at most `limit`. */
+export type RecentChats = (agentPaths: string[], limit: number) => Promise<Session[]>;
 
 /**
  * Read what each agent member of a room did in a window, from session state.
@@ -57,13 +58,15 @@ const SESSION_SCAN_LIMIT = 500;
  * @param deps.store - The room store, for the roster and the room bindings.
  * @param deps.authors - The author registry, for which members are agents and
  *   which directory each one occupies.
- * @param deps.runtimes - Every runtime this install can list sessions from.
- *   Read per call, never captured: a runtime registered after boot has to count.
+ * @param deps.recentChats - The newest chats in these agents' folders, across
+ *   every runtime this install lists from, read through the runtimes' own list
+ *   reads (spec `space-computer-contract` §6.2, handed in at startup). A
+ *   runtime registered after boot counts too.
  */
 export function createSessionWorkSource(deps: {
   store: RoomStore;
   authors: AuthorRegistry;
-  runtimes(): AgentRuntime[];
+  recentChats: RecentChats;
 }): WelcomeBackWorkSource {
   return {
     async since({ roomId, since }) {
@@ -78,14 +81,12 @@ export function createSessionWorkSource(deps: {
           agents.push({ authorId: record.id, agentPath: record.naturalKey });
         }
       }
-      const runtimes = deps.runtimes();
-      if (agents.length === 0 || runtimes.length === 0) return [];
+      if (agents.length === 0) return [];
 
-      const { sessions } = await listRecentSessions({
-        runtimes,
-        agentPaths: agents.map((agent) => agent.agentPath),
-        limit: SESSION_SCAN_LIMIT,
-      });
+      const sessions = await deps.recentChats(
+        agents.map((agent) => agent.agentPath),
+        SESSION_SCAN_LIMIT
+      );
 
       // Every room binding this install holds, not this room's — see the module
       // header for why that is the right width.
