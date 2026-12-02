@@ -47,24 +47,24 @@
 #        - agent-release-notes.ts (backmerge-checks.ts AGENT_NOTES_FILE): only
 #          `version: 'next',` lines become `version: 'X.Y.Z',`, each a note
 #          that is `next` at the tag.
-#      Whether VERSION changes is VERSION's blob through the contents API at
-#      the PR's merge base and head, never the file list. In the queue that is
-#      the named PR's own diff, and only while main's queue groups ALLGREEN;
-#      the group's head must be the PR's squash commit, changing VERSION
-#      exactly when the PR head does, and on a back-merge carry each whole file
-#      proven at the PR head, and in the manifests, API document and notes
-#      only the version change against its parent ("head moved" otherwise).
-#      When it changes,
-#      pulls/N/files must list all of the PR's changed_files (the list stops
-#      at 3000) and name VERSION; files are read through the contents API as
-#      data. A PR into another
-#      branch (release/v*) passes this rule (release-branch-contents judges
-#      it). TRANSITIONAL (Security, #4966; its removal is DOR-5612): a hand
-#      release (release.md) by any other author passes only while
-#      MERGE_FREEZE names its PR, and each pass prints a ::notice and a job
-#      summary line; the merge-tail app's PR is always proven. In the queue, a
-#      PR that changes VERSION is alone and VERSION at the base is on npm; any
-#      other entry meets rule 3 at the group head.
+#      Whether VERSION changes is VERSION's root tree entry (git/trees: mode
+#      and blob, a regular file only) at the PR's merge base and head, never
+#      the file list. In the queue that is the named PR's own diff, and only
+#      while main's queue groups ALLGREEN; the group's head must be the PR's
+#      squash commit, changing VERSION exactly when the PR head does, and on a
+#      back-merge carry each whole file proven at the PR head, and in the
+#      manifests, API document and notes only the version change against its
+#      parent ("head moved" otherwise). When it changes, pulls/N/files must
+#      list all of the PR's changed_files (the list stops at 3000) and name
+#      VERSION; each file is read as data through its tree entry and blob, and
+#      on a back-merge the group's squash changes only the listed files. A PR
+#      into another branch (release/v*) passes this rule
+#      (release-branch-contents judges it). TRANSITIONAL (Security, #4966; its
+#      removal is DOR-5612): a hand release (release.md) by any other author
+#      passes only while MERGE_FREEZE names its PR, and each pass prints a
+#      ::notice and a job summary line; the merge-tail app's PR is always
+#      proven. In the queue, a PR that changes VERSION is alone and VERSION at
+#      the base is on npm; any other entry meets rule 3 at the group head.
 #   3. A release is cut until it is on npm. Every other PR fails while the
 #      VERSION it would merge onto is not yet on the registry: main's VERSION on
 #      the PR, the merge group head's on a queue entry (so a PR queued behind a
@@ -184,24 +184,38 @@ check_freeze() {
   no "merges are frozen (${reason:-no reason given}); only $allowed may merge. Whoever set MERGE_FREEZE lifts it; this check re-runs within 15 minutes."
 }
 
-# Whether VERSION changes is VERSION's blob through the contents API, never the
-# file list (which stops at 3000 files). version_blob <ref> sets VBLOB to its
-# blob at <ref> when it is a regular file, or "absent" when GitHub has none.
+# tree_entry <commit> <path>: ENTRY is the path's "<mode> <type> <sha>" in
+# <commit>'s git tree, read through git/trees on the path's folder (the
+# contents API answers a symlink to a regular file as that file), or "absent"
+# when the commit has no such path. A failed read, or a missing commit, exits 2.
+ENTRY=''
+tree_entry() {
+  local dir=${2%/*} tree=$1 rc=0
+  [ "$dir" != "$2" ] || dir=''
+  [ -z "$dir" ] || tree="$1%3A${dir//\//%2F}"
+  gh_read "$work/tree" "repos/$REPO/git/trees/$tree" \
+    --jq 'if .truncated then error("truncated") else .tree[] | [.path, .mode, .type, .sha] | @tsv end' || rc=$?
+  # A missing folder is an absent path only when the commit itself is there.
+  [ "$rc" != 3 ] || [ -z "$dir" ] || ! gh_read "$work/root" "repos/$REPO/git/trees/$1" --jq .sha || {
+    ENTRY=absent
+    return 0
+  }
+  [ "$rc" = 0 ] || err "could not read the git tree for $2 at ${1:0:12} (git/trees API)"
+  ENTRY=$(awk -F '\t' -v n="${2##*/}" '$1 == n { print $2, $3, $4 }' "$work/tree")
+  ENTRY=${ENTRY:-absent}
+}
+
+# Whether VERSION changes is VERSION's root tree entry (mode and blob), never
+# the file list (which stops at 3000 files). version_blob <commit> sets VBLOB
+# to it, or "absent"; anything but a regular file (100644, 100755) is refused.
 VBLOB=''
 version_blob() {
-  local rc=0 type sha path
-  gh_read "$work/vblob" -H 'Accept: application/vnd.github.object+json' \
-    "repos/$REPO/contents/VERSION?ref=$1" --jq '[.type, .sha, .path] | @tsv' || rc=$?
-  case $rc in
-    0) IFS=$'\t' read -r type sha path <"$work/vblob" || true ;;
-    3) VBLOB=absent && return 0 ;;
-    *) err "could not read VERSION's blob at ${1:0:12} (contents API), so whether it changes is not known" ;;
-  esac
-  [ "$type" = file ] && [ "$path" = VERSION ] && [[ "$sha" =~ $SHA_RE ]] ||
-    no "VERSION at ${1:0:12} is not a regular file (GitHub calls it '${type:-nothing}')."
-  VBLOB=$sha
+  tree_entry "$1" VERSION
+  VBLOB=$ENTRY
+  [ "$VBLOB" = absent ] || [[ "$VBLOB" =~ ^100(644|755)\ blob\ [0-9a-f]{40}$ ]] ||
+    no "VERSION at ${1:0:12} is not a regular file (its tree entry is '$VBLOB')."
 }
-# version_changes <from> <to>: 0 when VERSION's blob, or its presence, differs.
+# version_changes <from> <to>: 0 when VERSION's mode, blob or presence differs.
 version_changes() {
   local from
   version_blob "$1"
@@ -262,9 +276,9 @@ check_grouping() {
 GROUP_PARENT=''
 group_commit() {
   local parents title
-  gh_read "$work/commit" "repos/$REPO/commits/$2" \
-    --jq '[(.parents | length | tostring), (.parents[0].sha // ""), (.commit.message | split("\n")[0])] | @tsv' ||
-    err "could not read the merge group's head ${2:0:12} (commits API)"
+  gh_read "$work/commit.json" "repos/$REPO/commits/$2" &&
+    jq -r '[(.parents | length | tostring), (.parents[0].sha // ""), (.commit.message | split("\n")[0])] | @tsv' \
+      "$work/commit.json" >"$work/commit" || err "could not read the merge group's head ${2:0:12} (commits API)"
   IFS=$'\t' read -r parents GROUP_PARENT title <"$work/commit" || true
   [ "$parents" = 1 ] && [[ "$GROUP_PARENT" =~ $SHA_RE ]] && [[ "$title" == *" (#$1)" ]] ||
     no "the merge group's head ${2:0:12} is not #$1's squash commit (one parent, its title ending '(#$1)')."
@@ -363,6 +377,8 @@ case "$mode" in
     pr=$2
     check_freeze "$pr"
     [ -n "${PR_BASE_REF:-}" ] || err "PR_BASE_REF is not set, so #$pr's base is not known"
+    [[ "$PR_BASE_REF" =~ ^[A-Za-z0-9._/-]+$ && "$PR_BASE_REF" != *..* ]] ||
+      no "#$pr's base branch name is not one this check reads (letters, digits, . _ / - and no '..')."
     [[ "${PR_HEAD_SHA:-}" =~ $SHA_RE ]] || err "PR_HEAD_SHA is not a commit SHA, so #$pr's head is not known"
     merge_base "$PR_BASE_REF" "$PR_HEAD_SHA" "$pr"
     if version_changes "$MERGE_BASE" "$PR_HEAD_SHA"; then

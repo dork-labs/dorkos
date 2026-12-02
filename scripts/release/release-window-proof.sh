@@ -2,36 +2,33 @@
 # release-window-proof.sh — rule 2's file-by-file proof of a back-merge against
 # tag vX.Y.Z's commit. Sourced by scripts/release-window-check.sh for a PR into
 # main that changes VERSION, never run on its own: it uses that file's settings
-# and helpers (GH, REPO, SHA_RE, NOTES_FILE, work, err, no, gh_read) and the
-# commits it has read (MERGE_BASE, HEAD, TAG) and the version V, and in the
-# queue the PR number (pr) and its files ($work/files).
+# and helpers (GH, REPO, SHA_RE, NOTES_FILE, work, err, no, gh_read,
+# tree_entry), the commits it has read (MERGE_BASE, HEAD, TAG) and the version
+# V, and in the queue the PR number (pr), its files ($work/files) and the
+# group's head commit ($work/commit.json).
 #
-# Fixtures: scripts/test-release-window-backmerge.sh.
+# Fixtures: scripts/test-release-window-backmerge.sh and
+# scripts/test-release-window-queue.sh.
 
-BLOB=''
-# blob_at <ref> <path>: set BLOB to the path's blob at <ref> when it is a
-# regular file there (the contents API names the path itself, not a symlink's
-# target); return 3 when GitHub has no such path.
+BLOB='' BLOB_SHA=''
+# blob_at <commit> <path>: BLOB is the path's "<mode> blob <sha>" tree entry
+# at <commit> (tree_entry: git/trees, which names a symlink as one) and
+# BLOB_SHA its blob, when it is a regular file there; return 3 when the
+# commit has no such path.
 blob_at() {
-  local rc=0 type sha path
-  BLOB=''
-  gh_read "$work/object" -H 'Accept: application/vnd.github.object+json' \
-    "repos/$REPO/contents/$2?ref=$1" --jq '[.type, .sha, .path] | @tsv' || rc=$?
-  case $rc in
-    0) ;;
-    3) return 3 ;;
-    *) err "could not read $2 at ${1:0:12} through the contents API" ;;
-  esac
-  IFS=$'\t' read -r type sha path <"$work/object" || true
-  [ "$type" = file ] && [ "$path" = "$2" ] && [[ "$sha" =~ $SHA_RE ]] ||
-    no "(d) $2 at ${1:0:12} is not a regular file (GitHub calls it '${type:-nothing}')."
-  BLOB=$sha
+  tree_entry "$1" "$2"
+  BLOB=$ENTRY BLOB_SHA=${ENTRY##* }
+  [ "$BLOB" != absent ] || return 3
+  [[ "$BLOB" =~ ^100(644|755)\ blob\ [0-9a-f]{40}$ ]] ||
+    no "(d) $2 at ${1:0:12} is not a regular file (its tree entry is '$BLOB')."
 }
 
-# raw_at <ref> <path> <out>: the file's bytes, through the contents API.
+# raw_at <commit> <path> <out>: the bytes of the path's blob (git/blobs), so
+# what is read is the entry blob_at checked.
 raw_at() {
-  gh_read "$3" -H 'Accept: application/vnd.github.raw' "repos/$REPO/contents/$2?ref=$1" ||
-    err "could not read $2 at ${1:0:12} through the contents API"
+  blob_at "$1" "$2" || err "$2 is missing at ${1:0:12}"
+  gh_read "$3" -H 'Accept: application/vnd.github.raw' "repos/$REPO/git/blobs/$BLOB_SHA" ||
+    err "could not read $2 at ${1:0:12} (git/blobs API)"
 }
 
 # same_as_tag <path>: (d) for a file the back-merge carries whole.
@@ -167,6 +164,14 @@ only_stamped_notes() {
 group_took() {
   local status file prev want rc proven=$HEAD
   local MERGE_BASE=$GROUP_PARENT HEAD=$1 AT_HEAD="the merge group's head"
+  # The squash changes only the PR's listed files (the commits API lists up
+  # to 300 on its first page, so a list that long may be cut short).
+  jq -r '.files // [] | if length >= 300 then error("cut") else .[] | .filename, (.previous_filename // empty) end' \
+    "$work/commit.json" >"$work/group-files" 2>/dev/null ||
+    no "#$pr's merge group changes 300 or more files, more than a back-merge does."
+  awk -F '\t' 'FNR == NR { n[$2] = 1; if ($3 != "") n[$3] = 1; next } !($0 in n) { print; exit 1 }' \
+    "$work/files" "$work/group-files" >"$work/extra" ||
+    no "#$pr's merge group changes $(cat "$work/extra"), which #$pr does not list."
   while IFS=$'\t' read -r status file prev; do
     case "$status:$file" in
       modified:docs/api/openapi.json) one_field "$file" .info.version && continue ;;

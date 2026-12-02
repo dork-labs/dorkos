@@ -19,8 +19,8 @@ fail=0
 #                   changed_files the count of FAKE_FILES (rule 2's hand release;
 #                   the back-merge proof is scripts/test-release-window-backmerge.sh)
 #   FAKE_VERSION    VERSION at any ref; FAKE_VERSION_<ref> overrides per ref
-#                   (refs here are `main` or the fake SHAs below), as bytes or,
-#                   for the object media type, as "file\t<blob>\tVERSION"
+#                   (refs here are `main` or the fake SHAs below), as bytes
+#                   (contents API) or as VERSION's entry in git/trees/<ref>
 #   compare         <base>...$P answers the merge base $M; any other the
 #                   merge group's total_commits, FAKE_COMMITS
 #   rules, commits  main's merge queue groups ALLGREEN; the group head is #12's
@@ -53,8 +53,14 @@ case "$url" in
       *) printf '%s\n' "$v" ;;
     esac
     ;;
+  *"/git/trees/"*)
+    [ "${FAKE_FAIL:-}" = version ] && exit 1
+    ref=${url##*/}
+    var="FAKE_VERSION_$ref"
+    printf 'VERSION\t100644\tblob\t%s\n' "$(git hash-object --stdin <<<"${!var:-${FAKE_VERSION:-1.2.3}}")"
+    ;;
   *"/rules/branches/"*) echo ALLGREEN ;;
-  *"/commits/"*) printf '1\t%s\tfeat: a (#12)\n' "$B" ;;
+  *"/commits/"*) jq -n --arg p "$B" '{parents: [{sha: $p}], commit: {message: "feat: a (#12)"}, files: []}' ;;
   *"/compare/"*"...$P")
     [ "${FAKE_FAIL:-}" = compare ] && exit 1
     echo "$M"
@@ -119,8 +125,8 @@ release
 FAKE_FILES=$'VERSION\nCHANGELOG.md' FAKE_NPM=1.2.3 run pr 12
 check 'a hand release no freeze names fails (rule 2)' 1 "$rc"
 check 'it says MERGE_FREEZE must name it' yes "$(has "$out" 'needs MERGE_FREEZE to name it')"
-check 'it reads VERSION'"'"'s blob at the merge base and the head' yesyes \
-  "$(has "$(cat "$GH_LOG")" "contents/VERSION?ref=$M")$(has "$(cat "$GH_LOG")" "contents/VERSION?ref=$P")"
+check 'it reads VERSION'"'"'s tree entry at the merge base and the head' yesyes \
+  "$(has "$(cat "$GH_LOG")" "git/trees/$M")$(has "$(cat "$GH_LOG")" "git/trees/$P")"
 MERGE_FREEZE='12 release 1.3.0' FAKE_FILES=$'VERSION\nCHANGELOG.md' FAKE_NPM=1.2.3 run pr 12
 check 'a hand release MERGE_FREEZE names passes on the PR (the queue checks it is alone)' 0 "$rc"
 FAKE_FAIL=files run pr 12
@@ -177,8 +183,8 @@ check 'it says a release goes into the queue alone' yes "$(has "$out" "a release
 MERGE_FREEZE='12 release' FAKE_FILES=VERSION FAKE_COMMITS=1 run group 12 "$B" "$H"
 check 'a hand release alone in its group passes' 0 "$rc"
 check 'it compares base...head' yes "$(has "$(cat "$GH_LOG")" "compare/$B...$H")"
-check 'it reads VERSION'"'"'s blob at the group base and head' yesyes \
-  "$(has "$(cat "$GH_LOG")" "contents/VERSION?ref=$B")$(has "$(cat "$GH_LOG")" "contents/VERSION?ref=$H")"
+check 'it reads VERSION'"'"'s tree entry at the group head and its parent' yesyes \
+  "$(has "$(cat "$GH_LOG")" "git/trees/$B")$(has "$(cat "$GH_LOG")" "git/trees/$H")"
 
 MERGE_FREEZE='12 release' FAKE_FILES=VERSION FAKE_COMMITS=3 run group 12 "$B" "$H"
 check 'a release with PRs ahead of it fails' 1 "$rc"

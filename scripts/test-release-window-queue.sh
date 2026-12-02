@@ -32,13 +32,13 @@ for m in pr group; do
   rm "$FAKE_TREES/$HD/VERSION" "$FAKE_TREES/$QH/VERSION"
   ln -s CHANGELOG.md "$FAKE_TREES/$HD/VERSION" && ln -s CHANGELOG.md "$FAKE_TREES/$QH/VERSION"
   go
-  refused "$m: a VERSION that is not a regular file" "is not a regular file (GitHub calls it 'symlink')"
+  refused "$m: a VERSION that is not a regular file" "VERSION at ${HD:0:12} is not a regular file (its tree entry is '120000 blob"
   for at in base head; do
     fresh
     case $m:$at in pr:base) r=$MB ;; pr:head) r=$HD ;; group:base) r=$GB ;; group:head) r=$QH ;; esac
-    FAKE_FAIL="contents:VERSION@$r" go
+    FAKE_FAIL="tree:$r" go
     check "$m: a failed read of VERSION's blob at the $at is exit 2" 2 "$rc"
-    check "$m: and names it" yes "$(has "$out" "could not read VERSION's blob at ${r:0:12}")"
+    check "$m: and names it" yes "$(has "$out" "could not read the git tree for VERSION at ${r:0:12}")"
   done
   fresh
   put main VERSION $'1.2.3\n'
@@ -74,7 +74,7 @@ fresh
 FAKE_COMMITS=2 qrun
 refused 'a PR that itself changes VERSION must still be alone' '#31 changes VERSION: a release must go into the queue alone, and its group holds 2 commits'
 fresh
-FAKE_COMMITS=1 FAKE_FAIL="contents:CHANGELOG.md@$TG" qrun
+FAKE_COMMITS=1 FAKE_FAIL="tree:$TG" qrun
 check 'a PR that itself changes VERSION gets the full proof in the queue' 2 "$rc"
 fresh
 FAKE_GROUPING=HEADGREEN qrun
@@ -131,7 +131,7 @@ bumped() { # main took a dependency bump, an API path and a note after #31's mer
 bumped
 qrun
 check 'a back-merge passes the queue after main bumped a manifest, the API and the notes' 0 "$rc"
-check 'it reads the manifest at the group head'"'"'s parent' yes "$(has "$(cat "$GH_LOG")" "package.json?ref=$GB")"
+check 'it reads the manifest at the group head'"'"'s parent' yes "$(has "$(cat "$GH_LOG")" "git/trees/$GB ")"
 bumped
 put "$QH" package.json "$(manifest root 1.3.0 3.0.0)"
 qrun
@@ -160,6 +160,58 @@ bumped
 put "$QH" docs/changelog.mdx $'docs 1.3.0, edited\n'
 qrun
 refused 'a whole release file still matches the proven PR head exactly' "the merge group's docs/changelog.mdx is not the one proven"
+
+
+# --- VERSION's tree entry, not the contents API (Security, after #4977) ---
+NB=7777777777777777777777777777777777777777 # a commit GitHub does not have
+linked() { # an ordinary PR whose VERSION is a link whose text is the current version
+  fresh
+  export FAKE_FILES=$'modified\tsrc/a.ts\t' FAKE_AUTHOR=someone FAKE_TYPE=User PR_AUTHOR=someone PR_AUTHOR_TYPE=User
+  put main VERSION '1.2.3'
+  local r
+  for r in "$MB" "$GB"; do put "$r" VERSION '1.2.3'; done
+  for r in "$HD" "$QH"; do
+    rm "$FAKE_TREES/$r/VERSION" && put "$r" 1.2.3 $'1.2.0\n' && ln -s 1.2.3 "$FAKE_TREES/$r/VERSION"
+  done
+}
+for m in pr group; do
+  linked
+  check "$m: the contents API calls the link a file with today's VERSION blob" yes "$(has \
+    "$("$GH" api -H 'Accept: application/vnd.github.object+json' "repos/made-up/repo/contents/VERSION?ref=$HD")" \
+    "file	$(printf '1.2.3' | git hash-object --stdin)")"
+  go
+  refused "$m: a VERSION link whose text is the current version" "VERSION at ${HD:0:12} is not a regular file (its tree entry is '120000 blob"
+  fresh
+  export FAKE_FILES=$'modified\tsrc/a.ts\t' FAKE_AUTHOR=someone FAKE_TYPE=User PR_AUTHOR=someone PR_AUTHOR_TYPE=User
+  put main VERSION $'1.2.3\n'
+  same_version
+  chmod +x "$FAKE_TREES/$HD/VERSION" "$FAKE_TREES/$QH/VERSION"
+  go
+  refused "$m: VERSION made executable is a change to VERSION" 'its author is not dorkos-merge-tail[bot]'
+  fresh
+  if [ "$m" = pr ]; then PR_HEAD_SHA=$NB go; else FAKE_HEAD_SHA=$NB go; fi
+  check "$m: a commit GitHub does not have is exit 2" 2 "$rc"
+  check "$m: and names it" yes "$(has "$out" "could not read the git tree for VERSION at ${NB:0:12}")"
+done
+fresh
+rm -rf "${FAKE_TREES:?}/$TG"
+FAKE_FILES=$'removed\tchangelog/unreleased/261130-a.md\t\n'"$FAKE_FILES" run pr 31
+check 'a missing commit is no absent folder' 2 "$rc"
+check 'and names the file read' yes "$(has "$out" "could not read the git tree for changelog/unreleased/261130-a.md at ${TG:0:12}")"
+
+# S2: on a back-merge the group's squash changes only the PR's listed files.
+fresh
+FAKE_GROUP_FILES="$FAKE_FILES"$'\nmodified\tsrc/a.ts\t' qrun
+refused 'the group changes a file the back-merge does not list' "#31's merge group changes src/a.ts, which #31 does not list"
+fresh
+FAKE_GROUP_FILES=$(for i in $(seq 300); do printf 'modified\tf%s\t\n' "$i"; done) qrun
+refused 'a group file list that may be cut short' 'changes 300 or more files'
+# S4: the base ref's shape before the compare URL.
+for b in '../main' 'main..x' 'main?x=1' 'ma in'; do
+  fresh
+  PR_BASE_REF=$b run pr 31
+  refused "a base ref like '$b'" 'base branch name is not one this check reads'
+done
 
 echo "release-window queue fixtures: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
