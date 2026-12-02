@@ -229,6 +229,7 @@ static void record_execute(napi_env env, void *data) {
   (void)env;
   RecordWork *task = data;
   const InboxLease *lease = task->lease;
+  task->record.phase = "verify directory";
   task->error = dorkos_match_inbox(lease->directory, lease->path);
   if (task->error == ERROR_SUCCESS)
     task->error = dorkos_inbox_record(lease->directory, &task->record);
@@ -256,10 +257,11 @@ static void record_complete(napi_env env, napi_status status, void *data) {
   if (task->error == ERROR_SUCCESS) {
     napi_resolve_deferred(env, task->completion, result);
   } else {
-    char message[112];
+    char message[160];
     napi_value code, label;
-    snprintf(message, sizeof(message), "Use custody record failed (Win32 %lu)",
-             (unsigned long)task->error);
+    const char *phase = task->record.phase ? task->record.phase : "complete metadata operation";
+    snprintf(message, sizeof(message), "Could not %s (Win32 %lu, cleanup %lu)", phase,
+             (unsigned long)task->error, (unsigned long)task->record.cleanup_error);
     if (napi_create_string_utf8(env, "DORKOS_PRIVATE_INBOX", NAPI_AUTO_LENGTH, &code) == napi_ok &&
         napi_create_string_utf8(env, message, NAPI_AUTO_LENGTH, &label) == napi_ok &&
         napi_create_error(env, code, label, &result) == napi_ok)

@@ -115,16 +115,24 @@ static DWORD rename_record(HANDLE directory, HANDLE stage, const WCHAR *name, BO
 
 static DWORD publish_record(HANDLE directory, DorkosRecord *record, BOOL replace) {
   HANDLE stage, previous = INVALID_HANDLE_VALUE;
+  record->phase = "create staging record";
   DWORD error = pending_record(directory, record->name, &stage);
   if (error != ERROR_SUCCESS) return error;
   DWORD size = 0, written = 0;
+  record->phase = "set owner";
   error = dorkos_set_inbox_record_owner(stage);
-  if (error == ERROR_SUCCESS) error = verify_record(stage, &size);
+  if (error == ERROR_SUCCESS) {
+    record->phase = "verify staging record";
+    error = verify_record(stage, &size);
+  }
   if (error == ERROR_SUCCESS && size != 0) error = ERROR_INVALID_DATA;
-  if (error == ERROR_SUCCESS && !WriteFile(stage, record->bytes, record->length, &written, NULL))
-    error = GetLastError();
+  if (error == ERROR_SUCCESS) {
+    record->phase = "write staging record";
+    if (!WriteFile(stage, record->bytes, record->length, &written, NULL)) error = GetLastError();
+  }
   if (error == ERROR_SUCCESS && written != record->length) error = ERROR_WRITE_FAULT;
   if (error == ERROR_SUCCESS && replace) {
+    record->phase = "compare ready reply";
     // Hold the verified ready record through the replacement. All reply mutations
     // also own the same pending name, so removal cannot pass between check and rename.
     error = open_record(directory, record->name, FILE_READ_DATA, FILE_SHARE_READ | FILE_SHARE_DELETE,
@@ -137,10 +145,14 @@ static DWORD publish_record(HANDLE directory, DorkosRecord *record, BOOL replace
         error = ERROR_REVISION_MISMATCH;
     }
   }
-  if (error == ERROR_SUCCESS) error = rename_record(directory, stage, record->name, replace);
+  if (error == ERROR_SUCCESS) {
+    record->phase = "rename staging record";
+    error = rename_record(directory, stage, record->name, replace);
+  }
   if (error != ERROR_SUCCESS) {
-    const DWORD cleanup = delete_record(stage);
-    if (cleanup != ERROR_SUCCESS) error = cleanup;
+    record->cleanup_error = delete_record(stage);
+  } else {
+    record->phase = "close published record";
   }
   if (previous != INVALID_HANDLE_VALUE) error = close_record(previous, error);
   return close_record(stage, error);
@@ -165,6 +177,7 @@ static DWORD remove_reply(HANDLE directory, DorkosRecord *record) {
 }
 
 DWORD dorkos_inbox_record(HANDLE directory, DorkosRecord *record) {
+  record->phase = "operate on metadata";
   switch (record->operation) {
     case DORKOS_PUBLISH:
       return publish_record(directory, record, FALSE);
