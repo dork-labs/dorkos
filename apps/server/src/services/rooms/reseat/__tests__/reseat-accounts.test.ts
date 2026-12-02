@@ -10,6 +10,7 @@ import { CREDITS_ACCOUNT_ID, type AccountUsage } from '@dorkos/shared/account-us
 import type { RankedAccount } from '../../../core/usage/account-ranking.js';
 import {
   accountRoomOf,
+  isMainAccount,
   moveTargetFacts,
   nearlyOut,
   pickReseatAccount,
@@ -186,6 +187,44 @@ describe('the turn account rule’s facts (DOR-5190)', () => {
     expect(accountRoomOf(row('a', { fiveHour: 96 }))).toBe('nearly-out');
     expect(accountRoomOf(row('a', { limited: null }))).toBe('out');
     expect(accountRoomOf({ ...row('a'), signedOut: true })).toBe('signed-out');
+  });
+
+  // DOR-3591 M1: Main and credits are judged by folder, whatever the row's id.
+  it('keeps a row on Main’s folder or the credits folder off every automatic pick', () => {
+    const twin = { ...row('twin'), mainSignIn: true as const };
+    const paid = { ...row('paid'), creditsFolder: true as const };
+    expect(isMainAccount(twin)).toBe(true);
+    const facts = moveTargetFacts(
+      [row('meadow'), twin, paid, row('quarry')],
+      'claude-code',
+      'meadow',
+      () => 0
+    );
+    expect(facts.map((f) => [f.id, f.main])).toEqual([
+      ['twin', true],
+      ['quarry', false],
+    ]);
+    expect(
+      pickReseatAccount(
+        [row('meadow'), twin, paid],
+        { runtime: 'claude-code', currentAccountId: 'meadow' },
+        { mainForAgents: false }
+      )
+    ).toMatchObject({ kind: 'none' });
+  });
+
+  // DOR-3248: an automatic move never lands on anything that bills.
+  it('never offers an account billed per turn as a move target', () => {
+    const metered = row('keyed');
+    metered.usage = { ...metered.usage, spend: { costUsd: 1 } } as unknown as AccountUsage;
+    expect(
+      moveTargetFacts(
+        [row('meadow'), metered, row('quarry')],
+        'claude-code',
+        'meadow',
+        () => 0
+      ).map((f) => f.id)
+    ).toEqual(['quarry']);
   });
 
   it('offers the accounts a run could move to, keeping out ones for their reset time', () => {

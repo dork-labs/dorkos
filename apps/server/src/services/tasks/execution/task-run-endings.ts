@@ -17,7 +17,11 @@
  */
 import { RUN_LINE } from '@dorkos/shared/schedule-notice-copy';
 import type { TaskRunAccountMove } from '@dorkos/shared/types';
-import { ACCOUNT_WAIT_ENDED, ACCOUNT_WAIT_SUPERSEDED } from '@dorkos/shared/turn-account';
+import {
+  ACCOUNT_WAIT_ENDED,
+  ACCOUNT_WAIT_SUPERSEDED,
+  MAIN_SIGN_IN_KEPT_LINE,
+} from '@dorkos/shared/turn-account';
 import { formatShortLocalTime } from '../../core/usage/account-ranking.js';
 import type { AccountMove, RunEndingDetail, TurnRun } from '../../runs/index.js';
 import type { RunEndingFields } from '../history/update-run-row.js';
@@ -61,7 +65,7 @@ export class TaskRunSkippedError extends Error {}
  */
 export function notStartedReading(run: Pick<TurnRun, 'endingDetail'>): Error {
   return skippedStart(run)
-    ? new TaskRunSkippedError(NO_ACCOUNT_ROOM_LINE)
+    ? new TaskRunSkippedError(notStartedLine(run))
     : new Error(notStartedLine(run));
 }
 
@@ -72,7 +76,11 @@ export function notStartedReading(run: Pick<TurnRun, 'endingDetail'>): Error {
  */
 export function notStartedLine(run: Pick<TurnRun, 'endingDetail'>): string {
   const why = run.endingDetail.cancelledBecause;
-  if (skippedStart(run)) return NO_ACCOUNT_ROOM_LINE;
+  if (skippedStart(run)) {
+    return run.endingDetail.mainSignInKept
+      ? `Skipped. ${MAIN_SIGN_IN_KEPT_LINE}`
+      : NO_ACCOUNT_ROOM_LINE;
+  }
   if (why === 'account_pinned' && run.endingDetail.account) {
     return pinnedLine(run.endingDetail.account);
   }

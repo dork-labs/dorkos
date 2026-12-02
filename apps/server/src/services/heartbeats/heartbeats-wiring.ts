@@ -43,7 +43,7 @@ import { createBeatTurnLauncher, ownTurnRunning } from './beat-launch.js';
 import { createOpenWorkReader } from './gatherers/open-work-reader.js';
 import { createIdleAlert } from './idle-watch/start-idle-alert.js';
 import type { OpenWorkReader } from './gatherers/open-work.js';
-import { createBeatSeatPort } from './accounts/beat-seat.js';
+import { createBeatAccounts } from './accounts/beat-accounts.js';
 import { noteTurnStarted } from './beat-turns.js';
 import { EventWakes, wakeAgent } from './event-wakes.js';
 import { systemClock } from './beat-scheduler.js';
@@ -241,7 +241,10 @@ export function startHeartbeats(deps: HeartbeatsWiringDeps): HeartbeatsHandle {
     ownTurnRunning: (agentId) => ownTurnRunning(resolveAgentIdForPath, agentId),
     resolveCwd: async (agent) => (await resolveSessionCwd({ agentPath: agent.projectPath })).cwd,
     triage: triage.port,
-    seats: createBeatSeatPort(async (agentPath) => (await resolveSessionCwd({ agentPath })).cwd),
+    accounts: createBeatAccounts(
+      deps.turnPort,
+      async (agentPath) => (await resolveSessionCwd({ agentPath })).cwd
+    ),
   });
   const hub = new EventWakes({
     clock: systemClock,

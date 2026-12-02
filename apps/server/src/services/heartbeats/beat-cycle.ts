@@ -34,7 +34,9 @@ import { isWithinWorkingHours, type ResolvedWorkingHours } from '@dorkos/shared/
 import { FAILURE_STORM_AT, type BeatClock } from './beat-scheduler.js';
 import { resolveBeatChat, type BeatChat } from './beat-chat.js';
 import type { BeatTurnLauncher } from './beat-launch.js';
-import type { BeatSeat, BeatSeatPort } from './accounts/beat-seat.js';
+import type { AccountPreview } from '../runs/index.js';
+import type { BeatAccounts } from './accounts/beat-accounts.js';
+import { MAIN_SIGN_IN_KEPT_LINE } from '@dorkos/shared/turn-account';
 import type { BeatPlan } from './beat-plan.js';
 import { buildBeatPrompt, type ReportMaterial } from './beat-prompt.js';
 import { liveBeatTurn, registerBeatTurn, settleBeatTurn, type BeatTurn } from './beat-turns.js';
@@ -113,8 +115,8 @@ export interface BeatCycleDeps {
   onFinished(beat: FinishedBeat): void;
   /** Triage on a decision model (§6.2); absent, the rules decide alone. */
   triage?: BeatTriagePort;
-  /** Which account a beat turn runs on (`beat-seat.ts`); absent, it runs where its chat is. */
-  seats?: BeatSeatPort;
+  /** Which account a beat turn runs on (`beat-accounts.ts`); absent, it runs where its chat is. */
+  accounts?: BeatAccounts;
 }
 
 /** What this beat opened, for the runner to close if anything throws. */
@@ -139,6 +141,8 @@ export interface BeatResult {
 export interface BeatEnd {
   outcome: BeatOutcome;
   summary: string;
+  /** Leave no line in the record: a skip that repeats one already said (DOR-5190). */
+  quiet?: true;
   reason?: string;
   sessionId?: string;
   bypass?: number;
@@ -345,13 +349,14 @@ export async function runTurn(
   );
   if (!today.isNew && deps.launcher.isBusy(today.sessionId)) return busy(deps, ctx);
   // An account out of usage would only burn the beat: move it to a fresh chat
-  // on another account, or wait when none can take it (`beat-seat.ts`).
-  const seat: BeatSeat = (await deps.seats?.seatFor(agent, today.sessionId, { afterLimit })) ?? {
-    kind: 'stay',
+  // on another account, or skip it when none can take it (`beat-accounts.ts`).
+  const outlook = (await deps.accounts?.preview(agent, today.sessionId, { afterLimit })) ?? {
+    kind: 'stay' as const,
   };
-  if (seat.kind === 'wait') return outOfUsage(deps, ctx, seat.until);
+  if (outlook.kind === 'none') return outOfAccounts(deps, ctx, outlook);
+  deps.accounts?.newEpisode(agent.id, null);
   const chat: BeatChat =
-    seat.kind === 'move'
+    outlook.kind === 'move'
       ? { ...today, sessionId: (deps.mintId ?? randomUUID)(), isNew: true }
       : today;
   // A ULID: the turn port names the beat's run by it, and the dispatcher starts its turn under it.
@@ -401,7 +406,7 @@ export async function runTurn(
     runtime: agent.runtime,
     content,
     ...(track.signal ? { signal: track.signal } : {}),
-    ...(seat.kind === 'move' ? { account: seat.accountId } : {}),
+    ...(outlook.kind === 'move' ? { account: outlook.to.id } : {}),
     ...(carried !== undefined ? { permissionCeiling: carried } : {}),
     ...(marksHold(read) ? { carriedMarks: { outsider: true as const } } : {}),
     onSettled: (outcome, refusal) => settle(outcome, refusal),
@@ -432,20 +437,33 @@ export async function runTurn(
   // which is not the agent failing.
   if (refusal !== undefined) return refused(deps, ctx, track, refusal);
   // Its account ran out mid-beat: run the beat once more, on another account.
-  if (!afterLimit && !turn?.ended && deps.seats?.hitLimit(sessionId)) {
+  if (!afterLimit && !turn?.ended && deps.accounts?.hitLimit(sessionId)) {
     return runTurn(deps, ctx, track, true);
   }
   return afterTurn(deps, ctx, sessionId, outcome, turn);
 }
 
-/** Every account the beat may use is out of usage: skip it, so nothing it gathered is lost. */
-function outOfUsage(deps: BeatCycleDeps, ctx: BeatContext, until: string | null): BeatResult {
+/**
+ * No account the beat may use can take it: skip it, so nothing it gathered is
+ * lost. The first skip of an episode says why; the ones after it in the same
+ * episode leave no line, so a long outage is one line, not one per beat.
+ */
+function outOfAccounts(
+  deps: BeatCycleDeps,
+  ctx: BeatContext,
+  outlook: Extract<AccountPreview, { kind: 'none' }>
+): BeatResult {
+  const said = deps.accounts?.newEpisode(ctx.agent.id, outlook) !== false;
+  const line = outlook.onlyMainHadRoom
+    ? MAIN_SIGN_IN_KEPT_LINE
+    : outlook.until
+      ? `Every account it may use is out of usage until ${outlook.until}; it looks again at the next beat.`
+      : 'Every account it may use is out of usage; it looks again at the next beat.';
   finish(deps, ctx, {
     outcome: 'skipped',
-    summary: until
-      ? `Every account it may use is out of usage until ${until}; it waits.`
-      : 'Every account it may use is out of usage; it waits.',
+    summary: said ? line : '',
     reason: 'OUT_OF_USAGE',
+    ...(said ? {} : { quiet: true as const }),
   });
   return { outcome: 'skipped' };
 }
@@ -562,14 +580,16 @@ async function handOver(
  */
 export function finish(deps: BeatCycleDeps, ctx: FinishContext, end: BeatEnd): void {
   const { agent, wake } = ctx;
-  const audit = recordBeat({
-    agent,
-    outcome: end.outcome,
-    summary: end.summary,
-    ...(end.sessionId ? { sessionId: end.sessionId } : {}),
-    ...(wake.causedBy ? { causedBy: wake.causedBy } : {}),
-    ...(end.reason ? { reason: end.reason } : {}),
-  });
+  const audit = end.quiet
+    ? undefined
+    : recordBeat({
+        agent,
+        outcome: end.outcome,
+        summary: end.summary,
+        ...(end.sessionId ? { sessionId: end.sessionId } : {}),
+        ...(wake.causedBy ? { causedBy: wake.causedBy } : {}),
+        ...(end.reason ? { reason: end.reason } : {}),
+      });
   deps.store.finishBeat(ctx.beatId, {
     endedAt: new Date(deps.clock.now()).toISOString(),
     outcome: end.outcome,

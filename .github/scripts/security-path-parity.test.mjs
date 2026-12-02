@@ -543,6 +543,37 @@ for (const [match, miss] of [
     'apps/server/src/services/runtimes/claude-code/messaging/classifier-contexts.ts',
   ],
   ['apps/server/src/services/runs/admission.ts', 'apps/server/src/services/runsx/admission.ts'],
+  // DOR-5190 / DOR-3591: the files that decide which account an agent may be put on (Security, 2026-11-30).
+  [
+    'apps/server/src/services/core/usage/account-ranking.ts',
+    'apps/server/src/services/core/usage/account-rankings.ts',
+  ],
+  [
+    'apps/server/src/services/core/usage/runtime-accounts.ts',
+    'apps/server/src/services/core/usage/runtime-accounts-view.ts',
+  ],
+  [
+    'apps/server/src/services/core/usage/account-eligibility.ts',
+    'apps/server/src/services/core/usage/account-eligibility-copy.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/credits-root.ts',
+    'apps/server/src/services/runtimes/claude-code/credits-roots.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/claude-config-dir.ts',
+    'apps/server/src/services/runtimes/claude-code/claude-config-dirs.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/accounts/account-login-metadata.ts',
+    'apps/server/src/services/runtimes/claude-code/accounts/account-login-metadatax.ts',
+  ],
+  [
+    'apps/server/src/services/health/account-signin-policy.ts',
+    'apps/server/src/services/health/account-signin-policies.ts',
+  ],
+  ['packages/shared/src/turn-account.ts', 'packages/shared/src/turn-accounts.ts'],
+  ['apps/server/src/startup/turn-account-facts.ts', 'apps/server/src/startup/turn-account-fact.ts'],
   [
     'apps/server/src/services/runs/effects/effect-store.ts',
     'apps/server/src/services/runs-old/effects/effect-store.ts',

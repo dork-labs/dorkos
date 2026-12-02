@@ -84,6 +84,18 @@ export interface RankedAccount {
    */
   isDefault?: true;
   /**
+   * `true` for an account on the runtime's main sign-in's folder, whatever its
+   * id: the main row, its alias, or any other row on that folder
+   * ({@link isMainSignIn}). Automatic picks and an agent's own choices judge
+   * Main by this, never by the id alone (DOR-3591 M1).
+   */
+  mainSignIn?: true;
+  /**
+   * `true` for a row whose folder is DorkOS credits' (directly or through a
+   * link): credits, whatever the row's id, and never an automatic pick.
+   */
+  creditsFolder?: true;
+  /**
    * `true` for an account a turn or a login last saw signed out (DOR-4439). It
    * stays `eligible` for a person's own pick, with "Signed out" as its reason;
    * nothing picks it on its own ({@link mayAutoPick}).
@@ -318,9 +330,15 @@ function defaultRanking(
   project: ProjectRef | null,
   config: EligibilityConfigReader = configManager
 ): AccountRanking {
-  const rows = candidatesOf(ctx.runtime, project, config)
+  const candidates = candidatesOf(ctx.runtime, project, config);
+  // Main and credits are judged by folder, the way an agent's named pick is (DOR-5033).
+  const listed = isLedgerRuntime(ctx.runtime)
+    ? (getAccountUsageStore()?.listAccounts(ctx.runtime) ?? [])
+    : [];
+  const rows = candidates
     .filter(({ account }) => account.id !== ctx.excludeAccountId)
     .map(({ account, usage }, order) => {
+      const folder = signinRoot(account);
       const identityOk = identityAllowsAutoPick(account.runtime, signinRoot(account));
       const signedOut = seenSignedOut(account.runtime, signinRoot(account));
       const eligible = usage.state !== 'limited' && identityOk;
@@ -336,6 +354,10 @@ function defaultRanking(
           reason: signinReason(identityOk, eligible, signedOut, defaultReason(usage, eligible)),
           ...(account.noAutoMove ? { noAutoMove: true as const } : {}),
           ...(account.isDefault ? { isDefault: true as const } : {}),
+          ...(isMainSignIn(account, listed) ? { mainSignIn: true as const } : {}),
+          ...(account.runtime === 'claude-code' && folder !== null && isCreditsClaudeRoot(folder)
+            ? { creditsFolder: true as const }
+            : {}),
           ...(signedOut ? { signedOut: true as const } : {}),
         } satisfies RankedAccount,
       };

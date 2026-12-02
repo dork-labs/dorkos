@@ -210,6 +210,7 @@ export function fullyPopulatedConfig(): Record<string, unknown> {
       },
       default: 'claude-code',
       maxAgentChats: 12,
+      agentsUseMainSignIn: true,
       loadGate: {
         enabled: false,
         maxLoad: 12,

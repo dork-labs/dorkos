@@ -247,7 +247,7 @@ describe('a preview is never the decision', () => {
       cwd: '/demo',
       pinned: false,
     };
-    expect(await turnPort()!.keepsAccount(probe)).toBe(true);
+    expect(await turnPort()!.previewAccount(probe)).toEqual({ kind: 'stay' });
 
     // The account ran out between the preview and the start.
     facts = {
@@ -261,6 +261,35 @@ describe('a preview is never the decision', () => {
 
     expect(handed).toEqual([]);
     expect(turnRunOf(run)).toMatchObject({ status: 'queued', waitReason: 'account_out' });
+  });
+
+  it('a run the preview said would move still runs where it is when admission finds room there', async () => {
+    facts = {
+      ledger: true,
+      chatOpen: false,
+      current: account('meadow', { room: 'out', usableAgainAt: RESET }),
+      others: [account('orchard')],
+    };
+    const probe = {
+      sessionId: 'chat-preview',
+      runtime: 'claude-code',
+      cwd: '/demo',
+      pinned: false,
+    };
+    expect(await turnPort()!.previewAccount(probe)).toMatchObject({ kind: 'move' });
+
+    // The account reset between the preview and the start.
+    facts = {
+      ledger: true,
+      chatOpen: false,
+      current: account('meadow'),
+      others: [account('orchard')],
+    };
+    const run = fire();
+    await pass();
+
+    expect(handed.map((request) => request.accountRef)).toEqual(['meadow']);
+    expect(tasks.getRun(run.id)!.accountMove).toBeUndefined();
   });
 });
 
@@ -335,5 +364,38 @@ describe('a scheduled run’s account wait is bounded', () => {
     endTaskRun(tasks, run.id, turnRunOf(run), true);
     const [history] = tasks.listRuns({ taskId: run.scheduleId });
     expect(history).toMatchObject({ id: run.id, status: 'skipped', error: NO_ACCOUNT_ROOM_LINE });
+  });
+});
+
+describe('the account outlook a caller asks before it starts', () => {
+  const probe = { sessionId: 'chat-beat', runtime: 'claude-code', cwd: '/demo/agents/juno' };
+
+  it('keeps a chat that runs on an account, unless the caller would open a fresh one', async () => {
+    facts = {
+      ledger: true,
+      chatOpen: true,
+      current: account('meadow', { room: 'out', usableAgainAt: RESET }),
+      others: [account('orchard')],
+    };
+    const port = turnPort()!;
+    expect(await port.previewAccount({ ...probe, pinned: false })).toEqual({ kind: 'stay' });
+    expect(await port.previewAccount({ ...probe, pinned: false, freshChat: true })).toEqual({
+      kind: 'move',
+      to: { id: 'orchard', label: 'orchard' },
+    });
+  });
+
+  it('says when only the main sign-in had room, and when the soonest account is back', async () => {
+    facts = {
+      ledger: true,
+      chatOpen: false,
+      current: account('meadow', { room: 'out', usableAgainAt: RESET }),
+      others: [account('home', { main: true })],
+    };
+    expect(await turnPort()!.previewAccount({ ...probe, pinned: false })).toEqual({
+      kind: 'none',
+      until: RESET,
+      onlyMainHadRoom: true,
+    });
   });
 });

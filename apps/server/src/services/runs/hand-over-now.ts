@@ -35,9 +35,16 @@ import type { StartTurnInput, WaitReason } from '@dorkos/shared/turn-port';
 import { logger } from '../../lib/logger.js';
 import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 import type { ComputerTurnPort, HandOverResult } from '../session/turn-port/index.js';
-import type { admit, AdmissionDeps } from './admission.js';
+import { admitAccount, type admit, type AdmissionDeps } from './admission.js';
 import type { EffectStore } from './effects/effect-store.js';
-import { requestOf, type RunSlots } from './effects/handlers/start-turn.js';
+import {
+  accountFactsOf,
+  accountSettingsOf,
+  goOnAccount,
+  requestOf,
+  waitForAccount,
+  type RunSlots,
+} from './effects/handlers/start-turn.js';
 import { StartPayloadSchema } from './effects/start-payload.js';
 import type { StartTurns } from './effects/start-turns.js';
 import type { RunStore } from './run-store.js';
@@ -100,10 +107,25 @@ export async function handOverNow(
     };
   };
   const start = StartPayloadSchema.parse(deps.effects.openStartOf(runId)?.payload);
-  const verdict = deps.admit({ ...run, origin: run.origin! }, start, {
+  // Read before admission, so nothing awaits between its answer and the slots' claim.
+  const facts = await accountFactsOf(deps, run, start);
+  const opened = deps.admit({ ...run, origin: run.origin! }, start, {
     runs: deps.runs,
     ...deps.admission,
   });
+  const account =
+    'wait' in opened
+      ? undefined
+      : admitAccount(
+          { ...run, origin: run.origin! },
+          start,
+          facts,
+          deps.now(),
+          accountSettingsOf(deps)
+        );
+  if (account && 'wait' in account)
+    waitForAccount(deps.runs, deps.starts, run, account, deps.now());
+  const verdict = account ?? opened;
   // A run that may not wait for a busy chat (a room's turn) is refused at once.
   const refusedBusy = (): HandOverNowAnswer => {
     deps.starts.cancel(runId, 'refused_busy');
@@ -117,6 +139,12 @@ export async function handOverNow(
     }
     return verdict.wait === 'chat_busy' && start.endIfBusy ? refusedBusy() : waiting(verdict.wait);
   }
+  if ('refuse' in verdict) {
+    // Only a task pinned to its account is refused, and no task hands its run over now.
+    deps.starts.cancel(runId, verdict.refuse, { account: verdict.account });
+    return { kind: 'refused', runId, reason: 'account_not_allowed' };
+  }
+  goOnAccount(deps, run, verdict);
   const computer = deps.computer();
   if (!computer) return waiting();
   // Nothing awaits between admission's answer and the slots' claim.

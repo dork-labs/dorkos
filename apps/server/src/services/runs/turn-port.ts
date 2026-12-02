@@ -69,7 +69,8 @@ import { StartPayloadSchema, startPayloadOf, type StartPayload } from './effects
 import { composerWordsOf, savedStartOf } from './effects/composer-words.js';
 import { isUndecided, type RunStore, type TurnRun } from './run-store.js';
 import type { RequeueCause } from './run-types.js';
-import { newChatAccount } from './admission.js';
+import type { AccountRuleSettings } from './admission.js';
+import { previewAccountOf, type AccountPreview } from './account-preview.js';
 import { writeStopReceipt, writeStopRequest } from './run-stops.js';
 import { RUN_ENDS, runTurnEvents, stopRun, type RunTurnReading } from './run-turn-stream.js';
 
@@ -243,6 +244,8 @@ export interface WordSource {
   accountMoved?(id: string, run: TurnRun, move: AccountMove): void;
 }
 
+export type { AccountPreview } from './account-preview.js';
+
 /** A run admission moved to another account (DOR-5190). */
 export interface AccountMove {
   from: NamedAccount;
@@ -273,7 +276,11 @@ export type RunWatchFilter = { runId: string } | { sessionId: string } | undefin
 /** What {@link SpaceTurnPort} needs. */
 export interface SpaceTurnPortDeps {
   runs: RunStore;
+  /** The run record's clock, epoch ms; the account preview reads it. Absent reads `Date.now`. */
+  now?: () => number;
   effects: EffectStore;
+  /** The person's settings the account rule reads (DOR-5190); absent reads as the defaults. */
+  accountSettings?: () => AccountRuleSettings;
   /**
    * The folder a registered agent lives in, by Mesh id, or `undefined` when
    * no agent answers to it. Absent (no Mesh yet), the computer face judges.
@@ -905,24 +912,28 @@ export class SpaceTurnPort {
   }
 
   /**
-   * A preview, read-only (DOR-5190): whether admission would let a scheduled
-   * run that opens a chat go on the account it was going to use. It never
-   * writes, moves or decides anything; a caller uses it only to choose how
-   * to start (the relay's delivery of a task cannot wait or move a run, so a
-   * run this says no to starts here instead). Admission's own answer at the
-   * start is the one acted on, including one this did not predict. Never
-   * throws.
+   * A preview, read-only (DOR-5190): what admission would do about the account
+   * of an agent's run that opens a chat, asked before the caller starts it:
+   * stay on the account it was going to use, move to another, or neither. It
+   * never writes, moves or decides anything. A caller that cannot wait (a
+   * beat) or move (the relay's delivery of a task) uses it only to choose
+   * whether and how to start; admission's answer at the start is the one
+   * acted on. Never throws; nothing known answers `stay`.
    *
-   * @param probe - The run's chat, runtime, folder, hinted account and agent,
-   *   and whether its task runs only on its own account.
+   * @param probe - The run's chat, runtime, folder, hinted account and agent;
+   *   whether its task runs only on its own account; whether its chat's last
+   *   turn ran into a limit; and `freshChat` when the caller would open a new
+   *   chat rather than keep the one it names.
    */
-  async keepsAccount(probe: TurnAccountFactsQuestion & { pinned: boolean }): Promise<boolean> {
-    const { pinned, ...question } = probe;
+  async previewAccount(
+    probe: TurnAccountFactsQuestion & { pinned: boolean; afterLimit?: boolean; freshChat?: boolean }
+  ): Promise<AccountPreview> {
+    const { pinned, afterLimit, freshChat, ...question } = probe;
     const face = this.deps.computer?.();
     const facts = face?.accountFacts ? await face.accountFacts(question) : NO_ACCOUNT_LEDGER;
-    if (!facts.ledger || facts.chatOpen) return true;
-    const answer = newChatAccount(facts, { personsOwn: false, pinned, now: Date.now() });
-    return answer.kind === 'stay';
+    const settings = this.deps.accountSettings?.() ?? { mainForAgents: false };
+    const now = (this.deps.now ?? Date.now)();
+    return previewAccountOf(facts, { pinned, afterLimit, freshChat, now }, settings);
   }
 
   /**

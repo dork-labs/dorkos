@@ -466,6 +466,7 @@ export const CONFIG_DISCLOSURE = {
   // How many spin-off chats may run at once (DOR-3413): a plain number, and an
   // agent refused by it should be able to see why.
   'runtimes.maxAgentChats': 'expose',
+  'runtimes.agentsUseMainSignIn': 'expose',
   // The load gate heavy shell jobs wait behind (DOR-4209): plain numbers, a
   // switch and the person's command patterns, none of them a secret. An agent
   // whose job is waiting should be able to say why. Operator-only to write.

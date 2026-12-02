@@ -23,19 +23,34 @@ function facts(
 }
 
 describe('admitAccount', () => {
+  const KEPT = { mainForAgents: false };
   const outFacts = facts(OUT);
-  const runOf = (kind: 'schedule' | 'chat-message', accountRef: string | null = null) =>
+  const runOf = (kind: 'schedule' | 'room' | 'interactive', accountRef: string | null = null) =>
     ({ origin: { kind }, accountRef }) as unknown as TurnRun & { origin: TurnRun['origin'] & {} };
 
-  it('never moves a turn the rule does not decide yet, such as a protected start: its hint passes through', () => {
-    expect(admitAccount(runOf('chat-message'), { accountHint: 'meadow' }, outFacts, NOW)).toEqual({
+  it.each([
+    ['a turn the rule does not decide yet (a room seat, a protected start)', 'room'],
+    ["a person's own turn", 'interactive'],
+  ] as const)('never moves %s: its hint passes through', (_, kind) => {
+    expect(admitAccount(runOf(kind), { accountHint: 'meadow' }, outFacts, NOW, KEPT)).toEqual({
       go: true,
       accountRef: 'meadow',
     });
   });
 
+  it('lets agent work onto the main sign-in only when the setting allows it', () => {
+    const mainOnly = facts(OUT, [account('home', { main: true })]);
+    expect(admitAccount(runOf('schedule'), {}, mainOnly, NOW, KEPT)).toMatchObject({
+      wait: 'account_out',
+      onlyMainHadRoom: true,
+    });
+    expect(
+      admitAccount(runOf('schedule'), {}, mainOnly, NOW, { mainForAgents: true })
+    ).toMatchObject({ go: true, accountRef: 'home' });
+  });
+
   it('keeps the account a run was already let go on', () => {
-    expect(admitAccount(runOf('schedule', 'orchard'), {}, outFacts, NOW)).toEqual({
+    expect(admitAccount(runOf('schedule', 'orchard'), {}, outFacts, NOW, KEPT)).toEqual({
       go: true,
       accountRef: 'orchard',
     });
@@ -43,7 +58,7 @@ describe('admitAccount', () => {
 
   it('keeps a chat that already runs on an account on it', () => {
     const open = { ...outFacts, chatOpen: true } as TurnAccountFacts;
-    expect(admitAccount(runOf('schedule'), {}, open, NOW)).toEqual({
+    expect(admitAccount(runOf('schedule'), {}, open, NOW, KEPT)).toEqual({
       go: true,
       accountRef: 'meadow',
     });

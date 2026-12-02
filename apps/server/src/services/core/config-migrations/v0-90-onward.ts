@@ -986,3 +986,27 @@ export function seedAgentsMayPickOff(store: {
     claudeCode: { ...(block as Record<string, unknown>), accounts: rows },
   });
 }
+
+/**
+ * Migration body: record that agent work is kept off the main sign-in, by
+ * writing `runtimes.agentsUseMainSignIn: false` where the stored `runtimes`
+ * section lacks it (DOR-5190).
+ *
+ * Absent already reads as off, so this changes no behaviour: it puts the
+ * choice on disk, where a hand-editing person sees it. A nested leaf inside a
+ * section every config already carries, and conf's pre-migration merge is
+ * shallow, so this body is the only thing that writes it. A value already
+ * written is kept, and running it twice changes nothing.
+ *
+ * @internal Exported for testing only.
+ * @param store - The `conf` store instance (provides `get`/`set`).
+ */
+export function seedAgentsUseMainSignInOff(store: {
+  get: (key: string) => unknown;
+  set: (key: string, value: unknown) => void;
+}): void {
+  const runtimes = store.get('runtimes');
+  if (runtimes === null || typeof runtimes !== 'object' || Array.isArray(runtimes)) return;
+  if ('agentsUseMainSignIn' in runtimes) return;
+  store.set('runtimes', { ...runtimes, agentsUseMainSignIn: false });
+}

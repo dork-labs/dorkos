@@ -10,6 +10,7 @@ import {
   ACCOUNT_HIDDEN_REASON,
   SIGNED_OUT_REASON,
   checkAccountLaunch,
+  coreRanking,
   formatShortLocalTime,
 } from '../account-ranking.js';
 import {
@@ -80,6 +81,18 @@ describe("checkAccountLaunch with no advisor: core's own rule for an agent (DOR-
     expect(await ask('twin')).toEqual({ allowed: false, reason: MAIN_ACCOUNT_REASON });
   });
 
+  // DOR-3591 M1: the automatic filter judges Main by folder, as this rule does. Parity row.
+  it('marks every row on Main’s folder as the main sign-in in core’s ranking, as it refuses them', async () => {
+    installStore([
+      { id: 'main-row', isDefault: true, folder: '/home/me/.claude', weekly: 0 },
+      { id: 'twin', folder: '/home/me/.claude', weekly: 0, agentsMayPick: true },
+      { id: 'work', weekly: 10, agentsMayPick: true },
+    ]);
+    const marked = coreRanking('claude-code', null).filter((row) => row.mainSignIn === true);
+    expect(marked.map((row) => row.id).sort()).toEqual(['main-row', 'twin']);
+    expect(await ask('twin')).toEqual({ allowed: false, reason: MAIN_ACCOUNT_REASON });
+  });
+
   it('refuses an unknown, an unroutable and a credits account', async () => {
     installStore([
       { id: 'work', weekly: 10, agentsMayPick: true },
@@ -111,6 +124,9 @@ describe("checkAccountLaunch with no advisor: core's own rule for an agent (DOR-
       ]);
       expect(await ask('paid')).toEqual({ allowed: false, reason: CREDITS_REASON });
       expect(await ask('linked')).toEqual({ allowed: false, reason: CREDITS_REASON });
+      // DOR-3591 M1, parity: core's ranking marks the same two rows as credits, by folder.
+      const credits = coreRanking('claude-code', null).filter((row) => row.creditsFolder === true);
+      expect(credits.map((row) => row.id).sort()).toEqual(['linked', 'paid']);
     });
   });
 

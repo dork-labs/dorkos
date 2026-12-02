@@ -256,6 +256,7 @@
   "rooms.responseGate": "\"off\" | \"routing\" (default)",
   "rooms.turnLimitsEnabled": "boolean (default)",
   "runtimes": "object (default)",
+  "runtimes.agentsUseMainSignIn": "boolean (default)",
   "runtimes.claudeCode": "object (default)",
   "runtimes.claudeCode.accounts": "array (default)",
   "runtimes.claudeCode.accounts[]": "object",

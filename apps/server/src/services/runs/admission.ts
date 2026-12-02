@@ -26,14 +26,17 @@
  *    face's own claim at the top of `dispatchSessionMessage`.
  * 4. **The account** ({@link admitAccount}, DOR-5190): asked right after
  *    `admit` lets a run go, with the facts the computer reported, and in the
- *    same synchronous step. A scheduled run that opens a chat on an account
- *    that is out, nearly out or signed out starts on another account with
- *    room; with none, it waits (`account_out`) until the soonest is usable
- *    again; a task pinned to its account ends with the line that says so.
- *    Every other run passes the caller's hint through as `accountRef`, until
- *    the rest of the turn kinds move onto the rule. The account a run goes on
- *    is written on it once, so a restart starts it on the same one.
- *
+ *    same synchronous step. An agent's run that opens a chat (a scheduled run,
+ *    a beat, a spin-off, a message to another agent) on an account that is
+ *    out, nearly out or signed out starts on another account with room. With
+ *    none, a scheduled run, a spin-off or a message waits (`account_out`) until
+ *    the soonest is usable again; a beat goes where its loop pointed it, since
+ *    its loop asked first. A task pinned to its account ends with the line
+ *    that says so. The main sign-in takes agent work only when the person's
+ *    `runtimes.agentsUseMainSignIn` allows it. A person's own turn, a room's
+ *    and every other kind pass the caller's hint through. The account a run
+ *    goes on is written on it once, so a restart starts it on the same one.
+
  * 5. **The scheduler's cap.** A timer's fire of a task (nobody watching it)
  *    waits (`machine_full`) while as many task turns as
  *    `scheduler.maxConcurrentRuns` allows are running, and is woken when one
@@ -98,6 +101,11 @@ export interface AdmissionDeps {
   ) => { name: string } | undefined;
   /** Whether every launch slot under `runtimes.maxAgentChats` is taken. */
   machineFull: () => boolean;
+  /**
+   * Whether an automatic account move may land agent work on the main sign-in
+   * (`runtimes.agentsUseMainSignIn`, DOR-5190). Absent reads as no.
+   */
+  mainForAgents?: () => boolean;
   /** Whether every slot under `scheduler.maxConcurrentRuns` is taken (a task's run only). */
   scheduleFull?: () => boolean;
   /** Whether every slot for a chat started from the web is taken (`web-chat-cap.ts`). */
@@ -209,11 +217,28 @@ export function admit(
 }
 
 /**
- * The turn kinds the account rule decides for today (DOR-5190): a scheduled
- * run. Room seats and beats keep their own move until they move onto the
- * rule; every other kind passes its caller's hint through.
+ * The turn kinds the account rule decides for (DOR-5190): a scheduled run, a
+ * beat, an agent's spin-off and a message an agent sends, each for a chat it
+ * opens. Room seats keep their own move until they move onto the rule; every
+ * other kind, and a person's own turn, passes its caller's hint through.
  */
-const ACCOUNT_RULE_ORIGINS: ReadonlySet<TurnOrigin['kind']> = new Set(['schedule']);
+const ACCOUNT_RULE_ORIGINS: ReadonlySet<TurnOrigin['kind']> = new Set([
+  'schedule',
+  'heartbeat',
+  'agent-launch',
+  'chat-message',
+]);
+
+/**
+ * The kinds that wait for an account with room. A beat never waits: its loop
+ * asked first (`SpaceTurnPort.previewAccount`) and skips a beat no account can
+ * take, so one that meets no room here goes where its loop pointed it.
+ */
+const ACCOUNT_WAIT_ORIGINS: ReadonlySet<TurnOrigin['kind']> = new Set([
+  'schedule',
+  'agent-launch',
+  'chat-message',
+]);
 
 /**
  * How long past an account's known reset a scheduled run still waits for it:
@@ -222,13 +247,13 @@ const ACCOUNT_RULE_ORIGINS: ReadonlySet<TurnOrigin['kind']> = new Set(['schedule
  */
 export const ACCOUNT_RESET_GRACE_MS = 5 * 60_000;
 
-/** The longest a scheduled run waits for an account when no reset is known. */
+/** The longest a run waits for an account when no reset is known. */
 export const SCHEDULED_ACCOUNT_WAIT_MS = 24 * 60 * 60_000;
 
 /**
- * When a scheduled run's account wait ends (DOR-5190): just after the reset
- * it waits for, or a day after it began waiting when none is known. Its
- * task's next fire ends it sooner (`SpaceTurnPort.withdrawAccountWait`).
+ * When a run's account wait ends (DOR-5190): just after the reset it waits
+ * for, or a day after it began waiting when none is known. A task's next fire
+ * ends its run's wait sooner (`SpaceTurnPort.withdrawAccountWait`).
  *
  * @param wait - Admission's account wait.
  * @param now - Epoch ms now.
@@ -245,34 +270,41 @@ export function accountRuleDecides(origin: TurnOrigin): boolean {
   return ACCOUNT_RULE_ORIGINS.has(origin.kind);
 }
 
+/** What the account rule reads from the person's settings. */
+export interface AccountRuleSettings {
+  /** An automatic move may land agent work on the main sign-in (`runtimes.agentsUseMainSignIn`). */
+  mainForAgents: boolean;
+}
+
 /** The account step's answer: go (maybe on another account), wait, or end. */
 export type AccountVerdict =
   | { go: true; accountRef?: string; moved?: AccountMove }
-  | { wait: 'account_out'; retryAt: number; resetKnown: boolean }
+  | { wait: 'account_out'; retryAt: number; resetKnown: boolean; onlyMainHadRoom: boolean }
   | {
       refuse: 'account_pinned';
       account: { name: string; why: AccountLeaveReason; until: string | null };
     };
 
 /**
- * The rule's answer for a run that opens a chat, as admission asks it.
+ * The rule's answer for an agent's run that opens a chat, as admission asks it.
  *
  * @param facts - What the computer reported.
- * @param run.personsOwn - Whether it is a person's own turn.
  * @param run.pinned - Whether its task runs only on its own account.
+ * @param run.afterLimit - Its chat's last turn ran into a limit, so its account counts as out.
  * @param run.now - Epoch ms now.
+ * @param settings - The person's settings the rule reads.
  */
 export function newChatAccount(
   facts: TurnAccountFacts,
-  run: { personsOwn: boolean; pinned: boolean; now: number }
+  run: { pinned: boolean; afterLimit?: boolean; now: number },
+  settings: AccountRuleSettings
 ): TurnAccountAnswer {
   return decideTurnAccount(facts, {
     opensChat: true,
-    personsOwn: run.personsOwn,
+    personsOwn: false,
     protectedStart: false,
-    afterLimit: false,
-    // Agent work never lands on the main sign-in on its own (DOR-3145).
-    mainForAgents: false,
+    afterLimit: run.afterLimit === true,
+    mainForAgents: settings.mainForAgents,
     pin: run.pinned ? 'task' : null,
     now: run.now,
   });
@@ -287,25 +319,29 @@ export function newChatAccount(
  * @param start - Its saved start: the hinted account, and the task's pin.
  * @param facts - What the computer reported about the run's accounts.
  * @param now - Epoch ms now.
+ * @param settings - The person's settings the rule reads.
  */
 export function admitAccount(
   run: TurnRun & { origin: TurnOrigin },
   start: Pick<StartPayload, 'accountHint' | 'task' | 'unattended'>,
   facts: TurnAccountFacts,
-  now: number
+  now: number,
+  settings: AccountRuleSettings
 ): AccountVerdict {
   const hinted = start.accountHint !== undefined ? { accountRef: start.accountHint } : {};
   // Decided once: a run let go before a restart goes on the same account after it.
   if (run.accountRef !== null) return { go: true, accountRef: run.accountRef };
-  if (!accountRuleDecides(run.origin) || !facts.ledger) return { go: true, ...hinted };
+  // A person's own turn is never moved without the person.
+  const ownTurn = personsOwnStart({ origin: run.origin, unattended: start.unattended });
+  if (!accountRuleDecides(run.origin) || !facts.ledger || ownTurn) return { go: true, ...hinted };
   // A chat that already runs on an account keeps it, as a resumed task chat
   // always has, until a chat can be continued on another account.
   if (facts.chatOpen) return { go: true, accountRef: facts.current.id };
-  const answer = newChatAccount(facts, {
-    personsOwn: personsOwnStart({ origin: run.origin, unattended: start.unattended }),
-    pinned: start.task?.accountPinned === true,
-    now,
-  });
+  const answer = newChatAccount(
+    facts,
+    { pinned: start.task?.accountPinned === true, now },
+    settings
+  );
   switch (answer.kind) {
     case 'stay':
       return { go: true, accountRef: facts.current.id };
@@ -317,7 +353,13 @@ export function admitAccount(
         moved: { from: answer.from, to: answer.to, why: answer.why },
       };
     case 'wait':
-      return { wait: 'account_out', retryAt: answer.retryAt, resetKnown: answer.resetKnown };
+      if (!ACCOUNT_WAIT_ORIGINS.has(run.origin.kind)) return { go: true, ...hinted };
+      return {
+        wait: 'account_out',
+        retryAt: answer.retryAt,
+        resetKnown: answer.resetKnown,
+        onlyMainHadRoom: answer.onlyMainHadRoom,
+      };
     case 'refuse':
       return {
         refuse: 'account_pinned',

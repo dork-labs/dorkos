@@ -169,6 +169,11 @@ export interface SeatMoverDeps {
   requiredLaunches?: RequiredRoomLaunchStore;
   /** Health read port: production identity policy, fake account world in tests. */
   signinHealthy?: (root: string) => boolean;
+  /**
+   * Whether an automatic move, or an agent's own, may land on the main sign-in
+   * (`runtimes.agentsUseMainSignIn`, DOR-5190). Absent reads as no.
+   */
+  mainForAgents?: () => boolean;
   /** Move the seat's binding; `false` when the store refused or there was no seat. */
   rebind(roomId: string, authorId: string, sessionId: string): boolean;
   /** The runtime a session is bound to, or the agent's for an unbound seat. */
@@ -320,7 +325,7 @@ export class RoomSeatMover {
         runtime,
         currentAccountId: current.id,
       },
-      { signinHealthy: this.deps.signinHealthy }
+      { signinHealthy: this.deps.signinHealthy, mainForAgents: this.mainForAgents() }
     );
     if (pick.kind === 'none') return null;
     // Counted against the message, so a limit later in the same turn does not
@@ -369,7 +374,7 @@ export class RoomSeatMover {
         runtime,
         currentAccountId: current.id,
       },
-      { signinHealthy: this.deps.signinHealthy }
+      { signinHealthy: this.deps.signinHealthy, mainForAgents: this.mainForAgents() }
     );
     if (pick.kind === 'none') return pick;
     const move = await this.reseat(seat, {
@@ -381,6 +386,11 @@ export class RoomSeatMover {
       ...opts,
     });
     return { kind: 'moved', move };
+  }
+
+  /** Whether the person lets an automatic or agent's move land on the main sign-in. */
+  private mainForAgents(): boolean {
+    return this.deps.mainForAgents?.() === true;
   }
 
   /**
@@ -415,14 +425,18 @@ export class RoomSeatMover {
       // A person may name an account kept out of automatic moves, so it is offered; an agent
       // may not, and never the main account either.
       accounts: reseatCandidates(
-        opts.byAgent ? ranking.filter((row) => !isMainAccount(row)) : ranking,
+        // An agent is not offered the main sign-in unless the person allows agents there.
+        opts.byAgent && !this.mainForAgents()
+          ? ranking.filter((row) => !isMainAccount(row))
+          : ranking,
         runtime,
         { keptOut: !opts.byAgent, signinHealthy: this.deps.signinHealthy }
       )
         .filter((row) => row.id !== current.id)
         .map((row) => {
           // A person may pick a signed-out account (it says so); its own agent may not.
-          const takes = canTakeWork(row);
+          // The rule's own filter: an agent never picks the main sign-in unless the person allows it.
+          const takes = canTakeWork(row, !opts.byAgent || this.mainForAgents());
           const eligible = takes && (!opts.byAgent || mayAutoPick(row));
           // Core calls an account with any usage left eligible; a move also
           // skips one that is nearly out, and says so.
@@ -463,14 +477,15 @@ export class RoomSeatMover {
     }
     const ranking = await this.deps.ranking(runtime, seat.agentPath);
     const named = opts.accountId !== undefined;
-    // An agent never moves itself onto the main account, whatever its id (Dorian's third limit).
-    const allowed = opts.byAgent ? ranking.filter((row) => !isMainAccount(row)) : ranking;
-    const offered = named ? allowed.filter((row) => row.id === opts.accountId) : allowed;
+    // An agent never moves itself onto the main account, whatever its id, unless the person
+    // allows agents there (DOR-3145, DOR-5190); a person may name it.
+    const offered = named ? ranking.filter((row) => row.id === opts.accountId) : ranking;
+    const mainForAgents = !opts.byAgent || this.mainForAgents();
     const pick = pickReseatAccount(
       offered,
       { runtime, currentAccountId: current.id },
       // Only a person naming one may use an account kept out of automatic moves.
-      { keptOut: named && !opts.byAgent, signinHealthy: this.deps.signinHealthy }
+      { keptOut: named && !opts.byAgent, signinHealthy: this.deps.signinHealthy, mainForAgents }
     );
     if (pick.kind === 'none') {
       // Say why, rather than "no account left", when an agent named a signed-out
@@ -481,7 +496,7 @@ export class RoomSeatMover {
           pickReseatAccount(
             signedIn,
             { runtime, currentAccountId: current.id },
-            { keptOut: false, signinHealthy: this.deps.signinHealthy }
+            { keptOut: false, signinHealthy: this.deps.signinHealthy, mainForAgents }
           ).kind === 'move';
         if (blockedBySignin) return { refused: 'signed-out' };
       }

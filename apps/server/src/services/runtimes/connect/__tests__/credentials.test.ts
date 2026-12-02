@@ -42,14 +42,8 @@ function fakeConfig(): ConfigReadWrite & { state: Partial<UserConfig> } {
       default: 'claude-code',
       defaultTrustStop: null,
       maxAgentChats: 8,
-      loadGate: {
-        enabled: true,
-        maxLoad: 16,
-        slots: 1,
-        maxWaitMinutes: 60,
-        hardCapMinutes: 240,
-        heavyCommands: { add: [], remove: [] },
-      },
+      agentsUseMainSignIn: false,
+      loadGate: UserConfigSchema.shape.runtimes.parse(undefined).loadGate,
       claudeCode: {
         defaultAccount: null,
         accounts: [],
