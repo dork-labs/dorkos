@@ -103,6 +103,15 @@ describe('ShapeManifestSchema — valid manifest through the union', () => {
     expect(reparsed).toEqual(parsed);
   });
 
+  it.each([undefined, 'doe', 'codex'] as const)('keeps a Shape runtime of %s', (runtime) => {
+    const manifest = validShapeManifest();
+    const [agent] = manifest.agents as [{ template: { runtime?: string } }];
+    agent.template.runtime = runtime;
+    const parsed = MarketplacePackageManifestSchema.parse(manifest);
+    if (parsed.type !== 'shape') throw new Error('expected shape variant');
+    expect(parsed.agents[0]?.template?.runtime).toBe(runtime);
+  });
+
   it('applies shape sub-schema defaults', () => {
     const minimal = {
       schemaVersion: 1,

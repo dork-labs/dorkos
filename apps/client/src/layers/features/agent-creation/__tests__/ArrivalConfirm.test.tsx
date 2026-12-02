@@ -59,6 +59,7 @@ function renderArrival(seed: CreationSeed, offer: OfferProps = {}) {
       <ResponsiveDialogContent>
         <ArrivalConfirm
           seed={seed}
+          runtime={seed.template.runtime ?? 'claude-code'}
           packageSchedules={offer.packageSchedules ?? []}
           isCheckingOffer={offer.isCheckingOffer ?? false}
           offerCheckFailed={offer.offerCheckFailed ?? false}

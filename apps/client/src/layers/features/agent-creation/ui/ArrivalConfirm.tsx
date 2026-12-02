@@ -17,6 +17,8 @@ import { PreviewRefusedNotice } from '@/layers/entities/marketplace';
 export interface ArrivalConfirmProps {
   /** The agent taking shape, with everything the offer already knows about it. */
   seed: CreationSeed;
+  /** The resolved runtime the dialog will submit, pending while settings load. */
+  runtime: CreationSeed['template']['runtime'];
   /**
    * Every scheduled job the offer's package ships, each already carrying the
    * permission mode it will really get. Empty for an offer that schedules
@@ -92,6 +94,7 @@ export interface ArrivalConfirmProps {
  */
 export function ArrivalConfirm({
   seed,
+  runtime,
   packageSchedules,
   isCheckingOffer,
   offerCheckFailed,
@@ -105,8 +108,9 @@ export function ArrivalConfirm({
   onCustomize,
   onNotNow,
 }: ArrivalConfirmProps) {
-  const { displayName, persona, runtime, capabilities, skills, schedule, icon } = seed.template;
-  const runtimeLabel = getRuntimeDescriptor(runtime ?? 'claude-code').label;
+  const { displayName, persona, capabilities, skills, schedule, icon } = seed.template;
+  const descriptor = runtime ? getRuntimeDescriptor(runtime) : undefined;
+  const RuntimeIcon = descriptor?.icon;
   const initial = displayName.trim().charAt(0).toUpperCase() || '?';
   // Show the seeded emoji face (the same one M3's picker and AgentPreviewCard
   // use) when the offer carries a real emoji; fall back to the name's initial.
@@ -137,9 +141,13 @@ export function ArrivalConfirm({
       {/* Honest ledger — what turns on, where it lives, only what's true */}
       <dl className="bg-muted/30 space-y-2.5 rounded-lg border p-3.5 text-sm">
         <div className="flex items-center gap-2">
-          <RuntimeGlyph runtime={runtime} />
+          {RuntimeIcon ? (
+            <RuntimeIcon size={16} className="text-muted-foreground shrink-0" />
+          ) : (
+            <Skeleton className="size-4 shrink-0 rounded" />
+          )}
           <dt className="text-muted-foreground shrink-0">Runs on</dt>
-          <dd>{runtimeLabel}</dd>
+          <dd>{descriptor?.label ?? <Skeleton className="h-3.5 w-20 rounded" />}</dd>
         </div>
         <div className="flex items-start gap-2">
           <FolderOpen className="text-muted-foreground mt-0.5 size-4 shrink-0" />
@@ -210,6 +218,7 @@ export function ArrivalConfirm({
           disabled={
             isCreating ||
             !canSubmit ||
+            runtime === undefined ||
             isCheckingOffer ||
             isCheckingInheritance ||
             offerRefusal !== undefined
@@ -241,10 +250,4 @@ export function ArrivalConfirm({
       </div>
     </div>
   );
-}
-
-/** The runtime's own icon, falling back to nothing surprising. */
-function RuntimeGlyph({ runtime }: { runtime?: CreationSeed['template']['runtime'] }) {
-  const Icon = getRuntimeDescriptor(runtime ?? 'claude-code').icon;
-  return <Icon size={16} className="text-muted-foreground shrink-0" />;
 }
