@@ -127,8 +127,8 @@ export function foldManifestIdentity(raw: unknown): unknown {
   const folded = foldAgentId(raw.id);
   if (folded === null) return rest;
   const face = seedAgentFace(raw.id, {
-    color: typeof raw.color === 'string' ? raw.color : undefined,
-    icon: typeof raw.icon === 'string' ? raw.icon : undefined,
+    ...(typeof raw.color === 'string' ? { color: raw.color } : {}),
+    ...(typeof raw.icon === 'string' ? { icon: raw.icon } : {}),
   });
   return {
     ...rest,
