@@ -6,7 +6,7 @@
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const root = join(import.meta.dirname, '../..');
@@ -14,11 +14,16 @@ const fromClient = createRequire(join(root, 'apps/client/package.json'));
 const fromImage = createRequire(join(root, 'apps/space/package.json'));
 const SPACE = join(root, 'apps/client/src/space');
 
-/** Every package the page's source imports, plus what builds it. */
+/** Every package the page's production source imports, plus what builds it. */
 function pagePackages(): string[] {
   const names = new Set(['vite', '@vitejs/plugin-react', '@tailwindcss/vite', 'tailwindcss']);
   for (const file of readdirSync(SPACE, { recursive: true, encoding: 'utf8' })) {
-    if (!/\.(ts|tsx|css)$/u.test(file)) continue;
+    if (
+      !/\.(ts|tsx|css)$/u.test(file) ||
+      file.split(sep).includes('__tests__') ||
+      /\.(test|spec)\.(ts|tsx)$/u.test(file)
+    )
+      continue;
     const text = readFileSync(join(SPACE, file), 'utf8');
     for (const [, spec = ''] of text.matchAll(/(?:from|import)\s+['"]([^./'"][^'"]*)['"]/gu)) {
       const parts = spec.split('/');
