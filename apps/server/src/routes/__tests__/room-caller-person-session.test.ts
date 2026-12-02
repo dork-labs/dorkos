@@ -187,6 +187,15 @@ describe('the room route door and the legacy MCP key or an approval retry (DOR-5
     expect(resolveCaller(withRetry(), 'read', 'search').id).toBe('owner-author');
   });
 
+  // Security S1 on #4980: the change cells, not only the reads.
+  it('refuses a change by either one, the owner’s session beside it or no owner yet', () => {
+    expect(() => resolveCaller(facts(legacy), 'write', 'room-route')).toThrow(CANNOT);
+    const session = { userId: 'user_owner', credential: 'cookie' as const };
+    expect(() => resolveCaller(withRetry(session), 'write', 'room-route')).toThrow(CANNOT);
+    state.owner = null;
+    expect(() => resolveCaller(withRetry(), 'write', 'room-route')).toThrow(CANNOT);
+  });
+
   it('still reads an agent turn that carries the header as that agent', () => {
     const agent = { agentPath: '/agents/example', displayName: 'Example' };
     const caller = {

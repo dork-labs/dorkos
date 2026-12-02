@@ -118,6 +118,19 @@ describe('the one changed cell: an owner account exists and its read throws (C4)
     expect(() => ownerRoomViewer(space, owner)).toThrow(OwnerAccountUnreadableError);
     expect(ownerRoomViewerOrWait(harness.authors, 'ensure-team-room')).toBeUndefined();
   });
+
+  it('answers an agent not-a-member, with no owner read, so all three of the maker’s cases hold', () => {
+    // Purpose (Security S-c): fails if the named-author maker read the broken owner account for
+    // an agent: that read throws here, so a throw or an owner's powers both turn this red.
+    const agent = roomAuthorFacts(harness.authors.resolveAgent('/agents/example', 'Example'));
+    world.breakRead();
+    expect({ ...authorRoomViewer(agent, roomWorkSpace()) }).toEqual({
+      authorId: agent.authorId,
+      person: false,
+      seesEveryRoom: false,
+      operates: false,
+    });
+  });
 });
 
 describe('the kept job: the team room’s reconcile', () => {
