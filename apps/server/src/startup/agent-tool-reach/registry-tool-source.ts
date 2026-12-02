@@ -21,13 +21,18 @@ import {
 import { agentRuntimeCallerFacts } from '../../services/runtimes/connector-mcp/index.js';
 import type { ToolShapes } from '../../services/runtimes/connector-mcp/index.js';
 import type { SourceTool, ToolSource } from '../../services/tools-port/index.js';
+import type { LoopbackHoldOf } from './loopback-hold.js';
 
 /**
  * Build the port's tool source over the registry.
  *
  * @param registry - The composed capability registry.
+ * @param holdOf - The loopback hold (C10-5b); without it every ask answers with the poll payload.
  */
-export function registryToolSource(registry: CapabilityRegistry): ToolSource {
+export function registryToolSource(
+  registry: CapabilityRegistry,
+  holdOf?: LoopbackHoldOf
+): ToolSource {
   /** The in-session capability listed under a name. */
   function capabilityNamed(name: string) {
     return capabilitiesForMcpServer(registry, 'in-session').find(
@@ -74,7 +79,8 @@ export function registryToolSource(registry: CapabilityRegistry): ToolSource {
           runtimeHiddenToolNames: caller.runtimeHiddenToolNames,
           mcpServer: 'in-session',
         },
-        undefined,
+        // A fresh ask waits for the person when the turn can hold one (C10-5b), else polls.
+        holdOf ? await holdOf(caller, signal) : undefined,
         signal
       );
     },

@@ -1,4 +1,5 @@
 /** One Codex controller's live tool facts and its existing stream delivery edge. */
+import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import type { CapabilityHoldSession } from '../../../core/capabilities/capability-approval-hold.js';
 import type { RuntimeToolTurnFacts } from '../../../core/connections-lease/index.js';
@@ -23,7 +24,10 @@ export class CodexToolTurnContext {
   /** Bind facts to this exact prepared turn and its cancellation lifetime. */
   constructor(
     private readonly isCurrent: () => boolean,
-    private readonly modes: () => Pick<RuntimeToolTurnFacts, 'effectiveMode' | 'chosenMode'>,
+    private readonly modes: () => Pick<
+      RuntimeToolTurnFacts,
+      'effectiveMode' | 'chosenMode' | 'unattended'
+    >,
     signal: AbortSignal
   ) {
     this.signal = AbortSignal.any([signal, this.toolLifetime.signal]);
@@ -55,4 +59,25 @@ export class CodexToolTurnContext {
     this.closed = true;
     this.setDelivery(undefined);
   }
+}
+
+/**
+ * The modes a Codex turn's tools are read at, and whether nobody is there to answer an
+ * ask in it (`unattendedApprovals` or `unattended`: a scheduled run or an event's turn),
+ * so a held DorkOS tool answers at once (C10-5b).
+ *
+ * @param effectiveMode - The mode the turn actually runs at.
+ * @param chosenMode - The mode chosen within the agent's own bounds.
+ * @param opts - The send's options.
+ */
+export function codexToolTurnModes(
+  effectiveMode: string | undefined,
+  chosenMode: string | undefined,
+  opts: Pick<MessageOpts, 'unattended' | 'unattendedApprovals'> | undefined
+): Pick<RuntimeToolTurnFacts, 'effectiveMode' | 'chosenMode' | 'unattended'> {
+  return {
+    effectiveMode,
+    chosenMode,
+    unattended: opts?.unattended === true || opts?.unattendedApprovals === true,
+  };
 }

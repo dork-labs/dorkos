@@ -48,6 +48,7 @@ export async function liveTurnFixture(): Promise<LiveTurnFixture> {
     effectiveMode: 'careful',
     chosenMode: undefined,
     neverAsks: false,
+    unattended: false,
     session: { eventQueue: [] },
     signal: abort.signal,
   };

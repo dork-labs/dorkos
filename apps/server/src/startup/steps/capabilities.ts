@@ -9,6 +9,7 @@
  */
 import { LOOPBACK_HIDDEN_TOOL_NAMES } from '../agent-tool-reach/loopback-hidden-tools.js';
 import { agentToolsServer } from '../agent-tool-reach/agent-tools-port.js';
+import { loopbackHold } from '../agent-tool-reach/loopback-hold.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
 import { mcpCapabilityDepsOf } from './capability-wiring/mcp-capability-deps.js';
 import { routeDoorDeps } from './capability-wiring/route-door-deps.js';
@@ -452,6 +453,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   configureDocFrameSdkProbe(undefined);
   if (connectorRuntimePrincipals) {
     const agentScopedRuntimePrincipals = agentScopedPrincipals(connectorRuntimePrincipals);
+    const loopbackToolHold = loopbackHold(agentScopedRuntimePrincipals, approvalService);
     refs.connectorRuntimeMcpListener = await startConnectorRuntimeMcpListener({
       principals: agentScopedRuntimePrincipals,
       // Only the test runtime's server-run probes speak as Claude Code here.
@@ -487,8 +489,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
           ...(runtimeCaps ? compactionToolsHiddenFor(runtimeCaps) : []),
         ]);
         const hidden = new Set([...visibility.hiddenToolNames, ...runtimeHidden]);
-        const registry = refs.capabilityRegistry!;
-        return agentToolsServer(db, registry, principal, identity, hidden, runtimeHidden);
+        const wiring = { db, registry: refs.capabilityRegistry!, hold: loopbackToolHold };
+        return agentToolsServer(wiring, principal, identity, hidden, runtimeHidden);
       },
     });
     for (const runtime of runtimeRegistry.listRuntimes()) {

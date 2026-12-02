@@ -19,6 +19,11 @@ export interface OpenCodeTurnOptions {
   /** Carried bounds, including marks independent of the selected mode. */
   permissionCeiling?: TurnPermissionCeiling;
   full?: boolean;
+  /**
+   * Nobody is there to answer an ask in this turn (`MessageOpts.unattendedApprovals` or
+   * `MessageOpts.unattended`), so a held DorkOS tool answers at once (C10-5b).
+   */
+  unattended?: boolean;
 }
 
 /** Read the live chat mode under this send's own selection, before applying carried bounds. */

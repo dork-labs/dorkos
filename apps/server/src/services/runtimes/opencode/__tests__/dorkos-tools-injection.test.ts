@@ -260,6 +260,10 @@ describe('the dorkos tool server on an OpenCode reconcile', () => {
       // Exactly the two DorkOS servers, and the connections one carries the
       // turn's own credential rather than anything the external MCP switch owns.
       expect(adds.map((entry) => entry.name).sort()).toEqual(['dorkos', 'dorkos_connections']);
+      // A DorkOS tool that asks holds for the person's answer (C10-5b): OpenCode waits as long.
+      expect(adds.find((entry) => entry.name === 'dorkos')?.config).toMatchObject({
+        timeout: CONNECTOR_RUNTIME_TOOL_TIMEOUT_MS,
+      });
       expect(adds.find((entry) => entry.name === 'dorkos_connections')?.config).toEqual({
         type: 'remote',
         url: 'http://127.0.0.1:4341/mcp',
