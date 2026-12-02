@@ -19321,9 +19321,9 @@ export interface components {
                 /** @description The owner account's email, or `null` when nobody has registered yet. Turning login on asks the owner to sign in as this address when an owner exists, and offers to create one when it is `null` */
                 ownerEmail?: string | null;
             };
-            /** @description The two engaged-window ceilings, so the cockpit can describe the `engaged` response mode with the numbers actually in force (spec `rooms` §9.2), plus the five automatic-reply limits Settings offers (DOR-1430). The five are optional so a client can tell an older server that has no such panel from a server reporting a limit of zero */
+            /** @description The two engaged-window ceilings, so the app can describe the `engaged` response mode with the numbers actually in force (spec `rooms` §9.2), plus the five automatic-reply limits Settings offers (DOR-1430). The five are optional so a client can tell an older server that has no such panel from a server reporting a limit of zero */
             rooms?: {
-                /** @description How long an agent on the `engaged` response mode keeps answering after it was @mentioned, in minutes. Read-only here: the cockpit states this number in the words it uses to describe the mode, and an operator who changed it would otherwise be shown a sentence that is false. `0` means the window never opens and `engaged` behaves like `mention-only` */
+                /** @description How long an agent on the `engaged` response mode keeps answering after it was @mentioned, in minutes. Read-only here: the app states this number in the words it uses to describe the mode, and an operator who changed it would otherwise be shown a sentence that is false. `0` means the window never opens and `engaged` behaves like `mention-only` */
                 engagedWindowMinutes: number;
                 /** @description How many messages by other members close that same window, whichever ceiling runs out first. Read-only here, for the same reason. `0` means the window never opens */
                 engagedWindowPosts: number;
@@ -19342,11 +19342,11 @@ export interface components {
             };
             /** @description What agents may say when you come back after an absence (spec `team-room-home` D5.2). A server that does not report this block has no such setting, and a client must not offer the switch */
             welcomeBack?: {
-                /** @description Whether agents may post to your team channel when you come back after being away. One of the two fields of this block the cockpit may write */
+                /** @description Whether agents may post to your team channel when you come back after being away. One of the two fields of this block the app may write */
                 enabled: boolean;
-                /** @description Whether a greeting may also carry a next-step offer. Writable from the cockpit, and on by default: an offer is the one part of a return that costs a model turn, because asking the agent is the only honest way to learn whether it has one, so the switch states that cost and turning it off is never undone by an upgrade or a reset */
+                /** @description Whether a greeting may also carry a next-step offer. Writable from the app, and on by default: an offer is the one part of a return that costs a model turn, because asking the agent is the only honest way to learn whether it has one, so the switch states that cost and turning it off is never undone by an upgrade or a reset */
                 offersEnabled: boolean;
-                /** @description How long you have to be away before coming back counts as a return, in minutes. Read-only here: the cockpit states this number in the sentence describing the switch, and an operator who changed it would otherwise be shown something false about their own install */
+                /** @description How long you have to be away before coming back counts as a return, in minutes. Read-only here: the app states this number in the sentence describing the switch, and an operator who changed it would otherwise be shown something false about their own install */
                 absenceThresholdMinutes: number;
                 /** @description The most posts one return may produce, however many agents qualify. Read-only here, for the same reason. `0` silences the posts while leaving the feature on */
                 maxPosts: number;
@@ -19360,7 +19360,7 @@ export interface components {
                 /** @description Auto-open a diff review when the attached agent edits a file (DOR-212) */
                 autoOpenDiff?: boolean;
             };
-            /** @description Cockpit UI preferences surfaced to the client */
+            /** @description The app’s display preferences, sent to the client */
             ui?: {
                 sidebar: {
                     /** @default [] */

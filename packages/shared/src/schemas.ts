@@ -5469,7 +5469,7 @@ export const ServerConfigSchema = z
       .object({
         engagedWindowMinutes: z.number().int().openapi({
           description:
-            'How long an agent on the `engaged` response mode keeps answering after it was @mentioned, in minutes. Read-only here: the cockpit states this number in the words it uses to describe the mode, and an operator who changed it would otherwise be shown a sentence that is false. `0` means the window never opens and `engaged` behaves like `mention-only`',
+            'How long an agent on the `engaged` response mode keeps answering after it was @mentioned, in minutes. Read-only here: the app states this number in the words it uses to describe the mode, and an operator who changed it would otherwise be shown a sentence that is false. `0` means the window never opens and `engaged` behaves like `mention-only`',
         }),
         engagedWindowPosts: z.number().int().openapi({
           description:
@@ -5502,21 +5502,21 @@ export const ServerConfigSchema = z
       .optional()
       .openapi({
         description:
-          'The two engaged-window ceilings, so the cockpit can describe the `engaged` response mode with the numbers actually in force (spec `rooms` §9.2), plus the five automatic-reply limits Settings offers (DOR-1430). The five are optional so a client can tell an older server that has no such panel from a server reporting a limit of zero',
+          'The two engaged-window ceilings, so the app can describe the `engaged` response mode with the numbers actually in force (spec `rooms` §9.2), plus the five automatic-reply limits Settings offers (DOR-1430). The five are optional so a client can tell an older server that has no such panel from a server reporting a limit of zero',
       }),
     welcomeBack: z
       .object({
         enabled: z.boolean().openapi({
           description:
-            'Whether agents may post to your team channel when you come back after being away. One of the two fields of this block the cockpit may write',
+            'Whether agents may post to your team channel when you come back after being away. One of the two fields of this block the app may write',
         }),
         offersEnabled: z.boolean().openapi({
           description:
-            'Whether a greeting may also carry a next-step offer. Writable from the cockpit, and on by default: an offer is the one part of a return that costs a model turn, because asking the agent is the only honest way to learn whether it has one, so the switch states that cost and turning it off is never undone by an upgrade or a reset',
+            'Whether a greeting may also carry a next-step offer. Writable from the app, and on by default: an offer is the one part of a return that costs a model turn, because asking the agent is the only honest way to learn whether it has one, so the switch states that cost and turning it off is never undone by an upgrade or a reset',
         }),
         absenceThresholdMinutes: z.number().int().openapi({
           description:
-            'How long you have to be away before coming back counts as a return, in minutes. Read-only here: the cockpit states this number in the sentence describing the switch, and an operator who changed it would otherwise be shown something false about their own install',
+            'How long you have to be away before coming back counts as a return, in minutes. Read-only here: the app states this number in the sentence describing the switch, and an operator who changed it would otherwise be shown something false about their own install',
         }),
         maxPosts: z.number().int().openapi({
           description:
@@ -5584,7 +5584,7 @@ export const ServerConfigSchema = z
         }),
       })
       .optional()
-      .openapi({ description: 'Cockpit UI preferences surfaced to the client' }),
+      .openapi({ description: 'The app’s display preferences, sent to the client' }),
     network: z
       .object({
         extraCaCertsPath: z.string().nullable().openapi({

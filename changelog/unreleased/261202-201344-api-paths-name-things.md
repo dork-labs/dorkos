@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(api): describe the remaining routes in the API document'
+  - 'feat(api): describe the host settings and sign-in routes in the API document'
 ---
 
 ### Changed
