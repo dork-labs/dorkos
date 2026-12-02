@@ -147,7 +147,7 @@ class ScriptedRelay {
 // Harness
 // ---------------------------------------------------------------------------
 
-function makeManifest(id = 'agent-backend'): AgentManifest {
+function makeManifest(id = '01JQXYZAGENTBACKEND0000000'): AgentManifest {
   return {
     workspace: { mode: 'home' },
     id,
@@ -244,7 +244,10 @@ describe('A2A gateway over the v1.0 wire', () => {
   it('completes a SendMessage turn with the accumulated text', async () => {
     relay.chunks = ['Hello ', 'from ', 'v1.'];
 
-    const response = await rpc('SendMessage', sendParams('Say hello.', 'agent-backend'));
+    const response = await rpc(
+      'SendMessage',
+      sendParams('Say hello.', '01JQXYZAGENTBACKEND0000000')
+    );
 
     expect(response.error).toBeUndefined();
     const task = (response.result as V1SendResult).task!;
@@ -256,13 +259,15 @@ describe('A2A gateway over the v1.0 wire', () => {
       mediaType: 'text/plain',
     });
     expect(task.status.message?.role).toBe('ROLE_AGENT');
-    expect(task.metadata).toEqual(expect.objectContaining({ agentId: 'agent-backend' }));
+    expect(task.metadata).toEqual(
+      expect.objectContaining({ agentId: '01JQXYZAGENTBACKEND0000000' })
+    );
   });
 
   it('persists the turn so GetTask returns its state and history', async () => {
     relay.chunks = ['Done.'];
 
-    const sent = await rpc('SendMessage', sendParams('Do a thing.', 'agent-backend'));
+    const sent = await rpc('SendMessage', sendParams('Do a thing.', '01JQXYZAGENTBACKEND0000000'));
     const task = (sent.result as V1SendResult).task!;
 
     const fetched = await rpc('GetTask', { id: task.id, historyLength: 10 });
@@ -279,7 +284,7 @@ describe('A2A gateway over the v1.0 wire', () => {
   it('routes a per-agent endpoint without metadata.agentId', async () => {
     relay.chunks = ['Bound.'];
 
-    const response = await fetch(`${baseUrl}/a2a/agents/agent-backend`, {
+    const response = await fetch(`${baseUrl}/a2a/agents/01JQXYZAGENTBACKEND0000000`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -319,7 +324,7 @@ describe('A2A gateway over the v1.0 wire', () => {
   it('fails the task with a delivery diagnostic when nothing is subscribed', async () => {
     relay.hasResponder = false;
 
-    const response = await rpc('SendMessage', sendParams('Hi.', 'agent-backend'));
+    const response = await rpc('SendMessage', sendParams('Hi.', '01JQXYZAGENTBACKEND0000000'));
 
     const task = (response.result as V1SendResult).task!;
     expect(task.status.state).toBe('TASK_STATE_FAILED');
@@ -334,7 +339,10 @@ describe('A2A gateway over the v1.0 wire', () => {
     relay.chunks = ['Hello ', 'real client.'];
 
     const factory = new ClientFactory({ transports: [new JsonRpcTransportFactory()] });
-    const client = await factory.createFromUrl(`${baseUrl}/a2a/agents/agent-backend/card`, '');
+    const client = await factory.createFromUrl(
+      `${baseUrl}/a2a/agents/01JQXYZAGENTBACKEND0000000/card`,
+      ''
+    );
 
     const result = await client.sendMessage({
       tenant: '',
@@ -412,8 +420,8 @@ describe('ListTasks scoping', () => {
     scoped.mount(
       createA2aGateway({
         agentRegistry: makeRegistry([
-          makeManifest('agent-backend'),
-          makeManifest('agent-frontend'),
+          makeManifest('01JQXYZAGENTBACKEND0000000'),
+          makeManifest('01JQXYZAGENTFR0NTEND000000'),
         ]),
         relay: scopedRelay as unknown as RelayCore,
         db: createTestDb(),
@@ -423,7 +431,7 @@ describe('ListTasks scoping', () => {
     );
 
     // One finished task per agent, each on its own endpoint.
-    for (const agentId of ['agent-backend', 'agent-frontend']) {
+    for (const agentId of ['01JQXYZAGENTBACKEND0000000', '01JQXYZAGENTFR0NTEND000000']) {
       const sent = await postTo(`/a2a/agents/${agentId}`, 'SendMessage', sendParams('Do a thing.'));
       expect(sent.error).toBeUndefined();
     }
@@ -434,11 +442,11 @@ describe('ListTasks scoping', () => {
   });
 
   it('returns only the bound agent’s tasks on the per-agent endpoint', async () => {
-    const listed = await listTasksAt('/a2a/agents/agent-backend');
+    const listed = await listTasksAt('/a2a/agents/01JQXYZAGENTBACKEND0000000');
 
     expect(listed.tasks).toHaveLength(1);
     expect(listed.tasks[0]!.metadata).toEqual(
-      expect.objectContaining({ agentId: 'agent-backend' })
+      expect.objectContaining({ agentId: '01JQXYZAGENTBACKEND0000000' })
     );
     // The count is scoped too — a total that counted the whole fleet would
     // page a caller through tasks it is never shown.
@@ -446,11 +454,11 @@ describe('ListTasks scoping', () => {
   });
 
   it('scopes to whichever agent the URL names', async () => {
-    const listed = await listTasksAt('/a2a/agents/agent-frontend');
+    const listed = await listTasksAt('/a2a/agents/01JQXYZAGENTFR0NTEND000000');
 
     expect(listed.tasks).toHaveLength(1);
     expect(listed.tasks[0]!.metadata).toEqual(
-      expect.objectContaining({ agentId: 'agent-frontend' })
+      expect.objectContaining({ agentId: '01JQXYZAGENTFR0NTEND000000' })
     );
   });
 
@@ -459,8 +467,8 @@ describe('ListTasks scoping', () => {
 
     expect(listed.totalSize).toBe(2);
     expect(listed.tasks.map((t) => t.metadata?.agentId).sort()).toEqual([
-      'agent-backend',
-      'agent-frontend',
+      '01JQXYZAGENTBACKEND0000000',
+      '01JQXYZAGENTFR0NTEND000000',
     ]);
   });
 
@@ -469,9 +477,11 @@ describe('ListTasks scoping', () => {
     // a listing scoped to one agent while a lookup hands over any task by id
     // is not a boundary, it is a speed bump.
     const fleetList = await listTasksAt('/a2a');
-    const frontendTask = fleetList.tasks.find((t) => t.metadata?.agentId === 'agent-frontend')!;
+    const frontendTask = fleetList.tasks.find(
+      (t) => t.metadata?.agentId === '01JQXYZAGENTFR0NTEND000000'
+    )!;
 
-    const wrongEndpoint = await postTo('/a2a/agents/agent-backend', 'GetTask', {
+    const wrongEndpoint = await postTo('/a2a/agents/01JQXYZAGENTBACKEND0000000', 'GetTask', {
       id: frontendTask.id,
     });
     expect(wrongEndpoint.error).toBeDefined();
@@ -479,7 +489,7 @@ describe('ListTasks scoping', () => {
 
     // Its own endpoint still answers, and so does the fleet endpoint — the
     // scoping must not have simply broken lookups.
-    const ownEndpoint = await postTo('/a2a/agents/agent-frontend', 'GetTask', {
+    const ownEndpoint = await postTo('/a2a/agents/01JQXYZAGENTFR0NTEND000000', 'GetTask', {
       id: frontendTask.id,
     });
     expect(ownEndpoint.error).toBeUndefined();
@@ -494,9 +504,12 @@ describe('ListTasks scoping', () => {
     // (below), and the per-agent endpoint OVERWRITES it. Without the
     // overwrite, a caller could stand on one agent's endpoint and read
     // another's tasks by naming it in the header.
-    const response = await fetch(`${scopedUrl}/a2a/agents/agent-backend`, {
+    const response = await fetch(`${scopedUrl}/a2a/agents/01JQXYZAGENTBACKEND0000000`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-dorkos-a2a-agent': 'agent-frontend' },
+      headers: {
+        'content-type': 'application/json',
+        'x-dorkos-a2a-agent': '01JQXYZAGENTFR0NTEND000000',
+      },
       body: JSON.stringify({
         jsonrpc: '2.0',
         id: ++rpcId,
@@ -508,7 +521,7 @@ describe('ListTasks scoping', () => {
 
     expect(listed.tasks).toHaveLength(1);
     expect(listed.tasks[0]!.metadata).toEqual(
-      expect.objectContaining({ agentId: 'agent-backend' })
+      expect.objectContaining({ agentId: '01JQXYZAGENTBACKEND0000000' })
     );
   });
 
@@ -518,7 +531,10 @@ describe('ListTasks scoping', () => {
     // becomes a way to ask the fleet endpoint questions in someone's name.
     const response = await fetch(`${scopedUrl}/a2a`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-dorkos-a2a-agent': 'agent-backend' },
+      headers: {
+        'content-type': 'application/json',
+        'x-dorkos-a2a-agent': '01JQXYZAGENTBACKEND0000000',
+      },
       body: JSON.stringify({
         jsonrpc: '2.0',
         id: ++rpcId,
@@ -590,7 +606,7 @@ describe('a token-gated deployment', () => {
 
     // The card never reaches the transport's fetch, so this dies at discovery.
     await expect(
-      factory.createFromUrl(`${guardedUrl}/a2a/agents/agent-backend/card`, '')
+      factory.createFromUrl(`${guardedUrl}/a2a/agents/01JQXYZAGENTBACKEND0000000/card`, '')
     ).rejects.toThrow();
   });
 
@@ -599,7 +615,10 @@ describe('a token-gated deployment', () => {
       transports: [new JsonRpcTransportFactory({ fetchImpl: authedFetch })],
       cardResolver: new DefaultAgentCardResolver({ fetchImpl: authedFetch }),
     });
-    const client = await factory.createFromUrl(`${guardedUrl}/a2a/agents/agent-backend/card`, '');
+    const client = await factory.createFromUrl(
+      `${guardedUrl}/a2a/agents/01JQXYZAGENTBACKEND0000000/card`,
+      ''
+    );
 
     const result = await client.sendMessage({
       tenant: '',

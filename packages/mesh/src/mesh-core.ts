@@ -69,8 +69,11 @@ export interface MeshOptions {
   /** Default scan root for namespace derivation. */
   defaultScanRoot?: string;
   /**
-   * The managed agents home directory (`${dorkHome}/agents`), holding DorkBot and installed
-   * agents, which the reconciler walks every pass (ADR-0043). Absent, it walks only scan roots.
+   * The managed agents home directory (`${dorkHome}/agents`). The reconciler
+   * walks it on every pass to rebuild the DB from files (ADR-0043) — it holds
+   * the system agent (DorkBot) and marketplace-installed agents. Optional:
+   * when absent, reconciler disk discovery still runs over recorded scan roots
+   * but skips the agents home dir.
    */
   agentsHomeDir?: string;
   /**

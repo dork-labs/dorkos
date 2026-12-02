@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   AGENT_ID_KEPT,
+  AGENT_ID_MOVED_BY_SERVER,
   AGENT_ID_REKEY,
   createDb,
   rekeyAgentRows,
@@ -53,6 +54,7 @@ function allColumns(): string[] {
 const classified = new Set([
   ...AGENT_ID_REKEY.flatMap(({ table, columns }) => columns.map((c) => `${table}.${c.column}`)),
   ...AGENT_ID_KEPT.map(({ table, column }) => `${table}.${column}`),
+  ...AGENT_ID_MOVED_BY_SERVER.map(({ table, column }) => `${table}.${column}`),
 ]);
 
 describe('the census of agent id columns', () => {
@@ -147,5 +149,27 @@ describe('rekeyAgentRows', () => {
         endpoint_hash: `relay.human.console.${OLD}`,
       },
     ]);
+  });
+
+  it('moves an id named deep inside a JSON column, and leaves other text alone', () => {
+    db.$client
+      .prepare(
+        `INSERT INTO activity_events (id, occurred_at, actor_type, actor_label, category, event_type, summary, metadata, created_at)
+         VALUES ('a1', '2026-12-01T00:00:00Z', 'user', 'A person', 'permissions', 'permissions.changed', 'Changed it', @metadata, '2026-12-01T00:00:00Z')`
+      )
+      .run({
+        metadata: JSON.stringify({
+          changes: [{ target: { agentId: OLD, note: `not ${OLD}` } }],
+        }),
+      });
+
+    rekeyAgentRows(db.$client, OLD, NEW);
+
+    const row = db.$client.prepare('SELECT metadata FROM activity_events').get() as {
+      metadata: string;
+    };
+    expect(JSON.parse(row.metadata)).toEqual({
+      changes: [{ target: { agentId: NEW, note: `not ${OLD}` } }],
+    });
   });
 });

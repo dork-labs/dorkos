@@ -31,7 +31,7 @@ export interface AgentIdColumn {
    */
   readonly when?: string;
   /** How the id is written in the value. Default `exact`. */
-  readonly form?: 'exact' | 'agent-prefixed' | 'relay-subject' | 'json-array';
+  readonly form?: 'exact' | 'agent-prefixed' | 'relay-subject' | 'json-array' | 'json-deep';
 }
 
 /** A table and its columns that are moved together, in one statement. */
@@ -58,7 +58,12 @@ export const AGENT_ID_REKEY: readonly AgentIdTable[] = [
   { table: 'a2a_tasks', columns: [id('agent_id')] },
   {
     table: 'activity_events',
-    columns: [id('actor_id', "actor_type = 'agent'"), id('resource_id', "resource_type = 'agent'")],
+    columns: [
+      id('actor_id', "actor_type = 'agent'"),
+      id('resource_id', "resource_type = 'agent'"),
+      // A permission change names its agent inside (`changes[].target.agentId`).
+      { column: 'metadata', form: 'json-deep' },
+    ],
   },
   { table: 'agent_connection_attachments', columns: [id('agent_id')] },
   { table: 'agent_connector_attachments', columns: [id('agent_id')] },
@@ -122,7 +127,10 @@ export const AGENT_ID_REKEY: readonly AgentIdTable[] = [
   { table: 'heartbeat_report_items', columns: [id('agent_id'), id('to_account')] },
   { table: 'heartbeat_state', columns: [id('agent_id')] },
   { table: 'notifications', columns: [id('agent_id'), id('subject_id', "subject_type = 'agent'")] },
-  { table: 'pulse_schedules', columns: [id('agent_id')] },
+  {
+    table: 'pulse_schedules',
+    columns: [id('agent_id'), { column: 'approved_by', form: 'json-deep' }],
+  },
   {
     table: 'relay_delivery_receipts',
     columns: [{ column: 'subject', form: 'relay-subject' }],
@@ -160,6 +168,26 @@ export const AGENT_ID_REKEY: readonly AgentIdTable[] = [
   { table: 'work_queue_item_authority', columns: [id('author_agent_id')] },
 ];
 
+/**
+ * Columns the server's boot step moves itself, because the move needs what only
+ * the server holds: a browser grant is signed with the server's binding key, so
+ * it is checked under the old id and signed again under the new one, and the
+ * agent's own browser profile (`agent-<id>`) is renamed with it.
+ */
+export const AGENT_ID_MOVED_BY_SERVER: readonly KeptAgentIdColumn[] = [
+  {
+    table: 'agent_browser_profile_agents',
+    column: 'agent_id',
+    why: 'a signed grant: checked under the old id and signed again under the new one',
+  },
+  {
+    table: 'agent_browser_profile_agents',
+    column: 'profile_id',
+    why: "the agent's own profile is `agent-<id>`, renamed with the agent",
+  },
+  { table: 'agent_browser_profiles', column: 'id', why: "the agent's own profile, `agent-<id>`" },
+];
+
 const HISTORY =
   'append-only history: SQLite refuses an update, and the audit entry links the two ids';
 
@@ -167,11 +195,10 @@ const HISTORY =
 export const AGENT_ID_KEPT: readonly KeptAgentIdColumn[] = [
   { table: 'audit_events', column: 'actor_id', why: HISTORY },
   { table: 'connector_usage_attempts', column: 'actor_id', why: HISTORY },
-  { table: 'connector_usage_attempts', column: 'agent_id', why: HISTORY },
   {
-    table: 'agent_browser_profile_agents',
+    table: 'connector_usage_attempts',
     column: 'agent_id',
-    why: 'a signed grant: the signature covers the old id, so the person grants the profile again',
+    why: `${HISTORY}. No limit counts it: spending limits count spending_runs, which moves`,
   },
   {
     table: 'connector_managed_authority_scopes',
@@ -241,6 +268,7 @@ function setExpression(column: AgentIdColumn): { set: string; match: string } {
       };
     }
     case 'json-array':
+    case 'json-deep':
       return { match: `${guard}instr(${c}, @old) > 0`, set: '' };
   }
 }
@@ -271,7 +299,7 @@ export function rekeyAgentRows(
   const moved: Record<string, number> = {};
   for (const { table, columns } of AGENT_ID_REKEY) {
     if (!tables.has(table)) continue;
-    const plain = columns.filter((column) => column.form !== 'json-array');
+    const plain = columns.filter((c) => c.form !== 'json-array' && c.form !== 'json-deep');
     let changed = 0;
     if (plain.length > 0) {
       const parts = plain.map(setExpression);
@@ -283,16 +311,31 @@ export function rekeyAgentRows(
         )
         .run({ old: oldId, new: newId }).changes;
     }
-    for (const column of columns.filter((c) => c.form === 'json-array')) {
-      changed += rekeyJsonArray(sqlite, table, column, oldId, newId);
+    for (const column of columns.filter((c) => c.form === 'json-array' || c.form === 'json-deep')) {
+      changed += rekeyJson(sqlite, table, column, oldId, newId);
     }
     if (changed > 0) moved[table] = changed;
   }
   return moved;
 }
 
-/** Replace `oldId` with `newId` inside a JSON array column, element by element. */
-function rekeyJsonArray(
+/** Every string equal to `oldId`, at any depth, as `newId`. */
+function swapDeep(value: unknown, oldId: string, newId: string): unknown {
+  if (value === oldId) return newId;
+  if (Array.isArray(value)) return value.map((item) => swapDeep(item, oldId, newId));
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, swapDeep(item, oldId, newId)])
+    );
+  }
+  return value;
+}
+
+/**
+ * Replace `oldId` with `newId` inside a JSON column: the elements of an array
+ * (`json-array`), or any string at any depth (`json-deep`).
+ */
+function rekeyJson(
   sqlite: Database.Database,
   table: string,
   column: AgentIdColumn,
@@ -306,14 +349,16 @@ function rekeyJsonArray(
   const write = sqlite.prepare(`UPDATE ${quote(table)} SET ${c} = ? WHERE rowid = ?`);
   let changed = 0;
   for (const row of rows) {
-    let list: unknown;
+    let parsed: unknown;
     try {
-      list = JSON.parse(row.value);
+      parsed = JSON.parse(row.value);
     } catch {
       continue;
     }
-    if (!Array.isArray(list) || !list.includes(oldId)) continue;
-    write.run(JSON.stringify(list.map((item) => (item === oldId ? newId : item))), row.rid);
+    if (column.form === 'json-array' && !Array.isArray(parsed)) continue;
+    const next = JSON.stringify(swapDeep(parsed, oldId, newId));
+    if (next === JSON.stringify(parsed)) continue;
+    write.run(next, row.rid);
     changed += 1;
   }
   return changed;

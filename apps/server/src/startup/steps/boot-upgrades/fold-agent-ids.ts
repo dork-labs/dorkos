@@ -6,17 +6,20 @@
  *
  * 1. {@link foldAgentIdsOnBoot} runs right after the database migrations and
  *    before every service. It installs the fold with this install's id, then
- *    moves each such agent's rows (`AGENT_ID_REKEY` in `@dorkos/db`) and writes
- *    one audit entry for it, all in one transaction per agent. It is triggered
- *    by an `agents` row whose id is not a ULID, which is gone once it commits.
+ *    moves each such agent's rows (`AGENT_ID_REKEY` in `@dorkos/db`) and its
+ *    browser grants, and writes one audit entry for it, all in one transaction
+ *    per agent. It is triggered by an `agents` row whose id is not a ULID,
+ *    which is gone once it commits. Without a readable install id it does
+ *    nothing: the fold stays uninstalled, so a non-ULID agent file reads as
+ *    nothing and that agent stays unregistered until the id is back.
  * 2. {@link finishAgentIdFoldOnBoot} runs once the Activity service exists and
- *    before Relay or Mesh start. It puts right what still names an old id on
- *    disk: the agent's `agent.json`, its Relay mailbox, the access rules, its
- *    Relay session and its chat bindings. It finds the old ids in the audit
- *    entries the first half wrote, and in any registered agent's file that still
- *    holds one, so a crash between the halves, or a folder that has gone,
- *    leaves nothing behind for good. Every step reads what is on disk first, so
- *    running it again does nothing.
+ *    before the permission stores, Relay or Mesh start. It puts right what still
+ *    names an old id outside the database (`agent-id-fold/stores.ts`), finding
+ *    the old ids in the audit entries the first half wrote, so a crash between
+ *    the halves, or a folder that has gone, leaves nothing behind for good. A
+ *    fold whose every store moved is recorded as done and not looked at again.
+ *    A permission store that cannot move holds the agent at its screen, so
+ *    nothing it touched widens.
  *
  * There is no undo: an older DorkOS reads a folded id like any other.
  *
@@ -25,78 +28,121 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { AGENT_ID_PATTERN } from '@dorkos/shared/dork-ref';
-import { foldAgentId } from '@dorkos/shared/agent-id-fold';
-import { readManifest } from '@dorkos/shared/manifest';
+import {
+  agentIdFoldConfigured,
+  foldAgentId,
+  FOLDED_AGENT_ID_PREFIX,
+} from '@dorkos/shared/agent-id-fold';
+import { writeFileAtomic } from '@dorkos/shared/atomic-write';
+import { MANIFEST_DIR, MANIFEST_FILE, readManifest } from '@dorkos/shared/manifest';
 import { auditEvents, eq, rekeyAgentRows, type Db } from '@dorkos/db';
-import { writeBackFoldedId, type AgentIdSet } from '@dorkos/mesh';
+import { patchJsonFile, writeBackFoldedId, type AgentIdSet } from '@dorkos/mesh';
 import { logger } from '../../../lib/logger.js';
-import { getOrCreateInstanceId } from '../../../lib/instance-id.js';
+import { configManager } from '../../../services/core/config-manager.js';
+import { readInstanceId } from '../../../lib/instance-id.js';
 import { configureAgentIdFold } from '../../../lib/identity/agent-id-fold.js';
 import { appendAuditRow } from '../../../services/audit/audit-append.js';
 import { SYSTEM_ACCOUNT_ID } from '../../../services/audit/account-ids.js';
 import type { ActivityService } from '../../../services/activity/activity-service.js';
 import type { ServerRefs } from '../../server-refs.js';
+import { moveBrowserGrants, readBindingKey } from './agent-id-fold/browser-grants.js';
+import { holdAgent, storeMovers } from './agent-id-fold/stores.js';
+import type {
+  AgentIdConfigPort,
+  AgentIdDiskContext,
+  FoldedAgentId,
+} from './agent-id-fold/types.js';
+
+export type { FoldedAgentId } from './agent-id-fold/types.js';
+export { AGENT_ID_CONFIG_KEYS, AGENT_ID_STORES } from './agent-id-fold/stores.js';
 
 /** The audit action each fold writes, and the record the disk half reads. */
 export const AGENT_ID_FOLDED_ACTION = 'agent.id_folded';
 
-/** One agent whose id was folded. */
-export interface FoldedAgentId {
-  readonly oldId: string;
-  readonly newId: string;
+/** Where the disk half records the folds it finished, so a later start skips them. */
+export const AGENT_ID_FOLDS_DONE_FILE = path.join('state', 'agent-id-folds.json');
+
+/** What the database half did. */
+export interface DatabaseFoldResult {
+  /** Agents moved to their folded id. */
+  readonly folded: FoldedAgentId[];
+  /** Agents left alone because another agent already holds their folded id (A1). */
+  readonly taken: string[];
+  /** Agents whose move failed; each keeps its old id and is tried again next start. */
+  readonly failed: string[];
 }
 
 /**
- * Install the fold and move every non-ULID agent's rows. Never throws: an agent
- * whose move fails keeps its old id and is tried again next boot.
+ * Install the fold and move every non-ULID agent's rows. Never throws.
  *
  * @param _refs - The server's live references, taken like every startup step's.
  * @param input.db - The migrated database.
  * @param input.dorkHome - DorkOS's data directory, for the install id.
- * @returns The agents folded this boot.
  */
 export async function foldAgentIdsOnBoot(
-  _refs: ServerRefs,
+  _refs: ServerRefs | undefined,
   input: { db: Db; dorkHome: string }
-): Promise<FoldedAgentId[]> {
-  configureAgentIdFold(await getOrCreateInstanceId(input.dorkHome));
-  return foldAgentIdsInDatabase(input.db);
+): Promise<DatabaseFoldResult> {
+  const none: DatabaseFoldResult = { folded: [], taken: [], failed: [] };
+  try {
+    const installId = await readInstanceId(input.dorkHome);
+    if (!installId) {
+      logger.warn(
+        '[Mesh] Agent ids are not folded this start: the install id could not be read. An agent ' +
+          'whose file names an id that is not a ULID stays unregistered until it can be.',
+        { event: 'mesh.identity.fold_unconfigured' }
+      );
+      return none;
+    }
+    configureAgentIdFold(installId);
+    return foldAgentIdsInDatabase(input.db, { dorkHome: input.dorkHome });
+  } catch (err) {
+    logger.error('[Mesh] The agent id fold could not run this start', {
+      event: 'mesh.identity.fold_boot_failed',
+      err: err instanceof Error ? err.message : String(err),
+    });
+    return none;
+  }
 }
 
 /**
  * Move every agent registered under a non-ULID id to its folded id, one
- * transaction per agent: its rows, then its audit entry (Security's A3).
- * The fold must already be installed.
+ * transaction per agent: its rows, its browser grants, then its audit entry
+ * (Security's A3). The fold must already be installed.
  *
  * @param db - The migrated database.
- * @returns The agents folded.
+ * @param opts.dorkHome - DorkOS's data directory, for the browser binding key.
  */
-export function foldAgentIdsInDatabase(db: Db): FoldedAgentId[] {
+export function foldAgentIdsInDatabase(db: Db, opts: { dorkHome: string }): DatabaseFoldResult {
   const sqlite = db.$client;
   const rows = sqlite.prepare('SELECT id, name, project_path AS path FROM agents').all() as {
     id: string;
     name: string;
     path: string;
   }[];
-  const folded: FoldedAgentId[] = [];
+  const result: DatabaseFoldResult = { folded: [], taken: [], failed: [] };
+  const key = readBindingKey(opts.dorkHome);
   for (const row of rows) {
     if (AGENT_ID_PATTERN.test(row.id)) continue;
     const newId = foldAgentId(row.id);
     if (newId === null) continue;
     // Security's A1: the agent that already holds the id keeps it, untouched.
     if (sqlite.prepare('SELECT 1 FROM agents WHERE id = ?').get(newId)) {
-      logger.warn('[Mesh] an agent keeps an id that is not a ULID: its folded id is taken', {
+      logger.warn('[Mesh] An agent keeps an id that is not a ULID: its folded id is taken', {
         event: 'mesh.identity.fold_taken',
         agentId: row.id,
         projectPath: row.path,
       });
+      result.taken.push(row.id);
       continue;
     }
+    const fold = { oldId: row.id, newId };
     try {
       db.transaction(
         (tx) => {
           sqlite.pragma('defer_foreign_keys = ON');
           const moved = rekeyAgentRows(sqlite, row.id, newId);
+          const browser = moveBrowserGrants(sqlite, fold, { key, projectPath: row.path });
           appendAuditRow(tx, {
             actor: { accountId: SYSTEM_ACCOUNT_ID, kind: 'system', name: 'DorkOS' },
             source: { surface: 'system' },
@@ -107,6 +153,14 @@ export function foldAgentIdsInDatabase(db: Db): FoldedAgentId[] {
             change: [
               { field: 'id', before: row.id, after: newId },
               ...Object.entries(moved).map(([table, n]) => ({ field: `rows.${table}`, after: n })),
+              ...(browser.moved || browser.dropped
+                ? [
+                    {
+                      field: 'browserGrants',
+                      after: { moved: browser.moved, dropped: browser.dropped },
+                    },
+                  ]
+                : []),
             ],
             reason: 'Its agent file named it by an id other computers cannot carry.',
             summary: `Gave ${row.name} a new id. Its rows and grants moved with it.`,
@@ -114,16 +168,17 @@ export function foldAgentIdsInDatabase(db: Db): FoldedAgentId[] {
         },
         { behavior: 'immediate' }
       );
-      folded.push({ oldId: row.id, newId });
+      result.folded.push(fold);
     } catch (err) {
-      logger.warn('[Mesh] could not move an agent to its folded id; it is tried again next boot', {
+      logger.warn('[Mesh] Could not move an agent to its folded id; it is tried again next start', {
         event: 'mesh.identity.fold_failed',
         agentId: row.id,
         err: err instanceof Error ? err.message : String(err),
       });
+      result.failed.push(row.id);
     }
   }
-  return folded;
+  return result;
 }
 
 /** Every old-to-new pair the audit log holds, oldest first. */
@@ -147,162 +202,176 @@ function foldsOnRecord(db: Db): FoldedAgentId[] {
   return folds;
 }
 
-/** Write `content` to `file` through a temporary file, so a crash leaves the old one whole. */
-async function writeAtomically(file: string, content: string): Promise<void> {
-  const temporary = `${file}.${process.pid}.fold.tmp`;
-  await fs.writeFile(temporary, content, 'utf-8');
-  await fs.rename(temporary, file);
+/** The folds already finished, by old id. */
+async function foldsDone(dorkHome: string): Promise<Set<string>> {
+  try {
+    const raw: unknown = JSON.parse(
+      await fs.readFile(path.join(dorkHome, AGENT_ID_FOLDS_DONE_FILE), 'utf-8')
+    );
+    return new Set(
+      Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string') : []
+    );
+  } catch {
+    return new Set();
+  }
 }
 
-/** Read and parse a JSON file, or `undefined` when it is absent or unreadable. */
-async function readJson(file: string): Promise<unknown> {
+/** The raw id an agent file holds, or `undefined` when there is none to read. */
+async function rawIdAt(projectPath: string): Promise<string | undefined> {
   try {
-    return JSON.parse(await fs.readFile(file, 'utf-8'));
+    const raw: unknown = JSON.parse(
+      await fs.readFile(path.join(projectPath, MANIFEST_DIR, MANIFEST_FILE), 'utf-8')
+    );
+    const id = (raw as { id?: unknown } | null)?.id;
+    return typeof id === 'string' ? id : undefined;
   } catch {
     return undefined;
   }
 }
 
-/** The last token of a Relay agent subject, swapped when it is `oldId`. */
-function foldedSubject(subject: string, fold: FoldedAgentId): string {
-  return subject.startsWith('relay.agent.') && subject.endsWith(`.${fold.oldId}`)
-    ? subject.slice(0, subject.length - fold.oldId.length) + fold.newId
-    : subject;
-}
-
-/** Move what an old mailbox still holds into the new one, then remove it. */
-async function moveMailboxes(mailboxes: string, fold: FoldedAgentId): Promise<void> {
-  let names: string[];
-  try {
-    names = await fs.readdir(mailboxes);
-  } catch {
-    return;
-  }
-  for (const name of names) {
-    const target = foldedSubject(name, fold);
-    if (target === name) continue;
-    for (const sub of ['tmp', 'new', 'cur', 'failed']) {
-      let files: string[];
-      try {
-        files = await fs.readdir(path.join(mailboxes, name, sub));
-      } catch {
-        continue;
-      }
-      await fs.mkdir(path.join(mailboxes, target, sub), { recursive: true, mode: 0o700 });
-      for (const file of files) {
-        await fs.rename(
-          path.join(mailboxes, name, sub, file),
-          path.join(mailboxes, target, sub, file)
-        );
-      }
-    }
-    await fs.rm(path.join(mailboxes, name), { recursive: true, force: true });
-  }
-}
-
-/** Point the access rules that name the old subject at the new one. */
-async function foldAccessRules(relayDir: string, fold: FoldedAgentId): Promise<void> {
-  const file = path.join(relayDir, 'access-rules.json');
-  const rules = await readJson(file);
-  if (!Array.isArray(rules)) return;
-  let changed = false;
-  const next = rules.map((rule: unknown) => {
-    if (typeof rule !== 'object' || rule === null) return rule;
-    const r = rule as { from?: unknown; to?: unknown };
-    const from = typeof r.from === 'string' ? foldedSubject(r.from, fold) : r.from;
-    const to = typeof r.to === 'string' ? foldedSubject(r.to, fold) : r.to;
-    if (from === r.from && to === r.to) return rule;
-    changed = true;
-    return { ...rule, from, to };
-  });
-  if (changed) await writeAtomically(file, JSON.stringify(next, null, 2));
-}
-
-/** Move the agent's Relay session (keyed by agent id) to the new id. */
-async function foldAgentSessions(relayDir: string, fold: FoldedAgentId): Promise<void> {
-  const file = path.join(relayDir, 'agent-sessions.json');
-  const sessions = await readJson(file);
-  if (typeof sessions !== 'object' || sessions === null || Array.isArray(sessions)) return;
-  const record = sessions as Record<string, unknown>;
-  if (!(fold.oldId in record)) return;
-  const { [fold.oldId]: moved, ...rest } = record;
-  await writeAtomically(
-    file,
-    JSON.stringify({ ...rest, [fold.newId]: rest[fold.newId] ?? moved }, null, 2)
-  );
-}
-
-/** Point the chat bindings that name the old id at the new one. */
-async function foldBindings(relayDir: string, fold: FoldedAgentId): Promise<void> {
-  const file = path.join(relayDir, 'bindings.json');
-  const store = (await readJson(file)) as { bindings?: unknown } | undefined;
-  if (!store || !Array.isArray(store.bindings)) return;
-  let changed = false;
-  const bindings = store.bindings.map((binding: unknown) => {
-    const b = binding as { agentId?: unknown } | null;
-    if (b?.agentId !== fold.oldId) return binding;
-    changed = true;
-    return { ...b, agentId: fold.newId };
-  });
-  if (changed) await writeAtomically(file, JSON.stringify({ ...store, bindings }, null, 2));
-}
-
 /**
- * The files outside the database that name an agent by id, and what the disk
- * half does with each. A test walks this list.
+ * Point the `reportsTo` and `createdBy` another agent's file names by the old id
+ * at the new one, editing only those values (M4).
  */
-export const AGENT_ID_FILES = {
-  'agent.json': 'written back with the folded id, and the old one under localNames',
-  'relay/mailboxes/<subject>': 'mail moved to the folded subject, the old mailbox removed',
-  'relay/access-rules.json': 'rules naming the old subject point at the folded one',
-  'relay/agent-sessions.json': "the agent's Relay session moves to the folded id",
-  'relay/bindings.json': 'chat bindings naming the old id point at the folded one',
-  'config.json folder approvals':
-    'lapse: keyed by id and digesting the agent file, so it asks again',
-} as const;
+async function moveReferences(projectPath: string, fold: FoldedAgentId): Promise<void> {
+  const file = path.join(projectPath, MANIFEST_DIR, MANIFEST_FILE);
+  let raw: Record<string, unknown>;
+  try {
+    raw = JSON.parse(await fs.readFile(file, 'utf-8')) as Record<string, unknown>;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw err;
+  }
+  const set: Record<string, string> = {};
+  if (raw.reportsTo === fold.oldId) set.reportsTo = fold.newId;
+  if (raw.createdBy === fold.oldId) set.createdBy = fold.newId;
+  if (Object.keys(set).length > 0) await patchJsonFile(file, { set });
+}
 
 /**
- * Put right every file that still names an old agent id. Never throws.
+ * Put right every store that still names an old agent id. Never throws.
  *
  * @param _refs - The server's live references, taken like every startup step's.
  * @param input.db - The database, for the audit entries and the agents.
- * @param input.relayDir - Relay's data directory.
+ * @param input.dorkHome - DorkOS's data directory.
  * @param input.activity - Where each written-back agent file gets its line.
+ * @param input.relayDir - Relay's data directory; the configured one when absent.
+ * @param input.config - `config.json`; the config manager when absent.
  */
 export async function finishAgentIdFoldOnBoot(
-  _refs: ServerRefs,
-  input: { db: Db; relayDir: string; activity: Pick<ActivityService, 'emit'> }
-): Promise<void> {
-  const folds = new Map<string, FoldedAgentId>();
-  for (const fold of foldsOnRecord(input.db)) folds.set(fold.oldId, fold);
-  const agents = input.db.$client.prepare('SELECT project_path AS path FROM agents').all() as {
-    path: string;
-  }[];
-  const onAgentIdSet = recordAgentIdSet(input.activity);
-  for (const { path: projectPath } of agents) {
-    const manifest = await readManifest(projectPath, logger);
-    const oldId = manifest?.localNames?.[0];
-    if (!manifest || oldId === undefined) continue;
-    folds.set(oldId, { oldId, newId: manifest.id });
-    await writeBackFoldedId(manifest, projectPath, { logger, onAgentIdSet });
+  _refs: ServerRefs | undefined,
+  input: {
+    db: Db;
+    dorkHome: string;
+    activity: Pick<ActivityService, 'emit'>;
+    relayDir?: string;
+    config?: AgentIdConfigPort;
   }
-  for (const fold of folds.values()) {
-    try {
-      await moveMailboxes(path.join(input.relayDir, 'mailboxes'), fold);
-      await foldAccessRules(input.relayDir, fold);
-      await foldAgentSessions(input.relayDir, fold);
-      await foldBindings(input.relayDir, fold);
-    } catch (err) {
-      logger.warn(
-        '[Relay] could not move what an old agent id still names; tried again next boot',
-        {
-          event: 'mesh.identity.fold_disk_failed',
+): Promise<void> {
+  if (!agentIdFoldConfigured()) return;
+  try {
+    await finishFolds({
+      ...input,
+      relayDir:
+        input.relayDir ?? configManager.get('relay').dataDir ?? path.join(input.dorkHome, 'relay'),
+      config: input.config ?? configManager,
+    });
+  } catch (err) {
+    logger.error('[Mesh] The agent id fold could not finish on disk this start', {
+      event: 'mesh.identity.fold_disk_failed',
+      err: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
+async function finishFolds(input: {
+  db: Db;
+  dorkHome: string;
+  relayDir: string;
+  config: AgentIdConfigPort;
+  activity: Pick<ActivityService, 'emit'>;
+}): Promise<void> {
+  const ctx: AgentIdDiskContext = {
+    dorkHome: input.dorkHome,
+    relayDir: input.relayDir,
+    config: input.config,
+  };
+  const sqlite = input.db.$client;
+  // Only agents whose id is folded can still have a file to write back.
+  const folded = sqlite
+    .prepare('SELECT id, project_path AS path FROM agents WHERE substr(id, 1, 10) = ?')
+    .all(FOLDED_AGENT_ID_PREFIX) as { id: string; path: string }[];
+  const onAgentIdSet = recordAgentIdSet(input.activity);
+  for (const agent of folded) {
+    const rawId = await rawIdAt(agent.path);
+    if (rawId === undefined || rawId === agent.id) continue;
+    const manifest = await readManifest(agent.path, logger);
+    if (manifest?.id === agent.id)
+      await writeBackFoldedId(manifest, agent.path, { logger, onAgentIdSet });
+  }
+
+  const done = await foldsDone(input.dorkHome);
+  const pending = foldsOnRecord(input.db).filter((fold) => !done.has(fold.oldId));
+  if (pending.length === 0) return;
+  const paths = (
+    sqlite.prepare('SELECT project_path AS path FROM agents').all() as { path: string }[]
+  ).map((row) => row.path);
+  for (const fold of pending) {
+    let finished = true;
+    let permissionFailed = false;
+    const home = folded.find((agent) => agent.id === fold.newId)?.path;
+    if (home !== undefined) {
+      const rawId = await rawIdAt(home);
+      if (rawId !== undefined && rawId !== fold.newId) finished = false;
+    }
+    for (const projectPath of paths) {
+      try {
+        await moveReferences(projectPath, fold);
+      } catch (err) {
+        finished = false;
+        logger.warn('[Mesh] Could not point an agent file at a folded id; tried again next start', {
+          event: 'mesh.identity.fold_reference_failed',
+          agentId: fold.newId,
+          projectPath,
+          err: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+    for (const [name, store] of storeMovers()) {
+      try {
+        await store.move!(ctx, fold);
+      } catch (err) {
+        finished = false;
+        permissionFailed ||= store.permission === true;
+        logger.warn(
+          '[Mesh] Could not move what an old agent id still names; tried again next start',
+          {
+            event: 'mesh.identity.fold_store_failed',
+            agentId: fold.newId,
+            store: name,
+            err: err instanceof Error ? err.message : String(err),
+          }
+        );
+      }
+    }
+    if (permissionFailed) {
+      // Fail closed: the agent's own settings are narrowed until its screen runs.
+      try {
+        await holdAgent(ctx, fold.newId);
+      } catch (err) {
+        logger.error('[Mesh] Could not hold an agent whose permissions did not move', {
+          event: 'mesh.identity.fold_hold_failed',
           agentId: fold.newId,
           err: err instanceof Error ? err.message : String(err),
-        }
-      );
+        });
+      }
     }
+    if (finished) done.add(fold.oldId);
   }
+  await writeFileAtomic(
+    path.join(input.dorkHome, AGENT_ID_FOLDS_DONE_FILE),
+    JSON.stringify([...done])
+  );
 }
 
 /**

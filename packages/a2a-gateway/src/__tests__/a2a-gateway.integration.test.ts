@@ -175,7 +175,7 @@ class FakeRelay {
 
 function makeManifest(overrides: Partial<AgentManifest> = {}): AgentManifest {
   return {
-    id: 'agent-backend',
+    id: '01JQXYZAGENTBACKEND0000000',
     name: 'backend-bot',
     description: 'Backend engineering agent',
     runtime: 'claude-code',
@@ -367,13 +367,19 @@ describe('A2A gateway integration (real JsonRpcTransportHandler + DefaultRequest
     it('per-agent endpoint binds the agent from the URL without metadata.agentId', async () => {
       relay.responder = streamingResponder(relay, ['Bound.']);
 
-      const { body } = await rpcAt('/a2a/agents/agent-backend', 'message/send', sendParams('Hi.'));
+      const { body } = await rpcAt(
+        '/a2a/agents/01JQXYZAGENTBACKEND0000000',
+        'message/send',
+        sendParams('Hi.')
+      );
 
       expect(body.error).toBeUndefined();
       const task = body.result as LegacyTask;
       expect(task.status.state).toBe('completed');
-      expect(task.metadata).toEqual(expect.objectContaining({ agentId: 'agent-backend' }));
-      expect(relay.agentSubjects).toEqual(['relay.agent.default.agent-backend']);
+      expect(task.metadata).toEqual(
+        expect.objectContaining({ agentId: '01JQXYZAGENTBACKEND0000000' })
+      );
+      expect(relay.agentSubjects).toEqual(['relay.agent.default.01JQXYZAGENTBACKEND0000000']);
     });
 
     it('per-agent endpoint 404s an unknown agent', async () => {
@@ -392,7 +398,10 @@ describe('A2A gateway integration (real JsonRpcTransportHandler + DefaultRequest
     it('completes the task with the full accumulated response text', async () => {
       relay.responder = streamingResponder(relay, ['Hello ', 'from ', 'the agent.']);
 
-      const response = await rpc('message/send', sendParams('Say hello.', 'agent-backend'));
+      const response = await rpc(
+        'message/send',
+        sendParams('Say hello.', '01JQXYZAGENTBACKEND0000000')
+      );
 
       expect(response.error).toBeUndefined();
       const task = response.result as LegacyTask;
@@ -405,7 +414,10 @@ describe('A2A gateway integration (real JsonRpcTransportHandler + DefaultRequest
     it('persists the task so tasks/get returns state and history', async () => {
       relay.responder = streamingResponder(relay, ['Done.']);
 
-      const sendResponse = await rpc('message/send', sendParams('Do a thing.', 'agent-backend'));
+      const sendResponse = await rpc(
+        'message/send',
+        sendParams('Do a thing.', '01JQXYZAGENTBACKEND0000000')
+      );
       const task = sendResponse.result as LegacyTask;
 
       const getResponse = await rpc('tasks/get', { id: task.id, historyLength: 10 });
@@ -421,7 +433,9 @@ describe('A2A gateway integration (real JsonRpcTransportHandler + DefaultRequest
       });
       expect(historyTexts).toContain('user:Do a thing.');
       expect(historyTexts).toContain('agent:Done.');
-      expect(loaded.metadata).toEqual(expect.objectContaining({ agentId: 'agent-backend' }));
+      expect(loaded.metadata).toEqual(
+        expect.objectContaining({ agentId: '01JQXYZAGENTBACKEND0000000' })
+      );
     });
 
     it('returns a failed task with a useful diagnostic for an unknown agent (not -32603)', async () => {
@@ -443,7 +457,7 @@ describe('A2A gateway integration (real JsonRpcTransportHandler + DefaultRequest
     it('returns a failed task with a delivery diagnostic when no responder is subscribed', async () => {
       relay.responder = undefined;
 
-      const response = await rpc('message/send', sendParams('Hi.', 'agent-backend'));
+      const response = await rpc('message/send', sendParams('Hi.', '01JQXYZAGENTBACKEND0000000'));
 
       expect(response.error).toBeUndefined();
       const task = response.result as LegacyTask;
@@ -467,7 +481,7 @@ describe('A2A gateway integration (real JsonRpcTransportHandler + DefaultRequest
         );
       };
 
-      const response = await rpc('message/send', sendParams('Hi.', 'agent-backend'));
+      const response = await rpc('message/send', sendParams('Hi.', '01JQXYZAGENTBACKEND0000000'));
 
       const task = response.result as LegacyTask;
       expect(task.status.state).toBe('failed');
@@ -483,7 +497,7 @@ describe('A2A gateway integration (real JsonRpcTransportHandler + DefaultRequest
       relay.responder = gate.responder;
 
       const sendResponse = await rpc('message/send', {
-        ...sendParams('Long-running job.', 'agent-backend'),
+        ...sendParams('Long-running job.', '01JQXYZAGENTBACKEND0000000'),
         configuration: { blocking: false },
       });
       expect(sendResponse.error).toBeUndefined();
@@ -517,7 +531,7 @@ describe('A2A gateway integration (real JsonRpcTransportHandler + DefaultRequest
       relay.responder = gate.responder;
 
       const sendResponse = await rpc('message/send', {
-        ...sendParams('Long-running job.', 'agent-backend'),
+        ...sendParams('Long-running job.', '01JQXYZAGENTBACKEND0000000'),
         configuration: { blocking: false },
       });
       const task = sendResponse.result as LegacyTask;
@@ -551,7 +565,7 @@ describe('A2A gateway integration (real JsonRpcTransportHandler + DefaultRequest
       const gate = gatedResponder(streamingResponder(relay, ['First answer.']));
       relay.responder = gate.responder;
       const turn1Response = await rpc('message/send', {
-        ...sendParams('First question.', 'agent-backend'),
+        ...sendParams('First question.', '01JQXYZAGENTBACKEND0000000'),
         configuration: { blocking: false },
       });
       const task = turn1Response.result as LegacyTask;
@@ -576,8 +590,8 @@ describe('A2A gateway integration (real JsonRpcTransportHandler + DefaultRequest
 
       // Both turns routed to the same agent subject
       expect(relay.agentSubjects).toEqual([
-        'relay.agent.default.agent-backend',
-        'relay.agent.default.agent-backend',
+        'relay.agent.default.01JQXYZAGENTBACKEND0000000',
+        'relay.agent.default.01JQXYZAGENTBACKEND0000000',
       ]);
 
       // History accumulated both user turns plus the follow-up answer
@@ -651,7 +665,7 @@ describe('A2A gateway integration (real JsonRpcTransportHandler + DefaultRequest
           jsonrpc: '2.0',
           id: ++rpcId,
           method: 'message/stream',
-          params: sendParams('Stream it.', 'agent-backend'),
+          params: sendParams('Stream it.', '01JQXYZAGENTBACKEND0000000'),
         }),
       });
 

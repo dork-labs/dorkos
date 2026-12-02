@@ -207,6 +207,7 @@ export * from './schema/index.js';
 export {
   AGENT_ID_REKEY,
   AGENT_ID_KEPT,
+  AGENT_ID_MOVED_BY_SERVER,
   rekeyAgentRows,
   type AgentIdColumn,
   type AgentIdTable,

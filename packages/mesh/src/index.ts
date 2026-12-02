@@ -20,7 +20,8 @@ export type { ScanEvent, ScanProgress, UnifiedScanOptions } from './discovery/ty
 // seam takes exactly this shape (DOR-1042).
 export type { AdoptedAgent } from './mesh-discovery.js';
 export { InsideRoomFilesError } from './mesh-discovery.js';
-export { writeBackFoldedId, type AgentIdSet } from './agent-id-write-back.js';
+export { writeBackFoldedId, patchJsonFile, type AgentIdSet } from './agent-id-write-back.js';
+export { patchRawJson, type RawJsonPatch } from './raw-json-patch.js';
 export { UNIFIED_EXCLUDE_PATTERNS } from './discovery/types.js';
 
 // Strategies

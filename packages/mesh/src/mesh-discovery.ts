@@ -1,7 +1,8 @@
 /**
  * Discovery and registration logic extracted from MeshCore.
  *
- * `discover()`, `register()`, `registerByPath()`, `registerInternal()` and `upsertAutoImported()`.
+ * Contains the `discover()` async generator, `register()`, `registerByPath()`,
+ * and the internal `registerInternal()` / `upsertAutoImported()` pipelines.
  *
  * @module mesh/mesh-discovery
  */
@@ -38,7 +39,8 @@ export const DEFAULT_REGISTRAR = 'mesh';
  * - `duplicate-id` — another directory still holds this manifest (or its state
  *   could not be read), so nothing was written anywhere.
  */
-export type AutoImportResult = 'registered' | 'relocated' | 'duplicate-id' | 'inside-room-files';
+export type AutoImportResult =
+  'registered' | 'relocated' | 'duplicate-id' | 'inside-room-files' | 'awaiting-fold';
 
 /**
  * Every duplicate manifest one scan refused, so the scan says it once.
@@ -363,7 +365,14 @@ async function adoptExistingManifest(
     );
   }
 
-  if ((await upsertAutoImported(manifest, projectPath, deps, scanRoot)) === 'duplicate-id') {
+  const imported = await upsertAutoImported(manifest, projectPath, deps, scanRoot);
+  if (imported === 'awaiting-fold') {
+    throw new Error(
+      `Refusing to register ${projectPath} now: its agent's id is moved to a new one the next ` +
+        `time DorkOS starts.`
+    );
+  }
+  if (imported === 'duplicate-id') {
     const incumbent = deps.registry.get(manifest.id);
     throw new Error(
       `Refusing to register ${projectPath}: ${manifestPath} names agent ${manifest.id}, which is ` +
@@ -725,7 +734,16 @@ export async function upsertAutoImported(
   // Upsert handles both new and existing agents — and refuses, writing nothing,
   // when this id already belongs to another directory.
   let outcome: AutoImportResult = 'registered';
-  if (deps.registry.upsert(entry) === 'duplicate-id') {
+  const upserted = deps.registry.upsert(entry);
+  if (upserted === 'awaiting-fold') {
+    deps.logger.warn('[mesh] an agent waits for its id to be moved at the next start', {
+      event: 'mesh.identity.awaiting_fold',
+      agentId: manifest.id,
+      projectPath,
+    });
+    return 'awaiting-fold';
+  }
+  if (upserted === 'duplicate-id') {
     const incumbent = deps.registry.get(manifest.id);
     // The row is what made `upsert` refuse, so it is there. Belt-and-braces
     // against a concurrent unregister between the two reads: with no incumbent

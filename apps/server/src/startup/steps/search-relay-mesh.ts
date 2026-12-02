@@ -2,6 +2,8 @@
  * Message search, the Tasks and Relay switches, RelayCore, and Mesh with its
  * startup reconciliation and the work that waits on it.
  *
+ * Moved out of `index.ts` unchanged; it runs at the same point in `start()`.
+ *
  * @module startup/steps/search-relay-mesh
  */
 import { selectSearchSources, SearchIndexer } from '../../services/search/index.js';

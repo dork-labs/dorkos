@@ -11,6 +11,12 @@
  * marketplace install telemetry created it first, and reusing the same file
  * keeps a single stable id per machine across all channels.
  *
+ * **The file now also carries agent identity, so it must never be reset.** An
+ * agent whose file names an id that is not a ULID gets one folded from this id
+ * (DOR-5604, `lib/identity/agent-id-fold.ts`): a new install id would fold the
+ * same file to a different agent. The fold reads it with
+ * {@link readInstanceId}, which never makes one.
+ *
  * @module lib/instance-id
  */
 
@@ -45,4 +51,20 @@ export async function getOrCreateInstanceId(dorkHome: string): Promise<string> {
   await fs.mkdir(dorkHome, { recursive: true });
   await fs.writeFile(filePath, id, 'utf8');
   return id;
+}
+
+/**
+ * Read the per-install UUID without ever making one: the agent id fold's salt
+ * (DOR-5604), which must stay the same for the life of the install.
+ *
+ * @param dorkHome - The resolved dorkHome path.
+ * @returns The id, or `undefined` when the file is missing, empty or unreadable.
+ */
+export async function readInstanceId(dorkHome: string): Promise<string | undefined> {
+  try {
+    const trimmed = (await fs.readFile(path.join(dorkHome, INSTANCE_ID_FILENAME), 'utf8')).trim();
+    return trimmed || undefined;
+  } catch {
+    return undefined;
+  }
 }

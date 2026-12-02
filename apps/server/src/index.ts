@@ -17,7 +17,6 @@ import { exitOnPortConflict } from './services/core/lifecycle/port-conflict.js';
 import { createSignalShutdown } from './lib/shutdown-signal.js';
 import { stopCloudLinkManager } from './services/core/auth/cloud-link.js';
 import { stopCreditsLifecycle } from './services/core/cloud/credits-inference.js';
-import path from 'node:path';
 import { configManager } from './services/core/config-manager.js';
 import { agentHomes, registeredAgents, wireGitGuardRoots } from './startup/agent-facts.js';
 import { logger, logError } from './lib/logger.js';
@@ -161,16 +160,22 @@ async function start() {
   /**
    * Which optional routers this boot actually mounted, reported as ONE line.
    *
-   * It used to be eleven `[X] Routes mounted` lines, a fifth of a healthy startup's
-   * output that nobody read. A person wants to know WHICH optional subsystems came up.
+   * It used to be eleven `[X] Routes mounted` lines, which was eleven lines to
+   * say "routes mounted" — a fifth of a healthy startup's whole output, none of
+   * it varying, and none of it something anybody has ever read. What a person
+   * wants to know is WHICH optional subsystems came up, and that is one line.
    */
   const mountedRouters: string[] = [];
-  // KEEP IN SYNC with `bootInProcessTestServer()` in `harness-boot.ts`, which mirrors the
-  // singleton wiring a driven turn needs (config store, boundary, DB + session-event store,
-  // runtime registration) with no compile-time link; its structural self-test goes red on drift.
+  // KEEP IN SYNC with `bootInProcessTestServer()` in `harness-boot.ts`: the
+  // eval harness mirrors the subset of this function's singleton wiring a
+  // driven turn needs (config store, boundary, DB + session-event store,
+  // runtime registration), with no compile-time link. If a new process-global
+  // singleton lands here and the turn path reads it, wire it there too — the
+  // harness's structural self-test is the tripwire that goes red on drift.
   //
-  // Startup runs as steps in `startup/steps/`; each returns what it built, every `upTo…`
-  // object carries it into the next step, and `refs` holds what shutdown needs.
+  // Startup runs as a sequence of steps in `startup/steps/`, in the order the inline
+  // code ran. Each step returns what it built; every `upTo…` object carries all of
+  // it into the next step, and `refs` holds what shutdown needs.
   const fromIndex = { PORT, logInstallSweep, shutdownServices, legacyRecordSweep, mountedRouters };
   // First, before any step that could check a path or start a turn (DOR-4928): until these
   // are registered the protected-path policy refuses every path and turn code honours no
@@ -205,8 +210,7 @@ async function start() {
   // Before anything reads an agent id: rows first, then what is on disk (DOR-5604).
   await foldAgentIdsOnBoot(refs, { db, dorkHome });
   const upToCoreStores = { ...upToDatabase, ...(await wireCoreStores(refs, upToDatabase)) };
-  const relayDir = configManager.get('relay').dataDir ?? path.join(dorkHome, 'relay');
-  await finishAgentIdFoldOnBoot(refs, { db, relayDir, activity: upToCoreStores.activityService });
+  await finishAgentIdFoldOnBoot(refs, { db, dorkHome, activity: upToCoreStores.activityService });
   const upToSessionServices = {
     ...upToCoreStores,
     ...(await wireSessionServices(refs, upToCoreStores)),

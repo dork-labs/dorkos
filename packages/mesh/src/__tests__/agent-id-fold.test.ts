@@ -159,4 +159,99 @@ describe('a hand-written agent id', () => {
     expect(mesh.get('someone-else')).toBeUndefined();
     mesh.close();
   });
+
+  it('writes back only the id, its old name and a missing face: every other byte stays', async () => {
+    const base = await makeTempDir();
+    const dir = path.join(base, 'odd');
+    await fs.mkdir(path.join(dir, MANIFEST_DIR), { recursive: true });
+    const before = [
+      '{',
+      '    "name":"support-bot" ,',
+      '    "id": "support-bot",',
+      '    "runtime": "claude-code",',
+      '    "registeredAt": "2026-12-01T00:00:00.000Z",',
+      '    "registeredBy": "a-person",',
+      '    "workspace": { "mode": "worktre", "base": "main" },',
+      '    "reportsTo": 42,',
+      '    "myNotes": "keep me"',
+      '}',
+      '',
+    ];
+    await fs.writeFile(path.join(dir, MANIFEST_DIR, MANIFEST_FILE), before.join('\n'));
+    const mesh = new MeshCore({ db, defaultScanRoot: base, logger: quietLogger() });
+
+    const registered = await mesh.registerByPath(dir, {});
+
+    const after = (await fs.readFile(path.join(dir, MANIFEST_DIR, MANIFEST_FILE), 'utf-8')).split(
+      '\n'
+    );
+    const face = seedAgentFace(OLD);
+    expect(after).toEqual([
+      ...before.slice(0, 2),
+      `    "id": "${registered.id}",`,
+      `    "localNames": ["${OLD}"],`,
+      `    "color": "${face.color}",`,
+      `    "icon": "${face.icon}",`,
+      ...before.slice(3),
+    ]);
+    mesh.close();
+  });
+
+  it('updates, moves and removes an agent by its old name at a local door', async () => {
+    const base = await makeTempDir();
+    const dir = path.join(base, 'support');
+    await handWritten(dir);
+    const mesh = new MeshCore({ db, defaultScanRoot: base, logger: quietLogger() });
+    const registered = await mesh.registerByPath(dir, {});
+
+    const updated = await mesh.update(OLD, { description: 'Answers the help desk.' });
+
+    expect(updated).toMatchObject({ id: registered.id, description: 'Answers the help desk.' });
+    expect((await onDisk(dir)).id).toBe(registered.id);
+    expect(mesh.agentRegistry.relocate(OLD, path.join(base, 'moved'))).toBe(true);
+    expect(mesh.getProjectPath(registered.id)).toBe(path.join(base, 'moved'));
+    expect(mesh.agentRegistry.remove(OLD)).toBe(true);
+    expect(mesh.get(registered.id)).toBeUndefined();
+    mesh.close();
+  });
+
+  it('keeps a row still under its old name in place until the boot fold moves it', async () => {
+    const base = await makeTempDir();
+    const dir = path.join(base, 'support');
+    await handWritten(dir);
+    db.$client
+      .prepare(
+        "INSERT INTO agents (id, name, runtime, project_path, registered_at, updated_at) VALUES (?, 'support-bot', 'claude-code', ?, '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')"
+      )
+      .run(OLD, dir);
+    const mesh = new MeshCore({ db, defaultScanRoot: base, logger: quietLogger() });
+
+    expect(await mesh.syncFromDisk(dir)).toBe('awaiting-fold');
+
+    expect(db.$client.prepare('SELECT id FROM agents').all()).toEqual([{ id: OLD }]);
+    expect((await onDisk(dir)).id).toBe(OLD);
+    mesh.close();
+  });
+
+  it("points another agent's reportsTo at the id its old name folds to", async () => {
+    const base = await makeTempDir();
+    const lead = path.join(base, 'lead');
+    const report = path.join(base, 'report');
+    await handWritten(lead);
+    await handWritten(report, {
+      id: '01JQXYZREP0RTAGENT00000000',
+      name: 'report',
+      reportsTo: OLD,
+      createdBy: 'a-person-account',
+    });
+    const mesh = new MeshCore({ db, defaultScanRoot: base, logger: quietLogger() });
+    const registered = await mesh.registerByPath(lead, {});
+    await mesh.registerByPath(report, {});
+
+    expect(mesh.get('01JQXYZREP0RTAGENT00000000')).toMatchObject({
+      reportsTo: registered.id,
+      createdBy: 'a-person-account',
+    });
+    mesh.close();
+  });
 });

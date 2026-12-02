@@ -516,9 +516,13 @@ export const AgentManifestSchema = z
     // Mutated only through the gated `mcp.*` capabilities, never the agent
     // PATCH surface — which is why it is absent from `AgentManifestUpdate`.
     mcpServers: z.array(ManagedMcpServerSchema).default([]),
-    // Absent reads as `{ mode: 'home' }`, as it always meant: the agent works in
-    // its own directory. `.catch()`-degraded on the `model`/`effort` precedent
-    // above, `.openapi(...)` outside it for the same reason.
+    // Absent reads as `{ mode: 'home' }` — every manifest written before this
+    // field existed keeps working, and keeps meaning what it already meant: the
+    // agent works in its own directory.
+    //
+    // `.catch()`-degraded on exactly the `model`/`effort` precedent above, and
+    // the `.openapi(...)` outside the `.catch()` is load-bearing for the same
+    // reason (the generator cannot see through a `ZodCatch`).
     //
     // Strictness was tried here first and bought nothing. On the axis that
     // matters — which directory a turn runs in — an unreadable manifest and a
