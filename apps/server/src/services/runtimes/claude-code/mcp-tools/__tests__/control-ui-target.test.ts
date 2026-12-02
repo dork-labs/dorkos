@@ -44,6 +44,8 @@ import { composeRegistry } from '../../../../core/capabilities/index.js';
 import { uiDomain } from '../../../../session/browser-seat/ui-capabilities.js';
 import { uiTurnFacts, type UiRoomTurn } from '../../../../session/browser-seat/ui-turn-facts.js';
 import { setRoomService } from '../../../../rooms/index.js';
+import { finishTargetedTurnsAtRunEnd } from '../../../../rooms/canvas/targeted-turn-end.js';
+import type { TurnRun } from '../../../../runs/index.js';
 import {
   disposeProjector,
   getOrCreateProjector,
@@ -69,6 +71,7 @@ const SESSION_ID = 'session-ana-1';
 const jsonDoc = (label: string) => ({ type: 'json', data: { label }, title: label });
 
 describe('control_ui target through the real MCP layer', () => {
+  let runEnded: (() => void) | undefined;
   let harness: RoomHarness;
   /** A channel Ana is in. */
   let backend: string;
@@ -85,6 +88,17 @@ describe('control_ui target through the real MCP layer', () => {
       runner: scriptedRunner(() => null),
     });
     setRoomService(harness.service);
+    // The run record's `watch`, heard as `wireRooms` wires it: a run ending closes the turn.
+    runEnded = undefined;
+    finishTargetedTurnsAtRunEnd(
+      {
+        watch: (hear) => {
+          runEnded = () => hear({ sessionId: SESSION_ID, status: 'ended' } as TurnRun);
+          return () => undefined;
+        },
+      },
+      harness.service.canvas
+    );
     backend = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA] },
       harness.viewer
@@ -167,9 +181,10 @@ describe('control_ui target through the real MCP layer', () => {
     return JSON.parse((text as { text: string }).text) as Record<string, unknown>;
   }
 
-  /** End the calling session's turn the way the projector really does. */
+  /** End the calling session's turn: its projector closes the window, and its run ends. */
   function endTurn(): void {
     getOrCreateProjector(SESSION_ID).ingest({ type: 'turn_end' } as never);
+    runEnded?.();
   }
 
   /** The canvas lines in one room's log. */
