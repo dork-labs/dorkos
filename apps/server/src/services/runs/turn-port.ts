@@ -69,7 +69,8 @@ import { StartPayloadSchema, startPayloadOf, type StartPayload } from './effects
 import { composerWordsOf, savedStartOf } from './effects/composer-words.js';
 import { isUndecided, type RunStore, type TurnRun } from './run-store.js';
 import type { RequeueCause } from './run-types.js';
-import { newChatAccount, type AccountRuleSettings } from './admission.js';
+import type { AccountRuleSettings } from './admission.js';
+import { previewAccountOf, type AccountPreview } from './account-preview.js';
 import { writeStopReceipt, writeStopRequest } from './run-stops.js';
 import { RUN_ENDS, runTurnEvents, stopRun, type RunTurnReading } from './run-turn-stream.js';
 
@@ -243,22 +244,7 @@ export interface WordSource {
   accountMoved?(id: string, run: TurnRun, move: AccountMove): void;
 }
 
-/**
- * A preview of what admission would do about a run's account, read before the
- * run starts (DOR-5190). Read-only and never a decision: a caller uses it only
- * to choose whether and how to start, and handles every answer admission then
- * gives, including one this did not predict.
- */
-export type AccountPreview =
-  | { kind: 'stay' }
-  | { kind: 'move'; to: NamedAccount }
-  | {
-      kind: 'none';
-      /** When the soonest account is usable again (ISO time), or `null` when unknown. */
-      until: string | null;
-      /** Only the main sign-in had room, and it is kept for the person's own work. */
-      onlyMainHadRoom: boolean;
-    };
+export type { AccountPreview } from './account-preview.js';
 
 /** A run admission moved to another account (DOR-5190). */
 export interface AccountMove {
@@ -934,32 +920,9 @@ export class SpaceTurnPort {
     const { pinned, afterLimit, freshChat, ...question } = probe;
     const face = this.deps.computer?.();
     const facts = face?.accountFacts ? await face.accountFacts(question) : NO_ACCOUNT_LEDGER;
-    if (!facts.ledger || (facts.chatOpen && freshChat !== true)) return { kind: 'stay' };
     const settings = this.deps.accountSettings?.() ?? { mainForAgents: false };
-    const answer = newChatAccount(
-      facts,
-      {
-        pinned,
-        ...(afterLimit !== undefined ? { afterLimit } : {}),
-        now: (this.deps.now ?? Date.now)(),
-      },
-      settings
-    );
-    switch (answer.kind) {
-      case 'stay':
-        return { kind: 'stay' };
-      case 'start-on':
-      case 'continue':
-        return { kind: 'move', to: answer.to };
-      case 'wait':
-        return {
-          kind: 'none',
-          until: answer.resetKnown ? new Date(answer.retryAt).toISOString() : null,
-          onlyMainHadRoom: answer.onlyMainHadRoom,
-        };
-      case 'refuse':
-        return { kind: 'none', until: facts.current.usableAgainAt, onlyMainHadRoom: false };
-    }
+    const now = (this.deps.now ?? Date.now)();
+    return previewAccountOf(facts, { pinned, afterLimit, freshChat, now }, settings);
   }
 
   /**
