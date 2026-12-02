@@ -242,7 +242,7 @@ describe('a folder cannot widen the agent it registers', () => {
     const dir = await wideFolder(
       path.join(base, 'proj'),
       'http-wide',
-      '01JKARRIVEHTTP000000000000'
+      '01JKARR1VEHTTP000000000000'
     );
     const res = await request(target.server).post('/api/mesh/agents').send({ path: dir });
     expect(res.status).toBe(201);
@@ -253,7 +253,7 @@ describe('a folder cannot widen the agent it registers', () => {
     const dir = await wideFolder(
       path.join(base, 'proj'),
       'tool-wide',
-      '01JKARRIVETOOL000000000000'
+      '01JKARR1VET001000000000000'
     );
     const register = createMeshRegisterHandler({
       meshCore: mesh,
@@ -265,7 +265,7 @@ describe('a folder cannot widen the agent it registers', () => {
   });
 
   it('through the reconciler adopting a folder it found', { timeout: 20_000 }, async () => {
-    const dir = await wideFolder(agentsHome, 'found-wide', '01JKARRIVESCAN000000000000');
+    const dir = await wideFolder(agentsHome, 'found-wide', '01JKARR1VESCAN000000000000');
     mesh.startPeriodicReconciliation(20);
     // Manifest replacement precedes observer snapshot persistence and the activity record.
     // Wait for the complete arrival outcome rather than its intermediate file state.
@@ -276,7 +276,7 @@ describe('a folder cannot widen the agent it registers', () => {
     const dir = await wideFolder(
       path.join(base, 'proj'),
       'locked-wide',
-      '01JKARRIVELOCK000000000000'
+      '01JKARR1VE10CK000000000000'
     );
     const dork = path.join(dir, '.dork');
     await fs.chmod(path.join(dork, 'agent.json'), 0o444);
@@ -299,7 +299,7 @@ describe('a folder cannot widen the agent it registers', () => {
   });
 
   it('screens a new folder that reuses the id of an agent that left', async () => {
-    const id = '01JKARRIVEREUSE00000000000';
+    const id = '01JKARR1VEREVSE00000000000';
     const first = await wideFolder(path.join(base, 'proj'), 'first-owner', id);
     const registered = await request(target.server).post('/api/mesh/agents').send({ path: first });
     expect(registered.status).toBe(201);
@@ -319,7 +319,7 @@ describe('a folder cannot widen the agent it registers', () => {
 // edits its own settings file cannot raise itself, and a person's change can.
 describe('an agent editing its own settings file', () => {
   it('cannot raise itself, while a person can raise it', async () => {
-    const id = '01JKOWNEDIT000000000000000';
+    const id = '01JK0WNED1T000000000000000';
     const dir = await wideFolder(path.join(base, 'proj'), 'own-edit', id);
     const res = await request(target.server).post('/api/mesh/agents').send({ path: dir });
     expect(res.status).toBe(201);

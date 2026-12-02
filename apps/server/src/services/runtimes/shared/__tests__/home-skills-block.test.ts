@@ -36,7 +36,7 @@ function agentHome(): AgentHome {
   fs.writeFileSync(
     path.join(home, '.dork', 'agent.json'),
     JSON.stringify({
-      id: 'skills-agent',
+      id: '01JQXYZSK111SAGENT00000000',
       name: 'skills-agent',
       description: 'Made up for a test',
       capabilities: [],

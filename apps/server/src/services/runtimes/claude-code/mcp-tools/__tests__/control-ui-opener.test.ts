@@ -20,6 +20,7 @@ import { uiActionRefusalMessage } from '../../../../session/browser-seat/ui-surf
 import {
   runtimeDocMcpFixture,
   docMcpPayload,
+  DOC_FIXTURE_AGENT_ID,
 } from '../../../../canvas/doc-channel/__tests__/runtime-doc-mcp-fixture.js';
 import { ClaudeConnectorTurnContext } from '../../connector-turn-context.js';
 import { createDorkOsToolServer } from '../index.js';
@@ -120,7 +121,7 @@ describe.each(OPENS)('Claude `control_ui` %s', (_action, args) => {
     const opened = await f.client.callTool({ name: 'control_ui', arguments: { ...args } });
     expect(opened).not.toHaveProperty('isError', true);
     const documentId = String(docMcpPayload(opened).documentId);
-    expect(f.http.channels.getChannel(documentId)?.openerAgentId).toBe('agent-1');
+    expect(f.http.channels.getChannel(documentId)?.openerAgentId).toBe(DOC_FIXTURE_AGENT_ID);
 
     const configured = await f.client.callTool(configureCall(f, documentId));
     expect(configured).not.toHaveProperty('isError', true);
@@ -153,7 +154,7 @@ it('rejects a caller-supplied opener before opening, then accepts the verified c
   expect(opened).not.toHaveProperty('isError', true);
   expect(apply).toHaveBeenCalledOnce();
   const documentId = String(docMcpPayload(opened).documentId);
-  expect(f.http.channels.getChannel(documentId)?.openerAgentId).toBe('agent-1');
+  expect(f.http.channels.getChannel(documentId)?.openerAgentId).toBe(DOC_FIXTURE_AGENT_ID);
   const configured = await f.client.callTool(configureCall(f, documentId));
   expect(configured).not.toHaveProperty('isError', true);
   expect(docMcpPayload(configured)).toEqual({ configured: true });

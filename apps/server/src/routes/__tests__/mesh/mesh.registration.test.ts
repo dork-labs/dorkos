@@ -172,7 +172,7 @@ describe('POST /api/mesh/agents', () => {
       await fs.mkdir(path.join(dir, '.dork'));
       await fs.writeFile(
         path.join(dir, '.dork', 'agent.json'),
-        JSON.stringify({ ...MOCK_MANIFEST, id: '01ANA0000000000000000000B' }),
+        JSON.stringify({ ...MOCK_MANIFEST, id: '01ANA0000000000000000000B0' }),
         'utf-8'
       );
 
@@ -191,6 +191,8 @@ describe('POST /api/mesh/agents', () => {
   // agent can call this door, and a file already there is someone's work.
   describe('the files a new agent starts with', () => {
     const file = (dir: string, name: string) => path.join(dir, '.dork', name);
+    /** The agent file on disk carries a ULID, as every agent id is (DOR-5604). */
+    const ON_DISK = { ...MOCK_MANIFEST, id: '01JQXYZAGENT1000000000000A' };
     const read = (dir: string, name: string) => fs.readFile(file(dir, name), 'utf-8');
     const lead = (dir: string) =>
       request(fixtureServer)
@@ -199,7 +201,7 @@ describe('POST /api/mesh/agents', () => {
     /** The registry writing the agent file it mints, as the real one does. */
     const mintsAgentFile = () =>
       meshCore.registerByPath.mockImplementation(async (dir: string) => {
-        const manifest = { ...MOCK_MANIFEST, displayName: 'Lead One', runtime: 'doe' };
+        const manifest = { ...ON_DISK, displayName: 'Lead One', runtime: 'doe' };
         await fs.mkdir(path.join(dir, '.dork'), { recursive: true });
         await fs.writeFile(file(dir, 'agent.json'), JSON.stringify(manifest), 'utf-8');
         return manifest;
@@ -234,7 +236,7 @@ describe('POST /api/mesh/agents', () => {
     it('writes nothing into a folder that already has an agent file', async () => {
       const dir = await tempDir();
       await fs.mkdir(path.join(dir, '.dork'));
-      await fs.writeFile(file(dir, 'agent.json'), JSON.stringify(MOCK_MANIFEST), 'utf-8');
+      await fs.writeFile(file(dir, 'agent.json'), JSON.stringify(ON_DISK), 'utf-8');
 
       const res = await request(fixtureServer).post('/api/mesh/agents').send({ path: dir });
 

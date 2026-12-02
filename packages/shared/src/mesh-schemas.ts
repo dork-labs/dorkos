@@ -26,6 +26,8 @@ import {
   type PermissionAreaId,
 } from './permissions/permission-schemas.js';
 import { AuditActorSchema } from './audit-schemas.js';
+import { AGENT_ID_PATTERN, DORK_ID_PATTERN } from './dork-ref.js';
+import { foldManifestIdentity } from './agent-id-fold.js';
 
 extendZodWithOpenApiOnce();
 
@@ -421,7 +423,12 @@ const UNREADABLE_BINDING_FALLBACK: AgentWorkspaceBinding = { mode: 'home' };
 
 export const AgentManifestSchema = z
   .object({
-    id: z.string().min(1).describe('ULID assigned at registration'),
+    id: z.string().regex(AGENT_ID_PATTERN).describe('ULID assigned at registration (DOR-5604)'),
+    localNames: z
+      .array(z.string().regex(DORK_ID_PATTERN))
+      .max(1)
+      .optional()
+      .describe('The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it.'),
     name: z.string().min(1),
     displayName: z.string().max(100).optional().openapi({
       description: 'Human-readable display name. Falls back to name (slug) when absent.',
@@ -509,13 +516,9 @@ export const AgentManifestSchema = z
     // Mutated only through the gated `mcp.*` capabilities, never the agent
     // PATCH surface — which is why it is absent from `AgentManifestUpdate`.
     mcpServers: z.array(ManagedMcpServerSchema).default([]),
-    // Absent reads as `{ mode: 'home' }` — every manifest written before this
-    // field existed keeps working, and keeps meaning what it already meant: the
-    // agent works in its own directory.
-    //
-    // `.catch()`-degraded on exactly the `model`/`effort` precedent above, and
-    // the `.openapi(...)` outside the `.catch()` is load-bearing for the same
-    // reason (the generator cannot see through a `ZodCatch`).
+    // Absent reads as `{ mode: 'home' }`, as it always meant: the agent works in
+    // its own directory. `.catch()`-degraded on the `model`/`effort` precedent
+    // above, `.openapi(...)` outside it for the same reason.
     //
     // Strictness was tried here first and bought nothing. On the axis that
     // matters — which directory a turn runs in — an unreadable manifest and a
@@ -685,8 +688,8 @@ export function foldLegacyPermissionFields(raw: unknown): unknown {
 }
 
 /**
- * {@link AgentManifestSchema} as it applies to a manifest read from a FILE: the
- * retired permission fields are folded first ({@link foldLegacyPermissionFields}).
+ * {@link AgentManifestSchema} as it applies to a manifest read from a FILE: a non-ULID id
+ * and the retired permission fields are folded first ({@link foldManifestIdentity}).
  *
  * A separate schema rather than a preprocess on `AgentManifestSchema` itself,
  * because that schema is embedded in MCP tool schemas and extended, picked and
@@ -695,7 +698,7 @@ export function foldLegacyPermissionFields(raw: unknown): unknown {
  * above is the same hazard). Every file read goes through this one.
  */
 export const AgentManifestFileSchema = z.preprocess(
-  foldLegacyPermissionFields,
+  (raw) => foldLegacyPermissionFields(foldManifestIdentity(raw)),
   AgentManifestSchema
 );
 

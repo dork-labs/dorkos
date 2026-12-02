@@ -241,6 +241,10 @@
       "types": "./src/agent-face.ts",
       "default": "./dist/agent-face.js"
     },
+    "./agent-id-fold": {
+      "types": "./src/agent-id-fold.ts",
+      "default": "./dist/agent-id-fold.js"
+    },
     "./logger": {
       "types": "./src/logger.ts",
       "default": "./dist/logger.js"

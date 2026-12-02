@@ -15,7 +15,10 @@ import type { ServerPrincipalProof } from '../../../../core/connections-lease/in
 import { composeRegistry } from '../../../../core/capabilities/index.js';
 import { setCanvasService, peekCanvasService } from '../../../../canvas/index.js';
 import { uiDomain } from '../../../../session/browser-seat/ui-capabilities.js';
-import { runtimeDocMcpFixture } from '../../../../canvas/doc-channel/__tests__/runtime-doc-mcp-fixture.js';
+import {
+  DOC_FIXTURE_AGENT_ID,
+  runtimeDocMcpFixture,
+} from '../../../../canvas/doc-channel/__tests__/runtime-doc-mcp-fixture.js';
 import { agentToolsTestServer } from '../../../connector-mcp/__tests__/agent-tools-test-server.js';
 import { startConnectorRuntimeMcpListener } from '../../../connector-mcp/listener.js';
 import { createDocFrameSdkProbe, type DocFrameSdkReady } from '../doc-frame-sdk-probe.js';
@@ -107,7 +110,7 @@ it('opens through the original UI tool and grants exact log-only routing through
   ]);
   try {
     const row = f.http.channels.getChannel(value.documentId)!;
-    expect(row.openerAgentId).toBe('agent-1');
+    expect(row.openerAgentId).toBe(DOC_FIXTURE_AGENT_ID);
     const routes = f.http.grants.getCurrentRoutes(value.documentId, 'fixture.changed', {
       surface: 'capability',
       principal: f.principal()!,

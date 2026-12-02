@@ -384,7 +384,7 @@ describe('the account a task followed before an edit (S-b)', () => {
     const home = await fs.mkdtemp(path.join(os.tmpdir(), 'dork-credits-agent-'));
     try {
       await writeManifest(home, {
-        id: '01JKCREDITSAGENT000000000',
+        id: '01JKCRED1TSAGENT0000000000',
         name: 'scout',
         description: '',
         runtime: 'claude-code',

@@ -78,7 +78,7 @@ describe('what an OpenCode turn carries', () => {
     await writeFile(
       path.join(agentDir, '.dork', 'agent.json'),
       JSON.stringify({
-        id: '01JAGENT0000000000000000',
+        id: '01JAGENT000000000000000000',
         name: 'researcher',
         description: 'Reads things carefully.',
         runtime: 'opencode',
@@ -143,7 +143,7 @@ describe('what an OpenCode turn carries', () => {
             '3f2b8c1e-9d4a-4b6f-8a1c-2e5d7f9b0a3c',
             'ses_test',
             // The chat's Mesh agent for signatures (DOR-5138), absent with no mesh.
-            mesh ? '01JAGENT0000000000000000' : undefined
+            mesh ? '01JAGENT000000000000000000' : undefined
           );
           promptBodies.push(req.body);
           return {};
@@ -210,7 +210,7 @@ describe('what an OpenCode turn carries', () => {
       getByPath: (dir: string) => {
         asked.push(dir);
         return dir === agentDir
-          ? { id: '01JAGENT0000000000000000', name: 'researcher' }
+          ? { id: '01JAGENT000000000000000000', name: 'researcher' }
           : undefined;
       },
       listWithPaths: () => [],

@@ -63,7 +63,7 @@ function registry(registered: string[]): RunExecutionRuntimes {
 /** The least manifest that validates. */
 const BASE_MANIFEST: AgentManifest = {
   workspace: { mode: 'home' },
-  id: 'run-execution-fixture',
+  id: '01JQXYZRVNEXECVT10NF1XTVRE',
   name: 'run-execution-fixture',
   description: '',
   runtime: 'claude-code',

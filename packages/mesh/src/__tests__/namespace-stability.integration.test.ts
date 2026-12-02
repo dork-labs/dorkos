@@ -38,7 +38,7 @@ async function makeTempDir(prefix: string): Promise<string> {
 function makeManifest(overrides: Partial<AgentManifest> = {}): AgentManifest {
   return {
     workspace: { mode: 'home' },
-    id: '01JKNSDRIFT0001',
+    id: '01JKNSDR1FT000100000000000',
     name: 'alpha',
     description: '',
     runtime: 'claude-code',
@@ -124,8 +124,8 @@ describe('managed-agent namespace stability (real MeshCore + RelayCore)', () => 
 
   it('gives two agents created in the app one Relay identity each, before and after reconcile', async () => {
     mesh = bootMesh();
-    const dirA = await scaffoldManagedAgent('alpha', { id: '01JKNSDRIFT000A' });
-    const dirB = await scaffoldManagedAgent('beta', { id: '01JKNSDRIFT000B' });
+    const dirA = await scaffoldManagedAgent('alpha', { id: '01JKNSDR1FT000A00000000000' });
+    const dirB = await scaffoldManagedAgent('beta', { id: '01JKNSDR1FT000B00000000000' });
 
     await mesh.syncFromDisk(dirA);
     await mesh.syncFromDisk(dirB);
@@ -143,8 +143,8 @@ describe('managed-agent namespace stability (real MeshCore + RelayCore)', () => 
         .sort()
     ).toEqual(subjectsAtCreation);
     expect(subjectsAtCreation).toEqual([
-      'relay.agent.alpha.01JKNSDRIFT000A',
-      'relay.agent.beta.01JKNSDRIFT000B',
+      'relay.agent.alpha.01JKNSDR1FT000A00000000000',
+      'relay.agent.beta.01JKNSDR1FT000B00000000000',
     ]);
   });
 
@@ -163,7 +163,7 @@ describe('managed-agent namespace stability (real MeshCore + RelayCore)', () => 
       namespace: 'dork',
       scanRoot: home,
     });
-    await relay.registerEndpoint('relay.agent.dork.01JKNSDRIFT0001');
+    await relay.registerEndpoint('relay.agent.dork.01JKNSDR1FT000100000000000');
     relay.addAccessRule({
       from: 'relay.agent.dork.*',
       to: 'relay.agent.dork.*',
@@ -183,7 +183,7 @@ describe('managed-agent namespace stability (real MeshCore + RelayCore)', () => 
     // No rules and no endpoint left behind for a namespace with zero agents.
     expect(rulesNaming('dork')).toEqual([]);
     expect(relay.listEndpoints().map((e) => e.subject)).toEqual([
-      'relay.agent.alpha.01JKNSDRIFT0001',
+      'relay.agent.alpha.01JKNSDR1FT000100000000000',
     ]);
     // A flip is now a signal, so it is said out loud exactly once.
     expect(logger.warn).toHaveBeenCalledWith(
@@ -278,13 +278,13 @@ describe('managed-agent namespace stability (real MeshCore + RelayCore)', () => 
     // — the shape that makes a namespace change look like it happened here.
     await writeManifest(
       dir,
-      makeManifest({ id: '01JKBRANCHSWAP01', name: 'incoming', namespace: 'other' })
+      makeManifest({ id: '01JKBRANCHSWAP010000000000', name: 'incoming', namespace: 'other' })
     );
     expect(await mesh.syncFromDisk(dir)).toBe('synced');
 
     // The new agent is in, and the old row is gone — that much is the registry's
     // existing overwrite behaviour.
-    expect(mesh.agentRegistry.getByPath(dir)?.id).toBe('01JKBRANCHSWAP01');
+    expect(mesh.agentRegistry.getByPath(dir)?.id).toBe('01JKBRANCHSWAP010000000000');
     expect(mesh.agentRegistry.getByPath(dir)?.namespace).toBe('other');
     expect(mesh.agentRegistry.get(displaced.id)).toBeUndefined();
 

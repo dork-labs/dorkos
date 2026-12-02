@@ -222,8 +222,8 @@
                   },
                   "agentId": {
                     "type": "string",
-                    "minLength": 1,
-                    "description": "ULID assigned at registration"
+                    "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+                    "description": "ULID assigned at registration (DOR-5604)"
                   }
                 },
                 "required": [

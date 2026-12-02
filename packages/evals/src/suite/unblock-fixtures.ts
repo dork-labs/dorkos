@@ -31,9 +31,9 @@ export async function writeUnblockAgent(
 ): Promise<void> {
   const manifest: AgentManifest = {
     workspace: { mode: 'home' },
-    id: `01JQXYZEVALUNBLOCK${name
+    id: `01JQXYZEVA1VNB10CK${name
       .toUpperCase()
-      .replace(/[^A-Z]/g, '')
+      .replace(/[^A-HJKMNP-TV-Z]/g, '')
       .padEnd(8, '0')
       .slice(0, 8)}`,
     name,

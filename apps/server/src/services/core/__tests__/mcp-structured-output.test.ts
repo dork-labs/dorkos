@@ -308,7 +308,7 @@ describe('mesh_list on /mcp seals its cursor to the request’s caller (DOR-5480
   // cursor an agent was given would go on for the person (and the reverse).
   const OLDER = {
     ...MANIFEST,
-    id: '01JX4MP1E0000000000000OLDR',
+    id: '01JX4MP1E000000000000001DR',
     registeredAt: '2026-11-01T00:00:00.000Z',
   };
   const deps = {

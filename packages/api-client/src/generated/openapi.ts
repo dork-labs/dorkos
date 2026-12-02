@@ -13350,8 +13350,10 @@ export interface components {
             callBudgetRemaining: number;
         };
         AgentManifest: {
-            /** @description ULID assigned at registration */
+            /** @description ULID assigned at registration (DOR-5604) */
             id: string;
+            /** @description The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it. */
+            localNames?: string[];
             name: string;
             /**
              * @description Human-readable display name. Falls back to name (slug) when absent.
@@ -15250,8 +15252,10 @@ export interface components {
         RegisterAgentRequest: {
             path: string;
             overrides?: {
-                /** @description ULID assigned at registration */
+                /** @description ULID assigned at registration (DOR-5604) */
                 id?: string;
+                /** @description The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it. */
+                localNames?: string[];
                 name?: string;
                 /**
                  * @description Human-readable display name. Falls back to name (slug) when absent.
@@ -49070,8 +49074,10 @@ export interface operations {
                 content: {
                     "application/json": {
                         agents: {
-                            /** @description ULID assigned at registration */
+                            /** @description ULID assigned at registration (DOR-5604) */
                             id: string;
+                            /** @description The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it. */
+                            localNames?: string[];
                             name: string;
                             /**
                              * @description Human-readable display name. Falls back to name (slug) when absent.
@@ -52440,8 +52446,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        /** @description ULID assigned at registration */
+                        /** @description ULID assigned at registration (DOR-5604) */
                         id: string;
+                        /** @description The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it. */
+                        localNames?: string[];
                         name: string;
                         /**
                          * @description Human-readable display name. Falls back to name (slug) when absent.
@@ -61908,7 +61916,7 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     kind: "registered-agent";
-                    /** @description ULID assigned at registration */
+                    /** @description ULID assigned at registration (DOR-5604) */
                     agentId: string;
                 };
             };

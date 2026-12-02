@@ -57,7 +57,7 @@ export const CONNECTION_REQUEST_POLICY = {
 async function seedMailAgent(sandbox: EvalSandbox): Promise<void> {
   const manifest: AgentManifest = {
     workspace: { mode: 'home' },
-    id: '01JQXYZEVALCONNECTREQUEST01',
+    id: '01JQXYZEVA1C0NNECTREQVEST0',
     name: 'inbox-helper',
     displayName: 'Inbox Helper',
     description: 'Helps with everyday email.',

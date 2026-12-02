@@ -39,7 +39,7 @@ export function cleanTempDirsAfterEach(): void {
 export function makeManifest(overrides: Partial<AgentManifest> = {}): AgentManifest {
   return {
     workspace: { mode: 'home' },
-    id: '01JKABC00001',
+    id: '01JKABC0000100000000000000',
     name: 'pre-registered',
     description: '',
     runtime: 'claude-code',

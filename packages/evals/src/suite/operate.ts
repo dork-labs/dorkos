@@ -179,7 +179,7 @@ async function seedSelfEditAgent(sandbox: EvalSandbox): Promise<void> {
   const traitBlock = renderTraits(DEFAULT_TRAITS);
   const manifest: AgentManifest = {
     workspace: { mode: 'home' },
-    id: '01JQXYZDORKBOTSELFEDIT0001',
+    id: '01JQXYZD0RKB0TSE1FED1T0001',
     name: SELF_EDIT_AGENT_SLUG,
     displayName: 'DorkBot',
     description: 'Your guide to DorkOS.',

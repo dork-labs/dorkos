@@ -18,6 +18,9 @@ import { createDocChannelDownstreamCapabilities } from '../downstream/capabiliti
 import { createDocChannelGrantCapabilities } from '../grant-capabilities.js';
 
 /** Portable test boundary; no inferred private database implementation types escape. */
+/** The fixture agent's id: a ULID, as every agent id is (DOR-5604). */
+export const DOC_FIXTURE_AGENT_ID = '01JQXYZDCF1XTVREAGENT00001';
+
 export interface RuntimeDocMcpFixture {
   db: Db;
   dir: string;
@@ -48,12 +51,12 @@ export async function runtimeDocMcpFixture(
     await fs.mkdir(join(dir, '.dork'));
     await fs.writeFile(
       join(dir, '.dork', 'agent.json'),
-      JSON.stringify({ id: 'agent-1', name: 'One', runtime })
+      JSON.stringify({ id: DOC_FIXTURE_AGENT_ID, name: 'One', runtime })
     );
     const now = new Date().toISOString();
     db.insert(agents)
       .values({
-        id: 'agent-1',
+        id: DOC_FIXTURE_AGENT_ID,
         name: 'One',
         runtime,
         projectPath: dir,
@@ -70,7 +73,7 @@ export async function runtimeDocMcpFixture(
       db,
       authority: {
         async authorizeTurn(input) {
-          const agent = db.select().from(agents).where(eq(agents.id, 'agent-1')).get();
+          const agent = db.select().from(agents).where(eq(agents.id, DOC_FIXTURE_AGENT_ID)).get();
           const session = db
             .select()
             .from(sessionMetadata)

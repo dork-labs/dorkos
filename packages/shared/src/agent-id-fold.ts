@@ -1,0 +1,111 @@
+/**
+ * One shape for an agent id (DOR-5604): a ULID, on disk, in the registry and on
+ * the wire.
+ *
+ * DorkOS mints a ULID for every agent it makes. An `agent.json` written by hand,
+ * by another tool or shipped in a package may carry any other string; such an
+ * id is folded, the moment the file is read, into a ULID derived from this
+ * install's id and the old one. Every reader of the file gets the same answer,
+ * a failed write-back or two racing scans give the same id again, and two
+ * installs that meet one hand-written id give two different agents. The old id
+ * is kept in the file as `localNames`, a record of what the agent was called;
+ * a local door (the API, the CLI, a tool on this computer) handed that old name
+ * folds it the same way and finds the agent. The wire never folds: there an id
+ * is a ULID or it is refused.
+ *
+ * A folded id's time part is all zeros (Security's S1): no DorkOS mint makes
+ * one, so a folded id is recognisable, nothing sorts it as newest, and nothing
+ * may read a creation time from an agent id, folded or not.
+ *
+ * Until the server installs the fold with this install's id
+ * (`configureAgentIdFold` in the server's `lib/identity/agent-id-fold.ts`), nothing is folded: a
+ * non-ULID manifest then fails to read, so no reader ever holds an id another
+ * reader would fold differently. This module holds no hashing of its own, so
+ * the browser can import the schemas that use it.
+ *
+ * @module shared/agent-id-fold
+ */
+import { AGENT_ID_PATTERN, DORK_ID_PATTERN } from './dork-ref.js';
+import { seedAgentFace } from './agent-face.js';
+
+/** The time part of every folded id: ten zeros, which no DorkOS mint makes. */
+export const FOLDED_AGENT_ID_PREFIX = '0000000000';
+
+let foldOnThisInstall: ((id: string) => string) | undefined;
+
+/**
+ * Install the fold. Called once by `configureAgentIdFold`; `undefined` removes
+ * it (tests only).
+ *
+ * @param fold - Maps a non-ULID id to its folded ULID on this install.
+ */
+export function installAgentIdFold(fold: ((id: string) => string) | undefined): void {
+  foldOnThisInstall = fold;
+}
+
+/** Whether the fold has been installed. */
+export function agentIdFoldConfigured(): boolean {
+  return foldOnThisInstall !== undefined;
+}
+
+/**
+ * The agent id an id names on this install: a ULID unchanged, anything else
+ * folded into a ULID with a zero time part.
+ *
+ * @param id - An agent id as written anywhere.
+ * @returns The ULID, or `null` when the id is not one and the fold is not
+ *   installed yet.
+ */
+export function foldAgentId(id: string): string | null {
+  if (AGENT_ID_PATTERN.test(id)) return id;
+  return foldOnThisInstall ? foldOnThisInstall(id) : null;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Settle the identity of a raw `agent.json` object before it is parsed.
+ *
+ * - An id that is not a ULID becomes its fold; the old id goes in `localNames`
+ *   when it fits the id grammar, and the face the app showed for the old id is
+ *   kept, so the agent looks the same.
+ * - `localNames` is only ever what the fold wrote (Security's A2): an entry is
+ *   kept only when it folds to the file's id, so a shipped or hand-written list
+ *   is dropped.
+ * - With no install id yet, a non-ULID id is left as it is, for the schema to
+ *   refuse.
+ *
+ * @param raw - The parsed JSON of an `agent.json`.
+ * @returns The object to parse.
+ */
+export function foldManifestIdentity(raw: unknown): unknown {
+  if (!isRecord(raw) || typeof raw.id !== 'string') return raw;
+  const { localNames: claimed, ...rest } = raw;
+  if (AGENT_ID_PATTERN.test(raw.id)) {
+    const kept = Array.isArray(claimed)
+      ? claimed.filter(
+          (name): name is string =>
+            typeof name === 'string' &&
+            DORK_ID_PATTERN.test(name) &&
+            !AGENT_ID_PATTERN.test(name) &&
+            foldAgentId(name) === raw.id
+        )
+      : [];
+    return kept.length === 1 ? { ...rest, localNames: kept } : rest;
+  }
+  const folded = foldAgentId(raw.id);
+  if (folded === null) return rest;
+  const face = seedAgentFace(raw.id, {
+    color: typeof raw.color === 'string' ? raw.color : undefined,
+    icon: typeof raw.icon === 'string' ? raw.icon : undefined,
+  });
+  return {
+    ...rest,
+    id: folded,
+    color: face.color,
+    icon: face.icon,
+    ...(DORK_ID_PATTERN.test(raw.id) ? { localNames: [raw.id] } : {}),
+  };
+}

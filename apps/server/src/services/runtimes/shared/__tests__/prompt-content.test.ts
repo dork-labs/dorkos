@@ -97,7 +97,7 @@ async function stageAgent(memory: string): Promise<void> {
   await writeFile(
     path.join(dork, 'agent.json'),
     JSON.stringify({
-      id: '01JAGENT0000000000000000',
+      id: '01JAGENT000000000000000000',
       name: 'researcher',
       displayName: 'Researcher',
       description: 'Reads things carefully.',

@@ -26,7 +26,7 @@ beforeEach(async () => {
   await writeFile(
     path.join(home, '.dork', 'agent.json'),
     JSON.stringify({
-      id: '01JSYNTHETIC0000000000000',
+      id: '01JSYNTHET1C00000000000000',
       name: 'helper',
       description: 'A synthetic agent.',
       runtime: 'doe',

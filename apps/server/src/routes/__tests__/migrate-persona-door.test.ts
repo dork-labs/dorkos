@@ -71,7 +71,7 @@ beforeEach(async () => {
   await initBoundary(root);
   initConfigManager(join(root, '.dork'));
   scout = join(root, 'scout');
-  await writeManifest(scout, manifestOf('agent-scout', 'scout'));
+  await writeManifest(scout, manifestOf('01JQXYZAGENTSC0VT000000000', 'scout'));
 });
 
 afterEach(() => {

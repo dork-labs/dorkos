@@ -105,7 +105,7 @@ describe('a directory that already has an identity is never a candidate', () => 
     const base = await makeTempDir();
     const primary = await makeDetectable(path.join(base, 'repo'));
     const copy = await makeDetectable(path.join(base, 'copy'));
-    const manifest = makeManifest('01ANA0000000000000000000A');
+    const manifest = makeManifest('01ANA0000000000000000000A0');
     await writeManifest(primary, manifest);
     await writeManifest(copy, manifest);
 
@@ -153,7 +153,7 @@ describe('a directory that already has an identity is never a candidate', () => 
     // agent list changes.
     const base = await makeTempDir();
     const locked = await makeDetectable(path.join(base, 'locked'));
-    await writeManifest(locked, makeManifest('01ANA0000000000000000000A'));
+    await writeManifest(locked, makeManifest('01ANA0000000000000000000A0'));
     const manifestFile = path.join(locked, MANIFEST_DIR, MANIFEST_FILE);
     await fs.chmod(manifestFile, 0o000);
 

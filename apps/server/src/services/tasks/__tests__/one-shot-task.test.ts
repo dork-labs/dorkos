@@ -43,7 +43,7 @@ function agentManager(): RuntimeDouble {
 }
 
 /** A made-up agent, paused. */
-const PAUSED_AGENT = { id: '01KPAUSEDAGENT000000000000', name: 'Sample' } as const;
+const PAUSED_AGENT = { id: '01KPAVSEDAGENT000000000000', name: 'Sample' } as const;
 
 describe('a one-shot task', () => {
   let db: Db;
@@ -174,7 +174,7 @@ describe('a one-shot task', () => {
       const home = path.join(dir, 'agent');
       await fs.mkdir(home, { recursive: true });
       await writeManifest(home, {
-        id: 'sample-media',
+        id: '01JQXYZSAMP1EMED1A00000000',
         name: 'sample-media',
         description: '',
         runtime: 'claude-code',

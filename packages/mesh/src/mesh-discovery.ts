@@ -1,8 +1,7 @@
 /**
  * Discovery and registration logic extracted from MeshCore.
  *
- * Contains the `discover()` async generator, `register()`, `registerByPath()`,
- * and the internal `registerInternal()` / `upsertAutoImported()` pipelines.
+ * `discover()`, `register()`, `registerByPath()`, `registerInternal()` and `upsertAutoImported()`.
  *
  * @module mesh/mesh-discovery
  */
@@ -17,6 +16,7 @@ import type { DenialList } from './denial-list.js';
 import { subjectForAgent, type RelayBridge } from './relay-bridge.js';
 import { resolveNamespace, normalizeNamespace } from './namespace-resolver.js';
 import { unifiedScan } from './discovery/unified-scanner.js';
+import { writeBackFoldedId, type AgentIdWriteBackDeps } from './agent-id-write-back.js';
 import type { ScanEvent, UnifiedScanOptions } from './discovery/types.js';
 import {
   writeManifest,
@@ -106,7 +106,7 @@ export interface AdoptedAgent {
 }
 
 /** Dependencies required by discovery and registration functions. */
-export interface DiscoveryDeps {
+export interface DiscoveryDeps extends AgentIdWriteBackDeps {
   registry: AgentRegistry;
   denialList: DenialList;
   relayBridge: RelayBridge;
@@ -123,7 +123,6 @@ export interface DiscoveryDeps {
    * it registers — see {@link isInsideRoomFiles}.
    */
   roomFilesDir?: string;
-  logger: import('@dorkos/shared/logger').Logger;
   generateUlid: ReturnType<typeof monotonicFactory>;
   /**
    * Called once for each agent a scan adopts that this machine had never
@@ -758,8 +757,9 @@ export async function upsertAutoImported(
     }
   }
 
-  // Ensure Relay endpoint exists
+  // Ensure Relay endpoint exists; then a folded id is written back to its file, once (DOR-5604).
   await deps.relayBridge.registerAgent(manifest, projectPath, namespace, effectiveScanRoot);
+  await writeBackFoldedId(manifest, projectPath, deps);
 
   // The new identity is live before the old one is taken down, so the agent is
   // never momentarily unaddressable.

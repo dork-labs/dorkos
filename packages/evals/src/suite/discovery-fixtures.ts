@@ -91,9 +91,9 @@ export async function writeDiscoveryAgent(
 ): Promise<void> {
   const manifest: AgentManifest = {
     workspace: { mode: 'home' },
-    id: `01JQXYZEVALDISCOV${name
+    id: `01JQXYZEVA1D1SC0V${name
       .toUpperCase()
-      .replace(/[^A-Z]/g, '')
+      .replace(/[^A-HJKMNP-TV-Z]/g, '')
       .padEnd(9, '0')
       .slice(0, 9)}`,
     name,

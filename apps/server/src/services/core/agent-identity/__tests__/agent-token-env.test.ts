@@ -33,7 +33,7 @@ async function writeAgentManifest(agentDir: string, displayName = 'New Agent'): 
   await writeFile(
     path.join(agentDir, '.dork', 'agent.json'),
     JSON.stringify({
-      id: 'agent-new',
+      id: '01JQXYZAGENTNEW00000000000',
       name: 'new-agent',
       displayName,
       description: '',

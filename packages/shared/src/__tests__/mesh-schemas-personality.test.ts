@@ -8,7 +8,7 @@ import {
 
 // Minimal valid manifest fixture
 const baseManifest = {
-  id: 'agent-001',
+  id: '01JQXYZAGENT00000000000001',
   name: 'test-agent',
   runtime: 'claude-code' as const,
   registeredAt: new Date().toISOString(),
@@ -38,7 +38,7 @@ describe('AgentManifestSchema — traits field', () => {
 describe('AgentManifestSchema — existing manifests without personality fields still parse', () => {
   it('parses a minimal manifest without traits or conventions', () => {
     const result = AgentManifestSchema.parse(baseManifest);
-    expect(result.id).toBe('agent-001');
+    expect(result.id).toBe('01JQXYZAGENT00000000000001');
     expect(result.traits).toBeUndefined();
     expect(result.conventions).toBeUndefined();
   });

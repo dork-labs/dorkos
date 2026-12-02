@@ -1,9 +1,7 @@
 /**
  * Drizzle-backed agent registry for the Mesh module.
  *
- * Persists registered agent manifests in the consolidated DorkOS database,
- * providing fast lookup by ULID or project path. Uses Drizzle ORM query
- * builders against the `agents` table defined in @dorkos/db.
+ * Persists agent manifests in the `agents` table of @dorkos/db, for lookup by ULID or path.
  *
  * @module mesh/agent-registry
  */
@@ -12,6 +10,7 @@ import { agents } from '@dorkos/db';
 import type { Db } from '@dorkos/db';
 import type { AgentManifest, AgentRuntime } from '@dorkos/shared/mesh-schemas';
 import { EffortLevelSchema } from '@dorkos/shared/schemas';
+import { foldAgentId } from '@dorkos/shared/agent-id-fold';
 import { computeHealthStatus } from './health.js';
 
 // === Types ===
@@ -390,13 +389,18 @@ export class AgentRegistry {
   }
 
   /**
-   * Look up an agent by ULID.
+   * Look up an agent by ULID. A local door: an id that is not one is folded the
+   * way its `agent.json` was (DOR-5604), so an old name finds its agent.
    *
-   * @param id - The agent's ULID
+   * @param id - The agent's ULID, or the name it had before its id was folded
    * @returns The agent entry, or undefined if not found
    */
   get(id: string): AgentRegistryEntry | undefined {
-    const rows = this.db.select().from(agents).where(eq(agents.id, id)).all();
+    const rows = this.db
+      .select()
+      .from(agents)
+      .where(eq(agents.id, foldAgentId(id) ?? id))
+      .all();
     const row = rows[0];
     return row ? this.rowToEntry(row) : undefined;
   }

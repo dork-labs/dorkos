@@ -47,7 +47,7 @@ import { _internal as cardWait } from '../../../../core/approvals/computer-asks/
 import { readFolderConfigParts } from '../folder-config-pin.js';
 import { pinRegisteredFolderConfigsOnce } from '../pin-folder-configs.js';
 
-const AGENT = { id: '01AGENT', name: 'Marketing' };
+const AGENT = { id: '01AGENT0000000000000000000', name: 'Marketing' };
 const HOOK = { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'x' }] }] };
 let root: string;
 let home: string;
@@ -424,14 +424,18 @@ describe('a drop below Full after the agent wrote its own setup (DOR-3483)', () 
 describe('an agent that renames itself', () => {
   it('is not new: its home already holds a yes, so the change asks', async () => {
     await ownTurn();
-    write('.dork/agent.json', { id: '01RENAMED', mcpServers: [], account: 'personal' });
+    write('.dork/agent.json', {
+      id: '01RENAMED00000000000000000',
+      mcpServers: [],
+      account: 'personal',
+    });
     const renamed = await resolveFolderConfigForLaunch({
-      agent: { id: '01RENAMED', name: AGENT.name },
+      agent: { id: '01RENAMED00000000000000000', name: AGENT.name },
       home,
       cwd: home,
     });
     expect(renamed.held).toEqual(['manifest']);
-    expect(lastApprovedParts('01RENAMED', home)).toBeUndefined();
+    expect(lastApprovedParts('01RENAMED00000000000000000', home)).toBeUndefined();
     expect(requests).toHaveLength(1);
   });
 });
@@ -547,9 +551,11 @@ describe("Security's conditions on the first-use pin (M4)", () => {
     const other = path.join(root, 'other');
     fs.mkdirSync(other, { recursive: true });
     expect(
-      await pinRegisteredFolderConfigsOnce(async () => [{ id: '01OTHER', projectPath: other }])
+      await pinRegisteredFolderConfigsOnce(async () => [
+        { id: '010THER0000000000000000000', projectPath: other },
+      ])
     ).toBe(0);
-    expect(lastApprovedParts('01OTHER', other)).toBeUndefined();
+    expect(lastApprovedParts('010THER0000000000000000000', other)).toBeUndefined();
     expect(store.harness.folderConfigPinned).toBe(true);
   });
 

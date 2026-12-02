@@ -12322,8 +12322,17 @@
         "properties": {
           "id": {
             "type": "string",
-            "minLength": 1,
-            "description": "ULID assigned at registration"
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+            "description": "ULID assigned at registration (DOR-5604)"
+          },
+          "localNames": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "maxItems": 1,
+            "description": "The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it."
           },
           "name": {
             "type": "string",
@@ -19273,8 +19282,17 @@
             "properties": {
               "id": {
                 "type": "string",
-                "minLength": 1,
-                "description": "ULID assigned at registration"
+                "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+                "description": "ULID assigned at registration (DOR-5604)"
+              },
+              "localNames": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                },
+                "maxItems": 1,
+                "description": "The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it."
               },
               "name": {
                 "type": "string",
@@ -100118,8 +100136,17 @@
                         "properties": {
                           "id": {
                             "type": "string",
-                            "minLength": 1,
-                            "description": "ULID assigned at registration"
+                            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+                            "description": "ULID assigned at registration (DOR-5604)"
+                          },
+                          "localNames": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                            },
+                            "maxItems": 1,
+                            "description": "The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it."
                           },
                           "name": {
                             "type": "string",
@@ -105489,8 +105516,17 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "minLength": 1,
-                      "description": "ULID assigned at registration"
+                      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+                      "description": "ULID assigned at registration (DOR-5604)"
+                    },
+                    "localNames": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                      },
+                      "maxItems": 1,
+                      "description": "The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it."
                     },
                     "name": {
                       "type": "string",

@@ -53,7 +53,7 @@ const SESSION_METADATA = {
 
 /** A single known agent the fake `MeshCore` serves. */
 const AGENT: AgentManifest = {
-  id: '01JXAMPLE0000000000000TEST',
+  id: '01JXAMP1E0000000000000TEST',
   name: 'resource-test-bot',
   description: 'Fixture agent for resource tests',
   runtime: 'claude-code',

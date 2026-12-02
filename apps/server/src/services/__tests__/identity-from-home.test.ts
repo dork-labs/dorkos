@@ -111,7 +111,7 @@ const HOME: Identity = {
 };
 
 /** The id both sides' agent files carry. */
-const HOME_AGENT_ID = '01JANAHOMEAGENT0000000000';
+const HOME_AGENT_ID = '01JANAH0MEAGENT00000000000';
 
 let scratch: string;
 let home: string;
