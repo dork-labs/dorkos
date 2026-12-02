@@ -62,6 +62,7 @@ import type { SessionEventStore } from './session-event-store.js';
 import { getMessageQueueStore, toQueuedMessage } from './message-queue-store.js';
 import { chatRowsPort } from './chat-rows/chat-rows-port.js';
 import { aliasTurnLevel } from '../core/turn-power/turn-levels.js';
+import { ACTIVITY_FANOUT_THROTTLE_MS } from '@dorkos/shared/constants';
 import { getStagedContextStore } from './staged-context-store.js';
 import { getSessionLimitStore, withSessionLimitStore } from './fleet/session-limit-store.js';
 import {
@@ -132,21 +133,6 @@ export const CAPABILITY_HOLD_PAUSE_GRACE_MS = 30_000;
  * running. This is the honest bound until it lands.
  */
 export const SUBAGENT_SILENCE_TIMEOUT_MS = 15 * 60_000;
-
-/**
- * Shortest gap between two fan-outs that exist only to report a NEW tool
- * ({@link SessionStatus.activity}).
- *
- * A busy turn starts tools several times a second, and every fan-out here
- * becomes an SSE frame on every connected client, for every session in the
- * fleet. Two seconds is slow enough that the wire cost is a rounding error and
- * fast enough that a person watching a sidebar sees the row change while the
- * tool is still running.
- *
- * It throttles NEW activity only. Clearing one is never delayed — see
- * {@link SessionStateProjector.ingest}.
- */
-export const ACTIVITY_FANOUT_THROTTLE_MS = 2_000;
 
 /**
  * A sign-in card the projector is carrying past its own turn (DOR-1004), plus

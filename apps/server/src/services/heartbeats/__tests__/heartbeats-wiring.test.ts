@@ -27,21 +27,10 @@ vi.mock('../../core/config-manager.js', () => ({
 const role = vi.hoisted(() => ({ value: 'computer' as 'computer' | 'hub' | 'agent-computer' }));
 vi.mock('../../../lib/server-role.js', () => ({ currentServerRole: () => role.value }));
 
-const lifecycle = vi.hoisted(() => ({
-  listeners: [] as Array<(event: { phase: string; sessionId: string; messageId: string }) => void>,
-}));
-
-vi.mock('../../session/message-dispatcher.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../session/message-dispatcher.js')>()),
-  onDispatchLifecycle: (listener: (typeof lifecycle.listeners)[number]) => {
-    lifecycle.listeners.push(listener);
-    return () => undefined;
-  },
-}));
-
 import { startHeartbeats, stopHeartbeats } from '../heartbeats-wiring.js';
 import { wakeAgent } from '../event-wakes.js';
 import { isBeatTurn, registerBeatTurn, resetBeatTurns } from '../beat-turns.js';
+import type { SpaceTurnPort, TurnRun } from '../../runs/index.js';
 
 /** Tell the wiring the setting changed. */
 function changed(): void {
@@ -64,7 +53,6 @@ beforeEach(() => {
 afterEach(() => {
   stopHeartbeats();
   resetBeatTurns();
-  lifecycle.listeners = [];
   vi.useRealTimers();
 });
 
@@ -128,25 +116,48 @@ describe('startHeartbeats', () => {
   });
 
   it("treats a turn started by another message in a beat chat as that message's, not the beat's", () => {
+    // The space face's `watch`, heard as the run record moves.
+    const hearers: Array<(run: TurnRun) => void> = [];
+    const port = {
+      watch: (hear: (run: TurnRun) => void) => {
+        hearers.push(hear);
+        return () => undefined;
+      },
+    } as unknown as SpaceTurnPort;
+    const moved = (run: Partial<TurnRun>): void => {
+      const full = {
+        sessionId: 'beat-chat',
+        openedBy: 'caller',
+        startedAt: null,
+        deliveredAt: null,
+        ...run,
+      } as TurnRun;
+      for (const hear of hearers) hear(full);
+    };
     startHeartbeats({
       origins: {},
       db: createTestDb(),
       meshCore: () => undefined,
-      turnPort: () => undefined,
+      turnPort: () => port,
       rooms: { postFromTool: vi.fn() } as never,
       roomAuthors: { resolveAgent: vi.fn() } as never,
       notifyDm: undefined,
       relay: () => undefined,
       todoPromises: { observe: () => () => undefined, list: () => [] } as never,
     });
+    // A beat names its run by its message id before it starts.
     registerBeatTurn('beat-chat', { agentId: 'agent-juno', beatId: 'b1', messageId: 'beat-msg' });
-    for (const listener of lifecycle.listeners) {
-      listener({ phase: 'started', sessionId: 'beat-chat', messageId: 'beat-msg' });
-    }
+    moved({ id: 'beat-msg', status: 'running', startedAt: 'a', deliveredAt: 'a' });
     expect(isBeatTurn('beat-chat')).toBe(true);
-    for (const listener of lifecycle.listeners) {
-      listener({ phase: 'started', sessionId: 'beat-chat', messageId: 'person-msg' });
-    }
+    // A turn the agent opened by itself carried no message.
+    moved({ id: 'wake', status: 'running', openedBy: 'runtime', startedAt: 'b', deliveredAt: 'b' });
+    expect(isBeatTurn('beat-chat')).toBe(true);
+    // A person's start a pause held: started, then back in line, words never delivered.
+    moved({ id: 'person-msg', status: 'started', startedAt: 'c' });
+    moved({ id: 'person-msg', status: 'queued', startedAt: 'c' });
+    expect(isBeatTurn('beat-chat')).toBe(true);
+    // Their words reach the agent: the turn is theirs.
+    moved({ id: 'person-msg', status: 'running', startedAt: 'd', deliveredAt: 'd' });
     expect(isBeatTurn('beat-chat')).toBe(false);
   });
 

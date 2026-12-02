@@ -195,7 +195,7 @@ import { query } from '@anthropic-ai/claude-agent-sdk';
 import { buildClaudeAgentSdkPluginsArray } from '../../messaging/plugin-activation.js';
 import { buildSystemPromptAppend } from '../../messaging/context-builder.js';
 import { AUTO_DOWNGRADE_STATUS } from '../../messaging/permission-mode-guard.js';
-import { TURN_NOT_STARTED_CODE } from '../../../../session/launch/turn-not-started.js';
+import { TURN_NOT_STARTED_CODE } from '@dorkos/shared/constants';
 import { extensionSkillPluginRoots } from '../../../../core/skills-ledger/skill-plugin-roots.js';
 import { validateBoundaryOrDorkHome } from '../../../../../lib/boundary.js';
 import { SESSIONS } from '../../../../../config/constants.js';
