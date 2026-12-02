@@ -113,9 +113,11 @@ async function openCodeTurn(sessionId: string, run: () => void) {
     agentPath: '/agents/a',
     canonicalCwd: '/work/a',
   });
+  const binding = { current: true };
   const hold = loopbackHold(
     { resolveToolTurn: async () => ({ read: () => turn.read()! }) as unknown as RuntimeToolCaller },
-    approvals
+    approvals,
+    () => binding.current
   );
   const server: McpServer = await agentToolsTestServer(
     registryWith(run),
@@ -130,7 +132,7 @@ async function openCodeTurn(sessionId: string, run: () => void) {
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await Promise.all([client.connect(clientTransport), server.connect(serverTransport)]);
   const cards = () => delivered.filter((event) => event.type === 'capability_approval_required');
-  return { client, cards };
+  return { client, cards, binding };
 }
 
 beforeEach(() => {
@@ -192,6 +194,26 @@ describe('a marked OpenCode turn keeps its marks through the port (M1)', () => {
     approvals.deny(ids[1]!);
     await second;
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it('a yes for a call whose binding was revoked mid-hold runs nothing: not_your_run (C10-5d)', async () => {
+    const carried = fresh();
+    await ran(carried, { permissionCeiling: CARRIED_OUTSIDER_LEVEL });
+    const run = vi.fn();
+    const { client, cards, binding } = await openCodeTurn(carried, run);
+
+    const answer = client.callTool({ name: 'probe_execute_write', arguments: {} });
+    await vi.waitFor(() => expect(cards()).toHaveLength(1));
+    // Revoked with no renewal since, so the turn itself has not ended.
+    binding.current = false;
+    const approvalId = (cards()[0] as unknown as { data: { approval: { approvalId: string } } })
+      .data.approval.approvalId;
+    approvals.grant(approvalId);
+
+    // The port's not_your_run, as the agent reads it.
+    expect(JSON.stringify(await answer)).toContain('not part of a running turn of yours');
+    expect(run).not.toHaveBeenCalled();
+    expect(approvals.claimVerdictDelivery(approvalId)).toBe(true);
   });
 
   it('the same call on an unmarked turn runs with no card', async () => {

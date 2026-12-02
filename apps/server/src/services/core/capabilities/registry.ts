@@ -690,6 +690,8 @@ export function composeRegistry(
         // an action that can raise a card and declares its subject gets a card
         // that says WHICH thing it is about.
         const subject = await resolveApprovalSubject(capability.approvalSubject, parsed);
+        // A call that ended across the awaits above spends no token and runs nothing (C10-5d).
+        supplied.signal?.throwIfAborted();
         const { decision, remember } = packageReviews.gate({
           // A read raises no card by its tier; a paid one that must ask does.
           action:
