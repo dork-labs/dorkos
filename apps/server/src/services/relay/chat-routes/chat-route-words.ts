@@ -34,6 +34,10 @@ export const CHAT_ROUTE_TOOL_REFUSALS: Readonly<Record<string, ChatRouteRefusal>
   RELAY_CHAT_ROUTE_WIDENS: { code: 'chat_route_widens', detail: WIDENS_SENTENCE },
   RELAY_CHAT_ROUTE_MOVE_ALONE: { code: 'invalid_request', detail: MOVE_ALONE },
   RELAY_CHAT_ROUTE_NEEDS_IDS: { code: 'invalid_request', detail: CREATE_NEEDS_IDS },
+  RELAY_CHAT_ROUTE_CREATE_ONLY: {
+    code: 'invalid_request',
+    detail: 'A chat route keeps its connection and chat kind. Send those only for a new route.',
+  },
   RELAY_CHAT_ROUTE_CONNECTION_UNKNOWN: {
     code: 'invalid_request',
     detail: 'That connection doesn’t exist.',

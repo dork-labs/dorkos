@@ -162,7 +162,7 @@ const WRITE_ERRORS = {
   400: {
     description:
       '`invalid_request`: an unknown connection or agent, a move sent with other changes, ' +
-      'or a channel with no single chat.',
+      'a channel with no single chat, or a connection or chat kind sent for a stored route.',
   },
   403: {
     description: `\`chat_route_widens\`: the change widens the route; send it to ${WIDEN_PATH}.`,
@@ -253,11 +253,24 @@ function storedRoute(deps: CapabilityDeps, id: string) {
   return stored;
 }
 
+/**
+ * Refuse a change to a stored route that names a new route's own fields: a
+ * route keeps its connection and the chat kind its claim recorded.
+ *
+ * @param input - The widening door's input, naming a stored route.
+ */
+function refuseCreateOnlyFields(input: WidenInputValue): void {
+  if (input.adapterId !== undefined || input.platformChatType !== undefined) {
+    refuseChatRoute('RELAY_CHAT_ROUTE_CREATE_ONLY');
+  }
+}
+
 /** Whether a widening-door call widens, judged on the server's own state. */
 function widensNow(deps: CapabilityDeps, input: WidenInputValue): boolean {
   if (input.bindingId === undefined) {
     return input.adapterId === undefined || createWidens(createRequestOf(input)).length > 0;
   }
+  refuseCreateOnlyFields(input);
   // A move always asks; an id that names no route is held so the sheet refuses it.
   if (input.agentId !== undefined) return true;
   const stored = chatRouteManagerOf(deps).getBindingStore()?.getById(input.bindingId);
@@ -315,6 +328,7 @@ export const widenChatRouteCapability = defineCapability({
     if (input.bindingId === undefined) {
       return createChatRoute(writes, createRequestOf(input), caller, true);
     }
+    refuseCreateOnlyFields(input);
     // Held: the route must be the one the sheet showed. Not held: it must still not widen.
     const held = context.heldState;
     const asShown: ChatRouteGuard | undefined =

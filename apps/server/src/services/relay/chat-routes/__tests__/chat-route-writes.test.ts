@@ -203,3 +203,57 @@ describe('changing and moving a chat route', () => {
     expect(store.getById(id)?.agentId).toBe('agent-a');
   });
 });
+
+describe('turning a chat route into a room channel and back', () => {
+  let id: string;
+  const unbridge = vi.fn(async (bindingId: string) => {
+    await store.update(bindingId, { bridge: 'off', roomId: null });
+  });
+  /** A lifecycle whose bridge sets the room, then runs `during` as the mint finishes. */
+  const lifecycle = (during: () => Promise<void> = async () => undefined) => ({
+    bridge: vi.fn(async ({ bindingId }: { bindingId: string }) => {
+      await store.update(bindingId, { bridge: 'room', roomId: 'room-1' });
+      await during();
+      return { id: 'room-1', adopted: false };
+    }),
+    unbridge,
+  });
+  beforeEach(async () => {
+    id = (await store.create({ adapterId: 'tg', agentId: 'agent-a', chatId: '1' })).id;
+  });
+
+  it('turns it off only while the route is still the one judged', async () => {
+    await store.update(id, { bridge: 'room', roomId: 'room-1' });
+    const deps = writes({ getBridgeLifecycle: () => lifecycle() });
+    expect(await codeOf(updateChatRoute(deps, id, { bridge: 'off' }, {}, () => false))).toBe(
+      'RELAY_CHAT_ROUTE_CHANGED'
+    );
+    expect(unbridge).not.toHaveBeenCalled();
+    await updateChatRoute(deps, id, { bridge: 'off' }, {}, () => true);
+    expect(store.getById(id)?.bridge).toBe('off');
+  });
+
+  it('writes the change’s other fields after the room only while the route is unchanged', async () => {
+    const changedMeanwhile = writes({
+      getBridgeLifecycle: () =>
+        lifecycle(() => store.update(id, { label: 'Changed' }).then(() => undefined)),
+    });
+    const unchanged = (current: { label: string }) => current.label === '';
+    expect(
+      await codeOf(
+        updateChatRoute(changedMeanwhile, id, { bridge: 'room', canInitiate: true }, {}, unchanged)
+      )
+    ).toBe('RELAY_CHAT_ROUTE_CHANGED');
+    expect(store.getById(id)?.canInitiate).toBe(false);
+  });
+
+  it('writes the change’s other fields after the room when nothing moved', async () => {
+    const deps = writes({ getBridgeLifecycle: () => lifecycle() });
+    await updateChatRoute(deps, id, { bridge: 'room', canInitiate: true }, {}, () => true);
+    expect(store.getById(id)).toMatchObject({
+      bridge: 'room',
+      roomId: 'room-1',
+      canInitiate: true,
+    });
+  });
+});

@@ -1,7 +1,7 @@
 /**
  * The one rule for whether a chat route change widens who outside may start
  * turns (A1 ruling R6): each field alone, a narrowing, a field nobody
- * classified, and a new route judged against the narrowest one.
+ * classified, and a new route judged against the default new route.
  */
 import { describe, expect, it } from 'vitest';
 import { CreateBindingRequestSchema, type AdapterBinding } from '@dorkos/shared/relay-schemas';
@@ -89,7 +89,7 @@ describe('a change to a stored chat route', () => {
 describe('a new chat route', () => {
   const NEW = { adapterId: 'tg', agentId: 'agent-a', chatId: '789' };
 
-  it('does not widen at the narrowest settings', () => {
+  it('does not widen at the default new route’s settings', () => {
     expect(createWidens(NEW)).toEqual([]);
     expect(createWidens({ ...NEW, permissionMode: 'default', canReply: true })).toEqual([]);
   });
@@ -104,7 +104,7 @@ describe('a new chat route', () => {
   });
 
   // The baseline is hand-written; a changed schema default must turn this red, never move it.
-  it('is judged against exactly the route a bare connection and agent get today', () => {
+  it('is judged against the default new route: what a bare connection and agent get today', () => {
     const bare = { adapterId: 'tg', agentId: 'agent-a' };
     const made = CreateBindingRequestSchema.parse(bare);
     for (const [key, value] of Object.entries(NEW_CHAT_ROUTE)) {
