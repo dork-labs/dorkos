@@ -82,6 +82,11 @@ export const CHAT_AND_APP_PROBLEM_CODES = [
     status: 400,
     title: 'DorkOS doesn’t know what kind of chat this is.',
   },
+  /**
+   * A chat route change that lets more people outside reach an agent, sent to a
+   * door that takes only changes that don't: it waits for the owner instead.
+   */
+  { code: 'chat_route_widens', status: 403, title: 'That change waits for the owner.' },
   /** A paused chat route runs nothing, tests included: resume it first. */
   { code: 'chat_route_paused', status: 409, title: 'This chat route is paused.' },
   /** An outside service's request whose signature, timestamp or sender didn't check out. */

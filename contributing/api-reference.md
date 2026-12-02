@@ -1369,51 +1369,34 @@ Get a single binding by ID.
 
 ### POST /api/relay/bindings
 
-Create a new adapter-agent binding. Zod-validated via `CreateBindingRequestSchema`.
+Create a new adapter-agent binding (`relay.create_binding`, the `binding_create` tool's own act). Takes the fields of `CreateBindingRequestSchema`; `adapterId` and `agentId` are required, everything else defaults to the narrowest new route (`permissionMode: 'default'`, `canInitiate: false`, `bridge: 'off'`).
 
-**Request body:**
-
-```json
-{
-  "adapterId": "telegram",
-  "agentId": "my-agent",
-  "projectPath": "/path/to/project",
-  "chatId": "12345",
-  "channelType": "telegram",
-  "sessionStrategy": "per-chat",
-  "label": "Telegram to project agent"
-}
-```
-
-`adapterId`, `agentId`, and `projectPath` are required. `sessionStrategy` defaults to `per-chat`. `permissionMode` defaults to `acceptEdits` (controls the Claude Code permission mode for sessions created by this binding). `chatId`, `channelType`, and `label` are optional.
+A route wider than those defaults is refused whole with `403 chat_route_widens`: send it to `POST /api/relay/bindings/widenings`. The server decides what widens (`lib/relay/chat-route-widening.ts`).
 
 **Responses:**
 
 - `201` - `{ binding: AdapterBinding }`
-- `400` - Validation error
+- `400` - Validation error, or an unknown connection or agent
+- `403` - `chat_route_widens`
+- `409` - `chat_already_bound`, with `conflict`
 - `503` - Binding subsystem not available
 
 ### PATCH /api/relay/bindings/:id
 
-Update an existing binding's fields.
-
-**Request body:** Partial update — all fields optional:
-
-```json
-{
-  "sessionStrategy": "per-chat",
-  "label": "Updated label",
-  "chatId": "67890",
-  "channelType": "telegram"
-}
-```
+Change a binding (`relay.update_binding`), in ways that let no more people outside reach the agent: a rename, a stricter mode, turning something off, adding a chat filter. A change that widens (a looser mode, turning receiving, replying, starting chats or the route on, clearing or changing its chat, a room channel, a room) or a move (`agentId`) is refused whole with `403 chat_route_widens`, nothing applied.
 
 **Responses:**
 
 - `200` - `{ binding: AdapterBinding }`
-- `400` - Validation error
+- `400` - Validation error, or `agentId` sent with other fields
+- `403` - `chat_route_widens`
 - `404` - Binding not found
+- `412` - The route changed since the change was judged
 - `503` - Binding subsystem not available
+
+### POST /api/relay/bindings/widenings
+
+A change that widens a binding, a wider new binding (no `bindingId`), or a move (`{ bindingId, agentId }` alone): `relay.widen_binding`. A person's door, held for "Confirm it's you" at the front door (`428`). A confirm on a route that changed while the sheet was up answers `412`. An agent's widening change to a stored route goes on the owner's card (`428 agent_raise_card`); an agent's new route or move is refused `person_only`.
 
 ### DELETE /api/relay/bindings/:id
 

@@ -727,9 +727,11 @@ export type CreateBindingRequest = z.input<typeof CreateBindingRequestSchema>;
 /**
  * PATCH body for updating a binding's mutable fields. This is the single
  * source of truth for what the server accepts and what clients may send —
- * `adapterId` and `agentId` are intentionally absent (bindings are re-created,
- * not re-pointed). `chatId` and `channelType` accept `null` to clear the
- * chat filter (JSON drops `undefined`, so `null` is the only wire-safe clear).
+ * `adapterId` is intentionally absent, and so is `agentId`: pointing a route at
+ * another agent is a move, which only the widening door
+ * (`POST /api/relay/bindings/widenings`) takes. `chatId` and `channelType`
+ * accept `null` to clear the chat filter (JSON drops `undefined`, so `null` is
+ * the only wire-safe clear).
  */
 export const UpdateBindingRequestSchema = z
   .object({
@@ -755,20 +757,6 @@ export const UpdateBindingRequestSchema = z
   .openapi('UpdateBindingRequest');
 
 export type UpdateBindingRequest = z.infer<typeof UpdateBindingRequestSchema>;
-
-/**
- * A move: `PATCH /api/relay/bindings/:id` with `{ agentId }` alone (connection-scoping spec
- * `specs/connection-scoping/` §Part 2 Move semantics) — re-point an existing
- * binding to a different agent, the one narrow exception to
- * `UpdateBindingRequestSchema`'s "bindings are re-created, not re-pointed."
- */
-export const MoveBindingRequestSchema = z
-  .object({
-    agentId: z.string().min(1),
-  })
-  .openapi('MoveBindingRequest');
-
-export type MoveBindingRequest = z.infer<typeof MoveBindingRequestSchema>;
 
 // === Unclaimed chats (the claim feed) ===
 

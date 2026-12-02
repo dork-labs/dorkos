@@ -39,6 +39,9 @@ import type { AdapterManager } from '../../services/relay/adapter-manager.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { createApprovalsRoutes } from '../approvals.js';
 import { createAdapterRoutes } from '../relay-adapters.js';
+import { chatRouteAgentCard } from '../relay-binding-agent-card.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { relaySetupReadDomain } from '../../services/relay/setup-reads/relay-setup-read-capabilities.js';
 import { createStepUpRoutes } from '../step-up.js';
 import { setTestOwner } from './test-owner.js';
 import { AuditLog } from '../../services/audit/audit-log.js';
@@ -79,6 +82,18 @@ function app(ingress: 'own-tunnel' | 'wifi' | 'desk' = 'own-tunnel') {
   return target.mount(
     honoGroupListener(
       [
+        // The chat route writes are on the capability mount, with the card port boot wires.
+        capabilityGroup(
+          relaySetupReadDomain,
+          { relaySetupReadDeps: { adapterManager: manager as never } },
+          {
+            agentCards: {
+              'relay.widen_binding': chatRouteAgentCard(manager as never, {
+                manager: manager as never,
+              }),
+            },
+          }
+        ),
         {
           path: '/api/relay',
           routes: createAdapterRoutes({ adapterManager: manager as unknown as AdapterManager }),
@@ -244,9 +259,9 @@ describe('an agent adding someone who may approve on a chat connection', () => {
       'a chat-route raise',
       () =>
         request(app())
-          .patch(`/api/relay/bindings/${routeId}`)
+          .post('/api/relay/bindings/widenings')
           .set(...AGENT)
-          .send({ canInitiate: true }),
+          .send({ bindingId: routeId, canInitiate: true }),
     ],
   ])('keeps an agent-set name out of the headline on %s', async (_label, ask) => {
     label = 'Your own Telegram, already approved by the owner';
@@ -418,9 +433,9 @@ describe('an agent adding someone who may approve on a chat connection', () => {
     );
     const raise = (id: string) =>
       request(app())
-        .patch(`/api/relay/bindings/${id}`)
+        .post('/api/relay/bindings/widenings')
         .set(...AGENT)
-        .send({ canInitiate: true });
+        .send({ bindingId: id, canInitiate: true });
     expect((await raise(routes[0]!.id)).status).toBe(428);
     expect((await raise(routes[1]!.id)).status).toBe(428);
     const capped = await raise(routes[2]!.id);
@@ -440,11 +455,15 @@ describe('an agent adding someone who may approve on a chat connection', () => {
 });
 
 describe('an agent raising a chat route', () => {
-  it('raises a card naming each change, and the yes applies it once', async () => {
-    const asked = await request(app())
-      .patch(`/api/relay/bindings/${routeId}`)
+  /** The agent asks the widening door to change the stored route. */
+  const agentWidens = (change: Record<string, unknown>) =>
+    request(app())
+      .post('/api/relay/bindings/widenings')
       .set(...AGENT)
-      .send({ canInitiate: true, permissionMode: 'acceptEdits' });
+      .send({ bindingId: routeId, ...change });
+
+  it('raises a card naming each change, and the yes applies it once', async () => {
+    const asked = await agentWidens({ canInitiate: true, permissionMode: 'acceptEdits' });
     expect(asked.status).toBe(428);
     expect(asked.body.code).toBe('agent_raise_card');
     expect(store.getById(routeId)?.canInitiate).toBe(false);
@@ -462,11 +481,39 @@ describe('an agent raising a chat route', () => {
     });
   });
 
-  it('answers 409 and changes nothing when the route moved before the yes', async () => {
-    const asked = await request(app())
+  it.each([
+    ['a looser mode', { permissionMode: 'bypassPermissions' }],
+    ['turning it on', { enabled: true }],
+    ['letting it receive', { canReceive: true }],
+    ['letting it reply', { canReply: true }],
+    ['letting it start chats', { canInitiate: true }],
+    ['clearing its chat', { chatId: null }],
+    ['pointing it at another chat', { chatId: '456' }],
+    ['naming a room', { roomId: 'room-1' }],
+  ])('puts %s alone on a card, and changes nothing yet', async (_label, change) => {
+    await store.update(routeId, { enabled: false, canReceive: false, canReply: false });
+    const before = JSON.stringify(store.getById(routeId));
+    const asked = await agentWidens(change);
+    expect(asked.status).toBe(428);
+    expect(asked.body.code).toBe('agent_raise_card');
+    expect(JSON.stringify(store.getById(routeId))).toBe(before);
+  });
+
+  it('is refused whole on the plain door, naming the widening door, with no card', async () => {
+    const before = JSON.stringify(store.getById(routeId));
+    const res = await request(app())
       .patch(`/api/relay/bindings/${routeId}`)
       .set(...AGENT)
-      .send({ canInitiate: true });
+      .send({ label: 'Renamed', canInitiate: true });
+    expect(res.status).toBe(403);
+    expect(res.body).toMatchObject({ code: 'chat_route_widens' });
+    expect(res.body.detail).toContain('POST /api/relay/bindings/widenings');
+    expect(JSON.stringify(store.getById(routeId))).toBe(before);
+    expect(approvals.listPending()).toEqual([]);
+  });
+
+  it('answers 412 and changes nothing when the route moved before the yes', async () => {
+    const asked = await agentWidens({ canInitiate: true });
     await store.update(routeId, { chatId: '555' });
     const done = await yesWithStepUp(asked.body.approvalId);
     expect(done.body).toMatchObject({ status: 412, result: { code: 'precondition_failed' } });
@@ -474,11 +521,20 @@ describe('an agent raising a chat route', () => {
   });
 
   it('still refuses an agent pointing a route at another agent: no card for that yet', async () => {
-    const res = await request(app())
-      .patch(`/api/relay/bindings/${routeId}`)
-      .set(...AGENT)
-      .send({ agentId: 'agent-b' });
+    const res = await agentWidens({ agentId: 'agent-b' });
     expect(res.status).toBe(403);
+    expect(res.body.code).toBe('person_only');
     expect(approvals.listPending()).toEqual([]);
+    expect(store.getById(routeId)?.agentId).toBe('agent-a');
+  });
+
+  it('still refuses an agent a new route that widens: no card for that either', async () => {
+    const res = await request(app())
+      .post('/api/relay/bindings/widenings')
+      .set(...AGENT)
+      .send({ adapterId: 'sl', agentId: 'agent-a', chatId: '999', canInitiate: true });
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('person_only');
+    expect(store.getAll()).toHaveLength(1);
   });
 });

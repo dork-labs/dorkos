@@ -39,11 +39,6 @@ export interface RelayToolReach {
   ) => void;
   /** Which chat session ids a reader may see (`binding_list_sessions`). */
   readableSessionIds: typeof readableSessionIds;
-  /**
-   * Whether a new chat route starts looser than a route's defaults: the rule
-   * `POST /api/relay/bindings` holds for the owner's confirm (`binding_create`).
-   */
-  bindingCreateRaises: (body: unknown) => boolean;
 }
 
 /**

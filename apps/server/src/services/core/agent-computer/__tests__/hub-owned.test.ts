@@ -163,6 +163,9 @@ describe('the gates that run actions', () => {
     ['relay.leave_unclaimed_chat', { id: 'c-1' }, 'connections'],
     ['extensions.rescan', {}, 'extensions'],
     ['extensions.follow_folder', { cwd: null }, 'extensions'],
+    // Changing and widening a chat route (A1 ruling R6): the hub's connections.
+    ['relay.update_binding', { id: 'b-1', label: 'Renamed' }, 'connections'],
+    ['relay.widen_binding', { bindingId: 'b-1', canInitiate: true }, 'connections'],
   ])('refuses %s through invoke, not approvable', async (id, input, what) => {
     expect(HUB_OWNED_ACTIONS.get(id)).toBe(what);
     const registry = composeCapabilityRegistryForDocs();

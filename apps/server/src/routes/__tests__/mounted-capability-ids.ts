@@ -9,6 +9,7 @@
 /** Every capability the mount serves, in the order it mounts them. */
 export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'operator.activity_list',
+  'relay.create_binding',
   'relay.delete_binding',
   'marketplace.list_sources',
   'marketplace.cache_status',
@@ -101,6 +102,9 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'relay.list_chat_routes',
   'relay.get_chat_route',
   'relay.remove_connection',
+  // Changing and widening a chat route (A1 ruling R6).
+  'relay.update_binding',
+  'relay.widen_binding',
   // The claim feed, right after the setup reads (DOR-4978).
   'relay.list_unclaimed_chats',
   'relay.ignore_unclaimed_chat',

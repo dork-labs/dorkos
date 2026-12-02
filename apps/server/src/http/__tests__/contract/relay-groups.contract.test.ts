@@ -45,7 +45,8 @@ import {
   stepUpAt,
   confirmSetupAnswer,
 } from './harness.js';
-import { ADAPTERS, BINDINGS, CATALOG, ENDPOINTS, MESSAGE_PAGE } from './fixtures/relay-shapes.js';
+import { ADAPTERS, CATALOG, ENDPOINTS, MESSAGE_PAGE } from './fixtures/relay-shapes.js';
+import { BINDING_ROWS } from './fixtures/relay-binding-rows.js';
 import { problemBody } from '@dorkos/http-kit';
 
 const JSON_TYPE = { 'content-type': /^application\/json\b/ };
@@ -63,6 +64,7 @@ const CORS_REFUSED = z.object({ code: z.literal('origin_not_allowed') }).loose()
 const TOO_LARGE = z.object({ code: z.literal('request_too_large') }).loose();
 const HOST_REFUSED = z.object({ code: z.literal('host_not_allowed') }).loose();
 const AUTH_REQUIRED = z.object({ code: z.literal('AUTH_REQUIRED') }).loose();
+const CHAT_ROUTE_WIDENS = z.object({ code: z.literal('chat_route_widens') }).loose();
 const BINDING_NOT_FOUND = problemBody('not_found', { detail: 'That chat route doesn’t exist.' });
 const CONNECTION_NOT_FOUND = problemBody('not_found', { detail: 'That connection doesn’t exist.' });
 const ENDPOINT_NOT_FOUND = problemBody('not_found', { detail: 'That address has no mailbox.' });
@@ -457,71 +459,8 @@ contractSuite('the Relay groups, login off, nothing set up', [
     path: '/api/relay/adapters/contract-nobody/chats',
     expect: { status: 200, body: { chats: [] } },
   },
-  // --- bindings ---
-  {
-    name: 'GET /bindings lists the chat routes',
-    path: '/api/relay/bindings',
-    expect: { status: 200, headers: JSON_TYPE, schema: BINDINGS },
-  },
-  {
-    name: 'GET an unknown chat route is a 404',
-    path: '/api/relay/bindings/contract-nobody',
-    expect: { status: 404, body: BINDING_NOT_FOUND },
-  },
-  {
-    name: 'POST /bindings with no adapter is a validation failure',
-    method: 'POST',
-    path: '/api/relay/bindings',
-    body: { agentId: 'someone' },
-    expect: { status: 400, schema: VALIDATION_FAILED },
-  },
-  {
-    name: 'POST /bindings onto a connection that does not exist is refused',
-    method: 'POST',
-    path: '/api/relay/bindings',
-    body: { adapterId: 'contract-nobody', agentId: 'someone' },
-    expect: {
-      status: 400,
-      body: problemBody('invalid_request', { detail: 'That connection doesn’t exist.' }),
-    },
-  },
-  {
-    name: 'a move with an empty agent is a validation failure',
-    method: 'PATCH',
-    path: '/api/relay/bindings/contract-nobody',
-    body: { agentId: '' },
-    expect: { status: 400, schema: VALIDATION_FAILED },
-  },
-  {
-    name: 'a move onto an agent the registry does not know is refused',
-    method: 'PATCH',
-    path: '/api/relay/bindings/contract-nobody',
-    body: { agentId: 'contract-no-agent' },
-    expect: {
-      status: 400,
-      body: UNKNOWN_AGENT,
-    },
-  },
-  {
-    name: 'PATCH a chat route with a field of the wrong type is a validation failure',
-    method: 'PATCH',
-    path: '/api/relay/bindings/contract-nobody',
-    body: { canReply: 'yes' },
-    expect: { status: 400, schema: VALIDATION_FAILED },
-  },
-  {
-    name: 'PATCH an unknown chat route is a 404',
-    method: 'PATCH',
-    path: '/api/relay/bindings/contract-nobody',
-    body: { label: 'x' },
-    expect: { status: 404, body: BINDING_NOT_FOUND },
-  },
-  {
-    name: 'DELETE an unknown chat route is a 404',
-    method: 'DELETE',
-    path: '/api/relay/bindings/contract-nobody',
-    expect: { status: 404, body: BINDING_NOT_FOUND },
-  },
+  // --- bindings (the chat route doors, `fixtures/relay-binding-rows.ts`) ---
+  ...BINDING_ROWS,
   {
     name: 'POST test on an unknown chat route is a 404, counted by the limiter',
     method: 'POST',
@@ -1078,19 +1017,27 @@ describe('contract: the Relay groups, driven by hand (login off)', () => {
         schema: z.object({ binding: z.object({ id: z.literal(binding.id) }).loose() }).strict(),
       },
     });
+    // A change that widens is refused whole on the plain door, nothing applied (A1 ruling R6).
     await check(server, {
       method: 'PATCH',
       path: `/api/relay/bindings/${binding.id}`,
       body: { label: 'renamed', canInitiate: true },
+      expect: { status: 403, schema: CHAT_ROUTE_WIDENS },
+    });
+    // The widening door runs it at once while no owner exists.
+    await check(server, {
+      method: 'POST',
+      path: '/api/relay/bindings/widenings',
+      body: { bindingId: binding.id, label: 'renamed', canInitiate: true },
       expect: {
         status: 200,
         schema: z.object({ binding: z.object({ label: z.literal('renamed') }).loose() }).strict(),
       },
     });
     await check(server, {
-      method: 'PATCH',
-      path: `/api/relay/bindings/${binding.id}`,
-      body: { bridge: 'room', chatId: null },
+      method: 'POST',
+      path: '/api/relay/bindings/widenings',
+      body: { bindingId: binding.id, bridge: 'room', chatId: null },
       expect: {
         status: 400,
         body: problemBody('invalid_request', {
@@ -1123,19 +1070,20 @@ describe('contract: the Relay groups, driven by hand (login off)', () => {
         }),
       },
     });
+    // A move is the widening door's (A1 ruling R6), at once while no owner exists.
     await check(server, {
-      method: 'PATCH',
-      path: `/api/relay/bindings/${binding.id}`,
-      body: { agentId: agent!.agentId },
+      method: 'POST',
+      path: '/api/relay/bindings/widenings',
+      body: { bindingId: binding.id, agentId: agent!.agentId },
       expect: {
         status: 200,
         schema: z.object({ binding: z.object({ id: z.literal(binding.id) }).loose() }).strict(),
       },
     });
     await check(server, {
-      method: 'PATCH',
-      path: '/api/relay/bindings/contract-nobody',
-      body: { agentId: agent!.agentId },
+      method: 'POST',
+      path: '/api/relay/bindings/widenings',
+      body: { bindingId: 'contract-nobody', agentId: agent!.agentId },
       expect: { status: 404, body: BINDING_NOT_FOUND },
     });
     await check(server, {

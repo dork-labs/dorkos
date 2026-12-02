@@ -105,9 +105,11 @@ describe('POST/PATCH /bindings conflict + POST /bindings/:id/move', () => {
       .post('/api/relay/bindings')
       .send({ adapterId: 'tg-bot', agentId: 'agent-b', chatId: '456' });
 
+    // Pointing a route at another chat widens it: the widening door (A1 ruling R6), which
+    // runs at once while no owner exists.
     const patch = await request(fixtureServer)
-      .patch(`/api/relay/bindings/${other.body.binding.id}`)
-      .send({ chatId: '123' });
+      .post('/api/relay/bindings/widenings')
+      .send({ bindingId: other.body.binding.id, chatId: '123' });
     expect(patch.status).toBe(409);
     expect(patch.body.conflict.bindingId).toBe(owner.body.binding.id);
   });
@@ -131,8 +133,8 @@ describe('POST/PATCH /bindings conflict + POST /bindings/:id/move', () => {
     expect(bindingRouter.getSessionsByBinding(bindingId)).toHaveLength(1);
 
     const moved = await request(fixtureServer)
-      .patch(`/api/relay/bindings/${bindingId}`)
-      .send({ agentId: 'agent-b' });
+      .post('/api/relay/bindings/widenings')
+      .send({ bindingId, agentId: 'agent-b' });
     expect(moved.status).toBe(200);
     expect(moved.body.binding).toMatchObject({ id: bindingId, agentId: 'agent-b', chatId: '123' });
     expect(bindingStore.getAll()).toHaveLength(1); // still one row, same id
@@ -142,8 +144,8 @@ describe('POST/PATCH /bindings conflict + POST /bindings/:id/move', () => {
 
   it('move on an unknown binding id 404s', async () => {
     const res = await request(fixtureServer)
-      .patch('/api/relay/bindings/does-not-exist')
-      .send({ agentId: 'agent-b' });
+      .post('/api/relay/bindings/widenings')
+      .send({ bindingId: 'does-not-exist', agentId: 'agent-b' });
     expect(res.status).toBe(404);
   });
 });

@@ -89,6 +89,10 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['relay_reload_adapters', 'connections'],
   ['binding_create', 'connections'],
   ['binding_delete', 'connections'],
+  // Changing and widening a chat route (A1 ruling R6): the REST paths are refused to agents
+  // on an agent computer (`AGENT_COMPUTER_WRITES`), and these keep `/invoke` the same.
+  ['relay.update_binding', 'connections'],
+  ['relay.widen_binding', 'connections'],
   // The waiting-chats feed's answers (DOR-4978): Ignore, Block and Leave change what the
   // hub's connections do with a chat, so an agent may not send them through invoke.
   ['relay.ignore_unclaimed_chat', 'connections'],

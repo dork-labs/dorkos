@@ -186,6 +186,10 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'relay.get_chat_route',
       // Removing a connection: a person's door behind "Confirm it's you"; an agent is refused.
       'relay.remove_connection',
+      // Changing a chat route (A1 ruling R6): only a change that lets no more people outside
+      // reach the agent; widening one is the person's, an agent's ask going on the owner's card.
+      'relay.update_binding',
+      'relay.widen_binding',
       // The claim feed's list, Ignore, Block and Leave (DOR-4978), the same way.
       'relay.list_unclaimed_chats',
       'relay.ignore_unclaimed_chat',

@@ -1154,14 +1154,15 @@ Agent responses published back to `relay.human.*` subjects are detected by check
 
 Binding endpoints are mounted under `/api/relay`. Reads, delete and the test probe are in `apps/server/src/routes/relay-adapters.ts`; create, move and update are in `apps/server/src/routes/relay-binding-step-up.ts`, because a write that raises what a chat connection may do (a looser permission mode, starting chats, un-pausing, bridging, a wider or different target) waits for the owner to confirm it is them (DOR-4355). The reverse of each stays immediate. Relay is on by default; `DORKOS_RELAY_ENABLED=false` turns it off. When the binding subsystem is not initialized, these endpoints answer 503.
 
-| Method   | Path                           | Description                                                  |
-| -------- | ------------------------------ | ------------------------------------------------------------ |
-| `GET`    | `/api/relay/bindings`          | List all bindings                                            |
-| `POST`   | `/api/relay/bindings`          | Create a binding (`CreateBindingRequest`)                    |
-| `GET`    | `/api/relay/bindings/:id`      | Get one binding                                              |
-| `PATCH`  | `/api/relay/bindings/:id`      | Update a binding's options, or move it (`{ agentId }` alone) |
-| `DELETE` | `/api/relay/bindings/:id`      | Delete a binding (cleans up its orphaned session entries)    |
-| `POST`   | `/api/relay/bindings/:id/test` | Synthetic routing test probe (rate-limited, 10 a minute)     |
+| Method   | Path                            | Description                                                  |
+| -------- | ------------------------------- | ------------------------------------------------------------ |
+| `GET`    | `/api/relay/bindings`           | List all bindings                                            |
+| `POST`   | `/api/relay/bindings`           | Create a binding no wider than the defaults                  |
+| `GET`    | `/api/relay/bindings/:id`       | Get one binding                                              |
+| `PATCH`  | `/api/relay/bindings/:id`       | Change a binding in ways that do not widen it                |
+| `POST`   | `/api/relay/bindings/widenings` | Widen, add wider or move a binding, after "Confirm it's you" |
+| `DELETE` | `/api/relay/bindings/:id`       | Delete a binding (cleans up its orphaned session entries)    |
+| `POST`   | `/api/relay/bindings/:id/test`  | Synthetic routing test probe (rate-limited, 10 a minute)     |
 
 `chatId`, `channelType` and `label` are optional on create; `sessionStrategy` defaults to `'per-chat'`. Deleting a binding calls `BindingRouter.cleanupOrphanedSessions()`.
 

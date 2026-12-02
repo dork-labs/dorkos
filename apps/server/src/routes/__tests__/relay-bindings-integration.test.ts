@@ -225,8 +225,9 @@ describe('Binding CRUD roundtrip', () => {
 
     // Clear chatId with null
     const updateRes = await request(app)
-      .patch(`/api/relay/bindings/${bindingId}`)
-      .send({ chatId: null })
+      // Clearing the chat filter widens the route: the widening door (A1 ruling R6).
+      .post('/api/relay/bindings/widenings')
+      .send({ bindingId, chatId: null })
       .expect(200);
 
     // null should be converted to undefined for clearing
@@ -335,9 +336,9 @@ describe('Binding bridge field — wildcard bindings cannot be bridged (A3.5)', 
 
   it('accepts POST /bindings with bridge: room when chatId is present', async () => {
     await request(app)
-      .post('/api/relay/bindings')
+      .post('/api/relay/bindings/widenings')
       .send({ adapterId: 'telegram-1', agentId: 'agent-1', chatId: '12345', bridge: 'room' })
-      .expect(201);
+      .expect(200);
   });
 
   it('rejects PATCH setting bridge: room on a binding with no chatId at all', async () => {
@@ -348,8 +349,8 @@ describe('Binding bridge field — wildcard bindings cannot be bridged (A3.5)', 
     const bindingId = createRes.body.binding.id;
 
     const res = await request(app)
-      .patch(`/api/relay/bindings/${bindingId}`)
-      .send({ bridge: 'room' })
+      .post('/api/relay/bindings/widenings')
+      .send({ bindingId, bridge: 'room' })
       .expect(400);
     expect(res.body).toMatchObject({
       code: 'invalid_request',
@@ -370,8 +371,8 @@ describe('Binding bridge field — wildcard bindings cannot be bridged (A3.5)', 
     const bindingId = createRes.body.binding.id;
 
     await request(app)
-      .patch(`/api/relay/bindings/${bindingId}`)
-      .send({ bridge: 'room', chatId: null })
+      .post('/api/relay/bindings/widenings')
+      .send({ bindingId, bridge: 'room', chatId: null })
       .expect(400);
   });
 
@@ -383,8 +384,8 @@ describe('Binding bridge field — wildcard bindings cannot be bridged (A3.5)', 
     const bindingId = createRes.body.binding.id;
 
     const res = await request(app)
-      .patch(`/api/relay/bindings/${bindingId}`)
-      .send({ bridge: 'room' })
+      .post('/api/relay/bindings/widenings')
+      .send({ bindingId, bridge: 'room' })
       .expect(200);
     expect(res.body.binding.bridge).toBe('room');
   });
@@ -404,17 +405,17 @@ describe('Binding bridge field — wildcard bindings cannot be bridged (A3.5)', 
 
   it('rejects PATCH {chatId: null} alone on an already-bridged binding — the merge, not just the patch body, decides', async () => {
     const createRes = await request(app)
-      .post('/api/relay/bindings')
+      .post('/api/relay/bindings/widenings')
       .send({ adapterId: 'telegram-1', agentId: 'agent-1', chatId: '12345', bridge: 'room' })
-      .expect(201);
+      .expect(200);
     const bindingId = createRes.body.binding.id;
 
     // The patch body carries no `bridge` key at all — the merged state has
     // to fall back to the EXISTING binding's `bridge: 'room'`, and that
     // merged state is what makes clearing chatId here invalid.
     const res = await request(app)
-      .patch(`/api/relay/bindings/${bindingId}`)
-      .send({ chatId: null })
+      .post('/api/relay/bindings/widenings')
+      .send({ bindingId, chatId: null })
       .expect(400);
     expect(res.body).toMatchObject({
       code: 'invalid_request',

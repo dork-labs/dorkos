@@ -425,6 +425,7 @@ describe('a confirm-first hold is a reviewed list’s alone (ADR 261125-114705, 
       ['program.create', 'front-door'],
       ['program.update', 'front-door'],
       ['relay.remove_connection', 'front-door'],
+      ['relay.widen_binding', 'front-door'],
     ]);
     expect(Object.fromEntries(declaring)).toEqual(Object.fromEntries(CONFIRM_FIRST_CAPABILITY_IDS));
   });

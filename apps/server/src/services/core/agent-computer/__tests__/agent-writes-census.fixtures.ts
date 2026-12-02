@@ -75,6 +75,7 @@ export const CONNECTIONS_REFUSED: RefusedGroup = [
     'POST /api/relay/adapters/config-tests',
     'POST /api/relay/bindings',
     'POST /api/relay/bindings/:id/test',
+    'POST /api/relay/bindings/widenings',
     'POST /api/relay/endpoints',
     'POST /api/relay/messages',
     'POST /api/relay/unclaimed-chats/:id/block',

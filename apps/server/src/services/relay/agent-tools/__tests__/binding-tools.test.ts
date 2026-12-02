@@ -1,11 +1,11 @@
 /**
- * The four chat route tools' handlers (`binding_list`, `binding_create`,
- * `binding_delete`, `binding_list_sessions`). Where they are listed, and the
- * gate around them, are pinned in `./relay-message-d4.test.ts`.
+ * Three chat route tools' handlers (`binding_list`, `binding_delete`,
+ * `binding_list_sessions`). `binding_create` runs the chat route writes
+ * (`../../chat-routes/__tests__/chat-route-writes.test.ts`). Where they are
+ * listed, and the gate around them, are pinned in `./relay-message-d4.test.ts`.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
-  createBindingCreateHandler,
   createBindingDeleteHandler,
   createBindingListHandler,
   createBindingListSessionsHandler,
@@ -70,62 +70,6 @@ describe('Binding MCP Tools', () => {
       expect(data.bindings[0].id).toBe('b-1');
       expect(data.bindings[0].adapterId).toBe('tg-main');
       expect(store.getAll).toHaveBeenCalledOnce();
-    });
-  });
-
-  describe('binding_create', () => {
-    it('creates binding successfully', async () => {
-      const store = makeMockBindingStore();
-      const handler = createBindingCreateHandler(makeMockDeps(store));
-      const result = await handler({
-        adapterId: 'tg-main',
-        agentId: 'agent-2',
-      });
-      expect(result.isError).toBeUndefined();
-      const data = JSON.parse(result.content[0].text);
-      expect(data.binding.id).toBe('b-new');
-      expect(data.binding.adapterId).toBe('tg-main');
-      expect(store.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          adapterId: 'tg-main',
-          agentId: 'agent-2',
-          sessionStrategy: 'per-chat',
-          label: '',
-        })
-      );
-    });
-
-    it('passes optional fields to create', async () => {
-      const store = makeMockBindingStore();
-      const handler = createBindingCreateHandler(makeMockDeps(store));
-      await handler({
-        adapterId: 'tg-main',
-        agentId: 'agent-2',
-        sessionStrategy: 'stateless',
-        chatId: 'chat-123',
-        channelType: 'dm',
-        label: 'My Binding',
-      });
-      expect(store.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          sessionStrategy: 'stateless',
-          chatId: 'chat-123',
-          channelType: 'dm',
-          label: 'My Binding',
-        })
-      );
-    });
-
-    it('returns BINDING_CREATE_FAILED on error', async () => {
-      const store = makeMockBindingStore({
-        create: vi.fn().mockRejectedValue(new Error('Validation failed')),
-      });
-      const handler = createBindingCreateHandler(makeMockDeps(store));
-      const result = await handler({ adapterId: 'x', agentId: 'y' });
-      expect(result.isError).toBe(true);
-      const data = JSON.parse(result.content[0].text);
-      expect(data.code).toBe('BINDING_CREATE_FAILED');
-      expect(data.error).toContain('Validation failed');
     });
   });
 

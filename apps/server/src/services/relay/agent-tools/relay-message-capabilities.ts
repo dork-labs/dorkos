@@ -42,6 +42,10 @@ import {
 } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/registry.js';
 import type { ChatRouteRemovedRecorder } from './binding-tools.js';
+import { AdapterBindingSchema, type CreateBindingRequest } from '@dorkos/shared/relay-schemas';
+import { createChatRoute } from '../chat-routes/chat-route-writes.js';
+import { chatRouteCallerOf, chatRouteWriteDeps } from '../chat-routes/chat-route-capabilities.js';
+import { WIDEN_PATH } from '../chat-routes/chat-route-words.js';
 
 declare module '../../core/capabilities/capability-definition.js' {
   interface CapabilityDeps {
@@ -68,7 +72,6 @@ import {
   BINDING_LIST_DESCRIPTION,
   BINDING_LIST_SESSIONS_DESCRIPTION,
   BINDING_LIST_SESSIONS_INPUT,
-  createBindingCreateHandler,
   createBindingDeleteHandler,
   createBindingListHandler,
   createBindingListSessionsHandler,
@@ -85,7 +88,11 @@ export const BINDING_TOOL_NAMES = [
   'binding_list_sessions',
 ] as const;
 
-type ToolName = (typeof RELAY_MESSAGE_TOOL_NAMES)[number] | (typeof BINDING_TOOL_NAMES)[number];
+/** Every tool's MCP name. */
+type AnyToolName = (typeof RELAY_MESSAGE_TOOL_NAMES)[number] | (typeof BINDING_TOOL_NAMES)[number];
+
+/** The tools `runTool` runs: every one but `binding_create`, which runs the chat route writes. */
+type ToolName = Exclude<AnyToolName, 'binding_create'>;
 
 /** What a call answers when the registry was composed without the tool deps. */
 const NOTHING_WIRED = 'The DorkOS tools are still starting on this server.';
@@ -156,8 +163,6 @@ async function runTool(
     }
     case 'binding_list':
       return unwrapMcpEnvelope(await createBindingListHandler(tools)());
-    case 'binding_create':
-      return unwrapMcpEnvelope(await createBindingCreateHandler(tools)(args));
     case 'binding_list_sessions':
       return unwrapMcpEnvelope(await createBindingListSessionsHandler(tools)(args));
   }
@@ -175,7 +180,7 @@ const IN_SESSION_ONLY = ['in-session' as const];
  * @param annotations - Its old idempotent and destructive hints.
  */
 function surfaceOf(
-  toolName: ToolName,
+  toolName: AnyToolName,
   servers: typeof BOTH | typeof IN_SESSION_ONLY,
   annotations: { idempotentHint?: boolean; destructiveHint?: true } = {}
 ) {
@@ -259,9 +264,31 @@ export const relayMessageAgentToolsDomain: CapabilityDomain = {
       auditAction: 'mcp.binding_create',
       requires: CHAT_CONNECTIONS,
       input: z.object(BINDING_CREATE_INPUT),
-      output: z.unknown(),
-      surfaces: { mcp: surfaceOf('binding_create', BOTH) },
-      invoke: (deps, input, context) => runTool(deps, 'binding_create', input, context),
+      output: z.object({ binding: AdapterBindingSchema }),
+      httpErrors: {
+        400: { description: '`invalid_request`: an unknown connection or agent.' },
+        403: {
+          description: `\`chat_route_widens\`: the new route widens; send it to ${WIDEN_PATH}.`,
+        },
+        409: {
+          description: '`chat_already_bound`: another agent answers that chat (with `conflict`).',
+        },
+        503: { description: '`temporarily_unavailable`: chat routes are still starting.' },
+      },
+      surfaces: {
+        mcp: surfaceOf('binding_create', BOTH),
+        // The app's own door onto the same act, under the same gate (A1 ruling R6): no twin.
+        // Only a route no wider than a new one's defaults; a wider one is refused whole.
+        http: { method: 'post', path: '/api/relay/bindings', success: 201 },
+      },
+      // Adding one is the same act on both doors: `POST /api/relay/bindings` and `binding_create`.
+      invoke: (deps, input, context) =>
+        createChatRoute(
+          chatRouteWriteDeps(deps),
+          input as CreateBindingRequest,
+          chatRouteCallerOf(context),
+          false
+        ),
     }),
     defineCapability({
       id: 'relay.delete_binding',

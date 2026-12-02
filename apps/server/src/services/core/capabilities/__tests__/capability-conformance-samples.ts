@@ -70,6 +70,9 @@ export function conformanceRestDeps(): Pick<
         listUnparsedEntryIds: () => [],
         removeAdapter: async () => undefined,
         resolveAdapterName: (id: string) => id,
+        // The chat route writes (A1 ruling R6): no agent registry, no bridging here.
+        getMeshCore: () => undefined,
+        getBridgeLifecycle: () => undefined,
       },
     },
     // `/api/program-claims` (DOR-5463): no call here is a program, so the program bar refuses each.
@@ -294,6 +297,9 @@ export function conformanceSampleInputs(
     // The chat-connection setup reads (DOR-4978): nothing has these ids.
     'relay.get_connection': { id: 'conformance-connection' },
     'relay.get_chat_route': { id: 'conformance-route' },
+    // Changing and widening a chat route (A1 ruling R6): routes are still starting here.
+    'relay.update_binding': { id: 'conformance-route', label: 'Conformance' },
+    'relay.widen_binding': { bindingId: 'conformance-route', canInitiate: true },
     // The claim feed (DOR-4978): nothing has these ids.
     'relay.ignore_unclaimed_chat': { id: 'conformance-chat' },
     'relay.block_unclaimed_chat': { id: 'conformance-chat' },
