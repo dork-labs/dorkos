@@ -60,7 +60,7 @@ describe('room attachments', () => {
     }));
     room = service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: ['/agents/ana'] },
-      human
+      viewer
     );
     ana = authors.resolveAgent('/agents/ana', 'Ana').id;
     uploaded = 0;
@@ -124,7 +124,7 @@ describe('room attachments', () => {
       const first = upload();
       const second = upload();
 
-      const entry = service.post(room.id, {
+      const entry = service.post(room.id, viewer, {
         authorId: human,
         text: 'here is what broke',
         attachmentIds: [first, second],
@@ -145,7 +145,7 @@ describe('room attachments', () => {
       });
 
       expect(() =>
-        service.post(room.id, { authorId: human, text: 'nope', attachmentIds: [file] })
+        service.post(room.id, viewer, { authorId: human, text: 'nope', attachmentIds: [file] })
       ).toThrow('the row store refused');
 
       expect(store.maxSeq(room.id), 'the entry rolled back with the bind').toBe(before);
@@ -167,7 +167,7 @@ describe('room attachments', () => {
       vi.spyOn(attachments, 'bind').mockReturnValue(0);
 
       expect(() =>
-        service.post(room.id, { authorId: human, text: 'mine', attachmentIds: [file] })
+        service.post(room.id, viewer, { authorId: human, text: 'mine', attachmentIds: [file] })
       ).toThrow(expect.objectContaining({ code: 'ATTACHMENT_ALREADY_POSTED' }));
 
       // Rolled back whole: no entry, and nothing published.
@@ -176,7 +176,7 @@ describe('room attachments', () => {
     });
 
     it('leaves a post with no attachments completely alone', () => {
-      const entry = service.post(room.id, { authorId: human, text: 'just words' });
+      const entry = service.post(room.id, viewer, { authorId: human, text: 'just words' });
 
       expect(entry.id).toBeTruthy();
       expect(
@@ -188,22 +188,26 @@ describe('room attachments', () => {
   describe('what may be posted', () => {
     it('refuses a file that is already on another message', () => {
       const file = upload();
-      service.post(room.id, { authorId: human, text: 'first', attachmentIds: [file] });
+      service.post(room.id, viewer, { authorId: human, text: 'first', attachmentIds: [file] });
 
       expect(() =>
-        service.post(room.id, { authorId: human, text: 'again', attachmentIds: [file] })
+        service.post(room.id, viewer, { authorId: human, text: 'again', attachmentIds: [file] })
       ).toThrow(expect.objectContaining({ code: 'ATTACHMENT_ALREADY_POSTED' }));
     });
 
     it('refuses a file from another room', () => {
       const other = service.createRoom(
         { kind: 'channel', title: 'Other', members: [], agentPaths: [] },
-        human
+        viewer
       );
       const elsewhere = upload({ roomId: other.id });
 
       expect(() =>
-        service.post(room.id, { authorId: human, text: 'sneaky', attachmentIds: [elsewhere] })
+        service.post(room.id, viewer, {
+          authorId: human,
+          text: 'sneaky',
+          attachmentIds: [elsewhere],
+        })
       ).toThrow(expect.objectContaining({ code: 'ATTACHMENT_NOT_FOUND' }));
     });
 
@@ -213,13 +217,21 @@ describe('room attachments', () => {
       // NOT a 403: telling this caller the file exists but is not theirs would
       // confirm a stranger's staging area one id at a time.
       expect(() =>
-        service.post(room.id, { authorId: human, text: 'mine now', attachmentIds: [theirs] })
+        service.post(room.id, viewer, {
+          authorId: human,
+          text: 'mine now',
+          attachmentIds: [theirs],
+        })
       ).toThrow(expect.objectContaining({ code: 'ATTACHMENT_NOT_FOUND' }));
     });
 
     it('refuses an id that never existed', () => {
       expect(() =>
-        service.post(room.id, { authorId: human, text: 'ghost', attachmentIds: ['att-nope'] })
+        service.post(room.id, viewer, {
+          authorId: human,
+          text: 'ghost',
+          attachmentIds: ['att-nope'],
+        })
       ).toThrow(expect.objectContaining({ code: 'ATTACHMENT_NOT_FOUND' }));
     });
 
@@ -229,7 +241,11 @@ describe('room attachments', () => {
       // The configured limit is 3 here and the schema's static ceiling is 50, so
       // a service reading the wrong one would accept these four.
       expect(() =>
-        service.post(room.id, { authorId: human, text: 'all of them', attachmentIds: files })
+        service.post(room.id, viewer, {
+          authorId: human,
+          text: 'all of them',
+          attachmentIds: files,
+        })
       ).toThrow(expect.objectContaining({ code: 'TOO_MANY_ATTACHMENTS' }));
       // And it refused BEFORE writing: the room is still empty.
       expect(store.maxSeq(room.id)).toBe(0);
@@ -238,7 +254,7 @@ describe('room attachments', () => {
     it('accepts exactly the configured limit', () => {
       const files = Array.from({ length: MAX_FILES }, () => upload());
 
-      const entry = service.post(room.id, {
+      const entry = service.post(room.id, viewer, {
         authorId: human,
         text: 'right at the line',
         attachmentIds: files,
@@ -251,7 +267,11 @@ describe('room attachments', () => {
       const file = upload();
 
       expect(() =>
-        service.post(room.id, { authorId: human, text: 'twice', attachmentIds: [file, file] })
+        service.post(room.id, viewer, {
+          authorId: human,
+          text: 'twice',
+          attachmentIds: [file, file],
+        })
       ).toThrow(expect.objectContaining({ code: 'TOO_MANY_ATTACHMENTS' }));
     });
 
@@ -259,7 +279,7 @@ describe('room attachments', () => {
       const good = upload();
 
       expect(() =>
-        service.post(room.id, {
+        service.post(room.id, viewer, {
           authorId: human,
           text: 'one good one bad',
           attachmentIds: [good, 'att-nope'],
@@ -276,7 +296,7 @@ describe('room attachments', () => {
       const first = upload({ name: 'crash.log' });
       const second = upload({ name: 'trace.txt' });
 
-      const entry = service.post(room.id, {
+      const entry = service.post(room.id, viewer, {
         authorId: human,
         text: 'both of these',
         attachmentIds: [first, second],
@@ -302,7 +322,7 @@ describe('room attachments', () => {
     });
 
     it('gives an entry with no files an empty list, never a missing one', () => {
-      const entry = service.post(room.id, { authorId: human, text: 'just words' });
+      const entry = service.post(room.id, viewer, { authorId: human, text: 'just words' });
 
       expect(service.listEntries(room.id, viewer, { limit: 50 })[0].attachments).toEqual([]);
       expect(service.snapshot(room.id, viewer, 50).entries[0].attachments).toEqual([]);
@@ -314,7 +334,7 @@ describe('room attachments', () => {
       // What a bucket-backed store would have answered from `put`.
       db.update(roomAttachments).set({ url: 'https://cdn.example/x.bin' }).run();
 
-      const entry = service.post(room.id, {
+      const entry = service.post(room.id, viewer, {
         authorId: human,
         text: 'from somewhere else',
         attachmentIds: [file],
@@ -329,10 +349,10 @@ describe('room attachments', () => {
     });
 
     it('reaches a thread reply too, which is the same write path', () => {
-      const root = service.post(room.id, { authorId: human, text: 'the thread' });
+      const root = service.post(room.id, viewer, { authorId: human, text: 'the thread' });
       const file = upload();
 
-      const reply = service.post(room.id, {
+      const reply = service.post(room.id, viewer, {
         authorId: human,
         text: 'with a file',
         replyTo: root.id,

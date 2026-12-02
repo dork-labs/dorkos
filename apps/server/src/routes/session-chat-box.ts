@@ -36,7 +36,7 @@ import type { ApiEnv } from '../http/api-chain.js';
 import type { RequestFacts } from '../http/request-facts.js';
 import { DEFAULT_CWD } from '../lib/resolve-root.js';
 import { env } from '../env.js';
-import type { PersonChatBinding } from '../services/core/runtime-seam/person-draft-settings.js';
+import type { ChatBirthSource } from '../services/session/launch/resolve-chat-place.js';
 import { auditRefusedLaunch } from '../services/session/launch/launch-audit.js';
 import { launchedByOf, launchPlaceRefusal } from '../services/session/launch/launch-caller.js';
 import type {
@@ -75,8 +75,8 @@ export interface ChatBoxMessage {
    * id. `handOverChatBox` mints it.
    */
   messageId?: string;
-  /** The person's chat source, when the route prepared one. */
-  personSource?: PersonChatBinding;
+  /** The person's chat source or owned room seat, when the route prepared one. */
+  personSource?: ChatBirthSource;
   facts: RequestFacts;
   meshCore: Pick<MeshCore, 'listWithPaths'> | undefined;
 }
@@ -211,7 +211,7 @@ export function directLaunchOf(
     ...message.launch,
     sessionId: message.sessionId,
     request: message.request,
-    ...(message.personSource ? { personChatSource: message.personSource } : {}),
+    ...(message.personSource ? { chatBirthSource: message.personSource } : {}),
     clientId: message.clientId,
     meshCore: place.meshCore,
     roomSessionPlace: place.roomSessionPlace,

@@ -76,6 +76,7 @@ import { readJsonBody } from '@dorkos/http-kit';
 import { readQuery } from '../http/request-query.js';
 import { logger } from '../lib/logger.js';
 import { resolveCallerViewer } from './room-caller.js';
+import type { RoomViewer } from '../services/core/member-checks/member-gate.js';
 import { isOwnerCaller } from './room-error-response.js';
 import { refuseRoomWrite, type RoomWriteRefusal } from './extensions-rooms-bar.js';
 import { refusedNotAPerson } from './extensions-person-bar.js';
@@ -241,10 +242,21 @@ export function registerExtensionForwardRoutes(
     return { extensionId, extensionName: record.manifest.name };
   };
 
+  /** What a gated call may act for: the mini app, the owner, and their room viewer (when asked). */
+  type ForwardCaller = {
+    app: { extensionId: string; extensionName: string };
+    viewer: AuthorRecord;
+    seen: () => RoomViewer;
+  };
+
   /** The install's owner, as a room author with their room viewer (made when asked), or undefined. */
   const ownerOf = (c: Context<ApiEnv>) => {
     try {
-      const { author, viewer } = resolveCallerViewer(honoRequestFacts(c));
+      const { author, viewer } = resolveCallerViewer(
+        honoRequestFacts(c),
+        'write',
+        'extension-forward'
+      );
       return author.kind === 'human' && isOwnerCaller(author) ? { author, viewer } : undefined;
     } catch {
       return undefined;
@@ -266,9 +278,7 @@ export function registerExtensionForwardRoutes(
    * The forward bar, the mini app and the owner, in that order, each refusal
    * audited; or what the call may act for.
    */
-  const gate = (
-    c: Context<ApiEnv>
-  ): { app: { extensionId: string; extensionName: string }; viewer: AuthorRecord } | Response => {
+  const gate = (c: Context<ApiEnv>): ForwardCaller | Response => {
     // The bar runs first, so a refused attempt is recorded whoever made it.
     const auditRefused = (why: string) => {
       const extensionId = c.req.param('id') ?? '';
@@ -291,7 +301,7 @@ export function registerExtensionForwardRoutes(
       auditRefused('not-the-owner');
       return sdkRefusal(c, 'person_required', REFUSAL_MESSAGE['not-the-owner']);
     }
-    return { app, viewer: owner.author };
+    return { app, viewer: owner.author, seen: owner.viewer };
   };
 
   /** Send, audit and answer; a refusal is audited and answered too. */
@@ -352,7 +362,7 @@ export function registerExtensionForwardRoutes(
       c,
       app,
       body.data.itemId,
-      () => forwards.forward(request),
+      () => forwards.forward(request, caller.seen()),
       (err) => {
         if (err.code !== 'no_agent' || err.suggestedAgentId === undefined) return undefined;
         // Kept here, so the Allow sends exactly these words and nothing the
@@ -385,7 +395,8 @@ export function registerExtensionForwardRoutes(
             app.extensionId,
             viewer,
             c.req.param('pendingId'),
-            c.req.header('x-client-id') ?? ''
+            c.req.header('x-client-id') ?? '',
+            caller.seen()
           );
           itemId = sent.itemId;
           const { itemId: _item, ...receipt } = sent;

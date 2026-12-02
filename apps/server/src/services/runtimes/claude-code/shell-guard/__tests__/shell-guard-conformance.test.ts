@@ -14,7 +14,9 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import { checkShellProtectedWrites } from '../../../shared/policy/shell-protected-writes.js';
 import { unclearWrite } from '../exact-targets.js';
 import type { ShellChecker } from '../guard-host.js';
-import { checkShellCommand, type ShellGuardRoots } from '../shell-check.js';
+import { checkShellCall } from '../refusal-words.js';
+import type { ShellGuardRoots } from '../shell-check.js';
+import { launchShell } from '../shell-guard-launch.js';
 import { createShellPathGuardHook, SHELL_UNCLEAR_DENY_REASON } from '../shell-path-guard.js';
 import { SHELL_WRITE_VERDICTS, type ShellWriteVerdict } from '../verdict.js';
 import { CONFORMANCE_ROWS, type ConformanceRow } from './shell-guard-conformance-rows.js';
@@ -36,15 +38,28 @@ const roots: ShellGuardRoots = {
   agentHomes: () => [agent],
 };
 
+// OpenCode and Doe read the agent's shell env from this process; give it the same temp folder
+// Claude Code's launch has, so every path answers the same rows alike on every system.
+vi.stubEnv('TMPDIR', roots.env.TMPDIR);
+
 afterAll(() => {
+  vi.unstubAllEnvs();
   rmSync(root, { recursive: true, force: true });
 });
 
 /** The check in this process, as the guard's own process runs it. */
 const inProcess: ShellChecker = async (command, where, reads) => ({
   outcome: 'checked',
-  ...(await checkShellCommand(command, where, reads)),
+  ...(await checkShellCall(command, where, reads)),
 });
+
+/** Claude Code's folders as its launch sets them: the whole list on, the rule on, zsh. */
+const launched: ShellGuardRoots = {
+  ...roots,
+  protectedWrites: true,
+  unclearRefuses: true,
+  shell: launchShell({ SHELL: '/bin/zsh' }),
+};
 
 /** A check that answers one write verdict, whatever the command. */
 const answering =
@@ -60,7 +75,7 @@ type GuardPath = (
 const claudeCode: GuardPath = async (command, check) => {
   const hook = createShellPathGuardHook({ permissionMode: 'bypassPermissions' } as never, {
     check,
-    roots: () => roots,
+    roots: () => launched,
     recordRefusal: vi.fn(),
     log: { info: () => {}, warn: () => {} },
   });
@@ -96,30 +111,30 @@ const listCheck =
   };
 
 /** Every guard path, by the runtime it stands for and the file that calls it. */
-const PATHS: { runtime: string; caller: string; guard: GuardPath; list: boolean }[] = [
+const PATHS: { runtime: string; caller: string; guard: GuardPath }[] = [
   {
     runtime: 'claude-code',
     caller: 'claude-code/shell-guard/shell-guard-launch.ts',
     guard: claudeCode,
-    list: false,
   },
   {
     runtime: 'opencode',
     caller: 'opencode/messaging/approvals.ts',
     guard: listCheck('opencode'),
-    list: true,
   },
-  { runtime: 'doe', caller: 'doe/approvals.ts', guard: listCheck('doe'), list: true },
+  { runtime: 'doe', caller: 'doe/approvals.ts', guard: listCheck('doe') },
 ];
 
 const folders = { agent, data };
 const label = (row: ConformanceRow) => row.form;
 
-describe.each(PATHS)('the $runtime guard path', ({ guard, list }) => {
+describe.each(PATHS)('the $runtime guard path', ({ guard }) => {
   it.each(CONFORMANCE_ROWS.map((row) => [label(row), row] as const))(
-    'answers %s as every runtime does today',
+    'answers %s as every runtime does',
     async (_form, row) => {
-      const refused = row.today === 'writes' || (row.today === 'list' && list);
+      // A row about one call's own folder or shell is the rule's alone, below.
+      if (row.call) return;
+      const refused = row.today !== 'allow' || row.rule !== 'exact';
       const { allowed } = await guard(row.command(folders), inProcess);
       expect(allowed).toBe(!refused);
     }

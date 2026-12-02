@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RoomWithRoster } from '@dorkos/shared/room-schemas';
 import { RUN_LEASE_MS } from '../../runs/index.js';
 import { RUNS } from '../../../config/constants.js';
-import { gatedRunner, outcomeRunner, settleUntil } from './room-test-harness.js';
+import { gatedRunner, outcomeRunner, settleUntil, viewerOf } from './room-test-harness.js';
 import { boot, hops, type World } from './room-waiting-runs.fixtures.js';
 
 afterEach(() => {
@@ -46,7 +46,10 @@ async function dieMidTurn(opts: {
   before.ask(room, '@ana is the build green?');
   await settleUntil(() => runner.holdsFor(before.ana) === 1, 'Ana mid-turn');
   if (opts.posted) {
-    before.h.service.postFromTool(room.id, { authorId: before.ana, text: 'Green.' });
+    before.h.service.postFromTool(room.id, viewerOf(before.h.service, before.ana), {
+      authorId: before.ana,
+      text: 'Green.',
+    });
   }
   const run = before.runOf(room)!;
   if (opts.ending) before.h.computer!.end(run.id, opts.ending);

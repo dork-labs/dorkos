@@ -87,7 +87,7 @@ describe('exporting a room', () => {
 
     channelId = service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: ['/agents/ana', '/agents/bo'] },
-      human
+      viewer
     ).id;
   });
 
@@ -102,7 +102,10 @@ describe('exporting a room', () => {
   describe('what the file holds', () => {
     it('carries every entry, in seq order, wrapped in a header and a receipt', () => {
       for (let n = 1; n <= 25; n += 1) {
-        service.post(channelId, { authorId: n % 2 === 0 ? ana : human, text: `line ${n}` });
+        service.post(channelId, viewerOf(service, n % 2 === 0 ? ana : human), {
+          authorId: n % 2 === 0 ? ana : human,
+          text: `line ${n}`,
+        });
       }
 
       const { header, entries, summary } = readExport(service.exportRoom(channelId, viewer));
@@ -164,7 +167,7 @@ describe('exporting a room', () => {
     });
 
     it('describes the room and its roster on the header line', () => {
-      service.updateMembership(channelId, human, bo, 'mention-only');
+      service.updateMembership(channelId, viewer, bo, 'mention-only');
 
       const { header } = readExport(service.exportRoom(channelId, viewer));
 
@@ -185,10 +188,13 @@ describe('exporting a room', () => {
   describe('resolving who said what', () => {
     it('names the author, the people they addressed, and everyone who reacted', async () => {
       authors.setHandle(human, 'dorian');
-      service.post(channelId, { authorId: human, text: 'ping @ana' });
-      const answered = service.post(channelId, { authorId: ana, text: 'here' });
-      service.toggleReaction(channelId, answered.id, human, '🎉');
-      service.toggleReaction(channelId, answered.id, bo, '🎉');
+      service.post(channelId, viewer, { authorId: human, text: 'ping @ana' });
+      const answered = service.post(channelId, viewerOf(service, ana), {
+        authorId: ana,
+        text: 'here',
+      });
+      service.toggleReaction(channelId, answered.id, viewer, '🎉');
+      service.toggleReaction(channelId, answered.id, viewerOf(service, bo), '🎉');
       // Let Ana's turn end, so the room's 👀 receipt is off the ping (DOR-2823).
       await service.triggersIdle();
 
@@ -221,13 +227,16 @@ describe('exporting a room', () => {
     });
 
     it('keeps a thread reply beside the message it answers, with its relation intact', () => {
-      const root = service.post(channelId, { authorId: human, text: 'the question' });
-      const reply = service.post(channelId, {
+      const root = service.post(channelId, viewer, { authorId: human, text: 'the question' });
+      const reply = service.post(channelId, viewerOf(service, ana), {
         authorId: ana,
         text: 'the answer',
         replyTo: root.id,
       });
-      const after = service.post(channelId, { authorId: human, text: 'back in the channel' });
+      const after = service.post(channelId, viewer, {
+        authorId: human,
+        text: 'back in the channel',
+      });
 
       const { entries } = readExport(service.exportRoom(channelId, viewer));
 
@@ -256,7 +265,11 @@ describe('exporting a room', () => {
         },
         '2026-08-15T10:00:00.000Z'
       );
-      service.post(channelId, { authorId: human, text: 'here it is', attachmentIds: ['att-1'] });
+      service.post(channelId, viewer, {
+        authorId: human,
+        text: 'here it is',
+        attachmentIds: ['att-1'],
+      });
 
       const { entries } = readExport(service.exportRoom(channelId, viewer));
 
@@ -291,9 +304,9 @@ describe('exporting a room', () => {
     it('refuses a caller who is not a member exactly as it refuses a room that is not there', () => {
       const theirs = service.createRoom(
         { kind: 'channel', title: 'Private', members: [], agentPaths: ['/agents/bo'] },
-        human
+        viewer
       );
-      service.removeMember(theirs.id, human, human);
+      service.removeMember(theirs.id, viewer, human);
 
       const outsider = (): unknown => [...service.exportRoom(theirs.id, viewerOf(service, ana))];
       const missing = (): unknown => [...service.exportRoom('room_nope', viewerOf(service, ana))];
@@ -305,11 +318,17 @@ describe('exporting a room', () => {
     it('gives an agent only what was said after it arrived', () => {
       const late = service.createRoom(
         { kind: 'channel', title: 'Late', members: [], agentPaths: [] },
-        human
+        viewer
       );
-      const before = service.post(late.id, { authorId: human, text: 'said before ana arrived' });
-      service.addMember(late.id, human, { agentPath: '/agents/ana' });
-      const after = service.post(late.id, { authorId: human, text: 'said after ana arrived' });
+      const before = service.post(late.id, viewer, {
+        authorId: human,
+        text: 'said before ana arrived',
+      });
+      service.addMember(late.id, viewer, { agentPath: '/agents/ana' });
+      const after = service.post(late.id, viewer, {
+        authorId: human,
+        text: 'said after ana arrived',
+      });
 
       const { header, entries } = readExport(service.exportRoom(late.id, viewerOf(service, ana)));
 
@@ -323,11 +342,14 @@ describe('exporting a room', () => {
       // which is the only shape in which the decision below can be seen at all.
       const anas = service.createRoom(
         { kind: 'channel', title: 'Ana thinking', members: [], agentPaths: [] },
-        ana
+        viewerOf(service, ana)
       );
-      const first = service.post(anas.id, { authorId: ana, text: 'before you joined' });
-      service.addMember(anas.id, human, { authorId: human });
-      const second = service.post(anas.id, { authorId: human, text: 'after you joined' });
+      const first = service.post(anas.id, viewerOf(service, ana), {
+        authorId: ana,
+        text: 'before you joined',
+      });
+      service.addMember(anas.id, viewer, { authorId: human });
+      const second = service.post(anas.id, viewer, { authorId: human, text: 'after you joined' });
 
       expect(store.getMember(anas.id, human)?.joinedSeq).toBe(first.seq);
 
@@ -345,11 +367,17 @@ describe('exporting a room', () => {
       const guest = owned.authors.human('guest-1').id;
       const room = owned.service.createRoom(
         { kind: 'channel', title: 'Shared', members: [], agentPaths: [] },
-        owner
+        viewerOf(owned.service, owner)
       );
-      const before = owned.service.post(room.id, { authorId: owner, text: 'before the guest' });
-      owned.service.addMember(room.id, owner, { authorId: guest });
-      const after = owned.service.post(room.id, { authorId: owner, text: 'after the guest' });
+      const before = owned.service.post(room.id, viewerOf(owned.service, owner), {
+        authorId: owner,
+        text: 'before the guest',
+      });
+      owned.service.addMember(room.id, viewerOf(owned.service, owner), { authorId: guest });
+      const after = owned.service.post(room.id, viewerOf(owned.service, owner), {
+        authorId: owner,
+        text: 'after the guest',
+      });
 
       const theirs = readExport(owned.service.exportRoom(room.id, viewerOf(owned.service, guest)));
       const mine = readExport(owned.service.exportRoom(room.id, viewerOf(owned.service, owner)));

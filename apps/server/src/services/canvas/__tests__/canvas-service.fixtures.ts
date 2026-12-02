@@ -91,7 +91,7 @@ beforeEach(() => {
   st.canvas = st.service.canvas;
   st.room = st.service.createRoom(
     { kind: 'channel', title: 'Release train', members: [], agentPaths: [ANA, BEN] },
-    st.human
+    viewerOf(st.service, st.human)
   );
   st.ana = st.authors.resolveAgent(ANA, 'Ana').id;
   st.ben = st.authors.resolveAgent(BEN, 'Ben').id;

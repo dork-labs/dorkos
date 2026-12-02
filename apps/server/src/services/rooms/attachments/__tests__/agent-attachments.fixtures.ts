@@ -143,7 +143,7 @@ export function useAttachmentWorld(): void {
     });
     roomId = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA_PATH, KAI_PATH] },
-      harness.human
+      harness.viewer
     ).id;
   });
 

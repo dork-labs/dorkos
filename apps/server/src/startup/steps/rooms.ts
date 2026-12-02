@@ -1,9 +1,6 @@
 import { introductionsOnAtStartup } from '../../services/rooms/introductions/introducer.js';
-import { getRunRecord, setRoomSlotSeat } from '../../services/runs/index.js';
+import { getRunRecord, setRoomSlotSeat, turnPort } from '../../services/runs/index.js';
 import { roomAudience, roomReadCursors } from '../../services/rooms/service/room-audience.js';
-import { authorRoomViewer } from '../../services/core/member-checks/member-gate.js';
-import { roomAuthorFactsById } from '../../services/rooms/service/room-author-facts.js';
-import { roomWorkSpace } from '../../services/rooms/service/room-work-space.js';
 /**
  * Rooms: read state, the rooms graph, remote community mirrors and
  * subscriptions, room files and worktrees, session binding repair, and the
@@ -303,10 +300,14 @@ export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
   // (chats-as-channels §3.5, §10.9).
   const resolveOperatorAuthorId = (): string => resolveOperatorAuthor(roomAuthors).id;
   // Each agent's standing Direct chat with the person (rule S12, DOR-2997).
+  const turns = turnPort();
+  // Without it the notes cursor would never move and notes would repeat every turn.
+  if (!turns) throw new Error('Startup: the run record is not installed before wireRooms().');
   const directChats = wireDirectChats({
     store: roomStore,
     authors: roomAuthors,
     rooms: roomService,
+    turns,
   });
 
   // The REAL name a bridged group sees prefixed on an operator's post (chats-
@@ -337,12 +338,8 @@ export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
     mutex: roomRepoMutex,
     queueWaitMs: () => readRoomRepoConfig().mergeQueueWaitMs,
     enabled: () => readRoomRepoConfig().enabled,
-    // G8a PR 4: the repo service takes the caller's viewer, and this hands it on.
-    getRoom: (roomId, viewerAuthorId) =>
-      roomService.getRoom(
-        roomId,
-        authorRoomViewer(roomAuthorFactsById(roomAuthors, viewerAuthorId), roomWorkSpace())
-      ),
+    // The caller's own viewer, handed on as it came (member checks G8a).
+    getRoom: (roomId, viewer) => roomService.getRoom(roomId, viewer),
     isOwnerAuthor: (authorId) => roomAuthors.isOwner(authorId, readOwnerAccount()?.id ?? null),
     getAuthor: (authorId) => roomAuthors.getById(authorId),
     // The person's own name from their profile, which is the only place a
@@ -408,7 +405,7 @@ export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
       mutex: roomRepoMutex,
       enabled: () => readRoomRepoConfig().enabled,
       queueWaitMs: () => readRoomRepoConfig().mergeQueueWaitMs,
-      assertCanWriteFiles: (roomId, authorId) => roomService.assertCanWriteFiles(roomId, authorId),
+      assertCanWriteFiles: (roomId, viewer) => roomService.assertCanWriteFiles(roomId, viewer),
       operatorGitName: resolveOperatorDisplayName,
       // A signed-in person's own name (spec `agent-home-desk` §7.1). The owner's
       // is their profile name, never the registry's 'You'; anybody else's is the
@@ -469,12 +466,8 @@ export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
     mutex: roomRepoMutex,
     enabled: () => readRoomRepoConfig().enabled,
     mergeQueueWaitMs: () => readRoomRepoConfig().mergeQueueWaitMs,
-    // G8a PR 4: the merge service takes the caller's viewer, and this hands it on.
-    requireMembership: (roomId, authorId) =>
-      roomService.requireMembership(
-        roomId,
-        authorRoomViewer(roomAuthorFactsById(roomAuthors, authorId), roomWorkSpace())
-      ),
+    // The caller's own viewer, handed on as it came (member checks G8a).
+    requireMembership: (roomId, viewer) => roomService.requireMembership(roomId, viewer),
     listAgentMembers: (roomId) => roomService.listAgentMembers(roomId),
     listStrandedWorktrees: (roomId) => roomRepoService.listStrandedWorktrees(roomId),
     announce: (roomId, input) => roomService.postMergeEvent(roomId, input),

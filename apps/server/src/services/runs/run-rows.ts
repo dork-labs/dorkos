@@ -96,6 +96,7 @@ export function toRun(row: TurnRunRow): TurnRun {
     notAfter: row.notAfter,
     warnings: parseWarnings(row.warningsJson),
     runtime: row.runtime,
+    accountRef: row.accountRef,
     runtimeTurnRef: row.runtimeTurnRef,
     ownerEpoch: row.ownerEpoch,
     leaseUntil: row.leaseUntil,

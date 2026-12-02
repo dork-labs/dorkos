@@ -215,12 +215,44 @@ export interface Resolved {
   unclear?: UnclearWhy;
   /** For `unmodelled-form`, which kind of form, for counting only. */
   form?: UnmodelledForm;
+  /** For `set-at-run-time`, which construct set the name, for counting only. */
+  setter?: RunTimeSetter;
+  /** The zsh glob qualifier that followed the word, when one did. */
+  qualifier?: string;
+  /** Whether the word names a path relative to where its command stands, after its variables. */
+  relative?: boolean;
+  /** The word as its variables spell it, before `..` is folded away, for a plain word. */
+  spelled?: string[];
+}
+
+/** Which construct set a name in a way the reader doesn't follow. */
+export type RunTimeSetter =
+  | 'read'
+  | 'mapfile'
+  | 'getopts'
+  | 'unset'
+  | 'let'
+  | 'declare'
+  | 'printf-v'
+  | 'select'
+  | 'loop'
+  | 'append'
+  | 'reassigned'
+  | 'from-substitution'
+  | 'from-unclear-value';
+
+/** The setter a command is, by its name. */
+function setterOf(verb: string): RunTimeSetter {
+  if (verb === 'readarray') return 'mapfile';
+  if (verb === 'printf') return 'printf-v';
+  if (['declare', 'typeset', 'local', 'export', 'readonly'].includes(verb)) return 'declare';
+  return verb as RunTimeSetter;
 }
 
 /** What a word could name, and where to look. */
 export interface ReadCommand {
   /** Every command, nested ones included, each with the folder it runs in. */
-  segments: { segment: ShellSegment; cwd: string }[];
+  segments: { segment: ShellSegment; cwd: string; fromStart: boolean }[];
   /**
    * Turn a word into the absolute paths it could name, and say whether they are exact; `null`
    * when it opens into too much.
@@ -229,6 +261,18 @@ export interface ReadCommand {
    * @param options - How to read it.
    */
   resolve: (word: string, options: ResolveOptions) => Resolved | null;
+}
+
+/** The setter of the first run-time name a word uses. */
+function setterIn(
+  word: string,
+  runTime: ReadonlyMap<string, RunTimeSetter>
+): RunTimeSetter | undefined {
+  for (const match of word.matchAll(/\$\{?([A-Za-z_]\w*)/g)) {
+    const setter = runTime.get(match[1]!);
+    if (setter) return setter;
+  }
+  return undefined;
 }
 
 /** Stands in for a `$` the shell keeps as written, so nothing here expands it. */
@@ -349,7 +393,10 @@ export function readCommand(
   // Whether each word is read exactly (`word-exactness.ts`): what the parse saw, and the names
   // the command sets in ways this doesn't follow.
   const facts = factsByWord(parsed);
-  const runTime = new Set<string>();
+  // Each name the command sets in a way this doesn't follow, and which way, for counting.
+  const runTime = new Map<string, RunTimeSetter>();
+  // Each name given more than one exact value, and every value it was given.
+  const reassigned = new Map<string, Set<string>>();
   const state = (name: string) => nameState(name, { runTime, lists, vars });
   const assigned = new Set(
     parsed.flatMap(({ words }) =>
@@ -365,9 +412,9 @@ export function readCommand(
   for (const segment of parsed) {
     const { words } = segment;
     const { verb, args } = commandOf(segment);
-    for (const name of namesSetBy(verb, args)) runTime.add(name);
+    for (const name of namesSetBy(verb, args)) runTime.set(name, setterOf(verb));
     const list = forList(segment, facts, state, outputs);
-    if (list?.unclear) runTime.add(list.name);
+    if (list?.unclear) runTime.set(list.name, 'loop');
     if (list) {
       // The shell opens a list's wildcards before the loop runs: `for f in *.md; do … "$f.bak"`.
       const values: string[] = [];
@@ -393,11 +440,24 @@ export function readCommand(
       const before = vars[name];
       const own = shiftFacts(segment.wordFacts?.[at], name.length + append.length + 1);
       const why = wordUnclear(raw, own, state, outputs);
-      if (append || (before !== undefined && before !== value) || why) {
-        runTime.add(name);
+      const setter: RunTimeSetter | undefined = append
+        ? 'append'
+        : why === 'substitution'
+          ? 'from-substitution'
+          : why
+            ? 'from-unclear-value'
+            : undefined;
+      if (setter) runTime.set(name, setter);
+      else if (before !== undefined && before !== value) {
+        // A name given more than one exact value holds one of them at each use: it reads as the
+        // set of them, as a loop's list does.
+        reassigned.set(name, new Set([...(reassigned.get(name) ?? [before]), value]));
       }
       vars[name] = append ? `${before ?? ''}${value}` : value;
     }
+  }
+  for (const [name, values] of reassigned) {
+    if (!runTime.has(name)) lists.set(name, [...(lists.get(name) ?? []), ...values]);
   }
   // A `cd` this can't follow, or one the command redefines, leaves every relative word unclear.
   let folderUnclear = redefinesFolderMoves(command);
@@ -449,16 +509,24 @@ export function readCommand(
   // asking about a path it didn't reach costs less than missing one it did.
   const cwds = new Set([where.cwd]);
   let current = where.cwd;
+  // Whether where a command stands still rests on where the call started: until a `cd` to an
+  // absolute place, or home, it does; `cd -`, `popd` and `pushd` with no folder go back to it.
+  let fromStart = true;
   const segments = parsed.map((segment) => {
     const { verb, args } = commandOf(segment);
     // Past the cap the command is unreadable anyway, and each `cd` here makes a longer path.
-    if (cwds.size > MAX_CWDS) return { segment, cwd: current };
+    if (cwds.size > MAX_CWDS) return { segment, cwd: current, fromStart };
     folderUnclear ||= movesUnclearly(verb, args, vars.CDPATH !== undefined);
+    // `cd -`, `popd` and the stack moves go back to where the call started, or past it.
+    if (movesUnclearly(verb, args, false)) fromStart = true;
     if (verb === 'cd' || verb === 'pushd') {
       const target = args.find((arg) => !arg.startsWith('-'));
       const opened = target === undefined ? [where.home] : open(target);
       if (opened === null) unreadable = true;
       else current = path.resolve(current, opened[0] ?? '');
+      if (!movesUnclearly(verb, args, false) && opened && path.isAbsolute(opened[0] ?? '')) {
+        fromStart = false;
+      }
       cwds.add(current);
       if (
         target !== undefined &&
@@ -469,13 +537,13 @@ export function readCommand(
     }
     // `git -C <folder>` stands there for this one command.
     const gitFolder = verb === 'git' && args[0] === '-C' ? args[1] : undefined;
-    if (gitFolder === undefined) return { segment, cwd: current };
+    if (gitFolder === undefined) return { segment, cwd: current, fromStart };
     const opened = open(gitFolder);
     if (opened === null) unreadable = true;
     folderUnclear ||= !!wordUnclear(gitFolder, facts.get(gitFolder), state, outputs);
     const cwd = path.resolve(current, opened?.[0] ?? '');
     cwds.add(cwd);
-    return { segment, cwd };
+    return { segment, cwd, fromStart: fromStart && !path.isAbsolute(opened?.[0] ?? '') };
   });
   return {
     segments,
@@ -484,6 +552,8 @@ export function readCommand(
       // A script's text is another language; only a plain word is judged.
       const own = pieces ? undefined : facts.get(word);
       let unclear = pieces ? undefined : wordUnclear(word, own, state, outputs);
+      let relative = false;
+      const spelled: string[] = [];
       // An empty word names no path (a redirect to an unquoted `$(…)` is kept empty).
       if (word === '') return { paths: [], ...(unclear ? { unclear } : {}) };
       const words = open(keptLiteral(word, own));
@@ -502,6 +572,8 @@ export function readCommand(
           // Again per piece: `--file=~/x` and a script's `'~/x'` start with `~` only here.
           const named = expandVariables(piece, where.home, vars)?.replaceAll(LITERAL_DOLLAR, '$');
           if (named === undefined) return null;
+          if (!pieces && !path.isAbsolute(named)) relative = true;
+          if (!pieces) spelled.push(named);
           if (!pieces && folderUnclear && !unclear && !path.isAbsolute(named)) {
             unclear = 'unclear-folder';
           }
@@ -527,7 +599,16 @@ export function readCommand(
         all.push(...globbed);
       }
       const form = unclear === 'unmodelled-form' ? unmodelledForm(word, own) : undefined;
-      return { paths: all, ...(unclear ? { unclear } : {}), ...(form ? { form } : {}) };
+      const setter = unclear === 'set-at-run-time' ? setterIn(word, runTime) : undefined;
+      return {
+        paths: all,
+        ...(unclear ? { unclear } : {}),
+        ...(form ? { form } : {}),
+        ...(setter ? { setter } : {}),
+        ...(own?.qualifier !== undefined ? { qualifier: own.qualifier } : {}),
+        ...(relative ? { relative } : {}),
+        ...(spelled.length ? { spelled } : {}),
+      };
     },
   };
 }

@@ -23,6 +23,7 @@ import {
   scriptedRunner,
   type RoomHarness,
   type ScriptedTurnRunner,
+  viewerOf,
 } from './room-test-harness.js';
 
 const DORKBOT = '/agents/dorkbot';
@@ -80,7 +81,6 @@ function boot(
   let configured = opts.defaultAgent ?? 'dorkbot';
   const deps: TeamRoomDeps = {
     service: harness.service,
-    operatorAuthorId: () => harness.human,
     agents: () => REGISTERED,
     defaultAgentName: () => configured,
   };
@@ -125,10 +125,10 @@ describe('an unaddressed post in #team', () => {
     const w = boot();
     const backend = w.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [DORKBOT, NOVA] },
-      w.human
+      w.viewer
     );
 
-    w.service.post(backend.id, { authorId: w.human, text: 'what is on for today?' });
+    w.service.post(backend.id, w.viewer, { authorId: w.human, text: 'what is on for today?' });
     await w.service.triggersIdle();
 
     const here = w.runner.turns.filter((turn) => turn.roomId === backend.id);
@@ -202,7 +202,10 @@ describe('addressing somebody in #team', () => {
     // are what prove the second mechanism carries its own weight.
     const w = boot();
 
-    w.service.post(w.roomId, { authorId: w.nova, text: 'deploy finished, all green' });
+    w.service.post(w.roomId, viewerOf(w.service, w.nova), {
+      authorId: w.nova,
+      text: 'deploy finished, all green',
+    });
     await w.service.triggersIdle();
 
     expect(turnsFor(w, w.dorkbot)).toBe(0);
@@ -303,7 +306,7 @@ describe('addressing somebody in #team', () => {
 
   it('reaches nobody at all when you name only an agent you silenced', async () => {
     const w = boot({ reply: null });
-    w.service.updateMembership(w.roomId, w.human, w.nova, 'silent');
+    w.service.updateMembership(w.roomId, w.viewer, w.nova, 'silent');
 
     await say(w, '@nova can you take the deploy?');
 
@@ -320,7 +323,7 @@ describe('an always a person set themselves in #team', () => {
     // seat answers neither. A rule that read the MODE instead of the seat could
     // not tell these two apart, and would have quietly overruled the person.
     const w = boot();
-    w.service.updateMembership(w.roomId, w.human, w.nova, 'always');
+    w.service.updateMembership(w.roomId, w.viewer, w.nova, 'always');
 
     await say(w, '@ace can you take the deploy?');
 
@@ -337,11 +340,14 @@ describe('the stand-down is scoped to the room that has a fallback seat', () => 
     const w = boot({ reply: null });
     const backend = w.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [DORKBOT, NOVA] },
-      w.human
+      w.viewer
     );
-    w.service.updateMembership(backend.id, w.human, w.dorkbot, 'always');
+    w.service.updateMembership(backend.id, w.viewer, w.dorkbot, 'always');
 
-    w.service.post(backend.id, { authorId: w.human, text: '@nova can you take the deploy?' });
+    w.service.post(backend.id, w.viewer, {
+      authorId: w.human,
+      text: '@nova can you take the deploy?',
+    });
     await w.service.triggersIdle();
 
     const here = w.runner.turns.filter((turn) => turn.roomId === backend.id);
@@ -353,10 +359,10 @@ describe('the stand-down is scoped to the room that has a fallback seat', () => 
     const w = boot({ reply: null });
     const dm = w.service.createRoom(
       { kind: 'dm', title: 'DorkBot', members: [], agentPaths: [DORKBOT] },
-      w.human
+      w.viewer
     );
 
-    w.service.post(dm.id, { authorId: w.human, text: 'what is on for today?' });
+    w.service.post(dm.id, w.viewer, { authorId: w.human, text: 'what is on for today?' });
     await w.service.triggersIdle();
 
     expect(w.runner.turns.filter((turn) => turn.roomId === dm.id)).toHaveLength(1);
@@ -401,7 +407,7 @@ describe('changing the default agent', () => {
     // The default agent steps back only for a partner that will actually
     // answer; otherwise the post would reach nobody (DOR-2823).
     const w = boot();
-    w.service.updateMembership(w.roomId, w.human, w.nova, 'mention-only');
+    w.service.updateMembership(w.roomId, w.viewer, w.nova, 'mention-only');
     await say(w, '@nova can you take the deploy?');
     const dorkbotBefore = turnsFor(w, w.dorkbot);
 
@@ -416,7 +422,7 @@ describe('changing the default agent', () => {
     const w = boot();
     let code: string | undefined;
     try {
-      w.service.updateRoom(w.roomId, w.human, { leadAuthorId: w.nova });
+      w.service.updateRoom(w.roomId, w.viewer, { leadAuthorId: w.nova });
     } catch (err) {
       code = (err as { code?: string }).code;
     }
@@ -436,7 +442,7 @@ describe('changing the default agent', () => {
 
 /** Post as the person into #team and wait out every turn it set off. */
 async function say(w: Wired, text: string): Promise<RoomEntry> {
-  const entry = w.service.post(w.roomId, { authorId: w.human, text });
+  const entry = w.service.post(w.roomId, w.viewer, { authorId: w.human, text });
   await w.service.triggersIdle();
   return entry;
 }

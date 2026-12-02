@@ -58,7 +58,7 @@ describe('who is looking at a room’s canvas', () => {
     canvas = service.canvas;
     room = service.createRoom(
       { kind: 'channel', title: 'Release train', members: [], agentPaths: [ANA] },
-      human
+      viewer
     );
     ana = authors.resolveAgent(ANA, 'Ana').id;
   });

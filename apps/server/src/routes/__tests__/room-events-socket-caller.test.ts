@@ -44,6 +44,7 @@ import {
 import { resolveAgentIdentityFromHeaders } from '../../middleware/agent-identity.js';
 import '../../startup/__tests__/wire-person-gate.js';
 import '../../__tests__/wire-member-directory.js';
+import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 
 /** A token shaped like the real thing that resolves to nobody: a revoked agent. */
 const UNVERIFIABLE = 'dork_agent_this-token-resolves-to-nothing';
@@ -84,7 +85,7 @@ describe('the room stream upgrade', () => {
     // wrong reason (a non-member is refused 404 whatever its token).
     roomId = rooms.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA_PATH] },
-      owner
+      viewerOf(rooms.service, owner)
     ).id;
   });
 

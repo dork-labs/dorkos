@@ -48,6 +48,12 @@ import {
   type WaitReason,
 } from '@dorkos/shared/turn-port';
 import { SESSION_RELAY_MAX_MESSAGE_LENGTH } from '@dorkos/shared/session-relay';
+import {
+  NO_ACCOUNT_LEDGER,
+  type TurnAccountFactsQuestion,
+  type AccountLeaveReason,
+  type NamedAccount,
+} from '@dorkos/shared/turn-account';
 import type { InterruptReceipt, StreamEvent } from '@dorkos/shared/schemas';
 import type { SessionEvent } from '@dorkos/shared/session-stream';
 import { logger } from '../../lib/logger.js';
@@ -63,6 +69,7 @@ import { StartPayloadSchema, startPayloadOf, type StartPayload } from './effects
 import { composerWordsOf, savedStartOf } from './effects/composer-words.js';
 import { isUndecided, type RunStore, type TurnRun } from './run-store.js';
 import type { RequeueCause } from './run-types.js';
+import { newChatAccount } from './admission.js';
 import { writeStopReceipt, writeStopRequest } from './run-stops.js';
 import { RUN_ENDS, runTurnEvents, stopRun, type RunTurnReading } from './run-turn-stream.js';
 
@@ -162,6 +169,15 @@ export interface WordSource {
    */
   started?(id: string, run: TurnRun): void;
   /**
+   * Where a continuation of a run a restart cut keeps its words (T10b-2): its
+   * own `source_ref`, so the source builds the continuation's turn as it built
+   * the first. Absent, the continuation reads DorkOS's own words (`restart:`).
+   *
+   * @param id - The source's own id, from the dead run's `source_ref`.
+   * @param dead - The run a restart cut.
+   */
+  continuationRef?(id: string, dead: TurnRun): string;
+  /**
    * The run was cancelled before any turn of its own (a refusal at the door,
    * a throw, a `withdraw`, a lost start): a source that marked the run as sent
    * when it was saved rolls that mark back here (§3.9, an account's resume).
@@ -214,6 +230,24 @@ export interface WordSource {
    * @param run - The run, `ended`.
    */
   endedAfterStart?(id: string, run: TurnRun): void;
+  /**
+   * Admission let the run go on another account than its own, because its
+   * own was out or signed out (DOR-5190): the source records the move where
+   * its person reads the run (a task's run row). Called once, before the
+   * hand-over.
+   *
+   * @param id - The source's own id.
+   * @param run - The run.
+   * @param move - Which account it would have used, the one it runs on, and why.
+   */
+  accountMoved?(id: string, run: TurnRun, move: AccountMove): void;
+}
+
+/** A run admission moved to another account (DOR-5190). */
+export interface AccountMove {
+  from: NamedAccount;
+  to: NamedAccount;
+  why: AccountLeaveReason;
 }
 
 /**
@@ -513,6 +547,15 @@ export class SpaceTurnPort {
   }
 
   /**
+   * Every live run, in every chat, oldest first (§3.4.1, T17b): each carries
+   * its chat, agent, status and `waitingOnPerson`. For a reader that counts
+   * across chats; one chat's runs are {@link list}.
+   */
+  liveRuns(): TurnRun[] {
+    return this.deps.runs.liveRuns();
+  }
+
+  /**
    * Take back a run that has not started, because its caller is gone (a mini
    * app stopped or was removed): its queue row leaves the chat's queue, or a
    * run with no row is cancelled, even while its hand-over is under way (the
@@ -644,7 +687,9 @@ export class SpaceTurnPort {
 
   /**
    * Hear every committed status change of the runs `filter` names (all, when
-   * absent), as the run reads after the transaction that changed it. A
+   * absent), and every change of a run's `waitingOnPerson`, as the run reads
+   * after the transaction that changed it. One run may be heard more than once
+   * in one status. A
    * listener that throws is logged and never stops the others.
    *
    * @param hear - Called with the run.
@@ -860,6 +905,60 @@ export class SpaceTurnPort {
   }
 
   /**
+   * A preview, read-only (DOR-5190): whether admission would let a scheduled
+   * run that opens a chat go on the account it was going to use. It never
+   * writes, moves or decides anything; a caller uses it only to choose how
+   * to start (the relay's delivery of a task cannot wait or move a run, so a
+   * run this says no to starts here instead). Admission's own answer at the
+   * start is the one acted on, including one this did not predict. Never
+   * throws.
+   *
+   * @param probe - The run's chat, runtime, folder, hinted account and agent,
+   *   and whether its task runs only on its own account.
+   */
+  async keepsAccount(probe: TurnAccountFactsQuestion & { pinned: boolean }): Promise<boolean> {
+    const { pinned, ...question } = probe;
+    const face = this.deps.computer?.();
+    const facts = face?.accountFacts ? await face.accountFacts(question) : NO_ACCOUNT_LEDGER;
+    if (!facts.ledger || facts.chatOpen) return true;
+    const answer = newChatAccount(facts, { personsOwn: false, pinned, now: Date.now() });
+    return answer.kind === 'stay';
+  }
+
+  /**
+   * Take back a run that still waits for an account with room (`account_out`,
+   * DOR-5190), because its caller has a newer one to run instead (a task's
+   * next fire). A run doing anything else is left alone.
+   *
+   * @param sourceRef - Where the run's caller keeps its words.
+   * @param why - What ended it, kept in `ending_detail`.
+   * @returns Whether a waiting run was taken back.
+   */
+  withdrawAccountWait(sourceRef: string, why: string): boolean {
+    const run = this.deps.runs.findBySource(sourceRef);
+    if (run?.status !== 'queued' || run.waitReason !== 'account_out') return false;
+    return this.withdraw(run.id, why);
+  }
+
+  /**
+   * Tell a run's source that admission moved it to another account. Never throws.
+   *
+   * @param run - The run.
+   * @param move - The move.
+   */
+  accountMoved(run: TurnRun, move: AccountMove): void {
+    const found = this.sourceOf(run);
+    try {
+      found?.source.accountMoved?.(found.id, run, move);
+    } catch (err) {
+      logger.warn('[runs] a word source could not record an account move', {
+        runId: run.id,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  /**
    * Tell a run's source it started (or ended after starting), after the
    * record's own write. Never throws.
    *
@@ -878,6 +977,17 @@ export class SpaceTurnPort {
         });
       }
     });
+  }
+
+  /**
+   * The `source_ref` a continuation of `dead` is made under, when its source
+   * answers one ({@link WordSource.continuationRef}).
+   *
+   * @param dead - The run a restart cut.
+   */
+  continuationRefOf(dead: TurnRun): string | undefined {
+    const found = this.sourceOf(dead);
+    return found?.source.continuationRef?.(found.id, dead);
   }
 
   private sourceOf(
@@ -948,6 +1058,17 @@ export class SpaceTurnPort {
     // After the synchronous transaction it was called inside: a rolled-back
     // move is then read as it really stands, never as it was asked for.
     queueMicrotask(() => this.tell(run.id));
+  }
+
+  /**
+   * A run's `waitingOnPerson` changed though its status did not (§3.4.1):
+   * tell the watchers after the transaction commits, as {@link moved} does.
+   *
+   * @param runId - The run.
+   */
+  waitingChanged(runId: string): void {
+    if (this.watchers.size === 0) return;
+    queueMicrotask(() => this.tell(runId));
   }
 
   /** Tell the watchers how a run reads now. */

@@ -138,6 +138,9 @@ export const PROBLEM_BY_CODE: Record<RoomErrorCode, RoomProblem> = {
   // A write that only the owner's session could make theirs (DOR-3330).
   PERSON_SESSION_REQUIRED: { code: 'person_session_required' },
   BROADCAST_NOT_BRIDGEABLE: { code: 'broadcast_not_bridgeable' },
+  // A 503: the owner account could not be read, so owner-only room work waits (member checks
+  // G8a). Nothing is wrong with the request, and a retry is the right thing once it reads.
+  OWNER_ACCOUNT_UNREADABLE: { code: 'temporarily_unavailable' },
   CHAT_ALREADY_BRIDGED: { code: 'conflict' },
   BRIDGE_SECOND_AGENT_REFUSED: { code: 'conflict' },
   UNKNOWN_CHAT_TYPE: { code: 'invalid_request' },

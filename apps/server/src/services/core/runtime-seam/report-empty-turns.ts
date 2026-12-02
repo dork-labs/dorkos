@@ -10,7 +10,12 @@
  *
  * @module services/core/runtime-seam/report-empty-turns
  */
-import type { AgentRuntime, LiveSessionRef, MessageOpts } from '@dorkos/shared/agent-runtime';
+import type {
+  AgentRuntime,
+  LiveSessionRef,
+  MessageOpts,
+  SessionEndReason,
+} from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import {
   emptyTurnFailure,
@@ -127,12 +132,13 @@ export function reportEmptyTurns(runtime: AgentRuntime): AgentRuntime {
         };
       }
       if (prop === 'endSessionsWhere' && typeof target.endSessionsWhere === 'function') {
-        return (belongs: (session: LiveSessionRef) => boolean) =>
+        // The reason rides through untouched (DOR-3844).
+        return (belongs: (session: LiveSessionRef) => boolean, reason?: SessionEndReason) =>
           target.endSessionsWhere((session) => {
             const picked = belongs(session);
             if (picked) noteStop(session.sessionId);
             return picked;
-          });
+          }, reason);
       }
       // Receiver is the real target (not the proxy) so getters/methods that
       // touch private fields resolve against the instance that owns them.

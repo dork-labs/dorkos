@@ -22,8 +22,10 @@ import {
   roomVoice,
   type RoomHarness,
   type ScriptedTurnRunner,
+  viewerOf,
 } from './room-test-harness.js';
 import { schedulePump } from '../../session/message-dispatcher/pump.js';
+import { roomTurnDoor, setRoomTurnDoor } from '../turn-door/door.js';
 import { ANA, BO, useRealRoomTurnDoor } from './room-real-door.fixture.js';
 
 const world = useRealRoomTurnDoor();
@@ -63,7 +65,7 @@ function open(
     existing ??
     h.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA.home, BO.home] },
-      h.human
+      h.viewer
     );
   const ana = h.authors.resolveAgent(ANA.home, 'ana').id;
   const lines = () =>
@@ -74,7 +76,7 @@ function open(
         return entry.body.notice ?? 'unknown';
       });
   const ask = () =>
-    h.service.post(room.id, { authorId: h.human, text: '@ana is the build green?' });
+    h.service.post(room.id, h.viewer, { authorId: h.human, text: '@ana is the build green?' });
   return { h, room, ana, lines, ask };
 }
 
@@ -91,7 +93,10 @@ describe('the parity table, through the real turn port (T10a)', () => {
   it('the agent posted through the tool: no line', async () => {
     const w = open();
     world.script = async function* () {
-      w.h.service.postFromTool(w.room.id, { authorId: w.ana, text: 'green' });
+      w.h.service.postFromTool(w.room.id, viewerOf(w.h.service, w.ana), {
+        authorId: w.ana,
+        text: 'green',
+      });
       yield done;
     };
     w.ask();
@@ -184,7 +189,10 @@ describe('the parity table, through the real turn port (T10a)', () => {
       waitReason: 'chat_busy',
     });
     world.script = async function* () {
-      w.h.service.postFromTool(w.room.id, { authorId: w.ana, text: 'green' });
+      w.h.service.postFromTool(w.room.id, viewerOf(w.h.service, w.ana), {
+        authorId: w.ana,
+        text: 'green',
+      });
       yield done;
     };
     release();
@@ -198,17 +206,23 @@ describe('the parity table, through the real turn port (T10a)', () => {
     let release!: () => void;
     // The first turn answers, and its stream is still open.
     world.script = async function* () {
-      w.h.service.postFromTool(w.room.id, { authorId: w.ana, text: 'green' });
+      w.h.service.postFromTool(w.room.id, viewerOf(w.h.service, w.ana), {
+        authorId: w.ana,
+        text: 'green',
+      });
       yield done;
       await new Promise<void>((resolve) => (release = resolve));
     };
     w.ask();
     await idle(w.h);
     world.script = async function* () {
-      w.h.service.postFromTool(w.room.id, { authorId: w.ana, text: 'shipped' });
+      w.h.service.postFromTool(w.room.id, viewerOf(w.h.service, w.ana), {
+        authorId: w.ana,
+        text: 'shipped',
+      });
       yield done;
     };
-    w.h.service.post(w.room.id, { authorId: w.h.human, text: '@ana and the deploy?' });
+    w.h.service.post(w.room.id, w.h.viewer, { authorId: w.h.human, text: '@ana and the deploy?' });
     await idle(w.h);
     expect(world.runtime.sendMessage).toHaveBeenCalledTimes(1);
     release();
@@ -235,6 +249,32 @@ describe('the parity table, through the real turn port (T10a)', () => {
     expect(w.lines()).toEqual(['turn_failed']);
   });
 
+  it('a line its frame wrote, then a restart before the take-back: still one line, never started', async () => {
+    const door = roomTurnDoor()!;
+    // The process dies after the frame's line and before it takes its run back.
+    setRoomTurnDoor({ ...door, withdraw: () => false });
+    const w = open({ waitMs: 50, ceilingMs: 150 });
+    world.runtime.isSegmentPending.mockReturnValue(true);
+    w.ask();
+    await idle(w.h);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await idle(w.h);
+    expect(w.lines()).toEqual(['turn_failed']);
+    setRoomTurnDoor(door);
+    world.restart();
+    world.runtime.isSegmentPending.mockReturnValue(false);
+    const next = open(undefined, w.room);
+    for (let i = 0; i < 4; i++) {
+      await idle(next.h);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+    const run = world.record.line.latestFor(w.room.id, w.ana)!;
+    expect(run).toMatchObject({ status: 'cancelled' });
+    expect(run.endingDetail.cancelledBecause).toBe('line_written');
+    expect(world.runtime.sendMessage).not.toHaveBeenCalled();
+    expect(next.lines()).toEqual(['turn_failed']);
+  });
+
   it('a turn parked in memory across a restart is built again from the room once', async () => {
     const w = open();
     world.runtime.isSegmentPending.mockReturnValue(true);
@@ -244,7 +284,10 @@ describe('the parity table, through the real turn port (T10a)', () => {
     world.runtime.isSegmentPending.mockReturnValue(false);
     const next = open(undefined, w.room);
     world.script = async function* () {
-      next.h.service.postFromTool(w.room.id, { authorId: w.ana, text: 'green' });
+      next.h.service.postFromTool(w.room.id, viewerOf(next.h.service, w.ana), {
+        authorId: w.ana,
+        text: 'green',
+      });
       yield done;
     };
     for (let i = 0; i < 4; i++) {
@@ -276,9 +319,92 @@ describe('the parity table, through the real turn port (T10a)', () => {
     expect(w.lines()).toEqual(['turn_failed']);
   }, 10_000);
 
+  /** Ana's turn is cut mid-way by a restart that carries cut turns on; the next boot's room. */
+  async function cutByRestart() {
+    const w = open();
+    world.script = async function* () {
+      yield { type: 'text_delta', data: { text: 'working' } } as StreamEvent;
+      await new Promise<never>(() => undefined);
+    };
+    w.ask();
+    await idle(w.h);
+    world.restart({ continuesCut: true });
+    return { w, next: open(undefined, w.room) };
+  }
+
+  /** Let the next boot recover, carry on and settle. */
+  async function settleAfterRestart(next: ReturnType<typeof open>): Promise<void> {
+    for (let i = 0; i < 4; i++) {
+      await idle(next.h);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+  }
+
+  it('a cut turn carried on through the real port answers, and the room adds no line', async () => {
+    const { w, next } = await cutByRestart();
+    world.script = async function* () {
+      next.h.service.postFromTool(w.room.id, viewerOf(next.h.service, w.ana), {
+        authorId: w.ana,
+        text: 'green',
+      });
+      yield done;
+    };
+    await settleAfterRestart(next);
+    expect(world.runtime.sendMessage).toHaveBeenCalledTimes(2);
+    const chain = world.record.store.runsInChain(
+      world.record.line.latestFor(w.room.id, w.ana)!.chainId
+    );
+    expect(chain.map((run) => run.attempt)).toEqual([1, 2]);
+    expect(next.lines()).toEqual([]);
+  });
+
+  it('a reply posted, then a restart before the run’s end is saved: one answer, no second turn, no line', async () => {
+    // The packaged Community proof that turned #4833 red, through the real port.
+    const w = open();
+    world.script = async function* () {
+      w.h.service.postFromTool(w.room.id, viewerOf(w.h.service, w.ana), {
+        authorId: w.ana,
+        text: 'Green.',
+      });
+      yield { type: 'text_delta', data: { text: 'posted' } } as StreamEvent;
+      await new Promise<never>(() => undefined);
+    };
+    w.ask();
+    await idle(w.h);
+    world.restart({ continuesCut: true });
+    const next = open(undefined, w.room);
+    await settleAfterRestart(next);
+    expect(world.runtime.sendMessage).toHaveBeenCalledTimes(1);
+    const chain = world.record.store.runsInChain(
+      world.record.line.latestFor(w.room.id, w.ana)!.chainId
+    );
+    expect(chain.map((run) => run.endingDetail.restart)).toEqual(['quiet']);
+    const answers = next.h.service
+      .listEntries(w.room.id, viewerOf(next.h.service, w.h.human), { limit: 100 })
+      .filter((entry) => entry.kind === 'post' && entry.authorId === w.ana);
+    expect(answers.map((entry) => entry.body.text)).toEqual(['Green.']);
+    expect(next.lines()).toEqual([]);
+  });
+
+  it('a carry-on whose launch fails gets exactly one line, and no second try', async () => {
+    const { w, next } = await cutByRestart();
+    world.runtime.acquireLock.mockImplementation(() => {
+      throw new Error('the lock broke');
+    });
+    await settleAfterRestart(next);
+    const chain = world.record.store.runsInChain(
+      world.record.line.latestFor(w.room.id, w.ana)!.chainId
+    );
+    expect(chain).toHaveLength(2);
+    expect(next.lines()).toEqual(['turn_failed']);
+  }, 10_000);
+
   it('a moved seat’s seed past the port’s cap is cut, saying so, and its turn still runs', async () => {
     const w = open();
-    const entry = w.h.service.post(w.room.id, { authorId: w.h.human, text: '@bo hello' });
+    const entry = w.h.service.post(w.room.id, w.h.viewer, {
+      authorId: w.h.human,
+      text: '@bo hello',
+    });
     await idle(w.h);
     world.runtime.sendMessage.mockClear();
     world.script = async function* () {

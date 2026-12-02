@@ -60,7 +60,7 @@ describe('control_ui through the real MCP layer', () => {
     setRoomService(harness.service);
     roomId = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA] },
-      harness.human
+      harness.viewer
     ).id;
     ana = harness.authors.resolveAgent(ANA, 'Ana').id;
 

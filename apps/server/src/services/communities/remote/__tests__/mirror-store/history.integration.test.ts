@@ -202,7 +202,7 @@ describe('RemoteMirrorStore', () => {
     const room = mirrors.ensureRoom(roomInput(REF_A, 'general', harness.human));
     mirrors.importEntries(REF_A, 'general', [nativeEntry(REF_A, 'general', 1)]);
     for (const text of ['local one', 'local two', 'local three']) {
-      harness.service.post(room.id, { authorId: harness.human, text });
+      harness.service.post(room.id, harness.viewer, { authorId: harness.human, text });
     }
     mirrors.importEntries(REF_A, 'general', [nativeEntry(REF_A, 'general', 2)]);
 
@@ -411,7 +411,10 @@ describe('RemoteMirrorStore', () => {
     ).toEqual(Array.from({ length: 150 }, (_, index) => `remote ${index + 1}`));
     expect(harness.runner.turns).toEqual([]);
 
-    harness.service.post(room.id, { authorId: harness.human, text: 'local question' });
+    harness.service.post(room.id, harness.viewer, {
+      authorId: harness.human,
+      text: 'local question',
+    });
     await harness.service.triggersIdle();
     const context = harness.runner.turns[0]?.roomContext;
     expect(context?.pending.map((entry) => entry.text)).toEqual(

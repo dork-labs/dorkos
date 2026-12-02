@@ -26,6 +26,7 @@ import {
   scriptedRunner,
   type ScriptedTurnRunner,
 } from '../../__tests__/room-test-harness.js';
+import { postAs, reactAs, viewerOf } from '../../__tests__/room-viewers.js';
 
 const agents = agentLookupFor({
   '/agents/ana': { name: 'ana', displayName: 'Ana', responseMode: 'always' },
@@ -55,7 +56,7 @@ describe('reactions', () => {
     }));
     room = service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: ['/agents/ana'] },
-      human
+      viewer
     );
     ana = authors.resolveAgent('/agents/ana', 'Ana').id;
 
@@ -72,7 +73,7 @@ describe('reactions', () => {
     it('clears only recent 👀 by agents, and nothing a person or an older reaction left', async () => {
       // Both posts reach Ana, the channel's lead; her turns end and take their
       // own receipts off before the stored rows below are set up.
-      const said = service.post(room.id, { authorId: human, text: 'morning' });
+      const said = postAs(service, room.id, { authorId: human, text: 'morning' });
       await service.triggersIdle();
       const now = new Date().toISOString();
       const old = new Date(Date.now() - 2 * 86_400_000).toISOString();
@@ -85,7 +86,7 @@ describe('reactions', () => {
       reactions.set(key(ana, ROOM_RECEIPT_EMOJI), now, true);
       reactions.set(key(ana, '👍'), now, true);
       reactions.set(key(human, ROOM_RECEIPT_EMOJI), now, true);
-      const later = service.post(room.id, { authorId: human, text: 'still there?' });
+      const later = postAs(service, room.id, { authorId: human, text: 'still there?' });
       await service.triggersIdle();
       reactions.set(
         { roomId: room.id, entryId: later.id, authorId: ana, emoji: ROOM_RECEIPT_EMOJI },
@@ -108,7 +109,7 @@ describe('reactions', () => {
 
   /** Ana says something, and the entry she wrote comes back. */
   function anaSaid(text = 'Deployed to staging — the migration ran clean.'): RoomEntry {
-    return service.post(room.id, { authorId: ana, text });
+    return postAs(service, room.id, { authorId: ana, text });
   }
 
   /** The reaction frames this room has fanned out, in order. */
@@ -120,12 +121,12 @@ describe('reactions', () => {
     it('adds a reaction, then takes the same one back', () => {
       const entry = anaSaid();
 
-      expect(service.toggleReaction(room.id, entry.id, human, '👍').reacted).toBe(true);
+      expect(service.toggleReaction(room.id, entry.id, viewer, '👍').reacted).toBe(true);
       expect(reactions.listForEntry(room.id, entry.id)).toEqual([
         { emoji: '👍', authorIds: [human], firstAt: expect.any(String) },
       ]);
 
-      expect(service.toggleReaction(room.id, entry.id, human, '👍').reacted).toBe(false);
+      expect(service.toggleReaction(room.id, entry.id, viewer, '👍').reacted).toBe(false);
       expect(
         reactions.listForEntry(room.id, entry.id),
         'the pill IS the toggle — a second click removes it'
@@ -141,9 +142,9 @@ describe('reactions', () => {
       vi.useFakeTimers();
       try {
         vi.setSystemTime(new Date('2026-07-30T09:00:00.000Z'));
-        service.toggleReaction(room.id, entry.id, human, '👍');
+        service.toggleReaction(room.id, entry.id, viewer, '👍');
         vi.setSystemTime(new Date('2026-07-30T09:00:01.000Z'));
-        service.toggleReaction(room.id, entry.id, human, '🎉');
+        service.toggleReaction(room.id, entry.id, viewer, '🎉');
       } finally {
         vi.useRealTimers();
       }
@@ -157,16 +158,16 @@ describe('reactions', () => {
     it('lands on a named state instead of flipping, when the caller names one', () => {
       const entry = anaSaid();
 
-      expect(service.toggleReaction(room.id, entry.id, human, '👍', true).reacted).toBe(true);
+      expect(service.toggleReaction(room.id, entry.id, viewer, '👍', true).reacted).toBe(true);
       expect(
-        service.toggleReaction(room.id, entry.id, human, '👍', true).reacted,
+        service.toggleReaction(room.id, entry.id, viewer, '👍', true).reacted,
         'asking for ON twice leaves it ON — that is the whole point of naming it'
       ).toBe(true);
       expect(service.reactionsFor(room.id, entry.id).map((pill) => pill.emoji)).toEqual(['👍']);
 
-      expect(service.toggleReaction(room.id, entry.id, human, '👍', false).reacted).toBe(false);
+      expect(service.toggleReaction(room.id, entry.id, viewer, '👍', false).reacted).toBe(false);
       expect(
-        service.toggleReaction(room.id, entry.id, human, '👍', false).reacted,
+        service.toggleReaction(room.id, entry.id, viewer, '👍', false).reacted,
         'and asking for OFF twice leaves it OFF'
       ).toBe(false);
       expect(service.reactionsFor(room.id, entry.id)).toEqual([]);
@@ -174,19 +175,19 @@ describe('reactions', () => {
 
     it('does not restamp a reaction that is already on, so the pill keeps its place', () => {
       const priya = authors.human('priya').id;
-      service.addMember(room.id, human, { authorId: priya });
+      service.addMember(room.id, viewer, { authorId: priya });
       const entry = anaSaid();
 
       vi.useFakeTimers();
       try {
         vi.setSystemTime(new Date('2026-07-30T09:00:00.000Z'));
-        service.toggleReaction(room.id, entry.id, human, '👀', true);
+        service.toggleReaction(room.id, entry.id, viewer, '👀', true);
         vi.setSystemTime(new Date('2026-07-30T09:00:01.000Z'));
-        service.toggleReaction(room.id, entry.id, priya, '👍', true);
+        reactAs(service, room.id, entry.id, priya, '👍', true);
         // A retry of the first one. If it deleted and re-inserted, 👀 would take
         // a fresh timestamp and jump to the end of the row under the reader.
         vi.setSystemTime(new Date('2026-07-30T09:00:02.000Z'));
-        service.toggleReaction(room.id, entry.id, human, '👀', true);
+        service.toggleReaction(room.id, entry.id, viewer, '👀', true);
       } finally {
         vi.useRealTimers();
       }
@@ -204,8 +205,8 @@ describe('reactions', () => {
         // in — the point is that the answer is total, not that it is insertion
         // order, because at this resolution there is no insertion order to know.
         vi.setSystemTime(new Date('2026-07-30T09:00:00.000Z'));
-        service.toggleReaction(room.id, entry.id, human, '👍');
-        service.toggleReaction(room.id, entry.id, human, '🎉');
+        service.toggleReaction(room.id, entry.id, viewer, '👍');
+        service.toggleReaction(room.id, entry.id, viewer, '🎉');
       } finally {
         vi.useRealTimers();
       }
@@ -218,7 +219,7 @@ describe('reactions', () => {
 
     it('gathers two people onto one pill, in the order they reacted', () => {
       const priya = authors.human('priya').id;
-      service.addMember(room.id, human, { authorId: priya });
+      service.addMember(room.id, viewer, { authorId: priya });
       const entry = anaSaid();
 
       // The clock is driven, because it is the ordering rule under test. Left to
@@ -228,9 +229,9 @@ describe('reactions', () => {
       vi.useFakeTimers();
       try {
         vi.setSystemTime(new Date('2026-07-30T09:00:00.000Z'));
-        service.toggleReaction(room.id, entry.id, priya, '👍');
+        reactAs(service, room.id, entry.id, priya, '👍');
         vi.setSystemTime(new Date('2026-07-30T09:00:01.000Z'));
-        service.toggleReaction(room.id, entry.id, human, '👍');
+        service.toggleReaction(room.id, entry.id, viewer, '👍');
       } finally {
         vi.useRealTimers();
       }
@@ -242,17 +243,17 @@ describe('reactions', () => {
 
     it('orders pills by when each one first appeared, never by how many joined it', () => {
       const priya = authors.human('priya').id;
-      service.addMember(room.id, human, { authorId: priya });
+      service.addMember(room.id, viewer, { authorId: priya });
       const entry = anaSaid();
 
       vi.useFakeTimers();
       try {
         vi.setSystemTime(new Date('2026-07-30T09:00:00.000Z'));
-        service.toggleReaction(room.id, entry.id, human, '👀');
+        service.toggleReaction(room.id, entry.id, viewer, '👀');
         vi.setSystemTime(new Date('2026-07-30T09:00:01.000Z'));
-        service.toggleReaction(room.id, entry.id, human, '👍');
+        service.toggleReaction(room.id, entry.id, viewer, '👍');
         vi.setSystemTime(new Date('2026-07-30T09:00:02.000Z'));
-        service.toggleReaction(room.id, entry.id, priya, '👍');
+        reactAs(service, room.id, entry.id, priya, '👍');
       } finally {
         vi.useRealTimers();
       }
@@ -267,14 +268,14 @@ describe('reactions', () => {
 
     it('breaks a same-millisecond tie on author id, so the order is never the planner’s', () => {
       const priya = authors.human('priya').id;
-      service.addMember(room.id, human, { authorId: priya });
+      service.addMember(room.id, viewer, { authorId: priya });
       const entry = anaSaid();
 
       vi.useFakeTimers();
       try {
         vi.setSystemTime(new Date('2026-07-30T09:00:00.000Z'));
-        service.toggleReaction(room.id, entry.id, priya, '👍');
-        service.toggleReaction(room.id, entry.id, human, '👍');
+        reactAs(service, room.id, entry.id, priya, '👍');
+        service.toggleReaction(room.id, entry.id, viewer, '👍');
       } finally {
         vi.useRealTimers();
       }
@@ -284,12 +285,12 @@ describe('reactions', () => {
 
     it('takes back only the reacting person, leaving everybody else on the pill', () => {
       const priya = authors.human('priya').id;
-      service.addMember(room.id, human, { authorId: priya });
+      service.addMember(room.id, viewer, { authorId: priya });
       const entry = anaSaid();
-      service.toggleReaction(room.id, entry.id, priya, '👍');
-      service.toggleReaction(room.id, entry.id, human, '👍');
+      reactAs(service, room.id, entry.id, priya, '👍');
+      service.toggleReaction(room.id, entry.id, viewer, '👍');
 
-      service.toggleReaction(room.id, entry.id, human, '👍');
+      service.toggleReaction(room.id, entry.id, viewer, '👍');
 
       expect(reactions.listForEntry(room.id, entry.id)).toEqual([
         { emoji: '👍', authorIds: [priya], firstAt: expect.any(String) },
@@ -306,17 +307,17 @@ describe('reactions', () => {
       }));
       room = service.createRoom(
         { kind: 'channel', title: 'Backend', members: [], agentPaths: ['/agents/ana'] },
-        human
+        viewer
       );
       ana = authors.resolveAgent('/agents/ana', 'Ana').id;
-      const entry = service.post(room.id, { authorId: ana, text: 'Deployed to staging.' });
+      const entry = postAs(service, room.id, { authorId: ana, text: 'Deployed to staging.' });
       await service.triggersIdle();
 
       const turnsBefore = runner.turns.length;
       const seqBefore = service.maxSeq(room.id);
       const activityBefore = store.getRoom(room.id)?.lastActivityAt;
 
-      service.toggleReaction(room.id, entry.id, human, '👍');
+      service.toggleReaction(room.id, entry.id, viewer, '👍');
       await service.triggersIdle();
 
       expect(runner.turns.length, 'a reaction takes no turn').toBe(turnsBefore);
@@ -337,15 +338,15 @@ describe('reactions', () => {
       }));
       room = service.createRoom(
         { kind: 'channel', title: 'Backend', members: [], agentPaths: ['/agents/ana'] },
-        human
+        viewer
       );
       ana = authors.resolveAgent('/agents/ana', 'Ana').id;
-      const entry = service.post(room.id, { authorId: ana, text: 'Deployed.' });
+      const entry = postAs(service, room.id, { authorId: ana, text: 'Deployed.' });
 
-      service.toggleReaction(room.id, entry.id, human, '👍');
-      service.toggleReaction(room.id, entry.id, human, '🎉');
-      service.toggleReaction(room.id, entry.id, human, '❤️');
-      service.post(room.id, { authorId: human, text: '@ana how long did it take?' });
+      service.toggleReaction(room.id, entry.id, viewer, '👍');
+      service.toggleReaction(room.id, entry.id, viewer, '🎉');
+      service.toggleReaction(room.id, entry.id, viewer, '❤️');
+      postAs(service, room.id, { authorId: human, text: '@ana how long did it take?' });
       await service.triggersIdle();
 
       expect(runner.turns, 'three reactions did not eat the hour’s one turn').toHaveLength(1);
@@ -357,11 +358,11 @@ describe('reactions', () => {
       // The reversal of etiquette E16b (ADR 260814-195522). The BOUND that
       // replaced the ban is `room-tool-hand.test.ts`'s; this pins that the door
       // is open at all, because it used to be a `PEOPLE_ONLY` refusal here.
-      const entry = service.post(room.id, { authorId: human, text: 'shipping today' });
+      const entry = postAs(service, room.id, { authorId: human, text: 'shipping today' });
       // Let Ana's turn end, so the room's 👀 receipt is off the post (DOR-2823).
       await service.triggersIdle();
 
-      expect(service.toggleReaction(room.id, entry.id, ana, '👍').reacted).toBe(true);
+      expect(reactAs(service, room.id, entry.id, ana, '👍').reacted).toBe(true);
       expect(service.reactionsFor(room.id, entry.id)).toEqual([
         { emoji: '👍', authorIds: [ana], firstAt: expect.any(String) },
       ]);
@@ -371,7 +372,7 @@ describe('reactions', () => {
       const outsider = authors.human('outsider').id;
       const entry = anaSaid();
 
-      expect(() => service.toggleReaction(room.id, entry.id, outsider, '👍')).toThrow(
+      expect(() => reactAs(service, room.id, entry.id, outsider, '👍')).toThrow(
         expect.objectContaining({ code: 'ROOM_NOT_FOUND' })
       );
     });
@@ -383,20 +384,20 @@ describe('reactions', () => {
       const priya = soloAuthors.human('priya').id;
       const theirs = solo.createRoom(
         { kind: 'channel', title: 'Theirs', members: [], agentPaths: [] },
-        priya
+        viewerOf(solo, priya)
       );
-      const entry = solo.post(theirs.id, { authorId: priya, text: 'mine' });
+      const entry = postAs(solo, theirs.id, { authorId: priya, text: 'mine' });
 
-      expect(() => solo.toggleReaction(theirs.id, entry.id, owner, '👍')).toThrow(
+      expect(() => reactAs(solo, theirs.id, entry.id, owner, '👍')).toThrow(
         expect.objectContaining({ code: 'MEMBER_NOT_FOUND' })
       );
     });
 
     it('refuses an archived room', () => {
       const entry = anaSaid();
-      service.updateRoom(room.id, human, { archived: true });
+      service.updateRoom(room.id, viewer, { archived: true });
 
-      expect(() => service.toggleReaction(room.id, entry.id, human, '👍')).toThrow(
+      expect(() => service.toggleReaction(room.id, entry.id, viewer, '👍')).toThrow(
         expect.objectContaining({ code: 'ROOM_ARCHIVED' })
       );
     });
@@ -404,11 +405,11 @@ describe('reactions', () => {
     it('refuses an entry that is not in this room', () => {
       const elsewhere = service.createRoom(
         { kind: 'channel', title: 'Other', members: [], agentPaths: [] },
-        human
+        viewer
       );
-      const theirs = service.post(elsewhere.id, { authorId: human, text: 'over here' });
+      const theirs = postAs(service, elsewhere.id, { authorId: human, text: 'over here' });
 
-      expect(() => service.toggleReaction(room.id, theirs.id, human, '👍')).toThrow(
+      expect(() => service.toggleReaction(room.id, theirs.id, viewer, '👍')).toThrow(
         expect.objectContaining({ code: 'ENTRY_NOT_FOUND' })
       );
     });
@@ -417,13 +418,13 @@ describe('reactions', () => {
   describe('the stream', () => {
     it('fans out the entry’s WHOLE current set, never a delta', () => {
       const priya = authors.human('priya').id;
-      service.addMember(room.id, human, { authorId: priya });
+      service.addMember(room.id, viewer, { authorId: priya });
       const entry = anaSaid();
       published = [];
 
-      service.toggleReaction(room.id, entry.id, human, '👍');
-      service.toggleReaction(room.id, entry.id, priya, '👍');
-      service.toggleReaction(room.id, entry.id, priya, '🎉');
+      service.toggleReaction(room.id, entry.id, viewer, '👍');
+      reactAs(service, room.id, entry.id, priya, '👍');
+      reactAs(service, room.id, entry.id, priya, '🎉');
 
       const frames = reactionEvents();
       expect(frames).toHaveLength(3);
@@ -441,10 +442,10 @@ describe('reactions', () => {
 
     it('fans out an empty set when the last pill is taken back', () => {
       const entry = anaSaid();
-      service.toggleReaction(room.id, entry.id, human, '👍');
+      service.toggleReaction(room.id, entry.id, viewer, '👍');
       published = [];
 
-      service.toggleReaction(room.id, entry.id, human, '👍');
+      service.toggleReaction(room.id, entry.id, viewer, '👍');
 
       expect(reactionEvents().at(-1)?.reactions).toEqual([]);
     });
@@ -452,7 +453,7 @@ describe('reactions', () => {
     it('carries no seq, so it can never move a reader’s resume cursor', () => {
       const entry = anaSaid();
       published = [];
-      service.toggleReaction(room.id, entry.id, human, '👍');
+      service.toggleReaction(room.id, entry.id, viewer, '👍');
 
       expect(reactionEvents().at(-1)).not.toHaveProperty('seq');
     });
@@ -470,7 +471,7 @@ describe('reactions', () => {
     it('attaches reactions to a listed page', () => {
       const first = anaSaid('one');
       anaSaid('two');
-      service.toggleReaction(room.id, first.id, human, '👍');
+      service.toggleReaction(room.id, first.id, viewer, '👍');
 
       const page = service.listEntries(room.id, viewer, { limit: 50 });
       const byText = new Map(page.map((entry) => [entry.body.text, entry.reactions]));
@@ -480,7 +481,7 @@ describe('reactions', () => {
 
     it('reads a whole page of reactions in ONE query, not one per entry', () => {
       const entries = [anaSaid('a'), anaSaid('b'), anaSaid('c'), anaSaid('d')];
-      for (const entry of entries) service.toggleReaction(room.id, entry.id, human, '👍');
+      for (const entry of entries) service.toggleReaction(room.id, entry.id, viewer, '👍');
 
       const statements = selectsDuring(db, () => {
         service.listEntries(room.id, viewer, { limit: 50 });
@@ -494,7 +495,7 @@ describe('reactions', () => {
 
     it('attaches reactions to the hydration snapshot', () => {
       const entry = anaSaid();
-      service.toggleReaction(room.id, entry.id, human, '🎉');
+      service.toggleReaction(room.id, entry.id, viewer, '🎉');
 
       const snapshot = service.snapshot(room.id, viewer, 100);
       expect(snapshot.entries.at(-1)?.reactions?.map((pill) => pill.emoji)).toEqual(['🎉']);
@@ -502,7 +503,7 @@ describe('reactions', () => {
 
     it('attaches reactions to a resume replay', () => {
       const entry = anaSaid();
-      service.toggleReaction(room.id, entry.id, human, '🎉');
+      service.toggleReaction(room.id, entry.id, viewer, '🎉');
 
       expect(service.entriesAfter(room.id, entry.seq - 1)[0].reactions).toHaveLength(1);
     });
@@ -513,8 +514,8 @@ describe('reactions', () => {
       const first = anaSaid('one');
       anaSaid('two');
       const third = anaSaid('three');
-      service.toggleReaction(room.id, first.id, human, '👍');
-      service.toggleReaction(room.id, third.id, human, '🎉');
+      service.toggleReaction(room.id, first.id, viewer, '👍');
+      service.toggleReaction(room.id, third.id, viewer, '🎉');
 
       const resync = service.reactionResync(room.id, 100);
       const byEntry = new Map(resync.map((event) => [event.entryId, event.reactions]));
@@ -531,11 +532,11 @@ describe('reactions', () => {
       // exactly the shape it has to be able to say. Reporting only entries that
       // still have pills leaves the reader showing a 👍 the server denies.
       const entry = anaSaid('Deployed.');
-      service.toggleReaction(room.id, entry.id, human, '👍');
+      service.toggleReaction(room.id, entry.id, viewer, '👍');
       const whatTheReaderHolds = service.reactionsFor(room.id, entry.id);
       expect(whatTheReaderHolds.map((pill) => pill.emoji)).toEqual(['👍']);
 
-      service.toggleReaction(room.id, entry.id, human, '👍');
+      service.toggleReaction(room.id, entry.id, viewer, '👍');
 
       const resync = service.reactionResync(room.id, 100);
       const forEntry = resync.find((event) => event.entryId === entry.id);
@@ -547,7 +548,7 @@ describe('reactions', () => {
     it('reports every entry in the window, pills or not — it is state, not a diff', () => {
       const first = anaSaid('one');
       const second = anaSaid('two');
-      service.toggleReaction(room.id, first.id, human, '👍');
+      service.toggleReaction(room.id, first.id, viewer, '👍');
 
       const resync = service.reactionResync(room.id, 100);
       expect(resync.map((event) => event.entryId).sort()).toEqual([first.id, second.id].sort());
@@ -559,7 +560,7 @@ describe('reactions', () => {
       const recent = anaSaid('the new one');
       // The reader holds up to `recent`, then goes away; the reaction lands on
       // the older message, which nothing in the replay would ever re-send.
-      service.toggleReaction(room.id, old.id, human, '👍');
+      service.toggleReaction(room.id, old.id, viewer, '👍');
 
       expect(service.entriesAfter(room.id, recent.seq), 'the replay is empty').toEqual([]);
       const resync = service.reactionResync(room.id, 100);
@@ -577,14 +578,14 @@ describe('reactions', () => {
 
     it('puts what you have used first and pads the rest from the defaults', () => {
       const entry = anaSaid();
-      service.toggleReaction(room.id, entry.id, human, '👀');
+      service.toggleReaction(room.id, entry.id, viewer, '👀');
 
       expect(reactions.frequents(human)).toEqual(['👀', '👍', '❤️']);
     });
 
     it('never repeats an emoji that is already both used and a default', () => {
       const entry = anaSaid();
-      service.toggleReaction(room.id, entry.id, human, '❤️');
+      service.toggleReaction(room.id, entry.id, viewer, '❤️');
 
       expect(reactions.frequents(human)).toEqual(['❤️', '👍', '🎉']);
     });
@@ -593,19 +594,19 @@ describe('reactions', () => {
       const entries = [anaSaid('a'), anaSaid('b'), anaSaid('c'), anaSaid('d')];
       // 🔥 three times, 🐢 twice, 🙈 once.
       for (const entry of entries.slice(0, 3))
-        service.toggleReaction(room.id, entry.id, human, '🔥');
+        service.toggleReaction(room.id, entry.id, viewer, '🔥');
       for (const entry of entries.slice(0, 2))
-        service.toggleReaction(room.id, entry.id, human, '🐢');
-      service.toggleReaction(room.id, entries[0].id, human, '🙈');
+        service.toggleReaction(room.id, entry.id, viewer, '🐢');
+      service.toggleReaction(room.id, entries[0].id, viewer, '🙈');
 
       expect(reactions.frequents(human)).toEqual(['🔥', '🐢', '🙈']);
     });
 
     it('is one person’s and not another’s', () => {
       const priya = authors.human('priya').id;
-      service.addMember(room.id, human, { authorId: priya });
+      service.addMember(room.id, viewer, { authorId: priya });
       const entry = anaSaid();
-      service.toggleReaction(room.id, entry.id, priya, '🔥');
+      reactAs(service, room.id, entry.id, priya, '🔥');
 
       expect(reactions.frequents(priya)[0]).toBe('🔥');
       expect(reactions.frequents(human)).toEqual([...REACTION_FREQUENTS_DEFAULT]);
@@ -613,16 +614,16 @@ describe('reactions', () => {
 
     it('un-counts an emoji when the reaction is taken back', () => {
       const entry = anaSaid();
-      service.toggleReaction(room.id, entry.id, human, '🔥');
+      service.toggleReaction(room.id, entry.id, viewer, '🔥');
       expect(reactions.frequents(human)[0]).toBe('🔥');
 
-      service.toggleReaction(room.id, entry.id, human, '🔥');
+      service.toggleReaction(room.id, entry.id, viewer, '🔥');
       expect(reactions.frequents(human)).toEqual([...REACTION_FREQUENTS_DEFAULT]);
     });
 
     it('rides the room a reader is handed, so a capsule never draws an empty row', () => {
       const entry = anaSaid();
-      service.toggleReaction(room.id, entry.id, human, '🔥');
+      service.toggleReaction(room.id, entry.id, viewer, '🔥');
 
       expect(service.getRoom(room.id, viewer)?.reactionFrequents).toEqual(['🔥', '👍', '❤️']);
       expect(service.snapshot(room.id, viewer, 100).room.reactionFrequents).toEqual([
@@ -634,7 +635,7 @@ describe('reactions', () => {
 
     it('comes back recomputed on the toggle that changed it', () => {
       const entry = anaSaid();
-      expect(service.toggleReaction(room.id, entry.id, human, '🔥').frequents).toEqual([
+      expect(service.toggleReaction(room.id, entry.id, viewer, '🔥').frequents).toEqual([
         '🔥',
         '👍',
         '❤️',
@@ -647,10 +648,10 @@ describe('reactions', () => {
     const NOT_AN_EMOJI = '\u{1F44D}\u{E0068}\u{E0069}\u{E007F}';
 
     it('is refused from any caller, an agent included', async () => {
-      const entry = service.post(room.id, { authorId: human, text: 'shipping today' });
+      const entry = postAs(service, room.id, { authorId: human, text: 'shipping today' });
       await service.triggersIdle();
 
-      expect(() => service.toggleReaction(room.id, entry.id, ana, NOT_AN_EMOJI)).toThrow(
+      expect(() => reactAs(service, room.id, entry.id, ana, NOT_AN_EMOJI)).toThrow(
         expect.objectContaining({ code: 'INVALID_REACTION' })
       );
       expect(service.reactionsFor(room.id, entry.id)).toEqual([]);
@@ -678,7 +679,7 @@ describe('reactions', () => {
   it('exposes the typed refusal every route maps to a status code', () => {
     anaSaid();
     try {
-      service.toggleReaction(room.id, 'entry_that_is_not_here', human, '👍');
+      service.toggleReaction(room.id, 'entry_that_is_not_here', viewer, '👍');
       throw new Error('expected a refusal');
     } catch (err) {
       expect(err).toBeInstanceOf(RoomError);

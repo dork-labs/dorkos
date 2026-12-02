@@ -315,14 +315,14 @@ export function open(
       members: [],
       agentPaths: ['/agents/ana', '/agents/bo', '/agents/cy'],
     },
-    human
+    viewer
   );
   ana = authors.resolveAgent('/agents/ana', 'Ana').id;
   bo = authors.resolveAgent('/agents/bo', 'Bo').id;
   cy = authors.resolveAgent('/agents/cy', 'Cy').id;
   if (responseMode === 'seeded') return;
   for (const authorId of [ana, bo, cy]) {
-    service.updateMembership(room.id, human, authorId, responseMode);
+    service.updateMembership(room.id, viewer, authorId, responseMode);
   }
 }
 

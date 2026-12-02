@@ -32,6 +32,7 @@ import {
   fencedRoomMdHeading,
 } from '../bridged-room-md-heading.js';
 import { removeFixtureTree, silenceGitAutoMaintenance } from './fixture-git.js';
+import { viewerOfId } from '../../__tests__/room-viewers.js';
 
 const ROOM_ID = '01ROOMBBBBBBBBBBBBBBBBBBBB';
 const OPERATOR = 'author-operator';
@@ -113,7 +114,7 @@ describe('RoomRepoService.fenceBridgedRoomMdHeading', () => {
       caps: () => ({ ...ROOM_REPO_CAP_DEFAULTS }),
       maxRoomMdBytes: () => ROOM_REPO_CAP_DEFAULTS.maxRoomMdBytes,
     });
-    await service.enable(ROOM_ID, OPERATOR);
+    await service.enable(ROOM_ID, viewerOfId(OPERATOR));
     repoDir = store.repoPath(ROOM_ID);
   });
 

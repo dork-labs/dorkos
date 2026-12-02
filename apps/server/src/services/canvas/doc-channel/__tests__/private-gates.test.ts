@@ -13,10 +13,9 @@ import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { batchFixture, NOW, type BatchFixture } from './batch-fixtures.js';
 import { createPrivateDocPumpGates } from '../delivery/private-gates.js';
 import { RuntimeRegistry } from '../../../core/runtime-registry.js';
-import {
-  noteRuntimeTurnOpen,
-  resetMessageDispatcher,
-} from '../../../session/message-dispatcher.js';
+import { resetMessageDispatcher } from '../../../session/message-dispatcher.js';
+import type { RunStatus } from '@dorkos/shared/turn-port';
+import type { TurnRun } from '../../../runs/index.js';
 import {
   disposeProjector,
   getOrCreateProjector,
@@ -49,9 +48,13 @@ function fixture(turnsPerHour = 10) {
   const registry = new RuntimeRegistry();
   registry.setDb(f.db);
   registry.register(runtime);
+  // The chat's runs, as the space face's `list` answers them.
+  const runs: Pick<TurnRun, 'status'>[] = [];
+  const turns = { list: () => runs as TurnRun[] };
   const gates = createPrivateDocPumpGates({
     grants: f.grants,
     runtimes: registry,
+    turns: () => turns,
     now: () => new Date(NOW),
   });
   const snapshot = () => ({
@@ -62,7 +65,7 @@ function fixture(turnsPerHour = 10) {
     queue: f.db.select().from(sessionMessageQueue).all(),
     input: f.store.getEvent(f.documentId, batch.inputEventIds[0]!),
   });
-  return { f, batch, runtime, registry, gates, snapshot };
+  return { f, batch, runtime, registry, runs, gates, snapshot };
 }
 it('allows current idle capacity without creating a projector, acquiring a slot or allocating a receipt', () => {
   const { f, batch, runtime, gates, snapshot } = fixture();
@@ -83,6 +86,7 @@ it('waits for an unregistered bound runtime without inferring a different runtim
   const gates = createPrivateDocPumpGates({
     grants: f.grants,
     runtimes: new RuntimeRegistry(),
+    turns: () => ({ list: () => [] }),
     now: () => new Date(NOW),
   });
   expect(f.store.transaction((tx) => gates.capacity(batch, tx))).toEqual({
@@ -92,18 +96,12 @@ it('waits for an unregistered bound runtime without inferring a different runtim
   });
   expect(snapshot()).toEqual(before);
 });
-it.each(['dispatcher', 'canonical_lock', 'internal_lock'] as const)(
-  'observes actual %s busy capacity without taking another slot',
-  (kind) => {
-    const { f, batch, runtime, gates, snapshot } = fixture();
+it.each(['starting', 'started', 'running'] as const)(
+  'waits while the chat has a %s run, without taking another slot',
+  (status) => {
+    const { f, batch, runtime, runs, gates, snapshot } = fixture();
     const before = snapshot();
-    if (kind === 'dispatcher') noteRuntimeTurnOpen('session-1');
-    else {
-      runtime.getInternalSessionId.mockReturnValue('internal-1');
-      runtime.isLocked.mockImplementation(
-        (id) => id === (kind === 'canonical_lock' ? 'session-1' : 'internal-1')
-      );
-    }
+    runs.push({ status: 'ended' }, { status });
     expect(f.store.transaction((tx) => gates.capacity(batch, tx))).toMatchObject({
       available: false,
       reason: 'target_busy',
@@ -113,6 +111,23 @@ it.each(['dispatcher', 'canonical_lock', 'internal_lock'] as const)(
     expect(runtime.sendMessage).not.toHaveBeenCalled();
   }
 );
+it('reads a chat whose runs have all ended as free, and waits when there is no run record', () => {
+  const { f, batch, runs, registry } = fixture();
+  runs.push(...(['ended', 'settled', 'cancelled'] as RunStatus[]).map((status) => ({ status })));
+  const gates = (turns: () => { list: () => TurnRun[] } | undefined) =>
+    createPrivateDocPumpGates({
+      grants: f.grants,
+      runtimes: registry,
+      turns,
+      now: () => new Date(NOW),
+    });
+  const free = gates(() => ({ list: () => runs as TurnRun[] }));
+  expect(f.store.transaction((tx) => free.capacity(batch, tx))).toEqual({ available: true });
+  expect(f.store.transaction((tx) => gates(() => undefined).capacity(batch, tx))).toMatchObject({
+    available: false,
+    reason: 'target_busy',
+  });
+});
 it.each(['session-1', 'internal-1'])(
   'observes pending runtime segment under %s without acquiring capacity',
   (id) => {
@@ -205,6 +220,7 @@ it('uses the approved lower SQL route ceiling, excludes the strict hour boundary
   const released = createPrivateDocPumpGates({
     grants: f.grants,
     runtimes: { get: () => runtime },
+    turns: () => ({ list: () => [] }),
     now: () => new Date(Date.parse(NOW) + 3597000),
   });
   expect(f.store.transaction((tx) => released.budget(batch, tx))).toEqual({ available: true });

@@ -14,7 +14,7 @@ function setup() {
       members: [],
       agentPaths: [ANA],
     },
-    h.human
+    h.viewer
   );
   const author = h.authors.resolveAgent(ANA, 'Ana');
   const chats = new DirectChats({
@@ -22,6 +22,7 @@ function setup() {
     authors: h.authors,
     rooms: h.service,
     operator: () => h.authors.getById(h.human)!,
+    ownerViewer: () => h.viewer,
   });
   // 'creator' is Ana's seat in the room, as a turn there would leave it.
   h.store.bindRoomSession(room.id, author.id, 'creator', new Date().toISOString());

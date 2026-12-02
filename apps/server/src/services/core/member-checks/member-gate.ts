@@ -22,7 +22,8 @@ import {
   type PermissionAreaId,
   type SpaceInCall,
 } from '@dorkos/shared/permissions';
-import { memberDirectory, type MemberCaller, type MemberDirectory } from './member-directory.js';
+import { memberAccount, memberDirectory, type MemberCaller } from './member-directory.js';
+import type { MemberDirectory } from './member-directory.js';
 import { NAMED_ACTIONS, type NamedActionName, type NamedActionRow } from './named-actions.js';
 
 export type { NamedActionName } from './named-actions.js';
@@ -60,8 +61,9 @@ export interface CapabilityCallerFacts {
   readonly agentIdentityPresented?: boolean;
   /** The calling chat's session id. */
   readonly sessionId?: string;
-  /** The signed-in account the session gate proved. */
+  /** The signed-in account the session gate proved, and its legacy-key mark (`sessionAccountFacts`). */
   readonly userId?: string;
+  readonly legacyMcpKey?: true;
 }
 
 /** The one audit line a refusal writes (§7.2), shaped for the audit trail's `recordAudit`. */
@@ -102,9 +104,7 @@ export function capabilityCaller(facts: CapabilityCallerFacts): MemberCaller {
       : {}),
     agentTokenPresented: facts.identity !== undefined || facts.agentIdentityPresented === true,
     ...(facts.sessionId !== undefined ? { chatSessionId: facts.sessionId } : {}),
-    ...(facts.userId !== undefined
-      ? { account: { userId: facts.userId, browserSession: false } }
-      : {}),
+    ...memberAccount('capability', facts),
   };
 }
 
@@ -399,11 +399,12 @@ const OWNER_MEMBER: Member = { kind: 'person', level: 'owner' };
  * The viewer makers (§8.4; t1m, Q4, Q5 and on S4/S5). Each fails closed, in one of two ways,
  * and a caller must never read the second as a pass:
  *
- * | Maker              | For                                     | Given a caller or author not the Owner member's |
- * | ------------------ | --------------------------------------- | ----------------------------------------------- |
- * | `roomViewerFor`    | a route or a capability, by its door    | the member's own flags: none for an outsider    |
- * | `ownerRoomViewer`  | server work that acts as the owner      | THROWS                                          |
- * | `authorRoomViewer` | server work that acts as a named author | NOT A MEMBER: no powers, quiet                  |
+ * | Maker                           | For                                      | Given a caller or author not the Owner member's |
+ * | ------------------------------- | ---------------------------------------- | ----------------------------------------------- |
+ * | `roomViewerFor`                 | a route or a capability, by its door     | the member's own flags: none for an outsider    |
+ * | `ownerRoomViewer`               | server work that acts as the owner       | THROWS                                          |
+ * | `authorRoomViewer`              | server work that acts as a named author  | NOT A MEMBER: no powers, quiet                  |
+ * | `mirrorOwnerRoomViewer` (below) | a stop in a mirror, for its stored owner | always no powers, and only in a mirror          |
  *
  * The doc channel has claims, not route facts: it builds its author from the claims and
  * asks `authorRoomViewer`, under the same rule.
@@ -469,4 +470,67 @@ export function authorRoomViewer(
   }
   const person = facts.kind === 'human' || facts.kind === 'external';
   return new RoomViewer(facts.authorId, person, false, false);
+}
+
+/*
+ * A viewer with no powers for a mirrored room's stored owner (G8a, the writes; t1m and Security
+ * t2d on stop 1). Stopping an agent's turn in a mirror acts for the connection's owner as the mirror
+ * store recorded them and reads no owner account: the mirror store answers who may see a mirror
+ * before any owner test, so these stops run while the owner account cannot be read.
+ *
+ * - No powers, ever: not a person, sees no extra room, operates nothing; the maker takes no flag.
+ * - Not a `RoomViewer`: its own private brand keeps it out of every rooms method that takes one;
+ *   only the mirror stops accept it, so it cannot be borrowed for owner work.
+ * - Mirrors only: those stops refuse it, as a room that does not exist, in any room the mirror
+ *   store does not hold, a local room where the same author is a member included.
+ * - From the stored connection: its one fact is the owner the mirror store recorded, never an
+ *   event's or a request's word, with no fallback author.
+ *
+ * Only `services/communities/remote/remote-room-subscription-bridge.ts` makes one
+ * (`MIRROR_OWNER_VIEWER_BAN` in the server's ESLint config).
+ */
+
+/** The connection a mirror belongs to, as the mirror store recorded it. */
+export interface StoredMirrorConnection {
+  /** The author the connection was made for. */
+  readonly ownerAuthorId: string;
+}
+
+/** A viewer with no powers for a mirror's stored owner. Only {@link mirrorOwnerRoomViewer} makes one. */
+class MirrorOwnerRoomViewer {
+  /** The brand that keeps it apart from a `RoomViewer` and from an object literal (a type only). */
+  declare private readonly made: true;
+  /** Never a person to the rooms. */
+  readonly person = false as const;
+  /** Never sees a room the mirror store does not give it. */
+  readonly seesEveryRoom = false as const;
+  /** Never does what only the owner may. */
+  readonly operates = false as const;
+
+  constructor(
+    /** The connection's stored owner. */
+    readonly authorId: string
+  ) {
+    Object.freeze(this);
+  }
+}
+
+export type { MirrorOwnerRoomViewer };
+
+/**
+ * The viewer with no powers for a mirror's stored owner, to stop an agent's turn in a mirror.
+ *
+ * @param connection - The connection, as the mirror store recorded it.
+ */
+export function mirrorOwnerRoomViewer(connection: StoredMirrorConnection): MirrorOwnerRoomViewer {
+  return new MirrorOwnerRoomViewer(connection.ownerAuthorId);
+}
+
+/**
+ * Whether a viewer is a mirror owner's, which acts only in a mirror.
+ *
+ * @param viewer - The viewer a rooms method was handed.
+ */
+export function isMirrorOwnerViewer(viewer: object): viewer is MirrorOwnerRoomViewer {
+  return viewer instanceof MirrorOwnerRoomViewer;
 }

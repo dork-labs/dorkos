@@ -24,7 +24,7 @@ import path from 'path';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { RoomAttachmentStore } from '../room-attachment-store.js';
 import type { AuthorRecord } from '../../author-registry.js';
-import { viewerOfAuthor } from '../../__tests__/room-viewers.js';
+import { viewerOfAuthor, viewerOf } from '../../__tests__/room-viewers.js';
 
 const fixtureTarget = swappableServer();
 const fixtureServer = fixtureTarget.server;
@@ -101,7 +101,7 @@ describe('the seam, through the real route', () => {
     caller = subsystem.authors.localHuman();
     roomId = subsystem.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [] },
-      caller.id
+      viewerOf(subsystem.service, caller.id)
     ).id;
 
     app = honoGroupListener({ path: '/api/rooms', routes: roomsRouter });

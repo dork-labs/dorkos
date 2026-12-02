@@ -14,6 +14,7 @@ import { eventFanOut, type FanOutClient } from '../event-fan-out.js';
 import { ReadCursorService } from '../read-cursor-service.js';
 import { ReadCursorStore } from '../read-cursor-store.js';
 import { createRoomSubsystem } from '../../rooms/index.js';
+import { viewerOf } from '../../rooms/__tests__/room-viewers.js';
 
 const disconnect: (() => void)[] = [];
 let rooms: ReturnType<typeof createRoomSubsystem>;
@@ -50,7 +51,7 @@ describe('read_cursor audience', () => {
     rooms.authors.human('account-outsider');
     const room = rooms.service.createRoom(
       { kind: 'channel', title: 'Fixture room', members: [member.id], agentPaths: [] },
-      owner.id
+      viewerOf(rooms.service, owner.id)
     );
 
     const memberFirst = stream({ kind: 'program', userId: 'account-member', keyId: 'key-1' });
@@ -80,7 +81,7 @@ describe('read_cursor audience', () => {
     const outsider = rooms.authors.human('account-outsider');
     const room = rooms.service.createRoom(
       { kind: 'channel', title: 'Fixture room', members: [], agentPaths: [] },
-      owner.id
+      viewerOf(rooms.service, owner.id)
     );
     const outsiderStream = stream({ kind: 'program', userId: 'account-outsider', keyId: 'key-1' });
     const ownerStream = stream({ kind: 'operator' });

@@ -11,6 +11,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 import type { ShellGuardRoots } from '../../services/runtimes/claude-code/shell-guard/shell-check.js';
 import {
   callsInLine,
+  oldPatternContext,
+  substitutionProgram,
   summarise,
   tallyCall,
   type DryRunTally,
@@ -116,6 +118,66 @@ describe('tallying calls', () => {
     const tally = tallied(line(`echo ${secret} > "$NOPE/${secret}"`));
     expect(JSON.stringify(tally)).not.toContain(secret);
     expect(JSON.stringify(tally)).not.toContain(work);
+  });
+});
+
+describe('the counts that explain a reason', () => {
+  it('counts what set a run-time name', () => {
+    const day = tallied(
+      line('read f <<< x; echo y > $f'),
+      line('X=$(echo a); echo y > $X'),
+      line('ls | xargs rm')
+    )['2026-11-30']!;
+    expect(day.setAtRunTime).toEqual({ read: 1, 'from-substitution': 1, 'piped-feed': 1 });
+  });
+
+  it('names the program a substitution runs, from a fixed list', () => {
+    expect(substitutionProgram('ROOT=$(git rev-parse --show-toplevel); echo x > $ROOT/a')).toBe(
+      'git'
+    );
+    expect(substitutionProgram('D="$(/usr/bin/dirname "$0")"')).toBe('dirname');
+    expect(substitutionProgram('X=$(made-up-tool --flag)')).toBe('other');
+  });
+
+  it('says where the first version’s qualifier pattern matched, by context only', () => {
+    expect(oldPatternContext('gh pr comment 1 --body "see [notes](https://x)"')).toBe(
+      'double-quoted/]'
+    );
+    expect(oldPatternContext("node -e '/a*(b)/'")).toBe('single-quoted/*');
+    expect(oldPatternContext("cat > f <<'EOF'\n[a](b)\nEOF")).toBe('heredoc-body/]');
+    expect(oldPatternContext('rm *(.)')).toBe('unquoted/*');
+    expect(oldPatternContext('echo x > out.txt')).toBeUndefined();
+  });
+
+  it('counts a list write by entry and work, and as newly refused when nothing refuses it today', () => {
+    const day = tallied(line(`sqlite3 ${roots.dorkHome}/dork.db 'select 1'`))['2026-11-30']!;
+    expect(day.listNewlyRefused).toBe(day.listWrites);
+    for (const work of Object.values(day.listByEntryWork))
+      expect(work).toEqual({ 'sqlite-read': 1 });
+    for (const place of Object.values(day.listByEntryPlace)) {
+      expect(place).toEqual({ 'inside-data-folder': 1 });
+    }
+  });
+
+  it('tells a database read from a write, and the data folder from a copy elsewhere', () => {
+    const elsewhere = path.join(root, 'other-home', '.dork');
+    const day = tallied(
+      line(`sqlite3 ${roots.dorkHome}/dork.db "delete from sessions"`),
+      line(`sqlite3 -readonly ${roots.dorkHome}/dork.db`),
+      line(`python3 -c "import sqlite3; sqlite3.connect('${roots.dorkHome}/dork.db')"`),
+      line(`sqlite3 ${elsewhere}/dork.db 'select 1'`)
+    )['2026-11-30']!;
+    expect(day.listByWork).toMatchObject({ 'sqlite-write': 1, 'sqlite-read': 1 });
+    // A script that opens the database counts as writing it, so all three count; the copy outside
+    // the data folder matches no entry at all.
+    expect(day.listByEntryPlace['data:dork*.db*']).toEqual({ 'inside-data-folder': 3 });
+  });
+
+  it('no longer fails the check on a long word, and keeps no word in the counts', () => {
+    const long = 'A'.repeat(300);
+    const day = tallied(line(`python3 -c "open('o','w'); x='${long}'"`))['2026-11-30']!;
+    expect(day.checkFailed).toEqual({});
+    expect(JSON.stringify(day)).not.toContain(long);
   });
 });
 

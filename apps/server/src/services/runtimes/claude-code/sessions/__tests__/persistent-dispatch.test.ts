@@ -195,11 +195,14 @@ import { query } from '@anthropic-ai/claude-agent-sdk';
 import { buildClaudeAgentSdkPluginsArray } from '../../messaging/plugin-activation.js';
 import { buildSystemPromptAppend } from '../../messaging/context-builder.js';
 import { AUTO_DOWNGRADE_STATUS } from '../../messaging/permission-mode-guard.js';
-import { TURN_NOT_STARTED_CODE } from '../../../../session/launch/turn-not-started.js';
+import { TURN_NOT_STARTED_CODE } from '@dorkos/shared/constants';
 import { extensionSkillPluginRoots } from '../../../../core/skills-ledger/skill-plugin-roots.js';
 import { validateBoundaryOrDorkHome } from '../../../../../lib/boundary.js';
 import { SESSIONS } from '../../../../../config/constants.js';
 import { takeTimersStopped } from '../../../../session/turn-cutoff/timers-stopped.js';
+import { takeBackgroundStoppedForTurn } from '../../../../session/turn-cutoff/background-stopped.js';
+import { backgroundEndingReport } from '../../../../session/turn-cutoff/background-ended.js';
+import { connectBackgroundEndingReporter } from '../../../shared/background/background-endings.js';
 import { feedProjector } from '../../../../session/session-event-normalizer.js';
 import {
   SessionStateProjector,
@@ -2340,6 +2343,8 @@ describe('the record of background work a process holds (DOR-2065)', () => {
 
   beforeEach(() => {
     optIn.persistentSession = true;
+    // As startup wires it: an ending DorkOS chooses owes the next turn a note (DOR-3844).
+    connectBackgroundEndingReporter(backgroundEndingReport());
   });
 
   /** Warm a session and give its process a background shell that is still running. */
@@ -2523,27 +2528,24 @@ describe('the record of background work a process holds (DOR-2065)', () => {
     expect(takeTimersStopped(sessionId)).toEqual({ timers: 2, at: later });
   });
 
-  /** The session record whose timer count the Stop hook writes. */
-  function timersOf(sessionId: string): { pendingTimers?: number } {
-    return (
-      runtime as unknown as {
-        sessionStore: { findSession: (id: string) => { pendingTimers?: number } };
-      }
-    ).sessionStore.findSession(sessionId);
-  }
+  /** The session record: the timer count the Stop hook writes, the account it runs on. */
+  type SessionRecord = { pendingTimers?: number; launchedAccountRoot?: string };
+  type RecordStore = { findSession: (id: string) => SessionRecord };
+  const recordOf = (id: string) =>
+    (runtime as unknown as { sessionStore: RecordStore }).sessionStore.findSession(id);
 
   // DOR-3755: a person's pause ended the work on purpose, so it owes no note.
   it('owes no note when a pause ends a process with a timer pending', async () => {
     const sessionId = nextSession();
     await turn(sessionId);
-    timersOf(sessionId).pendingTimers = 1;
+    recordOf(sessionId).pendingTimers = 1;
 
     await expect(
       runtime.endSessionsWhere((session) => session.sessionId === sessionId)
     ).resolves.toEqual([sessionId]);
 
     expect(runtime.getSessionWarmth(sessionId)).toBe('cold');
-    expect(timersOf(sessionId).pendingTimers).toBeUndefined();
+    expect(recordOf(sessionId).pendingTimers).toBeUndefined();
     expect(takeTimersStopped(sessionId)).toBeNull();
   });
 
@@ -2609,7 +2611,9 @@ describe('the record of background work a process holds (DOR-2065)', () => {
     const ended = await runtime.endSessionsWhere((session) => {
       seen.push(session);
       return session.cwd === CWD;
-    });
+    }, 'pause');
+    // Its next turn is told DorkOS stopped the shell, and why (DOR-3844).
+    expect(takeBackgroundStoppedForTurn([], sessionId)).toMatchObject({ reason: 'pause', jobs: 1 });
 
     expect(seen).toContainEqual({ sessionId, cwd: CWD });
     expect(ended).toEqual([sessionId]);
@@ -2632,13 +2636,10 @@ describe('the record of background work a process holds (DOR-2065)', () => {
     const { creditsClaudeRoot } = await import('../../credits-root.js');
     const { sessionId, process } = await warmWithShell();
     // The account the session runs on, set the way a credits launch sets it.
-    (
-      runtime as unknown as {
-        sessionStore: { findSession: (id: string) => { launchedAccountRoot?: string } };
-      }
-    ).sessionStore.findSession(sessionId).launchedAccountRoot = creditsClaudeRoot();
+    recordOf(sessionId).launchedAccountRoot = creditsClaudeRoot();
 
     await runtime.stopCreditsSessions();
+    expect(takeBackgroundStoppedForTurn([], sessionId)).toMatchObject({ reason: 'credits' });
 
     expect(runtime.getSessionWarmth(sessionId)).toBe('cold');
     expect(process.ended).toBe(true);

@@ -3,7 +3,7 @@
  * The suite's full rationale is on `room-presence-claims.fixtures.ts`.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { settleUntil } from '../room-test-harness.js';
+import { settleUntil, viewerOf } from '../room-test-harness.js';
 
 import {
   ana,
@@ -52,7 +52,10 @@ describe('a claim lives until its turn is done', () => {
         })
       );
 
-      service.post(room.id, { authorId: human, text: '@ana @bo what is going on with the build?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana @bo what is going on with the build?',
+      });
       await settleUntil(
         () => runner.holdsFor(ana) === 1 && turnsBy(bo).length === 1,
         'Ana past the wait deadline, with Bo waiting at his gate'
@@ -71,7 +74,10 @@ describe('a claim lives until its turn is done', () => {
 
       // The held message did not disturb the claim: Ana is still working, and
       // the next agent to be handed a context is still told so.
-      service.post(room.id, { authorId: human, text: '@cy are you free?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@cy are you free?',
+      });
       await settleUntil(() => turnsBy(cy).length === 1, 'Cy handed a turn');
       expect(workingSeenBy(turnsBy(cy)[0])).toEqual(['Ana']);
 
@@ -111,17 +117,26 @@ describe('a claim lives until its turn is done', () => {
           'seeded'
         );
 
-        service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+        service.post(room.id, viewerOf(service, human), {
+          authorId: human,
+          text: '@ana can you check the deploy?',
+        });
         await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana past the wait deadline');
 
         // Five minutes on, well inside Ana's ten-minute engagement window. Nobody
         // is named, so Ana is the only member this can reach.
         vi.setSystemTime(new Date('2026-07-30T04:05:00.000Z'));
-        service.post(room.id, { authorId: human, text: 'and the migration?' });
+        service.post(room.id, viewerOf(service, human), {
+          authorId: human,
+          text: 'and the migration?',
+        });
         // Absence is never the condition: Bo is asked next, and his turn running
         // proves the room has finished deciding what to do with Ana's second
         // message.
-        service.post(room.id, { authorId: human, text: '@bo anything from you?' });
+        service.post(room.id, viewerOf(service, human), {
+          authorId: human,
+          text: '@bo anything from you?',
+        });
         await settleUntil(() => turnsBy(bo).length === 1, 'Bo handed a turn of his own');
 
         // One turn, one claim, and nothing said about it — the message is not
@@ -178,16 +193,22 @@ describe('a claim lives until its turn is done', () => {
       );
       const elsewhere = service.createRoom(
         { kind: 'channel', title: 'Frontend', members: [], agentPaths: ['/agents/ana'] },
-        human
+        viewerOf(service, human)
       );
-      service.updateMembership(elsewhere.id, human, ana, 'mention-only');
+      service.updateMembership(elsewhere.id, viewerOf(service, human), ana, 'mention-only');
 
-      service.post(elsewhere.id, { authorId: human, text: '@ana can you check the deploy?' });
+      service.post(elsewhere.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana can you check the deploy?',
+      });
       await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana past the wait deadline elsewhere');
 
       // A person, asking twice, in a room whose agent is busy somewhere else.
-      service.post(room.id, { authorId: human, text: '@ana are you there?' });
-      service.post(room.id, { authorId: human, text: '@ana hello?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana are you there?',
+      });
+      service.post(room.id, viewerOf(service, human), { authorId: human, text: '@ana hello?' });
       for (let tick = 0; tick < 5; tick += 1) await new Promise((r) => setTimeout(r, 0));
 
       // Nothing was said, because nothing went wrong: both messages are waiting.
@@ -227,14 +248,20 @@ describe('a claim lives until its turn is done', () => {
       );
       const elsewhere = service.createRoom(
         { kind: 'channel', title: 'Frontend', members: [], agentPaths: ['/agents/ana'] },
-        human
+        viewerOf(service, human)
       );
-      service.updateMembership(elsewhere.id, human, ana, 'mention-only');
+      service.updateMembership(elsewhere.id, viewerOf(service, human), ana, 'mention-only');
 
-      service.post(elsewhere.id, { authorId: human, text: '@ana can you check the deploy?' });
+      service.post(elsewhere.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana can you check the deploy?',
+      });
       await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana past the wait deadline elsewhere');
 
-      const first = service.post(room.id, { authorId: human, text: '@ana are you there?' });
+      const first = service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana are you there?',
+      });
       await settleUntil(
         () => presenceFor(ana).some((event) => event.state === 'held'),
         'this room to say the message is waiting'
@@ -255,7 +282,7 @@ describe('a claim lives until its turn is done', () => {
       ]);
 
       // Typing again does not open a second indicator.
-      service.post(room.id, { authorId: human, text: '@ana hello?' });
+      service.post(room.id, viewerOf(service, human), { authorId: human, text: '@ana hello?' });
       for (let tick = 0; tick < 5; tick += 1) await new Promise((r) => setTimeout(r, 0));
       expect(
         new Set(
@@ -295,12 +322,24 @@ describe('a claim lives until its turn is done', () => {
       // nothing to do with the collect window.
       open(drivenRunner({ plan: (request) => (request.authorId === ana ? 'hold' : 'answer') }));
 
-      service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana can you check the deploy?',
+      });
       await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana past the wait deadline');
 
-      service.post(room.id, { authorId: human, text: '@ana and the migration?' });
-      service.post(room.id, { authorId: human, text: '@ana and the cache?' });
-      service.post(room.id, { authorId: human, text: '@bo can you take it?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana and the migration?',
+      });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana and the cache?',
+      });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@bo can you take it?',
+      });
       await settleUntil(() => turnsBy(bo).length === 1, 'Bo handed a turn');
       const whileHeld = turnsBy(bo)[0].roomContext.budget.automaticRepliesLeftInThisRoomThisHour;
       // `null` is the limits-off reading, and this harness counts (see the same
@@ -316,7 +355,7 @@ describe('a claim lives until its turn is done', () => {
 
       // Bo again, to read the count back. Exactly two turns have been charged
       // since the last reading — Ana's gathered one and Bo's own — never three.
-      service.post(room.id, { authorId: human, text: '@bo and now?' });
+      service.post(room.id, viewerOf(service, human), { authorId: human, text: '@bo and now?' });
       await settleUntil(() => turnsBy(bo).length === 2, 'Bo handed a second turn');
       expect(turnsBy(bo)[1].roomContext.budget.automaticRepliesLeftInThisRoomThisHour).toBe(
         whileHeld - 2
@@ -344,14 +383,17 @@ describe('a claim lives until its turn is done', () => {
       // trigger herself.
       open(drivenRunner({ plan: (request) => (request.authorId === ana ? 'hold' : 'answer') }));
 
-      const asked = service.post(room.id, {
+      const asked = service.post(room.id, viewerOf(service, human), {
         authorId: human,
         text: '@ana can you check the deploy?',
       });
       await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana past the wait deadline');
 
       // Ana writes to the room herself, mid-turn, past the deadline.
-      const aside = service.post(room.id, { authorId: ana, text: 'can you take a look @bo?' });
+      const aside = service.post(room.id, viewerOf(service, ana), {
+        authorId: ana,
+        text: 'can you take a look @bo?',
+      });
       await settleUntil(() => postsBy(bo).length === 1, 'Bo asked, and answering');
 
       // Bo was actually asked — the outcome first, because that is the part a
@@ -396,13 +438,19 @@ describe('a claim lives until its turn is done', () => {
         })
       );
 
-      service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana can you check the deploy?',
+      });
       await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana past the wait deadline');
       runner.land(ana, { text: 'all green', waitedMs: 12 * 60_000 });
       await service.triggersIdle();
 
       // A fresh question, after the late answer landed. Nothing is holding Ana.
-      service.post(room.id, { authorId: human, text: '@ana and the migration?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana and the migration?',
+      });
       await service.triggersIdle();
 
       expect(turnsBy(ana)).toHaveLength(2);

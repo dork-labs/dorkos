@@ -25,6 +25,7 @@ import {
   createRoomHarness,
   outcomeRunner,
   settleUntil,
+  viewerOf,
 } from './room-test-harness.js';
 
 const agents = agentLookupFor({
@@ -51,7 +52,7 @@ async function ranAt(sessionId: string, mode: string, opts?: MessageOpts): Promi
 
 describe('a room post from Wi-Fi', () => {
   let service: RoomService;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let channel: RoomWithRoster;
   const seen: RoomTurnRequest[] = [];
   const turnsOf = (agentPath: string) => seen.filter((r) => r.agentPath === agentPath);
@@ -61,7 +62,7 @@ describe('a room post from Wi-Fi', () => {
     const runner = outcomeRunner((request) => {
       seen.push(request);
       if (request.agentPath === '/agents/ana' && request.prompt.includes('ask bo')) {
-        service.postFromTool(request.room.id, {
+        service.postFromTool(request.room.id, viewerOf(service, request.authorId), {
           authorId: request.authorId,
           text: '@bo can you check the build?',
           callerSessionId: request.sessionId ?? undefined,
@@ -69,35 +70,47 @@ describe('a room post from Wi-Fi', () => {
       }
       return { text: null };
     });
-    ({ service, human } = createRoomHarness({ agents, runner }));
+    ({ service, human, viewer } = createRoomHarness({ agents, runner }));
     channel = service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: ['/agents/ana', '/agents/bo'] },
-      human
+      viewer
     );
   });
 
   it('holds the turn it starts to the runtime default', async () => {
-    service.post(channel.id, { authorId: human, text: '@ana hello' }, false, 'runtime-default');
+    service.post(
+      channel.id,
+      viewer,
+      { authorId: human, text: '@ana hello' },
+      false,
+      'runtime-default'
+    );
     await settleUntil(() => turnsOf('/agents/ana').length === 1, 'Ana was asked');
     expect(turnsOf('/agents/ana')[0]!.permissionCeiling).toBe('runtime-default');
   });
 
   it('leaves the same post made at this computer unbounded', async () => {
-    service.post(channel.id, { authorId: human, text: '@ana hello' });
+    service.post(channel.id, viewer, { authorId: human, text: '@ana hello' });
     await settleUntil(() => turnsOf('/agents/ana').length === 1, 'Ana was asked');
     expect(turnsOf('/agents/ana')[0]!.permissionCeiling).toBeUndefined();
   });
 
   it('holds only its own turn: the agent the answering turn mentions runs at its own level', async () => {
     // Ana's first turn binds her conversation, from this computer.
-    service.post(channel.id, { authorId: human, text: '@ana hello' });
+    service.post(channel.id, viewer, { authorId: human, text: '@ana hello' });
     await settleUntil(() => turnsOf('/agents/ana').length === 1, 'Ana was asked');
     const anaSession = turnsOf('/agents/ana')[0]!.sessionId!;
     // Her next turn answers a Wi-Fi post, so it runs held: an agent set to
     // Full autonomy runs that turn at Default, and it is marked.
     await ranAt(anaSession, 'bypassPermissions', { permissionCeiling: 'runtime-default' });
 
-    service.post(channel.id, { authorId: human, text: '@ana ask bo' }, false, 'runtime-default');
+    service.post(
+      channel.id,
+      viewer,
+      { authorId: human, text: '@ana ask bo' },
+      false,
+      'runtime-default'
+    );
     await settleUntil(() => turnsOf('/agents/bo').length === 1, 'Bo was asked by Ana');
 
     expect(turnsOf('/agents/ana')[1]!.permissionCeiling).toBe('runtime-default');
@@ -122,10 +135,11 @@ describe('a Wi-Fi room post across a restart', () => {
     });
     const room = first.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: ['/agents/ana'] },
-      first.human
+      first.viewer
     );
     first.service.post(
       room.id,
+      first.viewer,
       { authorId: first.human, text: '@ana hello' },
       false,
       'runtime-default'
@@ -156,15 +170,19 @@ describe('the hold kept on the post', () => {
     });
     const room = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: ['/agents/ana'] },
-      harness.human
+      harness.viewer
     );
     const wifi = harness.service.post(
       room.id,
+      harness.viewer,
       { authorId: harness.human, text: 'from the phone' },
       false,
       'runtime-default'
     );
-    const here = harness.service.post(room.id, { authorId: harness.human, text: 'from here' });
+    const here = harness.service.post(room.id, harness.viewer, {
+      authorId: harness.human,
+      text: 'from here',
+    });
     const read = storedEntryHoldReader(db);
     expect(read(room.id, wifi.id)).toBe(true);
     expect(read(room.id, here.id)).toBe(false);

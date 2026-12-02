@@ -55,7 +55,7 @@ import { failedSeatCandidate } from '../../../rooms/reseat/failed-seat-candidate
 import { RoomSeatMover } from '../../../rooms/reseat/seat-mover.js';
 import { claudeTranscriptPath } from '../sessions/project-slug.js';
 import { SessionEventStore } from '../../../session/session-event-store.js';
-import { TURN_NOT_STARTED_CODE } from '../../../session/launch/turn-not-started.js';
+import { TURN_NOT_STARTED_CODE } from '@dorkos/shared/constants';
 import { feedProjector } from '../../../session/session-event-normalizer.js';
 import {
   getOrCreateProjector,
@@ -393,11 +393,11 @@ async function fixture(variant: Variant = 'positive', projectPolicy?: 'eligible'
     turnLimitsEnabled: false,
     seatMover: () => mover,
   });
-  const { service, store, authors, human } = harness;
+  const { service, store, authors, human, viewer } = harness;
   service.handoffs.initializeDurable(() => {});
   const room = service.createRoom(
     { kind: 'channel', title: 'Recovery', members: [], agentPaths: [home] },
-    human
+    viewer
   );
   const roomId = room.id;
   const authorId = authors.resolveAgent(home, 'Fixture').id;

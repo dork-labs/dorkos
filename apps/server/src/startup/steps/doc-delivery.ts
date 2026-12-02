@@ -118,6 +118,7 @@ export function wireDocDelivery(refs: ServerRefs, built: WireDocDeliveryInput) {
     ...createPrivateDocPumpGates({
       grants: docChannelHttp.grants,
       runtimes: runtimeRegistry,
+      turns: turnPort,
       now: () => new Date(),
     }),
     markWaitingWarning: (batchId, generation, now, tx) =>

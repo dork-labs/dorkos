@@ -12997,6 +12997,9 @@ export interface components {
             by?: components["schemas"]["ChatMessageSender"];
             /** @enum {string} */
             background?: "ended" | "may-remain";
+            /** @enum {string} */
+            ending?: "ceiling" | "reclaim" | "pause" | "credits";
+            jobs?: number;
             reason?: string;
             at: string;
         };
@@ -15738,7 +15741,7 @@ export interface components {
                 label: string | null;
             };
             /** @enum {string} */
-            reason: "limited" | "signed-out";
+            reason: "limited" | "nearly-out" | "signed-out";
         };
         TaskTemplate: {
             id: string;

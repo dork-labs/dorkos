@@ -63,7 +63,7 @@ import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { logger } from '../lib/logger.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, problemBody, sendProblem, validationProblem } from '@dorkos/http-kit';
-import { honoRequestFacts } from '../http/request-facts.js';
+import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
 import {
   clearsTheAgentBar,
   frontDoorRefusal,
@@ -75,7 +75,6 @@ import {
 import { presentsProgramCredential } from '../lib/http/program-credential.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import { heldWifiOwner, personProof } from '../services/todos/caller.js';
-import type { RequestFacts } from '../http/request-facts.js';
 import { gateResponse, loggableRefusal, toolRefusalProblem } from './capability-refusals.js';
 import { holdConfirmFirst } from './capability-confirm-first.js';
 import { agentCardAnswer, type AgentCardPort } from './capability-agent-card.js';
@@ -101,6 +100,7 @@ import {
 import { assessPerson, isMarkedCrossSite, isTrustedRequestOrigin } from '../lib/http/person-bar.js';
 import { callerOfRequest } from './capability-caller.js';
 import { roomAuthorPassFor, roomAuthorRefusal } from './room-author-pass.js';
+import { sessionAccountFacts } from '../services/core/member-checks/member-directory.js';
 
 /** What a request answers while boot has not handed the registry over. */
 const STILL_STARTING = 'DorkOS is still starting. Try again in a moment.';
@@ -462,7 +462,7 @@ async function invokeAs(
       ...(active ? { signal: active.signal } : {}),
       ...(identity ? { identity } : {}),
       ...(agentIdentityPresented ? { agentIdentityPresented } : {}),
-      ...(user ? { userId: user.userId } : {}),
+      ...sessionAccountFacts(user),
       ...(callerPass ? { callerPass } : {}),
       ...(authorPass ? { roomAuthorPass: authorPass } : {}),
       ...(approvalToken ? { approvalToken } : {}),

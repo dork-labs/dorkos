@@ -26,7 +26,7 @@ describe('RoomService', () => {
 
   describe('creating rooms', () => {
     it('derives a channel slug from its title and joins the creator', () => {
-      const room = service.createRoom(roomSpec('channel', 'Backend Work'), human);
+      const room = service.createRoom(roomSpec('channel', 'Backend Work'), viewer);
 
       expect(room.slug).toBe('backend-work');
       expect(room.members.map((m) => m.authorId)).toEqual([human]);
@@ -49,7 +49,7 @@ describe('RoomService', () => {
     ])('derives the slug for the hyphen-heavy title %j', (title, expected) => {
       const room = service.createRoom(
         { kind: 'channel', title, members: [], agentPaths: [] },
-        human
+        viewer
       );
       expect(room.slug).toBe(expected);
     });
@@ -57,12 +57,12 @@ describe('RoomService', () => {
     it('refuses a second live channel on the same slug', () => {
       service.createRoom(
         { kind: 'channel', slug: 'general', title: 'General', members: [], agentPaths: [] },
-        human
+        viewer
       );
       expect(() =>
         service.createRoom(
           { kind: 'channel', slug: 'general', title: 'Also', members: [], agentPaths: [] },
-          human
+          viewer
         )
       ).toThrow(RoomError);
     });
@@ -70,24 +70,24 @@ describe('RoomService', () => {
     it('releases the slug once the channel is archived', () => {
       const first = service.createRoom(
         { kind: 'channel', slug: 'general', title: 'General', members: [], agentPaths: [] },
-        human
+        viewer
       );
-      service.updateRoom(first.id, human, { archived: true });
+      service.updateRoom(first.id, viewer, { archived: true });
 
       const second = service.createRoom(
         { kind: 'channel', slug: 'general', title: 'General again', members: [], agentPaths: [] },
-        human
+        viewer
       );
       expect(second.slug).toBe('general');
     });
 
     it('refuses a channel title with nothing sluggable in it', () => {
-      expect(() => service.createRoom(roomSpec('channel', '🎉🎉'), human)).toThrow(/slug/i);
+      expect(() => service.createRoom(roomSpec('channel', '🎉🎉'), viewer)).toThrow(/slug/i);
     });
 
     it('announces the new room on the global event stream', () => {
       const broadcast = vi.spyOn(eventFanOut, 'broadcast');
-      const room = service.createRoom(roomSpec('dm', 'Ana'), human);
+      const room = service.createRoom(roomSpec('dm', 'Ana'), viewer);
       expect(broadcast).toHaveBeenCalledWith(
         'room_created',
         expect.objectContaining({ roomId: room.id, kind: 'dm' }),
@@ -99,24 +99,24 @@ describe('RoomService', () => {
 
   describe('seeding responseMode', () => {
     it('seeds a channel membership to engaged, whatever the manifest says', () => {
-      const room = service.createRoom(roomSpec('channel', 'Backend'), human);
-      const member = service.addMember(room.id, human, { agentPath: '/agents/ana' });
+      const room = service.createRoom(roomSpec('channel', 'Backend'), viewer);
+      const member = service.addMember(room.id, viewer, { agentPath: '/agents/ana' });
       expect(member.responseMode).toBe('engaged');
     });
 
     it('seeds a DM membership from the agent manifest', () => {
-      const room = service.createRoom(roomSpec('dm', 'Ana'), human);
-      expect(service.addMember(room.id, human, { agentPath: '/agents/ana' }).responseMode).toBe(
+      const room = service.createRoom(roomSpec('dm', 'Ana'), viewer);
+      expect(service.addMember(room.id, viewer, { agentPath: '/agents/ana' }).responseMode).toBe(
         'always'
       );
-      expect(service.addMember(room.id, human, { agentPath: '/agents/bo' }).responseMode).toBe(
+      expect(service.addMember(room.id, viewer, { agentPath: '/agents/bo' }).responseMode).toBe(
         'silent'
       );
     });
 
     it('takes an explicit override over either seed', () => {
-      const room = service.createRoom(roomSpec('channel', 'Backend'), human);
-      const member = service.addMember(room.id, human, {
+      const room = service.createRoom(roomSpec('channel', 'Backend'), viewer);
+      const member = service.addMember(room.id, viewer, {
         agentPath: '/agents/ana',
         responseMode: 'direct-only',
       });
@@ -124,9 +124,9 @@ describe('RoomService', () => {
     });
 
     it('does not retroactively change a stored membership when a manifest would differ', () => {
-      const room = service.createRoom(roomSpec('dm', 'Ana'), human);
-      const joined = service.addMember(room.id, human, { agentPath: '/agents/ana' });
-      service.updateMembership(room.id, human, joined.authorId, 'silent');
+      const room = service.createRoom(roomSpec('dm', 'Ana'), viewer);
+      const joined = service.addMember(room.id, viewer, { agentPath: '/agents/ana' });
+      service.updateMembership(room.id, viewer, joined.authorId, 'silent');
       expect(
         service.getRoom(room.id, viewer)?.members.find((m) => m.authorId === joined.authorId)
           ?.responseMode
@@ -134,8 +134,8 @@ describe('RoomService', () => {
     });
 
     it('refuses an agent path nothing is registered at', () => {
-      const room = service.createRoom(roomSpec('dm', 'Nobody'), human);
-      expect(() => service.addMember(room.id, human, { agentPath: '/agents/ghost' })).toThrow(
+      const room = service.createRoom(roomSpec('dm', 'Nobody'), viewer);
+      expect(() => service.addMember(room.id, viewer, { agentPath: '/agents/ghost' })).toThrow(
         RoomError
       );
     });
@@ -146,25 +146,28 @@ describe('RoomService', () => {
     let ana: string;
 
     beforeEach(() => {
-      const room = service.createRoom(roomSpec('channel', 'Backend'), human);
+      const room = service.createRoom(roomSpec('channel', 'Backend'), viewer);
       roomId = room.id;
-      ana = service.addMember(roomId, human, { agentPath: '/agents/ana' }).authorId;
+      ana = service.addMember(roomId, viewer, { agentPath: '/agents/ana' }).authorId;
     });
 
     it('resolves mentions once, at write, and stores the resolved ids', () => {
-      const entry = service.post(roomId, { authorId: human, text: 'can you check this @ana?' });
+      const entry = service.post(roomId, viewer, {
+        authorId: human,
+        text: 'can you check this @ana?',
+      });
       expect(entry.mentions).toEqual([ana]);
     });
 
     it('starts a fresh cascade for an untriggered post', () => {
-      const entry = service.post(roomId, { authorId: human, text: 'hello' });
+      const entry = service.post(roomId, viewer, { authorId: human, text: 'hello' });
       expect(entry.cascadeRoot).toBe(entry.id);
       expect(entry.cascadeDepth).toBe(0);
     });
 
     it('inherits cascade provenance from a trigger', () => {
-      const seed = service.post(roomId, { authorId: human, text: 'hello' });
-      const reply = service.post(roomId, {
+      const seed = service.post(roomId, viewer, { authorId: human, text: 'hello' });
+      const reply = service.post(roomId, viewerOf(service, ana), {
         authorId: ana,
         text: 'on it',
         trigger: { root: seed.id, depth: 1 },
@@ -175,12 +178,16 @@ describe('RoomService', () => {
 
     it('refuses a post from someone who is not in the room', () => {
       const outsider = authors.resolveAgent('/agents/bo', 'Bo').id;
-      expect(() => service.post(roomId, { authorId: outsider, text: 'hi' })).toThrow(RoomError);
+      expect(() =>
+        service.post(roomId, viewerOf(service, outsider), { authorId: outsider, text: 'hi' })
+      ).toThrow(RoomError);
     });
 
     it('refuses a post into an archived room', () => {
-      service.updateRoom(roomId, human, { archived: true });
-      expect(() => service.post(roomId, { authorId: human, text: 'hi' })).toThrow(RoomError);
+      service.updateRoom(roomId, viewer, { archived: true });
+      expect(() => service.post(roomId, viewer, { authorId: human, text: 'hi' })).toThrow(
+        RoomError
+      );
     });
 
     it('publishes the entry to the room readers rather than returning it as delivery', () => {
@@ -188,7 +195,7 @@ describe('RoomService', () => {
       const publish = vi.spyOn(service.stream, 'publish').mockImplementation((_room, event) => {
         published.push(event);
       });
-      service.post(roomId, { authorId: human, text: 'hi' });
+      service.post(roomId, viewer, { authorId: human, text: 'hi' });
       // The other publish is the room's 👀 receipt for Ana (DOR-2823).
       expect(published.filter((event) => (event as { type: string }).type !== 'reaction')).toEqual([
         expect.objectContaining({ type: 'entry' }),
@@ -202,17 +209,20 @@ describe('RoomService', () => {
     let rootEntryId: string;
 
     beforeEach(() => {
-      const room = service.createRoom(roomSpec('channel', 'Backend'), human);
+      const room = service.createRoom(roomSpec('channel', 'Backend'), viewer);
       roomId = room.id;
-      service.addMember(roomId, human, {
+      service.addMember(roomId, viewer, {
         agentPath: '/agents/ana',
         responseMode: 'direct-only',
       });
-      rootEntryId = service.post(roomId, { authorId: human, text: 'why is the build slow?' }).id;
+      rootEntryId = service.post(roomId, viewer, {
+        authorId: human,
+        text: 'why is the build slow?',
+      }).id;
     });
 
     it('writes a reply into this room, pointing at the entry it hangs off', () => {
-      const reply = service.post(roomId, {
+      const reply = service.post(roomId, viewer, {
         authorId: human,
         text: 'the cache is cold',
         replyTo: rootEntryId,
@@ -228,7 +238,11 @@ describe('RoomService', () => {
     });
 
     it('leaves the root itself outside its own thread', () => {
-      service.post(roomId, { authorId: human, text: 'the cache is cold', replyTo: rootEntryId });
+      service.post(roomId, viewer, {
+        authorId: human,
+        text: 'the cache is cold',
+        replyTo: rootEntryId,
+      });
       const root = service.listEntries(roomId, viewer, { limit: 10 })[0];
 
       // Null on the root is what makes `countThreadReplies` mean replies. A root
@@ -239,14 +253,14 @@ describe('RoomService', () => {
     });
 
     it('leaves an ordinary post at the top level', () => {
-      const plain = service.post(roomId, { authorId: human, text: 'unrelated' });
+      const plain = service.post(roomId, viewer, { authorId: human, text: 'unrelated' });
       expect(plain.parentEntryId).toBeNull();
       expect(plain.threadRootEntryId).toBeNull();
     });
 
     it('refuses a reply whose root is itself a reply, and writes nothing', () => {
       const before = service.listEntries(roomId, viewer, { limit: 50 }).length;
-      const reply = service.post(roomId, {
+      const reply = service.post(roomId, viewer, {
         authorId: human,
         text: 'a follow-up',
         replyTo: rootEntryId,
@@ -255,7 +269,7 @@ describe('RoomService', () => {
       // One level, and it is now a rule this method enforces rather than a shape
       // the schema decided — `parent_entry_id` would happily store it.
       expect(() =>
-        service.post(roomId, { authorId: human, text: 'deeper', replyTo: reply.id })
+        service.post(roomId, viewer, { authorId: human, text: 'deeper', replyTo: reply.id })
       ).toThrow(expect.objectContaining({ code: 'NESTED_THREAD' }));
       // The refusal happens before the append, so the log gained the one legal
       // reply and nothing else.
@@ -264,18 +278,18 @@ describe('RoomService', () => {
 
     it('refuses a reply to an entry that is not in this room', () => {
       expect(() =>
-        service.post(roomId, { authorId: human, text: 'orphan', replyTo: 'no-such-entry' })
+        service.post(roomId, viewer, { authorId: human, text: 'orphan', replyTo: 'no-such-entry' })
       ).toThrow(expect.objectContaining({ code: 'ENTRY_NOT_FOUND' }));
     });
 
     it('refuses a reply to an entry that lives in another room', () => {
-      const other = service.createRoom(roomSpec('channel', 'Frontend'), human);
-      const elsewhere = service.post(other.id, { authorId: human, text: 'over here' });
+      const other = service.createRoom(roomSpec('channel', 'Frontend'), viewer);
+      const elsewhere = service.post(other.id, viewer, { authorId: human, text: 'over here' });
 
       // Scoped by room, so an entry id the caller can legitimately see does not
       // let it graft a reply onto a conversation in a different room.
       expect(() =>
-        service.post(roomId, { authorId: human, text: 'wrong room', replyTo: elsewhere.id })
+        service.post(roomId, viewer, { authorId: human, text: 'wrong room', replyTo: elsewhere.id })
       ).toThrow(expect.objectContaining({ code: 'ENTRY_NOT_FOUND' }));
     });
 
@@ -288,9 +302,9 @@ describe('RoomService', () => {
       //
       // Every writer this service has, in one mix.
       const ana = authors.resolveAgent('/agents/ana', 'Ana').id;
-      service.post(roomId, { authorId: human, text: 'top level' });
-      service.post(roomId, { authorId: human, text: 'a reply', replyTo: rootEntryId });
-      service.post(roomId, {
+      service.post(roomId, viewer, { authorId: human, text: 'top level' });
+      service.post(roomId, viewer, { authorId: human, text: 'a reply', replyTo: rootEntryId });
+      service.post(roomId, viewerOf(service, ana), {
         authorId: ana,
         text: 'an agent answering in the thread',
         replyTo: rootEntryId,
@@ -330,9 +344,9 @@ describe('RoomService', () => {
     });
 
     beforeEach(() => {
-      roomId = service.createRoom(roomSpec('channel', 'Backend'), human).id;
+      roomId = service.createRoom(roomSpec('channel', 'Backend'), viewer).id;
       for (const text of ['one', 'two', 'three']) {
-        service.post(roomId, { authorId: human, text });
+        service.post(roomId, viewer, { authorId: human, text });
       }
     });
 
@@ -359,7 +373,7 @@ describe('RoomService', () => {
     });
 
     it('leaves an agent on the membership column, where RP3 reads it', () => {
-      service.addMember(roomId, human, { agentPath: '/agents/bo' });
+      service.addMember(roomId, viewer, { agentPath: '/agents/bo' });
       const bo = authors.resolveAgent('/agents/bo', 'Bo').id;
 
       service.setReadCursor(roomId, viewerOf(service, bo), 3);
@@ -370,7 +384,7 @@ describe('RoomService', () => {
 
     it("never lets a person's reading touch an agent's cursor", () => {
       // The one way to break RP3 from the user side, asserted as its own case.
-      service.addMember(roomId, human, { agentPath: '/agents/bo' });
+      service.addMember(roomId, viewer, { agentPath: '/agents/bo' });
       const bo = authors.resolveAgent('/agents/bo', 'Bo').id;
       const before = store.getMember(roomId, bo)?.lastReadSeq;
 
@@ -386,7 +400,7 @@ describe('RoomService', () => {
         platformUserId: '77',
         displayName: 'Robin',
       }).id;
-      service.addMember(roomId, human, { authorId: second });
+      service.addMember(roomId, viewer, { authorId: second });
 
       service.setReadCursor(roomId, viewer, 3);
       service.setReadCursor(roomId, viewerOf(service, second), 1);
@@ -408,7 +422,7 @@ describe('RoomService', () => {
     });
 
     it('keeps the cursor per (member, room)', () => {
-      const other = service.createRoom(roomSpec('channel', 'Other'), human).id;
+      const other = service.createRoom(roomSpec('channel', 'Other'), viewer).id;
       service.setReadCursor(roomId, viewer, 3);
       expect(service.listRooms(viewer).find((r) => r.id === other)?.unreadCount).toBe(0);
       expect(service.listRooms(viewer).find((r) => r.id === roomId)?.unreadCount).toBe(0);
@@ -453,7 +467,7 @@ describe('RoomService', () => {
     it('says nothing at all for an agent, whose cursor nothing on screen draws', () => {
       // Bo is `silent`, so joining and reading cannot trigger a turn and put a
       // fourth entry in the room underneath this measurement.
-      service.addMember(roomId, human, { agentPath: '/agents/bo' });
+      service.addMember(roomId, viewer, { agentPath: '/agents/bo' });
       const bo = authors.resolveAgent('/agents/bo', 'Bo').id;
       const broadcast = vi.spyOn(eventFanOut, 'broadcast');
 
@@ -469,23 +483,23 @@ describe('RoomService', () => {
 
   describe('removing members', () => {
     it('drops the membership, and removing twice is a typed refusal', () => {
-      const roomId = service.createRoom(roomSpec('dm', 'Ana'), human).id;
-      const ana = service.addMember(roomId, human, { agentPath: '/agents/ana' }).authorId;
+      const roomId = service.createRoom(roomSpec('dm', 'Ana'), viewer).id;
+      const ana = service.addMember(roomId, viewer, { agentPath: '/agents/ana' }).authorId;
 
-      service.removeMember(roomId, human, ana);
+      service.removeMember(roomId, viewer, ana);
       expect(service.getRoom(roomId, viewer)?.members.map((m) => m.authorId)).toEqual([human]);
-      expect(() => service.removeMember(roomId, human, ana)).toThrow(RoomError);
+      expect(() => service.removeMember(roomId, viewer, ana)).toThrow(RoomError);
     });
 
     it('drops the per-room session binding with the membership', () => {
-      const roomId = service.createRoom(roomSpec('dm', 'Ana'), human).id;
-      const ana = service.addMember(roomId, human, { agentPath: '/agents/ana' }).authorId;
+      const roomId = service.createRoom(roomSpec('dm', 'Ana'), viewer).id;
+      const ana = service.addMember(roomId, viewer, { agentPath: '/agents/ana' }).authorId;
       const now = new Date().toISOString();
       db.insert(roomSessions)
         .values({ roomId, authorId: ana, sessionId: 'sess-1', createdAt: now })
         .run();
 
-      service.removeMember(roomId, human, ana);
+      service.removeMember(roomId, viewer, ana);
 
       // The binding is what R3 would resume the agent's turn on; leaving it
       // behind would point a re-added agent at a session from a membership that
@@ -497,10 +511,10 @@ describe('RoomService', () => {
   });
 
   it('refuses every operation on a room that does not exist', () => {
-    expect(() => service.updateRoom('nope', human, { title: 'x' })).toThrow(
+    expect(() => service.updateRoom('nope', viewer, { title: 'x' })).toThrow(
       expect.objectContaining({ code: 'ROOM_NOT_FOUND' })
     );
-    expect(() => service.post('nope', { authorId: human, text: 'x' })).toThrow(
+    expect(() => service.post('nope', viewer, { authorId: human, text: 'x' })).toThrow(
       expect.objectContaining({ code: 'ROOM_NOT_FOUND' })
     );
     expect(service.getRoom('nope', viewer)).toBeNull();

@@ -10,7 +10,7 @@ import { refusedToolsColumnOf, type RunCap, type RunCapFile } from './run-cap-co
 
 /** The status and line a run is ended with when nothing is left to read its turn. */
 export interface RunEndingFields {
-  status: Extract<TaskRunStatus, 'completed' | 'failed' | 'cancelled'>;
+  status: Extract<TaskRunStatus, 'completed' | 'failed' | 'cancelled' | 'skipped'>;
   /** The line a person reads, or `null` for none. */
   error: string | null;
 }

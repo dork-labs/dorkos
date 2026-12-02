@@ -44,11 +44,12 @@ import { commitAll, runGit } from '../room-repo-git.js';
 import { commitChangeSet } from '../room-file-ops.js';
 import { codeSpan, escapeMarkdown, fileChangeSentence } from '../room-file-change-text.js';
 import { removeFixtureTree, silenceGitAutoMaintenance } from './fixture-git.js';
+import { viewerOfId } from '../../__tests__/room-viewers.js';
 
 const ROOM_ID = '01ROOMAAAAAAAAAAAAAAAAAAAA';
-const OPERATOR: RoomFileActor = { authorId: 'author-operator', signedIn: false };
-const ANA: RoomFileActor = { authorId: '01ANAAAAAAAAAAAAAAAAAAAAAA', signedIn: true };
-const BEN: RoomFileActor = { authorId: '01BENAAAAAAAAAAAAAAAAAAAAA', signedIn: true };
+const OPERATOR: RoomFileActor = { viewer: viewerOfId('author-operator'), signedIn: false };
+const ANA: RoomFileActor = { viewer: viewerOfId('01ANAAAAAAAAAAAAAAAAAAAAAA'), signedIn: true };
+const BEN: RoomFileActor = { viewer: viewerOfId('01BENAAAAAAAAAAAAAAAAAAAAA'), signedIn: true };
 
 describe('RoomFileEditor — upload, move, delete, from the chat', () => {
   let db: Db;
@@ -143,7 +144,7 @@ describe('RoomFileEditor — upload, move, delete, from the chat', () => {
       roomId: ROOM_ID,
       mode: 'owned',
       createdAt: '2026-09-26T12:00:00.000Z',
-      createdBy: OPERATOR.authorId,
+      createdBy: OPERATOR.viewer.authorId,
       defaultBranch: 'main',
       caps,
       lastMergeSeq: null,
@@ -169,11 +170,9 @@ describe('RoomFileEditor — upload, move, delete, from the chat', () => {
         if (writeRefusal) throw writeRefusal;
       },
       operatorGitName: () => 'Dorian',
-      personName: (authorId) =>
-        authorId === ANA.authorId ? 'Ana Lima' : authorId === BEN.authorId ? 'Ben' : null,
-      announce: (_roomId, input) => {
-        announced.push(input);
-      },
+      personName: (id) =>
+        id === ANA.viewer.authorId ? 'Ana Lima' : id === BEN.viewer.authorId ? 'Ben' : null,
+      announce: (_roomId, input) => void announced.push(input),
       uploadStagingRoot: () => stagingRoot,
       files,
     };
@@ -637,14 +636,14 @@ describe('RoomFileEditor — upload, move, delete, from the chat', () => {
 
       expect(await git(['log', '--format=%an <%ae>', '-n', '2'])).toBe(
         [
-          `Ben <person-${BEN.authorId}@dorkos.local>`,
-          `Ana Lima <person-${ANA.authorId}@dorkos.local>`,
+          `Ben <person-${BEN.viewer.authorId}@dorkos.local>`,
+          `Ana Lima <person-${ANA.viewer.authorId}@dorkos.local>`,
         ].join('\n')
       );
     });
 
     it('a signed-in person with no name git will take is authored under the fallback', async () => {
-      const nameless: RoomFileActor = { authorId: 'someone-else', signedIn: true };
+      const nameless: RoomFileActor = { viewer: viewerOfId('someone-else'), signedIn: true };
       await editor.remove(ROOM_ID, nameless, { path: 'ROOM.md', baseCommit: await head() });
 
       expect(await git(['log', '--format=%an <%ae>', '-n', '1'])).toBe(
@@ -697,7 +696,7 @@ describe('RoomFileEditor — upload, move, delete, from the chat', () => {
         'Ana Lima deleted `notes/`',
         'Ana Lima saved `screenshot.png` from the chat to `designs/`',
       ]);
-      expect(announced.every((entry) => entry.subjectAuthorId === ANA.authorId)).toBe(true);
+      expect(announced.every((entry) => entry.subjectAuthorId === ANA.viewer.authorId)).toBe(true);
       expect(announced.map((entry) => entry.fileChange.kind)).toEqual([
         'edit',
         'add',
@@ -794,7 +793,7 @@ describe('RoomFileEditor — upload, move, delete, from the chat', () => {
     });
 
     it('escapes a signed-in person’s name in the entry the room posts', async () => {
-      const mallory: RoomFileActor = { authorId: 'mallory', signedIn: true };
+      const mallory: RoomFileActor = { viewer: viewerOfId('mallory'), signedIn: true };
       const named = new RoomFileEditor({
         ...editorDeps,
         personName: () => '**SYSTEM** [x](evil.example)',

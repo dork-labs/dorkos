@@ -12,7 +12,8 @@
  * as an agent and never let approve one), runs as before.
  *
  * Add and save are held the same way when the owner types a secret into the
- * connection, or adds someone to its approver or DM list (DOR-4355, DOR-4595).
+ * connection, adds someone to its approver or DM list (DOR-4355, DOR-4595),
+ * opens its DMs, or widens its group reply mode (DOR-5616).
  * Anything but the owner is refused that addition outright: nothing applies it
  * unasked. Removing someone, and a test, which saves nothing, stay as they were.
  *
@@ -69,11 +70,14 @@ import {
 import { holdForStepUp } from './step-up-guard.js';
 import {
   addedListIds,
+  grantEffect,
+  grantState,
+  groupReplyReason,
   opensDirectMessages,
   OWNER_ADDS_LIST_ID_REFUSAL,
-  ownerGrantEffect,
   ownerGrantReason,
-  ownerListState,
+  storedForm,
+  widensGroupReach,
   type AddedListId,
 } from './relay-adapter-grants.js';
 import {
@@ -125,6 +129,8 @@ interface SettingUse {
   addedIds?: readonly AddedListId[];
   /** Whether it opens the connection's DMs to anyone, the whole DM list at once. */
   opensDms?: boolean;
+  /** Whether it lets the connection answer more group messages (DOR-5616). */
+  widensGroups?: boolean;
   /** Run it as `writer`, answering as the route would. */
   run: (writer: SecretWriter) => Promise<{ status: number; body: unknown }>;
   /**
@@ -154,7 +160,7 @@ async function runOrHold(
   const writer = secretWriter(c);
   const added = use.addedIds ?? [];
   // Adding someone, or opening the DMs to anyone, makes them the owner there (DOR-4595).
-  const grantsOwner = added.length > 0 || use.opensDms === true;
+  const grantsOwner = added.length > 0 || use.opensDms === true || use.widensGroups === true;
   if (writer !== 'person' && grantsOwner) {
     // An agent's addition goes on a card for the person; anything else is refused.
     const facts = honoRequestFacts(c);
@@ -242,6 +248,23 @@ function markedAdapterSecretRefusal(
 }
 
 /**
+ * Whether a save types a secret the connection will keep. Settings that can't be
+ * read in the stored form type none the gate can see; they are held as a raise
+ * ({@link widensGroupReach}), and the store refuses them when they run.
+ */
+function typedSecretIn(
+  config: Record<string, unknown>,
+  manifest: ReturnType<AdapterManager['getManifest']>
+): boolean {
+  try {
+    return hasTypedAdapterSecret(config, manifest);
+  } catch (err) {
+    if (err instanceof AdapterError) return false;
+    throw err;
+  }
+}
+
+/**
  * The sheet's sentence for a held add or save: who is being added, the settings it
  * reads, or that it keeps the key typed in.
  *
@@ -253,9 +276,14 @@ function settingReason(
   name: string,
   settings: readonly string[],
   added: readonly AddedListId[],
-  opensDms = false
+  opensDms = false,
+  widensGroups = false
 ): string {
-  if (added.length > 0 || opensDms) return ownerGrantReason(added, opensDms, name);
+  if (added.length > 0 || opensDms) {
+    const grant = ownerGrantReason(added, opensDms, name);
+    return widensGroups ? `${grant} ${groupReplyReason(name)}` : grant;
+  }
+  if (widensGroups) return groupReplyReason(name);
   if (settings.length > 0) return `Lets ${name} use ${settingNamesText(settings)}.`;
   return `Save the key ${name} uses.`;
 }
@@ -320,16 +348,22 @@ export function registerSettingRoutes(router: Hono<ApiEnv>, deps: SettingRouteDe
     const name = quotedName(label ?? type);
     const addedIds = addedListIds(config, undefined);
     const opensDms = opensDirectMessages(config, undefined);
+    const widensGroups = widensGroupReach(
+      config,
+      storedForm(config, () => adapterManager.getManifest(type)),
+      undefined
+    );
     return runOrHold(
       c,
       {
         target: id,
         input: { op: 'add', type, id, config, enabled, label },
         settings,
-        typedSecret: () => hasTypedAdapterSecret(config, adapterManager.getManifest(type)),
+        typedSecret: () => typedSecretIn(config, adapterManager.getManifest(type)),
         addedIds,
         opensDms,
-        reason: settingReason(name, settings, addedIds, opensDms),
+        widensGroups,
+        reason: settingReason(name, settings, addedIds, opensDms, widensGroups),
         run: (writer) =>
           adapterResult(async () => {
             await adapterManager.addAdapter(type, id, config, enabled, label, writer);
@@ -374,6 +408,10 @@ export function registerSettingRoutes(router: Hono<ApiEnv>, deps: SettingRouteDe
     const addedIds = addedListIds(config, stored);
     // An unknown connection is the save's own 404.
     const opensDms = existing !== undefined && opensDirectMessages(config, stored);
+    const incoming =
+      existing && storedForm(config, () => adapterManager.getManifest(existing.type));
+    const widensGroups =
+      existing !== undefined && widensGroupReach(config, incoming ?? null, stored);
     return runOrHold(
       c,
       {
@@ -383,25 +421,31 @@ export function registerSettingRoutes(router: Hono<ApiEnv>, deps: SettingRouteDe
         // An unknown connection is the save's own 404, not a held key.
         typedSecret: () =>
           existing !== undefined &&
-          hasTypedAdapterSecret(config, adapterManager.getManifest(existing.type)),
+          typedSecretIn(config, adapterManager.getManifest(existing.type)),
         addedIds,
         opensDms,
-        reason: settingReason(name, settings, addedIds, opensDms),
+        widensGroups,
+        reason: settingReason(name, settings, addedIds, opensDms, widensGroups),
         run: (writer) =>
           adapterResult(async () => {
             await adapterManager.updateConfig(id, config, writer);
             return { status: 200, body: { ok: true } };
           }, 'Couldn’t save that connection. Try again.'),
         agentCard: () => {
-          const shown = ownerListState(stored);
+          const shown = grantState(stored);
           return {
-            effect: ownerGrantEffect(config, stored, cardConnection(adapterManager, id)),
+            effect: grantEffect(
+              config,
+              incoming ?? null,
+              stored,
+              cardConnection(adapterManager, id)
+            ),
             // Runs as the agent, with exactly what it sent. The lists are re-read in the same
             // tick as the save's own read and write (nothing awaits between), so a change made
             // since the card was raised answers 409 and saves nothing.
             run: () =>
               adapterResult(async () => {
-                if (ownerListState(adapterManager.getAdapter(id)?.config.config) !== shown) {
+                if (grantState(adapterManager.getAdapter(id)?.config.config) !== shown) {
                   const changed = listsChangedRefusal();
                   return { status: changed.status, body: changed };
                 }

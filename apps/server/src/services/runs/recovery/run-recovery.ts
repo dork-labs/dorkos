@@ -66,6 +66,7 @@ import { continueAfterRestartEffect } from './continue-after-restart.js';
 import { decideRestart, pastAgeBound } from './decide-restart.js';
 import { lostWorkKey, lostWorkWakeEffect, type LostWorkRecord } from './lost-work.js';
 import { RUNS } from '../../../config/constants.js';
+import { ROOM_TRIGGER_SOURCE } from '../room-hold.js';
 
 /** The two restart capabilities a runtime declares (§7.2). */
 export type RestartCapabilities = Pick<
@@ -112,6 +113,11 @@ export interface RunRecoveryDeps {
    * and a task's run is settled by recovery itself before it decides.
    */
   settledElsewhere?: (run: TurnRun) => boolean;
+  /**
+   * Whether a room chain already answered in the room (`room_turn_answers`):
+   * such a cut run is never carried on. Absent, nothing has.
+   */
+  chainAnswered?: (chainId: string) => boolean;
   /** The bound a continuation carries, as `continue-after-restart.ts` reads it. */
   ceilingOf?: (sessionId: string) => TurnPermissionCeiling | undefined;
   /** The folder a chat runs in, where its continuation runs. */
@@ -134,6 +140,18 @@ export interface RunRecoveryDeps {
   onDecided?: (run: TurnRun, decision: RestartDecision) => void;
 }
 
+/** What recovery reads of runtimes, chats and rooms (§7.2, §7.3); startup passes the answers. */
+export type RecoveryReads = Pick<
+  RunRecoveryDeps,
+  | 'capabilitiesOf'
+  | 'runtimeOf'
+  | 'settledElsewhere'
+  | 'chainAnswered'
+  | 'ceilingOf'
+  | 'cwdOf'
+  | 'reportLost'
+>;
+
 /** What the boot found beside the record (§7.3, step 2). */
 export interface BootFacts {
   /** The background-work records a previous run left. */
@@ -155,11 +173,14 @@ const NOTICE: Partial<Record<RestartDecision, RestartNoticeCase>> = {
 const LIVE: ReadonlySet<TurnRun['status']> = new Set(['starting', 'started', 'running']);
 
 /**
- * By default, a room's or a schedule's run is never continued: a room's is its
- * own domain's to recover, and a schedule's task run is settled with its end.
+ * By default, a schedule's run is never continued (its task run is settled with
+ * its end), nor a room's run that is not a trigger's: an aside or a hand-off seat
+ * turn has no room build to carry it on, so it would run with no frame. A room
+ * trigger's run is continued like any other (T10b-2), and its room builds it.
  */
-const roomOrSchedule = (run: TurnRun): boolean =>
-  run.origin?.kind === 'room' || run.origin?.kind === 'schedule';
+const settledElsewhereByDefault = (run: TurnRun): boolean =>
+  run.origin?.kind === 'schedule' ||
+  (run.origin?.kind === 'room' && !run.sourceRef?.startsWith(`${ROOM_TRIGGER_SOURCE}:`));
 
 /** Recovery, as one boot holds it. See the module documentation. */
 export class RunRecovery {
@@ -346,7 +367,8 @@ export class RunRecovery {
       epoch: store.epoch,
       continues: (runtime) => this.capabilities(runtime)?.continuesInterruptedTurn === true,
       continuationsInChain: (chainId) => store.continuationsInChain(chainId),
-      settledElsewhere: this.deps.settledElsewhere ?? roomOrSchedule,
+      settledElsewhere: this.deps.settledElsewhere ?? settledElsewhereByDefault,
+      chainAnswered: this.deps.chainAnswered ?? (() => false),
     });
     const fromStarted = run.endingDetail.delivery === 'unknown';
     const lost = fromStarted ? [] : this.lostWith(run);

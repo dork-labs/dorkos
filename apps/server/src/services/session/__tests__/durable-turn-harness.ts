@@ -735,18 +735,21 @@ export async function driveRoomCanvasTurn(
       members: [],
       agentPaths: [opts.agentPath, opts.otherAgentPath],
     },
-    human
+    viewerOf(subsystem.service, human)
   );
   const ana = subsystem.authors.resolveAgent(opts.agentPath, 'Ana').id;
   const ben = subsystem.authors.resolveAgent(opts.otherAgentPath, 'Ben').id;
   const firstTurnAuthorId = ana;
   // Ben answers nothing on his own, so the ONE dispatch below is Ana's and the
   // count is a claim about the canvas rather than about a busy room.
-  subsystem.service.updateMembership(room.id, human, ben, 'silent');
-  subsystem.service.updateMembership(room.id, human, ana, 'always');
+  subsystem.service.updateMembership(room.id, viewerOf(subsystem.service, human), ben, 'silent');
+  subsystem.service.updateMembership(room.id, viewerOf(subsystem.service, human), ana, 'always');
 
   try {
-    subsystem.service.post(room.id, { authorId: human, text: 'put the plan up' });
+    subsystem.service.post(room.id, viewerOf(subsystem.service, human), {
+      authorId: human,
+      text: 'put the plan up',
+    });
     await subsystem.service.triggersIdle();
 
     // Taken BEFORE anybody is asked a second question: this is the number that
@@ -760,9 +763,12 @@ export async function driveRoomCanvasTurn(
     // Now ask the SECOND member something, so the room describes ITS next turn
     // the way the dispatcher really describes one, and read the canvas section
     // off what it was handed.
-    subsystem.service.updateMembership(room.id, human, ben, 'always');
-    subsystem.service.updateMembership(room.id, human, ana, 'silent');
-    subsystem.service.post(room.id, { authorId: human, text: 'what do you make of it?' });
+    subsystem.service.updateMembership(room.id, viewerOf(subsystem.service, human), ben, 'always');
+    subsystem.service.updateMembership(room.id, viewerOf(subsystem.service, human), ana, 'silent');
+    subsystem.service.post(room.id, viewerOf(subsystem.service, human), {
+      authorId: human,
+      text: 'what do you make of it?',
+    });
     await subsystem.service.triggersIdle();
     const bensTurn = dispatched.find((request) => request.authorId === ben);
 

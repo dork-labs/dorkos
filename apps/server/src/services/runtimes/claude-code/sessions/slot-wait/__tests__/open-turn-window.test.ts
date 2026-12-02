@@ -10,7 +10,7 @@ import {
 } from '../open-turn-window.js';
 import { IllegalPumpTransitionError, PumpRefusedError } from '../../session-pump-contract.js';
 import type { TurnWindow } from '../../session-turn-windows.js';
-import { TURN_NOT_STARTED_CODE } from '../../../../../session/launch/turn-not-started.js';
+import { TURN_NOT_STARTED_CODE } from '@dorkos/shared/constants';
 
 const WINDOW = { id: 'w' } as unknown as TurnWindow;
 const noop = (): void => undefined;

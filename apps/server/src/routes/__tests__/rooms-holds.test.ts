@@ -78,6 +78,7 @@ import { mockInterruptReceipt } from '@dorkos/test-utils';
 import { composedListener } from '../../http/__tests__/composed-listener.js';
 import { createRoomSubsystem, getRoomService, setRoomService } from '../../services/rooms/index.js';
 import type { RoomTurnRequest, RoomTurnResult } from '../../services/rooms/room-trigger.js';
+import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 
 const admission = new MainRequestAdmission();
 const server = listeningServer(composedListener(admission));
@@ -127,7 +128,7 @@ describe('two rooms, one agent, over HTTP', () => {
             // `tool-only-room-replies`). `replyTo` follows the thread the
             // triggering message is in, as a well-behaved agent's would.
             finish: (text) => {
-              getRoomService().postFromTool(req.room.id, {
+              getRoomService().postFromTool(req.room.id, viewerOf(getRoomService(), req.authorId), {
                 authorId: req.authorId,
                 text,
                 ...(req.entry.threadRootEntryId ? { replyTo: req.entry.threadRootEntryId } : {}),

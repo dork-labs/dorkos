@@ -54,7 +54,7 @@ export const roomEventsRoute: UpgradeRoute = {
       // The identity the chain's session gate and agent-identity step resolve
       // for a request was resolved by `authorizeStreamUpgrade` instead, because
       // no chain runs for an upgrade.
-      viewer = resolveCallerViewer(upgradeCaller(headers, locals), 'read').viewer();
+      viewer = resolveCallerViewer(upgradeCaller(headers, locals), 'read', 'room-route').viewer();
       // Refuse BEFORE any frame is sent. `getRoom` is membership-scoped, so this
       // refuses an unknown room and a room the caller is not in identically —
       // subscribing to somebody else's DM by id is the same leak as reading it.

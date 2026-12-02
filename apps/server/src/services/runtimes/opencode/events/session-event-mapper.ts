@@ -275,10 +275,11 @@ export function mapPermissionAsked(
         ? nativeInput.path
         : '.'
       : undefined;
-  // Where a `bash` call runs: its `workdir`, or `null` for the session's folder. Left out when the
-  // call's own input wasn't seen, so the shell guard knows it can't tell (DOR-5469).
+  // Where a `bash` call runs: its `workdir`, or `null` for the session's folder. Left out unless
+  // the call's own input has been seen in full, which is when it carries the command: a pending
+  // call's input is empty, and an ask can come before the rest (DOR-5469, Security F1).
   const workdir =
-    permission === 'bash' && nativeInput
+    permission === 'bash' && nativeInput && typeof nativeInput.command === 'string'
       ? { dorkosWorkdir: typeof nativeInput.workdir === 'string' ? nativeInput.workdir : null }
       : {};
   return [

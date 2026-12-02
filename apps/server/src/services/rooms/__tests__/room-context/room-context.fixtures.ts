@@ -62,7 +62,7 @@ export let service: RoomService;
 export let authors: AuthorRegistry;
 export let runner: ScriptedTurnRunner;
 export let room: RoomWithRoster;
-export let human: string;
+export let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
 export let ana: string;
 export let bo: string;
 export let cy: string;
@@ -92,7 +92,7 @@ export function open(
   } = {}
 ): void {
   const agentPaths = opts.agentPaths ?? ['/agents/ana'];
-  ({ service, authors, attachments, runner, human, db } = createRoomHarness({
+  ({ service, authors, attachments, runner, human, db, viewer } = createRoomHarness({
     agents,
     runner: opts.runner ?? scriptedRunner(() => null),
     maxAgentDepth: MAX_AGENT_DEPTH,
@@ -100,11 +100,11 @@ export function open(
   }));
   room = service.createRoom(
     { kind: 'channel', title: 'Backend', topic: 'shipping v1', members: [], agentPaths },
-    human
+    viewer
   );
   // No lead: this case is about the context a turn derives, and a lead would
   // answer the unaddressed post (DOR-2823).
-  service.updateRoom(room.id, human, { leadAuthorId: null });
+  service.updateRoom(room.id, viewer, { leadAuthorId: null });
   ana = authors.resolveAgent('/agents/ana', 'Ana').id;
   bo = authors.resolveAgent('/agents/bo', 'Bo').id;
   cy = authors.resolveAgent('/agents/cy', 'Cy').id;
@@ -115,13 +115,13 @@ export function open(
     ['/agents/bo', bo],
     ['/agents/cy', cy],
   ] as const) {
-    if (agentPaths.includes(path)) service.updateMembership(room.id, human, authorId, mode);
+    if (agentPaths.includes(path)) service.updateMembership(room.id, viewer, authorId, mode);
   }
 }
 
 /** Post as the person and wait for every turn it sets off. */
 export async function say(text: string): Promise<void> {
-  service.post(room.id, { authorId: human, text });
+  service.post(room.id, viewer, { authorId: human, text });
   await service.triggersIdle();
 }
 

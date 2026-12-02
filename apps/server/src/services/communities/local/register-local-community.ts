@@ -16,7 +16,7 @@ import { logger } from '../../../lib/logger.js';
 import { currentServerRole } from '../../../lib/server-role.js';
 import type { AuthorRegistry } from '../../rooms/author-registry.js';
 import type { RoomViewer } from '../../core/member-checks/member-gate.js';
-import { operatorRoomViewer, resolveOperatorAuthor } from '../../rooms/operator-author.js';
+import { ownerRoomViewerOrRefuse } from '../../rooms/service/owner-room-viewer-or-wait.js';
 import type { RoomService } from '../../rooms/room-service.js';
 import type { RoomStore } from '../../rooms/room-store.js';
 import { communityRegistry, type CommunityRegistry } from '../registry.js';
@@ -49,23 +49,24 @@ export const HUB_LOCAL_COMMUNITY_LABEL = 'Private';
  * Re-resolved on every call rather than captured: an install becomes owned
  * partway through its life, and `bindOwner` keeps the author id it rebinds, so
  * a room, a membership or a read cursor written before login was turned on still
- * belongs to the same person afterwards.
+ * belongs to the same person afterwards. It is the owner's viewer's author, so
+ * while the owner account cannot be read it answers the same named refusal.
  *
  * @param authors - The author registry to resolve through.
  */
 export function localCommunityIdentity(authors: AuthorRegistry): () => string {
-  return () => resolveOperatorAuthor(authors).id;
+  return () => ownerRoomViewerOrRefuse(authors).authorId;
 }
 
 /**
- * The local space's room viewer, for its reads: the operator's (spec `member-checks` §8.4),
- * resolved per call for the reason {@link localCommunityIdentity} gives.
+ * The local space's room viewer: the owner's (spec `member-checks` §8.4), resolved per call for
+ * the reason {@link localCommunityIdentity} gives. The local space serves requests, so while the
+ * owner account cannot be read it answers the one named refusal and keeps nothing.
  *
  * @param authors - The author registry to resolve through.
  */
 export function localCommunityViewer(authors: AuthorRegistry): () => RoomViewer {
-  // G8a PR 4: moves to services/rooms/service/owner-room-viewer-or-wait.ts with the writes.
-  return () => operatorRoomViewer(authors);
+  return () => ownerRoomViewerOrRefuse(authors);
 }
 
 /**

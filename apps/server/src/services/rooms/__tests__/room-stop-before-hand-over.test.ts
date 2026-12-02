@@ -33,9 +33,9 @@ function request(trigger?: { runId: string }) {
   });
   const room = h.service.createRoom(
     { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA.home] },
-    h.human
+    h.viewer
   );
-  const entry = h.service.post(room.id, { authorId: h.human, text: 'the handoff' });
+  const entry = h.service.post(room.id, h.viewer, { authorId: h.human, text: 'the handoff' });
   const authorId = h.authors.resolveAgent(ANA.home, 'ana').id;
   return {
     room: h.store.getRoom(room.id)!,

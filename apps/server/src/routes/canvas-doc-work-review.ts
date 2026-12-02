@@ -196,7 +196,7 @@ export function createCanvasDocWorkReviewRoutes(
       const list = `canvas-doc-work:${id}`;
       const after = cursor === undefined ? undefined : openPageCursor(list, cursor, badCursor);
       const { review: service, actor } = review();
-      const { next, ...work } = await service.list(id, actor(honoRequestFacts(c)), {
+      const { next, ...work } = await service.list(id, actor(honoRequestFacts(c), 'read'), {
         ...(after && { after }),
         limit,
       });
@@ -223,7 +223,7 @@ export function createCanvasDocWorkReviewRoutes(
         id,
         batchId,
         readJsonBody(c, { emptyAs: {} }),
-        actor(honoRequestFacts(c)),
+        actor(honoRequestFacts(c), 'write'),
         person
       );
       audit(person, id, change);

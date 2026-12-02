@@ -126,6 +126,7 @@ import { setCallerOwnerReader } from '../../routes/capability-caller.js';
 import { startSpaceComputers } from '../space-computers.js';
 import { currentServerRole } from '../../lib/server-role.js';
 import { requireRecordSink } from '../../services/session/turn-port/index.js';
+import { RoomTurnAnswers } from '../../services/rooms/turn-answers/turn-answers.js';
 
 /** What {@link wireCoreStores} reads from the startup steps before it. */
 export interface WireCoreStoresInput {
@@ -253,6 +254,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
         runtimeRegistry.has(type) ? runtimeRegistry.get(type).getCapabilities() : undefined,
       ceilingOf: (sessionId) => ceilingForContinuation(sessionId).permissionCeiling,
       cwdOf: (sessionId) => knownChatCwd(db, sessionId),
+      // A room turn that already answered is history after a restart, never carried on.
+      chainAnswered: (chainId) => new RoomTurnAnswers(db).answered(chainId),
       reportLost: reportLostChatMessage,
     },
     handlers: {

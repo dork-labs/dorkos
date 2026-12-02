@@ -62,14 +62,14 @@ import { RoomFilesService } from '../room-files.js';
 import { RoomFileEditor, type RoomFileSaveOutcome } from '../room-file-editor.js';
 import { commitAll, runGit, stagePaths } from '../room-repo-git.js';
 import { removeFixtureTree, silenceGitAutoMaintenance } from './fixture-git.js';
+import { viewerOfId } from '../../__tests__/room-viewers.js';
 
 const ROOM_ID = '01ROOMAAAAAAAAAAAAAAAAAAAA';
 /** The operator at the keyboard of an install with login off. */
-const OPERATOR = { authorId: 'author-operator', signedIn: false };
+const OPERATOR = { viewer: viewerOfId('author-operator'), signedIn: false };
 
 describe('RoomFileEditor', () => {
-  let db: Db;
-  let scratch: string;
+  let db: Db, scratch: string;
   let dorkHome: string;
   let store: RoomRepoStore;
   let editor: RoomFileEditor;
@@ -173,7 +173,7 @@ describe('RoomFileEditor', () => {
       roomId: ROOM_ID,
       mode: 'owned',
       createdAt: '2026-08-27T12:00:00.000Z',
-      createdBy: OPERATOR.authorId,
+      createdBy: OPERATOR.viewer.authorId,
       defaultBranch: 'main',
       caps,
       lastMergeSeq: null,
@@ -606,7 +606,7 @@ describe('RoomFileEditor', () => {
         roomId: ROOM_ID,
         mode: 'owned',
         createdAt: '2026-08-27T12:00:00.000Z',
-        createdBy: OPERATOR.authorId,
+        createdBy: OPERATOR.viewer.authorId,
         defaultBranch: 'main',
         caps,
         lastMergeSeq: null,
@@ -628,7 +628,7 @@ describe('RoomFileEditor', () => {
         roomId: ROOM_ID,
         mode: 'owned',
         createdAt: '2026-08-27T12:00:00.000Z',
-        createdBy: OPERATOR.authorId,
+        createdBy: OPERATOR.viewer.authorId,
         defaultBranch: 'main',
         caps,
         lastMergeSeq: null,

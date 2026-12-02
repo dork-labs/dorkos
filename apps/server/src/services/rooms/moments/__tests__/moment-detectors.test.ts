@@ -49,7 +49,7 @@ describe('moment detectors', () => {
     roomId = service.ensureSystemChannel(
       TEAM_ROOM_WELL_KNOWN,
       { slug: 'team', topic: 'You and every agent you run.' },
-      human
+      viewer
     ).room.id;
     detectors = build();
   });
@@ -201,7 +201,7 @@ describe('moment detectors', () => {
    */
   function moveThePageOn(): void {
     for (let i = 0; i < 101; i += 1) {
-      service.post(roomId, { authorId: human, text: `message ${i}` });
+      service.post(roomId, viewer, { authorId: human, text: `message ${i}` });
     }
   }
 

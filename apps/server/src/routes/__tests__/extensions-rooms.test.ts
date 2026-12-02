@@ -55,7 +55,7 @@ import { agents, auditEvents, roomEntries, type Db } from '@dorkos/db';
 import { and, eq } from 'drizzle-orm';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { createExtensionsRoutes } from '../extensions.js';
-import { scriptedRunner, viewerOf } from '../../services/rooms/__tests__/room-test-harness.js';
+import { scriptedRunner } from '../../services/rooms/__tests__/room-test-harness.js';
 import {
   createRoomSubsystem,
   setRoomService,
@@ -75,6 +75,7 @@ import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import type { RoomTurnRequest } from '../../services/rooms/room-turn-port.js';
 import { setEntryMarksStore } from '../../services/core/turn-power/turn-levels.js';
 import { createEntryMarksStore } from '../../services/rooms/limits/entry-marks-store.js';
+import { postAs, viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 
 const target = swappableServer();
 const server = target.server;
@@ -84,8 +85,7 @@ const ANA_PATH = '/agents/ana';
 
 afterAll(() => vi.unstubAllEnvs());
 
-let db: Db;
-let service: RoomService;
+let db: Db, service: RoomService;
 let personId: string;
 let anaId: string;
 let roomId: string;
@@ -155,15 +155,15 @@ beforeEach(async () => {
   anaId = subsystem.authors.resolveAgent(ANA_PATH, 'Ana').id;
   roomId = service.createRoom(
     { kind: 'channel', title: 'Marketing', slug: 'marketing', members: [], agentPaths: [ANA_PATH] },
-    personId
+    viewerOf(service, personId)
   ).id;
   // A room the person is not in: Ana made it alone.
   otherRoomId = service.createRoom(
     { kind: 'channel', title: 'Ana only', slug: 'ana-only', members: [], agentPaths: [] },
-    anaId
+    viewerOf(service, anaId)
   ).id;
-  rootId = service.post(roomId, { authorId: anaId, text: 'Tue post: launch thread' }).id;
-  service.post(roomId, { authorId: anaId, text: 'Draft is ready.', replyTo: rootId });
+  rootId = postAs(service, roomId, { authorId: anaId, text: 'Tue post: launch thread' }).id;
+  postAs(service, roomId, { authorId: anaId, text: 'Draft is ready.', replyTo: rootId });
   await service.triggersIdle();
 
   const manager = {
@@ -215,7 +215,7 @@ afterEach(() => {
 describe('reading a thread', () => {
   it('reads the root and replies, oldest first, with who wrote each', async () => {
     allow(roomId);
-    service.post(roomId, { authorId: personId, text: 'Ship it.', replyTo: rootId });
+    postAs(service, roomId, { authorId: personId, text: 'Ship it.', replyTo: rootId });
 
     const res = await request(server).get(base());
 
@@ -253,7 +253,7 @@ describe('reading a thread', () => {
   });
 
   it('follows room membership: a picked room the person is not in reads as not found', async () => {
-    const otherRoot = service.post(otherRoomId, { authorId: anaId, text: 'private' }).id;
+    const otherRoot = postAs(service, otherRoomId, { authorId: anaId, text: 'private' }).id;
     allow(otherRoomId);
 
     const res = await request(server).get(base(otherRoomId, otherRoot));
@@ -286,7 +286,7 @@ describe('reading a thread', () => {
   });
 
   it('refuses a root from another room, named under an allowed one', async () => {
-    const otherRoot = service.post(otherRoomId, { authorId: anaId, text: 'elsewhere' }).id;
+    const otherRoot = postAs(service, otherRoomId, { authorId: anaId, text: 'elsewhere' }).id;
     allow(roomId);
     const res = await request(server).get(base(roomId, otherRoot));
     expect(res.status).toBe(404);
@@ -359,8 +359,8 @@ describe('replying as the person', () => {
     state.authEnabled = true;
     signedInUser = { userId: 'acct-wifi', credential: 'cookie' };
     const member = service.authorRegistry.human('acct-wifi').id;
-    service.addMember(roomId, personId, { authorId: member });
-    const thread = service.post(roomId, { authorId: anaId, text: 'Wed post' }).id;
+    service.addMember(roomId, viewerOf(service, personId), { authorId: member });
+    const thread = postAs(service, roomId, { authorId: anaId, text: 'Wed post' }).id;
     const wifi = await request(server)
       .post(`${base(roomId, thread)}/replies`)
       .set(APP)
@@ -456,7 +456,7 @@ describe('replying as the person', () => {
   });
 
   it('refuses a room the person did not pick, and posts nothing', async () => {
-    const otherRoot = service.post(roomId, { authorId: anaId, text: 'other root' }).id;
+    const otherRoot = postAs(service, roomId, { authorId: anaId, text: 'other root' }).id;
     state.extensions = { roomAccess: { social: [otherRoomId] } };
     const res = await request(server)
       .post(`${base(roomId, otherRoot)}/replies`)
@@ -500,7 +500,7 @@ describe('unread state', () => {
     );
     expect(after.body.counts).toEqual({ [rootId]: 0 });
 
-    service.post(roomId, { authorId: anaId, text: 'One more thing.', replyTo: rootId });
+    postAs(service, roomId, { authorId: anaId, text: 'One more thing.', replyTo: rootId });
     const again = await request(server).get(base());
     expect(again.body.unreadCount).toBe(1);
   });
@@ -521,8 +521,8 @@ describe('live replies', () => {
       until: (frames) => frames.some((f) => f.event === 'reply'),
     });
     await stream.ready;
-    service.post(roomId, { authorId: anaId, text: 'Top-level chatter' });
-    service.post(roomId, { authorId: anaId, text: 'Agent reply', replyTo: rootId });
+    postAs(service, roomId, { authorId: anaId, text: 'Top-level chatter' });
+    postAs(service, roomId, { authorId: anaId, text: 'Agent reply', replyTo: rootId });
 
     const frames = await stream.frames;
     const replies = frames.filter((f) => f.event === 'reply');
@@ -532,9 +532,9 @@ describe('live replies', () => {
 
   it('replays only this thread’s replies on resume', async () => {
     allow(roomId);
-    const elsewhere = service.post(roomId, { authorId: anaId, text: 'Another root' }).id;
-    service.post(roomId, { authorId: anaId, text: 'Other thread', replyTo: elsewhere });
-    service.post(roomId, { authorId: anaId, text: 'Second reply', replyTo: rootId });
+    const elsewhere = postAs(service, roomId, { authorId: anaId, text: 'Another root' }).id;
+    postAs(service, roomId, { authorId: anaId, text: 'Other thread', replyTo: elsewhere });
+    postAs(service, roomId, { authorId: anaId, text: 'Second reply', replyTo: rootId });
     const port = (server.address() as AddressInfo).port;
     const stream = openSseStream(port, `${base()}/events?after=0`, {
       until: (frames) => frames.filter((f) => f.event === 'reply').length >= 2,
@@ -551,7 +551,7 @@ describe('live replies', () => {
     const stream = openSseStream(port, `${base()}/events`, { until: () => false });
     await stream.ready;
     state.extensions = { roomAccess: {} };
-    service.post(roomId, { authorId: anaId, text: 'After revoke', replyTo: rootId });
+    postAs(service, roomId, { authorId: anaId, text: 'After revoke', replyTo: rootId });
     const frames = await stream.frames;
     expect(frames.some((f) => f.event === 'reply')).toBe(false);
   });
@@ -633,10 +633,10 @@ describe('choosing rooms', () => {
   it('lists and counts only the rooms picked for it, never all of the person’s', async () => {
     const second = service.createRoom(
       { kind: 'channel', title: 'General', slug: 'general', members: [], agentPaths: [ANA_PATH] },
-      personId
+      viewerOf(service, personId)
     ).id;
-    const secondRoot = service.post(second, { authorId: anaId, text: 'general root' }).id;
-    service.post(second, { authorId: anaId, text: 'general reply', replyTo: secondRoot });
+    const secondRoot = postAs(service, second, { authorId: anaId, text: 'general root' }).id;
+    postAs(service, second, { authorId: anaId, text: 'general reply', replyTo: secondRoot });
     allow(roomId);
 
     const list = await request(server).get('/api/extensions/social/rooms');

@@ -202,7 +202,7 @@ function storeUpdates(change: UpdateBindingRequest): Record<string, unknown> {
   return updates;
 }
 
-/** A bridge's own refusal: its code when it carries one, else a fixed failure. */
+/** A bridge or unbridge's own refusal: its code when it carries one, else a fixed failure. */
 function bridgeRefused(err: unknown): never {
   if (err instanceof CapabilityToolError) throw err;
   const code = (err as { code?: unknown } | null)?.code;
@@ -293,7 +293,12 @@ export async function updateChatRoute(
     if (Object.keys(updates).length > 0) await write();
     updated = store.getById(existing.id);
   } else if (bridgingOff && existing && lifecycle) {
-    await lifecycle.unbridge(existing.id);
+    // A person or agent asked: while the owner account can't be read, the one named refusal.
+    try {
+      await lifecycle.unbridge(existing.id, { requested: true });
+    } catch (err) {
+      bridgeRefused(err);
+    }
     if (Object.keys(updates).length > 0) await write(guard);
     updated = store.getById(existing.id);
   } else {

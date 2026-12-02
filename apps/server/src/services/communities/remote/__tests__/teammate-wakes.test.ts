@@ -147,7 +147,10 @@ describe('in the space’s local copy', () => {
   it('never holds the owner’s own message here to them', async () => {
     const { harness, localRoom } = space({ gate: members });
 
-    harness.service.post(localRoom.id, { authorId: harness.human, text: '@ana what is new?' });
+    harness.service.post(localRoom.id, harness.viewer, {
+      authorId: harness.human,
+      text: '@ana what is new?',
+    });
     await harness.service.triggersIdle();
 
     expect(harness.runner.turns[0]!.teammate).toBeUndefined();

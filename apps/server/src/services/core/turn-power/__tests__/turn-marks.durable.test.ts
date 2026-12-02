@@ -19,6 +19,7 @@ import {
   agentLookupFor,
   createRoomHarness,
   type RoomHarness,
+  viewerOf,
 } from '../../../rooms/__tests__/room-test-harness.js';
 import { getTasksTools } from '../../../tasks/agent-tools/task-tool-definitions.js';
 import {
@@ -49,7 +50,7 @@ describe('a room post’s marks, after a restart', () => {
     });
     channel = harness.service.createRoom(
       { kind: 'channel', title: 'Team', members: [], agentPaths: ['/agents/bo'] },
-      harness.human
+      harness.viewer
     );
     bo = harness.authors.resolveAgent('/agents/bo', 'Bo').id;
     setEntryMarksStore(createEntryMarksStore(harness.db));
@@ -59,7 +60,10 @@ describe('a room post’s marks, after a restart', () => {
 
   /** An agent post whose level this process never kept, as after a restart. */
   function postByBo(): { id: string; authorId: string } {
-    return harness.service.post(channel.id, { authorId: bo, text: 'checking the build' });
+    return harness.service.post(channel.id, viewerOf(harness.service, bo), {
+      authorId: bo,
+      text: 'checking the build',
+    });
   }
 
   it('keeps a post’s marks on its row when its level is kept', () => {

@@ -28,6 +28,7 @@ export {
 export {
   BridgeLifecycle,
   type BridgeLifecycleDeps,
+  type BridgeOwnerViewer,
   type BridgeRoomOps,
   type BridgeBindingWriter,
   type LifecycleBinding,

@@ -80,7 +80,7 @@ function requireCanvasAccess(c: Context<ApiEnv>): CanvasAccess | Response {
   if (!sessionId) return invalidSessionId(c);
   let caller;
   try {
-    caller = resolveCaller(honoRequestFacts(c), callerAccessOf(c.req.method));
+    caller = resolveCaller(honoRequestFacts(c), callerAccessOf(c.req.method), 'session-canvas');
   } catch (err) {
     return sendRoomError(c, err, 'session-canvas', () => false);
   }

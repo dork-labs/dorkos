@@ -231,7 +231,7 @@ describe('common canvas open origin binding', () => {
     const human = rooms.authors.localHuman().id;
     const room = rooms.service.createRoom(
       { kind: 'channel', title: 'Shared', members: [], agentPaths: ['/agents/one', '/agents/two'] },
-      human
+      viewerOf(rooms.service, human)
     );
     const first = rooms.authors.resolveAgent('/agents/one', 'one');
     const second = rooms.authors.resolveAgent('/agents/two', 'two');

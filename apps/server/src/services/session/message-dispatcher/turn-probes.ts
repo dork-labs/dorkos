@@ -114,19 +114,12 @@ export function hasOpenTurn(sessionKey: string, fallback: SessionStateProjector)
 
 /**
  * Whether the turn that is open right now is one this caller refuses to wait
- * behind.
- *
- * Two questions, and a refusal needs both to be yes. Is the session still
- * PRODUCING ({@link isStillProducing}) — a turn that has ended is not something
- * to refuse over, whoever it belonged to. And is it a turn this caller refuses to
- * wait behind, which is where the whole difference between the two refusing modes
- * lives: a question about WHOSE turn is open rather than about whether one is.
- * See {@link WhenBusy} for why a caller that sequences its own turns — a room —
- * must not be told its own tail is a stranger.
+ * behind: a refusing caller, while the session is still PRODUCING
+ * ({@link isStillProducing}). A turn that has ended is not something to refuse
+ * over, whoever it belonged to.
  *
  * @param opts.whenBusy - What the caller asked for.
  * @param opts.open - The turn holding the session's in-flight slot, if any.
- * @param opts.clientId - The caller's lock identity.
  * @param opts.sessionKey - The id the session's dispatcher state is filed under.
  * @param opts.projector - The caller's projector, for the producing probe.
  * @returns True when this message should be refused rather than accepted.
@@ -134,14 +127,12 @@ export function hasOpenTurn(sessionKey: string, fallback: SessionStateProjector)
 export function refusesOpenTurn(opts: {
   whenBusy: WhenBusy;
   open: InFlightTurn | undefined;
-  clientId: string;
   sessionKey: string;
   projector: SessionStateProjector;
 }): boolean {
-  const { whenBusy, open, clientId } = opts;
+  const { whenBusy, open } = opts;
   if (open === undefined || whenBusy === 'queue') return false;
-  if (!isStillProducing(open, opts.sessionKey, opts.projector)) return false;
-  return whenBusy === 'refuse' || open.clientId !== clientId;
+  return isStillProducing(open, opts.sessionKey, opts.projector);
 }
 
 /**

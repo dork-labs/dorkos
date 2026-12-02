@@ -232,7 +232,7 @@ describe('PATCH /bindings/:id — bridge transitions route through BridgeLifecyc
       .expect(200);
 
     expect(lifecycle.unbridge).toHaveBeenCalledTimes(1);
-    expect(lifecycle.unbridge).toHaveBeenCalledWith('b-1');
+    expect(lifecycle.unbridge).toHaveBeenCalledWith('b-1', { requested: true });
     expect(res.body.binding.bridge).toBe('off');
     expect(res.body.binding.roomId).toBeNull();
   });

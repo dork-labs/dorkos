@@ -42,7 +42,7 @@ export function listingReads(kind: 'channel' | 'dm', count: number, sqlPart: str
   const harness = createRoomHarness({ agents: agentLookupFor(cast) });
   for (let i = 0; i < count; i++) {
     const agentPaths = kind === 'dm' ? [`/agents/extra-${i}`] : [];
-    harness.service.createRoom(roomSpec(kind, `Room ${i}`, agentPaths), harness.human);
+    harness.service.createRoom(roomSpec(kind, `Room ${i}`, agentPaths), harness.viewer);
   }
   const filter = kind === 'dm' ? { kind } : undefined;
   // The whole measurement is void if the seeding did not produce `count` rooms.

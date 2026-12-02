@@ -12,7 +12,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { EventWakes } from '../event-wakes.js';
 import type { BeatWake } from '../beat-runner.js';
 import type { BeatClock } from '../beat-scheduler.js';
-import { agentLookupFor, createRoomHarness } from '../../rooms/__tests__/room-test-harness.js';
+import {
+  agentLookupFor,
+  createRoomHarness,
+  viewerOf,
+} from '../../rooms/__tests__/room-test-harness.js';
 
 const AGENTS = agentLookupFor({
   '/agents/ana': { name: 'ana' },
@@ -56,9 +60,9 @@ function open(opts: { leadAgentPath?: string } = {}) {
       agentPaths: ['/agents/ana', '/agents/bo'],
       ...(opts.leadAgentPath ? { leadAgentPath: opts.leadAgentPath } : {}),
     },
-    harness.human
+    harness.viewer
   );
-  harness.service.updateRoom(room.id, harness.human, { turnLimitsEnabled: false });
+  harness.service.updateRoom(room.id, harness.viewer, { turnLimitsEnabled: false });
   const clock = manualClock();
   const beats: Array<{ agentId: string; wake: BeatWake }> = [];
   hub = new EventWakes({
@@ -80,7 +84,7 @@ function open(opts: { leadAgentPath?: string } = {}) {
     ana,
     /** Post, let the room settle, and fire the wake windows. */
     async say(authorId: string, text: string): Promise<string[]> {
-      harness.service.post(room.id, { authorId, text });
+      harness.service.post(room.id, viewerOf(harness.service, authorId), { authorId, text });
       await harness.service.triggersIdle();
       clock.fireAll();
       return beats.map((beat) => beat.agentId);

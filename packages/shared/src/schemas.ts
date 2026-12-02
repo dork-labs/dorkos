@@ -6360,7 +6360,7 @@ export const TaskRunAccountMoveSchema = z
   .object({
     from: TaskRunAccountSchema,
     to: TaskRunAccountSchema,
-    reason: z.enum(['limited', 'signed-out']),
+    reason: z.enum(['limited', 'nearly-out', 'signed-out']),
   })
   .openapi('TaskRunAccountMove');
 

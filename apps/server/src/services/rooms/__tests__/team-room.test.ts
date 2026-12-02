@@ -29,6 +29,7 @@ import {
 } from '../ensure-team-room.js';
 import { TEAM_BOARD_TITLE } from '../team-board.js';
 import { agentLookupFor, createRoomHarness, type RoomHarness } from './room-test-harness.js';
+import { viewerOf } from './room-viewers.js';
 
 const DORKBOT = '/agents/dorkbot';
 const NOVA = '/agents/nova';
@@ -62,12 +63,9 @@ function install(
   let configured = defaultAgentName;
   return {
     ...harness,
-    setDefaultAgent: (name) => {
-      configured = name;
-    },
+    setDefaultAgent: (name) => void (configured = name),
     deps: {
       service: harness.service,
-      operatorAuthorId: () => harness.human,
       agents: () => registered.map((path) => REGISTERED[path]!),
       defaultAgentName: () => configured,
     },
@@ -197,7 +195,7 @@ describe('opening #team', () => {
     const harness = install();
     ensureTeamRoom(harness.deps);
     const opened = teamRoom(harness);
-    harness.service.updateRoom(opened.id, harness.human, { title: 'Crew', topic: 'ours' });
+    harness.service.updateRoom(opened.id, harness.viewer, { title: 'Crew', topic: 'ours' });
 
     // The key is what finds it, not the slug the rename just moved.
     expect(ensureTeamRoom(harness.deps)?.id).toBe(opened.id);
@@ -214,7 +212,7 @@ describe('opening #team', () => {
     const harness = install();
     ensureTeamRoom(harness.deps);
     const opened = teamRoom(harness);
-    harness.service.updateRoom(opened.id, harness.human, { archived: true });
+    harness.service.updateRoom(opened.id, harness.viewer, { archived: true });
 
     // An archive releases the slug; it does not release the key.
     expect(ensureTeamRoom(harness.deps)?.id).toBe(opened.id);
@@ -227,7 +225,7 @@ describe('opening #team', () => {
     const harness = install();
     const mine = harness.service.createRoom(
       { kind: 'channel', title: '#team', members: [], agentPaths: [] },
-      harness.human
+      harness.viewer
     );
 
     ensureTeamRoom(harness.deps);
@@ -246,14 +244,14 @@ describe('opening #team', () => {
     const harness = install();
     const mine = harness.service.createRoom(
       { kind: 'channel', title: '#team', members: [], agentPaths: [] },
-      harness.human
+      harness.viewer
     );
-    harness.service.updateRoom(mine.id, harness.human, { archived: true });
+    harness.service.updateRoom(mine.id, harness.viewer, { archived: true });
 
     ensureTeamRoom(harness.deps);
 
     expect(teamRoom(harness).slug).toBe('team-2');
-    const back = harness.service.updateRoom(mine.id, harness.human, { archived: false });
+    const back = harness.service.updateRoom(mine.id, harness.viewer, { archived: false });
     expect(back.slug).toBe('team');
   });
 
@@ -327,14 +325,13 @@ describe('a newly created agent', () => {
     const dark = createRoomHarness({ agents: agentLookupFor({ [DORKBOT]: { name: 'dorkbot' } }) });
     const deps: TeamRoomDeps = {
       service: dark.service,
-      operatorAuthorId: () => dark.human,
       agents: () => [REGISTERED[DORKBOT]!, REGISTERED[NOVA]!],
       defaultAgentName: () => 'dorkbot',
     };
     ensureTeamRoom({ ...deps, agents: () => [REGISTERED[DORKBOT]!] });
     const room = dark.store.findByWellKnown(TEAM_ROOM_WELL_KNOWN)!;
     const gone = dark.authors.resolveAgent(NOVA, 'Nova').id;
-    dark.service.addMember(room.id, dark.human, { authorId: gone });
+    dark.service.addMember(room.id, dark.viewer, { authorId: gone });
 
     ensureTeamRoom(deps);
 
@@ -489,7 +486,7 @@ describe('the default agent holds the always membership', () => {
       const harness = install([DORKBOT, NOVA], 'dorkbot');
       ensureTeamRoom(harness.deps);
       const nova = harness.authors.resolveAgent(NOVA, 'Nova').id;
-      harness.service.updateMembership(teamRoom(harness).id, harness.human, nova, 'always');
+      harness.service.updateMembership(teamRoom(harness).id, harness.viewer, nova, 'always');
       return harness;
     }
 
@@ -526,7 +523,7 @@ describe('the default agent holds the always membership', () => {
     const harness = install([DORKBOT, NOVA], 'dorkbot');
     ensureTeamRoom(harness.deps);
     const nova = harness.authors.resolveAgent(NOVA, 'Nova').id;
-    harness.service.updateMembership(teamRoom(harness).id, harness.human, nova, 'silent');
+    harness.service.updateMembership(teamRoom(harness).id, harness.viewer, nova, 'silent');
 
     harness.setDefaultAgent('someone-who-left');
     ensureTeamRoom(harness.deps);
@@ -540,7 +537,7 @@ describe('the default agent holds the always membership', () => {
     const dorkbot = harness.authors.resolveAgent(DORKBOT, 'DorkBot').id;
     const ordinary = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [DORKBOT] },
-      harness.human
+      harness.viewer
     );
 
     harness.setDefaultAgent('nova');
@@ -596,9 +593,9 @@ describe('#team is a system room', () => {
     // this refusal is what keeps #team out of that set.
     const { harness, roomId, agent } = seated();
 
-    expect(() => harness.service.updateRoomFromTool(roomId, agent, { title: 'Ops' })).toThrow(
-      expect.objectContaining({ code: 'SYSTEM_ROOM' })
-    );
+    expect(() =>
+      harness.service.updateRoomFromTool(roomId, viewerOf(harness.service, agent), { title: 'Ops' })
+    ).toThrow(expect.objectContaining({ code: 'SYSTEM_ROOM' }));
     expect(harness.store.getRoom(roomId)?.slug).toBe('team');
   });
 
@@ -608,16 +605,18 @@ describe('#team is a system room', () => {
     // capability verb can grow one by accident.
     const { harness, roomId, agent } = seated();
 
-    expect(() => harness.service.updateRoom(roomId, agent, { archived: true })).toThrow(
-      expect.objectContaining({ code: 'OPERATOR_ONLY' })
-    );
+    expect(() =>
+      harness.service.updateRoom(roomId, viewerOf(harness.service, agent), { archived: true })
+    ).toThrow(expect.objectContaining({ code: 'OPERATOR_ONLY' }));
     expect(harness.store.getRoom(roomId)?.archived).toBe(false);
   });
 
   it('lets an agent still describe the room it lives in', () => {
     const { harness, roomId, agent } = seated();
 
-    harness.service.updateRoomFromTool(roomId, agent, { topic: 'shipping the cockpit' });
+    harness.service.updateRoomFromTool(roomId, viewerOf(harness.service, agent), {
+      topic: 'shipping the cockpit',
+    });
 
     expect(harness.store.getRoom(roomId)?.topic).toBe('shipping the cockpit');
   });
@@ -625,8 +624,8 @@ describe('#team is a system room', () => {
   it('lets the owner rename and archive it', () => {
     const { harness, roomId } = seated();
 
-    harness.service.updateRoom(roomId, harness.human, { title: 'Crew' });
-    harness.service.updateRoom(roomId, harness.human, { archived: true });
+    harness.service.updateRoom(roomId, harness.viewer, { title: 'Crew' });
+    harness.service.updateRoom(roomId, harness.viewer, { archived: true });
 
     expect(harness.store.getRoom(roomId)?.archived).toBe(true);
   });
@@ -637,10 +636,11 @@ describe('#team is a system room', () => {
     const dorkbot = harness.authors.resolveAgent(DORKBOT, 'DorkBot').id;
     const ordinary = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [dorkbot], agentPaths: [] },
-      harness.human
+      harness.viewer
     );
 
-    const renamed = harness.service.updateRoomFromTool(ordinary.id, dorkbot, {
+    const asDorkbot = viewerOf(harness.service, dorkbot);
+    const renamed = harness.service.updateRoomFromTool(ordinary.id, asDorkbot, {
       title: 'Backend two',
     });
 
@@ -654,16 +654,16 @@ describe('#team is a system room', () => {
     const harness = install();
     const dm = harness.service.createRoom(
       { kind: 'dm', title: 'Nova', members: [], agentPaths: [NOVA] },
-      harness.human
+      harness.viewer
     );
     const nova = harness.authors.resolveAgent(NOVA, 'Nova').id;
     // The OWNER puts it away — an agent archiving her DM is exactly what the
     // gate now refuses, and this test is about the way back, not the way out.
-    harness.service.updateRoom(dm.id, harness.human, { archived: true });
+    harness.service.updateRoom(dm.id, harness.viewer, { archived: true });
 
     const reopened = harness.service.createRoom(
       { kind: 'dm', title: 'Nova', members: [harness.human], agentPaths: [NOVA] },
-      nova
+      viewerOf(harness.service, nova)
     );
 
     expect(reopened.id).toBe(dm.id);
@@ -677,7 +677,7 @@ describe('#team is a system room', () => {
     // This is the narrower, unconditional refusal DOR-1233 added.
     const { harness, roomId } = seated();
 
-    expect(() => harness.service.removeMember(roomId, harness.human, harness.human)).toThrow(
+    expect(() => harness.service.removeMember(roomId, harness.viewer, harness.human)).toThrow(
       expect.objectContaining({ code: 'SYSTEM_ROOM' })
     );
     expect(harness.store.getRoom(roomId)?.slug).toBe('team');
@@ -692,7 +692,7 @@ describe('#team is a system room', () => {
     // fires here: taking the only agent out leaves nobody to witness).
     const { harness, roomId, agent } = seated();
 
-    harness.service.removeMember(roomId, harness.human, agent);
+    harness.service.removeMember(roomId, harness.viewer, agent);
 
     expect(
       harness.service.getRoom(roomId, harness.viewer)?.members.map((m) => m.authorId)
@@ -714,7 +714,7 @@ describe('#team is a system room', () => {
     const { harness, roomId, agent } = seated();
     expect(seatOf(harness)).toBe(agent);
 
-    harness.service.removeMember(roomId, harness.human, agent);
+    harness.service.removeMember(roomId, harness.viewer, agent);
 
     expect(seatOf(harness)).toBeNull();
   });
@@ -724,10 +724,10 @@ describe('#team is a system room', () => {
     // member must not empty a seat that is still legitimately held, or every
     // ordinary roster edit would quietly unseat the room's default answerer.
     const { harness, roomId, agent } = seated();
-    harness.service.addMember(roomId, harness.human, { agentPath: NOVA });
+    harness.service.addMember(roomId, harness.viewer, { agentPath: NOVA });
     const nova = harness.authors.resolveAgent(NOVA, 'Nova').id;
 
-    harness.service.removeMember(roomId, harness.human, nova);
+    harness.service.removeMember(roomId, harness.viewer, nova);
 
     expect(seatOf(harness)).toBe(agent);
   });
@@ -738,11 +738,11 @@ describe('#team is a system room', () => {
     const dorkbot = harness.authors.resolveAgent(DORKBOT, 'DorkBot').id;
     const ordinary = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [DORKBOT] },
-      harness.human
+      harness.viewer
     );
 
     expect(() =>
-      harness.service.removeMember(ordinary.id, harness.human, harness.human)
+      harness.service.removeMember(ordinary.id, harness.viewer, harness.human)
     ).not.toThrow();
     expect(
       harness.service.getRoom(ordinary.id, harness.viewer)?.members.map((m) => m.authorId)

@@ -68,7 +68,7 @@ function open(
   });
   const room = harness.service.createRoom(
     { kind: 'channel', title: 'Backend', members: [], agentPaths: ['/agents/ana', '/agents/bo'] },
-    harness.human
+    harness.viewer
   );
   return {
     harness,
@@ -113,7 +113,10 @@ async function untilHeld(
 
 /** A person asks Ana directly. */
 function personAsksAna(w: Wired): void {
-  w.service.post(w.room.id, { authorId: w.human, text: '@ana is the build green?' });
+  w.service.post(w.room.id, viewerOf(w.service, w.human), {
+    authorId: w.human,
+    text: '@ana is the build green?',
+  });
 }
 
 /** One row: a case, and the lines the room writes for it. */
@@ -141,7 +144,13 @@ const ROWS: Row[] = [
     case: 'the agent reacted and said nothing',
     drive: async () => {
       const runner = outcomeRunner((request) => {
-        w.service.toggleReaction(w.room.id, request.entry.id, w.ana, '👍', true);
+        w.service.toggleReaction(
+          w.room.id,
+          request.entry.id,
+          viewerOf(w.service, w.ana),
+          '👍',
+          true
+        );
         return { text: null };
       });
       const w: Wired = open(runner);
@@ -165,7 +174,10 @@ const ROWS: Row[] = [
     case: 'another agent asked and the agent said nothing',
     drive: async () => {
       const w = open(scriptedRunner(() => null));
-      w.service.post(w.room.id, { authorId: w.bo, text: '@ana is the build green?' });
+      w.service.post(w.room.id, viewerOf(w.service, w.bo), {
+        authorId: w.bo,
+        text: '@ana is the build green?',
+      });
       await w.service.triggersIdle();
       return linesAboutAna(w);
     },
@@ -175,8 +187,11 @@ const ROWS: Row[] = [
     case: 'nobody asked (the agent was engaged) and it said nothing',
     drive: async () => {
       const w = open(scriptedRunner(() => null));
-      w.service.updateMembership(w.room.id, w.human, w.ana, 'always');
-      w.service.post(w.room.id, { authorId: w.human, text: 'the build is green' });
+      w.service.updateMembership(w.room.id, viewerOf(w.service, w.human), w.ana, 'always');
+      w.service.post(w.room.id, viewerOf(w.service, w.human), {
+        authorId: w.human,
+        text: 'the build is green',
+      });
       await w.service.triggersIdle();
       return linesAboutAna(w);
     },
@@ -266,7 +281,7 @@ const ROWS: Row[] = [
       for (let hop = 0; hop < 200 && runner.holdsFor(w.ana) === 0; hop += 1) {
         await new Promise((resolve) => setTimeout(resolve, 0));
       }
-      await w.service.haltRoom(w.room.id, w.human);
+      await w.service.haltRoom(w.room.id, viewerOf(w.service, w.human));
       await w.service.triggersIdle();
       // The halt's own line is the room's, not about Ana; nothing else is written.
       return linesAboutAna(w);
@@ -355,7 +370,10 @@ const ROWS: Row[] = [
       const w = open(runner);
       personAsksAna(w);
       await untilHeld(runner, w.ana);
-      w.service.post(w.room.id, { authorId: w.human, text: '@ana and the styles?' });
+      w.service.post(w.room.id, viewerOf(w.service, w.human), {
+        authorId: w.human,
+        text: '@ana and the styles?',
+      });
       runner.release(w.ana);
       await untilHeld(runner, w.ana);
       runner.releaseAll();
@@ -371,13 +389,16 @@ const ROWS: Row[] = [
       const w = open(runner);
       const other = w.service.createRoom(
         { kind: 'channel', title: 'Styles', members: [], agentPaths: ['/agents/ana'] },
-        w.human
+        viewerOf(w.service, w.human)
       );
       personAsksAna(w);
       await untilHeld(runner, w.ana);
-      w.service.post(other.id, { authorId: w.human, text: '@ana and the styles?' });
+      w.service.post(other.id, viewerOf(w.service, w.human), {
+        authorId: w.human,
+        text: '@ana and the styles?',
+      });
       await new Promise((resolve) => setTimeout(resolve, 20));
-      w.service.removeMember(other.id, w.human, w.ana);
+      w.service.removeMember(other.id, viewerOf(w.service, w.human), w.ana);
       runner.releaseAll();
       await w.service.triggersIdle();
       return w.service

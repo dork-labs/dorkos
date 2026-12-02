@@ -51,10 +51,10 @@ function open(runner: ScriptedTurnRunner): {
   const harness = createRoomHarness({ agents: oneAgent, runner });
   const room = harness.service.createRoom(
     { kind: 'channel', title: 'Backend', members: [], agentPaths: ['/agents/ana'] },
-    harness.human
+    harness.viewer
   );
   const ana = harness.authors.resolveAgent('/agents/ana', 'Ana').id;
-  harness.service.updateMembership(room.id, harness.human, ana, 'always');
+  harness.service.updateMembership(room.id, harness.viewer, ana, 'always');
   return { harness, room, ana };
 }
 
@@ -87,7 +87,7 @@ async function seedAndSettle(
   roomId: string,
   text: string
 ): Promise<RoomEntry> {
-  const seed = harness.service.post(roomId, { authorId: harness.human, text });
+  const seed = harness.service.post(roomId, harness.viewer, { authorId: harness.human, text });
   await harness.service.triggersIdle();
   return seed;
 }

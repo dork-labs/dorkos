@@ -56,10 +56,10 @@ describe('simple-text room echoes', () => {
       });
       const room = service.createRoom(
         { kind: 'channel', title: 'Echo regression', members: [], agentPaths: ['/agents/echo'] },
-        human
+        viewer
       );
 
-      service.post(room.id, { authorId: human, text: '@echo please answer' });
+      service.post(room.id, viewer, { authorId: human, text: '@echo please answer' });
       await service.triggersIdle();
 
       expect(sayInRoom).toHaveBeenCalledOnce();

@@ -24,6 +24,7 @@ import {
   store,
   useMergeWorld,
 } from './room-merge-service.fixtures.js';
+import { viewerOfId } from '../../__tests__/room-viewers.js';
 
 describe('RoomMergeService', () => {
   // A fresh home inside an enclosing repo, per test (see the fixtures).
@@ -35,9 +36,9 @@ describe('RoomMergeService', () => {
       await commitIn(ANA, 'ana.md', 'ana\n');
       const benDir = await commitIn(BEN, 'ben.md', 'ben\n');
       await writeFile(path.join(benDir, 'scratch.md'), 'wip', 'utf-8');
-      await merges.merge(ROOM_ID, ANA, { summary: 'Ana’s work' });
+      await merges.merge(ROOM_ID, viewerOfId(ANA), { summary: 'Ana’s work' });
 
-      const status = await merges.status(ROOM_ID, ANA);
+      const status = await merges.status(ROOM_ID, viewerOfId(ANA));
 
       expect(status.mainCommit).toBe(await git(['rev-parse', 'main'], store.repoPath(ROOM_ID)));
       expect(status.mainCommittedAt).toMatch(/^\d{4}-/);
@@ -63,7 +64,7 @@ describe('RoomMergeService', () => {
     it('never puts an agent’s workspace path in front of the room', async () => {
       await enableRepo();
       await commitIn(BEN, 'ben.md', 'ben\n');
-      const status = await merges.status(ROOM_ID, ANA);
+      const status = await merges.status(ROOM_ID, viewerOfId(ANA));
       // An agent reads its own rooms' status, and `/Users/…` is not something
       // to hand every member. The slug is a digest, which is the point.
       expect(JSON.stringify(status)).not.toContain(agentPath('ben'));
@@ -72,7 +73,7 @@ describe('RoomMergeService', () => {
     it('answers a non-member as no such room', async () => {
       await enableRepo();
       knobs.members = [OPERATOR, ANA];
-      const refusal = await refusalOf(merges.status(ROOM_ID, BEN));
+      const refusal = await refusalOf(merges.status(ROOM_ID, viewerOfId(BEN)));
       expect(refusal.code).toBe('ROOM_NOT_FOUND');
     });
 
@@ -88,10 +89,10 @@ describe('RoomMergeService', () => {
       await commitIn(BEN, 'ben.md', 'ben\n');
 
       // Ana asks first: a cache miss, so this computes and stores.
-      const forAna = await merges.status(ROOM_ID, ANA);
+      const forAna = await merges.status(ROOM_ID, viewerOfId(ANA));
       // Ben asks inside the memo window: a cache HIT on the same `main` sha, so
       // this exercises `withCaller` on a cached answer rather than a fresh one.
-      const forBen = await merges.status(ROOM_ID, BEN);
+      const forBen = await merges.status(ROOM_ID, viewerOfId(BEN));
 
       const anaSlug = slugOf(ANA);
       const benSlug = slugOf(BEN);

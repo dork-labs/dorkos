@@ -8,9 +8,16 @@
  * (`command-tree.ts`), so the answer is `ended` only when Codex stopped every
  * task and nothing it started may still run.
  *
+ * When DorkOS itself ends a chat's background work (a pause, a credits
+ * unlink), {@link endChatBackground} stops it the same way and reports the
+ * ending, with why, to `reportBackgroundEnded` (`runtimes/shared/background/background-endings.ts`).
+ *
  * @module services/runtimes/codex/transport/stop-background-work
  */
+import type { BackgroundEndReason } from '@dorkos/shared/additional-context';
 import type { BackgroundTask, CodexBackgroundWork } from '../app-server/background-work.js';
+import type { BackgroundEnding } from '@dorkos/shared/agent-runtime';
+import { reportBackgroundEnded } from '../../shared/background/background-endings.js';
 import type { CodexJsonRpcClient } from '../app-server/json-rpc-client.js';
 import type { LeftoverOutcome } from './command-tree.js';
 
@@ -78,4 +85,67 @@ export async function interruptHelperTurn(
   if (!running) return false;
   await client.request('turn/interrupt', { threadId, turnId: running.id }, { timeoutMs });
   return true;
+}
+
+/**
+ * End one chat's background work because DorkOS chose to (DOR-3844), and
+ * report it with why and how many jobs: `pending` before the stop, then the
+ * stop's answer (`may-remain` when it could not confirm everything stopped;
+ * no jobs when nothing was left to stop, which withdraws the line). Without a
+ * reason it stops and reports nothing.
+ *
+ * @param sessionId - The chat.
+ * @param reason - Why DorkOS ended it, when the caller knows.
+ * @param background - The transport's background-work tracker.
+ * @param stop - Stops every task the chat holds ({@link stopSessionBackground}).
+ * @param report - Where the ending goes.
+ */
+export async function endChatBackground(
+  sessionId: string,
+  reason: BackgroundEndReason | undefined,
+  background: Pick<CodexBackgroundWork, 'runningTasks'>,
+  stop: () => Promise<'none' | 'ended' | 'may-remain'>,
+  report: (ending: BackgroundEnding) => void = reportBackgroundEnded
+): Promise<'none' | 'ended' | 'may-remain'> {
+  const jobs = background.runningTasks(sessionId).length;
+  const at = Date.now();
+  // Saved before the stop, so the line outlives a restart in between.
+  if (reason !== undefined && jobs > 0) report({ sessionId, reason, jobs, outcome: 'pending', at });
+  const answer = await stop().catch(() => 'may-remain' as const);
+  if (reason !== undefined && jobs > 0) {
+    report({
+      sessionId,
+      reason,
+      jobs: answer === 'none' ? 0 : jobs,
+      outcome: answer === 'none' ? 'ended' : answer,
+      at,
+    });
+  }
+  return answer;
+}
+
+/**
+ * End the background work of every chat with a task in some app-server
+ * processes (a credits unlink), one report per chat.
+ *
+ * @param processKeys - The processes about to close.
+ * @param reason - Why DorkOS ends them.
+ * @param background - The transport's background-work tracker.
+ * @param stop - Stops every task one chat holds.
+ */
+export async function endChatsIn(
+  processKeys: ReadonlySet<string>,
+  reason: BackgroundEndReason,
+  background: Pick<CodexBackgroundWork, 'all' | 'runningTasks'>,
+  stop: (sessionId: string) => Promise<'none' | 'ended' | 'may-remain'>
+): Promise<void> {
+  const chats = new Set(
+    background
+      .all()
+      .filter((task) => processKeys.has(task.processKey))
+      .map((task) => task.sessionId)
+  );
+  await Promise.all(
+    [...chats].map((id) => endChatBackground(id, reason, background, () => stop(id)))
+  );
 }

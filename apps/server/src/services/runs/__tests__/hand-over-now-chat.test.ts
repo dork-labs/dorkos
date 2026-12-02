@@ -169,7 +169,7 @@ describe('trust parity: a chat message crosses the port with what the direct cal
       'launcher',
       'unattended',
       'workspaceCaller',
-      'personChatSource',
+      'chatBirthSource',
       'wordsAtSource',
     ] as const) {
       expect(opts![never]).toBeUndefined();

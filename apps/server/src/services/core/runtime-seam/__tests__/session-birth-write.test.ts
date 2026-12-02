@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import {
-  agents,
   authors,
   chatMessages,
   eq,
@@ -10,196 +9,33 @@ import {
   sessionLocations,
   sessionMetadata,
   type Db,
-  type DbTransaction,
 } from '@dorkos/db';
 import {
   SessionBirthWriteError,
   withinSessionBirthWrite,
   withSessionBirthWrite,
-  type SessionBirthWriteContext,
 } from '../session-birth-write.js';
-import { MessageQueueStore } from '../../../session/message-queue-store.js';
-import { chatClientId } from '@dorkos/shared/chat-client-id';
+import {
+  allocations,
+  enqueue,
+  expectRefused,
+  insertMetadata,
+  locationBirth,
+  metadata,
+  receiptBirth,
+  seatBirth,
+  sessionId,
+  stamp,
+  targetAgentAt,
+  useBirthDb,
+} from './birth-write.fixture.js';
 
 let db: Db;
-const stamp = '2026-11-19T00:00:00.000Z';
-const sessionId = 'new-chat';
 beforeEach(() => {
   db = createTestDb();
+  useBirthDb(db);
 });
 afterEach(() => db.$client.close());
-
-function locationBirth(): SessionBirthWriteContext {
-  db.insert(sessionLocations)
-    .values({ id: 'location', ownerId: 'person', cwd: '/project', createdAt: stamp })
-    .run();
-  db.insert(sessionBirthAllocations)
-    .values({
-      sessionId,
-      version: 1,
-      createdAt: stamp,
-      sourceKind: 'person-location',
-      ownerId: 'person',
-      locationId: 'location',
-    })
-    .run();
-  return {
-    kind: 'person-location',
-    sessionId,
-    allocationCreatedAt: stamp,
-    ownerId: 'person',
-    locationId: 'location',
-    cwd: '/project',
-  };
-}
-
-function receiptBirth(): SessionBirthWriteContext {
-  db.insert(chatMessages)
-    .values({
-      id: 'receipt',
-      toSessionId: sessionId,
-      fromSessionId: 'sender',
-      fromAgentPath: '/sender',
-      fromAgentName: 'Sender',
-      kind: 'message',
-      text: 'hello',
-      nonce: 'nonce',
-      delivery: 'queue',
-      status: 'queued',
-      queueMessageId: 'queue',
-      ceilingJson: '"runtime-default"',
-      createdAt: stamp,
-      updatedAt: stamp,
-    })
-    .run();
-  db.insert(sessionBirthAllocations)
-    .values({
-      sessionId,
-      version: 1,
-      createdAt: stamp,
-      sourceKind: 'internal',
-      internalSource: {
-        kind: 'chat-message',
-        receiptId: 'receipt',
-        queueMessageId: 'queue',
-        fromSessionId: 'sender',
-        mintedToSessionId: sessionId,
-      },
-    })
-    .run();
-  return {
-    kind: 'chat-message',
-    delivery: 'live-fresh',
-    allocationCreatedAt: stamp,
-    receiptId: 'receipt',
-    queueMessageId: 'queue',
-    fromSessionId: 'sender',
-    fromAgentPath: '/sender',
-  };
-}
-
-function seatBirth(): SessionBirthWriteContext {
-  db.insert(authors)
-    .values({
-      id: 'author',
-      kind: 'agent',
-      naturalKey: '/agent',
-      displayName: 'Agent',
-      createdAt: stamp,
-    })
-    .run();
-  db.insert(roomSessions)
-    .values({ roomId: 'room', authorId: 'author', sessionId, createdAt: stamp })
-    .run();
-  db.insert(sessionBirthAllocations)
-    .values({
-      sessionId,
-      version: 1,
-      createdAt: stamp,
-      sourceKind: 'internal',
-      internalSource: {
-        kind: 'room-seat',
-        roomId: 'room',
-        authorId: 'author',
-        boundSessionId: sessionId,
-        seatCreatedAt: stamp,
-      },
-    })
-    .run();
-  return {
-    kind: 'room-seat',
-    allocationCreatedAt: stamp,
-    roomId: 'room',
-    authorId: 'author',
-    agentPath: '/agent',
-    seatCreatedAt: stamp,
-  };
-}
-
-type BirthFields = { readonly modelLaunchState?: 'pending-v1' };
-function insertMetadata(tx: DbTransaction, fields: BirthFields) {
-  return tx
-    .insert(sessionMetadata)
-    .values({
-      sessionId,
-      runtime: null,
-      model: 'chosen',
-      permissionMode: 'plan',
-      createdAt: stamp,
-      ...fields,
-    })
-    .run().changes;
-}
-const metadata = () =>
-  db.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, sessionId)).get();
-const allocations = () => db.select().from(sessionBirthAllocations).all();
-
-/** The write is refused: no metadata row, and the allocation stays unconsumed. */
-function expectRefused(
-  context: SessionBirthWriteContext | undefined,
-  write: (tx: DbTransaction, fields: BirthFields) => unknown = insertMetadata
-) {
-  const attempt = () => withSessionBirthWrite(db, sessionId, context, write);
-  expect(attempt).toThrow(SessionBirthWriteError);
-  expect(metadata()).toBeUndefined();
-  expect(allocations()).toHaveLength(1);
-}
-
-/** Queues the receipt's message for `chat`, as sent by `sender`. */
-function enqueue(chat: string, sender = 'sender') {
-  new MessageQueueStore(db).enqueue({
-    id: 'queue',
-    sessionId: chat,
-    content: 'hello',
-    clientId: chatClientId(sender),
-  });
-}
-
-/** Registers the receipt's target agent at `projectPath` and names it in the allocation. */
-function targetAgentAt(projectPath: string) {
-  db.insert(agents)
-    .values({
-      id: 'target',
-      name: 'Target',
-      runtime: 'codex',
-      projectPath,
-      registeredAt: stamp,
-      updatedAt: stamp,
-    })
-    .run();
-  db.update(sessionBirthAllocations)
-    .set({
-      internalSource: {
-        kind: 'chat-message',
-        receiptId: 'receipt',
-        queueMessageId: 'queue',
-        fromSessionId: 'sender',
-        mintedToSessionId: sessionId,
-        targetAgentId: 'target',
-      },
-    })
-    .run();
-}
 
 describe('synchronous session birth transfer', () => {
   it('preserves a no-allocation insert and its original return value', () => {
@@ -237,7 +73,6 @@ describe('synchronous session birth transfer', () => {
   it.each([
     ['location', locationBirth],
     ['receipt', receiptBirth],
-    ['seat', seatBirth],
   ] as const)('transfers the actual %s source with the original settings', (_kind, arrange) => {
     const context = arrange();
     expect(withSessionBirthWrite(db, sessionId, context, insertMetadata)).toBe(1);

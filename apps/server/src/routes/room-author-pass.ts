@@ -51,7 +51,7 @@ export function roomAuthorPassFor(
 ): RoomAuthorPass {
   const { caller } = callerContext({ callerPass });
   return mintRoomAuthorPass(() => {
-    const { author, operatorRung } = ladderAnswer(facts, access);
+    const { author, operatorRung } = ladderAnswer(facts, access, 'room-author');
     if (!namesTheSameParty(author, caller, facts, operatorRung))
       throw new RoomError('UNIDENTIFIED_CALLER', NOT_AGREED);
     return author;

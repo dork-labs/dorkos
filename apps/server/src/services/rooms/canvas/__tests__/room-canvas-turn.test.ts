@@ -140,7 +140,7 @@ describe('a room turn’s canvas commands', () => {
     setRoomService(harness.service);
     room = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA] },
-      harness.human
+      harness.viewer
     );
     ana = harness.authors.resolveAgent(ANA, 'Ana').id;
   });
@@ -321,7 +321,7 @@ describe('a room turn’s canvas commands', () => {
       setRoomService(harness.service);
       room = harness.service.createRoom(
         { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA] },
-        harness.human
+        harness.viewer
       );
       ana = harness.authors.resolveAgent(ANA, 'Ana').id;
     });

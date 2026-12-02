@@ -62,6 +62,27 @@ describe('WorkLeftRunningRow', () => {
     expect(screen.getByText('npm run deploy')).toBeInTheDocument();
   });
 
+  it('Stop these too stops every command the line lists, and only those', async () => {
+    const transport = createMockTransport();
+    vi.mocked(transport.stopTask).mockImplementation(async (_s, taskId) => acked(taskId));
+    renderRow(SEVERAL, transport);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Stop these too' }));
+
+    expect(
+      vi
+        .mocked(transport.stopTask)
+        .mock.calls.map(([, id]) => id)
+        .sort()
+    ).toEqual(['deploy', 'tail']);
+    expect(transport.stopBackgroundWork).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(screen.getByTestId('work-left-running-row')).toHaveTextContent(
+        'Stopped. Everything has ended.'
+      )
+    );
+  });
+
   it('stops that one command by its task id', async () => {
     const transport = createMockTransport();
     vi.mocked(transport.stopTask).mockResolvedValue(acked('deploy'));
