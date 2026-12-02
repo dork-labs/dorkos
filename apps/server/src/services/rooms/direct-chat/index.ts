@@ -5,7 +5,8 @@
  * @module services/rooms/direct-chat
  */
 import { setDirectNotesSource } from '../../session/context-assembler.js';
-import { onDispatchLifecycle } from '../../session/message-dispatcher.js';
+import { wordsReachedAgent } from '@dorkos/shared/run-schemas';
+import type { SpaceTurnPort } from '../../runs/index.js';
 import type { AuthorRegistry } from '../author-registry.js';
 import { resolveOperatorAuthor } from '../operator-author.js';
 import { ownerRoomViewerOrRefuse } from '../service/owner-room-viewer-or-wait.js';
@@ -23,12 +24,15 @@ let active: DirectChats | null = null;
  * @param deps.store - The rooms store.
  * @param deps.authors - The author registry.
  * @param deps.rooms - The room service, for opening a DM.
+ * @param deps.turns - The space face, whose runs say when a turn's message
+ *   reached the agent. Absent before the run record is wired (some tests).
  * @returns The service.
  */
 export function wireDirectChats(deps: {
   store: DirectChatsDeps['store'];
   authors: AuthorRegistry;
   rooms: DirectChatRooms;
+  turns?: Pick<SpaceTurnPort, 'watch'>;
 }): DirectChats {
   const chats = new DirectChats({
     ...deps,
@@ -37,8 +41,10 @@ export function wireDirectChats(deps: {
   });
   active = chats;
   setDirectNotesSource((sessionId) => chats.takeUnseen(sessionId));
-  onDispatchLifecycle((event) => {
-    if (event.phase === 'started') chats.turnStarted(event.sessionId);
+  // The notes count as seen once the turn that carried them reached the agent.
+  // A run the runtime opened carried none, so it never moves the cursor.
+  deps.turns?.watch((run) => {
+    if (wordsReachedAgent(run)) chats.turnStarted(run.sessionId);
   });
   return chats;
 }

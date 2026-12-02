@@ -11,7 +11,7 @@
  */
 import { SLOT_WAIT_STATUS } from '@dorkos/shared/schemas';
 import { isBlockingInteractionEvent, type SessionEvent } from '@dorkos/shared/session-stream';
-import { TURN_NOT_STARTED_CODE } from '../../session/launch/turn-not-started.js';
+import { TURN_NOT_STARTED_CODE } from '@dorkos/shared/constants';
 import type { RoomTurnWaiting } from '../room-trigger.js';
 import { WAITING_KINDS } from './waiting-kinds.js';
 

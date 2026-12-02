@@ -9,7 +9,7 @@ import {
   settleTurnFailure,
   type TurnWaits,
 } from '../turn-waits.js';
-import { TURN_NOT_STARTED_CODE } from '../../../session/launch/turn-not-started.js';
+import { TURN_NOT_STARTED_CODE } from '@dorkos/shared/constants';
 
 const GRACE = 60_000;
 

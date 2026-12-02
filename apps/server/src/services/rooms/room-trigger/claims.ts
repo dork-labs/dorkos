@@ -14,7 +14,7 @@ import type { SessionActivity } from '@dorkos/shared/session-stream';
 import { sameActivity } from '../presence/same-activity.js';
 import { logger } from '../../../lib/logger.js';
 import { recordDispatchEnd } from '../../observability/dispatch-buffers.js';
-import { ACTIVITY_FANOUT_THROTTLE_MS } from '../../session/index.js';
+import { ACTIVITY_FANOUT_THROTTLE_MS } from '@dorkos/shared/constants';
 import {
   DISPATCH_OUTCOMES,
   PRESENCE_OUTCOMES,

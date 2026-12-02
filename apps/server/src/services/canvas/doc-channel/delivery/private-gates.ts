@@ -1,16 +1,28 @@
 /** Current private-session gates observe capacity without acquiring a runtime slot. */
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { DbTransaction } from '@dorkos/db';
-import { isTurnInFlight } from '../../../session/message-dispatcher.js';
+import { LIVE_RUN_STATUSES } from '@dorkos/shared/run-schemas';
 import { peekProjector } from '../../../session/session-state-projector.js';
+import type { SpaceTurnPort } from '../../../runs/index.js';
 import type { DocChannelGrants } from '../grants.js';
 import type { DocBatchRow } from '../store.js';
 import { privateDocTurnBudget } from './final-budget.js';
 import type { DocPumpGate, DocBatchPumpOptions } from './pump.js';
-/** Registered runtime instances and current grant authority are mandatory. */
+const LIVE: ReadonlySet<string> = new Set(LIVE_RUN_STATUSES);
+
+/**
+ * Registered runtime instances and current grant authority are mandatory.
+ *
+ * Whether the chat is busy is read from the run record (`turns.list`, spec
+ * `turns-survive-restarts` §3.4.1). A chat busy with no run behind it (a
+ * summary, an open ask) is not seen here, and need not be: a page's delivery
+ * starts through the turn port, whose computer face parks it until that busy
+ * state ends. Absent the run record, nothing is delivered.
+ */
 export function createPrivateDocPumpGates(options: {
   grants: DocChannelGrants;
   runtimes: { get(type: string): AgentRuntime };
+  turns: () => Pick<SpaceTurnPort, 'list'> | undefined;
   now: () => Date;
 }): Pick<DocBatchPumpOptions, 'capacity' | 'budget'> {
   const wait = (reason: string): DocPumpGate => ({
@@ -71,7 +83,9 @@ export function createPrivateDocPumpGates(options: {
       } catch {
         return wait('runtime_unavailable');
       }
-      if (isTurnInFlight(target.sessionId!, runtime)) return wait('target_busy');
+      const turns = options.turns();
+      if (!turns || turns.list(target.sessionId!).some((run) => LIVE.has(run.status)))
+        return wait('target_busy');
       if (peekProjector(target.sessionId!)?.hasPendingInteractions())
         return wait('pending_interaction');
       const internalId = runtime.getInternalSessionId(target.sessionId!) ?? target.sessionId!;
