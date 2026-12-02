@@ -222,3 +222,27 @@ export const ChatRunsPageSchema = z
 
 /** A page of a chat's runs. See {@link ChatRunsPageSchema}. */
 export type ChatRunsPage = z.infer<typeof ChatRunsPageSchema>;
+
+/**
+ * The agents whose runs wait on one account (`GET /api/runs/account-waits`,
+ * DOR-3115): runs that wait as `account_out`, by the account each would use.
+ */
+export const AccountWaitSchema = z
+  .object({
+    /** The account the runs would use, by its id (`default` for Main). */
+    accountId: z.string().min(1),
+    /** The agents waiting on it, by Mesh id, each once, the longest waiting first. */
+    agentIds: z.array(z.string().min(1)),
+  })
+  .openapi('AccountWait');
+
+/** One account's waiting agents. See {@link AccountWaitSchema}. */
+export type AccountWait = z.infer<typeof AccountWaitSchema>;
+
+/** Every account that has agents waiting on it, in the order its first run began waiting. */
+export const AccountWaitsSchema = z
+  .object({ accounts: z.array(AccountWaitSchema) })
+  .openapi('AccountWaits');
+
+/** Every account's waiting agents. See {@link AccountWaitsSchema}. */
+export type AccountWaits = z.infer<typeof AccountWaitsSchema>;

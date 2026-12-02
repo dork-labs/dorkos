@@ -16,6 +16,7 @@ export {
 } from './model/use-runtime-capabilities';
 export type { UseRuntimeCapabilitiesOptions } from './model/use-runtime-capabilities';
 export { useAccountIdentityGate } from './model/use-account-identity-gate';
+export { useAgentsWaitingOn, ACCOUNT_WAITS_KEY } from './model/use-account-waits';
 export {
   useRuntimeRequirements,
   useRuntimeReadiness,
@@ -83,6 +84,7 @@ export type {
 
 export { useSigninPolicy } from './model/use-signin-policy';
 export { OwnerSigninAction } from './ui/OwnerSigninAction';
-export { AccountSigninIdentity } from './ui/AccountSigninIdentity';
+export { AccountSigninIdentity, SignInAgain } from './ui/AccountSigninIdentity';
+export { useAccountRowState } from './model/use-account-row-state';
 export { AccountSignin } from './ui/AccountSignin';
 export { SigninFailure } from './ui/SigninFailure';

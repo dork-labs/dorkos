@@ -1,7 +1,7 @@
 import type { AccountUsage } from '@dorkos/shared/account-usage';
 import { useDelegateRuntimeLogin } from '../model/use-credential-connect';
-import { useSigninPolicy } from '../model/use-signin-policy';
-import { accountRowState, type AccountRowState } from '../lib/account-row-state';
+import { useAccountRowState } from '../model/use-account-row-state';
+import type { AccountRowState } from '../lib/account-row-state';
 import { AccountSignin } from './AccountSignin';
 import { OwnerSigninAction } from './OwnerSigninAction';
 import { SigninFailure } from './SigninFailure';
@@ -27,11 +27,7 @@ export function AccountSigninIdentity({
   name: string;
   signInState?: AccountUsage['signInState'];
 }) {
-  const { data } = useSigninPolicy();
-  const identity = accountId
-    ? data?.accounts.find((account) => account.accountId === accountId)?.identity
-    : undefined;
-  const state = accountRowState({ identity, signInState });
+  const state = useAccountRowState(accountId, signInState);
   return (
     <AccountRowStatus state={state} accountId={accountId} accountRoot={accountRoot} name={name} />
   );
@@ -121,7 +117,11 @@ function ConfirmSignin({
   );
 }
 
-function SignInAgain({
+/**
+ * "Sign in again" for one named account, pinned to its registry id when it
+ * has one, else its folder, with the failure line under it.
+ */
+export function SignInAgain({
   accountId,
   accountRoot,
   name,

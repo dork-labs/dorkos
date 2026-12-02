@@ -421,6 +421,8 @@ export function createPlaygroundTransport(): Transport {
       if (prop === 'setAccountAgentsMayPick') {
         return async (_id: string, agentsMayPick: boolean) => ({ agentsMayPick });
       }
+      // No run waits for an account; the sign-in showcase injects its own waits.
+      if (prop === 'getAccountWaits') return async () => ({ accounts: [] });
       // The DorkOS model form (the first run's "Other service" row) reads what
       // is saved before it draws; nothing saved and no credits is the honest
       // answer, and `null` is neither.

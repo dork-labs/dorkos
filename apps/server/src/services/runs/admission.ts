@@ -279,7 +279,14 @@ export interface AccountRuleSettings {
 /** The account step's answer: go (maybe on another account), wait, or end. */
 export type AccountVerdict =
   | { go: true; accountRef?: string; moved?: AccountMove }
-  | { wait: 'account_out'; retryAt: number; resetKnown: boolean; onlyMainHadRoom: boolean }
+  | {
+      wait: 'account_out';
+      retryAt: number;
+      resetKnown: boolean;
+      onlyMainHadRoom: boolean;
+      /** The account the run would use, by its id: the one it waits on. */
+      waitsOn: string;
+    }
   | {
       refuse: 'account_pinned';
       account: { name: string; why: AccountLeaveReason; until: string | null };
@@ -359,6 +366,7 @@ export function admitAccount(
         retryAt: answer.retryAt,
         resetKnown: answer.resetKnown,
         onlyMainHadRoom: answer.onlyMainHadRoom,
+        waitsOn: facts.current.id,
       };
     case 'refuse':
       return {

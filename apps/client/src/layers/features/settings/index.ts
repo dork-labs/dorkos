@@ -28,6 +28,7 @@ export { GlobalTrustRow } from './ui/runtimes/GlobalTrustRow';
 export type { GlobalTrustRowRuntime } from './ui/runtimes/GlobalTrustRow';
 export { TrustRow } from './ui/runtimes/rows/TrustRow';
 export { ClaudeAccountsSection } from './ui/runtimes/sections/ClaudeAccountsSection';
+export { MainSignInCard } from './ui/runtimes/MainSignInCard';
 export { PowerSourceSectionView } from './ui/runtimes/sections/PowerSourceSection';
 export { ExecutionExceptionsStrip } from './ui/runtimes/ExecutionExceptionsStrip';
 // The one trust-stop write path, exported so a widget (the
