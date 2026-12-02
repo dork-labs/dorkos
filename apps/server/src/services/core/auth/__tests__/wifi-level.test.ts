@@ -24,7 +24,7 @@ const REFUSED: readonly [WifiRefusedSurface, string, string][] = [
   ['file-writes', 'POST', '/api/files'],
   ['file-writes', 'DELETE', '/api/files'],
   ['file-writes', 'POST', '/api/files/rename'],
-  ['file-writes', 'POST', '/api/files/copy'],
+  ['file-writes', 'POST', '/api/files/copies'],
   ['file-writes', 'POST', '/api/files/reveal'],
   ['file-writes', 'PUT', '/api/rooms/r1/files/content'],
   ['file-writes', 'POST', '/api/rooms/r1/files'],

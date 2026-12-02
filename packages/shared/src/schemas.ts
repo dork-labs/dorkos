@@ -4247,7 +4247,7 @@ export const RenameEntryRequestSchema = z
   .openapi('RenameEntryRequest');
 
 /**
- * Request for `POST /api/files/copy` — copy an entry (file or directory,
+ * Request for `POST /api/files/copies` — copy an entry (file or directory,
  * recursively) within a session's working directory. Both `from` and `to` are
  * boundary-validated. Rejects with 404 when `from` is missing, 409 when `to`
  * already exists, and 400 when a directory would be copied into itself.

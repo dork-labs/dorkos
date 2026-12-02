@@ -259,7 +259,7 @@
     "POST /api/extensions/approve-set",
     "POST /api/extensions/trusted-sources",
     "POST /api/feedback",
-    "POST /api/files/copy",
+    "POST /api/files/copies",
     "POST /api/harness/adopt",
     "POST /api/harness/syncs",
     "POST /api/hub/computers/:computerId/sessions/:sessionId/answers",

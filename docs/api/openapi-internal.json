@@ -7793,6 +7793,617 @@
         "x-stability": "internal"
       }
     },
+    "/api/sessions/{sessionId}/devtools/ingest": {
+      "post": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Hand in a page’s console, network and screenshot captures",
+        "description": "The app forwards what a chat’s preview page reported, for the agent’s browser tools to read as unverified page evidence. Any well-formed chat id is taken, known or not. Captures are held in memory only, within a per-chat budget.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "sessionId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The app window sending it. Without it, captures still land, but nothing claims."
+            },
+            "required": false,
+            "description": "The app window sending it. Without it, captures still land, but nothing claims.",
+            "name": "x-client-id",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevtoolsIngest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Taken"
+          },
+          "400": {
+            "description": "`invalid_request`: the chat id is not a UUID, or the batch failed its checks",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`session_not_found`: an agent caller may not read this chat (the same answer as no such chat)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`request_too_large`: a list, a console entry or the screenshot is over its size limit",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "sessions.createDevtoolsIngest",
+        "x-stability": "internal"
+      }
+    },
+    "/api/sessions/{sessionId}/devtools/action": {
+      "post": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Hand in the result of one browser action",
+        "description": "What one click, typing or other action the agent asked for did on the page, keyed by its `requestId`. A result nothing is waiting for any more is taken and dropped.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "sessionId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The app window sending it. Without it, captures still land, but nothing claims."
+            },
+            "required": false,
+            "description": "The app window sending it. Without it, captures still land, but nothing claims.",
+            "name": "x-client-id",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevtoolsActionResult"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Taken"
+          },
+          "400": {
+            "description": "`invalid_request`: the chat id is not a UUID, or the result failed its checks",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`session_not_found`: an agent caller may not read this chat (the same answer as no such chat)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "sessions.createDevtoolsAction",
+        "x-stability": "internal"
+      }
+    },
+    "/api/sessions/{sessionId}/devtools/recording": {
+      "post": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Hand in a finished browser recording",
+        "description": "Multipart: the GIF as `recording` and its last frame as a PNG `keyframe`, with the fields below, keyed by the `requestId` the waiting tool call made. Or, with no file, an `error` sentence saying why there is none (multipart or JSON). The server picks where the file goes, inside the chat’s folder; nothing in the request names a place.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "sessionId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The app window sending it. Without it, captures still land, but nothing claims."
+            },
+            "required": false,
+            "description": "The app window sending it. Without it, captures still land, but nothing claims.",
+            "name": "x-client-id",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DevtoolsRecordingUpload"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "recording": {
+                        "type": "string",
+                        "format": "binary"
+                      },
+                      "keyframe": {
+                        "type": "string",
+                        "format": "binary"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevtoolsRecordingUpload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Saved, and the waiting tool call has it"
+          },
+          "400": {
+            "description": "`invalid_request` (the chat id is not a UUID, the fields failed their checks, or the recording is missing) or `malformed_request` (the form could not be read, or is over a count limit)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`outside_boundary` or `forbidden`: the chat’s folder can no longer be written",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found` (no recording is waiting for that `requestId`) or `session_not_found` (an agent caller may not read this chat)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: the upload is no longer wanted, because its page or tool call moved on",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`request_too_large`: the recording is over the upload limit, or the last frame is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the recording could not be saved",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "sessions.createDevtoolsRecording",
+        "x-stability": "internal"
+      }
+    },
+    "/api/uploads": {
+      "post": {
+        "tags": [
+          "Uploads"
+        ],
+        "summary": "Upload files into a chat’s folder",
+        "description": "Multipart, field `files`. The files land in `.dork/.temp/uploads/` inside `cwd`, for the agent to read. The size, count and type limits are the `uploads` settings.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The chat’s folder."
+            },
+            "required": true,
+            "description": "The chat’s folder.",
+            "name": "cwd",
+            "in": "query"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  }
+                },
+                "required": [
+                  "files"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved, in the order sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request` (`cwd` is missing, no file came, or the path has a character paths can’t hold) or `malformed_request` (the form could not be read, or is over a count limit)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`outside_boundary` (the path is outside the chat’s folder or the folders DorkOS may use) or `forbidden` (DorkOS may not read the folder)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`request_too_large`: a file is over the size limit",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`unsupported_media_type`: a file’s type is not allowed in uploads",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the upload could not be saved",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "uploads.create",
+        "x-stability": "internal"
+      }
+    },
+    "/api/uploads/{filename}": {
+      "get": {
+        "tags": [
+          "Uploads"
+        ],
+        "summary": "Download an uploaded file",
+        "description": "An upload from `cwd`’s uploads folder. A picture, sound or video is served as its type; anything else as `application/octet-stream`, as a download, under a sandboxing `Content-Security-Policy`. Never sniffed and never shared-cached. Takes `Range` (206, or 416 past the end) and conditional requests (304, 412).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The upload’s `filename`."
+            },
+            "required": true,
+            "description": "The upload’s `filename`.",
+            "name": "filename",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The chat’s folder."
+            },
+            "required": true,
+            "description": "The chat’s folder.",
+            "name": "cwd",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "The part `Range` asked for",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not changed since the tag or date sent"
+          },
+          "400": {
+            "description": "`invalid_request`: `cwd` is missing, or the path has a character paths can’t hold",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`outside_boundary` (the folder, or the file, is outside where DorkOS may read) or `forbidden` (DorkOS may not read the folder)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no such upload",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`invalid_request`: the condition sent does not hold",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "`invalid_request`: that part of the file doesn’t exist",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the upload could not be sent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "uploads.get",
+        "x-stability": "internal"
+      }
+    },
+    "/api/terminal": {
+      "post": {
+        "tags": [
+          "Terminal"
+        ],
+        "summary": "Open a terminal in a folder",
+        "description": "Starts a shell in `cwd` and answers its `id`. Attach to it with the WebSocket at `/api/terminal/{id}/socket`. Signing out the sign-in that opened it closes it. Served only where this computer runs terminals, and never to a sign-in on your network.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "cwd": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "size": {
+                    "type": "object",
+                    "properties": {
+                      "cols": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000
+                      },
+                      "rows": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000
+                      }
+                    },
+                    "required": [
+                      "cols",
+                      "rows"
+                    ]
+                  }
+                },
+                "required": [
+                  "cwd"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body failed its checks, or the folder’s path has a character paths can’t hold",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`outside_boundary` (the folder is outside the ones DorkOS may use), `forbidden` (DorkOS may not read the folder) or `not_from_wifi` (a sign-in on your network)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`terminal_limit`: too many terminals are open; close one first",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the shell could not start",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "terminal.create",
+        "x-stability": "internal"
+      }
+    },
     "/api/your-browser/profile-scans": {
       "post": {
         "operationId": "yourBrowser.create_profile_scan",
@@ -28116,6 +28727,388 @@
             ],
             "additionalProperties": false
           }
+        ]
+      },
+      "DevtoolsIngest": {
+        "type": "object",
+        "properties": {
+          "recordingStart": {
+            "type": "object",
+            "properties": {
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "recordingId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "phase": {
+                "type": "string",
+                "enum": [
+                  "reserved",
+                  "started"
+                ]
+              },
+              "ok": {
+                "type": "boolean"
+              },
+              "error": {
+                "type": "string",
+                "maxLength": 2048
+              }
+            },
+            "required": [
+              "requestId",
+              "recordingId",
+              "phase",
+              "ok"
+            ],
+            "additionalProperties": false
+          },
+          "hostOutcome": {
+            "type": "string",
+            "enum": [
+              "host",
+              "page-reported"
+            ]
+          },
+          "bridgeGeneration": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "documentId": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "logicalUrl": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "seq": {
+            "type": "number"
+          },
+          "dropped": {
+            "type": "boolean"
+          },
+          "reset": {
+            "type": "boolean"
+          },
+          "console": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DevtoolsConsoleEntry"
+            },
+            "maxItems": 500
+          },
+          "network": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DevtoolsNetworkEntry"
+            },
+            "maxItems": 200
+          },
+          "screenshot": {
+            "$ref": "#/components/schemas/DevtoolsScreenshotResult"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "activation": {
+            "type": "boolean"
+          },
+          "instrumented": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "seq",
+          "console",
+          "network"
+        ]
+      },
+      "DevtoolsConsoleEntry": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/DevtoolsConsoleLevel"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "args": {
+            "type": "array",
+            "items": {},
+            "maxItems": 50
+          },
+          "stack": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "timestamp": {
+            "type": "number"
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "level",
+          "text",
+          "timestamp"
+        ]
+      },
+      "DevtoolsConsoleLevel": {
+        "type": "string",
+        "enum": [
+          "log",
+          "info",
+          "warn",
+          "error",
+          "debug"
+        ]
+      },
+      "DevtoolsNetworkEntry": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "maxLength": 16
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "status": {
+            "type": "number"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "durationMs": {
+            "type": "number"
+          },
+          "responseSize": {
+            "type": "number"
+          },
+          "timestamp": {
+            "type": "number"
+          },
+          "initiator": {
+            "type": "string",
+            "enum": [
+              "fetch",
+              "xhr"
+            ]
+          }
+        },
+        "required": [
+          "method",
+          "url",
+          "status",
+          "ok",
+          "durationMs",
+          "timestamp"
+        ]
+      },
+      "DevtoolsScreenshotResult": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "dataUrl": {
+            "type": "string",
+            "maxLength": 900000
+          },
+          "error": {
+            "type": "string",
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "requestId"
+        ]
+      },
+      "DevtoolsActionResult": {
+        "type": "object",
+        "properties": {
+          "hostOutcome": {
+            "type": "string",
+            "enum": [
+              "host",
+              "page-reported"
+            ]
+          },
+          "bridgeGeneration": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "requestId": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "did": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "matched": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "documentId": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "page": {
+            "$ref": "#/components/schemas/BrowserPageSummary"
+          },
+          "outline": {
+            "type": "string",
+            "maxLength": 65536
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "waitedMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "captured": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string",
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "requestId",
+          "ok"
+        ]
+      },
+      "BrowserPageSummary": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "focused": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "title",
+          "url",
+          "focused"
+        ]
+      },
+      "DevtoolsRecordingUpload": {
+        "type": "object",
+        "properties": {
+          "hostOutcome": {
+            "type": "string",
+            "enum": [
+              "host",
+              "page-reported"
+            ]
+          },
+          "bridgeGeneration": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "documentId": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "frames": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 62
+          },
+          "durationMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 86400000
+          },
+          "error": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "requestId"
+        ]
+      },
+      "UploadResponse": {
+        "type": "object",
+        "properties": {
+          "uploads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UploadResult"
+            }
+          }
+        },
+        "required": [
+          "uploads"
+        ]
+      },
+      "UploadResult": {
+        "type": "object",
+        "properties": {
+          "originalName": {
+            "type": "string"
+          },
+          "savedPath": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "mimeType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "originalName",
+          "savedPath",
+          "filename",
+          "size",
+          "mimeType"
         ]
       },
       "PasskeyCheckRequired": {
