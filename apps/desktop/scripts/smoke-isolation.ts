@@ -4,6 +4,7 @@ import os from 'os';
 import path from 'path';
 import { IsolatedExtensionHost } from '../../server/src/services/extensions/isolation/isolated-host';
 import { helperBinary } from './helper-binary';
+import { assertOpenCodeSidecarOwner } from './smoke-opencode-owner';
 import { assertShellGuard } from './smoke-shell-guard';
 
 /**
@@ -165,5 +166,6 @@ export async function assertForkedChildren(appPath: string): Promise<string> {
   return [
     `      Isolated extensions: ${await assertExtensionIsolation(appPath)}`,
     `      Shell guard: ${await assertShellGuard(appPath)}`,
+    `      OpenCode sidecar owner: ${await assertOpenCodeSidecarOwner(appPath)}`,
   ].join('\n');
 }

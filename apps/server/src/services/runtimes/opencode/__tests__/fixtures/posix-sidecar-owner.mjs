@@ -29,11 +29,11 @@ if (mode === 'member') {
   });
   member.once('exit', () => clearTimeout(timeout));
 } else if (mode === 'owner') {
-  const [portFile, anchorFile] = rest;
+  const [portFile, anchorFile, executable = process.execPath] = rest;
   const { createPosixSidecarPort } = createRequire(import.meta.url)(portFile);
   const child = await createPosixSidecarPort(async () => anchorFile).start(
     {
-      executable: process.execPath,
+      executable,
       argv: [fixture, 'target', readyFile],
       cwd: process.cwd(),
       env: {},
@@ -42,7 +42,11 @@ if (mode === 'member') {
     },
     new globalThis.AbortController().signal
   );
-  process.send({ pid: child.pid });
+  process.send({
+    pid: child.pid,
+    executable: process.execPath,
+    electron: process.versions.electron,
+  });
   // A normally retired test owner also drops its private channel.
   process.once('message', () => process.exit(0));
 }

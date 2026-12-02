@@ -1,4 +1,4 @@
-import { buildServerChildren } from './build-server-children';
+import { buildServerChildren } from './build-server-children.js';
 import { build, formatMessages, type Message, type Plugin } from 'esbuild';
 import { execSync } from 'child_process';
 import { createHash } from 'node:crypto';
