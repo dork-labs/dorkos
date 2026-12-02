@@ -36908,7 +36908,7 @@ export interface operations {
                     "application/json": components["schemas"]["CapabilityApprovalRequired"];
                 };
             };
-            /** @description `invalid_request`: an unknown connection or agent, a move sent with other changes, or a channel with no single chat. */
+            /** @description `invalid_request`: an unknown connection or agent, a move sent with other changes, a channel with no single chat, or a connection or chat kind sent for a stored route. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -47130,7 +47130,7 @@ export interface operations {
                     "application/json": components["schemas"]["CapabilityApprovalRequired"];
                 };
             };
-            /** @description `invalid_request`: an unknown connection or agent, a move sent with other changes, or a channel with no single chat. */
+            /** @description `invalid_request`: an unknown connection or agent, a move sent with other changes, a channel with no single chat, or a connection or chat kind sent for a stored route. */
             400: {
                 headers: {
                     [name: string]: unknown;
