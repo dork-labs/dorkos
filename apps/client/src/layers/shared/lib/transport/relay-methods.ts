@@ -46,8 +46,8 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       });
     },
 
-    async getRelayMessage(id: string): Promise<unknown> {
-      return await api.call('relay.getMessages', { path: { id } });
+    async getRelayMessage(messageId: string): Promise<unknown> {
+      return await api.call('relay.getMessages', { path: { messageId } });
     },
 
     async sendRelayMessage(opts: {

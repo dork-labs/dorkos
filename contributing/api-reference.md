@@ -430,7 +430,7 @@ The marketplace routes are mounted at `/api/marketplace` and backed by injected 
 | `POST`   | `/api/marketplace/cache/prune`                  | Remove cached packages no install needs (no options)                                                |
 | `GET`    | `/api/marketplace/packages`                     | Aggregate packages from all enabled sources                                                         |
 | `GET`    | `/api/marketplace/packages/:name`               | Fetch and validate a single package entry (`?marketplace=` to pin source)                           |
-| `POST`   | `/api/marketplace/packages/:name/preview`       | Build a `PermissionPreview` without installing                                                      |
+| `POST`   | `/api/marketplace/packages/:name/previews`      | Build a `PermissionPreview` without installing                                                      |
 | `POST`   | `/api/marketplace/packages/:name/install`       | Install a package (`{ marketplace?, source?, force?, yes?, projectPath? }`)                         |
 | `POST`   | `/api/marketplace/packages/:name/uninstall`     | Uninstall a package (`{ purge?, projectPath? }`)                                                    |
 | `POST`   | `/api/marketplace/packages/:name/update-checks` | Advisory update check; applying one goes through `POST /updates`                                    |
@@ -614,7 +614,7 @@ Fetch the current task list (task state, built from `TaskCreate`/`TaskUpdate` to
 - `304` - Not Modified (when `If-None-Match` matches current `ETag`)
 - `404` - Session not found
 
-### POST /api/sessions/:sessionId/tasks/:taskId/stop
+### DELETE /api/sessions/:sessionId/tasks/:taskId
 
 Stop a running background task (subagent or bash command). Delegates to the active runtime's `stopTask`. A capability the mount serves (`sessions.stop_task`), person-only: an agent or a program with an `Authorization` header gets `403 person_only`. Works from a sign-in on your network, since it only lowers power.
 
@@ -1089,7 +1089,7 @@ Grouped request/response exchanges with human-readable labels. Builds structured
 - `200` - `{ conversations: Conversation[] }`
 - `500` - Server error
 
-### GET /api/relay/messages/:id
+### GET /api/relay/messages/:messageId
 
 Get a single message by ID.
 
@@ -1166,7 +1166,7 @@ Relay system metrics.
 
 - `200` - `{ totalMessages: number, totalEndpoints: number, totalDeadLetters: number }`
 
-### GET /api/relay/messages/:id/trace
+### GET /api/relay/messages/:messageId/trace
 
 Get delivery trace for a specific message. Available only when Relay is on.
 

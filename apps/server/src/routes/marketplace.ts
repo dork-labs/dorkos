@@ -126,7 +126,7 @@ export type MarketplaceRoutes = Hono<ApiEnv>;
  * - `DELETE /sources?name=` — remove a source (operator-only; agents are refused)
  * - `POST /sources/refreshes` — force refetch of a source's marketplace.json (`{ name }`)
  * - `GET /packages/:name` — fetch and validate a single package
- * - `POST /packages/:name/preview` — build a permission preview without installing
+ * - `POST /packages/:name/previews` — build a permission preview without installing
  * - `POST /packages/:name/install` — install a package
  * - `POST /packages/:name/uninstall` — uninstall a package
  * - `POST /packages/:name/update-checks` — advisory update check of one package

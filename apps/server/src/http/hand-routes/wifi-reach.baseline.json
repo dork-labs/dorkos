@@ -359,7 +359,7 @@
       "rules": ["none"],
       "reason": "A read-ish mark, preview or report that changes no power."
     },
-    "POST /api/marketplace/packages/:name/preview": {
+    "POST /api/marketplace/packages/:name/previews": {
       "reach": "handler-rules",
       "rules": ["none"],
       "reason": "A read-ish mark, preview or report that changes no power."

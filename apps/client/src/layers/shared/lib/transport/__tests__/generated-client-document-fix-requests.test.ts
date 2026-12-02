@@ -80,7 +80,7 @@ const sent: Record<string, () => Promise<unknown>> = {
   // The routes read no body, so these no longer send a `{}` one.
   'POST /api/connectors/connections/c%2F1/pause': () => conn.pauseConnectorConnection('c/1'),
   'POST /api/connectors/connections/c%2F1/resume': () => conn.resumeConnectorConnection('c/1'),
-  'POST /api/connectors/connections/c%2F1/remove': () => conn.removeConnectorConnection('c/1'),
+  'DELETE /api/connectors/connections/c%2F1/listing': () => conn.removeConnectorConnection('c/1'),
   'POST /api/connectors/access-changes/x%2F1/reversal': () => conn.undoAccessChange('x/1'),
 };
 

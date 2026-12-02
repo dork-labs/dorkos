@@ -205,17 +205,15 @@ describe('connector resource routes', () => {
   );
 
   it('removes only through the strict owner boundary', async () => {
-    await api().post('/api/connectors/connections/connection-a/remove').send({}).expect(204);
+    await api().delete('/api/connectors/connections/connection-a/listing').expect(204);
     expect(deps.lifecycle.remove).toHaveBeenCalledWith(OWNER, 'connection-a');
     vi.mocked(deps.lifecycle.remove).mockClear();
     await api()
-      .post('/api/connectors/connections/connection-a/remove')
-      .send({ ownerId: 'foreign' })
+      .delete('/api/connectors/connections/connection-a/listing?ownerId=foreign')
       .expect(400);
     await api()
-      .post('/api/connectors/connections/connection-a/remove')
+      .delete('/api/connectors/connections/connection-a/listing')
       .set('X-DorkOS-Agent', 'agent-a')
-      .send({})
       .expect(403);
     expect(deps.lifecycle.remove).not.toHaveBeenCalled();
   });

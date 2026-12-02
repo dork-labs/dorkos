@@ -318,8 +318,8 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
       [
         'sessions.stop_task',
         'lowers-power',
-        'post',
-        '/api/sessions/{sessionId}/tasks/{taskId}/stop',
+        'delete',
+        '/api/sessions/{sessionId}/tasks/{taskId}',
         'person',
       ],
       ['todos.add_as_person', 'person-held', 'post', '/api/todos', 'person'],
