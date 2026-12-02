@@ -4,7 +4,7 @@
  * with no session each get from the new path the status and code the old path
  * gave them, and the old path is the API's own 404. {@link OLD_ANSWERS} was
  * recorded from the old paths at the base commit (92bcece9fa) with this harness.
- * A device on the network is `wifi-level-nouns-8.test.ts`.
+ * A device on the network is `../renamed-hand-routes-network.test.ts`.
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -18,30 +18,9 @@ import {
   stepUpAt,
   type ComposedServer,
 } from './harness.js';
+import { RENAMED_HAND_ROUTES as RENAMES } from '../renamed-hand-routes.js';
 
 type Caller = 'person' | 'agent' | 'program' | 'no session';
-
-/** Each old path and the one that replaced it, as concrete requests. */
-const RENAMES = [
-  ['POST /api/admin/reset/prepare', 'POST /api/admin/reset-tokens'],
-  ['POST /api/admin/reset', 'POST /api/admin/resets'],
-  ['POST /api/cloud/seats/s1/release', 'DELETE /api/cloud/seats/s1/assignment'],
-  ['GET /api/cloud/communities/sign-in', 'GET /api/cloud/communities/sign-in-hosts'],
-  [
-    'POST /api/extensions/notes/forward/pending/p1/decline',
-    'DELETE /api/extensions/notes/forward/pending/p1',
-  ],
-  [
-    'PUT /api/extensions/notes/rooms/r1/threads/e1/read',
-    'PUT /api/extensions/notes/rooms/r1/threads/e1/read-cursor',
-  ],
-  ['POST /api/files/copy', 'POST /api/files/copies'],
-  ['POST /api/relay/adapters/reload', 'POST /api/relay/adapters/reloads'],
-  ['POST /api/relay/bindings/b1/test', 'POST /api/relay/bindings/b1/tests'],
-  ['POST /api/remote-access/close', 'POST /api/remote-access/closures'],
-  ['POST /api/sign-in-landings/l1/retry', 'POST /api/sign-in-landings/l1/retries'],
-  ['GET /api/workspaces/resolve?path=/nowhere', 'GET /api/workspaces/lookup?path=/nowhere'],
-] as const;
 
 /** One path's answers; with login on, a caller with no session never passes the gate. */
 const answers = (person: string, agent: string, program: string): Record<Caller, string> => ({
