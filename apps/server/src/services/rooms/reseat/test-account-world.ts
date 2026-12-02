@@ -14,7 +14,7 @@
  *
  * - **Which account a session bills**: the account its first launch was hinted
  *   onto (a moved seat), else the world's starting account. Read by the seat
- *   mover in place of the usage store (`create-seat-mover.ts`).
+ *   mover in place of the usage store (`startup/accounts/room-seat-mover.ts`).
  * - **The accounts and their usage**: the world's list, ranked in the order
  *   given. Read by the seat mover in place of core's ranking.
  * - **The limit**: once a turn runs on the forced account, that account is out

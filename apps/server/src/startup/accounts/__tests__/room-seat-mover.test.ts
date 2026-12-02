@@ -5,12 +5,12 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { RequiredRoomLaunchStore } from '../required-launch-store.js';
-import { RoomSessionLedger } from '../../session-bindings/room-session-ledger.js';
-import { createRoomSeatMover } from '../create-seat-mover.js';
-import { setTestAccountWorld } from '../test-account-world.js';
+import { RequiredRoomLaunchStore } from '../../../services/rooms/reseat/required-launch-store.js';
+import { RoomSessionLedger } from '../../../services/rooms/session-bindings/room-session-ledger.js';
+import { createRoomSeatMover } from '../room-seat-mover.js';
+import { setTestAccountWorld } from '../../../services/rooms/reseat/test-account-world.js';
 
-vi.mock('../../../core/runtime-registry.js', () => ({
+vi.mock('../../../services/core/runtime-registry.js', () => ({
   runtimeRegistry: {
     has: () => false,
     requiredLaunches: () => new RequiredRoomLaunchStore(createTestDb()),
@@ -19,16 +19,16 @@ vi.mock('../../../core/runtime-registry.js', () => ({
   },
 }));
 
-vi.mock('../../../runtimes/shared/resolve-agent-runtime-type.js', () => ({
+vi.mock('../../../services/runtimes/shared/resolve-agent-runtime-type.js', () => ({
   resolveTurnRuntimeType: async () => 'claude-code',
 }));
 
-vi.mock('../../../session/resolution/resolve-session-defaults.js', () => ({
+vi.mock('../../../services/session/resolution/resolve-session-defaults.js', () => ({
   readAgentExecutionDefaults: async () => ({}),
   resolveUnattendedPermissionMode: () => undefined,
 }));
 
-vi.mock('../../../session/fleet/carry-over-summary.js', () => ({
+vi.mock('../../../services/session/fleet/carry-over-summary.js', () => ({
   gatherCarryOverSummary: async () => 'SUMMARY',
   runGitForSummary: async () => '',
 }));

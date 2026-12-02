@@ -12,6 +12,7 @@ import type { AccountUsageStore } from '../../../core/usage/account-usage-store.
 import type { ScriptedTurnRunner } from '../../../rooms/__tests__/room-test-harness.js';
 import type { CapabilityRegistry } from '../../../core/capabilities/index.js';
 import type { Db } from '@dorkos/db';
+import { reseatSettings } from '../../../session/fleet/carry-over-power.js';
 let cleanup: (() => void) | undefined;
 let service: import('../../../rooms/room-service.js').RoomService | undefined;
 let ownedDb: Db | undefined;
@@ -518,6 +519,7 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
     expect(oldMarks).toMatchObject({ outsider: true });
     expect(lastTurnLevelOf(prior)).toMatchObject({ asks: 'always', reach: 'read', outsider: true });
     const mover = new RoomSeatMover({
+      reseatSettings,
       recoveryCandidate: async (seat) => {
         const candidate = await failedSeatCandidate(seat);
         if (variant === 'paused' || variant === 'rejoined' || variant === 'independent-reseat') {
