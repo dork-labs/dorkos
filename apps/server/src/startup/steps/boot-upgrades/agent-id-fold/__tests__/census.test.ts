@@ -52,7 +52,8 @@ describe('the census of agent id stores', () => {
     const classified = Object.keys(AGENT_ID_STORES).filter((key) => !key.includes('/'));
     expect([...named].filter((name) => !classified.includes(name)).sort()).toEqual([]);
     expect(classified.filter((name) => !named.has(name)).sort()).toEqual([]);
-  });
+    // It lexes every server source file, about 10 s on a loaded CI runner.
+  }, 60_000);
 
   it('gives every moved store a move, and every other store a reason', () => {
     for (const [name, store] of Object.entries(AGENT_ID_STORES)) {
