@@ -22,6 +22,7 @@ import { resetHeldChatMarks, withHeldChatMark } from '../../../core/turn-power/h
 import { carryMovedChatMarks } from '../../../core/turn-power/seat-marks.js';
 import { writeSessionSettings } from '../../../core/runtime-seam/save-session-settings.js';
 import {
+  continueOnAccount,
   continueOnRuntime,
   installRuntimeMove,
   runtimeMoveTargets,
@@ -188,5 +189,45 @@ describe('continueOnRuntime', () => {
       code: 'HISTORY_UNREADABLE',
     });
     expect(db.select().from(chatLinks).all()).toEqual([]);
+  });
+});
+
+// DOR-5190: admission's `continue` for an agent's chat whose account is out.
+describe('continueOnAccount', () => {
+  it('writes the new chat on the same runtime, its account_out link and a summary that names no account', async () => {
+    const newId = await continueOnAccount(source, 'out', '2026-12-01T09:00:00.000Z');
+
+    expect(newId).not.toBe(source);
+    const row = db
+      .select()
+      .from(sessionMetadata)
+      .all()
+      .find((r) => r.sessionId === newId);
+    // The same runtime keeps the old chat's own stop.
+    expect(row?.permissionMode).toBe('bypassPermissions');
+    const [link] = db.select().from(chatLinks).all();
+    expect(link).toMatchObject({
+      toSessionId: newId,
+      fromSessionId: source,
+      why: 'account_out',
+      fromRuntime: 'claude-code',
+      toRuntime: 'claude-code',
+      createdBy: null,
+    });
+    expect(link!.seed).toContain('its previous account');
+    expect(link!.seed).toContain('Ship the invoice page');
+    expect(link!.seed).not.toMatch(/\.claude|projects\//);
+    expect(carryMarks).toHaveBeenCalledWith(source, newId);
+    expect(runtimes['claude-code']!.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('makes no second chat while the first has not started, and a new one once it has', async () => {
+    const first = await continueOnAccount(source, 'signed-out', null);
+    expect(await continueOnAccount(source, 'out', null)).toBe(first);
+    expect(db.select().from(chatLinks).all()).toHaveLength(1);
+
+    // The first chat's run took its seed: it started, so a later move is a new chat.
+    new ChatLinkStore(db).takeSeed(first, 'run-1');
+    expect(await continueOnAccount(source, 'out', null)).not.toBe(first);
   });
 });

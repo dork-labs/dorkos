@@ -254,6 +254,8 @@ export interface AccountMove {
   from: NamedAccount;
   to: NamedAccount;
   why: AccountLeaveReason;
+  /** The chat the run left when its work went on in a new one (admission's `continue`). */
+  fromChat?: string;
 }
 
 /**
@@ -510,6 +512,17 @@ export class SpaceTurnPort {
     if (start.origin.kind !== 'interactive' || start.seedContext !== undefined) return start;
     const taken = this.deps.takeSeed?.(start.sessionId, runId);
     return taken ? { ...start, seedContext: taken.seedContext, runtime: taken.runtime } : start;
+  }
+
+  /**
+   * Take the seed an automatic move saved for a new chat, for the agent's run
+   * that moves into it (DOR-5190). Inside the move's transaction only.
+   *
+   * @param sessionId - The new chat.
+   * @param runId - The run that moves there.
+   */
+  takeMovedSeed(sessionId: string, runId: string): { seedContext: string } | undefined {
+    return this.deps.takeSeed?.(sessionId, runId);
   }
 
   /**
@@ -1085,13 +1098,27 @@ export class SpaceTurnPort {
     queueMicrotask(() => this.tell(runId));
   }
 
-  /** Tell the watchers how a run reads now. */
-  private tell(runId: string): void {
+  /**
+   * A waiting run moved to another chat (inside its transaction): after it
+   * commits, the watchers of the chat it left hear that it left, and the new
+   * chat's hear that it arrived, each reading the run as it stands now.
+   *
+   * @param runId - The run.
+   * @param fromChat - The chat it left.
+   */
+  changedChat(runId: string, fromChat: string): void {
+    if (this.watchers.size === 0) return;
+    queueMicrotask(() => this.tell(runId, fromChat));
+  }
+
+  /** Tell the watchers how a run reads now, and those of a chat it left. */
+  private tell(runId: string, leftChat?: string): void {
     const run = this.deps.runs.get(runId);
     if (!run) return;
     for (const { filter, hear } of [...this.watchers]) {
       if (filter && 'runId' in filter && filter.runId !== run.id) continue;
-      if (filter && 'sessionId' in filter && filter.sessionId !== run.sessionId) continue;
+      if (filter && 'sessionId' in filter && ![run.sessionId, leftChat].includes(filter.sessionId))
+        continue;
       try {
         hear(run);
       } catch (err) {

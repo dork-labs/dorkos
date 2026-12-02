@@ -112,6 +112,24 @@ export interface TurnAccountFactsQuestion {
   agentId?: string;
 }
 
+/**
+ * What the space side asks the computer when a run's chat is on an account
+ * that cannot take the turn and admission answered `continue` (DOR-5190): make
+ * the new chat the work goes on in, on the same runtime, with a summary of the
+ * old one as its seed and the link saying why. Starts no turn.
+ */
+export interface ContinueChatRequest {
+  /** The chat whose account is out. */
+  sessionId: string;
+  /** Why its account cannot take the turn. */
+  why: AccountLeaveReason;
+  /** When that account is usable again (ISO time), or `null` when unknown. */
+  resetsAt: string | null;
+}
+
+/** The computer's answer: the new chat, or why none was made (a code). */
+export type ContinueChatAnswer = { sessionId: string } | { refused: string };
+
 /** Why a run waiting for an account ended: no account had room in time (DOR-5190). */
 export const ACCOUNT_WAIT_ENDED = 'account_out_expired';
 
