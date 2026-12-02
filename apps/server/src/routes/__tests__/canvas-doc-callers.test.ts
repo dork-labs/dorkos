@@ -30,6 +30,7 @@ import { composedListener } from '../../http/__tests__/composed-listener.js';
 import type { HonoApiDeps } from '../../http/hono-api.js';
 import { createRoomSubsystem, setRoomService } from '../../services/rooms/index.js';
 import { RoomRepoStore } from '../../services/rooms/repo/room-repo-store.js';
+import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 import { composeDocChannelHttp } from '../../services/canvas/doc-channel/__tests__/doc-channel-http.js';
 import { ApprovalService } from '../../services/core/approvals/approval-service.js';
 import { getAuth, initAuth, readOwnerAccount } from '../../services/core/auth/index.js';
@@ -269,7 +270,7 @@ async function useRoomDocument(): Promise<void> {
   const owner = rooms.authors.bindOwner(readOwnerAccount()!.id).id;
   const room = rooms.service.createRoom(
     { kind: 'channel', title: 'Shared', members: [], agentPaths: [projects.own] },
-    owner
+    viewerOf(rooms.service, owner)
   );
   documentId = rooms.canvas.open(`room:${room.id}`, owner, {
     type: 'url',
