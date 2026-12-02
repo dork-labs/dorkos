@@ -6,7 +6,7 @@ import type { ReadCursorService } from '../../../core/read-cursor-service.js';
 import type { RoomService } from '../../room-service.js';
 import type { RoomStore } from '../../room-store.js';
 import { RoomError } from '../../room-errors.js';
-import { createRoomHarness, roomSpec } from '../room-test-harness.js';
+import { createRoomHarness, roomSpec, viewerOf } from '../room-test-harness.js';
 
 import { agentLookup } from './room-service.fixtures.js';
 
@@ -16,10 +16,10 @@ describe('RoomService', () => {
   let store: RoomStore;
   let authors: AuthorRegistry;
   let readCursors: ReadCursorService;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
 
   beforeEach(() => {
-    ({ db, service, store, authors, readCursors, human } = createRoomHarness({
+    ({ db, service, store, authors, readCursors, human, viewer } = createRoomHarness({
       agents: agentLookup,
     }));
   });
@@ -128,7 +128,7 @@ describe('RoomService', () => {
       const joined = service.addMember(room.id, human, { agentPath: '/agents/ana' });
       service.updateMembership(room.id, human, joined.authorId, 'silent');
       expect(
-        service.getRoom(room.id, human)?.members.find((m) => m.authorId === joined.authorId)
+        service.getRoom(room.id, viewer)?.members.find((m) => m.authorId === joined.authorId)
           ?.responseMode
       ).toBe('silent');
     });
@@ -224,12 +224,12 @@ describe('RoomService', () => {
       expect(reply.threadRootEntryId).toBe(rootEntryId);
       // And no room was minted for it. `listRooms` never returns a thread
       // because there is no longer such a thing to return.
-      expect(service.listRooms(human).map((r) => r.id)).toEqual([roomId]);
+      expect(service.listRooms(viewer).map((r) => r.id)).toEqual([roomId]);
     });
 
     it('leaves the root itself outside its own thread', () => {
       service.post(roomId, { authorId: human, text: 'the cache is cold', replyTo: rootEntryId });
-      const root = service.listEntries(roomId, human, { limit: 10 })[0];
+      const root = service.listEntries(roomId, viewer, { limit: 10 })[0];
 
       // Null on the root is what makes `countThreadReplies` mean replies. A root
       // that pointed at itself would report "2 replies" for one answer.
@@ -245,7 +245,7 @@ describe('RoomService', () => {
     });
 
     it('refuses a reply whose root is itself a reply, and writes nothing', () => {
-      const before = service.listEntries(roomId, human, { limit: 50 }).length;
+      const before = service.listEntries(roomId, viewer, { limit: 50 }).length;
       const reply = service.post(roomId, {
         authorId: human,
         text: 'a follow-up',
@@ -259,7 +259,7 @@ describe('RoomService', () => {
       ).toThrow(expect.objectContaining({ code: 'NESTED_THREAD' }));
       // The refusal happens before the append, so the log gained the one legal
       // reply and nothing else.
-      expect(service.listEntries(roomId, human, { limit: 50 })).toHaveLength(before + 1);
+      expect(service.listEntries(roomId, viewer, { limit: 50 })).toHaveLength(before + 1);
     });
 
     it('refuses a reply to an entry that is not in this room', () => {
@@ -304,7 +304,7 @@ describe('RoomService', () => {
         rootEntryId
       );
 
-      const log = service.listEntries(roomId, human, { limit: 50 });
+      const log = service.listEntries(roomId, viewer, { limit: 50 });
       // The mix is asserted before the invariant is, because "no row breaks the
       // rule" is trivially true of a log where no row has a pointer at all.
       expect(log.filter((entry) => entry.threadRootEntryId !== null)).toHaveLength(3);
@@ -337,14 +337,14 @@ describe('RoomService', () => {
     });
 
     it('counts everything past the member cursor as unread', () => {
-      expect(service.listRooms(human).find((r) => r.id === roomId)?.unreadCount).toBe(3);
-      service.setReadCursor(roomId, human, 2);
-      expect(service.listRooms(human).find((r) => r.id === roomId)?.unreadCount).toBe(1);
+      expect(service.listRooms(viewer).find((r) => r.id === roomId)?.unreadCount).toBe(3);
+      service.setReadCursor(roomId, viewer, 2);
+      expect(service.listRooms(viewer).find((r) => r.id === roomId)?.unreadCount).toBe(1);
     });
 
     it('never moves the cursor backwards', () => {
-      service.setReadCursor(roomId, human, 3);
-      expect(service.setReadCursor(roomId, human, 1).lastReadSeq).toBe(3);
+      service.setReadCursor(roomId, viewer, 3);
+      expect(service.setReadCursor(roomId, viewer, 1).lastReadSeq).toBe(3);
     });
 
     it('keeps a person out of the membership column, which is the agent cursor now', () => {
@@ -352,7 +352,7 @@ describe('RoomService', () => {
       // `read_cursors`; what an AGENT has been shown is `room_members`. A human
       // write that still moved the column would leave the ambient loop believing
       // an agent had seen messages nobody showed it.
-      service.setReadCursor(roomId, human, 2);
+      service.setReadCursor(roomId, viewer, 2);
 
       expect(store.getMember(roomId, human)?.lastReadSeq).toBe(0);
       expect(readCursors.get(human, 'room', roomId)?.lastReadSeq).toBe(2);
@@ -362,7 +362,7 @@ describe('RoomService', () => {
       service.addMember(roomId, human, { agentPath: '/agents/bo' });
       const bo = authors.resolveAgent('/agents/bo', 'Bo').id;
 
-      service.setReadCursor(roomId, bo, 3);
+      service.setReadCursor(roomId, viewerOf(service, bo), 3);
 
       expect(store.getMember(roomId, bo)?.lastReadSeq).toBe(3);
       expect(readCursors.get(bo, 'room', roomId)).toBeNull();
@@ -374,7 +374,7 @@ describe('RoomService', () => {
       const bo = authors.resolveAgent('/agents/bo', 'Bo').id;
       const before = store.getMember(roomId, bo)?.lastReadSeq;
 
-      service.setReadCursor(roomId, human, 3);
+      service.setReadCursor(roomId, viewer, 3);
 
       expect(store.getMember(roomId, bo)?.lastReadSeq).toBe(before);
     });
@@ -388,37 +388,41 @@ describe('RoomService', () => {
       }).id;
       service.addMember(roomId, human, { authorId: second });
 
-      service.setReadCursor(roomId, human, 3);
-      service.setReadCursor(roomId, second, 1);
+      service.setReadCursor(roomId, viewer, 3);
+      service.setReadCursor(roomId, viewerOf(service, second), 1);
 
       expect(readCursors.get(human, 'room', roomId)?.lastReadSeq).toBe(3);
       expect(readCursors.get(second, 'room', roomId)?.lastReadSeq).toBe(1);
       expect(
-        service.getRoom(roomId, second)?.members.find((m) => m.authorId === second)?.lastReadSeq
+        service
+          .getRoom(roomId, viewerOf(service, second))
+          ?.members.find((m) => m.authorId === second)?.lastReadSeq
       ).toBe(1);
     });
 
     it('reports the reader their own cursor on the roster they open the room with', () => {
-      service.setReadCursor(roomId, human, 2);
+      service.setReadCursor(roomId, viewer, 2);
 
-      const room = service.getRoom(roomId, human)!;
+      const room = service.getRoom(roomId, viewer)!;
       expect(room.members.find((m) => m.authorId === human)?.lastReadSeq).toBe(2);
     });
 
     it('keeps the cursor per (member, room)', () => {
       const other = service.createRoom(roomSpec('channel', 'Other'), human).id;
-      service.setReadCursor(roomId, human, 3);
-      expect(service.listRooms(human).find((r) => r.id === other)?.unreadCount).toBe(0);
-      expect(service.listRooms(human).find((r) => r.id === roomId)?.unreadCount).toBe(0);
+      service.setReadCursor(roomId, viewer, 3);
+      expect(service.listRooms(viewer).find((r) => r.id === other)?.unreadCount).toBe(0);
+      expect(service.listRooms(viewer).find((r) => r.id === roomId)?.unreadCount).toBe(0);
     });
 
     it('refuses a cursor for someone who is not a member', () => {
-      expect(() => service.setReadCursor(roomId, 'stranger', 1)).toThrow(RoomError);
+      expect(() => service.setReadCursor(roomId, viewerOf(service, 'stranger'), 1)).toThrow(
+        RoomError
+      );
     });
 
     it('announces a cursor that moved, carrying the count the sidebar should now draw', () => {
       const broadcast = vi.spyOn(eventFanOut, 'broadcast');
-      service.setReadCursor(roomId, human, 2);
+      service.setReadCursor(roomId, viewer, 2);
 
       // The count rides along because a second device cannot work it out: a room
       // summary carries no seq to measure the new cursor against, so a reader
@@ -436,11 +440,11 @@ describe('RoomService', () => {
     });
 
     it('says nothing when the write moved nothing', () => {
-      service.setReadCursor(roomId, human, 3);
+      service.setReadCursor(roomId, viewer, 3);
       const broadcast = vi.spyOn(eventFanOut, 'broadcast');
 
-      service.setReadCursor(roomId, human, 3);
-      service.setReadCursor(roomId, human, 1);
+      service.setReadCursor(roomId, viewer, 3);
+      service.setReadCursor(roomId, viewer, 1);
 
       expect(broadcast.mock.calls.map(([name]) => name)).not.toContain('read_cursor');
       broadcast.mockRestore();
@@ -453,7 +457,7 @@ describe('RoomService', () => {
       const bo = authors.resolveAgent('/agents/bo', 'Bo').id;
       const broadcast = vi.spyOn(eventFanOut, 'broadcast');
 
-      service.setReadCursor(roomId, bo, 3);
+      service.setReadCursor(roomId, viewerOf(service, bo), 3);
 
       // `read_cursor` is the PEOPLE stream by contract, and an agent advancing
       // its own cursor at claim time would otherwise be the loudest event on the
@@ -469,7 +473,7 @@ describe('RoomService', () => {
       const ana = service.addMember(roomId, human, { agentPath: '/agents/ana' }).authorId;
 
       service.removeMember(roomId, human, ana);
-      expect(service.getRoom(roomId, human)?.members.map((m) => m.authorId)).toEqual([human]);
+      expect(service.getRoom(roomId, viewer)?.members.map((m) => m.authorId)).toEqual([human]);
       expect(() => service.removeMember(roomId, human, ana)).toThrow(RoomError);
     });
 
@@ -499,6 +503,6 @@ describe('RoomService', () => {
     expect(() => service.post('nope', { authorId: human, text: 'x' })).toThrow(
       expect.objectContaining({ code: 'ROOM_NOT_FOUND' })
     );
-    expect(service.getRoom('nope', human)).toBeNull();
+    expect(service.getRoom('nope', viewer)).toBeNull();
   });
 });

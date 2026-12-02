@@ -13,7 +13,7 @@ name: daily-release
 #              Chromium at P (DOR-3876), write the release commit, only then
 #              cut release/vX.Y.Z at P, and open the release PR
 #              (scripts/release/daily-release-cut.sh). A cut that stopped
-#              after the branch resumes: the gate must still ship P;
+#              after the branch resumes (a rollback's as ROLLBACK): the gate must still ship P;
 #   tag        release PR merged: tag the tip and start the native artifact;
 #   publish    artifact green, not on npm: dispatch release-publish.yml;
 #   surfaces   on npm, desktop-release.yml or publish-docker.yml has no run
@@ -266,7 +266,7 @@ jobs:
 
       # Main's tools, P's files as data: nothing from P is installed or run.
       # The plan, then main's chromium-age.ts on P's pin (DOR-3876): over the
-      # limit (exit 4) or not measured (exit 5) refuses the cut.
+      # limit (exit 4), not measured (exit 5) or failed (exit 6) refuses the cut.
       - name: Plan the release commit and check the fallback Chromium (dry run)
         id: version
         if: steps.pick.outputs.p != ''

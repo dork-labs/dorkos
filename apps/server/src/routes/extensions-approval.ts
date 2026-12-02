@@ -1,7 +1,8 @@
 /**
  * The route a PERSON uses to allow one extension to run its code inside the
- * DorkOS server process (DOR-516), plus the list the Activity inbox asks with
- * (DOR-2517), and the one that takes that yes back. Approving stays a hand
+ * DorkOS server process (DOR-516), and the one that takes that yes back. The
+ * list the Activity inbox asks with (DOR-2517) is `extensions.list_pending_approvals`
+ * on the capability mount; this file hands it the request code. Approving stays a hand
  * route because a remote yes waits on "Confirm it's you"
  * (`holdExtensionPowerChange`); revoking stays one for now (its path's verb is
  * an API-lint ratchet). "Not now" is a person-only capability the mount serves
@@ -36,27 +37,18 @@ import {
   UNPINNABLE_SENTENCE,
   UNREADABLE_SENTENCE,
 } from '../services/extensions/pin/extension-content-pin.js';
-import { readCallerPrincipal } from '../lib/caller-principal.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { notificationEntitlement } from '../services/notifications/notification-entitlement.js';
 import type { ActivityService } from '../services/activity/activity-service.js';
 import { logger } from '../lib/logger.js';
 import { configManager } from '../services/core/config-manager.js';
 import { readActivityActor } from '../services/activity/activity-actor.js';
 import { broadcastExtensionReloaded } from './extensions.js';
-import { listPendingExtensionApprovals } from '../services/extensions/extension-approval-queue.js';
 import { refusedNotAPerson } from './extensions-person-bar.js';
 import { APPROVAL_BAR } from '../services/extensions/http-capabilities/extension-door-words.js';
 import type { ExtensionPersonDeps } from '../services/extensions/http-capabilities/extension-person-capabilities.js';
-import { registerExtensionRemovalRoutes } from './extensions-removal.js';
 import { registerExtensionApprovalSetRoutes } from './extensions-approval-set.js';
-import { answerPage } from '../lib/paging/hand-route-page.js';
-import {
-  pendingApprovalKey,
-  readerList,
-} from '../services/extensions/listing/extension-list-pages.js';
 
 /**
  * The person's extension doors on the capability mount (DOR-4978), over the
@@ -77,9 +69,26 @@ export function extensionPersonDoorDeps(
           activity,
           broadcastReloaded: broadcastExtensionReloaded,
           trustedSources: () => configManager.get('extensions').trustedSources ?? [],
+          approvalRequestCode: (id) => approvalRequestCode(manager, id),
         },
       }
     : {};
+}
+
+/**
+ * The request code a waiting mini app's card shows: the fingerprint of an
+ * approval of the copy on disk now, as the sheet shows it.
+ *
+ * @param manager - The extension manager.
+ * @param id - The waiting mini app's id.
+ */
+function approvalRequestCode(manager: ExtensionManager, id: string): string {
+  return requestCodeForHash(
+    hashApprovalInput({
+      effect: 'extension-approve',
+      snapshot: extensionApprovalSnapshot(manager.get(id)),
+    })
+  );
 }
 
 /** The answer for an id outside the router's pattern. */
@@ -123,44 +132,9 @@ export function registerExtensionApprovalRoutes(
   safeExtId: RegExp,
   activity?: Pick<ActivityService, 'emit'>
 ): void {
-  // GET /api/extensions/pending-approvals -- Every installed extension waiting
-  // for a person to let it run, a page at a time, newest waiting first
-  // (DOR-2517, DOR-4982). A read, so it carries no person bar: the list names
-  // ids and display text the extensions list already exposes, and the
-  // Activity inbox draws one row per item. A caller the notification pipeline
-  // would not show the person's inbox to (an agent) gets it without absolute
-  // paths or the home folder, the same rule the inbox itself answers by, and a
-  // cursor bound to that kind of reader.
-  router.get('/pending-approvals', async (c) => {
-    try {
-      const forPerson =
-        notificationEntitlement(readCallerPrincipal(honoRequestFacts(c))) !== 'none';
-      return await answerPage(c, {
-        list: readerList('pending-approvals', forPerson),
-        noun: 'approvals',
-        read: () => listPendingExtensionApprovals(extensionManager, { forPerson }),
-        keyOf: pendingApprovalKey,
-        show: (approval) => ({
-          ...approval,
-          ...(forPerson
-            ? {
-                requestCode: requestCodeForHash(
-                  hashApprovalInput({
-                    effect: 'extension-approve',
-                    snapshot: extensionApprovalSnapshot(extensionManager.get(approval.id)),
-                  })
-                ),
-              }
-            : {}),
-        }),
-      });
-    } catch (err) {
-      logger.error('[Extensions] Failed to list extensions waiting for approval', err);
-      return problem(c, 'internal_error', {
-        detail: 'Couldn’t list extensions waiting. Try again.',
-      });
-    }
-  });
+  // GET /api/extensions/pending-approvals is `extensions.list_pending_approvals` on the
+  // capability mount (`services/extensions/http-capabilities/`, DOR-4978); the request
+  // code each waiting row shows the person comes from `approvalRequestCode` below.
 
   // PUT /api/extensions/:id/run-approval -- Record that a person approved this
   // extension to run code inside the DorkOS server process, and start it.
@@ -320,10 +294,6 @@ export function registerExtensionApprovalRoutes(
     }
   });
 
-  // The approvals left behind by removed extensions (DOR-3372). Removing one and
-  // forgetting what it was allowed, and "Not now", are on the capability mount
-  // behind the same bar (DOR-4978).
-  registerExtensionRemovalRoutes(router, extensionManager);
   // "Allow all" for a plugin's extensions, behind this same bar (DOR-3583).
   registerExtensionApprovalSetRoutes(router, extensionManager, APPROVAL_BAR, activity);
 }

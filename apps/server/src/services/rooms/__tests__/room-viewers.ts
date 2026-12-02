@@ -1,0 +1,39 @@
+/**
+ * A room viewer for a test (spec `member-checks` §8.4), made the way server work makes one for
+ * a named author (`authorRoomViewer`): from the author's own facts, so the owner's author gets
+ * the Owner member's viewer and anyone else one that is not a member. An id the service's
+ * registry does not hold (a stub service) gets a viewer that is not a member, with that id.
+ *
+ * @module server/services/rooms/__tests__/room-viewers
+ */
+import type { SpaceInCall } from '@dorkos/shared/permissions';
+import { authorRoomViewer, type RoomViewer } from '../../core/member-checks/member-gate.js';
+import type { AuthorRecord, AuthorRegistry } from '../author-registry.js';
+import type { RoomService } from '../room-service.js';
+import { roomAuthorFacts } from '../service/room-author-facts.js';
+
+/** The space a test's rooms act in: this computer's private space. */
+const SPACE: SpaceInCall = { private: true };
+
+/**
+ * The viewer for an author id, read from the service's own registry.
+ *
+ * @param rooms - The rooms service the test calls (its registry is read; a stub may have none).
+ * @param authorId - The author.
+ */
+export function viewerOf(rooms: Pick<RoomService, 'authorRegistry'>, authorId: string): RoomViewer {
+  const registry = rooms.authorRegistry as AuthorRegistry | undefined;
+  const author = registry?.getById(authorId);
+  const facts = author
+    ? roomAuthorFacts(author)
+    : { authorId, kind: 'system' as const, account: null };
+  return authorRoomViewer(facts, SPACE);
+}
+/**
+ * The viewer for an author row a test already holds (a stubbed route caller, say).
+ *
+ * @param author - The author.
+ */
+export function viewerOfAuthor(author: AuthorRecord): RoomViewer {
+  return authorRoomViewer(roomAuthorFacts(author), SPACE);
+}

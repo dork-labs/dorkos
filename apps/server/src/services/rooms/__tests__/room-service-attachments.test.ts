@@ -45,13 +45,13 @@ describe('room attachments', () => {
   let attachments: AttachmentRowStore;
   let authors: AuthorRegistry;
   let room: RoomWithRoster;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let ana: string;
   let published: RoomEvent[] = [];
   let uploaded = 0;
 
   beforeEach(() => {
-    ({ db, service, store, attachments, authors, human } = createRoomHarness({
+    ({ db, service, store, attachments, authors, human, viewer } = createRoomHarness({
       agents,
       // Silent: these tests measure what a post carries, and an agent answering
       // every message would fill the log with entries nobody here is asserting.
@@ -283,9 +283,9 @@ describe('room attachments', () => {
       });
 
       // 1. The history page.
-      const listed = service.listEntries(room.id, human, { limit: 50 });
+      const listed = service.listEntries(room.id, viewer, { limit: 50 });
       // 2. The hydration snapshot, which also serves the resume replay.
-      const hydrated = service.snapshot(room.id, human, 50);
+      const hydrated = service.snapshot(room.id, viewer, 50);
       // 3. The live frame, captured off the broadcaster as it was published.
       const live = entryFrames().find((frame) => frame.entry.id === entry.id);
 
@@ -304,8 +304,8 @@ describe('room attachments', () => {
     it('gives an entry with no files an empty list, never a missing one', () => {
       const entry = service.post(room.id, { authorId: human, text: 'just words' });
 
-      expect(service.listEntries(room.id, human, { limit: 50 })[0].attachments).toEqual([]);
-      expect(service.snapshot(room.id, human, 50).entries[0].attachments).toEqual([]);
+      expect(service.listEntries(room.id, viewer, { limit: 50 })[0].attachments).toEqual([]);
+      expect(service.snapshot(room.id, viewer, 50).entries[0].attachments).toEqual([]);
       expect(entryFrames().find((f) => f.entry.id === entry.id)?.entry.attachments).toEqual([]);
     });
 
@@ -320,7 +320,7 @@ describe('room attachments', () => {
         attachmentIds: [file],
       });
 
-      expect(service.listEntries(room.id, human, { limit: 50 })[0].attachments?.[0].url).toBe(
+      expect(service.listEntries(room.id, viewer, { limit: 50 })[0].attachments?.[0].url).toBe(
         'https://cdn.example/x.bin'
       );
       expect(entryFrames().find((f) => f.entry.id === entry.id)?.entry.attachments?.[0].url).toBe(

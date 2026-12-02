@@ -128,7 +128,8 @@ describe('the waiver file', () => {
     expect(() => readWaivers(one({ path: 'a', change: 'moved', reason: 'a b c d' }), 'w')).toThrow(
       /"change"/
     );
-    expect(readWaivers(fixture('../../no-migration.json'), 'committed')).toEqual([]);
+    // The committed file parses; PRs add waivers to it, so it is not always empty.
+    expect(() => readWaivers(fixture('../../no-migration.json'), 'committed')).not.toThrow();
   });
 });
 

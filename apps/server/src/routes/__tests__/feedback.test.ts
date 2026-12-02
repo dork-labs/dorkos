@@ -24,9 +24,7 @@ vi.mock('../../services/core/feedback-reporter.js', () => ({
   resolveFeedbackIdentity: vi.fn(),
   listMyFeedback: vi.fn(),
 }));
-vi.mock('../../lib/log-excerpt.js', () => ({
-  getRecentLogExcerpt: vi.fn(),
-}));
+vi.mock('../../lib/log-excerpt.js', () => ({ getRecentLogExcerpt: vi.fn() }));
 vi.mock('../../lib/transcript-excerpt.js', () => ({
   getSessionTranscriptExcerpt: vi.fn(),
 }));
@@ -36,15 +34,12 @@ vi.mock('../../services/rooms/messages/room-transcript-excerpt.js', () => ({
 // Who the reporter is in rooms. The real resolver reads the room service; the
 // route only needs the id it hands over.
 vi.mock('../room-caller.js', () => ({
-  resolveCaller: vi.fn(),
+  resolveCallerViewer: vi.fn(),
 }));
 vi.mock('../../lib/dork-home.js', () => ({
   resolveDorkHome: vi.fn().mockReturnValue('/tmp/dork-test'),
 }));
-vi.mock('../../lib/version.js', () => ({
-  SERVER_VERSION: '0.47.0',
-  IS_DEV_BUILD: false,
-}));
+vi.mock('../../lib/version.js', () => ({ SERVER_VERSION: '0.47.0', IS_DEV_BUILD: false }));
 
 import {
   sendFeedback,
@@ -54,7 +49,8 @@ import {
 import { getRecentLogExcerpt } from '../../lib/log-excerpt.js';
 import { getSessionTranscriptExcerpt } from '../../lib/transcript-excerpt.js';
 import { getRoomTranscriptExcerpt } from '../../services/rooms/messages/room-transcript-excerpt.js';
-import { resolveCaller } from '../room-caller.js';
+import { resolveCallerViewer } from '../room-caller.js';
+import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 import feedbackRouter, { feedbackBodyRule } from '../feedback.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 
@@ -66,7 +62,9 @@ const mockGetLogExcerpt = vi.mocked(getRecentLogExcerpt);
 const mockListMyFeedback = vi.mocked(listMyFeedback);
 const mockGetTranscript = vi.mocked(getSessionTranscriptExcerpt);
 const mockGetRoomTranscript = vi.mocked(getRoomTranscriptExcerpt);
-const mockResolveCaller = vi.mocked(resolveCaller);
+const mockResolveCaller = vi.mocked(resolveCallerViewer);
+/** The reporter, as the route door's viewer would name them. */
+const READER = viewerOf({} as never, 'author-me');
 
 /**
  * Build the test app. `sessionUser`, when passed, simulates what the session
@@ -93,7 +91,10 @@ describe('feedback route', () => {
     mockGetLogExcerpt.mockResolvedValue(undefined);
     mockGetTranscript.mockResolvedValue(undefined);
     mockGetRoomTranscript.mockResolvedValue(undefined);
-    mockResolveCaller.mockReturnValue({ id: 'author-me' } as ReturnType<typeof resolveCaller>);
+    mockResolveCaller.mockReturnValue({
+      author: { id: 'author-me' },
+      viewer: () => READER,
+    } as never);
   });
 
   it('forwards a valid submission and relays ok:true', async () => {
@@ -429,7 +430,7 @@ describe('feedback route', () => {
       });
 
       expect(res.status).toBe(200);
-      expect(mockGetRoomTranscript).toHaveBeenCalledWith('room-1', 'author-me', undefined);
+      expect(mockGetRoomTranscript).toHaveBeenCalledWith('room-1', READER, undefined);
       expect(mockGetTranscript).not.toHaveBeenCalled();
       expect(mockSend.mock.calls[0][0]).toMatchObject({
         submission: { roomId: 'room-1', transcriptExcerpt: 'Sam: the board is empty' },
@@ -445,7 +446,7 @@ describe('feedback route', () => {
         roomThroughSeq: 41,
         includeTranscript: true,
       });
-      expect(mockGetRoomTranscript).toHaveBeenCalledWith('room-1', 'author-me', 41);
+      expect(mockGetRoomTranscript).toHaveBeenCalledWith('room-1', READER, 41);
     });
 
     it('reads the reporter as a reader, so a report needs no write session', async () => {
@@ -483,7 +484,7 @@ describe('feedback route', () => {
       );
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ text: 'Sam: hi', throughSeq: 7 });
-      expect(mockGetRoomTranscript).toHaveBeenCalledWith('room-1', 'author-me', undefined);
+      expect(mockGetRoomTranscript).toHaveBeenCalledWith('room-1', READER, undefined);
     });
 
     it('previews nothing for a room the reporter cannot see', async () => {

@@ -166,7 +166,7 @@ const CEILING_MS = 60_000;
 describe('a message for an agent working elsewhere', () => {
   let service: RoomService;
   let authors: AuthorRegistry;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let ana: string;
   let runner: GatedRunner;
   let record: RunRecord;
@@ -187,7 +187,7 @@ describe('a message for an agent working elsewhere', () => {
         ? {}
         : { maxConcurrentTurnsPerAgent: opts.maxConcurrentTurnsPerAgent }),
     });
-    ({ service, authors, human, record } = harness);
+    ({ service, authors, human, record, viewer } = harness);
     published = [];
     const broadcaster = service.stream;
     const deliver = broadcaster.publish.bind(broadcaster);
@@ -198,12 +198,7 @@ describe('a message for an agent working elsewhere', () => {
     const rooms: RoomWithRoster[] = [];
     for (let index = 0; index < count; index += 1) {
       const room = service.createRoom(
-        {
-          kind: 'channel',
-          title: `Room ${index + 1}`,
-          members: [],
-          agentPaths: ['/agents/ana'],
-        },
+        { kind: 'channel', title: `Room ${index + 1}`, members: [], agentPaths: ['/agents/ana'] },
         human
       );
       // `mention-only` everywhere, so who runs is a property of the message
@@ -217,7 +212,7 @@ describe('a message for an agent working elsewhere', () => {
 
   /** Every entry in one room, oldest first. */
   function log(roomId: string): RoomEntry[] {
-    return service.listEntries(roomId, human, { limit: 200 });
+    return service.listEntries(roomId, viewer, { limit: 200 });
   }
 
   /** Just the notices — the room speaking in its own voice. */
@@ -554,7 +549,7 @@ describe('a message for an agent working elsewhere', () => {
       runner,
       collect: { debounceMs: 0, maxEntries: 2 },
     });
-    ({ service, authors, human } = harness);
+    ({ service, authors, human, viewer } = harness);
     published = [];
     const rooms = [1, 2].map((index) =>
       service.createRoom(

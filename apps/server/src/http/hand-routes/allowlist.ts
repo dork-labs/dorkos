@@ -87,6 +87,21 @@ const handshake = ([method, path, reason]: Handshake): HandRouteAllowlistEntry =
 });
 
 /** Every route that stays a hand route, grouped by category. */
+/**
+ * Why the capability catalog stays here (A1 ruling R14): on the mount, a caller
+ * whose space shows them nothing gets a 403, where this route answers the empty list.
+ */
+const CATALOG_MEMBER_VIEW =
+  'The live list of what can be called; its member view differs on the mount';
+
+/** A `GET` health or docs route, with its reason. */
+const healthDocs = (path: string, reason: string): HandRouteAllowlistEntry => ({
+  method: 'GET',
+  path,
+  category: 'health-docs',
+  reason,
+});
+
 export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   // Streams: a response that stays open and sends events as they happen.
   {
@@ -370,24 +385,10 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   },
 
   // Health and the API's own document.
-  {
-    method: 'GET',
-    path: '/api/health',
-    category: 'health-docs',
-    reason: 'The liveness check, answered before anything else is up.',
-  },
-  {
-    method: 'GET',
-    path: '/api/health/deep',
-    category: 'health-docs',
-    reason: 'The deep health check.',
-  },
-  {
-    method: 'GET',
-    path: '/api/openapi.json',
-    category: 'health-docs',
-    reason: 'The OpenAPI document itself.',
-  },
+  healthDocs('/api/health', 'The liveness check, answered before anything else is up.'),
+  healthDocs('/api/health/deep', 'The deep health check.'),
+  healthDocs('/api/openapi.json', 'The OpenAPI document itself.'),
+  healthDocs('/api/capabilities/catalog', CATALOG_MEMBER_VIEW),
   { method: 'ALL', path: '/api/docs', category: 'health-docs', reason: 'The API reference page.' },
   {
     method: 'ALL',

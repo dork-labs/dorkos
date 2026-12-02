@@ -1,5 +1,5 @@
 /**
- * The fixed sentences the chat-connection setup reads refuse with, and the
+ * The fixed sentences the chat-connection setup reads and removal refuse with, and the
  * refusal table the capability mount answers them from (DOR-4978). The hand
  * routes that stay (`routes/relay-adapters.ts` and its neighbours) read the
  * same sentences through `routes/relay-problems.ts`, so a read says the same
@@ -32,4 +32,13 @@ export const RELAY_SETUP_TOOL_REFUSALS: Readonly<Record<string, RelaySetupRefusa
   RELAY_CHAT_ROUTE_NOT_FOUND: { code: 'not_found', detail: BINDING_NOT_FOUND },
   RELAY_CHAT_ROUTES_STARTING: { code: 'temporarily_unavailable', detail: BINDINGS_STARTING },
   RELAY_KINDS_FAILED: { code: 'internal_error', detail: 'Couldn’t list connections. Try again.' },
+  // Removing a connection (`relay-connection-removal.ts`) keeps the hand route's sentences.
+  RELAY_CONNECTION_BUILT_IN: {
+    code: 'invalid_request',
+    detail: 'A built-in connection can’t be removed. Turn it off instead.',
+  },
+  RELAY_CONNECTION_REMOVE_FAILED: {
+    code: 'internal_error',
+    detail: 'Couldn’t remove that connection. Try again.',
+  },
 };

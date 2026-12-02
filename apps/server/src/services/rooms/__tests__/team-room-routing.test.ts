@@ -443,7 +443,7 @@ async function say(w: Wired, text: string): Promise<RoomEntry> {
 
 /** Every message body in the room, oldest first. */
 function bodies(w: Wired): string[] {
-  return w.service.listEntries(w.roomId, w.human, { limit: 100 }).map((entry) => entry.body.text);
+  return w.service.listEntries(w.roomId, w.viewer, { limit: 100 }).map((entry) => entry.body.text);
 }
 
 /** How many turns one agent has been asked for. */

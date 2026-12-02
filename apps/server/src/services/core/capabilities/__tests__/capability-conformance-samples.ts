@@ -65,6 +65,11 @@ export function conformanceRestDeps(): Pick<
         getAdapter: () => undefined,
         getCatalog: () => [],
         getBindingStore: () => undefined,
+        getBindingRouter: () => undefined,
+        // Nothing to remove (`relay.remove_connection`): every id is refused before a hold.
+        listUnparsedEntryIds: () => [],
+        removeAdapter: async () => undefined,
+        resolveAdapterName: (id: string) => id,
       },
     },
     // `/api/program-claims` (DOR-5463): no call here is a program, so the program bar refuses each.
@@ -210,6 +215,7 @@ export function conformanceSampleInputs(
     'sessions.get_settings': { id: 'conformance-not-a-chat-id' },
     'sessions.interrupt': { id: 'conformance-not-a-chat-id' },
     'sessions.stop_task': { id: 'conformance-not-a-chat-id', taskId: 'conformance-task' },
+    'chat.stop_background_work': { id: 'conformance-not-a-chat-id' },
     'sessions.queue': { id: 'conformance-not-a-chat-id' },
     'sessions.report_stream_health': { id: 'conformance-not-a-chat-id' },
     'sessions.get_continue_options': { sessionId: 'conformance-not-a-chat-id' },

@@ -15025,6 +15025,466 @@
         "x-stability": "internal"
       }
     },
+    "/api/extensions/pending-approvals": {
+      "get": {
+        "operationId": "extensions.list_pending_approvals",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "List the mini apps waiting to be turned on",
+        "description": "Every installed mini app waiting for a person to let it run, newest waiting first. One is listed when a person or the marketplace installed it, it is not turned off, it may not run yet, and it was not declined with \"Not now\" at its current path, plugin and version. `sourceLabel` and `why` are display text, never used to decide trust. An agent gets each row without `path`, without any folder in `sourceLabel` and without `requestCode`. One answered while paging, or one whose wait restarts when DorkOS does, can repeat or be missed. A page at a time: pass `nextCursor` back as `cursor` for the next; a cursor this list did not give, or gave another kind of reader, is refused with `400 invalid_request`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the mini apps waiting to be turned on result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingExtensionApprovalsPage"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/extensions/stale-approvals": {
+      "get": {
+        "operationId": "extensions.list_stale_approvals",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "List approvals whose mini app is gone",
+        "description": "Every mini app id that still has a run approval, approved source or permission set recorded although no copy of it is installed anywhere. Settings shows each as \"Folder missing\" with Forget. An agent gets each row without its `path`. By id, Z to A; one forgotten or reinstalled while paging can repeat or be missed. A page at a time: pass `nextCursor` back as `cursor` for the next; a cursor this list did not give, or gave another kind of reader, is refused with `400 invalid_request`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List approvals whose mini app is gone result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaleExtensionApprovalsPage"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/extensions/step-up-risks": {
+      "get": {
+        "operationId": "extensions.list_step_up_risks",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "List the mini apps that keep confirming off",
+        "description": "Each loaded mini app that keeps \"Confirm it’s you\" off, and why: it sits in an agent’s folder (`agent-folder`, with that agent’s name), or its files changed since a person approved them (`changed`). Bounded by the mini apps this computer has loaded, so it is one answer, not pages.",
+        "responses": {
+          "200": {
+            "description": "List the mini apps that keep confirming off result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "risks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "agent-folder",
+                              "changed"
+                            ]
+                          },
+                          "agentName": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "reason"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "risks"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_wifi` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
     "/api/push/vapid-public-key": {
       "get": {
         "operationId": "push.get_vapid_public_key",
@@ -22898,146 +23358,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/extensions/pending-approvals": {
-      "get": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "List extensions waiting to be turned on",
-        "description": "Every installed extension that is waiting for a person to let it run, newest waiting first (DOR-2517). An extension is listed when it was installed by a person or the marketplace (DorkOS’s own never ask), is not turned off, may not run yet, and has not been declined with \"Not now\" at its current path, plugin and version. The Activity inbox draws one row per item. `sourceLabel` and `why` are display text and are never used to decide trust. A caller that may not read the person’s inbox (an agent) gets the list without `path` and without any folder in `sourceLabel`, and its cursors are its own. One answered while paging, or one whose wait restarts when DorkOS does, can repeat or be missed. A page at a time: pass `nextCursor` back as `cursor` for the next; a cursor this list did not give is refused with `400 invalid_request`.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 4096,
-              "description": "The `nextCursor` of the page before; leave it out for the first page."
-            },
-            "required": false,
-            "description": "The `nextCursor` of the page before; leave it out for the first page.",
-            "name": "cursor",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 200,
-              "default": 50,
-              "description": "How many this page holds, 1 to 200."
-            },
-            "required": false,
-            "description": "How many this page holds, 1 to 200.",
-            "name": "limit",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One page of extensions waiting to be turned on",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PendingExtensionApprovalsPage"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: `limit` is out of range, the query has another field, or the cursor was not given by this list",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: the list could not be read",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.listPendingApprovals",
-        "x-stability": "internal"
-      }
-    },
-    "/api/extensions/stale-approvals": {
-      "get": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "List approvals whose extension is no longer installed",
-        "description": "Every extension id that still has a run approval, approved source or permission set recorded although no copy of it is installed anywhere. Settings shows each as \"Folder missing\" with Forget. Paths are only sent to the person, and a cursor is bound to the kind of reader it was given to. By id, Z to A; one forgotten or reinstalled while paging can repeat or be missed. A page at a time: pass `nextCursor` back as `cursor` for the next; a cursor this list did not give is refused with `400 invalid_request`.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 4096,
-              "description": "The `nextCursor` of the page before; leave it out for the first page."
-            },
-            "required": false,
-            "description": "The `nextCursor` of the page before; leave it out for the first page.",
-            "name": "cursor",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 200,
-              "default": 50,
-              "description": "How many this page holds, 1 to 200."
-            },
-            "required": false,
-            "description": "How many this page holds, 1 to 200.",
-            "name": "limit",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One page of the approvals left behind",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StaleExtensionApprovalsPage"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: `limit` is out of range, the query has another field, or the cursor was not given by this list",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: the list could not be read",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.listStaleApprovals",
-        "x-stability": "internal"
-      }
-    },
     "/api/extensions/{id}/media-tickets": {
       "post": {
         "tags": [
@@ -24905,6 +25225,7 @@
                         "extensions.secret",
                         "relay.binding",
                         "relay.allowlist",
+                        "relay.connection-remove",
                         "cloud.link",
                         "cloud.billing",
                         "cloud.delete",
@@ -27916,6 +28237,282 @@
           "hasPage"
         ]
       },
+      "PendingExtensionApprovalsPage": {
+        "type": "object",
+        "properties": {
+          "approvals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PendingExtensionApproval"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `cursor` for the next page; null on the last one."
+          }
+        },
+        "required": [
+          "approvals",
+          "nextCursor"
+        ]
+      },
+      "PendingExtensionApproval": {
+        "type": "object",
+        "properties": {
+          "requestCode": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "plugin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "sourceLabel": {
+            "type": "string"
+          },
+          "runsInServer": {
+            "type": "boolean"
+          },
+          "adds": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "since": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          },
+          "permissions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtensionApprovalPermissions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "added": {
+            "$ref": "#/components/schemas/ExtensionApprovalAdditions"
+          },
+          "agentTools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtensionAgentToolSummary"
+            },
+            "default": []
+          },
+          "agentSkills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtensionAgentSkillSummary"
+            },
+            "default": []
+          },
+          "digest": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "changedFiles": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "default": null
+          },
+          "updatedFrom": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "placesOnly": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version",
+          "plugin",
+          "sourceLabel",
+          "runsInServer",
+          "adds",
+          "since",
+          "why"
+        ]
+      },
+      "ExtensionApprovalAdditions": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "net": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "run": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "agents": {
+            "type": "boolean"
+          },
+          "runtime": {
+            "type": "boolean"
+          },
+          "apps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "default": null,
+        "required": [
+          "net",
+          "run",
+          "agents",
+          "runtime"
+        ]
+      },
+      "ExtensionAgentToolSummary": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "observe",
+              "act",
+              "destructive"
+            ]
+          },
+          "refusedReason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "tier"
+        ]
+      },
+      "ExtensionAgentSkillSummary": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "droppedReason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "StaleExtensionApprovalsPage": {
+        "type": "object",
+        "properties": {
+          "approvals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaleExtensionApproval"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `cursor` for the next page; null on the last one."
+          }
+        },
+        "required": [
+          "approvals",
+          "nextCursor"
+        ]
+      },
+      "StaleExtensionApproval": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The extension id the approval names."
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The folder the approval was given to; null for a caller that is not the person."
+          },
+          "plugin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The plugin that carried it, when it came inside one."
+          }
+        },
+        "required": [
+          "id",
+          "path",
+          "plugin"
+        ]
+      },
       "VapidPublicKeyResponse": {
         "type": "object",
         "properties": {
@@ -29827,282 +30424,6 @@
           "plugin",
           "members",
           "setHash"
-        ]
-      },
-      "PendingExtensionApprovalsPage": {
-        "type": "object",
-        "properties": {
-          "approvals": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PendingExtensionApproval"
-            }
-          },
-          "nextCursor": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Pass as `cursor` for the next page; null on the last one."
-          }
-        },
-        "required": [
-          "approvals",
-          "nextCursor"
-        ]
-      },
-      "PendingExtensionApproval": {
-        "type": "object",
-        "properties": {
-          "requestCode": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string",
-            "minLength": 1
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1
-          },
-          "version": {
-            "type": "string",
-            "minLength": 1
-          },
-          "path": {
-            "type": "string",
-            "minLength": 1
-          },
-          "plugin": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "minLength": 1
-          },
-          "sourceLabel": {
-            "type": "string"
-          },
-          "runsInServer": {
-            "type": "boolean"
-          },
-          "adds": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "since": {
-            "type": "string"
-          },
-          "why": {
-            "type": "string"
-          },
-          "permissions": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ExtensionApprovalPermissions"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "added": {
-            "$ref": "#/components/schemas/ExtensionApprovalAdditions"
-          },
-          "agentTools": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ExtensionAgentToolSummary"
-            },
-            "default": []
-          },
-          "agentSkills": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ExtensionAgentSkillSummary"
-            },
-            "default": []
-          },
-          "digest": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "default": null
-          },
-          "changedFiles": {
-            "type": [
-              "array",
-              "null"
-            ],
-            "items": {
-              "type": "string"
-            },
-            "default": null
-          },
-          "updatedFrom": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "default": null
-          },
-          "placesOnly": {
-            "type": "boolean",
-            "default": false
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "version",
-          "plugin",
-          "sourceLabel",
-          "runsInServer",
-          "adds",
-          "since",
-          "why"
-        ]
-      },
-      "ExtensionApprovalAdditions": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "net": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "run": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "agents": {
-            "type": "boolean"
-          },
-          "runtime": {
-            "type": "boolean"
-          },
-          "apps": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "slots": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "default": null,
-        "required": [
-          "net",
-          "run",
-          "agents",
-          "runtime"
-        ]
-      },
-      "ExtensionAgentToolSummary": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1
-          },
-          "title": {
-            "type": "string",
-            "minLength": 1
-          },
-          "tier": {
-            "type": "string",
-            "enum": [
-              "observe",
-              "act",
-              "destructive"
-            ]
-          },
-          "refusedReason": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "title",
-          "tier"
-        ]
-      },
-      "ExtensionAgentSkillSummary": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1
-          },
-          "droppedReason": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ]
-      },
-      "StaleExtensionApprovalsPage": {
-        "type": "object",
-        "properties": {
-          "approvals": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StaleExtensionApproval"
-            }
-          },
-          "nextCursor": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Pass as `cursor` for the next page; null on the last one."
-          }
-        },
-        "required": [
-          "approvals",
-          "nextCursor"
-        ]
-      },
-      "StaleExtensionApproval": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The extension id the approval names."
-          },
-          "path": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The folder the approval was given to; null for a caller that is not the person."
-          },
-          "plugin": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The plugin that carried it, when it came inside one."
-          }
-        },
-        "required": [
-          "id",
-          "path",
-          "plugin"
         ]
       },
       "ExtensionMediaTicket": {

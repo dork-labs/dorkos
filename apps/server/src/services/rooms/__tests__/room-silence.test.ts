@@ -60,7 +60,7 @@ describe('a room says why an agent did not answer', () => {
   let bo: string;
   let cy: string;
   let di: string;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   /** Who each agent hands off to, for the chain that reaches the ceiling. */
   let nextInChain: Record<string, string>;
 
@@ -72,7 +72,7 @@ describe('a room says why an agent did not answer', () => {
    * @param agentPaths - Who is in the room. One agent by default.
    */
   function open(scripted: ScriptedTurnRunner, agentPaths = ['/agents/ana']): void {
-    ({ service, authors, store, runner, human } = createRoomHarness({
+    ({ service, authors, store, runner, human, viewer } = createRoomHarness({
       agents: bothAgents,
       runner: scripted,
     }));
@@ -106,7 +106,7 @@ describe('a room says why an agent did not answer', () => {
 
   /** Every entry in the room, oldest first. */
   function log(): RoomEntry[] {
-    return service.listEntries(room.id, human, { limit: 200 });
+    return service.listEntries(room.id, viewer, { limit: 200 });
   }
 
   /** Just the notices — the room speaking in its own voice. */

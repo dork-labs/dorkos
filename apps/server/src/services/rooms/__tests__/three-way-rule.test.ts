@@ -122,7 +122,7 @@ describe('the three-way rule — the shape survives a membership change', () => 
     // itself (legitimate, and the owner is not in it), and the second agent
     // arrives afterwards. Refused even though the caller is the owner — the
     // refusal is about the room's shape, not about who asked.
-    const { service, human, ana } = open();
+    const { service, human, ana, viewer } = open();
     const solo = service.createRoom(
       { kind: 'channel', title: 'Scratch', members: [], agentPaths: [] },
       ana
@@ -130,11 +130,11 @@ describe('the three-way rule — the shape survives a membership change', () => 
     expect(() => service.addMember(solo.id, human, { agentPath: '/agents/bo' })).toThrow(
       expect.objectContaining({ code: 'OWNER_MUST_BE_PRESENT' })
     );
-    expect(service.getRoom(solo.id, human)?.members).toHaveLength(1);
+    expect(service.getRoom(solo.id, viewer)?.members).toHaveLength(1);
   });
 
   it('allows it once the owner joins that room', () => {
-    const { service, human, ana, bo } = open();
+    const { service, human, ana, bo, viewer } = open();
     const solo = service.createRoom(
       { kind: 'channel', title: 'Scratch', members: [], agentPaths: [] },
       ana
@@ -143,7 +143,7 @@ describe('the three-way rule — the shape survives a membership change', () => 
     expect(service.addMember(solo.id, human, { agentPath: '/agents/bo' }).authorId).toBe(bo);
     expect(
       service
-        .getRoom(solo.id, human)
+        .getRoom(solo.id, viewer)
         ?.members.map((m) => m.authorId)
         .sort()
     ).toEqual([ana, bo, human].sort());
@@ -164,7 +164,7 @@ describe('the three-way rule — the shape survives a membership change', () => 
   it('refuses taking the owner out of a room two agents share', () => {
     // The other half of the bypass. Without this, the create gate is theatre:
     // the price is paid at creation and taken back one call later.
-    const { service, human, ana } = open();
+    const { service, human, ana, viewer } = open();
     const room = service.createRoom(
       { kind: 'channel', title: 'Pair', members: [human], agentPaths: ['/agents/bo'] },
       ana
@@ -172,28 +172,28 @@ describe('the three-way rule — the shape survives a membership change', () => 
     expect(() => service.removeMember(room.id, human, human)).toThrow(
       expect.objectContaining({ code: 'OWNER_MUST_BE_PRESENT' })
     );
-    expect(service.getRoom(room.id, human)?.members.map((m) => m.authorId)).toContain(human);
+    expect(service.getRoom(room.id, viewer)?.members.map((m) => m.authorId)).toContain(human);
   });
 
   it('leaves the way out open — one agent out, and the person may go', () => {
-    const { service, human, ana, bo } = open();
+    const { service, human, ana, bo, viewer } = open();
     const room = service.createRoom(
       { kind: 'channel', title: 'Pair', members: [human], agentPaths: ['/agents/bo'] },
       ana
     );
     service.removeMember(room.id, human, bo);
     service.removeMember(room.id, human, human);
-    expect(service.getRoom(room.id, human)?.members.map((m) => m.authorId)).toEqual([ana]);
+    expect(service.getRoom(room.id, viewer)?.members.map((m) => m.authorId)).toEqual([ana]);
   });
 
   it('never gets in the way of a room with one agent in it', () => {
-    const { service, human, ana } = open();
+    const { service, human, ana, viewer } = open();
     const room = service.createRoom(
       { kind: 'channel', title: 'Solo', members: [], agentPaths: ['/agents/ana'] },
       human
     );
     service.removeMember(room.id, human, human);
-    expect(service.getRoom(room.id, human)?.members.map((m) => m.authorId)).toEqual([ana]);
+    expect(service.getRoom(room.id, viewer)?.members.map((m) => m.authorId)).toEqual([ana]);
   });
 
   it('lets an agent re-open a group DM the owner archived — accepted, and pinned', () => {
@@ -229,7 +229,7 @@ describe('a DM never widens under a membership change', () => {
     // apology notices: every member of a DM is seeded `always`, so Ana's answer
     // triggered Bo and Bo's answer triggered Ana until the cascade guard stopped
     // it. Nobody had changed a setting; adding a member had changed the reach.
-    const { service, human, runner } = open();
+    const { service, human, runner, viewer } = open();
     const dm = service.createRoom(
       { kind: 'dm', title: 'Ana', members: [], agentPaths: ['/agents/ana'] },
       human
@@ -243,7 +243,7 @@ describe('a DM never widens under a membership change', () => {
       '/agents/ana',
       '/agents/bo',
     ]);
-    const log = service.listEntries(dm.id, human, { limit: 50 });
+    const log = service.listEntries(dm.id, viewer, { limit: 50 });
     expect(log.filter((entry) => entry.kind === 'notice')).toEqual([]);
     expect(log.map((entry) => entry.body.text)).toEqual([
       'hello',
@@ -255,13 +255,13 @@ describe('a DM never widens under a membership change', () => {
   it('keeps every member on the seed the addition did not change', () => {
     // The reach changed, not the policy — which is exactly why a policy check
     // could not have caught it. The modes are identical before and after.
-    const { service, human } = open();
+    const { service, human, viewer } = open();
     const dm = service.createRoom(
       { kind: 'dm', title: 'Ana', members: [], agentPaths: ['/agents/ana'] },
       human
     );
     service.addMember(dm.id, human, { agentPath: '/agents/bo' });
-    expect(service.getRoom(dm.id, human)?.members.map((member) => member.responseMode)).toEqual([
+    expect(service.getRoom(dm.id, viewer)?.members.map((member) => member.responseMode)).toEqual([
       'always',
       'always',
       'always',
@@ -389,7 +389,7 @@ describe('an unrecognized room kind fails closed', () => {
     // stored row, so this is the case that would go red if the restraint were
     // written `=== 'dm'` — a corrupt row would then be read as a channel, and
     // the two `always` members would answer each other the way a DM used to.
-    const { service, db, human, runner } = open();
+    const { service, db, human, runner, viewer } = open();
     const room = service.createRoom(
       { kind: 'dm', title: 'Pair', members: [], agentPaths: ['/agents/ana', '/agents/bo'] },
       human
@@ -401,7 +401,7 @@ describe('an unrecognized room kind fails closed', () => {
 
     expect(runner.turns).toHaveLength(2);
     expect(
-      service.listEntries(room.id, human, { limit: 50 }).filter((entry) => entry.kind === 'notice')
+      service.listEntries(room.id, viewer, { limit: 50 }).filter((entry) => entry.kind === 'notice')
     ).toEqual([]);
   });
 

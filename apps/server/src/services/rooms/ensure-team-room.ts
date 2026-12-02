@@ -47,6 +47,9 @@ import { DORKBOT_AGENT_NAME } from '../mesh/ensure-dorkbot.js';
 import { CHANNEL_RESPONSE_MODE } from './room-roster.js';
 import { seedTeamBoard as teamBoardContent } from './team-board.js';
 import type { RoomService } from './room-service.js';
+import { authorRoomViewer } from '../core/member-checks/member-gate.js';
+import { roomAuthorFactsById } from './service/room-author-facts.js';
+import { roomWorkSpace } from './service/room-work-space.js';
 
 /**
  * The key #team answers to for the life of the install. Never derived from the
@@ -345,7 +348,12 @@ function syncDefaultAgent(deps: TeamRoomDeps, room: Room): void {
 
   let roster: readonly RoomRosterEntry[];
   try {
-    roster = deps.service.getRoom(room.id, deps.operatorAuthorId())?.members ?? [];
+    // G8a PR 4: moves to services/rooms/service/owner-room-viewer-or-wait.ts with the writes.
+    const viewer = authorRoomViewer(
+      roomAuthorFactsById(deps.service.authorRegistry, deps.operatorAuthorId()),
+      roomWorkSpace()
+    );
+    roster = deps.service.getRoom(room.id, viewer)?.members ?? [];
   } catch (err) {
     logger.warn('[Rooms] could not read the team room roster', {
       error: err instanceof Error ? err.message : String(err),

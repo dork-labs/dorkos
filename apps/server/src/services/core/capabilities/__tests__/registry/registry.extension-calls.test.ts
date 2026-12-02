@@ -175,7 +175,7 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
     );
   });
 
-  it('pins the exact set of surfaces with any network mode: the pause, the two chat stops, a person’s four to-do writes, the credits answer and twenty-four handler-rules doors', () => {
+  it('pins the exact set of surfaces with any network mode: the pause, the three chat stops, a person’s four to-do writes, the credits answer and twenty-four handler-rules doors', () => {
     const declaring = composeCapabilityRegistryForDocs()
       .capabilities.filter((capability) => capability.wifi !== undefined)
       .map((capability) => [
@@ -188,6 +188,13 @@ describe('only a reviewed list runs from Wi-Fi, each in its one mode (ADR 261125
       .sort(([a], [b]) => String(a).localeCompare(String(b)));
     expect(declaring).toEqual([
       ['agent.pause', 'lowers-power', 'post', '/api/agents/{agentId}/pause', undefined],
+      [
+        'chat.stop_background_work',
+        'lowers-power',
+        'post',
+        '/api/sessions/{sessionId}/background-stops',
+        'person',
+      ],
       [
         'config.set_default_agent',
         'handler-rules',
@@ -424,6 +431,7 @@ describe('a confirm-first hold is a reviewed list’s alone (ADR 261125-114705, 
       ['mcp.replace_global_server', 'front-door'],
       ['program.create', 'front-door'],
       ['program.update', 'front-door'],
+      ['relay.remove_connection', 'front-door'],
     ]);
     expect(Object.fromEntries(declaring)).toEqual(Object.fromEntries(CONFIRM_FIRST_CAPABILITY_IDS));
   });

@@ -44,6 +44,7 @@ import {
   type RoomAuthor,
 } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/registry.js';
+import { roomViewerFor, type RoomViewer } from '../../core/member-checks/member-gate.js';
 import { PERSON_DOOR_SENTENCES, roomRefusalCode } from './person-door-refusals.js';
 
 /** What the read-state door needs. */
@@ -59,7 +60,7 @@ export interface ReadStateDoorDeps {
     ): ReadCursor;
   };
   /** The room service's own cursor write, with its membership checks and broadcast. */
-  readonly setRoomCursor: (roomId: string, authorId: string, lastReadSeq: number) => void;
+  readonly setRoomCursor: (roomId: string, viewer: RoomViewer, lastReadSeq: number) => void;
   /** Tell the welcome-back greeter a person is here; never throws, never waits. */
   readonly personSeen: (authorId: string) => void;
 }
@@ -179,7 +180,8 @@ export const advanceReadCursorCapability = defineCapability({
     // person did, and the write is about to become it (team-room-home §D5.2).
     doors.personSeen(reader.id);
     if (kind !== 'room') return doors.cursors.advance(reader.id, kind, id, lastReadSeq);
-    roomCursorWrite(() => doors.setRoomCursor(id, reader.id, lastReadSeq));
+    const viewer = roomViewerFor({ door: 'capability', context }, 'read', { authorId: reader.id });
+    roomCursorWrite(() => doors.setRoomCursor(id, viewer, lastReadSeq));
     // Read back: the room service answers a membership, this door a cursor.
     const cursor = doors.cursors.get(reader.id, 'room', id);
     if (!cursor) throw new Error('a room read cursor vanished as it was written');

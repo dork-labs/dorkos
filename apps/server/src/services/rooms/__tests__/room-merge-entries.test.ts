@@ -68,12 +68,12 @@ describe('merge entries', () => {
   let authors: AuthorRegistry;
   let runner: ScriptedTurnRunner;
   let room: RoomWithRoster;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let ana: string;
   let ben: string;
 
   beforeEach(() => {
-    ({ service, authors, runner, human } = createRoomHarness({
+    ({ service, authors, runner, human, viewer } = createRoomHarness({
       agents,
       runner: scriptedRunner(() => 'on it'),
       maxAgentDepth: MAX_AGENT_DEPTH,
@@ -93,7 +93,7 @@ describe('merge entries', () => {
 
   /** Every entry in the room, oldest first. */
   function log(): RoomEntry[] {
-    return service.listEntries(room.id, human, { limit: 200 });
+    return service.listEntries(room.id, viewer, { limit: 200 });
   }
 
   /** Announce one merge, as `RoomMergeService` does. */
@@ -176,9 +176,9 @@ describe('merge entries', () => {
     // wants to see the room surface for, unlike a reaction, which deliberately
     // does not move it. What a merge must not do is take a TURN, and the tests
     // above are where that is proved.
-    const before = service.getRoom(room.id, human)?.lastActivityAt;
+    const before = service.getRoom(room.id, viewer)?.lastActivityAt;
     const entry = announce();
-    const after = service.getRoom(room.id, human)?.lastActivityAt;
+    const after = service.getRoom(room.id, viewer)?.lastActivityAt;
 
     expect(entry.seq).toBeGreaterThan(0);
     expect(after).toBeDefined();

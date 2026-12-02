@@ -7,7 +7,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { formatRoomContext } from '../../../runtimes/shared/room-context-block.js';
 import type { ProjectableAttachment } from '../../room-context.js';
 import { RoomStore } from '../../room-store.js';
-import { outcomeRunner, scriptedRunner } from '../room-test-harness.js';
+import { outcomeRunner, scriptedRunner, viewerOf } from '../room-test-harness.js';
 
 import {
   ana,
@@ -72,7 +72,7 @@ describe('the room context a trigger derives', () => {
       });
       await say('who is around?');
       const written = service
-        .listEntries(room.id, human, { limit: 50 })
+        .listEntries(room.id, viewerOf(service, human), { limit: 50 })
         .filter((entry) => entry.kind === 'notice');
       expect(written.map((entry) => entry.body.subjectAuthorId).sort()).toEqual([ana, bo].sort());
 

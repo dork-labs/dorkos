@@ -123,6 +123,8 @@ export const STEP_UP_ACTION_KINDS = [
   'relay.binding',
   /** Let someone approve or message your agents on a chat app (DOR-4355). */
   'relay.allowlist',
+  /** Remove a chat connection and forget its chats (DOR-4978). */
+  'relay.connection-remove',
   /** Link this computer to an account. */
   'cloud.link',
   /** Open an account billing action. */

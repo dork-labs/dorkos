@@ -83,7 +83,7 @@ function seatOf(harness: RoomHarness): string | null {
 function modeOf(harness: RoomHarness, agentPath: string, displayName: string): string | undefined {
   const authorId = harness.authors.resolveAgent(agentPath, displayName).id;
   return harness.service
-    .getRoom(teamRoom(harness).id, harness.human)
+    .getRoom(teamRoom(harness).id, harness.viewer)
     ?.members.find((m) => m.authorId === authorId)?.responseMode;
 }
 
@@ -173,9 +173,9 @@ describe('opening #team', () => {
     const harness = install();
 
     ensureTeamRoom(harness.deps);
-    const first = harness.service.getRoom(teamRoom(harness).id, harness.human)?.members ?? [];
+    const first = harness.service.getRoom(teamRoom(harness).id, harness.viewer)?.members ?? [];
     ensureTeamRoom(harness.deps);
-    const second = harness.service.getRoom(teamRoom(harness).id, harness.human)?.members ?? [];
+    const second = harness.service.getRoom(teamRoom(harness).id, harness.viewer)?.members ?? [];
 
     expect(second.map((m) => m.authorId).sort()).toEqual(first.map((m) => m.authorId).sort());
   });
@@ -185,7 +185,7 @@ describe('opening #team', () => {
 
     ensureTeamRoom(harness.deps);
 
-    const room = harness.service.getRoom(teamRoom(harness).id, harness.human);
+    const room = harness.service.getRoom(teamRoom(harness).id, harness.viewer);
     const dorkbot = harness.authors.resolveAgent(DORKBOT, 'DorkBot').id;
     expect(room?.members.map((m) => m.authorId)).toEqual(
       expect.arrayContaining([harness.human, dorkbot])
@@ -294,7 +294,7 @@ describe('a newly created agent', () => {
 
     const nova = harness.authors.resolveAgent(NOVA, 'Nova').id;
     const member = harness.service
-      .getRoom(teamRoom(harness).id, harness.human)
+      .getRoom(teamRoom(harness).id, harness.viewer)
       ?.members.find((m) => m.authorId === nova);
     expect(member?.responseMode).toBe('engaged');
   });
@@ -311,11 +311,11 @@ describe('a newly created agent', () => {
   it('costs nothing when the agent is not registered here', () => {
     const harness = install();
     ensureTeamRoom(harness.deps);
-    const before = harness.service.getRoom(teamRoom(harness).id, harness.human)?.members.length;
+    const before = harness.service.getRoom(teamRoom(harness).id, harness.viewer)?.members.length;
 
     expect(() => joinTeamRoom(harness.deps, '/agents/nobody')).not.toThrow();
 
-    expect(harness.service.getRoom(teamRoom(harness).id, harness.human)?.members.length).toBe(
+    expect(harness.service.getRoom(teamRoom(harness).id, harness.viewer)?.members.length).toBe(
       before
     );
   });
@@ -548,7 +548,7 @@ describe('the default agent holds the always membership', () => {
 
     expect(
       harness.service
-        .getRoom(ordinary.id, harness.human)
+        .getRoom(ordinary.id, harness.viewer)
         ?.members.find((m) => m.authorId === dorkbot)?.responseMode
     ).toBe('engaged');
   });
@@ -573,7 +573,7 @@ describe('the default agent holds the always membership', () => {
 
     expect(() => ensureTeamRoom(harness.deps)).not.toThrow();
 
-    const room = harness.service.getRoom(teamRoom(harness).id, harness.human);
+    const room = harness.service.getRoom(teamRoom(harness).id, harness.viewer);
     expect(room?.members.map((m) => m.authorId)).toEqual([harness.human]);
   });
 });
@@ -682,7 +682,7 @@ describe('#team is a system room', () => {
     );
     expect(harness.store.getRoom(roomId)?.slug).toBe('team');
     expect(
-      harness.service.getRoom(roomId, harness.human)?.members.map((m) => m.authorId)
+      harness.service.getRoom(roomId, harness.viewer)?.members.map((m) => m.authorId)
     ).toContain(harness.human);
   });
 
@@ -695,7 +695,7 @@ describe('#team is a system room', () => {
     harness.service.removeMember(roomId, harness.human, agent);
 
     expect(
-      harness.service.getRoom(roomId, harness.human)?.members.map((m) => m.authorId)
+      harness.service.getRoom(roomId, harness.viewer)?.members.map((m) => m.authorId)
     ).not.toContain(agent);
   });
 
@@ -745,7 +745,7 @@ describe('#team is a system room', () => {
       harness.service.removeMember(ordinary.id, harness.human, harness.human)
     ).not.toThrow();
     expect(
-      harness.service.getRoom(ordinary.id, harness.human)?.members.map((m) => m.authorId)
+      harness.service.getRoom(ordinary.id, harness.viewer)?.members.map((m) => m.authorId)
     ).toEqual([dorkbot]);
   });
 });

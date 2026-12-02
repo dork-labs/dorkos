@@ -17,7 +17,8 @@
  * - {@link forgetStaleApproval} clears the approval of an id that is no longer
  *   installed anywhere.
  *
- * Both are person-only at the route ({@link module:routes/extensions-removal});
+ * Both are person-only capabilities on the mount (`extensions.remove`,
+ * `extensions.forget_approval`, `../http-capabilities/`);
  * nothing here checks who is asking.
  *
  * ## What Remove will not delete

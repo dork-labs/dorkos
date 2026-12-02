@@ -389,7 +389,7 @@ describe('an agent relaying a mini app’s reply to another agent', () => {
       }
       return { text: null };
     });
-    const { service, human } = createRoomHarness({ agents, runner });
+    const { service, human, viewer } = createRoomHarness({ agents, runner });
     rooms.service = service;
     const appRoom = service.createRoom(
       { kind: 'channel', title: 'Inbox', members: [], agentPaths: ['/agents/ana'] },
@@ -409,7 +409,7 @@ describe('an agent relaying a mini app’s reply to another agent', () => {
     );
     await settleUntil(() => seen.some((r) => r.agentPath === '/agents/ana'), 'Ana answered');
     await settleUntil(
-      () => service.readHistory(summaryRoom.id, human, { limit: 10 }).length >= 1,
+      () => service.readHistory(summaryRoom.id, viewer, { limit: 10 }).length >= 1,
       'Ana posted the summary'
     );
 

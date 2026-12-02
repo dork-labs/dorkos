@@ -187,6 +187,7 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
       'POST /api/agents/:agentId/pause',
       'POST /api/sessions/:sessionId/interrupt',
       'DELETE /api/sessions/:sessionId/tasks/:taskId',
+      'POST /api/sessions/:sessionId/background-stops',
       'POST /api/todos',
       'PATCH /api/todos/:id',
       'PATCH /api/todo-promises/:id',

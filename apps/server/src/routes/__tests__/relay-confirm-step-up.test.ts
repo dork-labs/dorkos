@@ -57,6 +57,8 @@ import { resetHeldStepUpsForTests } from '../../services/core/auth/step-up/step-
 import { AdapterError, type AdapterManager } from '../../services/relay/adapter-manager.js';
 import { confirmReason, registerConfirmReferencesRoute } from '../relay-adapter-http.js';
 import { createStepUpRoutes, type StepUpRouteDeps } from '../step-up.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { relaySetupReadDomain } from '../../services/relay/setup-reads/relay-setup-read-capabilities.js';
 
 const target = swappableServer();
 const OWN_ORIGIN = 'http://localhost:4242';
@@ -304,5 +306,72 @@ describe('Confirm this setting, with "Confirm it’s you"', () => {
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('person_only');
     expect(confirmReferences).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Removing a connection (`relay.remove_connection`, A1 ruling R6): once an owner
+ * exists, the person's removal waits for "Confirm it's you", and only the
+ * owner's password runs it. The hand route asked nobody: a deliberate tightening.
+ */
+describe('Remove a connection, with "Confirm it’s you"', () => {
+  const removeAdapter = vi.fn(async () => undefined);
+  function removalApp(headers: Record<string, string> = {}) {
+    const connections = {
+      getAdapter: (id: string) =>
+        id === 'wh' ? { config: { id: 'wh', type: 'webhook', label: 'Deploy hooks' } } : undefined,
+      listUnparsedEntryIds: () => [],
+      resolveAdapterName: () => 'Deploy hooks',
+      removeAdapter,
+    };
+    const server = target.mount(
+      honoGroupListener(
+        [
+          capabilityGroup(relaySetupReadDomain, {
+            relaySetupReadDeps: { adapterManager: connections as never },
+          }),
+          { path: '/api/step-up', routes: createStepUpRoutes(stepUpDeps) },
+        ],
+        {
+          before: async (c, next) => {
+            c.set('user', OWNER);
+            await next();
+          },
+        }
+      )
+    );
+    return {
+      server,
+      ask: () =>
+        request(server).delete('/api/relay/adapters/wh').set('Origin', OWN_ORIGIN).set(headers),
+    };
+  }
+  afterEach(() => removeAdapter.mockClear());
+
+  it('holds the owner’s removal, then removes it once the password passes', async () => {
+    const { server, ask } = removalApp();
+    const held = await ask();
+    expect(held.status).toBe(428);
+    expect(removeAdapter).not.toHaveBeenCalled();
+    const id = StepUpRequiredBodySchema.parse(held.body).heldActionId;
+    const wrong = await request(server)
+      .post(`/api/step-up/${id}/password`)
+      .set('Origin', OWN_ORIGIN)
+      .send({ password: 'not it' });
+    expect(wrong.body.ok).not.toBe(true);
+    expect(removeAdapter).not.toHaveBeenCalled();
+    const res = await request(server)
+      .post(`/api/step-up/${id}/password`)
+      .set('Origin', OWN_ORIGIN)
+      .send({ password: PASSWORD });
+    expect(res.body).toMatchObject({ ok: true, status: 200, result: { ok: true } });
+    expect(removeAdapter).toHaveBeenCalledExactlyOnceWith('wh', { forgetHistory: true });
+  });
+
+  it('refuses an agent before anything is held', async () => {
+    const res = await removalApp({ 'x-dorkos-agent': 'agent-token-abc' }).ask();
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('person_only');
+    expect(removeAdapter).not.toHaveBeenCalled();
   });
 });

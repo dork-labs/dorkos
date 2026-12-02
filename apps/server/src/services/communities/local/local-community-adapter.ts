@@ -119,6 +119,7 @@ import { logger } from '../../../lib/logger.js';
 import { eventFanOut } from '../../core/event-fan-out.js';
 import { RoomError } from '../../rooms/room-errors.js';
 import { PushStream } from '../push-stream.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 import type { RoomService } from '../../rooms/room-service.js';
 import type { RoomStore } from '../../rooms/room-store.js';
 import { mintLocalCursor, readLocalCursor } from './local-cursor.js';
@@ -151,6 +152,11 @@ export interface LocalCommunityAdapterDeps {
    * server start.
    */
   resolveIdentity: () => string;
+  /**
+   * The connected identity's room viewer, for the reads (spec `member-checks` §8.4): the
+   * operator's, made by `register-local-community.ts`. Resolved per call, like the identity.
+   */
+  resolveViewer: () => RoomViewer;
 }
 
 /** One live room subscription, and the handle that tears its producer down. */
@@ -275,13 +281,13 @@ export class LocalCommunityAdapter implements CommunityAdapter {
     // Archived rooms are listed, not hidden: `archived` is a state the port
     // carries on the room, and an archived room still reads. A consumer that
     // wants only live rooms filters on the flag it was given.
-    const rooms = this.deps.service.listRooms(this.identity(), { includeArchived: true });
+    const rooms = this.deps.service.listRooms(this.viewer(), { includeArchived: true });
     return rooms.map((room) => toCommunityRoom(this.community, room, room.unreadCount));
   }
 
   async getRoom(roomId: string, context?: CommunityReadContext): Promise<CommunityRoom | null> {
     requireHumanReader(this.community, context, 'getRoom');
-    const room = this.deps.service.getRoom(roomId, this.identity());
+    const room = this.deps.service.getRoom(roomId, this.viewer());
     return room ? this.projectRoom(room) : null;
   }
 
@@ -376,7 +382,7 @@ export class LocalCommunityAdapter implements CommunityAdapter {
   ): AsyncIterable<CommunityRoomEvent> {
     requireHumanReader(this.community, context, 'subscribeRoom');
     const identity = this.identity();
-    const room = this.deps.service.getRoom(roomId, identity);
+    const room = this.deps.service.getRoom(roomId, this.viewer());
     // The port's own refusal, not a local one, and the SAME refusal for "no
     // such room" and "not visible to you" — `getRoom` collapsed them one line
     // above, exactly as `requireVisibleRoom` does, and
@@ -447,7 +453,7 @@ export class LocalCommunityAdapter implements CommunityAdapter {
   ): Promise<CommunityEntryPage> {
     requireHumanReader(this.community, opts, 'listEntries');
     const identity = this.identity();
-    if (!this.deps.service.getRoom(roomId, identity)) return { entries: [], nextCursor: null };
+    if (!this.deps.service.getRoom(roomId, this.viewer())) return { entries: [], nextCursor: null };
     const afterSeq =
       opts.cursor === undefined
         ? 0
@@ -546,7 +552,7 @@ export class LocalCommunityAdapter implements CommunityAdapter {
 
   async listMembers(roomId: string, context?: CommunityReadContext): Promise<CommunityMember[]> {
     requireHumanReader(this.community, context, 'listMembers');
-    const room = this.deps.service.getRoom(roomId, this.identity());
+    const room = this.deps.service.getRoom(roomId, this.viewer());
     return (room?.members ?? []).map((member) => toCommunityMember(this.community, member));
   }
 
@@ -680,7 +686,7 @@ export class LocalCommunityAdapter implements CommunityAdapter {
    */
   async setReadCursor(roomId: string, cursor: CommunityCursor): Promise<void> {
     const seq = readLocalCursor(this.community, roomId, cursor, this.deps.service.maxSeq(roomId));
-    this.deps.service.setReadCursor(roomId, this.identity(), seq);
+    this.deps.service.setReadCursor(roomId, this.viewer(), seq);
   }
 
   // --- Invites -------------------------------------------------------------
@@ -764,7 +770,7 @@ export class LocalCommunityAdapter implements CommunityAdapter {
     payload?: CommunityPresencePayload
   ): Promise<void> {
     const identity = this.identity();
-    const room = this.deps.service.getRoom(roomId, identity);
+    const room = this.deps.service.getRoom(roomId, this.viewer());
     if (!room) {
       // A room this identity cannot see must not become a room it can be heard
       // in — the same collapse `subscribeRoom` makes, for the same reason.
@@ -783,6 +789,12 @@ export class LocalCommunityAdapter implements CommunityAdapter {
   /** The connected identity, resolved per call so a change in ownership binds now. */
   private identity(): string {
     return this.deps.resolveIdentity();
+  }
+
+  /** The connected identity's room viewer, for the reads. */
+  private viewer(): RoomViewer {
+    // G8a PR 4: moves to services/rooms/service/owner-room-viewer-or-wait.ts with the writes.
+    return this.deps.resolveViewer();
   }
 
   /** Project a room, computing the unread count this identity is owed. */
@@ -934,7 +946,7 @@ export class LocalCommunityAdapter implements CommunityAdapter {
     // id, title and topic of rooms it cannot list, the operator's own direct
     // messages included. `service.getRoom` is the shipped visibility rule and it
     // keeps the stream inside the same fence `listRooms` draws.
-    const room = this.deps.service.getRoom(roomId, this.identity());
+    const room = this.deps.service.getRoom(roomId, this.viewer());
     if (!room) return;
     this.announce(roomId, room);
 
@@ -968,7 +980,7 @@ export class LocalCommunityAdapter implements CommunityAdapter {
    * @param roomId - The room whose roster changed.
    */
   private onMembershipChanged(roomId: string): void {
-    const room = this.deps.service.getRoom(roomId, this.identity());
+    const room = this.deps.service.getRoom(roomId, this.viewer());
     if (!room && this.roomStreams.has(roomId)) this.closeRoom(roomId, 'access-revoked');
     if (this.listStreams.size === 0) return;
 
@@ -1029,7 +1041,7 @@ export class LocalCommunityAdapter implements CommunityAdapter {
   private seedVisible(): void {
     this.visible.clear();
     try {
-      for (const room of this.deps.service.listRooms(this.identity(), { includeArchived: true })) {
+      for (const room of this.deps.service.listRooms(this.viewer(), { includeArchived: true })) {
         this.visible.add(room.id);
       }
     } catch (err) {

@@ -137,7 +137,7 @@ describe('mention spans survive the write and read back', () => {
       '/agents/ana': { name: 'ana', displayName: 'Ana', responseMode: 'silent' },
       '/agents/bo': { name: 'bo', displayName: 'Bo', responseMode: 'silent' },
     });
-    const { service, human } = createRoomHarness({ agents });
+    const { service, human, viewer } = createRoomHarness({ agents });
     const room = service.createRoom(
       { kind: 'channel', title: 'Spans', members: [], agentPaths: [] },
       human
@@ -161,7 +161,7 @@ describe('mention spans survive the write and read back', () => {
 
     // The row, read back through the deserializing path, carries the same spans.
     const reread = service
-      .listEntries(room.id, human, { limit: 10 })
+      .listEntries(room.id, viewer, { limit: 10 })
       .find((entry) => entry.id === written.id);
     expect(reread?.mentionSpans).toEqual(expected);
     expect(reread?.mentions).toEqual([ana, bo]);

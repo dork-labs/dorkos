@@ -26,6 +26,7 @@ import type {
 } from '@dorkos/extension-api';
 import type { RoomEntry, RoomWithRoster } from '@dorkos/shared/room-schemas';
 import type { TurnMarks } from '../../core/turn-power/turn-marks.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 import type { AuthorRecord, RoomService } from '../../rooms/index.js';
 import { RoomError } from '../../rooms/index.js';
 import type { ReadCursorService } from '../../core/read-cursor-service.js';
@@ -99,7 +100,7 @@ export class ExtensionRoomThreads {
    * @param extensionId - The mini app.
    * @param viewer - The person.
    */
-  listRooms(extensionId: string, viewer: AuthorRecord): RoomRef[] {
+  listRooms(extensionId: string, viewer: RoomViewer): RoomRef[] {
     const rooms = this.deps.rooms();
     return allowedRoomIds(extensionId).flatMap((roomId) => {
       const room = this.readableRoom(rooms, roomId, viewer);
@@ -118,7 +119,7 @@ export class ExtensionRoomThreads {
    */
   readThread(
     extensionId: string,
-    viewer: AuthorRecord,
+    viewer: RoomViewer,
     roomId: string,
     rootEntryId: string
   ): RoomThread {
@@ -127,8 +128,8 @@ export class ExtensionRoomThreads {
     return {
       roomId: room.id,
       roomTitle: roomTitle(room),
-      root: toEntryView(root, authors, viewer.id),
-      replies: replies.map((entry) => toEntryView(entry, authors, viewer.id)),
+      root: toEntryView(root, authors, viewer.authorId),
+      replies: replies.map((entry) => toEntryView(entry, authors, viewer.authorId)),
       unreadCount: this.countUnread(viewer, roomId, rootEntryId, replies),
     };
   }
@@ -149,7 +150,7 @@ export class ExtensionRoomThreads {
    */
   reply(
     extensionId: string,
-    viewer: AuthorRecord,
+    viewer: RoomViewer,
     roomId: string,
     rootEntryId: string,
     text: string,
@@ -169,14 +170,14 @@ export class ExtensionRoomThreads {
     try {
       posted = this.deps
         .rooms()
-        .post(roomId, { authorId: viewer.id, text, replyTo: rootEntryId }, false, {
+        .post(roomId, { authorId: viewer.authorId, text, replyTo: rootEntryId }, false, {
           marks: MINI_APP_REPLY_MARKS,
           ...(heldToDefault ? { heldToDefault: true as const } : {}),
         });
     } catch (err) {
       fromRoomError(err);
     }
-    return toEntryView(posted, this.authorsOf([posted]), viewer.id);
+    return toEntryView(posted, this.authorsOf([posted]), viewer.authorId);
   }
 
   /**
@@ -190,7 +191,7 @@ export class ExtensionRoomThreads {
    */
   unreadCounts(
     extensionId: string,
-    viewer: AuthorRecord,
+    viewer: RoomViewer,
     roomId: string,
     rootEntryIds: readonly string[]
   ): Record<string, number> {
@@ -216,12 +217,12 @@ export class ExtensionRoomThreads {
    * @param rootEntryId - The thread.
    * @throws {ExtensionRoomError} When the room is not allowed or cannot be read.
    */
-  markRead(extensionId: string, viewer: AuthorRecord, roomId: string, rootEntryId: string): void {
+  markRead(extensionId: string, viewer: RoomViewer, roomId: string, rootEntryId: string): void {
     const { root, replies } = this.load(extensionId, viewer, roomId, rootEntryId);
     const newest = replies.at(-1)?.seq ?? root.seq;
     this.deps
       .cursors()
-      .advance(viewer.id, 'room-thread', threadCursorId(roomId, rootEntryId), newest);
+      .advance(viewer.authorId, 'room-thread', threadCursorId(roomId, rootEntryId), newest);
   }
 
   /**
@@ -235,7 +236,7 @@ export class ExtensionRoomThreads {
    */
   requireThread(
     extensionId: string,
-    viewer: AuthorRecord,
+    viewer: RoomViewer,
     roomId: string,
     rootEntryId: string
   ): void {
@@ -255,7 +256,7 @@ export class ExtensionRoomThreads {
   }
 
   /** The room, when it is allowed for this mini app and the person can read it. */
-  private requireRoom(extensionId: string, viewer: AuthorRecord, roomId: string): RoomWithRoster {
+  private requireRoom(extensionId: string, viewer: RoomViewer, roomId: string): RoomWithRoster {
     if (!isRoomAllowed(extensionId, roomId)) {
       throw new ExtensionRoomError(
         'room_not_allowed',
@@ -270,20 +271,20 @@ export class ExtensionRoomThreads {
   /** The room, its thread root and newest replies (oldest first). */
   private load(
     extensionId: string,
-    viewer: AuthorRecord,
+    viewer: RoomViewer,
     roomId: string,
     rootEntryId: string
   ): { room: RoomWithRoster; root: RoomEntry; replies: RoomEntry[] } {
     const room = this.requireRoom(extensionId, viewer, roomId);
     const rooms = this.deps.rooms();
     try {
-      const root = rooms.readEntry(roomId, viewer.id, rootEntryId);
+      const root = rooms.readEntry(roomId, viewer, rootEntryId);
       // A reply is not a thread: threads hang off top-level entries only.
       if (!root || root.threadRootEntryId !== null) {
         throw new ExtensionRoomError('not_found', 'No such room or thread.');
       }
       const replies = rooms
-        .readHistory(roomId, viewer.id, {
+        .readHistory(roomId, viewer, {
           limit: THREAD_REPLIES_MAX,
           threadRootEntryId: rootEntryId,
         })
@@ -299,12 +300,12 @@ export class ExtensionRoomThreads {
   private readableRoom(
     rooms: RoomService,
     roomId: string,
-    viewer: AuthorRecord
+    viewer: RoomViewer
   ): RoomWithRoster | null {
     try {
-      const room = rooms.getRoom(roomId, viewer.id);
+      const room = rooms.getRoom(roomId, viewer);
       if (!room || room.archived) return null;
-      rooms.requireMembership(roomId, viewer.id);
+      rooms.requireMembership(roomId, viewer);
       return room;
     } catch (err) {
       if (err instanceof RoomError) return null;
@@ -317,17 +318,19 @@ export class ExtensionRoomThreads {
    * the room's cursor (reading the room in the app) and the thread's own.
    */
   private countUnread(
-    viewer: AuthorRecord,
+    viewer: RoomViewer,
     roomId: string,
     rootEntryId: string,
     replies: readonly RoomEntry[]
   ): number {
     const cursors = this.deps.cursors();
     const readTo = Math.max(
-      cursors.get(viewer.id, 'room', roomId)?.lastReadSeq ?? 0,
-      cursors.get(viewer.id, 'room-thread', threadCursorId(roomId, rootEntryId))?.lastReadSeq ?? 0
+      cursors.get(viewer.authorId, 'room', roomId)?.lastReadSeq ?? 0,
+      cursors.get(viewer.authorId, 'room-thread', threadCursorId(roomId, rootEntryId))
+        ?.lastReadSeq ?? 0
     );
-    return replies.filter((entry) => entry.seq > readTo && entry.authorId !== viewer.id).length;
+    return replies.filter((entry) => entry.seq > readTo && entry.authorId !== viewer.authorId)
+      .length;
   }
 
   /** Every author these entries name, in one read. */

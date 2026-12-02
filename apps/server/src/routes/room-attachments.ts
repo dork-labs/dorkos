@@ -204,7 +204,7 @@ router.get('/:id/attachments/:attachmentId', (c) =>
     try {
       const caller = resolveCaller();
       const row = getAttachmentRowStore().get(roomId, c.req.param('attachmentId'));
-      if (!row || !getRoomService().canReadAttachment(roomId, caller.id, row)) {
+      if (!row || !getRoomService().canReadAttachment(roomId, resolveCaller.viewer(), row)) {
         return problem(c, 'attachment_not_found', { detail: 'No such file.' });
       }
 

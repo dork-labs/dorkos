@@ -1,7 +1,7 @@
 import { AGENT_PATH, OTHER_AGENT_PATH, setup, seed } from './local-community-adapter.fixtures.js';
 import { describe, expect, it, vi } from 'vitest';
 import { LOCAL_COMMUNITY, type CommunityRoomListEvent } from '@dorkos/shared/community-adapter';
-import { type RoomHarness } from '../../../rooms/__tests__/room-test-harness.js';
+import { type RoomHarness, viewerOf } from '../../../rooms/__tests__/room-test-harness.js';
 import { LocalCommunityAdapter } from '../local-community-adapter.js';
 
 describe('LocalCommunityAdapter mentions', () => {
@@ -70,6 +70,7 @@ describe('LocalCommunityAdapter room list', () => {
       service: harness.service,
       store,
       resolveIdentity: () => agentId,
+      resolveViewer: () => viewerOf(harness.service, agentId),
     });
     return { harness, adapter, agentId, roomId: room.id };
   }

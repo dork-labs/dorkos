@@ -17,6 +17,10 @@ interface BackgroundTaskBarProps {
   tasks: VisibleBackgroundTask[];
   /** Called when the user requests to stop a task. */
   onStopTask: (taskId: string) => void;
+  /** Stop every background task the chat holds (DOR-3844); absent, the panel offers none. */
+  onStopAll?: () => void;
+  /** What Stop all cannot reach on this chat's runtime, said beside it. */
+  stopAllNote?: string;
 }
 
 /** Maximum agent runner figures before the overflow badge appears. */
@@ -75,7 +79,12 @@ const agentEnterTransition = {
  * One that FAILS is promoted back into everything above by `useBackgroundTasks`,
  * so nothing here has to special-case it.
  */
-export function BackgroundTaskBar({ tasks, onStopTask }: BackgroundTaskBarProps) {
+export function BackgroundTaskBar({
+  tasks,
+  onStopTask,
+  onStopAll,
+  stopAllNote,
+}: BackgroundTaskBarProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const prefersReducedMotion = useReducedMotion();
 
@@ -186,7 +195,13 @@ export function BackgroundTaskBar({ tasks, onStopTask }: BackgroundTaskBarProps)
           {/* TaskDetailPanel — chip list (task #18 will replace this placeholder) */}
           <AnimatePresence>
             {isExpanded && (
-              <TaskDetailPanel tasks={shown} ambientTasks={ambientTasks} onStopTask={onStopTask} />
+              <TaskDetailPanel
+                tasks={shown}
+                ambientTasks={ambientTasks}
+                onStopTask={onStopTask}
+                onStopAll={onStopAll}
+                stopAllNote={stopAllNote}
+              />
             )}
           </AnimatePresence>
         </motion.div>

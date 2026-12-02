@@ -40,7 +40,7 @@
  * @module server/services/rooms/visible-rooms-for-caller
  */
 import type { CapabilityHandlerContext } from '../core/capabilities/registry.js';
-import { callerAuthor } from './room-capabilities.js';
+import { callerViewer } from './service/room-caller-author.js';
 import type { RoomService } from './room-service.js';
 
 /** One room a caller can see, in the shape the sidebar capabilities check against. */
@@ -82,7 +82,7 @@ export function visibleRoomsForCaller(
 ): VisibleRoomRow[] | undefined {
   try {
     return rooms
-      .listRooms(callerAuthor(rooms, caller).id, { includeArchived: false })
+      .listRooms(callerViewer(rooms, caller).viewer, { includeArchived: false })
       .map((room) => ({ roomId: room.id, name: room.title, slug: room.slug }));
   } catch {
     return undefined;

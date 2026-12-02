@@ -56,7 +56,7 @@ function standUp(
 }
 
 function log(harness: RoomHarness, roomId: string): RoomEntry[] {
-  return harness.service.listEntries(roomId, harness.human, { limit: 200 });
+  return harness.service.listEntries(roomId, harness.viewer, { limit: 200 });
 }
 
 function joinedLines(harness: RoomHarness, roomId: string): RoomEntry[] {

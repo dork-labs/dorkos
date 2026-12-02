@@ -108,7 +108,10 @@ import { getCloudLinkManager } from '../auth/cloud-link.js';
 import { connectionAccessDomain } from '../../connectors/owner-access/owner-access-capabilities.js';
 import { providerKeyDomain } from '../../connectors/provider-keys/provider-key-capabilities.js';
 import { spacesEnabled } from '../../communities/spaces-config.js';
-import { turnControlDomain } from '../runtime-doors/turn-control-capabilities.js';
+import {
+  stopBackgroundWorkCapability,
+  turnControlDomain,
+} from '../runtime-doors/turn-control-capabilities.js';
 import { chatWindowDomain } from '../runtime-doors/chat-window-capabilities.js';
 import { filesDomain } from '../directory/file-capabilities.js';
 import { uiDomain } from '../../session/browser-seat/ui-capabilities.js';
@@ -135,6 +138,16 @@ import { shapeListDomain } from '../../shapes/shape-list-capability.js';
 import { sessionRelayDomain } from '../session-relay-doors/session-relay-capabilities.js';
 import { createLanAccessReadDomain } from '../lan-access/lan-access-capabilities.js';
 import { createRemoteAccessReadDomain } from '../remote/reads/remote-access-report-capability.js';
+
+/**
+ * The chat family with a person's "Stop all background work" beside
+ * `chat.send` and `chat.read` (DOR-3844). Declared with the turn controls,
+ * which own the computer-side wiring, and joined to the chat domain here.
+ */
+const chatDomainWithStops = {
+  ...chatDomain,
+  capabilities: [...chatDomain.capabilities, stopBackgroundWorkCapability],
+};
 
 /**
  * Where network access stands, read through a late import: the controller is built when
@@ -274,7 +287,7 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.claimFeedDeps) domains.push(claimFeedDomain);
   if (deps.roomDeps) domains.push(roomsDomain);
   if (deps.sessionCompactionDeps) domains.push(sessionDomain);
-  if (deps.chatMessageDeps) domains.push(chatDomain);
+  if (deps.chatMessageDeps) domains.push(chatDomainWithStops);
   if (deps.todoPromiseDeps) domains.push(todoPromisesDomain);
   // The promise list and a person's "add a promise", on their REST paths (DOR-4978).
   if (deps.todoPromiseHttpDeps) domains.push(todoPromiseHttpDomain);
@@ -390,7 +403,7 @@ export function composeDorkOsCapabilityRegistry(
   // Which services run: the one fact every projection reads a capability's `requires` by
   // (C9b). From the tool deps boot built, as Claude Code's session decided which hand tools
   // to list; a caller that hands in its own keeps it.
-  deps.runningServices ??= () => runningServicesOf(deps.operatorDeps);
+  deps.runningServices ??= () => runningServicesOf(deps);
   const registry = composeRegistry(domains, deps, onInvocation);
   // Back-write the composed registry so `capabilities.list` can serialize it.
   // Done immediately after composition, before any request is served — this is
@@ -466,7 +479,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     claimFeedDomain,
     roomsDomain,
     sessionDomain,
-    chatDomain,
+    chatDomainWithStops,
     todoPromisesDomain,
     todoPromiseHttpDomain,
     todoPromiseWriteDomain,
@@ -577,15 +590,16 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
 /**
  * Which services run, read from the tool deps boot built (C9b): Relay while
  * its core was handed in (boot hands it in only once Relay has started), and
- * the chat-connection manager while one was. Absent counts as not running.
+ * the chat-connection manager while one was, to the tools or the HTTP routes.
+ * Absent counts as not running.
  *
- * @param toolDeps - The agent tool deps, when the server has them.
+ * @param deps - The registry's deps.
  */
-function runningServicesOf(
-  toolDeps: CapabilityDeps['operatorDeps']
-): ReadonlySet<CapabilityService> {
+function runningServicesOf(deps: CapabilityDeps): ReadonlySet<CapabilityService> {
+  const toolDeps = deps.operatorDeps;
   const running = new Set<CapabilityService>();
   if (toolDeps?.relayCore) running.add('relay');
-  if (toolDeps?.adapterManager) running.add('chat-connections');
+  // The HTTP routes' manager counts too (DOR-4978): it runs wherever they were mounted.
+  if (toolDeps?.adapterManager || deps.relaySetupReadDeps) running.add('chat-connections');
   return running;
 }

@@ -46,6 +46,7 @@ import { CreditsUnavailableError } from '../../../core/cloud/credits-protocols.j
 import { creditsCodexHome } from '../codex-home.js';
 import { buildSteerText } from '../turn-input.js';
 import { stopCommands, stopTasks } from './command-tree.js';
+import { interruptHelperTurn, stopSessionBackground } from './stop-background-work.js';
 import {
   CodexAppServerPool,
   codexAppServerPool,
@@ -1037,20 +1038,15 @@ export class AppServerCodexTransport implements CodexTransport {
    */
   private async interruptHelper(task: BackgroundTask): Promise<boolean> {
     const process = this.liveProcess(task.processKey);
-    if (!process) return false;
-    const read = await process.client.request(
-      'thread/read',
-      { threadId: task.taskId, includeTurns: true },
-      { timeoutMs: this.stopAckMs }
-    );
-    const running = (read.thread.turns ?? []).find((turn) => turn.status === 'inProgress');
-    if (!running) return false;
-    await process.client.request(
-      'turn/interrupt',
-      { threadId: task.taskId, turnId: running.id },
-      { timeoutMs: this.stopAckMs }
-    );
-    return true;
+    return process ? interruptHelperTurn(process.client, task.taskId, this.stopAckMs) : false;
+  }
+
+  /** @inheritdoc Every background task the chat holds (DOR-3844, `stop-background-work.ts`). */
+  stopBackgroundWork(sessionId: string): Promise<'none' | 'ended' | 'may-remain'> {
+    return stopSessionBackground(sessionId, this.background, {
+      commands: (tasks, onStopped) => stopTasks(tasks, this.hostOf, this.stopAckMs, onStopped),
+      helper: (task) => this.interruptHelper(task),
+    });
   }
 
   /** The ceiling's stop: `true` when Codex stopped it, `false` when it had just ended. */

@@ -178,7 +178,7 @@ describe('the room binding follows the session the turn ran on', () => {
     // The post went in stamped with the id the runtime named, not the
     // placeholder — which is what says the binding was recorded first.
     const said = harness.service
-      .listEntries(room.id, harness.human, { limit: 20 })
+      .listEntries(room.id, harness.viewer, { limit: 20 })
       .find((entry) => entry.authorId === ana);
     expect(said?.sessionId).toBe(CANONICAL);
     expect(boundSession(harness, room.id)).toBe(CANONICAL);
@@ -196,7 +196,7 @@ describe('the room binding follows the session the turn ran on', () => {
     expect(second.refusals).toEqual(['the log rejected that write']);
     expect(
       failing.harness.service
-        .listEntries(failing.room.id, failing.harness.human, { limit: 20 })
+        .listEntries(failing.room.id, failing.harness.viewer, { limit: 20 })
         .filter((entry) => entry.authorId === failing.ana && entry.kind === 'post')
     ).toEqual([]);
     expect(boundSession(failing.harness, failing.room.id)).toBe(CANONICAL);

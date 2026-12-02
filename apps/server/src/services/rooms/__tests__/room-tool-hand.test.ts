@@ -20,6 +20,7 @@ import {
   scriptedRunner,
   settleUntil,
   type ScriptedTurnRunner,
+  viewerOf,
 } from './room-test-harness.js';
 
 const agents = agentLookupFor({
@@ -326,7 +327,7 @@ describe('the room tool hand', () => {
         service.post(channel.id, { authorId: human, text });
       }
 
-      const page = service.readHistory(channel.id, ana, { limit: 2 });
+      const page = service.readHistory(channel.id, viewerOf(service, ana), { limit: 2 });
 
       expect(page.map((entry) => entry.body.text)).toEqual(['three', 'two']);
     });
@@ -339,8 +340,12 @@ describe('the room tool hand', () => {
         service.post(channel.id, { authorId: human, text: `line ${n}` });
       }
 
-      expect(() => service.readHistory(channel.id, ana, { limit: 10_000 })).not.toThrow();
-      expect(service.readHistory(channel.id, ana, { limit: 10_000 })).toHaveLength(200);
+      expect(() =>
+        service.readHistory(channel.id, viewerOf(service, ana), { limit: 10_000 })
+      ).not.toThrow();
+      expect(
+        service.readHistory(channel.id, viewerOf(service, ana), { limit: 10_000 })
+      ).toHaveLength(200);
     });
 
     it('cannot read below the seq the agent joined at', () => {
@@ -352,7 +357,9 @@ describe('the room tool hand', () => {
       service.addMember(late.id, human, { agentPath: '/agents/ana' });
       const after = service.post(late.id, { authorId: human, text: 'said after ana arrived' });
 
-      const seen = service.readHistory(late.id, ana, { limit: 50 }).map((entry) => entry.id);
+      const seen = service
+        .readHistory(late.id, viewerOf(service, ana), { limit: 50 })
+        .map((entry) => entry.id);
 
       expect(seen).toContain(after.id);
       expect(seen).not.toContain(before.id);
@@ -364,8 +371,10 @@ describe('the room tool hand', () => {
         human
       );
 
-      const outsider = (): unknown => service.readHistory(private_.id, ana, { limit: 5 });
-      const missing = (): unknown => service.readHistory('room_nope', ana, { limit: 5 });
+      const outsider = (): unknown =>
+        service.readHistory(private_.id, viewerOf(service, ana), { limit: 5 });
+      const missing = (): unknown =>
+        service.readHistory('room_nope', viewerOf(service, ana), { limit: 5 });
 
       expect(outsider).toThrow(expect.objectContaining({ code: 'ROOM_NOT_FOUND' }));
       expect(missing).toThrow(expect.objectContaining({ code: 'ROOM_NOT_FOUND' }));
@@ -376,7 +385,12 @@ describe('the room tool hand', () => {
       // sees every room on the install, and seeing a room is not being in it.
       // Reading a room's log is a membership, and the answer is the same
       // `ROOM_NOT_FOUND` a stranger gets, because a room id is not a capability.
-      const { service: solo, authors: soloAuthors, human: owner } = createRoomHarness({ agents });
+      const {
+        service: solo,
+        authors: soloAuthors,
+        human: owner,
+        viewer,
+      } = createRoomHarness({ agents });
       const priya = soloAuthors.human('priya').id;
       const theirs = solo.createRoom(
         { kind: 'channel', title: 'Theirs', members: [], agentPaths: [] },
@@ -384,7 +398,7 @@ describe('the room tool hand', () => {
       );
       solo.post(theirs.id, { authorId: priya, text: 'mine' });
 
-      expect(() => solo.readHistory(theirs.id, owner, { limit: 5 })).toThrow(
+      expect(() => solo.readHistory(theirs.id, viewer, { limit: 5 })).toThrow(
         expect.objectContaining({ code: 'ROOM_NOT_FOUND' })
       );
     });
@@ -394,7 +408,7 @@ describe('the room tool hand', () => {
       service.post(channel.id, { authorId: human, text: 'in the thread', replyTo: root.id });
       service.post(channel.id, { authorId: human, text: 'top level again' });
 
-      const thread = service.readHistory(channel.id, ana, {
+      const thread = service.readHistory(channel.id, viewerOf(service, ana), {
         limit: 50,
         threadRootEntryId: root.id,
       });
@@ -409,7 +423,10 @@ describe('the room tool hand', () => {
       service.post(channel.id, { authorId: human, text: 'nothing to do with animals' });
       await index();
 
-      const hits = service.searchHistory(channel.id, ana, { query: 'dogs', limit: 10 });
+      const hits = service.searchHistory(channel.id, viewerOf(service, ana), {
+        query: 'dogs',
+        limit: 10,
+      });
 
       expect(hits.map((entry) => entry.body.text)).toEqual(['the migration is DOGGED by locks']);
     });
@@ -424,7 +441,10 @@ describe('the room tool hand', () => {
       service.post(late.id, { authorId: human, text: 'kubernetes rollout finished' });
       await index();
 
-      const hits = service.searchHistory(late.id, ana, { query: 'kubernetes', limit: 10 });
+      const hits = service.searchHistory(late.id, viewerOf(service, ana), {
+        query: 'kubernetes',
+        limit: 10,
+      });
 
       expect(hits.map((entry) => entry.body.text)).toEqual(['kubernetes rollout finished']);
     });
@@ -438,10 +458,16 @@ describe('the room tool hand', () => {
       await index();
 
       expect(() =>
-        service.searchHistory(private_.id, ana, { query: 'kubernetes', limit: 5 })
+        service.searchHistory(private_.id, viewerOf(service, ana), {
+          query: 'kubernetes',
+          limit: 5,
+        })
       ).toThrow(expect.objectContaining({ code: 'ROOM_NOT_FOUND' }));
       expect(() =>
-        service.searchHistory('room_nope', ana, { query: 'kubernetes', limit: 5 })
+        service.searchHistory('room_nope', viewerOf(service, ana), {
+          query: 'kubernetes',
+          limit: 5,
+        })
       ).toThrow(expect.objectContaining({ code: 'ROOM_NOT_FOUND' }));
     });
 
@@ -455,7 +481,7 @@ describe('the room tool hand', () => {
       service.post(channel.id, { authorId: human, text: 'deploy done at the top level' });
       await index();
 
-      const hits = service.searchHistory(channel.id, ana, {
+      const hits = service.searchHistory(channel.id, viewerOf(service, ana), {
         query: 'deploy',
         limit: 10,
         threadRootEntryId: root.id,
@@ -474,7 +500,10 @@ describe('the room tool hand', () => {
       await index();
 
       expect(
-        service.searchHistory(channel.id, ana, { query: 'kubernetes', limit: 10_000 })
+        service.searchHistory(channel.id, viewerOf(service, ana), {
+          query: 'kubernetes',
+          limit: 10_000,
+        })
       ).toHaveLength(200);
     });
 
@@ -482,7 +511,9 @@ describe('the room tool hand', () => {
       service.post(channel.id, { authorId: human, text: 'kubernetes' });
       await index();
 
-      expect(service.searchHistory(channel.id, ana, { query: '"" NEAR(', limit: 5 })).toEqual([]);
+      expect(
+        service.searchHistory(channel.id, viewerOf(service, ana), { query: '"" NEAR(', limit: 5 })
+      ).toEqual([]);
     });
   });
 

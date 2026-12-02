@@ -42,6 +42,7 @@ export const WIFI_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityWifiMode> =
   ['agent.pause', 'lowers-power'],
   ['sessions.interrupt', 'lowers-power'],
   ['sessions.stop_task', 'lowers-power'],
+  ['chat.stop_background_work', 'lowers-power'],
   ['todos.add_as_person', 'person-held'],
   ['todos.change_as_person', 'person-held'],
   ['todos.change_promise', 'person-held'],
@@ -105,6 +106,8 @@ export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> 
   // Making a program, and giving one more (DOR-5313, Security t1j round 2).
   ['program.create', 'front-door'],
   ['program.update', 'front-door'],
+  // Removing a chat connection (A1 ruling R6, DOR-4978).
+  ['relay.remove_connection', 'front-door'],
 ]);
 
 /**

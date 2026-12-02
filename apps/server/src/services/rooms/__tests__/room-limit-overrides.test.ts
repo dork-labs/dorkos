@@ -19,6 +19,7 @@ import {
   createRoomHarness,
   scriptedRunner,
   type ScriptedTurnRunner,
+  viewerOf,
 } from './room-test-harness.js';
 
 const AGENTS = agentLookupFor({
@@ -84,7 +85,7 @@ async function seed(wired: Wired): Promise<void> {
 /** The room's notices, in its own voice. */
 function notices(wired: Wired): RoomEntry[] {
   return wired.service
-    .listEntries(wired.room.id, wired.human, { limit: 500 })
+    .listEntries(wired.room.id, viewerOf(wired.service, wired.human), { limit: 500 })
     .filter((entry) => entry.kind === 'notice');
 }
 
@@ -282,7 +283,9 @@ describe('who may set a room limit', () => {
     expect(() => wired.service.updateRoom(wired.room.id, ana, { maxAgentDepth: 99 })).toThrow(
       expect.objectContaining({ code: 'OPERATOR_ONLY' })
     );
-    expect(wired.service.getRoom(wired.room.id, wired.human)?.maxAgentDepth).toBeNull();
+    expect(
+      wired.service.getRoom(wired.room.id, viewerOf(wired.service, wired.human))?.maxAgentDepth
+    ).toBeNull();
   });
 
   it('refuses a HUMAN who is not the owner — these fields are spend authority', () => {
@@ -293,7 +296,9 @@ describe('who may set a room limit', () => {
     expect(() =>
       wired.service.updateRoom(wired.room.id, priya, { turnLimitsEnabled: false })
     ).toThrow(expect.objectContaining({ code: 'OPERATOR_ONLY' }));
-    expect(wired.service.getRoom(wired.room.id, wired.human)?.turnLimitsEnabled).toBeNull();
+    expect(
+      wired.service.getRoom(wired.room.id, viewerOf(wired.service, wired.human))?.turnLimitsEnabled
+    ).toBeNull();
   });
 
   it('refuses her CLEARING one too — a clear is a write', () => {
@@ -302,7 +307,9 @@ describe('who may set a room limit', () => {
     expect(() => wired.service.updateRoom(wired.room.id, priya, { maxAgentDepth: null })).toThrow(
       expect.objectContaining({ code: 'OPERATOR_ONLY' })
     );
-    expect(wired.service.getRoom(wired.room.id, wired.human)?.maxAgentDepth).toBe(4);
+    expect(
+      wired.service.getRoom(wired.room.id, viewerOf(wired.service, wired.human))?.maxAgentDepth
+    ).toBe(4);
   });
 
   it('leaves an agent its topic through the TOOL, which is the surface it has', () => {
@@ -328,7 +335,9 @@ describe('who may set a room limit', () => {
     expect(() => wired.service.updateRoom(wired.room.id, priya, { topic: 'the API v2' })).toThrow(
       expect.objectContaining({ code: 'OPERATOR_ONLY' })
     );
-    expect(wired.service.getRoom(wired.room.id, wired.human)?.topic).toBeNull();
+    expect(
+      wired.service.getRoom(wired.room.id, viewerOf(wired.service, wired.human))?.topic
+    ).toBeNull();
   });
 });
 

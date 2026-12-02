@@ -133,13 +133,14 @@ const { registerCapabilitiesAsMcpTools } =
   await import('../../external-mcp/capability-mcp-tools.js');
 const { readOnlyMcpToolNamesOf } = await import('../../external-mcp/tool-security.js');
 const { createDorkLinkLookups } = await import('../../links/link-lookups.js');
-const { callerAuthor } = await import('../../../rooms/service/room-caller-author.js');
+const { callerViewer } = await import('../../../rooms/service/room-caller-author.js');
 import type { CapabilityDeps } from '../capability-definition.js';
 import type { MarketplaceMcpDeps } from '../../../marketplace-mcp/marketplace-mcp-tools.js';
 import { AgentRegistry } from '@dorkos/mesh';
 import { AgentMcpServerService } from '../../../mesh/agent-mcp-server-service.js';
 import { DocRouteGrantError } from '../../../canvas/doc-channel/grant-policy.js';
 import { DocDownstreamError } from '../../../canvas/doc-channel/downstream/service.js';
+import { viewerOf } from '../../../rooms/__tests__/room-viewers.js';
 
 /** A tmp path that need not exist — the fakes never touch real disk. */
 const SANDBOX_CWD = path.join(os.tmpdir(), 'capability-conformance-sandbox');
@@ -325,7 +326,8 @@ const roomMerges = new RoomMergeService({
   mutex: new RoomRepoMutex(),
   enabled: () => true,
   mergeQueueWaitMs: () => 5000,
-  requireMembership: (roomId, authorId) => roomHarness.service.requireMembership(roomId, authorId),
+  requireMembership: (roomId, authorId) =>
+    roomHarness.service.requireMembership(roomId, viewerOf(roomHarness.service, authorId)),
   listAgentMembers: (roomId) => roomHarness.service.listAgentMembers(roomId),
   listStrandedWorktrees: () => Promise.resolve([]),
   announce: (roomId, input) => roomHarness.service.postMergeEvent(roomId, input),
@@ -399,7 +401,8 @@ const registry = composeDorkOsCapabilityRegistry({
       mutex: new RoomRepoMutex(),
       queueWaitMs: () => 5000,
       enabled: () => false,
-      getRoom: (roomId, viewerAuthorId) => roomHarness.service.getRoom(roomId, viewerAuthorId),
+      getRoom: (roomId, viewerAuthorId) =>
+        roomHarness.service.getRoom(roomId, viewerOf(roomHarness.service, viewerAuthorId)),
       isOwnerAuthor: (authorId) => authorId === roomHarness.human,
       getAuthor: () => null,
       operatorGitName: () => null,
@@ -438,7 +441,7 @@ const registry = composeDorkOsCapabilityRegistry({
     lookups: createDorkLinkLookups({
       db: roomHarness.db,
       rooms: roomHarness.service,
-      roomCaller: (context) => callerAuthor(roomHarness.service, context),
+      roomCaller: (context) => callerViewer(roomHarness.service, context),
       chatExists: async () => false,
     }),
   },
@@ -644,10 +647,7 @@ const requesterDecideProbe = async () => {
 capabilityConformance(registry, {
   name: 'DorkOS capability registry — conformance (real registry)',
   requesterDecideProbe,
-  registeredMcpToolNames: {
-    'in-session': inSessionToolNames,
-    external: externalToolNames,
-  },
+  registeredMcpToolNames: { 'in-session': inSessionToolNames, external: externalToolNames },
   cliVerbs: CLI_VERBS,
   readOnlyToolNames: readOnlyMcpToolNamesOf(registry),
   docsRegistry: composeCapabilityRegistryForDocs(),
