@@ -47,13 +47,24 @@
 #        - agent-release-notes.ts (backmerge-checks.ts AGENT_NOTES_FILE): only
 #          `version: 'next',` lines become `version: 'X.Y.Z',`, each a note
 #          that is `next` at the tag.
-#      Files come from pulls/N/files and are read through the contents API as
-#      data. A PR into another branch (release/v*) passes this rule
-#      (release-branch-contents judges it). TRANSITIONAL (Security, #4966): a
-#      hand release (release.md) by any other author passes only while
+#      Whether VERSION changes is VERSION's blob through the contents API at
+#      the PR's merge base and head, never the file list. In the queue that is
+#      the named PR's own diff, and only while main's queue groups ALLGREEN;
+#      the group's head must be the PR's squash commit, changing VERSION
+#      exactly when the PR head does, and on a back-merge carry each whole file
+#      proven at the PR head, and in the manifests, API document and notes
+#      only the version change against its parent ("head moved" otherwise).
+#      When it changes,
+#      pulls/N/files must list all of the PR's changed_files (the list stops
+#      at 3000) and name VERSION; files are read through the contents API as
+#      data. A PR into another
+#      branch (release/v*) passes this rule (release-branch-contents judges
+#      it). TRANSITIONAL (Security, #4966; its removal is DOR-5612): a hand
+#      release (release.md) by any other author passes only while
 #      MERGE_FREEZE names its PR, and each pass prints a ::notice and a job
 #      summary line; the merge-tail app's PR is always proven. In the queue, a
-#      VERSION-changing entry is alone and VERSION at the base is on npm.
+#      PR that changes VERSION is alone and VERSION at the base is on npm; any
+#      other entry meets rule 3 at the group head.
 #   3. A release is cut until it is on npm. Every other PR fails while the
 #      VERSION it would merge onto is not yet on the registry: main's VERSION on
 #      the PR, the merge group head's on a queue entry (so a PR queued behind a
@@ -67,15 +78,16 @@
 # Reads only, through `gh api` (GH overrides the binary) and the public npm
 # registry (CURL overrides). REPO defaults to $GITHUB_REPOSITORY, then
 # dork-labs/dorkos; NPM_PACKAGE defaults to dorkos. In `pr` mode the workflow
-# passes the pull request's facts from its event, as env only: PR_BASE_REF,
-# PR_AUTHOR, PR_AUTHOR_TYPE, PR_HEAD_REPO, PR_HEAD_REF and PR_HEAD_SHA. In
-# `group` mode the same facts come from pulls/<pr>.
+# passes the pull request's facts from its event, as env only: PR_BASE_REF and
+# PR_HEAD_SHA (every PR), PR_AUTHOR, PR_AUTHOR_TYPE, PR_HEAD_REPO and
+# PR_HEAD_REF. In `group` mode the same facts come from pulls/<pr>.
 #
 # Exit codes: 0 may merge; 1 may not (the reason is printed); 2 usage, or a
 # GitHub or npm read failed (named). It fails closed (an npm outage blocks).
 #
 # Fixtures: scripts/test-release-window-check.sh (rules 1 and 3, the queue,
-# rerun-list) and scripts/test-release-window-backmerge.sh (rule 2's proof).
+# rerun-list) and scripts/test-release-window-backmerge.sh (rule 2 and its
+# proof, scripts/release/release-window-proof.sh).
 
 # --help (DOR-4950). A gate checked out alone, as the PR-side gates are, runs without it.
 gate_help="$(dirname "$0")/lib/gate-help.sh"
@@ -172,184 +184,102 @@ check_freeze() {
   no "merges are frozen (${reason:-no reason given}); only $allowed may merge. Whoever set MERGE_FREEZE lifts it; this check re-runs within 15 minutes."
 }
 
-# The PR's changed files, "<status>\t<filename>\t<previous filename>" per line
-# (@tsv, so one line each), into $work/files.
-read_files() {
+# Whether VERSION changes is VERSION's blob through the contents API, never the
+# file list (which stops at 3000 files). version_blob <ref> sets VBLOB to its
+# blob at <ref> when it is a regular file, or "absent" when GitHub has none.
+VBLOB=''
+version_blob() {
+  local rc=0 type sha path
+  gh_read "$work/vblob" -H 'Accept: application/vnd.github.object+json' \
+    "repos/$REPO/contents/VERSION?ref=$1" --jq '[.type, .sha, .path] | @tsv' || rc=$?
+  case $rc in
+    0) IFS=$'\t' read -r type sha path <"$work/vblob" || true ;;
+    3) VBLOB=absent && return 0 ;;
+    *) err "could not read VERSION's blob at ${1:0:12} (contents API), so whether it changes is not known" ;;
+  esac
+  [ "$type" = file ] && [ "$path" = VERSION ] && [[ "$sha" =~ $SHA_RE ]] ||
+    no "VERSION at ${1:0:12} is not a regular file (GitHub calls it '${type:-nothing}')."
+  VBLOB=$sha
+}
+# version_changes <from> <to>: 0 when VERSION's blob, or its presence, differs.
+version_changes() {
+  local from
+  version_blob "$1"
+  from=$VBLOB
+  version_blob "$2"
+  [ "$from" != "$VBLOB" ]
+}
+
+# merge_base <base> <head> <pr>: MERGE_BASE, through the compare API.
+merge_base() {
+  gh_read "$work/base" "repos/$REPO/compare/$1...$2" --jq .merge_base_commit.sha ||
+    err "could not read #$3's merge base with $1 (compare API)"
+  MERGE_BASE=$(cat "$work/base")
+  [[ "$MERGE_BASE" =~ $SHA_RE ]] || err "could not read #$3's merge base with $1 (compare API)"
+}
+
+# read_pull <pr>: FACTS from pulls/<pr> (author, type, head repository, ref,
+# SHA, changed_files).
+FACTS=()
+read_pull() {
+  gh_read "$work/pull" "repos/$REPO/pulls/$1" \
+    --jq '[.user.login, .user.type, (.head.repo.full_name // ""), .head.ref, .head.sha, (.changed_files | tostring)] | @tsv' ||
+    err "could not read #$1 (pulls API)"
+  IFS=$'\t' read -r -a FACTS <"$work/pull" || true
+  [ "${#FACTS[@]}" = 6 ] || err "could not read #$1 (pulls API)"
+}
+
+# release_files <pr>, for a change to VERSION: FACTS (read_pull) and the files
+# into $work/files, "<status>\t<filename>\t<previous filename>" per line
+# (@tsv). Refuses unless GitHub lists all changed_files.
+release_files() {
+  local listed
+  [ "${#FACTS[@]}" = 6 ] || read_pull "$1"
   "$GH" api --paginate "repos/$REPO/pulls/$1/files?per_page=100" \
     --jq '.[] | [.status, .filename, (.previous_filename // "")] | @tsv' >"$work/files" ||
     err "could not read the files of #$1"
+  listed=$(wc -l <"$work/files" | tr -d ' ')
+  [ "$listed" = "${FACTS[5]}" ] || no "(b) GitHub lists $listed of #$1's ${FACTS[5]} changed files, so they cannot all be checked."
 }
 
-# 0 when the PR changes VERSION (as the file, or the name a rename moved).
-is_release() {
-  awk -F '\t' '$2 == "VERSION" || $3 == "VERSION" { found = 1 } END { exit !found }' "$work/files"
+# The queue judges each entry by its PR's own diff, which holds only while every
+# entry's own checks gate its merge: main's merge queue must group ALLGREEN
+# (Security; re-rule with Security before HEADGREEN, ledger 261031-091500).
+check_grouping() {
+  local g
+  gh_read "$work/rules" --paginate "repos/$REPO/rules/branches/main?per_page=100" \
+    --jq '.[] | select(.type == "merge_queue") | .parameters.grouping_strategy' ||
+    err "could not read main's merge queue rule (rules API)"
+  g=$(sort -u "$work/rules" | paste -sd, -)
+  [ "$g" = ALLGREEN ] || no "main's merge queue groups '${g:-nothing}', not ALLGREEN, and this check judges an entry by its own diff only under ALLGREEN. Re-rule it with Security."
 }
 
-# --- Rule 2's proof ---------------------------------------------------------
-
-BLOB=''
-# blob_at <ref> <path>: set BLOB to the path's blob at <ref> when it is a
-# regular file there (the contents API names the path itself, not a symlink's
-# target); return 3 when GitHub has no such path.
-blob_at() {
-  local rc=0 type sha path
-  BLOB=''
-  gh_read "$work/object" -H 'Accept: application/vnd.github.object+json' \
-    "repos/$REPO/contents/$2?ref=$1" --jq '[.type, .sha, .path] | @tsv' || rc=$?
-  case $rc in
-    0) ;;
-    3) return 3 ;;
-    *) err "could not read $2 at ${1:0:12} through the contents API" ;;
-  esac
-  IFS=$'\t' read -r type sha path <"$work/object" || true
-  [ "$type" = file ] && [ "$path" = "$2" ] && [[ "$sha" =~ $SHA_RE ]] ||
-    no "(d) $2 at ${1:0:12} is not a regular file (GitHub calls it '${type:-nothing}')."
-  BLOB=$sha
+# group_commit <pr> <group-head>: the group's head is #<pr>'s squash commit
+# (the queue merges SQUASH: one parent, the title ending "(#<pr>)"); its
+# parent into GROUP_PARENT. GitHub names no PR head for a queue entry, so the
+# head the group took is bound to pulls/<pr>'s by content (below, and
+# group_took in the proof).
+GROUP_PARENT=''
+group_commit() {
+  local parents title
+  gh_read "$work/commit" "repos/$REPO/commits/$2" \
+    --jq '[(.parents | length | tostring), (.parents[0].sha // ""), (.commit.message | split("\n")[0])] | @tsv' ||
+    err "could not read the merge group's head ${2:0:12} (commits API)"
+  IFS=$'\t' read -r parents GROUP_PARENT title <"$work/commit" || true
+  [ "$parents" = 1 ] && [[ "$GROUP_PARENT" =~ $SHA_RE ]] && [[ "$title" == *" (#$1)" ]] ||
+    no "the merge group's head ${2:0:12} is not #$1's squash commit (one parent, its title ending '(#$1)')."
 }
 
-# raw_at <ref> <path> <out>: the file's bytes, through the contents API.
-raw_at() {
-  gh_read "$3" -H 'Accept: application/vnd.github.raw' "repos/$REPO/contents/$2?ref=$1" ||
-    err "could not read $2 at ${1:0:12} through the contents API"
-}
-
-# same_as_tag <path>: (d) for a file the back-merge carries whole.
-same_as_tag() {
-  local head_blob rc=0
-  blob_at "$HEAD" "$1" || err "$1 is missing at the PR head ${HEAD:0:12}"
-  head_blob=$BLOB
-  blob_at "$TAG" "$1" || rc=$?
-  [ "$rc" = 0 ] || no "(d) $1 is not at tag v$V's commit ${TAG:0:12}."
-  [ "$head_blob" = "$BLOB" ] || no "(d) $1 at the PR head is not the file at tag v$V's commit ${TAG:0:12}."
-}
-
-# absent_at_tag <path>: (d) for a file the back-merge deletes.
-absent_at_tag() {
-  local rc=0
-  blob_at "$TAG" "$1" || rc=$?
-  [ "$rc" = 3 ] || no "(d) the PR deletes $1, which tag v$V's commit ${TAG:0:12} still holds."
-}
-
-# one_field <path> <jq path>: (b) and (d) for a JSON file whose one release
-# field is <jq path>: the file at the merge base and at the head are equal
-# with that field removed, and the field is X.Y.Z at the head and at the tag.
-one_field() {
-  local file=$1 field=$2 ref sha
-  local object="if length == 1 and (.[0] | type) == \"object\" then .[0] else error(\"not one JSON object\") end"
-  for ref in "base $MERGE_BASE" "head $HEAD" "tag $TAG"; do
-    read -r ref sha <<<"$ref"
-    raw_at "$sha" "$file" "$work/$ref.json"
-    jq -cs "$object | del($field)" "$work/$ref.json" >"$work/$ref.rest" 2>/dev/null ||
-      no "(b) $file at ${sha:0:12} is not one JSON object."
-    jq -rs "$object | $field | if type == \"string\" then . else \"\" end" "$work/$ref.json" \
-      >"$work/$ref.field" 2>/dev/null || no "(b) $file at ${sha:0:12} has no $field."
-  done
-  cmp -s "$work/base.rest" "$work/head.rest" || no "(b) $file changes more than $field."
-  [ "$file" != docs/api/openapi.json ] || one_line_version "$file" "$(cat "$work/base.field")"
-  [ "$(cat "$work/head.field")" = "$V" ] || no "(c) $file's $field at the PR head is not $V."
-  [ "$(cat "$work/tag.field")" = "$V" ] || no "(d) $file's $field at tag v$V's commit is not $V."
-}
-
-# one_line_version <path> <old>: byte for byte, the head is the merge base's
-# with exactly one `"version": "<old>"` written `"version": "X.Y.Z"`.
-one_line_version() {
-  local old="\"version\": \"$2\"" new="\"version\": \"$V\"" before after
-  awk -v old="$old" -v new="$new" 'FNR == NR { b[FNR] = $0; nb = FNR; next }
-    { nh = FNR; if ($0 == b[FNR]) next; p = index(b[FNR], old)
-      if (d++ || !p || $0 != substr(b[FNR], 1, p - 1) new substr(b[FNR], p + length(old))) bad = 1 }
-    END { exit bad || nb != nh || d != 1 }' "$work/base.json" "$work/head.json" ||
-    no "(b) $1 changes more than its one \"version\": \"$2\" line."
-  before=$(($(wc -c <"$work/base.json"))) after=$(($(wc -c <"$work/head.json")))
-  [ "$after" -eq $((before + ${#V} - ${#2})) ] || no "(b) $1 changes more than its version bytes."
-}
-
-# The notes check, over three files: the merge base's, the head's and the
-# tag's agent-release-notes.ts. Every line of the head is the base's, except
-# `version: 'next',` lines that read `version: 'X.Y.Z',`; each such line
-# belongs to one note (one `{ … }` with one single-quoted name and version on
-# their own lines), and that note is `next` at the tag. Prints the number of
-# lines stamped, or the reason and exit 1.
-NOTES_AWK='
-function value(line,   s) {
-  s = line; sub("^[^" q "]*" q, "", s); sub(q ",.*$", "", s); return s
-}
-function parse(f, line) {
-  if (!inside[f]) { if (line ~ /^export const AGENT_RELEASE_NOTES/) inside[f] = 1; return }
-  if (line ~ /^\]/) { inside[f] = 0; return }
-  if (line ~ /^[ \t]*\{[ \t]*$/) { open[f] = 1; nn[f] = 0; nv[f] = 0; return }
-  if (!open[f]) return
-  if (line ~ name_re) { nn[f]++; nm[f] = value(line); return }
-  if (line ~ ver_re) { nv[f]++; vr[f] = value(line); return }
-  if (line ~ /^[ \t]*\},?[ \t]*$/) {
-    open[f] = 0; n[f]++
-    L[f, n[f]] = (nn[f] == 1 && nv[f] == 1) ? nm[f] : "\001"
-    W[f, n[f]] = vr[f]
-  }
-}
-BEGIN {
-  name_re = "^[ \t]*name:[ \t]*" q "[^" q "\\\\]*" q ","
-  ver_re = "^[ \t]*version:[ \t]*" q "[^" q "\\\\]*" q ","
-  next_re = "^[ \t]*version:[ \t]*" q "next" q ","
-}
-FILENAME == ARGV[1] { f = 1 }
-FILENAME == ARGV[2] { f = 2 }
-FILENAME == ARGV[3] { f = 3 }
-f == 1 { b[FNR] = $0; nb = FNR }
-f == 2 { h[FNR] = $0; nh = FNR }
-{ parse(f, $0) }
-END {
-  if (nb != nh) { print "the head has " nh " lines and the merge base " nb; exit 1 }
-  for (i = 1; i <= nb; i++) {
-    if (b[i] == h[i]) continue
-    p = index(b[i], q "next" q)
-    if (b[i] !~ next_re || h[i] != substr(b[i], 1, p - 1) q ver q substr(b[i], p + 6)) {
-      print "line " i " changes more than version: " q "next" q " to " q ver q; exit 1
-    }
-    lines++
-  }
-  if (n[1] != n[2]) { print "the notes differ in number"; exit 1 }
-  for (i = 1; i <= n[1]; i++) {
-    if (L[1, i] == "\001" || L[2, i] == "\001" || L[1, i] != L[2, i]) {
-      print "note " i " has no single name and version line"; exit 1
-    }
-    if (W[1, i] == W[2, i]) continue
-    stamped++
-    shipped = 0
-    for (j = 1; j <= n[3]; j++) if (L[3, j] == L[1, i] && W[3, j] == "next") shipped = 1
-    if (!shipped) { print "note " i " is stamped " ver " but is not next at the tag"; exit 1 }
-  }
-  if (stamped != lines) { print "a changed line is outside the notes"; exit 1 }
-  print lines + 0
-}'
-only_stamped_notes() {
-  local lines before after
-  raw_at "$MERGE_BASE" "$NOTES_FILE" "$work/notes.base"
-  raw_at "$HEAD" "$NOTES_FILE" "$work/notes.head"
-  raw_at "$TAG" "$NOTES_FILE" "$work/notes.tag"
-  lines=$(awk -v q="'" -v ver="$V" "$NOTES_AWK" "$work/notes.base" "$work/notes.head" "$work/notes.tag") ||
-    no "(b) $NOTES_FILE: $lines."
-  # Byte for byte otherwise: each stamp swaps the 4 letters of next for X.Y.Z.
-  before=$(($(wc -c <"$work/notes.base")))
-  after=$(($(wc -c <"$work/notes.head")))
-  [ "$after" -eq $((before + lines * (${#V} - 4))) ] ||
-    no "(b) $NOTES_FILE changes more than the stamped version lines."
-}
-
-# Rule 2 for PR $1 into main that changes VERSION. Returns when the PR is the
-# merge-tail app's proven back-merge, or a hand release MERGE_FREEZE names;
-# refuses otherwise. $2 is pr or group.
+# Rule 2 for PR $1 into main that changes VERSION, after release_files.
+# Returns when the PR is the merge-tail app's proven back-merge, or a hand
+# release MERGE_FREEZE names; refuses otherwise. $2 is pr or group.
 check_release() {
-  local pr=$1 mode=$2 facts status file prev kind kind_sha listed raw rc=0
-  # The event's facts (pr mode); the queue's come from pulls/<pr> below.
+  local pr=$1 mode=$2 status file prev kind kind_sha raw rc=0
+  # The event's facts (pr mode); the queue's are pulls/<pr>'s.
   local author=${PR_AUTHOR:-} type=${PR_AUTHOR_TYPE:-} head_repo=${PR_HEAD_REPO:-}
   local head_ref=${PR_HEAD_REF:-} head_sha=${PR_HEAD_SHA:-}
-  gh_read "$work/pull" "repos/$REPO/pulls/$pr" \
-    --jq '[.user.login, .user.type, (.head.repo.full_name // ""), .head.ref, .head.sha, (.changed_files | tostring)] | @tsv' ||
-    err "could not read #$pr (pulls API)"
-  IFS=$'\t' read -r -a facts <"$work/pull" || true
-  [ "${#facts[@]}" = 6 ] || err "could not read #$pr (pulls API)"
   if [ "$mode" = group ]; then
-    author=${facts[0]} type=${facts[1]} head_repo=${facts[2]} head_ref=${facts[3]} head_sha=${facts[4]}
+    author=${FACTS[0]} type=${FACTS[1]} head_repo=${FACTS[2]} head_ref=${FACTS[3]} head_sha=${FACTS[4]}
   fi
 
   # (a) The author and the head. A hand release is any other author's PR.
@@ -368,12 +298,14 @@ check_release() {
   [[ "$head_ref" =~ $BACKMERGE_REF_RE ]] || no "(a) #$pr changes VERSION, and its head branch is not release-backmerge/vX.Y.Z."
   V=${head_ref#release-backmerge/v}
   [[ "$head_sha" =~ $SHA_RE ]] || err "#$pr has no head SHA"
-  [ "${facts[4]}" = "$head_sha" ] || no "#$pr's head moved after this run started; the run for its new head decides."
+  [ "${FACTS[4]}" = "$head_sha" ] || no "#$pr's head moved after this run started; the run for its new head decides."
   HEAD=$head_sha
+  # shellcheck source=release/release-window-proof.sh
+  . "$(dirname "${BASH_SOURCE[0]}")/release/release-window-proof.sh" || err "could not load rule 2's proof"
 
-  # (b) The names and statuses: only release files, every file listed.
-  listed=$(wc -l <"$work/files" | tr -d ' ')
-  [ "$listed" = "${facts[5]}" ] || no "(b) GitHub lists $listed of #$pr's ${facts[5]} changed files, so they cannot all be checked."
+  # (b) The names and statuses: only release files, VERSION among them.
+  awk -F '\t' '$2 == "VERSION" { f = 1 } END { exit !f }' "$work/files" ||
+    no "(b) VERSION changes at #$pr's head, and GitHub's list of its files does not name it."
   while IFS=$'\t' read -r status file prev; do
     case "$status:$file" in
       modified:VERSION | modified:CHANGELOG.md | modified:docs/changelog.mdx | modified:docs/changelog-archive.mdx) ;;
@@ -404,10 +336,7 @@ check_release() {
   fi
   [ "$kind" = commit ] && [[ "$kind_sha" =~ $SHA_RE ]] || no "(d) tag v$V does not name a commit."
   TAG=$kind_sha
-  gh_read "$work/base" "repos/$REPO/compare/main...$HEAD" --jq .merge_base_commit.sha ||
-    err "could not read #$pr's merge base with main (compare API)"
-  MERGE_BASE=$(cat "$work/base")
-  [[ "$MERGE_BASE" =~ $SHA_RE ]] || err "could not read #$pr's merge base with main (compare API)"
+  merge_base main "$HEAD" "$pr"
 
   while IFS=$'\t' read -r status file prev; do
     case "$status:$file" in
@@ -419,6 +348,7 @@ check_release() {
       renamed:*) same_as_tag "$file" && absent_at_tag "$prev" ;;
     esac
   done <"$work/files"
+  [ "$mode" = pr ] || group_took "$GROUP_HEAD"
   echo "OK: #$pr is the merge-tail app's back-merge of v$V: only release files, $PKG@$V is on npm, and each matches tag v$V's commit ${TAG:0:12}."
 }
 
@@ -432,13 +362,16 @@ case "$mode" in
     check_pr_number "$2"
     pr=$2
     check_freeze "$pr"
-    read_files "$pr"
-    if is_release; then
-      case "${PR_BASE_REF:-}" in
-        main) check_release "$pr" pr ;;
-        '') err "PR_BASE_REF is not set, so #$pr's base is not known" ;;
-        *) echo "OK: #$pr changes VERSION into a branch other than main; release-branch-contents judges it there." ;;
-      esac
+    [ -n "${PR_BASE_REF:-}" ] || err "PR_BASE_REF is not set, so #$pr's base is not known"
+    [[ "${PR_HEAD_SHA:-}" =~ $SHA_RE ]] || err "PR_HEAD_SHA is not a commit SHA, so #$pr's head is not known"
+    merge_base "$PR_BASE_REF" "$PR_HEAD_SHA" "$pr"
+    if version_changes "$MERGE_BASE" "$PR_HEAD_SHA"; then
+      [ "$PR_BASE_REF" = main ] || {
+        echo "OK: #$pr changes VERSION into a branch other than main; release-branch-contents judges it there."
+        exit 0
+      }
+      release_files "$pr"
+      check_release "$pr" pr
       exit 0
     fi
     v=$(version_at main)
@@ -452,11 +385,21 @@ case "$mode" in
     check_sha "$4"
     pr=$2 base=$3 head=$4
     check_freeze "$pr"
-    read_files "$pr"
-    if is_release; then
-      check_release "$pr" group
+    check_grouping
+    read_pull "$pr"
+    group_commit "$pr" "$head"
+    took=${FACTS[4]} GROUP_HEAD=$head own=no taken=no
+    [[ "$took" =~ $SHA_RE ]] || err "#$pr has no head SHA"
+    # Rule 2 reads the PR's own diff; the commit the group took for it must agree.
+    merge_base main "$took" "$pr"
+    ! version_changes "$MERGE_BASE" "$took" || own=yes
+    ! version_changes "$GROUP_PARENT" "$head" || taken=yes
+    [ "$own" = "$taken" ] || no "#$pr's head moved: a change to VERSION at its head ${took:0:12} is '$own', and in the commit its merge group took '$taken'. The run for its new head decides."
+    if [ "$own" = yes ]; then
+      release_files "$pr"
       n=$("$GH" api "repos/$REPO/compare/$base...$head" --jq .total_commits) || err "could not compare the merge group"
-      [ "$n" = 1 ] || no "release #$pr must go into the queue alone, and its group holds $n commits. Wait for the PRs ahead of it to land, then queue it again."
+      [ "$n" = 1 ] || no "#$pr changes VERSION: a release must go into the queue alone, and its group holds $n commits. Wait for the PRs ahead of it to land, then queue it again."
+      check_release "$pr" group
       v=$(version_at "$base")
       on_npm "$v" || no "the previous release, $PKG@$v, is not on npm yet."
       echo "OK: release #$pr is alone in its merge group."
