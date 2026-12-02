@@ -1,7 +1,7 @@
 /** CI-only entry: the child receives only an invented home and the host's executable search path. */
 import { execFile } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,6 +52,11 @@ async function main(): Promise<void> {
       .slice(-20)
       .join('\n');
     await writeFile(path.join(evidence, 'failure.txt'), safe);
+    // Print the same filtered tail to the job log, so a flake can be read without downloading
+    // the artifact (DOR-5619).
+    console.error(`Public Chrome proof failed. Last lines of its output:\n${safe}`);
+    const closeTiming = await describeCloseTiming(evidence);
+    if (closeTiming) console.error(closeTiming);
     throw new Error('Public Chrome proof did not pass. Inspect the browser proof artifacts.', {
       cause: error,
     });
@@ -59,6 +64,37 @@ async function main(): Promise<void> {
     await rm(scratch, { recursive: true, force: true });
   }
 }
+/**
+ * Summarize the agent window's close from `agent-close-timing.ndjson`: when its context closed,
+ * when the close resolved, and the budget the caller waited. Undefined when the file is absent.
+ */
+async function describeCloseTiming(evidence: string): Promise<string | undefined> {
+  const raw = await readFile(path.join(evidence, 'agent-close-timing.ndjson'), 'utf8').catch(
+    () => undefined
+  );
+  if (!raw) return undefined;
+  const rows = raw
+    .split('\n')
+    .filter(Boolean)
+    .map(
+      (line) =>
+        JSON.parse(line) as {
+          window?: number;
+          phase?: string;
+          elapsedMs?: number;
+          responseTimeoutMs?: number;
+        }
+    );
+  const at = (row: { elapsedMs?: number }) => `${Math.round(row.elapsedMs ?? 0)}ms`;
+  return rows
+    .filter((row) => row.phase !== 'close-start')
+    .map(
+      (row) =>
+        `Agent window ${row.window} close: ${row.phase} at ${at(row)} (budget ${row.responseTimeoutMs}ms)`
+    )
+    .join('\n');
+}
+
 main().catch((error) => {
   console.error((error as Error).message);
   process.exitCode = 1;

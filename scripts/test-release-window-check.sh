@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fixture suite for scripts/release-window-check.sh: freezes and releases as a
 # required check. A stubbed `gh` and `curl` (GH=..., CURL=...) answer every read
-# and log it, so nothing reaches GitHub or npm. Needs bash and jq.
+# and log it, so nothing reaches GitHub or npm. Needs bash, git and jq.
 #
 #   bash scripts/test-release-window-check.sh
 set -uo pipefail
@@ -15,11 +15,16 @@ fail=0
 
 # gh stub:
 #   FAKE_FILES      the PR's files, one per line (served as "modified" @tsv)
-#   pulls/<n>       a person's PR from release/v1.3.0 (rule 2's hand release;
+#   pulls/<n>       a person's PR from release/v1.3.0 at head $P, its
+#                   changed_files the count of FAKE_FILES (rule 2's hand release;
 #                   the back-merge proof is scripts/test-release-window-backmerge.sh)
 #   FAKE_VERSION    VERSION at any ref; FAKE_VERSION_<ref> overrides per ref
-#                   (refs here are `main` or the fake SHAs below)
-#   FAKE_COMMITS    the merge group's total_commits
+#                   (refs here are `main` or the fake SHAs below), as VERSION's
+#                   entry in git/trees/<ref> and its bytes in git/blobs/<sha>
+#   compare         <base>...$P answers the merge base $M; any other the
+#                   merge group's total_commits, FAKE_COMMITS
+#   rules, commits  main's merge queue groups ALLGREEN; the group head is #12's
+#                   squash commit on $B
 #   FAKE_FAIL       files|version|compare fails that read
 # curl stub: FAKE_NPM is a space-separated list of published versions;
 #   FAKE_NPM_CODE forces an HTTP code (e.g. 503).
@@ -27,19 +32,35 @@ cat >"$tmp/gh" <<'EOF'
 #!/usr/bin/env bash
 printf 'gh %s\n' "$*" >>"$GH_LOG"
 [ "$1" = api ] || { echo "stub gh: unexpected $*" >&2; exit 1; }
-case "$*" in
+url=''
+for a in "$@"; do case $a in repos/*) url=$a ;; esac; done
+case "$url" in
   *"/files"*)
     [ "${FAKE_FAIL:-}" = files ] && exit 1
     printf '%s\n' "${FAKE_FILES:-src/a.ts}" | awk '{ print "modified\t" $0 "\t" }'
     ;;
   *"/pulls/"*)
-    printf 'dorian\tUser\tmade-up/repo\trelease/v1.3.0\t%s\t1\n' "$(printf '3%.0s' {1..40})"
+    printf 'dorian\tUser\tmade-up/repo\trelease/v1.3.0\t%s\t%s\n' "$P" \
+      "$(printf '%s\n' "${FAKE_FILES:-src/a.ts}" | wc -l | tr -d ' ')"
     ;;
-  *"contents/VERSION?ref="*)
+  *"/git/blobs/"*) # the VERSION text whose blob this is
     [ "${FAKE_FAIL:-}" = version ] && exit 1
-    ref=${2#*ref=}
+    for v in "${FAKE_VERSION:-1.2.3}" $(env | sed -n 's/^FAKE_VERSION_[^=]*=//p'); do
+      [ "$(git hash-object --stdin <<<"$v")" != "${url##*/}" ] || { printf '%s\n' "$v"; exit 0; }
+    done
+    exit 1
+    ;;
+  *"/git/trees/"*)
+    [ "${FAKE_FAIL:-}" = version ] && exit 1
+    ref=${url##*/}
     var="FAKE_VERSION_$ref"
-    printf '%s\n' "${!var:-${FAKE_VERSION:-1.2.3}}"
+    printf 'VERSION\t100644\tblob\t%s\n' "$(git hash-object --stdin <<<"${!var:-${FAKE_VERSION:-1.2.3}}")"
+    ;;
+  *"/rules/branches/"*) echo ALLGREEN ;;
+  *"/commits/"*) jq -n --arg p "$B" '{parents: [{sha: $p}], commit: {message: "feat: a (#12)"}, files: []}' ;;
+  *"/compare/"*"...$P")
+    [ "${FAKE_FAIL:-}" = compare ] && exit 1
+    echo "$M"
     ;;
   *"/compare/"*)
     [ "${FAKE_FAIL:-}" = compare ] && exit 1
@@ -57,11 +78,17 @@ if [ -n "${FAKE_NPM_CODE:-}" ]; then printf '%s' "$FAKE_NPM_CODE"; exit 0; fi
 case " ${FAKE_NPM-1.2.3} " in *" $ver "*) printf 200 ;; *) printf 404 ;; esac
 EOF
 chmod +x "$tmp/gh" "$tmp/curl"
-export GH="$tmp/gh" CURL="$tmp/curl" GH_LOG="$tmp/gh.log" REPO=made-up/repo MERGE_FREEZE=
+B=1111111111111111111111111111111111111111 # a merge group's base
+H=2222222222222222222222222222222222222222 # a merge group's head
+P=3333333333333333333333333333333333333333 # the PR's head
+M=4444444444444444444444444444444444444444 # the PR's merge base
+export GH="$tmp/gh" CURL="$tmp/curl" GH_LOG="$tmp/gh.log" REPO=made-up/repo MERGE_FREEZE='' P M B
 export PR_BASE_REF=main PR_AUTHOR=dorian PR_AUTHOR_TYPE=User PR_HEAD_REPO=made-up/repo PR_HEAD_REF=release/v1.3.0
-
-B=1111111111111111111111111111111111111111
-H=2222222222222222222222222222222222222222
+export PR_HEAD_SHA=$P
+# release: VERSION at the PR head (pr mode) or the group head is 1.3.0, so the
+# PR changes VERSION; with neither, VERSION is the same at both ends.
+release() { export "FAKE_VERSION_$P=1.3.0" "FAKE_VERSION_$H=1.3.0"; }
+unrelease() { unset "FAKE_VERSION_$P" "FAKE_VERSION_$H"; }
 
 out=""
 rc=0
@@ -84,18 +111,27 @@ has() { grep -qF -- "$2" <<<"$1" && echo yes || echo no; }
 # --- pr mode ---
 run pr 12
 check 'an ordinary PR with main published passes' 0 "$rc"
-check 'it reads main'\''s VERSION' yes "$(has "$(cat "$GH_LOG")" 'contents/VERSION?ref=main')"
+check 'it reads main'\''s VERSION' yes "$(has "$(cat "$GH_LOG")" 'git/trees/main ')"
 check 'it asks npm for that version' yes "$(has "$(cat "$GH_LOG")" 'registry.npmjs.org/dorkos/1.2.3')"
 
 FAKE_VERSION=1.3.0 FAKE_NPM=1.2.3 run pr 12
 check 'main ahead of npm (a release being cut) fails' 1 "$rc"
 check 'it says a release is being cut' yes "$(has "$out" 'a release is being cut')"
 
-FAKE_FILES=$'VERSION\nCHANGELOG.md' FAKE_VERSION=1.3.0 FAKE_NPM=1.2.3 run pr 12
+release
+FAKE_FILES=$'VERSION\nCHANGELOG.md' FAKE_NPM=1.2.3 run pr 12
 check 'a hand release no freeze names fails (rule 2)' 1 "$rc"
 check 'it says MERGE_FREEZE must name it' yes "$(has "$out" 'needs MERGE_FREEZE to name it')"
-MERGE_FREEZE='12 release 1.3.0' FAKE_FILES=$'VERSION\nCHANGELOG.md' FAKE_VERSION=1.3.0 FAKE_NPM=1.2.3 run pr 12
+check 'it reads VERSION'"'"'s tree entry at the merge base and the head' yesyes \
+  "$(has "$(cat "$GH_LOG")" "git/trees/$M")$(has "$(cat "$GH_LOG")" "git/trees/$P")"
+MERGE_FREEZE='12 release 1.3.0' FAKE_FILES=$'VERSION\nCHANGELOG.md' FAKE_NPM=1.2.3 run pr 12
 check 'a hand release MERGE_FREEZE names passes on the PR (the queue checks it is alone)' 0 "$rc"
+FAKE_FAIL=files run pr 12
+check 'an unreadable file list is exit 2' 2 "$rc"
+unrelease
+FAKE_FILES=VERSION run pr 12
+check 'a list naming VERSION is no release while VERSION is the same' 0 "$rc"
+check 'and it reads no file list' no "$(has "$(cat "$GH_LOG")" '/files')"
 
 MERGE_FREEZE='4200 cutting 1.3.0' run pr 12
 check 'a freeze stops other PRs' 1 "$rc"
@@ -121,23 +157,31 @@ FAKE_FAIL=version run pr 12
 check 'an unreadable VERSION is exit 2' 2 "$rc"
 FAKE_VERSION=1.3.0-rc.1 run pr 12
 check 'a non-x.y.z VERSION is exit 2' 2 "$rc"
-FAKE_FAIL=files run pr 12
-check 'an unreadable file list is exit 2' 2 "$rc"
+FAKE_FAIL=compare run pr 12
+check 'an unreadable merge base is exit 2' 2 "$rc"
+PR_HEAD_SHA='' run pr 12
+check 'no head SHA is exit 2' 2 "$rc"
+check 'and says so' yes "$(has "$out" 'PR_HEAD_SHA is not a commit SHA')"
 
 # --- group mode ---
 run group 12 "$B" "$H"
 check 'an ordinary queue entry passes' 0 "$rc"
-check 'it reads VERSION at the group head' yes "$(has "$(cat "$GH_LOG")" "contents/VERSION?ref=$H")"
+check 'it reads VERSION at the group head' yes "$(has "$(cat "$GH_LOG")" "git/trees/$H ")"
 
-declare -x "FAKE_VERSION_$H=1.3.0"
-FAKE_NPM=1.2.3 run group 12 "$B" "$H"
-check 'an entry queued behind an unpublished release fails' 1 "$rc"
+FAKE_VERSION=1.3.0 FAKE_NPM=1.2.3 run group 12 "$B" "$H"
+check 'an entry on a base whose VERSION is not on npm fails' 1 "$rc"
 check 'it names the version it would land on' yes "$(has "$out" 'would land on 1.3.0')"
-unset "FAKE_VERSION_$H"
+
+release
+FAKE_COMMITS=2 FAKE_NPM=1.2.3 run group 12 "$B" "$H"
+check 'a release with an entry ahead of it fails' 1 "$rc"
+check 'it says a release goes into the queue alone' yes "$(has "$out" "a release must go into the queue alone")"
 
 MERGE_FREEZE='12 release' FAKE_FILES=VERSION FAKE_COMMITS=1 run group 12 "$B" "$H"
 check 'a hand release alone in its group passes' 0 "$rc"
 check 'it compares base...head' yes "$(has "$(cat "$GH_LOG")" "compare/$B...$H")"
+check 'it reads VERSION'"'"'s tree entry at the group head and its parent' yesyes \
+  "$(has "$(cat "$GH_LOG")" "git/trees/$B")$(has "$(cat "$GH_LOG")" "git/trees/$H")"
 
 MERGE_FREEZE='12 release' FAKE_FILES=VERSION FAKE_COMMITS=3 run group 12 "$B" "$H"
 check 'a release with PRs ahead of it fails' 1 "$rc"
@@ -146,11 +190,12 @@ check 'it says how many commits the group holds' yes "$(has "$out" 'holds 3 comm
 MERGE_FREEZE='12 release' FAKE_FILES=VERSION FAKE_VERSION=1.2.3 FAKE_NPM=1.2.2 run group 12 "$B" "$H"
 check 'a release whose previous release is not on npm fails' 1 "$rc"
 
-MERGE_FREEZE='4200 cutting' run group 12 "$B" "$H"
-check 'a freeze stops queue entries too' 1 "$rc"
-
 MERGE_FREEZE='12 release' FAKE_FILES=VERSION FAKE_FAIL=compare run group 12 "$B" "$H"
 check 'an unreadable compare is exit 2' 2 "$rc"
+unrelease
+
+MERGE_FREEZE='4200 cutting' run group 12 "$B" "$H"
+check 'a freeze stops queue entries too' 1 "$rc"
 run group 12 "$B" abc
 check 'a short SHA is a usage error' 2 "$rc"
 

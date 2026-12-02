@@ -25,7 +25,10 @@ import {
   spaceInCall,
   type MemberListFilter,
 } from '../services/core/capabilities/index.js';
-import type { MemberCaller } from '../services/core/member-checks/member-directory.js';
+import {
+  memberAccount,
+  type MemberCaller,
+} from '../services/core/member-checks/member-directory.js';
 import {
   memberGate,
   memberMay,
@@ -57,7 +60,6 @@ export function routeCaller(
 ): MemberCaller {
   const identity =
     facts.agentIdentity && !facts.agentIdentity.inactive ? facts.agentIdentity : undefined;
-  const session = facts.user;
   return {
     door: 'route',
     ...(identity
@@ -69,15 +71,7 @@ export function routeCaller(
         }
       : {}),
     agentTokenPresented: presentsAgentIdentity(facts),
-    ...(session
-      ? {
-          account: {
-            userId: session.userId,
-            browserSession: session.credential === 'cookie',
-            ...(session.credentialId !== undefined ? { keyId: session.credentialId } : {}),
-          },
-        }
-      : {}),
+    ...memberAccount('route', facts.user),
   };
 }
 

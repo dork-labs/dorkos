@@ -127,6 +127,8 @@ export interface RunExecution {
 export type RunExecutionSettings = Pick<SessionSettings, 'model' | 'effort'> & {
   /** The schedule's Claude account (registry id), absent to follow the agent. */
   accountHint?: string;
+  /** The task runs only on that account: it never moves to another (DOR-5097). */
+  accountPinned?: true;
 };
 
 /**
@@ -254,6 +256,7 @@ export async function resolveRunExecution(
     // The schedule's own account, the operator's approved choice: no guard
     // applies, and the ladder decides what it means (DOR-2384).
     ...(task.account ? { accountHint: task.account } : {}),
+    ...(task.accountPinned === true ? { accountPinned: true as const } : {}),
   };
 
   // Tier 2, claude-code only: what the skill's author wrote at the top level.

@@ -12,8 +12,8 @@ import {
   getOrCreateProjector,
   disposeProjector,
   onProjectorStatusChange,
-  ACTIVITY_FANOUT_THROTTLE_MS,
 } from '../session-state-projector.js';
+import { ACTIVITY_FANOUT_THROTTLE_MS } from '@dorkos/shared/constants';
 import type { RawSessionEvent, ProjectorStatusUpdate } from '../session-state-projector.js';
 import type { SessionActivity } from '@dorkos/shared/session-stream';
 

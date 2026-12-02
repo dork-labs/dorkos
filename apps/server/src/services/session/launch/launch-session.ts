@@ -22,11 +22,10 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import type { MeshCore } from '@dorkos/mesh';
 import type { MessageOpts, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
-import type { SendMessageRequest } from '@dorkos/shared/schemas';
+import type { SendMessageRequest, SessionLaunchWarning } from '@dorkos/shared/schemas';
 import { newDispatchId } from '../../../lib/identity/dispatch-id.js';
 import { sanitizeWorkspaceKey } from '@dorkos/shared/workspace';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
-import type { PersonChatBinding } from '../../core/runtime-seam/person-draft-settings.js';
 import type { FreshDmBirth } from '../chat-messages/sending/chat-message-birth.js';
 import { homeOf, readHomeManifest } from '@dorkos/shared/agent-facts';
 import { sessionAgentFacts } from '../turn-port/agent-facts.js';
@@ -66,10 +65,10 @@ import {
   acceptPersonPackageCommand,
   personTypedIt,
 } from '../package-commands/package-command-turn.js';
-import { launchBindingSourceArgs, resolveChatPlace } from './resolve-chat-place.js';
+import { launchBindingSourceArgs, resolveChatPlace, roomSeatOf } from './resolve-chat-place.js';
+import type { ChatBirthSource } from './resolve-chat-place.js';
 import { registeredChatAgentPath } from './verify-chat-agent.js';
 import { recordedAgentOf, sessionToolWarnings } from './session-tool-warnings.js';
-import type { SessionLaunchWarning } from '@dorkos/shared/schemas';
 
 /** What {@link dispatchSessionMessage} needs to start or feed one session. */
 export interface DispatchSessionMessageOpts {
@@ -88,8 +87,8 @@ export interface DispatchSessionMessageOpts {
    * the power a new session row is born with (DOR-2105).
    */
   origin: TurnOrigin;
-  /** Exact source prepared by the person-authenticated route for an acknowledged chat. */
-  personChatSource?: PersonChatBinding;
+  /** Exact first-write source prepared by the authenticated message route. */
+  chatBirthSource?: ChatBirthSource;
   /** The original receipt for a direct chat newly reserved by its sender. */
   freshDmBirth?: FreshDmBirth;
   /**
@@ -498,25 +497,25 @@ async function launchSessionMessage(
   // (`cwd`) and runs the turn with `cwd = workspace.path` + its port block.
   // Additive + resilient: with no key (or a disabled/failing manager) the turn
   // proceeds with the original cwd, byte-for-byte unchanged.
+  const roomSeat = roomSeatOf(opts.chatBirthSource);
   const resolvedChatPlace = await resolveChatPlace({
     sessionId,
     ...(cwd !== undefined ? { cwd } : {}),
     ...(verifiedAgentPath !== undefined ? { agentPath: verifiedAgentPath } : {}),
     roomSessionPlace,
+    expectedRoomId: roomSeat?.roomId,
     workspaceKeyed: Boolean(workspaceKey),
   });
   if ('refusal' in resolvedChatPlace) {
-    return {
-      refused: resolvedChatPlace.refusal.code,
-      message: resolvedChatPlace.refusal.message,
-    };
+    const { code: refused, message } = resolvedChatPlace.refusal;
+    return { refused, message };
   }
   let effectiveCwd = resolvedChatPlace.cwd;
   const existing = resolvedChatPlace.session;
   const sourceArgs = launchBindingSourceArgs(
     resolvedChatPlace,
     verifiedAgentPath,
-    opts.personChatSource,
+    opts.chatBirthSource,
     opts.freshDmBirth
   );
   // A room-bound session's agent and grants, when the room answered for it
@@ -682,7 +681,7 @@ async function launchSessionMessage(
     sessionId,
     runtimeType,
     origin,
-    verifiedAgentPath,
+    roomSeat?.agentPath ?? verifiedAgentPath,
     ...sourceArgs
   );
   if (isNewSession && launchedBy !== undefined) {

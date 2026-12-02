@@ -16,13 +16,15 @@ import {
   type AuthorRecord,
 } from '../services/rooms/index.js';
 import {
+  memberAccount,
   memberDirectory,
   type MemberCaller,
+  type NamedDoor,
 } from '../services/core/member-checks/member-directory.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import type { RequestFacts } from '../http/request-facts.js';
 import { memberGateRuns } from '../services/core/agent-computer/hub-owned.js';
-import { spaceInCall } from '../services/core/capabilities/index.js';
+import { APPROVAL_TOKEN_HEADER, spaceInCall } from '../services/core/capabilities/index.js';
 import { roomViewerFor, type RoomViewer } from '../services/core/member-checks/member-gate.js';
 import type { CallerAccess } from './caller-access.js';
 import { notePersonSessionMissing } from '../lib/person-without-session.js';
@@ -125,15 +127,21 @@ type RouteCaller = MemberCaller & { readonly door: 'route' };
  *
  * @param facts - The raw headers, the resolved agent identity and, when the
  *   gate proved one, the resolved account.
- * @param access - What the caller is about to do; a write unless said
- *   otherwise, so a new call site fails closed (`callerAccessOf` in `caller-access.ts`).
+ * @param access - What the caller is about to do (`callerAccessOf` in `caller-access.ts`).
  * @throws {RoomError} `AGENT_IDENTITY_UNVERIFIED` when the caller presented an
  *   agent token this machine could not verify.
+ * @param named - Which door asks, with no default: `'room-route'` for the room routes
+ *   (`roomRoute`, the room streams), or the borrowing route's own name. The directory's
+ *   closed lists say at which names the older MCP key and an approval token are refused.
  * @throws {RoomError} `PERSON_SESSION_REQUIRED` for a write with no session
  *   once an owner exists.
  */
-export function resolveCaller(facts: CallerFacts, access: CallerAccess = 'write'): AuthorRecord {
-  return ladderAnswer(facts, access).author;
+export function resolveCaller(
+  facts: CallerFacts,
+  access: CallerAccess,
+  named: NamedDoor
+): AuthorRecord {
+  return ladderAnswer(facts, access, named).author;
 }
 
 /**
@@ -145,13 +153,15 @@ export function resolveCaller(facts: CallerFacts, access: CallerAccess = 'write'
  *
  * @param facts - As for {@link resolveCaller}.
  * @param access - As for {@link resolveCaller}.
+ * @param named - As for {@link resolveCaller}.
  * @throws {RoomError} As {@link resolveCaller} does.
  */
 export function resolveCallerViewer(
   facts: CallerFacts,
-  access: CallerAccess = 'write'
+  access: CallerAccess,
+  named: NamedDoor
 ): { author: AuthorRecord; viewer: () => RoomViewer } {
-  const { author, caller } = ladderAnswer(facts, access);
+  const { author, caller } = ladderAnswer(facts, access, named);
   const space = memberGateRuns() ? (spaceInCall() ?? undefined) : undefined;
   const door = { door: 'route', caller, space } as const;
   let made: RoomViewer | undefined;
@@ -165,10 +175,12 @@ export function resolveCallerViewer(
  *
  * @param facts - As for {@link resolveCaller}.
  * @param access - As for {@link resolveCaller}.
+ * @param named - As for {@link resolveCaller}.
  */
 export function ladderAnswer(
   facts: CallerFacts,
-  access: CallerAccess
+  access: CallerAccess,
+  named: NamedDoor
 ): { author: AuthorRecord; operatorRung: boolean; caller: RouteCaller } {
   // The ladder lives in the member directory (member-checks §6.3); this builds its caller
   // from the request's facts and maps the answer back to an author and today's words.
@@ -176,22 +188,17 @@ export function ladderAnswer(
   // only the raw header decides the refusal, so a surface that skips resolution fails closed.
   const identity =
     facts.agentIdentity && !facts.agentIdentity.inactive ? facts.agentIdentity : undefined;
-  const session = facts.user;
   const registry = getRoomService().authorRegistry;
   const verified = identity ? agentCaller(registry, identity) : undefined;
   const caller: RouteCaller = {
     door: 'route',
+    named,
+    ...(facts.headers[APPROVAL_TOKEN_HEADER] !== undefined
+      ? { approvalTokenPresented: true as const }
+      : {}),
     ...(verified ? { agent: verified.agent } : {}),
     agentTokenPresented: presentsAgentIdentity(facts),
-    ...(session
-      ? {
-          account: {
-            userId: session.userId,
-            browserSession: session.credential === 'cookie',
-            ...(session.credentialId !== undefined ? { keyId: session.credentialId } : {}),
-          },
-        }
-      : {}),
+    ...memberAccount('route', facts.user),
   };
   const answer = memberDirectory().resolveMember(caller, access);
   // The directory only reads; the note for a write with no session is this door's.

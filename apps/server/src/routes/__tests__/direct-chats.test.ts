@@ -92,7 +92,12 @@ describe('POST /api/direct-chats', () => {
     const rooms = createRoomSubsystem({ db });
     setRoomService(rooms.service);
     setReadCursorService(rooms.readCursors);
-    wireDirectChats({ store: rooms.store, authors: rooms.authors, rooms: rooms.service });
+    wireDirectChats({
+      store: rooms.store,
+      authors: rooms.authors,
+      rooms: rooms.service,
+      turns: { watch: () => () => undefined },
+    });
   });
 
   afterEach(() => {

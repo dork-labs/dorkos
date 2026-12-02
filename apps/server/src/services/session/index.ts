@@ -12,7 +12,6 @@ export { SessionLockManager } from './session-lock.js';
 // --- Runtime-neutral session-state projection (ADR-0264) ---
 export {
   SessionStateProjector,
-  ACTIVITY_FANOUT_THROTTLE_MS,
   CAPABILITY_HOLD_PAUSE_GRACE_MS,
   getOrCreateProjector,
   peekProjector,

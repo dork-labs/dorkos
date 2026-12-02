@@ -37,10 +37,21 @@ export interface RunEndingDetail {
   stopRequests?: RunStopRequest[];
   /** The runtime's own words when it refused the turn (DOR-2994). */
   refusal?: string;
+  /**
+   * A failed run's one line of what the runtime said went wrong (§3.4.1, at
+   * most `RUN_FAILURE_MAX_CHARS`). Words from outside DorkOS, so marked: a
+   * reader shows them as the runtime's, never as DorkOS's own.
+   */
+  failure?: { text: string; fromOutside: true };
   /** The run ended before the runtime read its words, so nobody knows if it did. */
   delivery?: 'unknown';
   /** Why a run that never started was cancelled. */
   cancelledBecause?: string;
+  /**
+   * The account a run is held to, when it could not start there (DOR-5190):
+   * its name, why, and when it is usable again, for the line its caller shows.
+   */
+  account?: { name: string; why: 'out' | 'nearly-out' | 'signed-out'; until: string | null };
   /** A private message's attempt whose outcome nobody can know (§4.7). */
   outcomeUnknown?: true;
   /** What recovery decided follows the run after a restart (§7.3), with its line. */
@@ -100,6 +111,8 @@ export interface TurnRun {
   /** What the launch owed a person to know, from its `started` fact (T3 shows them). */
   warnings: SessionLaunchWarning[];
   runtime: string | null;
+  /** The account admission let the run go on (DOR-5190), written once; `null` until then. */
+  accountRef: string | null;
   runtimeTurnRef: number | null;
   ownerEpoch: string | null;
   leaseUntil: number | null;
@@ -184,6 +197,7 @@ export type RunPatch = Partial<
     TurnRunRow,
     | 'waitReason'
     | 'runtime'
+    | 'accountRef'
     | 'runtimeTurnRef'
     | 'ownerEpoch'
     | 'leaseUntil'
@@ -194,6 +208,7 @@ export type RunPatch = Partial<
     | 'endedAt'
     | 'settledAt'
     | 'agentId'
+    | 'originJson'
     | 'queueMessageId'
     | 'warningsJson'
     | 'lostBackgroundJson'
@@ -236,6 +251,12 @@ export interface RunStoreOptions {
    * chat, by the id its queue rows are kept under.
    */
   onChanged?: (chatKey: string) => void;
+  /**
+   * A run's `waitingOnPerson` changed (§3.4.1, T17b): no status moved, but a
+   * reader that counts waiting chats must hear it. Inside the write's
+   * transaction.
+   */
+  onWaitingChanged?: (runId: string) => void;
 }
 
 /**

@@ -124,14 +124,27 @@ async function* linesOf(file: string): AsyncGenerator<string> {
   }
 }
 
+/** Where the run is, for the one line it prints if it stops: a stage name, never data. */
+let stage = 'start';
+
+/** An error by its class and file system code only: never its message, which may hold a path. */
+function errorKind(err: unknown): string {
+  const name = err instanceof Error ? err.constructor.name : typeof err;
+  const code = (err as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && /^E[A-Z]+$/.test(code) ? `${name}/${code}` : name;
+}
+
 async function main(): Promise<void> {
+  stage = 'write-tripwire';
   forbidWrites();
+  stage = 'load';
   // Loaded only now, so the guard code sees the refusing `fs`.
   const { tallyCall, callsInLine, summarise } = await import('./shell-guard-dry-run-tally.js');
   const { listClaudeAccountFolderCandidates } =
     await import('../services/runtimes/claude-code/claude-config-dir.js');
   const { expandTilde } = await import('../lib/boundary.js');
 
+  stage = 'setup';
   // `pnpm run x -- --flag` hands the script a literal `--` first.
   const argv = process.argv.slice(2);
   const { values } = parseArgs({
@@ -173,28 +186,53 @@ async function main(): Promise<void> {
     agentHomes: () => agentHomes,
   };
 
+  // The shell Claude Code runs commands in: its override when that names bash or zsh, else the
+  // login shell. Anything else is unknown, and the forms that depend on it stay unclear (Z1).
+  const named = path.basename(process.env.CLAUDE_CODE_SHELL || process.env.SHELL || '');
+  const shell = named === 'zsh' || named === 'bash' ? named : 'unknown';
   const tally = {};
   let transcripts = 0;
+  // A line or a file that can't be read is counted here, by stage and error kind, and skipped.
+  const skipped: Record<string, number> = {};
+  const skip = (where: string, err: unknown) => {
+    const key = `${where}/${errorKind(err)}`;
+    skipped[key] = (skipped[key] ?? 0) + 1;
+  };
   for (const account of accounts) {
+    stage = 'list-transcripts';
     for (const file of transcriptsUnder(path.join(account, 'projects'), since)) {
       transcripts += 1;
       let launchCwd: string | undefined;
-      for await (const line of linesOf(file)) {
-        if (launchCwd === undefined) {
-          const found = /"cwd":"((?:[^"\\]|\\.)*)"/.exec(line)?.[1];
-          if (found !== undefined) launchCwd = JSON.parse(`"${found}"`) as string;
+      try {
+        stage = 'read-transcript';
+        for await (const line of linesOf(file)) {
+          try {
+            if (launchCwd === undefined) {
+              const found = /"cwd":"((?:[^"\\]|\\.)*)"/.exec(line)?.[1];
+              if (found !== undefined) launchCwd = JSON.parse(`"${found}"`) as string;
+            }
+            for (const call of callsInLine(line, launchCwd ?? home)) {
+              tallyCall(tally, call, roots, shell);
+            }
+          } catch (err) {
+            skip('line', err);
+          }
         }
-        for (const call of callsInLine(line, launchCwd ?? home)) tallyCall(tally, call, roots);
+      } catch (err) {
+        skip('transcript', err);
       }
     }
   }
+  stage = 'summarise';
+  const summary = summarise(tally);
+  stage = 'print';
   process.stdout.write(
-    `${JSON.stringify({ days, accounts: accounts.length, transcripts, summary: summarise(tally), byDay: tally }, null, 2)}\n`
+    `${JSON.stringify({ days, shell, accounts: accounts.length, transcripts, skipped, summary, byDay: tally }, null, 2)}\n`
   );
 }
 
-void main().catch(() => {
-  // Never the error's message: it could carry a path.
-  process.stderr.write('The dry run stopped before it finished.\n');
+void main().catch((err: unknown) => {
+  // The stage and the error's kind only: its message could carry a path.
+  process.stderr.write(`The dry run stopped at ${stage} (${errorKind(err)}).\n`);
   process.exit(1);
 });

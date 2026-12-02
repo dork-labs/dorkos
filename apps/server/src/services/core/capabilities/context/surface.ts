@@ -20,6 +20,7 @@ import type { CapabilityInvocationContext } from '../registry.js';
 import { callerContext } from './caller.js';
 import { roomAuthorContext } from './room-author.js';
 import { callerBindingContext } from './caller-binding.js';
+import { sessionAccountFacts } from '../../member-checks/member-directory.js';
 
 /**
  * The surface's half of the handler context.
@@ -29,7 +30,7 @@ import { callerBindingContext } from './caller-binding.js';
 export function surfaceContext(supplied: CapabilityInvocationContext) {
   return {
     ...(supplied.agentIdentityPresented ? { agentIdentityPresented: true } : {}),
-    ...(supplied.userId ? { userId: supplied.userId } : {}),
+    ...sessionAccountFacts(supplied),
     ...(supplied.sessionId ? { sessionId: supplied.sessionId } : {}),
     ...(supplied.cwd ? { cwd: supplied.cwd } : {}),
     ...(supplied.narrowedReads ? { narrowedReads: true as const } : {}),

@@ -13,7 +13,11 @@ import {
   type ProtectedPath,
 } from '../services/core/protected-paths/protected-paths.js';
 import { namesCookieStore } from '../services/runtimes/claude-code/shell-guard/cookie-store-writes.js';
-import { unclearWriteDetail } from '../services/runtimes/claude-code/shell-guard/exact-targets.js';
+import {
+  unclearWriteDetail,
+  type SetterKind,
+  type ShellKind,
+} from '../services/runtimes/claude-code/shell-guard/exact-targets.js';
 import { protectedWrites } from '../services/runtimes/claude-code/shell-guard/protected-writes.js';
 import {
   namesSetup,
@@ -41,11 +45,31 @@ type RefusedWhy = 'writes' | 'unreadable' | UnclearWhy | 'rule-failed';
 /** Where a check threw: the write check both paths run, the rule, the list check, or this tally. */
 type FailedStage = 'write-check' | 'rule' | 'list-check' | 'counting';
 
-/** What kind of failure, by the error's class only. */
-type FailedKind = 'stack-overflow' | 'range-error' | 'type-error' | 'syntax-error' | 'other';
+/** What kind of failure: a file system error's code, or the error's class. Never its message. */
+type FailedKind =
+  | 'ENAMETOOLONG'
+  | 'ENOTDIR'
+  | 'EACCES'
+  | 'EPERM'
+  | 'ELOOP'
+  | 'stack-overflow'
+  | 'range-error'
+  | 'type-error'
+  | 'syntax-error'
+  | 'other';
+
+/** File system error codes counted by name. */
+const COUNTED_CODES = new Set(['ENAMETOOLONG', 'ENOTDIR', 'EACCES', 'EPERM', 'ELOOP']);
+
+/** Where the first version's whole-command qualifier pattern matched, and on which character. */
+type PatternContext =
+  `${'heredoc-body' | 'single-quoted' | 'double-quoted' | 'unquoted'}/${'*' | '?' | ']'}`;
 
 /** What a write to the protected list does today in Claude Code, which doesn't check the list. */
 type ListToday = 'refused-by-guard' | 'left-to-claude-code-deny-rules';
+
+/** Where a protected-list write lands: inside the data folder the check was given, or elsewhere. */
+type ListPlace = 'inside-data-folder' | 'elsewhere';
 
 /** What kind of work a command that writes the list looks like, by the program that writes. */
 type WorkCategory =
@@ -56,7 +80,14 @@ type WorkCategory =
   | 'file-op'
   | 'git'
   | 'package-manager'
-  | 'script'
+  | 'sqlite-read'
+  | 'sqlite-write'
+  | 'sqlite-other'
+  | 'script-python'
+  | 'script-python-sqlite'
+  | 'script-node'
+  | 'script-shell'
+  | 'script-other'
   | 'other';
 
 /** One day's counts. */
@@ -73,6 +104,14 @@ export interface DayTally {
   unclear: Partial<Record<UnclearWhy, number>>;
   /** Of the newly refused `unmodelled-form` calls, which kind of form. */
   unmodelledForms: Partial<Record<UnmodelledForm, number>>;
+  /** Of the newly refused `set-at-run-time` calls, what set the name or filled in the word. */
+  setAtRunTime: Partial<Record<SetterKind, number>>;
+  /** Of those set from `$(…)`, which program the substitution runs, by a fixed name or `other`. */
+  substitutionPrograms: Partial<Record<string, number>>;
+  /** Calls the first version's whole-command qualifier pattern matched, by where it matched. */
+  oldQualifierPattern: Partial<Record<PatternContext, number>>;
+  /** Calls whose answer today changes when read from the call's own folder, not the launch's. */
+  measuredFromCallFolder: number;
   /** Of the newly refused calls, those whose readable text names nothing near a protected path. */
   unclearFarFromProtected: number;
   /** Calls the guard measures from the wrong folder: started elsewhere, and writes a relative path. */
@@ -83,6 +122,12 @@ export interface DayTally {
   listByEntry: Record<string, Partial<Record<ListToday, number>>>;
   /** Those, by the kind of work. */
   listByWork: Partial<Record<WorkCategory, number>>;
+  /** Those, by protected entry and kind of work. */
+  listByEntryWork: Record<string, Partial<Record<WorkCategory, number>>>;
+  /** Those, by protected entry and whether the path is inside the data folder the check was given. */
+  listByEntryPlace: Record<string, Partial<Record<ListPlace, number>>>;
+  /** Of the list writes, those nothing refuses today when Claude Code runs them. */
+  listNewlyRefused: number;
   /** Checks that threw, by `stage/kind`. */
   checkFailed: Partial<Record<`${FailedStage}/${FailedKind}`, number>>;
   /** Write checks slower here than the guard's answer timer, which refuses on a timeout. */
@@ -116,11 +161,18 @@ function emptyDay(): DayTally {
     refusedTotal: {},
     unclear: {},
     unmodelledForms: {},
+    setAtRunTime: {},
+    substitutionPrograms: {},
+    oldQualifierPattern: {},
+    measuredFromCallFolder: 0,
     unclearFarFromProtected: 0,
     startFolderDiffers: 0,
     listWrites: 0,
     listByEntry: {},
     listByWork: {},
+    listByEntryWork: {},
+    listByEntryPlace: {},
+    listNewlyRefused: 0,
     checkFailed: {},
     slowerThanAnswerTimer: 0,
     powershell: 0,
@@ -134,6 +186,8 @@ function bump<K extends string>(counts: Partial<Record<K, number>>, key: K): voi
 
 /** A failure's kind, from its class alone. The message is read only to spot a stack overflow. */
 function kindOf(err: unknown): FailedKind {
+  const code = (err as { code?: unknown } | null)?.code;
+  if (typeof code === 'string' && COUNTED_CODES.has(code)) return code as FailedKind;
   if (err instanceof RangeError) {
     return /call stack/i.test(err.message) ? 'stack-overflow' : 'range-error';
   }
@@ -187,7 +241,7 @@ function within(parent: string, child: string): boolean {
 function listHits(
   command: string,
   roots: ShellGuardRoots
-): { entries: string[]; work: WorkCategory } {
+): { entries: string[]; work: WorkCategory; places: Map<string, Set<ListPlace>> } {
   const entries = [
     ...new Map(
       [...protectedPathsAt(false), ...protectedPathsAt(true)]
@@ -197,6 +251,7 @@ function listHits(
   ];
   const read = readCommand(command, roots);
   const hit = new Set<string>();
+  const places = new Map<string, Set<ListPlace>>();
   let work: WorkCategory | undefined;
   for (const [index, { segment, cwd }] of read.segments.entries()) {
     const written = writtenWords(segment, read.segments[index - 1]?.segment);
@@ -215,14 +270,40 @@ function listHits(
                     within(target, base)
                 );
           if (matches) {
-            hit.add(`${entry.root}:${entry.path}`);
+            const id = `${entry.root}:${entry.path}`;
+            hit.add(id);
+            const place = within(roots.dorkHome, target) ? 'inside-data-folder' : 'elsewhere';
+            (places.get(id) ?? places.set(id, new Set()).get(id)!).add(place);
             work ??= workOf(segment, written.length > 0 && segment.redirects.length > 0);
           }
         }
       }
     }
   }
-  return { entries: hit.size ? [...hit].sort() : ['unattributed'], work: work ?? 'other' };
+  return {
+    entries: hit.size ? [...hit].sort() : ['unattributed'],
+    work: work ?? 'other',
+    places,
+  };
+}
+
+/** SQL that changes a database, as opposed to reading it. */
+const SQL_WRITES =
+  /\b(insert|update|delete|replace|create|drop|alter|vacuum|reindex|attach|detach)\b|\bpragma\s+\w+\s*=/i;
+/** SQL, or a sqlite3 dot command, that only reads. */
+const SQL_READS = /^\s*(select|with|explain|pragma|\.(schema|tables|indexes|dump|headers|mode))\b/i;
+
+/** Whether a `sqlite3` call reads, writes, or can't be told from its text: counts only. */
+function sqliteWork(
+  segment: Parameters<typeof commandOf>[0],
+  args: readonly string[]
+): WorkCategory {
+  const sql = [...args.filter((arg) => !arg.startsWith('-')).slice(1), ...segment.scripts].join(
+    '\n'
+  );
+  if (SQL_WRITES.test(sql)) return 'sqlite-write';
+  if (args.includes('-readonly') || (sql && SQL_READS.test(sql))) return 'sqlite-read';
+  return 'sqlite-other';
 }
 
 /** The kind of work a writing command is, by its program. */
@@ -236,11 +317,14 @@ function workOf(segment: Parameters<typeof commandOf>[0], redirects: boolean): W
   if (['cp', 'mv', 'rsync', 'install', 'scp'].includes(verb)) return 'copy-move';
   if (['rm', 'rmdir', 'unlink', 'shred'].includes(verb)) return 'remove';
   if (['mkdir', 'touch', 'chmod', 'chown', 'ln', 'truncate'].includes(verb)) return 'file-op';
-  if (
-    ['python', 'python3', 'node', 'bun', 'deno', 'ruby', 'perl', 'sh', 'bash', 'zsh'].includes(verb)
-  ) {
-    return 'script';
+  if (verb === 'sqlite3') return sqliteWork(segment, args);
+  if (verb === 'python' || verb === 'python3') {
+    const text = [...segment.scripts, ...args].join('\n');
+    return /\bsqlite3\b|\.db\b/.test(text) ? 'script-python-sqlite' : 'script-python';
   }
+  if (['node', 'bun', 'deno', 'tsx'].includes(verb)) return 'script-node';
+  if (['sh', 'bash', 'zsh', 'dash'].includes(verb)) return 'script-shell';
+  if (['ruby', 'perl', 'php', 'awk'].includes(verb)) return 'script-other';
   if (redirects || verb === 'tee') return 'redirect';
   return 'other';
 }
@@ -252,7 +336,12 @@ function workOf(segment: Parameters<typeof commandOf>[0], redirects: boolean): W
  * @param call - The call.
  * @param roots - This computer's folders; `cwd` is set per call here.
  */
-export function tallyCall(tally: DryRunTally, call: RecordedCall, roots: ShellGuardRoots): void {
+export function tallyCall(
+  tally: DryRunTally,
+  call: RecordedCall,
+  roots: ShellGuardRoots,
+  shell: ShellKind = 'unknown'
+): void {
   const day = (tally[call.day] ??= emptyDay());
   day.calls += 1;
   if (call.tool === 'PowerShell') {
@@ -274,22 +363,40 @@ export function tallyCall(tally: DryRunTally, call: RecordedCall, roots: ShellGu
       day.writing += 1;
     }
   });
-  // The write check both paths run. A throw there is `unreadable` in the guard, which refuses.
+  stage('counting', () => {
+    const context = oldPatternContext(call.command);
+    if (context) bump(day.oldQualifierPattern, context);
+  });
+  // The write check both paths run, from the folder the call starts in. A throw there is
+  // `unreadable` in the guard, which refuses.
   const started = Date.now();
-  const today = stage('write-check', () => shellWriteVerdict(call.command, launched));
+  const atCall = { ...launched, ...(call.cwd ? { start: call.cwd } : {}) };
+  const today = stage('write-check', () => shellWriteVerdict(call.command, atCall));
   if (Date.now() - started > ANSWER_MS) day.slowerThanAnswerTimer += 1;
+  stage('counting', () => {
+    if (call.cwd && shellWriteVerdict(call.command, launched) !== today) {
+      day.measuredFromCallFolder += 1;
+    }
+  });
   // The protected-files list, which only OpenCode's and Doe's guard check today (M9).
   const listed = stage('list-check', () =>
-    shellWriteVerdict(call.command, { ...launched, protectedWrites: true })
+    shellWriteVerdict(call.command, { ...atCall, protectedWrites: true })
   );
   if (listed === 'writes') {
     day.listWrites += 1;
     const handled: ListToday =
       today === 'none' ? 'left-to-claude-code-deny-rules' : 'refused-by-guard';
     stage('counting', () => {
-      const { entries, work } = listHits(call.command, launched);
-      for (const entry of entries) bump((day.listByEntry[entry] ??= {}), handled);
+      const { entries, work, places } = listHits(call.command, launched);
+      for (const [entry, where] of places) {
+        for (const place of where) bump((day.listByEntryPlace[entry] ??= {}), place);
+      }
+      for (const entry of entries) {
+        bump((day.listByEntry[entry] ??= {}), handled);
+        bump((day.listByEntryWork[entry] ??= {}), work);
+      }
       bump(day.listByWork, work);
+      if (today === 'none') day.listNewlyRefused += 1;
     });
   }
   if (today !== 'none') {
@@ -301,7 +408,7 @@ export function tallyCall(tally: DryRunTally, call: RecordedCall, roots: ShellGu
   const detail = stage('rule', () =>
     unclearWriteDetail(call.command, launched, {
       ...(call.cwd ? { start: call.cwd } : {}),
-      zsh: true,
+      shell,
     })
   );
   if (detail === 'failed') {
@@ -310,6 +417,10 @@ export function tallyCall(tally: DryRunTally, call: RecordedCall, roots: ShellGu
     bump(day.unclear, detail.why);
     bump(day.refusedTotal, detail.why);
     if (detail.form) bump(day.unmodelledForms, detail.form);
+    if (detail.setter) bump(day.setAtRunTime, detail.setter);
+    if (detail.setter === 'from-substitution') {
+      bump(day.substitutionPrograms, substitutionProgram(call.command));
+    }
     stage('counting', () => {
       if (!nearProtected(call.command, launched)) day.unclearFarFromProtected += 1;
     });
@@ -415,6 +526,23 @@ export function summarise(tally: DryRunTally) {
     overThreshold: farPerDay > 1 || farShareOfWrites > 0.005,
     unclearByWhy: sumBy(days.map((day) => day.unclear)),
     unmodelledForms: sumBy(days.map((day) => day.unmodelledForms)),
+    setAtRunTime: sumBy(days.map((day) => day.setAtRunTime)),
+    substitutionPrograms: sumBy(days.map((day) => day.substitutionPrograms)),
+    oldQualifierPattern: sumBy(days.map((day) => day.oldQualifierPattern)),
+    measuredFromCallFolder: sum((day) => day.measuredFromCallFolder),
+    listNewlyRefused: sum((day) => day.listNewlyRefused),
+    listWritesByEntryPlace: Object.fromEntries(
+      [...new Set(days.flatMap((day) => Object.keys(day.listByEntryPlace)))].map((entry) => [
+        entry,
+        sumBy(days.map((day) => day.listByEntryPlace[entry] ?? {})),
+      ])
+    ),
+    listWritesByEntryWork: Object.fromEntries(
+      [...new Set(days.flatMap((day) => Object.keys(day.listByEntryWork)))].map((entry) => [
+        entry,
+        sumBy(days.map((day) => day.listByEntryWork[entry] ?? {})),
+      ])
+    ),
     startFolderDiffers: sum((day) => day.startFolderDiffers),
     listWrites: sum((day) => day.listWrites),
     // Transcripts here are Claude Code's, so every list write is Claude Code's.
@@ -425,4 +553,78 @@ export function summarise(tally: DryRunTally) {
     slowerThanAnswerTimer: sum((day) => day.slowerThanAnswerTimer),
     powershell: sum((day) => day.powershell),
   };
+}
+
+/**
+ * Where the first version's whole-command pattern for a zsh qualifier (`*(`, `?(` or `](`) would
+ * have matched, by context and character only, or `undefined` when it wouldn't. Explains a count;
+ * never part of a verdict.
+ *
+ * @param command - The command line.
+ */
+export function oldPatternContext(command: string): PatternContext | undefined {
+  const match = /[*?\]](?=\([^)]*\))/.exec(command);
+  if (!match) return undefined;
+  const char = match[0] as '*' | '?' | ']';
+  // A heredoc body starts on the line after its `<<WORD`.
+  const heredoc = /<<-?\s*['"]?[A-Za-z_]/.exec(command);
+  const bodyStart = heredoc ? command.indexOf('\n', heredoc.index) : -1;
+  if (bodyStart !== -1 && match.index > bodyStart) return `heredoc-body/${char}`;
+  let quote = '';
+  for (let at = 0; at < match.index; at++) {
+    const c = command[at];
+    if (c === '\\' && quote !== "'") at += 1;
+    else if (!quote && (c === "'" || c === '"')) quote = c;
+    else if (c === quote) quote = '';
+  }
+  const where = quote === "'" ? 'single-quoted' : quote === '"' ? 'double-quoted' : 'unquoted';
+  return `${where}/${char}`;
+}
+
+/** Programs a `NAME=$(…)` commonly runs, counted by name; any other counts as `other`. */
+const NAMED_PROGRAMS = new Set([
+  'git',
+  'pwd',
+  'dirname',
+  'basename',
+  'realpath',
+  'readlink',
+  'date',
+  'mktemp',
+  'cat',
+  'ls',
+  'find',
+  'head',
+  'tail',
+  'jq',
+  'node',
+  'python',
+  'python3',
+  'echo',
+  'printf',
+  'which',
+  'command',
+  'gh',
+  'pnpm',
+  'npm',
+  'grep',
+  'sed',
+  'awk',
+  'cut',
+  'tr',
+  'wc',
+  'sort',
+  'uuidgen',
+  'hostname',
+]);
+
+/**
+ * The program the first `NAME=$(…)` in a command runs, by a fixed name or `other`: counts only.
+ *
+ * @param command - The command line.
+ */
+export function substitutionProgram(command: string): string {
+  const program = /\b[A-Za-z_]\w*=["']?\$\(\s*([\w./-]+)/.exec(command)?.[1];
+  const name = program?.split('/').pop() ?? '';
+  return NAMED_PROGRAMS.has(name) ? name : 'other';
 }

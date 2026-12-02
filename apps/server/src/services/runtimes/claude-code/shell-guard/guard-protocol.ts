@@ -5,11 +5,23 @@
  */
 import type { ShellCheckAnswer } from './shell-check.js';
 import { isShellWriteVerdict } from './verdict.js';
+import type { UnclearWhy } from './word-exactness.js';
+
+/** The reasons a child may give for `unclear`. */
+const UNCLEAR_WHYS: readonly UnclearWhy[] = [
+  'unknown-name',
+  'set-at-run-time',
+  'unmodelled-form',
+  'substitution',
+  'unclear-folder',
+];
 
 /** The folders a check is measured from, as plain data: what crosses to the child. */
 export interface WireRoots {
   cwd: string;
   start?: string | null;
+  shell?: 'bash' | 'zsh' | 'sh' | 'unknown';
+  unclearRefuses?: boolean;
   dorkHome: string;
   home: string;
   accounts: readonly string[];
@@ -51,5 +63,13 @@ export function answerFrom(message: unknown, id: number): ShellCheckAnswer | nul
   if (candidate?.type !== 'answer' || candidate.id !== id) return null;
   const answer = candidate.answer;
   if (typeof answer?.reaches !== 'boolean') return null;
-  return isShellWriteVerdict(answer.write) ? answer : null;
+  if (!isShellWriteVerdict(answer.write)) return null;
+  // Only the fields this side reads, each a known value: anything else from the child is dropped.
+  const why = UNCLEAR_WHYS.includes(answer.why as never) ? answer.why : undefined;
+  return {
+    write: answer.write,
+    reaches: answer.reaches,
+    ...(why ? { why } : {}),
+    ...(answer.about === 'database' ? { about: 'database' as const } : {}),
+  };
 }

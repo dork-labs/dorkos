@@ -50,11 +50,12 @@ const SLOT_WAIT_EVENT: StreamEvent = {
 /** How a caller words a run that never started. */
 export interface RunTurnReading {
   /**
-   * The sentence a run that never started throws with.
+   * The sentence a run that never started throws with, or the error itself
+   * when its caller reads some endings by their type (a task's skipped run).
    *
    * @param run - The cancelled run; `endingDetail.cancelledBecause` says why.
    */
-  notStarted: (run: TurnRun) => string;
+  notStarted: (run: TurnRun) => string | Error;
   /** Called once the stream is over, however it ended. */
   onEnd?: () => void;
 }
@@ -107,7 +108,8 @@ export async function* runTurnEvents(
       wake = undefined;
     }
     if (over.status === 'cancelled' && over.endingDetail.cancelledBecause !== 'stopped') {
-      throw new Error(reading.notStarted(over));
+      const reason = reading.notStarted(over);
+      throw reason instanceof Error ? reason : new Error(reason);
     }
     if (
       !sawDone &&

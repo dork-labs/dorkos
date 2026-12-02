@@ -40,6 +40,7 @@
  *
  * @module services/runtimes/opencode/approvals
  */
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import type { DirectoryGrant } from '@dorkos/shared/agent-runtime';
 import type { ApprovalEvent, PermissionModeId, StreamEvent } from '@dorkos/shared/types';
@@ -489,8 +490,20 @@ export function shellStartFolder(
   const base = turn.directory || turn.cwd;
   const workdir = input.dorkosWorkdir;
   // OpenCode takes an empty `workdir` as none.
-  if (workdir === null || workdir === '') return base;
-  return typeof workdir === 'string' ? path.resolve(base, workdir) : null;
+  if (workdir === null || workdir === '') return realFolder(base);
+  return typeof workdir === 'string' ? realFolder(path.resolve(base, workdir)) : null;
+}
+
+/**
+ * Where a folder really is, its links followed, since the shell runs there and `..` climbs from
+ * there; as named when it isn't there yet (Security S1).
+ */
+function realFolder(folder: string): string {
+  try {
+    return realpathSync(folder);
+  } catch {
+    return folder;
+  }
 }
 
 /**

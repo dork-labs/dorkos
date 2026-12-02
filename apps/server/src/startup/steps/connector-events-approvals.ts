@@ -186,7 +186,7 @@ export async function wireConnectorEventsAndApprovals(
       docChannelRuntimePrincipals.current?.isPrincipalCurrent(proof) ?? false,
     revalidateRuntime: (proof) =>
       docChannelRuntimePrincipals.current?.revalidatePrincipal(proof) ?? Promise.resolve(false),
-    resolveRoomCaller: resolveCaller,
+    resolveRoomCaller: (caller, access) => resolveCaller(caller, access, 'doc-channel'),
     identifyCaller,
     isPerson: isPersonCaller,
   });

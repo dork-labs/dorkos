@@ -10,13 +10,11 @@
  *
  * @module services/session/launch/turn-not-started
  */
+import { TURN_NOT_STARTED_CODE } from '@dorkos/shared/constants';
 import type { StreamEvent } from '@dorkos/shared/types';
 
 /** Shared wording for a command that changed between selection and dispatch. */
 export const PACKAGE_COMMAND_MESSAGE = 'This command isn’t available in this workspace.';
-
-/** The native turn stopped before the agent saw the message. */
-export const TURN_NOT_STARTED_CODE = 'turn_not_started';
 
 /**
  * Why a turn never started, carried in the error's `reason`. The error's

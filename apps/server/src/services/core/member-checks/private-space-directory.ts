@@ -20,12 +20,14 @@
  * @module services/core/member-checks/private-space-directory
  */
 import type { Member } from '@dorkos/shared/permissions';
-import type {
-  MemberCaller,
-  MemberDirectory,
-  NotAMember,
-  RefusalReason,
-  Resolution,
+import {
+  APPROVAL_RETRY_REFUSED_AT,
+  LEGACY_KEY_REFUSED_AT,
+  type MemberCaller,
+  type MemberDirectory,
+  type NotAMember,
+  type RefusalReason,
+  type Resolution,
 } from './member-directory.js';
 
 /** The refusal code each reason carries, as today. */
@@ -35,6 +37,8 @@ const CODE_OF: Readonly<Record<Exclude<RefusalReason, 'directory-unwired'>, stri
   'named-nobody': 'UNIDENTIFIED_CALLER',
   'key-writes': 'PERSON_SESSION_REQUIRED',
   'no-session-write': 'PERSON_SESSION_REQUIRED',
+  'legacy-key': 'UNIDENTIFIED_CALLER',
+  'approval-retry': 'UNIDENTIFIED_CALLER',
 };
 
 /**
@@ -95,6 +99,14 @@ export function createPrivateSpaceDirectory(reads: PrivateSpaceReads): MemberDir
     // A chat is its agent or nobody; never the person (capability door).
     if (caller.door === 'capability' && caller.chatSessionId !== undefined) {
       return refused('chat-without-agent');
+    }
+    // Before any account or operator rung, so neither can answer for them (DOR-5597).
+    const named = caller.named;
+    if (caller.approvalTokenPresented && named && APPROVAL_RETRY_REFUSED_AT.has(named)) {
+      return refused('approval-retry');
+    }
+    if (caller.account?.legacyMcpKey && named && LEGACY_KEY_REFUSED_AT.has(named)) {
+      return refused('legacy-key');
     }
     const owner = reads.ownerAccountId();
     const { account } = caller;

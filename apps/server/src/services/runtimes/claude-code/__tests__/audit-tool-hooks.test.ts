@@ -88,7 +88,7 @@ describe('createShellRefusalRecorder', () => {
 
   // DOR-4304: a check that couldn't start was audited as a setup-file write.
   it.each([
-    ['writes', 'Refused: It changes an agent’s setup files.'],
+    ['writes', 'Refused: It changes an agent’s setup files or another protected file.'],
     ['unreadable', 'Refused: Too long or complex to check.'],
     ['failed', 'Refused: The check couldn’t finish reading it.'],
     ['no-check', 'Refused: The check couldn’t start.'],
@@ -100,6 +100,26 @@ describe('createShellRefusalRecorder', () => {
     record({ toolName: 'Bash', toolUseId: `call-${verdict}`, command: 'uptime', verdict });
     const rows = db.select().from(auditEvents).all();
     expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ outcome: 'refused', error: reason });
+  });
+
+  // DOR-5469 (Security's E4): an unclear write is recorded by its reason, so the rate can be counted.
+  it.each([
+    ['set-at-run-time', 'Refused: Couldn’t tell which file it writes: a name set while it runs.'],
+    ['unclear-folder', 'Refused: Couldn’t tell which file it writes: a folder it couldn’t tell.'],
+  ] as const)('records an unclear refusal for %s under its reason', (why, reason) => {
+    const record = createShellRefusalRecorder({
+      sessionId: 'session-1',
+      turn: { cwd: SCOUT.home },
+    });
+    record({
+      toolName: 'Bash',
+      toolUseId: `call-${why}`,
+      command: 'uptime',
+      verdict: 'unclear',
+      why,
+    });
+    const rows = db.select().from(auditEvents).all();
     expect(rows[0]).toMatchObject({ outcome: 'refused', error: reason });
   });
 });

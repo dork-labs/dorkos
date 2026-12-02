@@ -55,7 +55,7 @@ import { failedSeatCandidate } from '../../../rooms/reseat/failed-seat-candidate
 import { RoomSeatMover } from '../../../rooms/reseat/seat-mover.js';
 import { claudeTranscriptPath } from '../sessions/project-slug.js';
 import { SessionEventStore } from '../../../session/session-event-store.js';
-import { TURN_NOT_STARTED_CODE } from '../../../session/launch/turn-not-started.js';
+import { TURN_NOT_STARTED_CODE } from '@dorkos/shared/constants';
 import { feedProjector } from '../../../session/session-event-normalizer.js';
 import {
   getOrCreateProjector,

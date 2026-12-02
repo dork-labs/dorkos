@@ -1,9 +1,10 @@
 /**
- * The shell's route to the protected-files list, for the runtimes whose shell has no other stop:
- * OpenCode and Doe (DOR-4522).
+ * The shell's route to the protected-files list for OpenCode and Doe (DOR-4522), whose shells have
+ * no other stop. Claude Code's shell guard checks the same list from its own hook (DOR-5469, M9),
+ * and Codex's sandbox keeps its shell off it.
  *
- * Their file tools refuse the list (`opencode/messaging/protected-files.ts`, `doe/approvals.ts`),
- * and Claude Code's and Codex's shells are kept off it by their own guards. Before this, a shell
+ * Their file tools refuse the list (`opencode/messaging/protected-files.ts`, `doe/approvals.ts`).
+ * Before this, a shell
  * command on OpenCode or Doe could write what their file tools refuse, at Full with no ask. Both
  * already pass every shell command through a check DorkOS owns, at every level: OpenCode's
  * `permission.asked` for `bash` (the sidecar is told to ask for every one) and Doe's approval
@@ -28,6 +29,7 @@ import { goingOnWithoutCheck, guardHost } from '../../claude-code/shell-guard/gu
 import { namesCookieStore } from '../../claude-code/shell-guard/cookie-store-writes.js';
 import { namesProtectedWrite } from '../../claude-code/shell-guard/protected-writes.js';
 import { namesSetup } from '../../claude-code/shell-guard/shell-check.js';
+import { refusalWords } from '../../claude-code/shell-guard/refusal-words.js';
 import { unreachableVerdict } from '../../claude-code/shell-guard/verdict.js';
 
 /** What the model is told when a shell write to a protected file is refused. */
@@ -114,6 +116,10 @@ export async function checkShellProtectedWrites(
         agentHomes: () => roots.agentHomes,
         full,
         protectedWrites: true,
+        // A write target the guard can't read exactly is refused (DOR-5469). Doe runs `/bin/sh`;
+        // which shell OpenCode's `bash` tool runs isn't recorded, so its shell is unknown (Z1).
+        unclearRefuses: true,
+        shell: runtime === 'doe' ? 'sh' : 'unknown',
       },
       false
     );
@@ -132,11 +138,14 @@ export async function checkShellProtectedWrites(
     case 'none':
       return { allowed: true };
     case 'writes':
-      return refuse(SHELL_PROTECTED_WRITE_REASON, 'writes');
+      return refuse(refusalWords(result) ?? SHELL_PROTECTED_WRITE_REASON, 'writes');
     case 'unreadable':
       return refuse(SHELL_UNCHECKED_WRITE_REASON, 'unreadable');
     case 'unclear':
-      return refuse(SHELL_UNCLEAR_WRITE_REASON, 'unclear');
+      return refuse(
+        refusalWords(result) ?? SHELL_UNCLEAR_WRITE_REASON,
+        `unclear/${result.why ?? 'unknown'}`
+      );
     default:
       return unreachableVerdict(result.write);
   }
