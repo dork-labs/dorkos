@@ -1660,6 +1660,13 @@
       "when": 1796197259307,
       "tag": "20261202074059_dor5233_run_folder_agent",
       "breakpoints": true
+    },
+    {
+      "idx": 237,
+      "version": "6",
+      "when": 1796244542210,
+      "tag": "20261202204902_dor5639_opencode_command_inputs",
+      "breakpoints": true
     }
   ]
 }

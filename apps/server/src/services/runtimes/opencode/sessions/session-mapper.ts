@@ -51,14 +51,11 @@ import {
 import type { SessionAttachmentStore } from '../../../session/attachments/session-attachment-store.js';
 import type { OpenCodeSidecarPlan } from '../credits-sidecar.js';
 import type { OpenCodeInstalledCommandBindings } from '../messaging/installed-command-bindings.js';
+import type { OpenCodeCommandInputReceipts } from '../messaging/command-input-receipts.js';
 import { SESSION_LIST_LIMIT, SESSION_REBUILD_LIMIT } from '../runtime-constants.js';
 
 /**
- * Narrow seam to the durable sessionId <-> OpenCode-session-id store
- * (`OpenCodeSessionMap` over `opencode_sessions` in production, an in-memory
- * fake in tests). The mapper hydrates its in-memory maps from it at
- * construction and writes every binding through — which is what keeps the
- * DorkOS-facing session id stable across server restarts (DOR-251).
+ * DorkOS SQLite bindings keep the chat id stable across OpenCode restarts (DOR-251).
  *
  * CONTRACT: neither method may throw. The mapper's import graph is
  * filesystem-free by test guard (ADR-0308), so it cannot log — implementations
@@ -66,6 +63,8 @@ import { SESSION_LIST_LIMIT, SESSION_REBUILD_LIMIT } from '../runtime-constants.
  * degrade to in-memory-only bindings, never break a live session or boot.
  */
 export interface OpenCodeSessionMapStore {
+  /** Original input for explicitly picked commands, when wired. */
+  readonly commandInputs?: OpenCodeCommandInputReceipts;
   /** Persist a binding, replacing any existing row on either key (strictly 1:1). */
   bind(sessionId: string, ocSessionId: string): void;
   /** Strict prepared-birth lookup. null proves absence; unavailable reads must throw. */

@@ -15,7 +15,8 @@
  * - **waiting**: admission holds the run (a full machine, a full set of web
  *   chats, a paused agent), or the chat turned busy in between. The run waits
  *   with its reason and its place (§4.6), and the worker hands it over when
- *   it may go, as it does every waiting run. Nothing is refused for load.
+ *   it may go. Replacing a restored command row needs the computer's queue
+ *   acknowledgement in this call.
  * - **refused**: the computer face refused it at the door; the run is
  *   cancelled with the reason, and the answer carries the sentence the launch
  *   path gave, so the asker hears what it heard before.
@@ -33,7 +34,7 @@
  */
 import type { StartTurnInput, WaitReason } from '@dorkos/shared/turn-port';
 import { logger } from '../../lib/logger.js';
-import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
+import { RESTORED_COMMAND_WAITING, type HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 import type { ComputerTurnPort, HandOverResult } from '../session/turn-port/index.js';
 import type { admit, AdmissionDeps } from './admission.js';
 import type { EffectStore } from './effects/effect-store.js';
@@ -107,7 +108,24 @@ async function letGoNow(
 ): Promise<HandOverNowAnswer> {
   const { runId } = saved;
   const run = deps.runs.get(runId)!;
+  const start = StartPayloadSchema.parse(deps.effects.openStartOf(runId)?.payload);
+  const command = start.chatBox?.packageCommand;
+  const replacesDraft = command?.kind === 'selected' && command.restoredMessageId !== undefined;
   const waiting = (reason?: WaitReason): HandOverNowAnswer => {
+    if (replacesDraft) {
+      // The computer has not swapped the queue row. A waiting receipt would leave
+      // the same draft available to every other window and promise a second send.
+      deps.starts.cancel(runId, 'package_command_unavailable');
+      return {
+        kind: 'refused',
+        runId,
+        reason: 'package_command_unavailable',
+        refusal: {
+          code: RESTORED_COMMAND_WAITING.refused,
+          message: RESTORED_COMMAND_WAITING.message,
+        },
+      };
+    }
     if (reason !== undefined) deps.starts.waiting(runId, reason);
     toWorker(deps, runId);
     const view = deps.runs.get(runId);
@@ -121,7 +139,6 @@ async function letGoNow(
       queuePosition: shown?.queuePosition ?? saved.queuePosition,
     };
   };
-  const start = StartPayloadSchema.parse(deps.effects.openStartOf(runId)?.payload);
   // Read before admission, so nothing awaits between its answer and the slots' claim.
   const facts = await accountFactsOf(deps, run, start);
   const opened = deps.admit({ ...run, origin: run.origin! }, start, {
@@ -156,6 +173,7 @@ async function letGoNow(
   // Its chat's account is out: the work goes on in a new chat made now, and this
   // hand-over goes on there; a run already moved once is never moved again.
   if ('continueIn' in verdict) {
+    if (replacesDraft) return waiting('account_out');
     const moved = movedOnce ? undefined : await continueRunElsewhere(deps, run, verdict.continueIn);
     if (moved) return letGoNow(deps, input, saved, true);
     waitForAccount(

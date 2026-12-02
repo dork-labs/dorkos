@@ -1,4 +1,4 @@
-import { sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 // Adapter-owned durable map from a DorkOS sessionId to its OpenCode session id
 // (`ses_…`). One DorkOS session <-> one OpenCode session (ADR-0308). Before
@@ -30,3 +30,19 @@ export const opencodeSessions = sqliteTable(
 
 export type OpencodeSession = typeof opencodeSessions.$inferSelect;
 export type NewOpencodeSession = typeof opencodeSessions.$inferInsert;
+
+/** The original input for an explicit command, joined only to its native user message. */
+export const opencodeCommandInputs = sqliteTable(
+  'opencode_command_inputs',
+  {
+    sessionId: text('session_id').notNull(),
+    ocSessionId: text('oc_session_id').notNull(),
+    ocMessageId: text('oc_message_id').notNull(),
+    directoryDigest: text('directory_digest').notNull(),
+    reference: text('reference').notNull(),
+    name: text('name').notNull(),
+    content: text('content').notNull(),
+    attachmentsJson: text('attachments_json'),
+  },
+  (table) => [primaryKey({ columns: [table.ocSessionId, table.ocMessageId] })]
+);

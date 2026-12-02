@@ -1367,6 +1367,8 @@ export const QueuedMessageSchema = z
      * means the row is waiting in line.
      */
     restored: z.boolean().optional(),
+    /** The restored row has exact command input available on the chat history route. */
+    packageCommandRestored: z.literal(true).optional(),
   })
   .openapi('QueuedMessage');
 
@@ -1376,6 +1378,38 @@ export type QueuedMessage = z.infer<typeof QueuedMessageSchema>;
 /** Opaque identity for the current installed command in one workspace. */
 export const PackageCommandReferenceSchema = z.string().regex(/^[a-f0-9]{64}$/u);
 
+const PackageCommandUploadSchema = z
+  .object({
+    filename: z
+      .string()
+      .max(255)
+      .regex(/^[a-f0-9]{8}-[A-Za-z0-9._-]+$/u),
+    digest: PackageCommandReferenceSchema.optional(),
+  })
+  .strict();
+
+/** A workspace upload named and verified when the person sent a command. */
+export const PackageCommandAttachmentSchema = PackageCommandUploadSchema.required();
+
+/** A bounded list of verified uploads the command originally carried. */
+export const PackageCommandAttachmentsSchema = z.array(PackageCommandAttachmentSchema).max(50);
+
+/** A verified upload, identified by its generated filename and original bytes. */
+export type PackageCommandAttachment = z.infer<typeof PackageCommandAttachmentSchema>;
+
+/** Original input for an explicitly chosen command in one chat. */
+export const PackageCommandRetryInputSchema = z
+  .object({
+    content: z.string(),
+    name: z.string().min(1),
+    reference: PackageCommandReferenceSchema,
+    attachments: PackageCommandAttachmentsSchema.optional(),
+  })
+  .openapi('PackageCommandRetryInput');
+
+/** The original input an authenticated person can resubmit. */
+export type PackageCommandRetryInput = z.infer<typeof PackageCommandRetryInputSchema>;
+
 /**
  * An installed command a person's message names (DOR-4440): `typed` when the
  * words start with it, `selected` with the revision the menu listed. It never
@@ -1384,7 +1418,15 @@ export const PackageCommandReferenceSchema = z.string().regex(/^[a-f0-9]{64}$/u)
  */
 export const PackageCommandRequestSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('typed') }).strict(),
-  z.object({ kind: z.literal('selected'), reference: PackageCommandReferenceSchema }).strict(),
+  z
+    .object({
+      kind: z.literal('selected'),
+      reference: PackageCommandReferenceSchema,
+      attachments: z.array(PackageCommandUploadSchema).max(50).optional(),
+      /** Consume this exact restored command draft with the new queue row. */
+      restoredMessageId: z.string().min(1).max(256).optional(),
+    })
+    .strict(),
 ]);
 
 export const SendMessageRequestSchema = z
@@ -3994,6 +4036,8 @@ export const HistoryReadSchema = z
   .object({
     messages: z.array(HistoryMessageSchema),
     tail: z.boolean().optional(),
+    /** Only for a person's explicit lookup of one accepted command by its message id. */
+    packageCommandRetry: PackageCommandRetryInputSchema.optional(),
     /**
      * How many messages precede the first one here, on a page (`before`) or the
      * newest window (`newest`). Absent means none, or that this is a tail.
@@ -4014,6 +4058,8 @@ export interface HistoryReadQuery {
   since?: string;
   before?: string;
   newest?: boolean;
+  packageCommandMessageId?: string;
+  packageCommandSource?: 'restored';
 }
 
 // === Command Types ===

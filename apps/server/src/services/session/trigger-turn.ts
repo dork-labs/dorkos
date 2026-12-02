@@ -453,6 +453,8 @@ export interface TriggerTurnOpts {
   packageCommand?: QueuedPackageCommand;
   /** False when Stop or remove has retired the row during preparation. */
   packageCommandStillQueued?: () => boolean;
+  /** Retire a selected command's row before its request could be accepted. */
+  beforeSelectedCommandDispatch?: () => void;
   /** The source of this send, for notices only. */
   turnStarter?: MessageOpts['turnStarter'];
   sessionId: string;
@@ -948,7 +950,16 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
           handoffCarry,
           dispatchHold,
         }),
-        ...(packageCommand ? { packageCommand } : {}),
+        ...(packageCommand
+          ? {
+              packageCommand: {
+                ...packageCommand,
+                ...(opts.beforeSelectedCommandDispatch && {
+                  beforeNativeDispatch: opts.beforeSelectedCommandDispatch,
+                }),
+              },
+            }
+          : {}),
       });
     };
     let source: AsyncIterable<StreamEvent>;

@@ -59,6 +59,7 @@ import {
   putBackForPause,
   recordTurnDelivered,
   recordTurnSettled,
+  takeSelectedCommandRow,
   recordTurnStart,
 } from './run-turn.js';
 
@@ -231,13 +232,17 @@ export function launchDispatch(
   const store = getMessageQueueStore();
   const row = store?.get(messageId);
   const packageCommand = row?.packageCommand ?? (turn.packageCommand ? 'invalid' : undefined);
+  const selectedOpenCodeCommand =
+    plan.runtime.type === 'opencode' &&
+    packageCommand !== 'invalid' &&
+    packageCommand?.explicitlySelected === true;
+  let selectedCommandSubmitted = false;
   // A sender's outside words go with its message into the turn it starts (DOR-4029), noted
   // before the turn runs so memory, the browser and the narrowing gate read them on its first
   // call. Only ever adds: a refused launch leaves the chat noted, the stricter reading. Under the
   // runtime's own id too: a chat renamed on an earlier turn, sent to by its born id, runs its tool
   // calls under the id it was renamed to (Security M1 on #3587).
-  // The note is the turn's, not the chat's: the owner's own clean send ends it (DOR-4693). Every
-  // other turn keeps it, and a room turn sets and ends its own (`room-turn-runner.ts`).
+  // The note is per turn, and an owner's clean send ends it (DOR-4693).
   const carriesWords = launchCarriesWords(clientId, messageId);
   // What the row kept of the turn's limits (DOR-4350): a plan rebuilt after a pause or a restart
   // carries none of its own, so the row's go with it. They only add.
@@ -271,6 +276,14 @@ export function launchDispatch(
       // person first typed instead of what they left in the queue would make
       // the edit a lie.
       content: row?.content ?? plan.content,
+      ...(selectedOpenCodeCommand
+        ? {
+            beforeSelectedCommandDispatch: () => {
+              takeSelectedCommandRow(messageId);
+              selectedCommandSubmitted = true;
+            },
+          }
+        : {}),
       ...(packageCommand
         ? {
             packageCommand,
@@ -283,6 +296,7 @@ export function launchDispatch(
                 : choice !== undefined &&
                     choice !== 'invalid' &&
                     choice.name === packageCommand.name &&
+                    choice.explicitlySelected === packageCommand.explicitlySelected &&
                     choice.reference === packageCommand.reference;
             },
           }
@@ -377,9 +391,10 @@ export function launchDispatch(
       queueWaitMs: remainingMs,
       // A fresh id after a pause cut this row's turn; the row keeps its own (DOR-4353).
       messageId: runtimeMessageIdFor(messageId),
-      // The runtime has the words: the row goes, except while a pause may
-      // still put it back (§4.7, transition 10).
-      onDelivered: () => recordTurnDelivered(plan, heldByPause === undefined),
+      // An OpenCode pick may still be refused after the runtime starts sending
+      // status. Keep its exact row until we know how the turn ended.
+      onDelivered: () =>
+        recordTurnDelivered(plan, heldByPause === undefined && !selectedOpenCodeCommand),
       // Past this, no pause can put the turn back, so its "finished" is told
       // at `turn_end` rather than at settle (§4.7). Not while a pause holds it.
       onActed: () => {
@@ -397,7 +412,14 @@ export function launchDispatch(
         // Ended before it began: the row stays queued, so this counts as a failed
         // start, and the next adoption gives it up once it has failed enough.
         if (turnOutcome === 'failed' && !turnStarted) countRecoveredFailure(plan);
-        if (heldByPause) {
+        const restoreCommand =
+          selectedOpenCodeCommand &&
+          turnStarted &&
+          turnOutcome === 'failed' &&
+          reason === 'package-command-unavailable' &&
+          agentActed === false;
+        const canReturnForPause = !restoreCommand && !selectedCommandSubmitted;
+        if (canReturnForPause && heldByPause) {
           if (turnOutcome === 'failed') {
             // Back in line, held: transition 14, or 15 once delivered (§4.7).
             putBackForPause(plan);
@@ -407,7 +429,12 @@ export function launchDispatch(
           }
           // Lifted again before the turn spoke, so it ran: the row goes now,
           // with the run's end below.
-        } else if (startedRow && agentActed === false && holdStartedForPause(plan, startedRow)) {
+        } else if (
+          canReturnForPause &&
+          startedRow &&
+          agentActed === false &&
+          holdStartedForPause(plan, startedRow)
+        ) {
           // Paused after the turn started but before the agent did anything:
           // its row is back on the queue, held, and its sender hears `held`.
           clearIfOurs();
@@ -417,7 +444,7 @@ export function launchDispatch(
         // this process holds.
         clearIfOurs({ keepHold: true });
         // The status moves now, at settle, never at `turn_end` (§4.7).
-        if (turnStarted) recordTurnSettled(plan, turnOutcome, reason);
+        if (turnStarted) recordTurnSettled(plan, turnOutcome, reason, restoreCommand);
         if (plan.runId !== undefined) releaseRun(plan.runId);
         emitLifecycle({
           phase: 'settled',

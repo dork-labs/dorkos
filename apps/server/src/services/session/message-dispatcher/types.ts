@@ -178,6 +178,8 @@ export type DispatchLifecycleEvent =
 export interface DispatchMessageOpts {
   /** A server-verified command choice or an explicit invalid recovered choice. */
   packageCommand?: QueuedPackageCommand;
+  /** Consume this exact restored command row with queue acceptance. */
+  restoredCommandMessageId?: string;
   /** Display-only source of this send, carried through queuing to the runtime. */
   turnStarter?: MessageOpts['turnStarter'];
   sessionId: string;

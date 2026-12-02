@@ -135,6 +135,11 @@
  *
  * @module services/session/message-dispatcher
  */
+import {
+  RESTORED_COMMAND_MISSING,
+  RESTORED_COMMAND_WAITING,
+  RestoredCommandRefusal,
+} from './package-commands/restored-command-refusal.js';
 import type { RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
 import type {
   DispositionDowngradeReason,
@@ -569,8 +574,12 @@ export async function dispatchMessage(opts: DispatchMessageOpts): Promise<Messag
   // (spec `turns-survive-restarts` §4.7, transition 1); a rowless one, alone.
   const queueStore =
     whenBusy === 'queue' && !opts.wordsAtSource ? getMessageQueueStore() : undefined;
+  const restoredId = opts.restoredCommandMessageId;
+  if (restoredId && !queueStore) throw new RestoredCommandRefusal(RESTORED_COMMAND_WAITING);
   let runId = opts.runId;
   const record = queueStore?.atomically((): QueuedMessageRecord | undefined => {
+    if (restoredId && !queueStore.getRestoredCommand(queueKey, restoredId))
+      throw new RestoredCommandRefusal(RESTORED_COMMAND_MISSING);
     const row = queueStore.enqueue({
       ...(opts.messageId !== undefined ? { id: opts.messageId } : {}),
       sessionId: queueKey,
@@ -592,8 +601,10 @@ export async function dispatchMessage(opts: DispatchMessageOpts): Promise<Messag
       queueStore.remove(row.id);
       return undefined;
     }
+    if (restoredId) queueStore.remove(restoredId);
     return row;
   });
+  if (restoredId && !record) throw new RestoredCommandRefusal(RESTORED_COMMAND_WAITING);
   runId ??= acceptRun({ sessionId, turn: opts }, undefined, opts.startKey);
   // **The person first** (spec `spin-off-chats` §3): a message a person (or
   // anything but another chat) queues goes ahead of every row another chat

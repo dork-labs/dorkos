@@ -719,6 +719,13 @@ registry.registerPath({
             'Answers only the newest 150 messages, as the stream snapshot carries them, ' +
             'with `earlierMessages` counting the rest (DOR-2889).',
         }),
+      packageCommandMessageId: z.string().max(256).optional().openapi({
+        description: 'Return an exact command input to the person using this chat.',
+      }),
+      packageCommandSource: z.literal('restored').optional().openapi({
+        description:
+          'Identify a restored draft by queue id. Otherwise the id names native history.',
+      }),
     }),
   },
   responses: {
@@ -733,8 +740,9 @@ registry.registerPath({
     404: problemResponse(
       "Could not determine this session's working directory (SESSION_CWD_REQUIRED); " +
         'retry with an explicit `cwd`. Or `before` names a message the history does ' +
-        'not hold (`not_found`).'
+        'not hold (`not_found`). A command input may also be absent (`not_found`).'
     ),
+    503: problemResponse('OpenCode could not confirm the requested command message.'),
   },
 });
 
@@ -934,7 +942,8 @@ registry.registerPath({
     ),
     404: problemResponse(
       'No session has this id and the body did not send `create: true` ' +
-        '(`session_not_found`); nothing started'
+        '(`session_not_found`), or the exact restored draft is gone ' +
+        '(`queued_message_not_found`); nothing started'
     ),
     409: problemResponse(
       'Refused before anything started, for where the turn would run ' +
@@ -944,6 +953,7 @@ registry.registerPath({
         'names `agentId`), or because the installed command the message runs is gone or ' +
         'changed (`package_command_unavailable`); the body says what to do instead'
     ),
+    503: problemResponse('The chat could not accept a restored command draft right now.'),
   },
 });
 

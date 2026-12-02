@@ -22,6 +22,12 @@ import type { RefusalReason, WaitReason } from './turn-port.js';
  */
 export const WEB_NEW_CHATS_MAX = 4;
 
+/** The chat's queue could not accept a replacement now. */
+export const RESTORED_COMMAND_WAITING = {
+  refused: 'RESTORED_COMMAND_WAITING',
+  message: 'Couldn’t send the command draft yet. Try again.',
+} as const;
+
 /** What this computer's launch path said when it took a run whose caller waits on it. */
 export interface HandOverReceipt {
   /** The chat's canonical id, best effort (a new chat's may differ from the one asked for). */

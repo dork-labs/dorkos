@@ -232,6 +232,8 @@ export function createSessionMethods(
         since: page?.since,
         before: page?.before,
         newest: page?.newest ? '1' : undefined,
+        packageCommandMessageId: page?.packageCommandMessageId,
+        packageCommandSource: page?.packageCommandSource,
       });
       const url = `/sessions/${sessionId}/messages${qs}`;
       // The ETag names the whole transcript, so only a whole read may use it or

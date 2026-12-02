@@ -1,8 +1,13 @@
 /** Prepare and hand off the ordinary OpenCode prompt after leased registration. */
 import type { OpencodeClient } from '@opencode-ai/sdk';
-import type { AgentRegistryPort, MessageOpts } from '@dorkos/shared/agent-runtime';
+import {
+  PackageCommandUnavailableError,
+  type AgentRegistryPort,
+  type MessageOpts,
+} from '@dorkos/shared/agent-runtime';
 import type { SessionSettings } from '@dorkos/shared/types';
 import { homeOf } from '@dorkos/shared/agent-facts';
+import { logger } from '../../../../lib/logger.js';
 import { runtimeFacts } from '../../agent-facts.js';
 import type { ConnectorRuntimeTools } from '../../connector-tools.js';
 import type { AccountsAccessContext } from '../../shared/accounts-access-context.js';
@@ -10,6 +15,7 @@ import { creditsPromptModel } from '../credits-mode.js';
 import type { OpenCodeSidecarPlan } from '../credits-sidecar.js';
 import type { EnsureManagedResult } from '../mcp/mcp-manager.js';
 import { keepDorkosAsks } from '../messaging/keep-asks.js';
+import type { OpenCodeCommandInputReceipts } from '../messaging/command-input-receipts.js';
 import { buildOpenCodeTurnParts } from '../messaging/turn-context.js';
 import {
   openCodeTurnBody,
@@ -19,6 +25,7 @@ import {
 import type { OpenCodeContextWindows } from '../providers/context-windows.js';
 import type { OpenCodeCommandRequest } from './command-request.js';
 import { sessionDirectoryOf } from '../sessions/session-directory.js';
+import { verifyPackageCommandAttachments } from '../../../../lib/uploads/package-command-attachments.js';
 
 interface PromptTurn {
   sessionId: string;
@@ -39,6 +46,7 @@ export interface PromptDispatch {
 }
 
 interface PromptDependencies {
+  commandInputs?: OpenCodeCommandInputReceipts;
   directoryByOcId: Map<string, string>;
   contextWindows: OpenCodeContextWindows;
   accountsAccess: AccountsAccessContext;
@@ -51,6 +59,7 @@ export async function dispatchOpenCodePrompt(
   { sessionId, content, cwd, forAgent, settings, opts }: PromptTurn,
   { client, ocSessionId, managed, plan, publishToolTurn, command }: PromptDispatch,
   {
+    commandInputs,
     directoryByOcId,
     contextWindows,
     accountsAccess,
@@ -97,11 +106,39 @@ export async function dispatchOpenCodePrompt(
   const asked = await keepDorkosAsks(client, ocSessionId, at, turnOpts);
   const window = await contextWindows.lookup(client, at, model?.providerID, model?.modelID);
   const body = openCodeTurnBody(content, asked, agentContext, window, model, at);
-  await command?.bind(ocSessionId, body);
+  const selection = opts?.packageCommand;
+  const attachments = selection?.attachments;
+  if (command && attachments?.length) {
+    const verified = await verifyPackageCommandAttachments(at, attachments);
+    if (!verified) throw new PackageCommandUnavailableError();
+    body.parts.unshift({
+      type: 'text',
+      text: verified.note,
+      synthetic: true,
+    });
+  }
+  const ocMessageId = await command?.bind(ocSessionId, body);
+  if (command && ocMessageId && selection?.selectedInput !== undefined) {
+    try {
+      if (!commandInputs) throw new Error('Command input receipts are unavailable.');
+      const scope = { sessionId, ocSessionId, ocMessageId, directory: at };
+      commandInputs.prepare(scope, {
+        content: selection.selectedInput,
+        name: selection.name,
+        reference: selection.reference,
+        ...(attachments && { attachments }),
+      });
+      command.discardIfUnsent(() => commandInputs.discardUnsent(scope));
+    } catch {
+      logger.warn('[OpenCodeRuntime] could not keep the selected command input', { sessionId });
+      throw new PackageCommandUnavailableError();
+    }
+  }
   // The exact body the sidecar is handed, for the turn's context record.
   recordOpenCodeTurn(sessionId, body, turnOpts, settings);
   publishToolTurn();
   if (command) {
+    selection?.beforeNativeDispatch?.();
     command.send(ocSessionId, accessContext?.commit);
     return;
   }

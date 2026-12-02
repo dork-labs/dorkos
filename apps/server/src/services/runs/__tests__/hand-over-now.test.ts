@@ -16,6 +16,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { WEB_NEW_CHATS_MAX } from '@dorkos/shared/turn-hand-over';
+import { uninstallRunRecord } from '../index.js';
 import {
   AGENT,
   LEVEL,
@@ -27,6 +28,7 @@ import {
   freeMachine,
   fromTheWeb,
   inner,
+  installRecord,
   launched,
   pass,
   record,
@@ -81,6 +83,33 @@ describe('a busy machine makes work wait, with its place shown', () => {
     await vi.waitFor(() => expect(answered).toContain('one more'));
     expect(record.store.get(answer.runId)?.queueMessageId).toBe(answer.runId);
   });
+  it('keeps a restored command draft available when the computer cannot take its replacement', async () => {
+    uninstallRunRecord();
+    installRecord(false);
+    const id = chat();
+    const answer = await record.handOver({
+      ...fromTheWeb(id, '/greet blue'),
+      origin: { kind: 'interactive' },
+      launcher: { kind: 'person' },
+      chatBox: {
+        window: 'fixture-window',
+        packageCommand: {
+          kind: 'selected',
+          reference: 'a'.repeat(64),
+          restoredMessageId: 'restored-row',
+        },
+      },
+    });
+    expect(answer).toMatchObject({
+      kind: 'refused',
+      reason: 'package_command_unavailable',
+      refusal: { code: 'RESTORED_COMMAND_WAITING' },
+    });
+    expect(record.store.get(answer.runId)).toMatchObject({ status: 'cancelled' });
+    expect(record.effects.openStartOf(answer.runId)).toBeUndefined();
+    expect(launched).toEqual([]);
+  });
+
   it('answers a refusal at the door with the launch path’s own sentence, and cancels the run', async () => {
     const child = chat();
     const answer = await record.handOver(

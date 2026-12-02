@@ -1,11 +1,15 @@
 /** Real marketplace installation into a test-owned workspace, with only Git transport scripted. */
+import { createHash } from 'node:crypto';
 import { cp, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect } from 'vitest';
+import type { FrontDoorStepUpHarness } from '../../../../routes/__tests__/front-door-step-up-harness.js';
+import type { PackageCommandRetryInput } from '@dorkos/shared/schemas';
 import { buildInstallerForTests } from '../../../marketplace/__tests__/installer-harness.js';
 import { readProjectInstalls } from '../../../marketplace/lib/project-install-index.js';
 import { ensureSnapshot } from '../../../extensions/pin/extension-snapshots.js';
 import { installedPackageCommands } from '../../../marketplace/lib/installed-package-commands.js';
+import { wirePackageCommandUploads } from '../../../../startup/steps/capability-wiring/package-command-uploads.js';
 import { setPackageCommandSource } from '../../shared/package-commands/package-command-source.js';
 import { readOpenCodePackageCommands } from '../messaging/package-command-catalog.js';
 /**
@@ -16,6 +20,7 @@ import { readOpenCodePackageCommands } from '../messaging/package-command-catalo
  * @returns Takes the source away again.
  */
 export function wireInstalledPackageCommands(dorkHome: string): () => void {
+  const unwireUploads = wirePackageCommandUploads();
   setPackageCommandSource({
     commandsIn: (projectRoot) =>
       installedPackageCommands(
@@ -23,13 +28,44 @@ export function wireInstalledPackageCommands(dorkHome: string): () => void {
         projectRoot
       ),
   });
-  return () => setPackageCommandSource(undefined);
+  return () => {
+    unwireUploads();
+    setPackageCommandSource(undefined);
+  };
 }
 
 export const PACKAGE = 'qa-hello';
 export const COMMAND = 'qa-hello-cmd';
 const COLLISION = 'qa-hello-collision';
 const DESCRIPTION = 'Describe the fixture greeting';
+
+/** Upload one made-up file through the authenticated browser route. */
+export async function uploadCommandFixture(harness: FrontDoorStepUpHarness, workspace: string) {
+  const bytes = Buffer.from('A made-up file for the greeting.');
+  const response = await harness
+    .call('post', '/api/uploads')
+    .query({ cwd: workspace })
+    .attach('files', bytes, 'ribbon.txt');
+  expect(response.status).toBe(200);
+  const filename: string = response.body.uploads[0].filename;
+  return { filename, digest: createHash('sha256').update(bytes).digest('hex') };
+}
+
+/** Check the same receipt door for the signed-in person, an agent and a guest. */
+export async function expectPrivateCommandInput(
+  harness: FrontDoorStepUpHarness,
+  historyPath: string,
+  query: Record<string, string>,
+  input: PackageCommandRetryInput
+) {
+  const get = () => harness.call('get', historyPath).query(query);
+  const receipt = await get();
+  expect(receipt.status).toBe(200);
+  expect(receipt.headers['cache-control']).toBe('no-store');
+  expect(receipt.body).toEqual({ messages: [], packageCommandRetry: input });
+  expect((await get().set('x-dorkos-agent', 'fixture-agent')).status).toBe(404);
+  expect((await get().unset('Cookie')).status).toBe(401);
+}
 
 export async function installFixture(
   root: string,

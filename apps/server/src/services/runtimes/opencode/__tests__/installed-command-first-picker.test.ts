@@ -172,7 +172,12 @@ it('lists and dispatches the registered OpenCode agent’s first selected comman
       content,
       expect.objectContaining({
         cwd: workspace,
-        packageCommand: { name: COMMAND, reference, arguments: 'blue ribbon' },
+        packageCommand: expect.objectContaining({
+          name: COMMAND,
+          reference,
+          arguments: 'blue ribbon',
+          selectedInput: content,
+        }),
       })
     );
     expect(claude.sendMessage).not.toHaveBeenCalled();

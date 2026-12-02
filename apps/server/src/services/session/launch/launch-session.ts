@@ -27,7 +27,6 @@ import { newDispatchId } from '../../../lib/identity/dispatch-id.js';
 import { sanitizeWorkspaceKey } from '@dorkos/shared/workspace';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import type { FreshDmBirth } from '../chat-messages/sending/chat-message-birth.js';
-import { homeOf, readHomeManifest } from '@dorkos/shared/agent-facts';
 import { sessionAgentFacts } from '../turn-port/agent-facts.js';
 import { reportUsageEvent } from '../../core/usage-reporter.js';
 import { recordDispatchEnd, recordDispatchStart } from '../../observability/dispatch-buffers.js';
@@ -43,7 +42,6 @@ import {
 } from '../message-dispatcher.js';
 import { getOrCreateProjector } from '../session-state-projector.js';
 import { persistenceModeFor } from '../projector-persistence.js';
-import { claudeCodeFacts } from '../resolution/claude-code-facts.js';
 import type { TurnOrigin } from '../origin/turn-origin.js';
 import type {
   AccountNotAllowedError,
@@ -59,12 +57,18 @@ import {
   type LaunchPlaceRefusalCode,
   type SessionLauncher,
 } from './launch-caller.js';
+import { chooseRuntimeForNewSession } from './launch-runtime.js';
 import { auditLaunched, auditRefusedLaunch } from './launch-audit.js';
 import {
   PACKAGE_COMMAND_REFUSAL,
   acceptPersonPackageCommand,
   personTypedIt,
 } from '../package-commands/package-command-turn.js';
+import {
+  RESTORED_COMMAND_MISSING,
+  RESTORED_COMMAND_WAITING,
+  RestoredCommandRefusal,
+} from '../package-commands/restored-command-refusal.js';
 import { launchBindingSourceArgs, resolveChatPlace, roomSeatOf } from './resolve-chat-place.js';
 import type { ChatBirthSource } from './resolve-chat-place.js';
 import { registeredChatAgentPath } from './verify-chat-agent.js';
@@ -203,7 +207,9 @@ export interface SessionLaunchRefusal {
     | 'DESK_NOT_OWN'
     | 'ACCOUNT_NOT_ALLOWED'
     | 'AGENT_PAUSED'
-    | typeof PACKAGE_COMMAND_REFUSAL.refused;
+    | typeof PACKAGE_COMMAND_REFUSAL.refused
+    | typeof RESTORED_COMMAND_MISSING.refused
+    | typeof RESTORED_COMMAND_WAITING.refused;
   /** The sentence a caller shows as-is. */
   message: string;
   /** With `AGENT_PAUSED`: the paused agent's mesh id, so the app can resume it. */
@@ -239,83 +245,6 @@ export function isSessionLaunchRefusal(
   result: DispatchSessionMessageResult | LaunchCapFull
 ): result is SessionLaunchRefusal {
   return 'refused' in result;
-}
-
-/**
- * Choose the runtime type for a newly-created session.
- *
- * Priority: explicit `body.runtime` hint > agent-manifest `runtime` field
- * (read from the HOME the verified agent path or the cwd resolves to — never
- * from a `.dork/` a worktree or checkout carries, spec `agent-home-desk` I1) >
- * server default runtime type.
- *
- * Subsequent `POST /:id/messages` calls for the same `sessionId` do NOT
- * re-run this — `persistSessionRuntime` is first-write-wins, so the row
- * set by the first call is authoritative.
- *
- * The runtime is chosen FIRST because the other two execution defaults hang off
- * it: which model and effort a new session starts with is a per-runtime question
- * (`services/session/resolution/resolve-session-defaults.ts`), answered against the runtime
- * this returns, and seeded onto the same first write.
- *
- * Exported for `session_start`, which has to know the runtime BEFORE it
- * dispatches: whether the account it was handed means anything, and which
- * runtime's settings row takes its model and mode, both hang off it.
- *
- * @param opts - The caller's explicit hint, and the agent path or cwd whose
- *   home may name a runtime.
- * @returns The runtime type to bind the new session to.
- */
-export async function resolveRuntimeTypeForNewSession(opts: {
-  runtimeHint?: string;
-  agentPath?: string;
-  cwd?: string;
-}): Promise<string> {
-  const placement = runtimeRegistry.computerRuntimeForAgentPath(opts.agentPath ?? opts.cwd ?? '');
-  if (placement) {
-    if (opts.runtimeHint && opts.runtimeHint !== placement)
-      throw new Error('COMPUTER_RUNTIME_MISMATCH');
-    return placement;
-  }
-  if (opts.runtimeHint) return opts.runtimeHint;
-
-  // Look for an agent manifest in the home the agentPath or cwd resolves to;
-  // a folder that is no agent's home reads nothing. Fall back silently when no
-  // manifest exists or the read fails — a missing manifest is not an error on
-  // the hot path.
-  const manifestDir = homeOf(sessionAgentFacts().home(opts.agentPath ?? opts.cwd));
-  if (manifestDir) {
-    try {
-      const manifest = await readHomeManifest(manifestDir);
-      // The manifest names a runtime PREFERENCE — honor it only when that
-      // runtime is registered in this process. Unlike the explicit body hint
-      // (which 400s when unknown), an unregistered manifest runtime soft-falls
-      // back to the default: the test-mode server (DORKOS_TEST_RUNTIME=true)
-      // registers ONLY 'test-mode' while every manifest on disk says
-      // 'claude-code' (the AgentRuntime enum has no test-mode member), so
-      // without this guard no agent-seeded session can ever start there.
-      // A runtime the agent itself changed waits for a person (DOR-3068 M3).
-      const runtime = claudeCodeFacts().runtimeUnlessHeld(manifest, manifestDir);
-      if (manifest?.runtime && !runtime) {
-        logger.warn('[POST /messages] manifest runtime is held; using default', {
-          manifestDir,
-          defaultRuntime: runtimeRegistry.getDefaultType(),
-        });
-      }
-      if (runtime) {
-        if (runtimeRegistry.has(runtime)) return runtime;
-        logger.info('[POST /messages] manifest runtime not registered; using default', {
-          manifestRuntime: runtime,
-          defaultRuntime: runtimeRegistry.getDefaultType(),
-          manifestDir,
-        });
-      }
-    } catch {
-      // Fall through to default
-    }
-  }
-
-  return runtimeRegistry.getDefaultType();
 }
 
 /**
@@ -667,6 +596,10 @@ async function launchSessionMessage(
     effectiveCwd,
     opts.request
   );
+  const choice = opts.request.packageCommand;
+  const restoredCommandMessageId =
+    choice?.kind === 'selected' ? choice.restoredMessageId : undefined;
+  if (restoredCommandMessageId && !existing?.bound) return RESTORED_COMMAND_MISSING;
   if (packageCommand === 'unavailable') return PACKAGE_COMMAND_REFUSAL;
   // The registry seeds this session's model, effort and trust stop from the
   // server defaults if this call is what BINDS it — see `resolveSessionDefaults`
@@ -783,6 +716,7 @@ async function launchSessionMessage(
       cwd: effectiveCwd,
       context,
       ...(packageCommand ? { packageCommand } : {}),
+      restoredCommandMessageId,
       // Background this turn's opener attached to it. It rides the neutral
       // context bag, never `content`: the prompt stays the person's message
       // byte for byte, and the seed is stripped from every rendered transcript.
@@ -824,8 +758,13 @@ async function launchSessionMessage(
         onSettled?.(outcome, refusal);
       },
     })
-  );
+  ).catch((error: unknown) => {
+    if (!(error instanceof RestoredCommandRefusal)) throw error;
+    recordDispatchEnd(dispatchId, 'failed');
+    return error.refusal;
+  });
 
+  if ('refused' in result) return result;
   if (result.queued) {
     logger.info('[POST /messages] queued behind the running turn', {
       sessionId,
@@ -836,6 +775,13 @@ async function launchSessionMessage(
   }
 
   return { ...result, ...(warnings ? { warnings } : {}) };
+}
+
+/** Choose the initial runtime using the live registry's placement and defaults. */
+export function resolveRuntimeTypeForNewSession(
+  opts: Parameters<typeof chooseRuntimeForNewSession>[0]
+): Promise<string> {
+  return chooseRuntimeForNewSession(opts, runtimeRegistry);
 }
 
 /** @internal Exported for testing only. */
