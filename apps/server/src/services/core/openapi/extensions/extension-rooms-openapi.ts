@@ -176,7 +176,7 @@ export function registerExtensionRoomsOpenApi(registry: OpenAPIRegistry): void {
     summary: 'Reply in a room thread as the person, from a mini app’s page',
     description:
       'What `api.rooms.reply()` calls. The reply is the person’s, in their own name, and only in ' +
-      'a room on this computer: never a bridged room or one mirrored to a Community server. ' +
+      'a room on this computer: never a bridged room or one mirrored to another server. ' +
       'Every reply, and every refused one, is in the audit trail with the mini app named. ' +
       `${ROOM_RULES} ${WRITE_RULES}`,
     request: {

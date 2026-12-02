@@ -5,14 +5,14 @@
  * capability mount, and the bytes ride the WebSocket at
  * `GET /api/terminal/{id}/socket`.
  *
- * @module services/core/openapi/terminal-openapi
+ * @module services/core/openapi/host/terminal-openapi
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import {
   CreateTerminalRequestSchema,
   CreateTerminalResponseSchema,
 } from '@dorkos/shared/terminal-schemas';
-import { problemResponse } from './problem-openapi.js';
+import { problemResponse } from '../problem-openapi.js';
 
 /**
  * Register the terminal's REST route.

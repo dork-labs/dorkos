@@ -43,7 +43,7 @@ import {
 import type { PendingInteractionsResponse } from '@dorkos/shared/interaction-events';
 import type { RuntimeCommandIntentId } from '@dorkos/shared/command-intents';
 import { COMMAND_INTENT_REQUEST_TIMEOUT_MS } from '@dorkos/shared/command-intents';
-import { fetchJSON, buildQueryString } from './http-client';
+import { buildQueryString } from './http-client';
 import { createTransportApiClient } from './api-client';
 import {
   parsePendingInteractionsResponse,

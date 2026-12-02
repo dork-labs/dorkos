@@ -128,7 +128,7 @@ function registerRelayTraceReadsOpenApi(registry: OpenAPIRegistry): void {
     tags: TAGS,
     summary: 'Read delivery metrics',
     description:
-      'Delivery counts and times for the last 24 hours. An adapter connecting or disconnecting is not counted.',
+      'Delivery counts and times for the last 24 hours. Connections starting and stopping are not counted.',
     responses: {
       200: {
         description: 'The metrics',

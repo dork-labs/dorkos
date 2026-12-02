@@ -18,14 +18,14 @@ import { registerBrowserScanOpenApi } from '../../browser/profile-scan-openapi.j
 import { registerDiscoveryScanOpenApi } from './discovery-scan-openapi.js';
 import { registerLocalBrowserOpenApi } from '../../session/local-browser/openapi.js';
 import { registerBrowserViewerOpenApi } from './browser-viewers-openapi.js';
-import { registerSessionHandRoutesOpenApi } from './session-hand-routes-openapi.js';
-import { registerFileBytesOpenApi } from './file-bytes-openapi.js';
-import { registerTerminalOpenApi } from './terminal-openapi.js';
-import { registerDocEventsOpenApi } from './doc-events-openapi.js';
+import { registerSessionHandRoutesOpenApi } from './host/session-hand-routes-openapi.js';
+import { registerFileBytesOpenApi } from './host/file-bytes-openapi.js';
+import { registerTerminalOpenApi } from './host/terminal-openapi.js';
+import { registerDocEventsOpenApi } from './host/doc-events-openapi.js';
 import { registerConnectorHoldsOpenApi } from '../../connectors/execution/holds-openapi.js';
 import { registerRelayAdapterOpenApi } from './relay-adapters.js';
-import { registerHostSettingsOpenApi } from './host-settings-openapi.js';
-import { registerSignInStepsOpenApi } from './sign-in-steps-openapi.js';
+import { registerHostSettingsOpenApi } from './host/host-settings-openapi.js';
+import { registerSignInStepsOpenApi } from './host/sign-in-steps-openapi.js';
 import { registerConnectorExclusionsOpenApi } from '../../connectors/access/exclusions-openapi.js';
 import {
   registerHubComputerStreamOpenApi,

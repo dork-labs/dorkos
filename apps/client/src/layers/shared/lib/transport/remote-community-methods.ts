@@ -26,15 +26,13 @@ import {
 } from '@dorkos/shared/community-dm-views';
 import { CommunityDeliverySnapshotSchema } from '@dorkos/shared/community-deliveries';
 import { HaltRoomResponseSchema } from '@dorkos/shared/room-schemas';
-import { fetchJSON, fetchNoContent, fetchResponse, buildQueryString } from './http-client';
+import { createTransportApiClient } from './api-client';
+import { fetchJSON, fetchResponse } from './http-client';
 import { createRemoteCommunityStream } from './remote-community-stream';
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
-const communityPath = (ref: string) => `/communities/${encodeURIComponent(ref)}`;
 const roomPath = (ref: string, id: string) =>
-  `${communityPath(ref)}/rooms/${encodeURIComponent(id)}`;
-const agentPath = (ref: string, id: string) =>
-  `${communityPath(ref)}/agents/${encodeURIComponent(id)}`;
+  `/communities/${encodeURIComponent(ref)}/rooms/${encodeURIComponent(id)}`;
 
 function qualified<T extends { community: string; roomId?: string }>(
   value: T,
@@ -49,19 +47,21 @@ function qualified<T extends { community: string; roomId?: string }>(
 
 /** Create native community methods without exposing remote credentials or URLs to feature code. */
 export function createRemoteCommunityMethods(baseUrl: string): RemoteCommunityTransport {
+  const api = createTransportApiClient(baseUrl);
   return {
     async listRemoteCommunityRooms(ref) {
       return qualified(
         RemoteCommunityRoomsResponseSchema.parse(
-          await fetchJSON(baseUrl, `${communityPath(ref)}/rooms`)
+          await api.call('communities.listRooms', { path: { ref } })
         ),
         ref
       );
     },
     async getRemoteCommunityRoom(ref, roomId) {
       return qualified(
-        RemoteCommunityRoomResponseSchema.parse(await fetchJSON(baseUrl, roomPath(ref, roomId)))
-          .room,
+        RemoteCommunityRoomResponseSchema.parse(
+          await api.call('communities.getRooms', { path: { ref, roomId } })
+        ).room,
         ref,
         roomId
       );
@@ -70,7 +70,7 @@ export function createRemoteCommunityMethods(baseUrl: string): RemoteCommunityTr
       const parsed = RemoteCommunityHistoryQuerySchema.parse(query);
       return qualified(
         RemoteCommunityHistoryResponseSchema.parse(
-          await fetchJSON(baseUrl, `${roomPath(ref, roomId)}/entries${buildQueryString(parsed)}`)
+          await api.call('communities.listRoomsEntries', { path: { ref, roomId }, query: parsed })
         ),
         ref,
         roomId
@@ -80,10 +80,7 @@ export function createRemoteCommunityMethods(baseUrl: string): RemoteCommunityTr
       const request = RemoteCommunityPostRequestSchema.parse(input);
       return qualified(
         RemoteCommunityPostResponseSchema.parse(
-          await fetchJSON(baseUrl, `${roomPath(ref, roomId)}/entries`, {
-            method: 'POST',
-            body: JSON.stringify(request),
-          })
+          await api.call('communities.createRoomsEntries', { path: { ref, roomId }, body: request })
         ).entry,
         ref,
         roomId
@@ -93,7 +90,7 @@ export function createRemoteCommunityMethods(baseUrl: string): RemoteCommunityTr
     async listRemoteCommunityMembers(ref, roomId) {
       return qualified(
         RemoteCommunityMembersResponseSchema.parse(
-          await fetchJSON(baseUrl, `${roomPath(ref, roomId)}/members`)
+          await api.call('communities.getRoomsMembers', { path: { ref, roomId } })
         ),
         ref,
         roomId
@@ -102,19 +99,19 @@ export function createRemoteCommunityMethods(baseUrl: string): RemoteCommunityTr
     async joinRemoteCommunityRoom(ref, roomId) {
       return qualified(
         RemoteCommunityRoomResponseSchema.parse(
-          await fetchJSON(baseUrl, `${roomPath(ref, roomId)}/membership`, { method: 'POST' })
+          await api.call('communities.createRoomsMembership', { path: { ref, roomId } })
         ).room,
         ref,
         roomId
       );
     },
-    leaveRemoteCommunityRoom(ref, roomId) {
-      return fetchNoContent(baseUrl, `${roomPath(ref, roomId)}/membership`, { method: 'DELETE' });
+    async leaveRemoteCommunityRoom(ref, roomId) {
+      await api.call('communities.deleteRoomsMembership', { path: { ref, roomId } });
     },
     async getRemoteCommunityStanding(ref, roomId) {
       return qualified(
         RemoteCommunityStandingSchema.parse(
-          await fetchJSON(baseUrl, `${roomPath(ref, roomId)}/standing`)
+          await api.call('communities.getRoomsStanding', { path: { ref, roomId } })
         ),
         ref,
         roomId
@@ -123,10 +120,7 @@ export function createRemoteCommunityMethods(baseUrl: string): RemoteCommunityTr
     async acceptRemoteCommunityRules(ref, version) {
       return qualified(
         RemoteCommunityRulesResponseSchema.parse(
-          await fetchJSON(baseUrl, `${communityPath(ref)}/rules/accept`, {
-            method: 'POST',
-            body: JSON.stringify({ version }),
-          })
+          await api.call('communities.acceptRules', { path: { ref }, body: { version } })
         ),
         ref
       ).rules;
@@ -134,38 +128,37 @@ export function createRemoteCommunityMethods(baseUrl: string): RemoteCommunityTr
     async setRemoteCommunityDisplayName(ref, displayName) {
       return qualified(
         RemoteCommunityDisplayNameResponseSchema.parse(
-          await fetchJSON(baseUrl, `${communityPath(ref)}/me/display-name`, {
-            method: 'PUT',
-            body: JSON.stringify({ displayName }),
+          await api.call('communities.updateMeDisplayName', {
+            path: { ref },
+            body: { displayName },
           })
         ),
         ref
       ).displayName;
     },
-    reportRemoteCommunityEntry(ref, roomId, entryId, input) {
-      return fetchNoContent(
-        baseUrl,
-        `${roomPath(ref, roomId)}/entries/${encodeURIComponent(entryId)}/reports`,
-        { method: 'POST', body: JSON.stringify(RemoteCommunityReportRequestSchema.parse(input)) }
-      );
+    async reportRemoteCommunityEntry(ref, roomId, entryId, input) {
+      await api.call('communities.createRoomsEntriesReports', {
+        path: { ref, roomId, entryId },
+        body: RemoteCommunityReportRequestSchema.parse(input),
+      });
     },
     async getRemoteCommunityReadCursor(ref, roomId) {
       return RemoteCommunityReadCursorSchema.parse(
-        await fetchJSON(baseUrl, `${roomPath(ref, roomId)}/read-cursor`)
+        await api.call('communities.getRoomsReadCursor', { path: { ref, roomId } })
       );
     },
     async setRemoteCommunityReadCursor(ref, roomId, cursor) {
       return RemoteCommunityReadCursorSchema.parse(
-        await fetchJSON(baseUrl, `${roomPath(ref, roomId)}/read-cursor`, {
-          method: 'PUT',
-          body: JSON.stringify({ cursor }),
+        await api.call('communities.updateRoomsReadCursor', {
+          path: { ref, roomId },
+          body: { cursor },
         })
       );
     },
     async listRemoteCommunityAgents(ref) {
       return qualified(
         RemoteCommunityEnrollmentsResponseSchema.parse(
-          await fetchJSON(baseUrl, `${communityPath(ref)}/agents`)
+          await api.call('communities.listAgents', { path: { ref } })
         ),
         ref
       ).agents;
@@ -174,9 +167,9 @@ export function createRemoteCommunityMethods(baseUrl: string): RemoteCommunityTr
       const request = RemoteCommunityEnrollRequestSchema.parse(input);
       const agent = qualified(
         RemoteCommunityEnrollmentResponseSchema.parse(
-          await fetchJSON(baseUrl, `${agentPath(ref, localAgentId)}/enroll`, {
-            method: 'POST',
-            body: JSON.stringify(request),
+          await api.call('communities.createAgentsEnroll', {
+            path: { ref, localAgentId },
+            body: request,
           })
         ).agent,
         ref
@@ -187,37 +180,29 @@ export function createRemoteCommunityMethods(baseUrl: string): RemoteCommunityTr
     },
     async ejectRemoteCommunityAgent(ref, localAgentId) {
       return RemoteCommunityEjectionResponseSchema.parse(
-        await fetchJSON(baseUrl, agentPath(ref, localAgentId), { method: 'DELETE' })
+        await api.call('communities.deleteAgents', { path: { ref, localAgentId } })
       );
     },
-    joinRemoteCommunityAgentRoom(ref, roomId, localAgentId) {
-      return fetchNoContent(
-        baseUrl,
-        `${roomPath(ref, roomId)}/agents/${encodeURIComponent(localAgentId)}/membership`,
-        { method: 'POST' }
-      );
+    async joinRemoteCommunityAgentRoom(ref, roomId, localAgentId) {
+      await api.call('communities.createRoomsAgentsMembership', {
+        path: { ref, roomId, localAgentId },
+      });
     },
     async leaveRemoteCommunityAgentRoom(ref, roomId, localAgentId) {
       return RemoteCommunityEjectionResponseSchema.parse(
-        await fetchJSON(
-          baseUrl,
-          `${roomPath(ref, roomId)}/agents/${encodeURIComponent(localAgentId)}/membership`,
-          { method: 'DELETE' }
-        )
+        await api.call('communities.deleteRoomsAgentsMembership', {
+          path: { ref, roomId, localAgentId },
+        })
       );
     },
     async haltRemoteCommunityRoom(ref, roomId) {
       return HaltRoomResponseSchema.strict().parse(
-        await fetchJSON(baseUrl, `${roomPath(ref, roomId)}/halt`, { method: 'POST' })
+        await api.call('communities.haltRooms', { path: { ref, roomId } })
       );
     },
     async haltRemoteCommunityAgent(ref, roomId, localAgentId) {
       return HaltRoomResponseSchema.strict().parse(
-        await fetchJSON(
-          baseUrl,
-          `${roomPath(ref, roomId)}/agents/${encodeURIComponent(localAgentId)}/halt`,
-          { method: 'POST' }
-        )
+        await api.call('communities.haltRoomsAgents', { path: { ref, roomId, localAgentId } })
       );
     },
     async retryRemoteCommunityDelivery(ref, roomId, idempotencyKey) {
@@ -225,11 +210,9 @@ export function createRemoteCommunityMethods(baseUrl: string): RemoteCommunityTr
         throw new Error('DorkOS couldn’t retry this message.');
       return qualified(
         CommunityDeliverySnapshotSchema.parse(
-          await fetchJSON(
-            baseUrl,
-            `${roomPath(ref, roomId)}/deliveries/${encodeURIComponent(idempotencyKey)}/retry`,
-            { method: 'POST' }
-          )
+          await api.call('communities.retryRoomsDeliveries', {
+            path: { ref, roomId, idempotencyKey },
+          })
         ),
         ref,
         roomId
@@ -258,7 +241,7 @@ export function createRemoteCommunityMethods(baseUrl: string): RemoteCommunityTr
     async listRemoteCommunityDms(ref) {
       return qualified(
         RemoteCommunityDmsResponseSchema.parse(
-          await fetchJSON(baseUrl, `${communityPath(ref)}/dms`)
+          await api.call('communities.getDms', { path: { ref } })
         ),
         ref
       );
@@ -266,19 +249,16 @@ export function createRemoteCommunityMethods(baseUrl: string): RemoteCommunityTr
     async startRemoteCommunityDm(ref, agentMemberId) {
       return qualified(
         RemoteCommunityStartDmResponseSchema.parse(
-          await fetchJSON(baseUrl, `${communityPath(ref)}/dms`, {
-            method: 'POST',
-            body: JSON.stringify({ agentMemberId }),
-          })
+          await api.call('communities.createDms', { path: { ref }, body: { agentMemberId } })
         ).dm,
         ref
       );
     },
     async setRemoteCommunityAgentDms(ref, localAgentId, accepts) {
       const result = RemoteCommunityAgentDmsResponseSchema.parse(
-        await fetchJSON(baseUrl, `${agentPath(ref, localAgentId)}/dms`, {
-          method: 'PUT',
-          body: JSON.stringify({ accepts }),
+        await api.call('communities.updateAgentsDms', {
+          path: { ref, localAgentId },
+          body: { accepts },
         })
       );
       if (result.localAgentId !== localAgentId)
@@ -288,10 +268,10 @@ export function createRemoteCommunityMethods(baseUrl: string): RemoteCommunityTr
     async listRemoteCommunityAgentDmEntries(ref, roomId, localAgentId, after) {
       return qualified(
         RemoteCommunityHistoryResponseSchema.parse(
-          await fetchJSON(
-            baseUrl,
-            `${communityPath(ref)}/dms/${encodeURIComponent(roomId)}/entries${buildQueryString({ agent: localAgentId, after })}`
-          )
+          await api.call('communities.getDmsEntries', {
+            path: { ref, roomId },
+            query: { agent: localAgentId, after },
+          })
         ),
         ref,
         roomId

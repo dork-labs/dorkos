@@ -5,7 +5,7 @@
  * computer (`routes/person-session.ts`). These entries describe what the routes
  * answer; they validate nothing.
  *
- * @module services/core/openapi/sign-in-steps-openapi
+ * @module services/core/openapi/host/sign-in-steps-openapi
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
@@ -16,7 +16,7 @@ import {
   PersonSessionResponseSchema,
 } from '@dorkos/shared/person-session';
 import { SignInLandingSchema, SignInRetryResultSchema } from '@dorkos/shared/sign-in-landing';
-import { problemResponse as error } from './problem-openapi.js';
+import { problemResponse as error } from '../problem-openapi.js';
 
 /** The login gate's answer when it asks for a sign-in here too. */
 const GATE_401 = {

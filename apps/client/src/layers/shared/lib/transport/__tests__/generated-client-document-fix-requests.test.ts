@@ -5,14 +5,17 @@
  * the wrong side, the change is noted on the pin.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createCloudMethods } from '../cloud-methods';
 import { createConnectorMethods } from '../connector-methods';
 import { createGlobalMcpMethods } from '../global-mcp-methods';
+import { createLoadGateMethods } from '../load-gate-methods';
 import { createLocalBrowserMethods } from '../local-browser-methods';
 import { createMarketplaceMethods } from '../marketplace-methods';
 import { createMeshMethods } from '../mesh-methods';
 import { createRelayMethods } from '../relay-methods';
 import { createRemoteAccessMethods } from '../remote-access-methods';
 import { createSessionMethods } from '../session-methods';
+import { createShellCheckMethods } from '../shell-check-methods';
 import { createSignInLandingMethods } from '../sign-in-landing-methods';
 import { createSystemMethods } from '../system-methods';
 import { createTasksMethods } from '../task-methods';
@@ -21,6 +24,9 @@ import { answer } from './request-stub';
 
 afterEach(() => vi.unstubAllGlobals());
 
+const cloud = createCloudMethods('/api');
+const loadGate = createLoadGateMethods('/api');
+const shellCheck = createShellCheckMethods('/api');
 const conn = createConnectorMethods('/api');
 const globalMcp = createGlobalMcpMethods('/api');
 const remote = createRemoteAccessMethods('/api');
@@ -104,6 +110,41 @@ const sent: Record<string, () => Promise<unknown>> = {
   // The route reads no body, so this no longer sends a `{}` one.
   'POST /api/sign-in-landings/l%2F1/retries': () => landings.retrySignIn('l/1'),
   'GET /api/workspaces/lookup?path=%2Fmy+repo': () => workspaces.resolveWorkspace('/my repo'),
+  // The DorkOS account (DOR-4978 B8). Handing a seat back deletes its assignment.
+  'GET /api/cloud/orgs': () => cloud.getCloudOrgs(),
+  'GET /api/cloud/orgs/o%2F1/members': () => cloud.getCloudMembers('o/1'),
+  'GET /api/cloud/orgs/o%2F1/seats': () => cloud.getCloudSeats('o/1'),
+  'DELETE /api/cloud/seats/s%2F1/assignment': () => cloud.releaseCloudSeat('s/1'),
+  'GET /api/cloud/credits': () => cloud.getCloudCredits(),
+  'POST /api/cloud/credits/undo-filled': () => cloud.undoFilledCloudCredits(),
+  'POST /api/cloud/credits/notices/dismiss {"kind":"signed-in","runtime":"codex"}': () =>
+    cloud.dismissCloudCreditsNotice({ kind: 'signed-in', runtime: 'codex' }),
+  'GET /api/cloud/communities': () => cloud.listHostedCommunities(),
+  'GET /api/cloud/communities/sign-in-hosts': () => cloud.getCommunityAccountSignIn(),
+  'GET /api/cloud/communities/moves/room?bytes=5': () => cloud.checkHostedCommunityMoveRoom(5),
+  'GET /api/cloud/communities/moves/m%2F1': () => cloud.getHostedCommunityMove('m/1'),
+  'POST /api/cloud/communities/moves/m%2F1/cancel': () => cloud.cancelHostedCommunityMove('m/1'),
+  // Chat connections and Relay's message views (DOR-4978 B7).
+  'GET /api/relay/dead-letters/aggregated': () => relay.listAggregatedDeadLetters(),
+  'DELETE /api/relay/dead-letters {"source":"s","reason":"r"}': () =>
+    relay.dismissDeadLetterGroup('s', 'r'),
+  'GET /api/relay/conversations': () => relay.listRelayConversations(),
+  'GET /api/relay/messages/m%2F1/trace': () => relay.getRelayTrace('m/1'),
+  'GET /api/relay/trace/metrics': () => relay.getRelayDeliveryMetrics(),
+  'POST /api/relay/adapters/t%2F1/confirm-references {"fingerprint":"f"}': () =>
+    relay.confirmRelayAdapterReferences('t/1', 'f'),
+  'DELETE /api/relay/adapters/t%2F1/confirm-references': () =>
+    relay.confirmRelayAdapterReferences('t/1', null),
+  'GET /api/relay/adapters/t%2F1/events?limit=5': () => relay.getAdapterEvents('t/1', 5),
+  'GET /api/relay/adapters/t%2F1/chats': () => relay.getObservedChats('t/1'),
+  'POST /api/relay/bindings/b%2F1/tests': () => relay.testBinding('b/1'),
+  // The load gate and the shell check (DOR-4978 B10).
+  'GET /api/system/load-gate/waiting': () => loadGate.getLoadGateWaitingLine(),
+  'POST /api/system/load-gate/jobs/j%2F1/let-through': () =>
+    loadGate.actOnLoadGateJob('j/1', 'let-through'),
+  'POST /api/system/load-gate/jobs/j%2F1/urgent': () => loadGate.actOnLoadGateJob('j/1', 'urgent'),
+  'POST /api/system/load-gate/jobs/j%2F1/front': () => loadGate.actOnLoadGateJob('j/1', 'front'),
+  'POST /api/system/shell-check/continue': () => shellCheck.continueWithoutShellCheck(),
 };
 
 describe('calls the API document now describes', () => {

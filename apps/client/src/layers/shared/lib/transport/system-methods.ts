@@ -519,29 +519,19 @@ export function createSystemMethods(baseUrl: string) {
 
     // ── Admin ─────────────────────────────────────────────────────────────
 
-    // Both go through `fetchJSON` rather than a bare `fetch` so a refusal
-    // arrives as the sentence the server wrote. They used to throw
-    // `await res.text()`, and the Danger zone tab handed that straight to
-    // `toast.error` — so a person clicking Restart in the desktop app was shown
-    // the entire raw 409 body, braces and error code included, with the
-    // explanation buried inside it. `fetchJSON` reads `error` off the body and
-    // carries `code`/`status` on the thrown error besides (DOR-542).
+    // A refusal arrives as the sentence the server wrote, never the raw body: the Danger zone
+    // tab shows the thrown message as it is (DOR-542).
 
-    prepareReset(): Promise<{ token: string }> {
-      return fetchJSON<{ token: string }>(baseUrl, '/admin/reset-tokens', {
-        method: 'POST',
-      });
+    async prepareReset(): Promise<{ token: string }> {
+      return await api.call('admin.createResetToken', {});
     },
 
-    resetAllData(confirm: string, token: string): Promise<{ message: string }> {
-      return fetchJSON<{ message: string }>(baseUrl, '/admin/resets', {
-        method: 'POST',
-        body: JSON.stringify({ confirm, token }),
-      });
+    async resetAllData(confirm: string, token: string): Promise<{ message: string }> {
+      return await api.call('admin.createReset', { body: { confirm: confirm as 'reset', token } });
     },
 
-    restartServer(): Promise<{ message: string }> {
-      return fetchJSON<{ message: string }>(baseUrl, '/admin/restart', { method: 'POST' });
+    async restartServer(): Promise<{ message: string }> {
+      return await api.call('admin.restart', {});
     },
 
     // ── Discovery Scan (SSE) ──────────────────────────────────────────────

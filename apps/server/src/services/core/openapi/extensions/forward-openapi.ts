@@ -290,7 +290,7 @@ function registerForwardAgents(registry: OpenAPIRegistry): void {
     summary: 'List the agents a mini app may forward to',
     description:
       'What `api.forward.agents` and Settings → Extensions read. Kept from agents, and from any ' +
-      `caller without the owner’s browser session. ${READ_BAR}`,
+      `caller not signed in as the owner in a browser. ${READ_BAR}`,
     request: { params: extensionIdParam, headers: clientIdHeader },
     responses: {
       200: { description: 'The allowed agents', content: json(ForwardAgentsSchema) },

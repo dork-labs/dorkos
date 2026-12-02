@@ -1912,7 +1912,7 @@ export interface Transport extends TransportSlices {
   /** List aggregated dead-letter groups (collapsed by source + reason). */
   listAggregatedDeadLetters(): Promise<{ groups: AggregatedDeadLetter[] }>;
   /** Dismiss all dead letters matching a source + reason pair. */
-  dismissDeadLetterGroup(source: string, reason: string): Promise<{ dismissed: number }>;
+  dismissDeadLetterGroup(source: string, reason: string): Promise<{ removed: number }>;
   /** List relay conversations (grouped request/response exchanges with human labels). */
   listRelayConversations(): Promise<{ conversations: RelayConversation[] }>;
 

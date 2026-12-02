@@ -4,7 +4,7 @@
  * (`routes/uploads.ts`) and copying an entry (`routes/file-entries.ts`).
  * These entries describe what each route answers today; they validate nothing.
  *
- * @module services/core/openapi/file-bytes-openapi
+ * @module services/core/openapi/host/file-bytes-openapi
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
@@ -15,7 +15,7 @@ import {
   RawFileQuerySchema,
   UploadResponseSchema,
 } from '@dorkos/shared/schemas';
-import { problemResponse } from './problem-openapi.js';
+import { problemResponse } from '../problem-openapi.js';
 
 const binary = { type: 'string', format: 'binary' } as const;
 

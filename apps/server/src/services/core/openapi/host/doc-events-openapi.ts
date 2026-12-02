@@ -4,7 +4,7 @@
  * today; it validates nothing. Reading the channel and one event's receipt are
  * capabilities (`services/canvas/doc-channel/doors/doc-read-capabilities.ts`).
  *
- * @module services/core/openapi/doc-events-openapi
+ * @module services/core/openapi/host/doc-events-openapi
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
@@ -13,7 +13,7 @@ import {
   CanvasChannelEventReceiptSchema,
   CanvasChannelEventTypeSchema,
 } from '@dorkos/shared/canvas-channel-schemas';
-import { problemResponse } from './problem-openapi.js';
+import { problemResponse } from '../problem-openapi.js';
 
 /**
  * A page's event as the API document shows it. The route parses it with

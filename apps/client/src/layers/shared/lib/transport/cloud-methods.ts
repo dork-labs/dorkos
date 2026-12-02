@@ -43,7 +43,7 @@ import type {
 } from '@dorkos/shared/cloud-schemas';
 import { isProblem } from '@dorkos/shared/problem';
 import { createTransportApiClient } from './api-client';
-import { buildQueryString, fetchJSON } from './http-client';
+import { fetchJSON } from './http-client';
 import { startHostedCommunityMoveOverHttp } from './community-move-methods';
 
 /**
@@ -121,22 +121,18 @@ export function createCloudMethods(baseUrl: string) {
       return (await api.call('cloud.nudge', {})) as CloudNudgeResponse;
     },
 
-    getCloudOrgs(): Promise<CloudOrgsResponse> {
-      return fetchJSON<CloudOrgsResponse>(baseUrl, '/cloud/orgs');
+    async getCloudOrgs(): Promise<CloudOrgsResponse> {
+      return (await api.call('cloud.list_orgs', {})) as CloudOrgsResponse;
     },
 
-    getCloudMembers(orgId: string): Promise<CloudMembersResponse> {
-      return fetchJSON<CloudMembersResponse>(
-        baseUrl,
-        `/cloud/orgs/${encodeURIComponent(orgId)}/members`
-      );
+    async getCloudMembers(orgId: string): Promise<CloudMembersResponse> {
+      return (await api.call('cloud.list_org_members', {
+        path: { orgId },
+      })) as CloudMembersResponse;
     },
 
-    getCloudSeats(orgId: string): Promise<CloudSeatsResponse> {
-      return fetchJSON<CloudSeatsResponse>(
-        baseUrl,
-        `/cloud/orgs/${encodeURIComponent(orgId)}/seats`
-      );
+    async getCloudSeats(orgId: string): Promise<CloudSeatsResponse> {
+      return (await api.call('cloud.list_org_seats', { path: { orgId } })) as CloudSeatsResponse;
     },
 
     assignCloudSeat(
@@ -153,12 +149,9 @@ export function createCloudMethods(baseUrl: string) {
     },
 
     releaseCloudSeat(seatId: string): Promise<CloudSeatActionResponse> {
-      return refusalOrAnswer(() =>
-        fetchJSON<CloudSeatActionResponse>(
-          baseUrl,
-          `/cloud/seats/${encodeURIComponent(seatId)}/assignment`,
-          { method: 'DELETE' }
-        )
+      return refusalOrAnswer(
+        async () =>
+          (await api.call('cloud.release_seat', { path: { seatId } })) as CloudSeatActionResponse
       );
     },
 
@@ -193,8 +186,8 @@ export function createCloudMethods(baseUrl: string) {
       );
     },
 
-    getCloudCredits(): Promise<CloudCreditsStatus> {
-      return fetchJSON<CloudCreditsStatus>(baseUrl, '/cloud/credits');
+    async getCloudCredits(): Promise<CloudCreditsStatus> {
+      return (await api.call('cloud.get_credits', {})) as CloudCreditsStatus;
     },
 
     async setCloudCreditsDefault(
@@ -205,27 +198,30 @@ export function createCloudMethods(baseUrl: string) {
       return (await api.call('cloud.updateCreditsDefault', { body })) as CloudCreditsStatus;
     },
 
-    undoFilledCloudCredits(): Promise<CloudCreditsStatus> {
-      return fetchJSON<CloudCreditsStatus>(baseUrl, '/cloud/credits/undo-filled', {
-        method: 'POST',
-      });
+    async undoFilledCloudCredits(): Promise<CloudCreditsStatus> {
+      return (await api.call('cloud.undo_filled_credits', {})) as CloudCreditsStatus;
     },
 
-    dismissCloudCreditsNotice(
+    async dismissCloudCreditsNotice(
       request: CloudCreditsNoticeDismissRequest
     ): Promise<CloudCreditsStatus> {
-      return fetchJSON<CloudCreditsStatus>(baseUrl, '/cloud/credits/notices/dismiss', {
-        method: 'POST',
-        body: JSON.stringify(request),
-      });
+      return (await api.call('cloud.dismiss_credits_notice', {
+        body: request,
+      })) as CloudCreditsStatus;
     },
 
-    listHostedCommunities(): Promise<CloudHostedCommunitiesResponse> {
-      return fetchJSON<CloudHostedCommunitiesResponse>(baseUrl, '/cloud/communities');
+    async listHostedCommunities(): Promise<CloudHostedCommunitiesResponse> {
+      return (await api.call(
+        'cloud.list_hosted_communities',
+        {}
+      )) as CloudHostedCommunitiesResponse;
     },
 
-    getCommunityAccountSignIn(): Promise<CloudCommunitySignInResponse> {
-      return fetchJSON<CloudCommunitySignInResponse>(baseUrl, '/cloud/communities/sign-in-hosts');
+    async getCommunityAccountSignIn(): Promise<CloudCommunitySignInResponse> {
+      return (await api.call(
+        'cloud.get_community_sign_in_hosts',
+        {}
+      )) as CloudCommunitySignInResponse;
     },
 
     async checkHostedCommunityName(name: string): Promise<CloudCommunityNameCheckResponse> {
@@ -278,15 +274,15 @@ export function createCloudMethods(baseUrl: string) {
       );
     },
 
-    checkHostedCommunityMoveRoom(
+    async checkHostedCommunityMoveRoom(
       bytes: number,
       signal?: AbortSignal
     ): Promise<CloudCommunityMoveRoomResponse> {
-      return fetchJSON<CloudCommunityMoveRoomResponse>(
-        baseUrl,
-        `/cloud/communities/moves/room${buildQueryString({ bytes })}`,
+      return (await api.call(
+        'cloud.check_move_room',
+        { query: { bytes: String(bytes) } },
         { signal }
-      );
+      )) as CloudCommunityMoveRoomResponse;
     },
 
     startHostedCommunityMove(
@@ -298,20 +294,16 @@ export function createCloudMethods(baseUrl: string) {
       return startHostedCommunityMoveOverHttp(baseUrl, file, input, onProgress, signal);
     },
 
-    getHostedCommunityMove(moveId: string): Promise<CloudCommunityMovePollResponse> {
-      return fetchJSON<CloudCommunityMovePollResponse>(
-        baseUrl,
-        `/cloud/communities/moves/${encodeURIComponent(moveId)}`
-      );
+    async getHostedCommunityMove(moveId: string): Promise<CloudCommunityMovePollResponse> {
+      return (await api.call('cloud.get_move', {
+        path: { moveId },
+      })) as CloudCommunityMovePollResponse;
     },
 
     cancelHostedCommunityMove(moveId: string): Promise<CloudCommunityMoveResponse> {
-      return refusalOrAnswer(() =>
-        fetchJSON<CloudCommunityMoveResponse>(
-          baseUrl,
-          `/cloud/communities/moves/${encodeURIComponent(moveId)}/cancel`,
-          { method: 'POST' }
-        )
+      const path = { moveId };
+      return refusalOrAnswer(
+        async () => (await api.call('cloud.cancel_move', { path })) as CloudCommunityMoveResponse
       );
     },
 

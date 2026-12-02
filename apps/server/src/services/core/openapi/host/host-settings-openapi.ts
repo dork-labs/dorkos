@@ -8,7 +8,7 @@
  * A front-door write that can wait for "Confirm it's you" gets its 428 from
  * `HELD_WRITES` (`services/core/auth/step-up/front-door-openapi.ts`), not here.
  *
- * @module services/core/openapi/host-settings-openapi
+ * @module services/core/openapi/host/host-settings-openapi
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
@@ -25,7 +25,7 @@ import {
 } from '@dorkos/shared/global-mcp-schemas';
 import { TemplateEntrySchema } from '@dorkos/shared/template-catalog';
 import { WorkspaceSchema } from '@dorkos/shared/workspace';
-import { problemResponse as error } from './problem-openapi.js';
+import { problemResponse as error } from '../problem-openapi.js';
 
 /** The login gate's answer to a read with no sign-in or key. */
 const READ_401 = {

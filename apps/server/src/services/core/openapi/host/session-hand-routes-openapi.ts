@@ -10,7 +10,7 @@
  * session_not_found` for a chat it may not read, the same answer as a chat
  * that does not exist.
  *
- * @module services/core/openapi/session-hand-routes-openapi
+ * @module services/core/openapi/host/session-hand-routes-openapi
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
@@ -22,7 +22,7 @@ import {
   ReloadPluginsResultSchema,
   SessionSchema,
 } from '@dorkos/shared/schemas';
-import { problemResponse } from './problem-openapi.js';
+import { problemResponse } from '../problem-openapi.js';
 
 const TAGS = ['Sessions'];
 

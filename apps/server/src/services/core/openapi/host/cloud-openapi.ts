@@ -200,7 +200,7 @@ function registerSeatsOpenApi(registry: OpenAPIRegistry): void {
     summary: 'List the organizations this account belongs to',
     description:
       'The first page the service answers, passed on as it parsed. Any caller past the ' +
-      'session gate may read it.',
+      'sign-in gate may read it.',
     responses: {
       200: json(
         z.union([Unavailable, z.object({ available: z.literal(true), orgs: z.array(OrgSchema) })]),
@@ -374,9 +374,9 @@ function registerHostedSpacesOpenApi(registry: OpenAPIRegistry): void {
     tags: TAGS,
     summary: 'List the space servers where the account signs a person in',
     description:
-      'Bare origins. While the spaces experiment is off, only this route answers under ' +
-      '`/api/cloud/communities`, and only about the official space’s server. Every answer is ' +
-      'sent `Cache-Control: no-store`.',
+      'Bare origins. While the spaces experiment is off, this is the only route of its group that ' +
+      'answers, and only about the official space’s server. Every answer is sent ' +
+      '`Cache-Control: no-store`.',
     responses: {
       200: json(
         z.union([
