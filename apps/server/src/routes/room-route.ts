@@ -57,7 +57,7 @@ export function roomErrorResponse(
  * @throws {RoomError} `AGENT_IDENTITY_UNVERIFIED`, as `resolveCaller` does.
  */
 export function resolveRoomCaller(c: Context<ApiEnv>): ReturnType<typeof resolveCallerViewer> {
-  return resolveCallerViewer(honoRequestFacts(c), callerAccessOf(c.req.method));
+  return resolveCallerViewer(honoRequestFacts(c), callerAccessOf(c.req.method), 'room-route');
 }
 
 /**
@@ -75,7 +75,11 @@ export async function roomRoute(
 ): Promise<Response> {
   let resolved: ReturnType<typeof resolveCallerViewer> | undefined;
   const resolve = () =>
-    (resolved ??= resolveCallerViewer(honoRequestFacts(c), callerAccessOf(c.req.method)));
+    (resolved ??= resolveCallerViewer(
+      honoRequestFacts(c),
+      callerAccessOf(c.req.method),
+      'room-route'
+    ));
   const caller: RoomCaller = Object.assign(() => resolve().author, {
     viewer: () => resolve().viewer(),
   });

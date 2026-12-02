@@ -252,7 +252,11 @@ export function registerExtensionForwardRoutes(
   /** The install's owner, as a room author with their room viewer (made when asked), or undefined. */
   const ownerOf = (c: Context<ApiEnv>) => {
     try {
-      const { author, viewer } = resolveCallerViewer(honoRequestFacts(c));
+      const { author, viewer } = resolveCallerViewer(
+        honoRequestFacts(c),
+        'write',
+        'extension-forward'
+      );
       return author.kind === 'human' && isOwnerCaller(author) ? { author, viewer } : undefined;
     } catch {
       return undefined;

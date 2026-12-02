@@ -332,13 +332,15 @@ describe('the tool lists a member is shown', () => {
       undefined,
       probeRegistry(seen),
       IDENTITY,
-      { userId: 'account-example' },
+      { userId: 'account-example', legacyMcpKey: true },
       true
     );
+    // The legacy-key mark rides every hop to the handler, the projection's rebuild included.
     expect(await contextOfCall(server, seen)).toMatchObject(
       externalMcpCallerFacts({
         identity: IDENTITY,
         userId: 'account-example',
+        legacyMcpKey: true,
         agentIdentityPresented: true,
       })
     );

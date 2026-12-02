@@ -4,6 +4,7 @@
  *
  * @module services/rooms/service/room-caller-author
  */
+import { logger } from '../../../lib/logger.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/index.js';
 import type { AuthorRecord, AuthorRegistry } from '../author-registry.js';
 import {
@@ -110,7 +111,7 @@ export function callerAuthor(rooms: RoomService, context: CapabilityHandlerConte
   // the gate's (whose id it leaves `null`).
   const { agent: _gateAgent, ...caller } = capabilityCaller(context);
   const answer = memberDirectory().resolveMember(
-    { ...caller, ...(verified ? { agent: verified.agent } : {}) },
+    { ...caller, named: 'room-capability', ...(verified ? { agent: verified.agent } : {}) },
     'write'
   );
   return authorOf(rooms.authorRegistry, answer, verified?.author);
@@ -160,9 +161,15 @@ export function agentCaller(
   };
 }
 
+/** The words for a caller the rooms refuse without saying which credential it was. */
+const CANNOT_USE_ROOMS = 'This call can’t use rooms. Sign in, or use an API key from Settings.';
+
+/** The refusals whose reason the server log keeps, since the caller's words leave it out. */
+const LOGGED_REASONS: ReadonlySet<RefusalReason> = new Set(['legacy-key', 'approval-retry']);
+
 /**
- * Today's code and words for each refusal, so both doors refuse exactly as before. The code
- * is the one the member directory carries; a test holds the two equal.
+ * The code and words for each refusal, the same at both doors. The code is the one the
+ * member directory carries; a test holds the two equal.
  */
 export const ROOM_REFUSALS: Readonly<
   Record<RefusalReason, { code: RoomErrorCode; words: string }>
@@ -186,6 +193,8 @@ export const ROOM_REFUSALS: Readonly<
     code: 'PERSON_SESSION_REQUIRED',
     words: 'Confirm it’s you with your password to do this.',
   },
+  'legacy-key': { code: 'UNIDENTIFIED_CALLER', words: CANNOT_USE_ROOMS },
+  'approval-retry': { code: 'UNIDENTIFIED_CALLER', words: CANNOT_USE_ROOMS },
   'directory-unwired': {
     code: 'UNIDENTIFIED_CALLER',
     words: 'DorkOS is still starting, so it can’t tell who is calling yet.',
@@ -208,6 +217,9 @@ export function authorOf(
   agentAuthor?: AuthorRecord
 ): AuthorRecord {
   if ('reason' in answer) {
+    if (LOGGED_REASONS.has(answer.reason)) {
+      logger.info('[rooms] a caller was refused', { reason: answer.reason });
+    }
     const { code, words } = ROOM_REFUSALS[answer.reason];
     throw new RoomError(code, words);
   }

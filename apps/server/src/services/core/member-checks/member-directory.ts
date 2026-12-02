@@ -49,7 +49,56 @@ export interface MemberCaller {
   readonly chatSessionId?: string;
   /** The signed-in account the session gate proved, when it proved one. Made only by {@link memberAccount}. */
   readonly account?: MemberAccount;
+  /** Which named door asked, for a rule that holds only at some doors ({@link LEGACY_KEY_REFUSED_AT}). */
+  readonly named?: NamedDoor;
+  /**
+   * The request carried an approval token (`X-DorkOS-Approval`), read by the door from the raw
+   * header. A retry's token is never a person: it may stand for one approved call, never for
+   * the operator. No room route takes a retry today, so the directory refuses any call that
+   * presents one. The day a room route runs on the capability mount, where a hash-bound retry
+   * is real, this still means presented: the directory refuses a token that was presented and
+   * not accepted by the dispatcher as the exact approved request, and only the dispatcher may
+   * say accepted, as a fact of its own. Never drop this fact to let a retry through.
+   */
+  readonly approvalTokenPresented?: true;
 }
+
+/**
+ * Every door that asks the directory by name: the rooms' own, and each route that borrows the
+ * room routes' ladder (`routes/room-caller.ts`), which names itself so a new caller has to pick
+ * a name and cannot get an old answer by saying nothing.
+ */
+export type NamedDoor =
+  | 'room-route'
+  | 'room-capability'
+  | 'room-author'
+  | 'search'
+  | 'space-connections'
+  | 'read-cursors'
+  | 'session-canvas'
+  | 'session-continue'
+  | 'feedback'
+  | 'extension-rooms'
+  | 'extension-forward'
+  | 'doc-channel'
+  | 'profile';
+
+/**
+ * Where the seeded legacy MCP key is refused: it is not the owner (Security, DOR-5594 row 6).
+ * Closed. DOR-5614 widens it to every door, with an upgrade path for outside MCP clients that
+ * still use the key; until then every other door reads it as its account, as before.
+ */
+export const LEGACY_KEY_REFUSED_AT: ReadonlySet<NamedDoor> = new Set([
+  'room-route',
+  'room-capability',
+]);
+
+/**
+ * Where a call that carries an approval token is refused: a retry's token is never the
+ * operator (Security, DOR-5594 row 7). Closed. The doors that borrow the room ladder keep their
+ * own checks for it (`clearsTheAgentBar` and the like), as before.
+ */
+export const APPROVAL_RETRY_REFUSED_AT: ReadonlySet<NamedDoor> = new Set(['room-route']);
 
 /** The signed-in account part of a {@link MemberCaller}. */
 export interface MemberAccount {
@@ -138,6 +187,8 @@ export type RefusalReason =
   | 'named-nobody'
   | 'key-writes'
   | 'no-session-write'
+  | 'legacy-key'
+  | 'approval-retry'
   | 'directory-unwired';
 
 /**

@@ -86,7 +86,7 @@ export function createSearchRoutes(deps: SearchRouterDeps): Hono<ApiEnv> {
     let member: GateMember | undefined;
     try {
       const rooms = getRoomService();
-      const caller = resolveCallerViewer(facts, 'read');
+      const caller = resolveCallerViewer(facts, 'read', 'search');
       const gate = memberGateForRoute(
         c,
         'GET /api/search',
