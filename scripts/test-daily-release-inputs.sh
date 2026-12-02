@@ -254,9 +254,15 @@ for i in version p confirm; do
     "$(grep -F "inputs.$i" "$wf" | grep -cvE "^ +IN_[A-Z]+: \\\$\\{\\{ inputs\\.$i \\}\\}$")"
 done
 check 'github.actor reaches the cut through env, once' '      ACTOR: ${{ github.actor }}' "$(grep -F 'github.actor' "$wf")"
-contains 'the cut writes its record and uploads it, named for the version' \
-  $'          name: daily-release-cut-v${{ needs.plan.outputs.version }}\n          path: ${{ runner.temp }}/cut-record.json' "$(job cut)"
-contains 'the cut record is uploaded even when the cut stops part way' "        if: \${{ !cancelled() }}" "$(job cut)"
+check 'github.triggering_actor reaches the cut through env, once' '      TRIGGERING_ACTOR: ${{ github.triggering_actor }}' \
+  "$(grep -F 'triggering_actor' "$wf")"
+contains 'the cut writes its record into the workspace' '          CUT_RECORD=$GITHUB_WORKSPACE/cut-record.json \' "$(job cut)"
+contains 'and uploads it from there, named for the version' \
+  $'          name: daily-release-cut-v${{ needs.plan.outputs.version }}\n          path: ${{ github.workspace }}/cut-record.json' "$(job cut)"
+# always(), not !cancelled(): a cancel after the record was written still
+# uploads it (Security, after #4958); hashFiles uploads only a record written.
+contains 'the cut record is uploaded whenever it was written, on a cancel too' \
+  "        if: \${{ always() && hashFiles('cut-record.json') != '' }}" "$(job cut)"
 contains 'the cut job permissions are unchanged' $'    permissions:\n      contents: read\n    env:' "$(job cut)"
 
 # --- slot-done: the condition, evaluated with node for each case ---

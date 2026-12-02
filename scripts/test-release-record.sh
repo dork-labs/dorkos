@@ -173,8 +173,45 @@ cut 508 workflow_dispatch mallory 1.2.3 '' false main other.yml
 run 1.2.3 "$P" 9876543210
 check 'another workflow'"'"'s artifact is never downloaded' "none recorded no" \
   "$(tail2 | sed -n 's/^- Inputs: //p') $(grep -qF 'run download' "$S/log" && echo yes || echo no)"
+# The cut record counts only for this release's P (Security, after #4958): a
+# record an earlier cut of the same version left for another P names nobody.
+Q=fedcba9876543210fedcba9876543210fedcba98
+scenario
+cut 510 workflow_dispatch mallory 1.2.3 "$Q" false
+jq --arg q "$Q" '.p = $q' "$S/record-510.json" >"$S/r" && mv "$S/r" "$S/record-510.json"
+run 1.2.3 "$P" 9876543210
+check 'a record for another P: exit 0, the dispatcher and inputs unknown' "0 - Dispatcher: unknown (the newest cut record, cut run [510]($U/510), is for another release point)
+- Inputs: unknown (the newest cut record is for another release point)" "$rc $(tail2)"
+check 'a record for another P: its actor is never printed' no "$(grep -qF mallory "$S/body" && echo yes || echo no)"
+contains 'a record for another P: a warning' '::warning::release-record: the newest cut record for v1.2.3 is for another release point' "$out"
+scenario
+cut 511 workflow_dispatch alice 1.2.3 '' false
+cut 512 workflow_dispatch mallory 1.2.3 '' false
+jq --arg q "$Q" '.p = $q' "$S/record-512.json" >"$S/r" && mv "$S/r" "$S/record-512.json"
+run 1.2.3 "$P" 9876543210
+check 'a newer record for another P: an older one for P is not used instead' 'unknown no no' \
+  "$(tail2 | head -1 | sed 's/^- Dispatcher: \([a-z]*\).*/\1/') $(grep -qF alice "$S/body" && echo yes || echo no) $(grep -qF mallory "$S/body" && echo yes || echo no)"
+# github.triggering_actor: shown only when a re-run was started by someone else.
+scenario
+cut 513 workflow_dispatch alice 1.2.3 '' false
+jq '.triggering_actor = "bob"' "$S/record-513.json" >"$S/r" && mv "$S/r" "$S/record-513.json"
+run 1.2.3 "$P" 9876543210
+check 'a re-run by someone else: re-run by' "- Dispatcher: \`alice\` (workflow_dispatch, cut run [513]($U/513), re-run by \`bob\`)" "$(tail2 | head -1)"
+scenario
+cut 514 schedule someone '' '' false
+jq '.triggering_actor = "bob"' "$S/record-514.json" >"$S/r" && mv "$S/r" "$S/record-514.json"
+run 1.2.3 "$P" 9876543210
+check 'a re-run of a scheduled cut: re-run by' "- Dispatcher: none (schedule, cut run [514]($U/514), re-run by \`bob\`)" "$(tail2 | head -1)"
+for by in alice ''; do
+  scenario
+  cut 515 workflow_dispatch alice 1.2.3 '' false
+  jq --arg b "$by" '.triggering_actor = $b' "$S/record-515.json" >"$S/r" && mv "$S/r" "$S/record-515.json"
+  run 1.2.3 "$P" 9876543210
+  check "triggering_actor '$by': no re-run shown" "- Dispatcher: \`alice\` (workflow_dispatch, cut run [515]($U/515))" "$(tail2 | head -1)"
+done
 for bad in '.actor = "a b"' '.event = "push"' '.inputs.version = "v1.2.3"' '.inputs.p = "abc"' \
-  '.inputs.confirm = "yes"' '.version = "1.2.4"' '.run = "1"'; do
+  '.inputs.confirm = "yes"' '.version = "1.2.4"' '.run = "1"' '.p = "abc"' '.triggering_actor = "a b"' \
+  '.triggering_actor = 5'; do
   scenario
   cut 509 workflow_dispatch alice 1.2.3 '' false
   jq "$bad" "$S/record-509.json" >"$S/r" && mv "$S/r" "$S/record-509.json"

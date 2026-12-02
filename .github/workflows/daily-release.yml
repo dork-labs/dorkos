@@ -371,8 +371,9 @@ jobs:
       P: ${{ needs.plan.outputs.p }}
       PREVIOUS: ${{ needs.plan.outputs.previous }}
       ROLLBACK: ${{ needs.plan.outputs.rollback }}
-      # The dispatch, checked in `plan`, and its dispatcher, for the cut record.
+      # The dispatch, checked in `plan`, its dispatcher and who re-ran it, for the cut record.
       ACTOR: ${{ github.actor }}
+      TRIGGERING_ACTOR: ${{ github.triggering_actor }}
       IN_VERSION: ${{ inputs.version }}
       IN_P: ${{ inputs.p }}
       IN_CONFIRM: ${{ inputs.confirm }}
@@ -421,17 +422,16 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           set -euo pipefail
-          CUT_RECORD=$RUNNER_TEMP/cut-record.json \
+          CUT_RECORD=$GITHUB_WORKSPACE/cut-record.json \
             bash tools/scripts/daily-release.sh cut "$VERSION" "$P" "$PREVIOUS" p ${ROLLBACK:+"$ROLLBACK"}
 
-      # Read by scripts/release-record.sh after npm; written before any write.
+      # Read by scripts/release-record.sh after npm; uploaded whenever the cut wrote it, on a cancel too.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() }}
+        if: ${{ always() && hashFiles('cut-record.json') != '' }}
         with:
           name: daily-release-cut-v${{ needs.plan.outputs.version }}
-          path: ${{ runner.temp }}/cut-record.json
+          path: ${{ github.workspace }}/cut-record.json
           retention-days: 30
-          if-no-files-found: ignore
 
   advance:
     needs: plan
