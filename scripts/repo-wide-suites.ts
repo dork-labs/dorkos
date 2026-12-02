@@ -184,6 +184,7 @@ export const HERMETIC_SUITES = [
   '__tests__/scripts-block-not-versions.test.ts',
   '__tests__/shell-suite-parity.test.ts',
   '__tests__/space-runtime-packages.test.ts',
+  '__tests__/staged-lint-check.test.ts',
   '__tests__/turbo-affected-base-pinned.test.ts',
   '__tests__/turbo-build-cache-restore.test.ts',
   '__tests__/unit-shard-workdivision.test.ts',

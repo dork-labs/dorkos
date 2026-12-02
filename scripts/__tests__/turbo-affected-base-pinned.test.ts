@@ -204,8 +204,10 @@ describe('local turbo --affected gates pin their diff base', () => {
   it('finds the call sites at all', () => {
     // Without this, every assertion below passes vacuously the day someone
     // renames a hook or the scanner stops matching — the exact way a guard
-    // dies quietly. THREE known sites today: pre-commit lint, `pnpm check verify` and
-    // `pnpm check preopen`'s typecheck and lint step (DOR-4728).
+    // dies quietly. TWO known sites today: `pnpm check verify` and
+    // `pnpm check preopen`'s typecheck and lint step (DOR-4728). The
+    // pre-commit lint left the list in DOR-5629: it lints the staged files
+    // with ESLint and runs no turbo (scripts/__tests__/local-gate-shape.test.ts).
     // There were four until DOR-2160 removed the pre-push `tests` command,
     // whose measured runs either proved nothing or could not finish, and three
     // until pre-commit typecheck left the hook (ci/ledger/260919-175506-*),
@@ -217,7 +219,6 @@ describe('local turbo --affected gates pin their diff base', () => {
       ...rootScripts(packageText),
     ]);
     expect(sites.map((s) => s.label).sort()).toEqual([
-      'lefthook.yml pre-commit.lint',
       'package.json scripts.check:preopen:turbo',
       'package.json scripts.check:verify:turbo',
     ]);
@@ -267,7 +268,7 @@ describe('local turbo --affected gates pin their diff base', () => {
       (c) => c.label === 'lefthook.yml pre-commit.lint'
     );
     expect(lint?.text).toContain('ci_steward_time_wrap pre-commit lint');
-    expect(lint?.text).toContain('turbo lint --affected');
+    expect(lint?.text).toContain('scripts/staged-lint-check.mjs {staged_files}');
   });
 
   it('runs verify tests through Turbo with the pre-push scheduling contract', () => {

@@ -493,7 +493,7 @@ gates:
     purpose: Fails a commit that grows a directory to 25 or more files.
   - id: lefthook.pre-commit.lint
     source: lefthook.yml
-    purpose: Lints the packages the branch affects against origin/main, under the machine-wide heavy-run cap.
+    purpose: Lints the staged code files with ESLint, each from its own package with that package's config and a content cache, under the machine-wide heavy-run cap.
   - id: lefthook.pre-push.formatting
     source: lefthook.yml
     purpose: Fails a push whose changed files are not Prettier-clean, and prints the fix command.
