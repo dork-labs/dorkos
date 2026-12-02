@@ -13,7 +13,12 @@ import type { RunFact } from '@dorkos/shared/turn-port';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { getRunRecord, installRunRecord, uninstallRunRecord, type RunRecord } from '../index.js';
 import { createRunFactsSink } from '../run-facts-sink.js';
-import { resetLateRunFollowers, type LateFollowEnd, type LateRun } from '../late-runs.js';
+import {
+  LATE_RUN_WORDS_MAX_CHARS,
+  resetLateRunFollowers,
+  type LateFollowEnd,
+  type LateRun,
+} from '../late-runs.js';
 import { holdRun, releaseRun } from '../../session/turn-port/facts.js';
 import { runEventTeller } from '../../session/turn-port/run-events.js';
 import type { ComputerTurnPort } from '../../session/turn-port/index.js';
@@ -187,4 +192,16 @@ it('hands the whole of a later turn that opened and spoke before the follow bega
   report({ kind: 'ended', runId, ending: 'completed' });
   await settle();
   expect(turns).toEqual([{ text: 'Started early, finished late.', continuing: false }]);
+});
+
+it('keeps a run’s words only while it runs, followed or not, and no more than the cap', async () => {
+  holds = false;
+  await agentTurn('Nobody follows this one.');
+  await settle();
+  expect(record.port.lateRunWords.size).toBe(0);
+  const { turns } = follow();
+  await agentTurn('x'.repeat(LATE_RUN_WORDS_MAX_CHARS + 10));
+  await settle();
+  expect(turns[0]?.text.length).toBe(LATE_RUN_WORDS_MAX_CHARS);
+  expect(record.port.lateRunWords.size).toBe(0);
 });

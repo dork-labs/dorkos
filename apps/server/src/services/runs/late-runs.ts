@@ -22,6 +22,8 @@
  */
 import type { StreamEvent } from '@dorkos/shared/types';
 import { isNonFatalErrorCode } from '@dorkos/shared/run-outcome';
+import { SESSION_RELAY_MAX_MESSAGE_LENGTH } from '@dorkos/shared/session-relay';
+import { SESSIONS } from '../../config/constants.js';
 import { logError, logger } from '../../lib/logger.js';
 import type { SpaceTurnPort } from './turn-port.js';
 import type { TurnRun } from './run-types.js';
@@ -71,6 +73,10 @@ export interface FollowLateRunsOptions {
  * after the run opened (the caller was still asking whether more may come)
  * still hands the whole turn. One per space face; the face builds it first, so
  * it hears a run's end before any follower does.
+ *
+ * Bounded: a run's words are let go at its end, followed or not, and at the
+ * ceiling a held process keeps background work alive for, if it never ends; and
+ * no more than {@link LATE_RUN_WORDS_MAX_CHARS} are kept per run.
  */
 export class LateRunWords {
   private readonly said = new Map<string, { text: string; error?: string; stop?: () => void }>();
@@ -87,10 +93,15 @@ export class LateRunWords {
         const said: { text: string; error?: string; stop?: () => void } = { text: '' };
         said.stop = port.watchEvents(run.id, (event) => readWords(said, event));
         this.said.set(run.id, said);
+        const ceiling = setTimeout(
+          () => this.letGo(run.id),
+          SESSIONS.BACKGROUND_WORK_PARK_CEILING_MS
+        );
+        ceiling.unref?.();
       } else if (run.status === 'ended') {
         this.said.get(run.id)?.stop?.();
         // Kept through this telling, so every follower reads it; then let go.
-        setTimeout(() => this.said.delete(run.id), 0);
+        setTimeout(() => this.letGo(run.id), 0);
       }
     });
   }
@@ -102,6 +113,17 @@ export class LateRunWords {
    */
   of(runId: string): { text: string; error?: string } | undefined {
     return this.said.get(runId);
+  }
+
+  /** How many runs' words are held now. */
+  get size(): number {
+    return this.said.size;
+  }
+
+  /** Stop hearing a run and forget its words. */
+  private letGo(runId: string): void {
+    this.said.get(runId)?.stop?.();
+    this.said.delete(runId);
   }
 }
 
@@ -193,10 +215,15 @@ export function followLateRuns(port: LateRunsPort, opts: FollowLateRunsOptions):
   return () => end('stopped');
 }
 
+/** The most words kept for one later turn: as much as one relay message may carry. */
+export const LATE_RUN_WORDS_MAX_CHARS = SESSION_RELAY_MAX_MESSAGE_LENGTH;
+
 /** Add what one event of a later turn said: its words, or the error it ended on. */
 function readWords(said: { text: string; error?: string }, event: StreamEvent): void {
   if (event.type === 'text_delta') {
-    said.text += (event.data as { text?: string } | undefined)?.text ?? '';
+    const room = LATE_RUN_WORDS_MAX_CHARS - said.text.length;
+    if (room <= 0) return;
+    said.text += ((event.data as { text?: string } | undefined)?.text ?? '').slice(0, room);
   } else if (event.type === 'error') {
     const data = event.data as { message?: string; code?: string } | undefined;
     // A warning the turn carried on from is not the turn failing.
