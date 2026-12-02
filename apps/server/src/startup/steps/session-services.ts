@@ -87,6 +87,7 @@ import {
 } from '../../services/notifications/escalation-service.js';
 import { NOTIFICATION_PREFS_DEFAULTS } from '@dorkos/shared/config-schema';
 import { watchSessionLifecycle } from '../../services/notifications/emitters/session-lifecycle.js';
+import { withSessionLimitStore } from '../../services/session/fleet/session-limit-store.js';
 import {
   startLimitPlanning,
   installContinueService,
@@ -392,7 +393,10 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   );
 
   // A finished turn, and the history row an error leaves when it clears.
-  watchSessionLifecycle();
+  watchSessionLifecycle({
+    limitAccountPath: (sessionId) =>
+      withSessionLimitStore('get', (store) => store.get(sessionId))?.accountPath ?? null,
+  });
   // What happens next when a session's account runs out: its plan and state,
   // the advisor's claims, and the recorder behind `accounts.markContinued`
   // (spec claude-account-fleet D9 and §X). After the usage store, which it

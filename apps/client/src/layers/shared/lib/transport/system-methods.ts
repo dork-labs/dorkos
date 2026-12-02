@@ -52,6 +52,7 @@ import type { TemplateEntry } from '@dorkos/shared/template-catalog';
 import type { RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
 import { MAX_CAPABILITY_LIMIT, type CapabilityCatalog } from '@dorkos/shared/capabilities';
 import type { TransportScanOptions, TransportScanEvent } from '@dorkos/shared/mesh-schemas';
+import type { OperationInput } from '@dorkos/api-client';
 import { createTransportApiClient } from './api-client';
 import { fetchJSON } from './http-client';
 import { parseSSEStream } from './sse-parser';
@@ -390,24 +391,25 @@ export function createSystemMethods(baseUrl: string) {
     async getDoeInference(): Promise<DoeInferenceStatus> {
       return (await api.call('runtimes.doe_model_setup', {})) as DoeInferenceStatus;
     },
-    setDoeInference(inference: DoeInferenceConfig): Promise<{ ok: true }> {
-      const init = { method: 'PUT', body: JSON.stringify(inference) };
-      return fetchJSON(baseUrl, '/runtimes/doe/inference', init);
+    async setDoeInference(inference: DoeInferenceConfig): Promise<{ ok: true }> {
+      // The cast: the app's setup type carries the key fields the route refuses.
+      const body = inference as OperationInput<'runtimes.updateDoeInference'>['body'];
+      return (await api.call('runtimes.updateDoeInference', { body })) as { ok: true };
     },
     storeDoeCredential(
       inference: DoeInferenceConfig,
       secret: string
     ): Promise<{ ok: true; hasKey: boolean }> {
-      return api.call('runtimes.createCredential', {
-        path: { type: 'doe' },
+      return api.call('runtimes.createDoeCredential', {
         body: { inference, secret },
       }) as Promise<{ ok: true; hasKey: boolean }>;
     },
-    getDoeCreditsModels(protocol: DoeInferenceConfig['protocol']): Promise<DoeCreditsCatalog> {
-      return fetchJSON(
-        baseUrl,
-        `/runtimes/doe/credits-models?protocol=${encodeURIComponent(protocol)}`
-      );
+    async getDoeCreditsModels(
+      protocol: DoeInferenceConfig['protocol']
+    ): Promise<DoeCreditsCatalog> {
+      return (await api.call('runtimes.getDoeCreditsModels', {
+        query: { protocol },
+      })) as DoeCreditsCatalog;
     },
     storeRuntimeCredential(type: string, secret: string): Promise<StoreCredentialResult> {
       return api.call('runtimes.createCredential', {
@@ -438,18 +440,9 @@ export function createSystemMethods(baseUrl: string) {
       // A null secret is OMITTED rather than sent as null: the server reads an
       // absent key as "check the one you already have", and its schema takes a
       // non-empty string or nothing at all.
-      return fetchJSON<CredentialCheckResult>(
-        baseUrl,
-        '/runtimes/opencode/provider/credential/check',
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            providerId,
-            ...(secret === null ? {} : { secret }),
-            baseURL: baseURL ?? null,
-          }),
-        }
-      );
+      return api.call('runtimes.createOpencodeProviderCredentialChecks', {
+        body: { providerId, ...(secret === null ? {} : { secret }), baseURL: baseURL ?? null },
+      }) as Promise<CredentialCheckResult>;
     },
 
     async getRuntimeKeyStatus(type: string): Promise<RuntimeKeyStatus> {
@@ -459,11 +452,10 @@ export function createSystemMethods(baseUrl: string) {
     },
 
     checkRuntimeCredential(type: string, secret: string | null): Promise<CredentialCheckResult> {
-      return fetchJSON<CredentialCheckResult>(
-        baseUrl,
-        `/runtimes/${encodeURIComponent(type)}/credential/check`,
-        { method: 'POST', body: JSON.stringify(secret === null ? {} : { secret }) }
-      );
+      return api.call('runtimes.createCredentialChecks', {
+        path: { type },
+        body: secret === null ? {} : { secret },
+      }) as Promise<CredentialCheckResult>;
     },
 
     storeOpenRouterKey(key: string): Promise<OpenRouterKeyResult> {
@@ -476,12 +468,12 @@ export function createSystemMethods(baseUrl: string) {
       return (await api.call('runtimes.start_openrouter_sign_in', {})) as OpenRouterOAuthStart;
     },
 
-    detectOllama(): Promise<OllamaStatus> {
-      return fetchJSON<OllamaStatus>(baseUrl, '/runtimes/opencode/ollama');
+    async detectOllama(): Promise<OllamaStatus> {
+      return (await api.call('runtimes.getOpencodeOllama', {})) as OllamaStatus;
     },
 
-    getOllamaModelCatalog(): Promise<OllamaModelCatalog> {
-      return fetchJSON<OllamaModelCatalog>(baseUrl, '/runtimes/opencode/ollama/models');
+    async getOllamaModelCatalog(): Promise<OllamaModelCatalog> {
+      return (await api.call('runtimes.getOpencodeOllamaModels', {})) as OllamaModelCatalog;
     },
 
     pullOllamaModel(

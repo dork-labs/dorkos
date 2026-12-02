@@ -175,7 +175,7 @@ const ALLOWED: readonly [string, string][] = [
   ['POST', '/api/relay/messages'],
   ['DELETE', '/api/connectors/holds/h1'],
   ['DELETE', '/api/cloud/link-flows/current'],
-  ['POST', '/api/agents/resolve'],
+  ['POST', '/api/agents/lookups'],
   ['POST', '/api/extensions/cwd-changed'],
   ['PUT', '/api/extensions/x1/data'],
   ['POST', '/api/marketplace/packages/p1/previews'],

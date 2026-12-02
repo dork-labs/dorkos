@@ -52,6 +52,11 @@ import { registerProblemOpenApi } from './problem-openapi.js';
 import { registerEventsOpenApi } from './events-openapi.js';
 import { registerServedStreamsOpenApi } from './served-streams-openapi.js';
 import { RelayedSessionStreamFrameSchema } from './stream-frames-openapi.js';
+import { registerAgentsOpenApi } from './agents-openapi.js';
+import { registerMeshAgentsOpenApi } from './mesh-agents-openapi.js';
+import { registerRuntimesOpenApi } from './runtimes-openapi.js';
+import { registerFeedbackOpenApi } from './feedback-openapi.js';
+import { registerConnectorAgentRequestsOpenApi } from './connector-agent-requests-openapi.js';
 
 // The chat and room stream frames, for the hand registry's two stream routes.
 export { RoomStreamFrameSchema, SessionStreamFrameSchema } from './stream-frames-openapi.js';
@@ -102,6 +107,12 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerDebugOpenApi(registry);
   registerAdminSystemOpenApi(registry);
   registerEventsOpenApi(registry);
+  // B12 of DOR-4978: hand routes described as they answer today.
+  registerAgentsOpenApi(registry);
+  registerMeshAgentsOpenApi(registry);
+  registerRuntimesOpenApi(registry);
+  registerFeedbackOpenApi(registry);
+  registerConnectorAgentRequestsOpenApi(registry);
 }
 
 /**

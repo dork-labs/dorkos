@@ -745,13 +745,15 @@ const EMPTY_APPEND: AgentContextAppend = { text: '', stable: '', memory: '', par
  *   context viewer passes the template source so the same builders write the
  *   template (`agent-context-source.ts`).
  * @param loadsHomeSkills - The runtime loads the home's skills itself (Doe), so they aren't listed.
+ * @param homeSkillsBlock - The runtime's projection of names it can address from the prompt.
  * @returns The joined blocks, or `''` when nothing could be built.
  */
 export async function buildAgentContextAppend(
   home: AgentHome | undefined,
   cwd: string,
   source: AgentContextSource = diskContextSource,
-  loadsHomeSkills = false
+  loadsHomeSkills = false,
+  homeSkillsBlock: (home: AgentHome, cwd: string) => string = buildHomeSkillsBlock
 ): Promise<AgentContextAppend> {
   const [agent, profile, envBlock] = await Promise.all([
     home ? settle(buildAgentBlock(home, source), EMPTY_APPEND) : EMPTY_APPEND,
@@ -762,7 +764,7 @@ export async function buildAgentContextAppend(
   const rules = agent.text ? '' : buildWorkingRulesBlock(); // a session with no agent too
   // Its own skills, outside its home (DOR-3941); not in the template.
   const listSkills = home && agent.text && !loadsHomeSkills && source === diskContextSource;
-  const skills = listSkills ? buildHomeSkillsBlock(home, cwd) : '';
+  const skills = listSkills ? homeSkillsBlock(home, cwd) : '';
   // Assembled twice from the same parts: `buildAgentBlock` says why `stable` has no memory.
   const rest = [rules, skills, profile, envBlock].filter(Boolean);
   const append = {

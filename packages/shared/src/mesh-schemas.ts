@@ -1095,7 +1095,7 @@ export const UpdateAccessRuleRequestSchema = z
 
 export type UpdateAccessRuleRequest = z.infer<typeof UpdateAccessRuleRequestSchema>;
 
-/** Request body for POST /api/mesh/agents/resolve */
+/** Request body for POST /api/agents/lookups */
 export const ResolveAgentsRequestSchema = z
   .object({
     paths: z.array(z.string().min(1)).min(1).max(100),
@@ -1104,7 +1104,7 @@ export const ResolveAgentsRequestSchema = z
 
 export type ResolveAgentsRequest = z.infer<typeof ResolveAgentsRequestSchema>;
 
-/** Response body for POST /api/mesh/agents/resolve */
+/** Response body for POST /api/agents/lookups */
 export const ResolveAgentsResponseSchema = z
   .object({
     agents: z.record(z.string(), AgentManifestSchema.nullable()),

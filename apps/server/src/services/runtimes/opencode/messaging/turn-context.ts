@@ -15,6 +15,7 @@
  * @module services/runtimes/opencode/turn-context
  */
 import { buildAgentContextAppend } from '../../shared/agent-context.js';
+import { openCodeHomeSkillsBlock } from './skill-menu.js';
 import type { AgentHome } from '@dorkos/shared/agent-facts';
 import type { AgentContextSource } from '../../shared/source/agent-context-source.js';
 import { buildRoomToolsBlock } from '../../shared/room-tools-context.js';
@@ -84,7 +85,13 @@ export async function buildOpenCodeTurnParts(
   roomTurn = false,
   source?: AgentContextSource
 ): Promise<ContextPart[]> {
-  const append = await buildAgentContextAppend(agentPath, cwd, source);
+  const append = await buildAgentContextAppend(
+    agentPath,
+    cwd,
+    source,
+    false,
+    openCodeHomeSkillsBlock
+  );
   // Package skills DorkOS left out so they could not replace a skill with the
   // same name (DOR-4387). Carried whether or not the DorkOS tools are here: it
   // is about what is in the skill folders, not about DorkOS.

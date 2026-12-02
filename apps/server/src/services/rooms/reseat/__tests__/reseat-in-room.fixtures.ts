@@ -17,6 +17,7 @@ import {
 } from '../../__tests__/room-test-harness.js';
 import { RoomSeatMover, type ReseatActivity, type SeatMoverDeps } from '../seat-mover.js';
 import { ruleOutlook } from './seat-mover.fixture.js';
+import { reseatSettings } from '../../../session/fleet/carry-over-power.js';
 
 const AGENTS = agentLookupFor({
   '/agents/ana': { name: 'ana' },
@@ -177,6 +178,7 @@ export function open(setup: Setup) {
   // eslint-disable-next-line prefer-const
   let harness: ReturnType<typeof createRoomHarness>;
   const mover = new RoomSeatMover({
+    reseatSettings,
     rebind: (roomId, authorId, sessionId) =>
       harness.store.rebindRoomSession(roomId, authorId, sessionId),
     runtimeOf: async () => setup.runtime ?? 'claude-code',

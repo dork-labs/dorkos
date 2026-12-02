@@ -891,31 +891,30 @@ describe('CreateAgentDialog', () => {
     expect(transport.createAgent).not.toHaveBeenCalled();
   });
 
-  it('one-click Create from M1 sends the seed persona, runtime, and capabilities', async () => {
-    const user = userEvent.setup();
-    const transport = createMockTransport();
-    vi.mocked(transport.createAgent).mockResolvedValue({
-      id: 'seed-id',
-      name: 'linear-keeper',
-      _path: '/home/test/.dork/agents/linear-keeper',
-    } as never);
-    renderDialog(transport);
-    useAgentCreationStore.getState().openWithSeed(seedFor());
-    await screen.findByText('Meet Linear Keeper');
-
-    await user.click(screen.getByRole('button', { name: 'Create Linear Keeper' }));
-    await waitFor(() => {
+  it.each([
+    [undefined, 'opencode', 'opencode', 'OpenCode'],
+    ['codex', 'doe', 'codex', 'Codex'],
+    ['doe', 'codex', 'doe', 'DorkOS'],
+  ])(
+    'creates a Shape agent with runtime %s and default %s',
+    async (runtime, fallback, expected, label) => {
+      const { transport } = renderDialog(undefined, undefined, {
+        executionDefaults: { runtime: fallback },
+      });
+      useAgentCreationStore.getState().openWithSeed(seedFor({ runtime }));
+      expect(await screen.findByText(label, { selector: 'dd' })).toBeVisible();
+      await userEvent.click(await screen.findByRole('button', { name: 'Create Linear Keeper' }));
       expect(transport.createAgent).toHaveBeenCalledWith(
         expect.objectContaining({
           name: 'linear-keeper',
           displayName: 'Linear Keeper',
-          runtime: 'codex',
+          runtime: expected,
           persona: 'I keep your Linear board tidy.',
           capabilities: ['linear'],
         })
       );
-    });
-  });
+    }
+  );
 
   // ---- What a marketplace agent runs on its own, said before yes (DOR-644) ----
 

@@ -50,7 +50,6 @@ import type {
 } from '@dorkos/shared/connector-exclusion-schemas';
 import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
 import { createTransportApiClient } from './api-client';
-import { fetchAllPages, fetchJSON } from './http-client';
 import type {
   ConnectorAgentConnections,
   ConnectorAgentConnectionsPage,
@@ -415,25 +414,28 @@ export function createConnectorMethods(baseUrl: string) {
       })) as ConnectorManagementReviewDecisionResult;
     },
 
-    getConnectorAgentRequests(
+    async getConnectorAgentRequests(
       state?: 'pending' | 'resolved',
       sessionId?: string
     ): Promise<ConnectorAgentRequestItem[]> {
       type Page = { requests: ConnectorAgentRequestItem[]; nextCursor: string | null };
-      return fetchAllPages(
-        baseUrl,
-        '/connectors/agent-requests',
-        { state, sessionId },
-        (page: Page) => page.requests
-        // Oldest first, as the cards have always queued: the one asked longest ago leads.
-      ).then(({ rows }) => rows.sort(oldestFirst));
+      const read = async (cursor?: string) =>
+        (await api.call('connectors.listAgentRequests', {
+          query: { state, sessionId, cursor, limit: LIST_PAGE_LIMIT },
+        })) as Page;
+      const { rows } = await readAllPages(
+        read,
+        (page) => page.requests,
+        '/connectors/agent-requests'
+      );
+      // Oldest first, as the cards have always queued: the one asked longest ago leads.
+      return rows.sort(oldestFirst);
     },
 
-    getConnectorAgentRequest(requestId: string): Promise<ConnectorAgentRequestItem> {
-      return fetchJSON<ConnectorAgentRequestItem>(
-        baseUrl,
-        `/connectors/agent-requests/${encodeURIComponent(requestId)}`
-      );
+    async getConnectorAgentRequest(requestId: string): Promise<ConnectorAgentRequestItem> {
+      return (await api.call('connectors.getAgentRequests', {
+        path: { requestId },
+      })) as ConnectorAgentRequestItem;
     },
 
     async resolveConnectorAgentRequest(

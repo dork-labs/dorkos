@@ -115,10 +115,10 @@ const EXCEPTIONS: Record<string, string> = {
     'Installs Claude Code at this computer only; grants no account or key.',
   'runtimes POST /opencode/ollama/pull': 'Downloads a local model at this computer only.',
   'runtimes POST /opencode/ollama/provision': 'Points OpenCode at a local model on this computer.',
-  'runtimes POST /opencode/provider/credential/check': 'Tries a key; saves nothing.',
+  'runtimes POST /opencode/provider/credential/checks': 'Tries a key; saves nothing.',
   'runtimes POST /claude-code/accounts/:id/usage-checks': 'Reads usage; saves nothing.',
   'runtimes POST /claude-code/accounts/found/dismiss': 'Hides a found account from the list.',
-  'runtimes POST /:type/credential/check': 'Tries a key; saves nothing.',
+  'runtimes POST /:type/credential/checks': 'Tries a key; saves nothing.',
   'runtimes POST /:type/login':
     'Starts a runtime’s own sign-in, which the person finishes in its window.',
   'runtimes-account-eligibility POST /claude-code/project-accounts/without-credits':
