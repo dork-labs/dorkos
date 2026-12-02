@@ -18,7 +18,7 @@ function anyPortEntry(host: string): string {
   return `${ANY_PORT}//${host.includes(':') && !host.startsWith('[') ? `[${host}]` : host}`;
 }
 
-/** Include local listener aliases even while Wi-Fi access is switched off. */
+/** Include local listener aliases even while network access is switched off. */
 export function localBrowserAppOrigins(): string[] {
   const origins = new Set(resolveAuthTrustedOrigins());
   for (const host of getTunnelHosts()) origins.add(anyPortEntry(host));

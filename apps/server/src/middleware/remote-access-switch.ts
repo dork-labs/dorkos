@@ -4,7 +4,7 @@
  * sign-in, webhook or route sees it.
  *
  * "Another device" is the classifier's answer (`lib/request-classifier.ts`):
- * the own tunnel, managed remote access, Wi-Fi, a proxy's forwarding headers, a
+ * the own tunnel, managed remote access, the network, a proxy's forwarding headers, a
  * non-loopback peer or `Host`, a page on another site, and the relay. The
  * setting is read on every request, so turning it off takes effect on each
  * device's next request with no restart, and it stays off across one because
@@ -15,7 +15,7 @@
  * holds would otherwise keep reading after the person turned it off. Each one
  * registers here while it runs ({@link trackRemoteStream}), and so does each
  * listener only other devices reach ({@link registerRemoteListener}: the own
- * tunnel, managed remote access, Wi-Fi). The change listener
+ * tunnel, managed remote access, the network). The change listener
  * {@link watchRemoteAccessSwitch} closes the streams and cuts every connection
  * on those listeners the moment the setting is written off in this process,
  * whatever credential opened them. The client reconnects, and the
@@ -110,7 +110,7 @@ const remoteListeners = new Set<() => void>();
 
 /**
  * Register a listener that only other devices reach (the own tunnel, managed
- * remote access, Wi-Fi), so turning the switch off cuts every connection it
+ * remote access, the network), so turning the switch off cuts every connection it
  * carries: requests, keep-alive sockets and WebSockets, whatever credential
  * opened them.
  *

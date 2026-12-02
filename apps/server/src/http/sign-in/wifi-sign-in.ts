@@ -1,14 +1,14 @@
 /**
- * A device on Wi-Fi asks to sign in, and trades a code from this computer for
+ * A device on the network asks to sign in, and trades a code from this computer for
  * its sign-in (DOR-4744; `services/core/auth/sessions/wifi-sign-in-requests.ts`).
  *
  * - `POST /api/wifi-sign-in/start`: open a request. Answers its secret id, the
  *   short match code to show, and what the device is called at the computer.
- * - `POST /api/wifi-sign-in/finish`: `{ requestId, code }`. Sets the Wi-Fi
+ * - `POST /api/wifi-sign-in/finish`: `{ requestId, code }`. Sets the network
  *   sign-in cookie when the code is the one this computer showed for that request.
  *
  * Mounted before the session gate, as Better Auth's own routes are, because
- * the device has no sign-in yet. Both answer only a request the Wi-Fi listener
+ * the device has no sign-in yet. Both answer only a request the network listener
  * admitted (its own mark, never an address or a header), sent as JSON by one
  * of this server's own pages. Approving a request happens elsewhere, at this
  * computer (`routes/devices.ts`).

@@ -3,7 +3,7 @@
  *
  * DOR-4982 (A5): eight actions named a verb at the end of their path and now
  * name a thing. Security's parity rows: on the new path, a person, an agent, a
- * program key, a Wi-Fi device and a caller with no session each get the answer
+ * program key, a network device and a caller with no session each get the answer
  * the old path gave, through the real `/api` chain, real Better Auth and the
  * real routes. {@link ANSWERS} was recorded from the old paths at the base
  * commit (54ee7116b2) with this same harness, then pinned here for the new ones.
@@ -301,7 +301,7 @@ const VM_DOORS = [
 ] as const;
 
 describe('the agent computer doors', () => {
-  it.each(VM_DOORS)('%s refuses a Wi-Fi device with no session', async (door) => {
+  it.each(VM_DOORS)('%s refuses a network device with no session', async (door) => {
     expect(await answerOf(door, 'wifi, no session')).toBe('401 AUTH_REQUIRED');
   });
 
@@ -311,10 +311,10 @@ describe('the agent computer doors', () => {
   });
 
   it.each(VM_DOORS)(
-    '%s refuses an agent and a program, at this computer and on Wi-Fi',
+    '%s refuses an agent and a program, at this computer and on the network',
     async (door) => {
       // A program gets the door's own refusal on both routes. An agent's token alone
-      // is no session on Wi-Fi, so the gate refuses it there before the door does.
+      // is no session on the network, so the gate refuses it there before the door does.
       expect(await answerOf(door, 'program')).toBe('403 person_only');
       expect(await answerOf(door, 'program, on wifi')).toBe('403 person_only');
       expect(await answerOf(door, 'agent')).toBe('403 person_only');
@@ -322,7 +322,7 @@ describe('the agent computer doors', () => {
     }
   );
 
-  it.each(VM_DOORS)('%s lets the signed-in owner on a Wi-Fi device in', async (door) => {
+  it.each(VM_DOORS)('%s lets the signed-in owner on a network device in', async (door) => {
     expect(await answerOf(door, 'wifi')).toBe('200 -');
   });
 });

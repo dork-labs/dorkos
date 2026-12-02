@@ -108,7 +108,7 @@ export async function runOneInDispatch(
       readOwnerAccount()?.id ?? null
     );
     // The seat this turn runs on: moved first when its transcript expired or
-    // its account is nearly out, and carrying a move's one-shot launch.
+    // its account is out or signed out, and carrying a move's one-shot launch.
     const launch = await prepareSeat(self, room, entry, target);
     // Stop landed while this turn was being placed: the runner had no turn yet to
     // interrupt, so none is started now, and its run is taken back (DOR-5555).
@@ -142,7 +142,7 @@ export async function runOneInDispatch(
       externalAuthor: answered.some((one) =>
         isEntryAuthorExternal(self.deps.authors, one.authorId)
       ),
-      // Only a Wi-Fi sign-in's post or a teammate's bounds the turn (`turn-ceiling.ts`).
+      // Only a network sign-in's post or a teammate's bounds the turn (`turn-ceiling.ts`).
       ...ceilingForEntries(self.deps.authors, answered, inSpaceRoom, room.id),
       // The outsider mark and the outside-words note, over what the context SHOWED as well as
       // what it answers: a shown post reaches the model just as an answered one does (DOR-4453

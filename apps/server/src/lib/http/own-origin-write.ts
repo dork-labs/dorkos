@@ -1,12 +1,12 @@
 /**
  * The page bar for the owner's device-trust writes (DOR-4744): approving a
- * Wi-Fi sign-in and letting a Wi-Fi device run agents.
+ * network sign-in and letting a network device run agents.
  *
  * On top of the person bar each route applies, the request must:
  *
  * - **name one of this server's own origins in `Origin`**, exactly. The list is
  *   built from config and server state ({@link resolveTrustedOrigins}: this
- *   computer's addresses, the live tunnel, Wi-Fi while it is on), never from the
+ *   computer's addresses, the live tunnel, the network while it is on), never from the
  *   request's `Host` or a forwarding header. No `Origin` at all is refused too:
  *   a browser always sends one on these requests.
  * - **carry a JSON body** (`Content-Type: application/json`), which a plain

@@ -16,8 +16,8 @@
  * allowed: a rescan finds what is on disk, and the extension manager's own
  * approval rules decide what runs. No permission area.
  *
- * A Wi-Fi sign-in is refused a rescan before the mount, by the Wi-Fi level's
- * refused-route list, as on the hand route. Following a folder answered Wi-Fi
+ * A network sign-in is refused a rescan before the mount, by the network level's
+ * refused-route list, as on the hand route. Following a folder answered the network
  * on purpose, so it declares `handler-rules` and keeps no rule of its own
  * (`http/hand-routes/wifi-reach.baseline.json`). Every refusal is the hand
  * route's sentence (`extension-door-words.ts`).

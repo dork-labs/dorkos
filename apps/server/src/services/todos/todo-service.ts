@@ -309,7 +309,7 @@ export class TodoService {
    * @param parent - The to-do whose turn the actor is in, when the turns layer recorded one.
    * @throws {TodoPromiseError} `UNKNOWN_AGENT`, `NOT_YOURS` (another space, or an agent already in
    *   the chain), `NOTHING_TO_CHANGE` (an empty title), `PAST_DUE`, or `HELD_DEVICE` (an agent's
-   *   to-do from a held Wi-Fi device).
+   *   to-do from a held network device).
    */
   create(actor: TodoActor, input: NewTodo, parent?: TodoParent): Todo {
     if (input.assignee.kind === 'agent') requireMayGiveAgentWork(actor);

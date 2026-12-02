@@ -361,7 +361,7 @@ describe('agents approving read requests', () => {
       );
     });
 
-    it('6. refused in a turn DorkOS marks (outsider text, a Wi-Fi hold)', async () => {
+    it('6. refused in a turn DorkOS marks (outsider text, a network hold)', async () => {
       gate = 'GRANT_MARKED_TURN';
       expect(await code(approval.approve(caller('pm'), { requestId: 'request-newbie' }))).toBe(
         'GRANT_MARKED_TURN'

@@ -233,7 +233,7 @@ export function createCreateScheduleHandler(
       ...createModeOptions(mode),
       // Only the in-session server knows its caller is one of our agents. A
       // turn that read words DorkOS cannot vouch for (a stranger's, or a
-      // Wi-Fi sign-in's, DOR-3037) runs at the runtime's default at most, so a
+      // network sign-in's, DOR-3037) runs at the runtime's default at most, so a
       // schedule it makes parks for a person instead of arming at its own
       // level.
       callerIsOurAgent: resolveProvenance !== undefined && !readOutsiderWords(deps, provenance),

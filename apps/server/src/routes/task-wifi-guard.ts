@@ -1,9 +1,9 @@
 /**
- * Schedules from Wi-Fi run at Default at most (DOR-3037).
+ * Schedules from the network run at Default at most (DOR-3037).
  *
- * A turn started from Wi-Fi is held to the runtime's default level. A schedule
- * set, armed, edited or run from Wi-Fi would start turns later with no such
- * hold, so from Wi-Fi:
+ * A turn started from the network is held to the runtime's default level. A schedule
+ * set, armed, edited or run from the network would start turns later with no such
+ * hold, so from the network:
  *
  * - a new schedule that names no mode is made at Default rather than at the
  *   level the operator's trust stop would give it;
@@ -13,7 +13,7 @@
  *
  * A schedule's mode is judged against the modes its runtime declares
  * (`capabilitiesForTaskRuntime`, as its runs resolve them), through the same
- * ordering every other Wi-Fi check uses (`modeRaises`). With no runtime to ask,
+ * ordering every other network check uses (`modeRaises`). With no runtime to ask,
  * only Default and Plan count as not above Default.
  *
  * @module routes/task-wifi-guard
@@ -24,7 +24,7 @@ import { capabilitiesForTaskRuntime } from '../services/tasks/scheduled-run-powe
 import { isFromWifi } from '../services/core/auth/sessions/wifi-level.js';
 import { modeRaises, wifiRaiseRefusal } from '../services/core/auth/sessions/wifi-raise-guard.js';
 
-/** The Default mode id a schedule made from Wi-Fi gets when it names none. */
+/** The Default mode id a schedule made from the network gets when it names none. */
 const DEFAULT_MODE_ID = 'default';
 
 /** Whether a schedule's mode runs above Default on its runtime. An unknown one does. */
@@ -47,7 +47,7 @@ function onlyPauses(body: Record<string, unknown>): boolean {
 }
 
 /**
- * The refusal for a schedule write from Wi-Fi that would run above Default, or
+ * The refusal for a schedule write from the network that would run above Default, or
  * `undefined` when it may go on. A new schedule that names no mode is given
  * Default here, in the body the route goes on to read.
  *
@@ -79,7 +79,7 @@ export function wifiScheduleRefusal(
 }
 
 /**
- * The refusal for running a schedule now from Wi-Fi when it runs above
+ * The refusal for running a schedule now from the network when it runs above
  * Default, or `undefined` when it may run.
  *
  * @param caller - The request facts.

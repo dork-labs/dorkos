@@ -56,7 +56,7 @@ export async function createTaskHttp(
   const trusted = clearsTheAgentBar(caller);
   const operatorOnly = operatorOnlyTaskRefusal(body, trusted);
   if (operatorOnly) return taskProblem(c, operatorOnly, 403);
-  // From Wi-Fi a schedule runs at Default at most (DOR-3037).
+  // From the network a schedule runs at Default at most (DOR-3037).
   const wifiRefusal = wifiScheduleRefusal(caller, body);
   if (wifiRefusal) return taskProblem(c, wifiRefusal, 403);
   const creditsRefusal = namesCredits(body)

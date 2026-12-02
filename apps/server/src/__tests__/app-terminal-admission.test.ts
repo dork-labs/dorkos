@@ -297,7 +297,7 @@ describe('main HTTP admission through the real app', () => {
     // and the terminal's `/api/terminal` stays one. The credits answer and the
     // Heartbeat page are capabilities the mount serves now (DOR-4978).
     expect(mounts).toContain('/api/terminal');
-    // 71 -> 72: `/api/lan-access`, the Wi-Fi access switch (DOR-2930).
+    // 71 -> 72: `/api/lan-access`, the network access switch (DOR-2930).
     expect(mounts).toContain('/api/lan-access');
     // 72 -> 73: the scoped local browser routes (DOR-2929).
     expect(mounts).toContain('/api/local-browser');

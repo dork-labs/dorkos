@@ -1,7 +1,7 @@
 /**
  * A card a turn's outside words raised says why (DOR-3969), and never over a reason the card already
  * names: a paid run's `spend` (which the spending port reads as the person's yes to that run) and
- * the Wi-Fi reason stay what they were. The registry applies this to every connected-app card it
+ * the network reason stay what they were. The registry applies this to every connected-app card it
  * raises; `read-marks-turn.test.ts` pins that end to end.
  *
  * @vitest-environment node
@@ -31,7 +31,7 @@ describe("the card's reason in a marked turn", () => {
     expect(reasonOf({ ...ACTION, keptCardBecause: 'spend' })).toBe('spend');
   });
 
-  it('keeps the Wi-Fi reason', () => {
+  it('keeps the network reason', () => {
     expect(reasonOf({ ...ACTION, keptCardBecause: 'wifi-open' })).toBe('wifi-open');
   });
 

@@ -8,7 +8,7 @@
  *   cookie when the passkey checks out.
  *
  * Mounted before the session gate, as Better Auth's own routes are, because
- * nobody is signed in yet. Never over Wi-Fi: a browser offers passkeys only on
+ * nobody is signed in yet. Never over the network: a browser offers passkeys only on
  * a secure page. Only as JSON from one of this server's own pages, and the
  * sign-in attempt limit (`middleware/auth-rate-limit.ts`) counts every finish.
  *

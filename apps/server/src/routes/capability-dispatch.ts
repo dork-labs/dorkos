@@ -5,7 +5,7 @@
  * Every HTTP door onto a capability comes through here: the generic invoke
  * endpoint (`POST /api/capabilities/{id}/invoke`, `routes/capabilities-invoke.ts`)
  * and each capability's own REST path (`capability-http.ts`). So a
- * caller meets the same gate, the same Wi-Fi rule, the same approval header and
+ * caller meets the same gate, the same network rule, the same approval header and
  * the same statuses whichever door it used.
  *
  * ## What it answers
@@ -223,15 +223,15 @@ export async function dispatchCapability(
     const refusal = refuseFrontDoorChange(facts, hold.subject);
     if (refusal) return frontDoorProblem(c, refusal);
   }
-  // A Wi-Fi sign-in reads through capabilities, but acts at the computer
+  // A network sign-in reads through capabilities, but acts at the computer
   // (DOR-2969): an `act` or `destructive` one is refused before it runs,
   // unless it declares a network mode (ADR 261125-114705, decision 3): it only
   // lowers an agent's power (`lowers-power`, a pause), it is a person's own
   // write (`person-held`), which only a person reaches (`audience: 'person'`,
-  // asserted at compose) and which the request facts below hold to the Wi-Fi
+  // asserted at compose) and which the request facts below hold to the network
   // hold: a held device never proves the owner, and is named as held; or it
-  // is a hand route that answered Wi-Fi on purpose (`handler-rules`), whose
-  // handler keeps its own Wi-Fi rules through `fromWifi` and `wifiTurnHeld`.
+  // is a hand route that answered the network on purpose (`handler-rules`), whose
+  // handler keeps its own network rules through `fromWifi` and `wifiTurnHeld`.
   // The person bar does not depend on this line: `registry.invoke` re-checks
   // the audience on every call, whatever door or network it came through.
   if (isFromWifi(facts) && mountRefusesWifi(capability)) {

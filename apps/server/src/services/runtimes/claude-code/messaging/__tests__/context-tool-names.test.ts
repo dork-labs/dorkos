@@ -538,7 +538,8 @@ describe('the claude-code prompt names tools the way the runtime exposes them', 
     // 158 -> 162 for the work graph's reads, `agent_chats`, `chat_tree`, `work_for_agent` and
     // `work_for_chat` (DOR-4970): no prompt block names them, so they stay deferred.
     // 162 -> 163 for `work_item_chats` (DOR-4972): no prompt block names it, so it stays deferred.
-    expect(advertised.size).toBe(163);
+    // 163 -> 164 for `accounts_usage_breakdown` (DOR-3590), likewise.
+    expect(advertised.size).toBe(164);
     for (const name of [
       'configure_doc_channel',
       'approve_doc_route',

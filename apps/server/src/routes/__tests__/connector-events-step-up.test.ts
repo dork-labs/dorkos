@@ -125,7 +125,7 @@ describe('notification confirmation', () => {
     });
   });
 
-  it('keeps both refused from Wi-Fi', async () => {
+  it('keeps both refused from the network', async () => {
     const created = await owner.call('post', `${PREFIX}/subscriptions`, 'wifi').send(CREATE);
     const saved = await owner
       .call('put', `${PREFIX}/source`, 'wifi')

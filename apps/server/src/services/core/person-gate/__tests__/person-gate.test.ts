@@ -40,7 +40,7 @@ describe('the person gate, unwired', () => {
     await expect(personGate().cookiePersonAtThisComputer(facts.headers.cookie)).resolves.toBeNull();
   });
 
-  it('refuses every upgrade at the Wi-Fi level', () => {
+  it('refuses every upgrade at the network level', () => {
     expect(personGate().refusesUpgradeFromWifi(upgrade, '/api/terminal/ws')).toBe(true);
   });
 

@@ -1,8 +1,8 @@
 /**
- * From Wi-Fi an approval may only be denied (DOR-3648; earlier DOR-2969
+ * From the network an approval may only be denied (DOR-3648; earlier DOR-2969
  * part 3): a tool prompt's always-allow and an extension's "next time, on its
  * own" are refused with `NOT_FROM_WIFI`, while a denial still lands. The capability approvals' `answer: 'always'` is covered beside the
- * other Wi-Fi approval cases in `capabilities-invoke.test.ts`.
+ * other network approval cases in `capabilities-invoke.test.ts`.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
@@ -71,7 +71,7 @@ beforeEach(() => {
 });
 
 describe('a tool prompt in a chat', () => {
-  it('refuses always-allow from Wi-Fi, and runs nothing', async () => {
+  it('refuses always-allow from the network, and runs nothing', async () => {
     const res = await request(app('wifi'))
       .post(`/api/sessions/${SESSION_ID}/answers`)
       .send({ kind: 'approve', toolCallId: 'tc-1', alwaysAllow: true });
@@ -84,7 +84,7 @@ describe('a tool prompt in a chat', () => {
     expect(fakeRuntime.approveTool).not.toHaveBeenCalled();
   });
 
-  it('refuses Allow once with guidance but accepts Deny from Wi-Fi', async () => {
+  it('refuses Allow once with guidance but accepts Deny from the network', async () => {
     const once = await request(app('wifi'))
       .post(`/api/sessions/${SESSION_ID}/answers`)
       .send({ kind: 'approve', toolCallId: 'tc-1' });
@@ -127,7 +127,7 @@ describe('a tool prompt in a chat', () => {
 });
 
 describe("an extension's next-time offer", () => {
-  it('refuses yes from Wi-Fi, and takes no', async () => {
+  it('refuses yes from the network, and takes no', async () => {
     const yes = await request(app('wifi'))
       .post(`/api/extension-decisions/${DECISION_ID}/offer`)
       .send({ accept: true });

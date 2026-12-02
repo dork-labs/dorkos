@@ -465,7 +465,7 @@ export function createRoomSubsystem(opts: {
   const bridges = new BridgeStore(opts.db);
   // A room post that reaches a room-attached chat shows its real author there (DOR-2113).
   setRoomMessageLookup(createRoomMessageLookup(store, authors, bridges));
-  // A Wi-Fi post's hold, read from its row after a restart (DOR-3037).
+  // A network post's hold, read from its row after a restart (DOR-3037).
   setStoredEntryHoldReader(storedEntryHoldReader(opts.db));
   const mirrorRuntime = opts.createMirrorRuntime?.({ store, authors, attachments });
   const broadcaster = new RoomBroadcaster();

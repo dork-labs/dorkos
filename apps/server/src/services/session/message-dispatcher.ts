@@ -506,7 +506,7 @@ export async function dispatchMessage(opts: DispatchMessageOpts): Promise<Messag
   ) {
     // An installed command needs its own turn and cannot join or stage as words.
     // Words held to the runtime's default never join a looser turn (DOR-3037), and words that
-    // carry a Wi-Fi hold as a mark never join an unmarked one (DOR-3561).
+    // carry a network hold as a mark never join an unmarked one (DOR-3561).
     degradedBecause = requested === 'steer' ? 'not-steerable' : 'not-stageable';
   } else if (requested !== 'queue') {
     const rung = await deliverByDisposition(opts, requested, caps);

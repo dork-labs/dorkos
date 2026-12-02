@@ -176,7 +176,7 @@ const OP = [403, 'operator_only'] as const;
 const PARITY: ReadonlyArray<
   readonly [string, 'patch' | 'delete' | 'post' | 'put', string, object | undefined, Answer[]]
 > = [
-  // person on, person off, verified agent, unverified token, program key, Wi-Fi
+  // person on, person off, verified agent, unverified token, program key, the network
   ['the name', 'patch', '/api/profile', { displayName: 'Sam Ortiz' }, [[200], P, OP, U, P, [200]]],
   ['the photo', 'delete', '/api/profile/avatar', undefined, [[204], P, OP, U, P, [204]]],
   ['claiming', 'post', '/api/profile/identities/EXT', undefined, [[204], P, OP, U, P, [204]]],
@@ -205,7 +205,7 @@ describe('the five room-author routes keep their hand routes’ answers', () => 
 });
 
 describe('an agent whose access was turned off', () => {
-  // Changed on purpose, as on the Wi-Fi batch's doors (#4745): the mount's gate refuses a
+  // Changed on purpose, as on the network batch's doors (#4745): the mount's gate refuses a
   // revoked token before any handler runs. The hand routes answered it 401
   // `agent_identity_unverified`.
   it.each(PARITY.map(([name, method, url, body]) => [name, method, url, body] as const))(

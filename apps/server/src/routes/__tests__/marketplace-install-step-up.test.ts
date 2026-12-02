@@ -153,7 +153,7 @@ describe('marketplace install and update confirmation', () => {
     );
   });
 
-  it('keeps an install from Wi-Fi refused', async () => {
+  it('keeps an install from the network refused', async () => {
     const res = await owner
       .call('post', `/api/marketplace/packages/${PACKAGE}/install`, 'wifi')
       .send({});

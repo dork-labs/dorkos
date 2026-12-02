@@ -1,7 +1,7 @@
 /**
- * Letting one Wi-Fi sign-in run agents at their own level (DOR-4744).
+ * Letting one network sign-in run agents at their own level (DOR-4744).
  *
- * A turn a Wi-Fi request starts runs at the runtime's default level
+ * A turn a network request starts runs at the runtime's default level
  * (`./wifi-turn-ceiling.ts`). The owner may lift that for one device at a time:
  *
  * - **Per sign-in.** The choice is a column on that one session row
@@ -11,7 +11,7 @@
  * - **Only at this computer.** It is set and cleared only through
  *   `routes/devices.ts`, behind `requirePersonAtThisComputer`. No agent tool,
  *   capability, API key or approval token reaches it.
- * - **It ends on its own.** It lasts only while its sign-in is used: a Wi-Fi
+ * - **It ends on its own.** It lasts only while its sign-in is used: a network
  *   sign-in ends after 12 hours unused (`./session-route.ts`), and so does this.
  *   It is read fresh from the row on every turn, never from the cookie's cached
  *   snapshot, so clearing it takes effect on the next turn.
@@ -24,7 +24,7 @@ import { readAuthDb } from '../index.js';
 import { wifiSessionIdle } from './session-route.js';
 
 /**
- * Whether this Wi-Fi sign-in may run agents at their own level: the owner
+ * Whether this network sign-in may run agents at their own level: the owner
  * turned it on at this computer, and the sign-in is still in use.
  *
  * @param sessionId - The verified session's id.
@@ -50,14 +50,14 @@ export function wifiAgentTurnsAllowed(sessionId: string, now = Date.now()): bool
 }
 
 /**
- * Turn it on or off for one of a person's Wi-Fi sign-ins. Callers check who is
+ * Turn it on or off for one of a person's network sign-ins. Callers check who is
  * asking first (`routes/devices.ts`).
  *
  * @param userId - Whose sign-in.
  * @param sessionId - The sign-in.
  * @param on - On or off.
  * @param now - The current time, for tests.
- * @returns Whether a Wi-Fi sign-in of theirs was changed.
+ * @returns Whether a network sign-in of theirs was changed.
  */
 export function setWifiAgentTurns(
   userId: string,

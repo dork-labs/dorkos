@@ -17,6 +17,7 @@ import * as outsiderTurn from '../../services/core/turn-power/outsider-turn.js';
 import * as fullAutonomy from '../../services/core/turn-power/full-autonomy.js';
 import * as agentCreator from '../../services/core/agent-creator.js';
 import { registerSessionStartPreGate } from '../../services/session/launch/session-start-pre-gate.js';
+import { createUsageBreakdownReach } from './usage-breakdown-reach.js';
 import type { CoreToolReach } from '../../services/core/operator/agent-tools/core-tool-reach.js';
 
 /** The core tools' reach, over this process's live services. */
@@ -45,6 +46,8 @@ export function createCoreToolReach(): CoreToolReach {
         ? err.message
         : undefined,
     accountUsageStore: () => usageStore.getAccountUsageStore(),
+    // `accounts_usage_breakdown`: the account's transcripts and the chats' records (DOR-3590).
+    usageBreakdown: createUsageBreakdownReach(),
     turnReadOutsideWords: (...args) => outsiderTurn.turnReadOutsideWords(...args),
     markedTurnRunsAtFull: (action) => fullAutonomy.markedTurnRunsAtFull(action),
     // `create_agent`.

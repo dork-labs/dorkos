@@ -16,7 +16,7 @@
  * reporting is off (no opt-in, or an environment switch) the report is
  * dropped too, behind the same consent gate as the server's own reports.
  *
- * Anyone the session gate let in may report, as on the hand route, a Wi-Fi
+ * Anyone the session gate let in may report, as on the hand route, a network
  * sign-in included (`handler-rules`, with no rule of its own,
  * `http/hand-routes/wifi-reach.baseline.json`). No MCP surface.
  *

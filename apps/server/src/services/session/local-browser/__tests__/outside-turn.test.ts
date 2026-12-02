@@ -35,7 +35,7 @@ function check(
     agentPathOf: async () => null,
     launchOriginOf: () => launchOrigin,
     marksOf: () => marks,
-    // A Wi-Fi sign-in's hold binds the turn from its start.
+    // A network sign-in's hold binds the turn from its start.
     startedMarked: () => 'unknown',
   };
   return liveOutsideTurnCheck(sources);
@@ -90,8 +90,8 @@ describe('liveOutsideTurnCheck', () => {
     await expect(check('room')('chat-1')).resolves.toBe('room_outside_words');
   });
 
-  // A Wi-Fi sign-in's hold binds the turn from its start, so it is the turn's own mark.
-  it('refuses a turn a Wi-Fi sign-in’s hold marks, in a chat a person started', async () => {
+  // A network sign-in's hold binds the turn from its start, so it is the turn's own mark.
+  it('refuses a turn a network sign-in’s hold marks, in a chat a person started', async () => {
     await expect(check('interactive', { outsider: true })('chat-1')).resolves.toBe('outsider_turn');
   });
 

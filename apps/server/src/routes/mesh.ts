@@ -14,7 +14,7 @@
  * - `PATCH /agents/:id` holds a credits change for "Confirm it's you" and
  *   refuses an agent's runtime, model and effort changes in middleware
  *   (`mesh-agent-patch-http.ts`).
- * - `POST /agents/:id/heartbeat` is one a Wi-Fi sign-in may send on purpose,
+ * - `POST /agents/:id/heartbeat` is one a network sign-in may send on purpose,
  *   so it waits for Security to approve a network mode for it.
  *
  * The heartbeat's `agent.status_changed` event is not the caller's doing: it

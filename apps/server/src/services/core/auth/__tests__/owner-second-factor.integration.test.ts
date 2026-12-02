@@ -193,7 +193,7 @@ describe('before any second factor works remotely', () => {
     }
   });
 
-  it('a passkey for the computer’s network name or its Wi-Fi address works from away', () => {
+  it('a passkey for the computer’s network name or its network address works from away', () => {
     // Other devices reach both, so only the loopback names mean "this computer only".
     for (const rpId of ['dc-mbp-m4-2.lan', '192.168.1.42', 'studio.local']) {
       expect(
@@ -669,8 +669,8 @@ describe('sign-in checks change only at this computer', () => {
   });
 
   it('the first check that works from other devices signs out sign-ins made from them before it', async () => {
-    // Wi-Fi sign-ins end by the same rule (every route but this computer's);
-    // this app has no Wi-Fi sign-in, which can't make API keys anyway.
+    // Network sign-ins end by the same rule (every route but this computer's);
+    // this app has no network sign-in, which can't make API keys anyway.
     const tunnel = cookiesOf(await signIn('own-tunnel'));
     const managed = cookiesOf(await signIn('managed'));
     const otherDesk = cookiesOf(await signIn('direct'));
@@ -894,12 +894,12 @@ describe('with a passkey set up', () => {
     expect(String(res.headers['set-cookie'])).toMatch(/session_token/);
   });
 
-  it('is never offered over Wi-Fi', async () => {
+  it('is never offered over the network', async () => {
     const res = await post('/api/owner-sign-in/passkey/options', 'wifi').send({});
     expect(res.status).toBe(404);
   });
 
-  it('its finish is not there over Wi-Fi either, even with a good proof', async () => {
+  it('its finish is not there over the network either, even with a good proof', async () => {
     const asked = await post('/api/owner-sign-in/passkey/options', 'direct').send({});
     expect(asked.status).toBe(200);
     const proof = key.assert({ challenge: asked.body.options.challenge });

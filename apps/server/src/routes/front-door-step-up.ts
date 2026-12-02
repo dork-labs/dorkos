@@ -34,7 +34,7 @@ export interface FrontDoorWrite extends Omit<StepUpActionInput, 'commit'> {
   onConfirmed?: (status: number) => void;
   /**
    * Bind the confirmation to the asking request's ingress kind (this computer,
-   * the owner's own tunnel, managed remote access, Wi-Fi, as the gate marked
+   * the owner's own tunnel, managed remote access, the network, as the gate marked
    * it): a confirm that came another way is refused, even from the same
    * session (DOR-4978, Security t1j).
    */

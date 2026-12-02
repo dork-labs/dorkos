@@ -102,7 +102,7 @@ export const workspacesPinCapability = defineCapability({
     'Pin a workspace so it stays at the top of the list (`pinned: true`), or unpin it. ' +
     'Changes nothing on disk.',
   // A person's display preference that changes no file and no power, so it is
-  // allowed from Wi-Fi like a read cursor (`wifi-level-census.test.ts`), and
+  // allowed from the network like a read cursor (`wifi-level-census.test.ts`), and
   // only a person sets it.
   tier: 'observe',
   area: null,
@@ -130,7 +130,7 @@ export const workspacesReadPortsCapability = defineCapability({
   description:
     'The three dev ports (`DORKOS_PORT`, `VITE_PORT`, `SITE_PORT`) of the managed workspace ' +
     'that holds `path`. Changes nothing. `404` when the folder is in no managed workspace.',
-  // A POST that changes nothing, as its hand route was: `act` so a Wi-Fi sign-in keeps the
+  // A POST that changes nothing, as its hand route was: `act` so a network sign-in keeps the
   // hand route's reach through its declared mode (`wifi-reach.baseline.json`).
   tier: 'act',
   area: null,

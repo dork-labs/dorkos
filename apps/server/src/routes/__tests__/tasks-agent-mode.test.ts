@@ -418,7 +418,7 @@ describe('the HTTP door and an agent’s mode or approval', () => {
       expect(res.body.code).toBe('precondition_failed');
     });
 
-    it('refuses a person on Wi-Fi: approving a file is approving a schedule (DOR-3037)', async () => {
+    it('refuses a person on the network: approving a file is approving a schedule (DOR-3037)', async () => {
       state.wifi = true;
       try {
         const res = await request(fixtureServer)

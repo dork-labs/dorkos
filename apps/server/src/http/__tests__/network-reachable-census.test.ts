@@ -5,7 +5,7 @@
  *
  * The set is pinned: adding one is Security's call. And one of them,
  * `PATCH /api/agents/:agentId/permissions`, is network-reachable only to LOWER an
- * agent's power: from Wi-Fi any raise is refused with `not_from_wifi`
+ * agent's power: from the network any raise is refused with `not_from_wifi`
  * (`wifi-raise-guard.ts`, DOR-3037). These rows fail if that guard is ever
  * dropped from the route, in its code or in what it answers.
  *
@@ -52,7 +52,7 @@ const PERMISSIONS_ROUTES = path.join(HERE, '..', '..', 'routes', 'permissions.ts
 
 const target = swappableServer();
 
-/** The real permission routes on Full power, reached from Wi-Fi on `x-test-via`. */
+/** The real permission routes on Full power, reached from the network on `x-test-via`. */
 function wifiApp() {
   const world = createPermissionWorld({ preset: 'full', agents: TWO_AGENTS });
   const built = honoGroupListener(
@@ -103,7 +103,7 @@ describe('network-reachable hand routes', () => {
     );
   });
 
-  it('keep the Wi-Fi raise guard in the agent permissions write', () => {
+  it('keep the network raise guard in the agent permissions write', () => {
     const source = readFileSync(PERMISSIONS_ROUTES, 'utf8');
     const start = source.indexOf("router.patch('/agents/:agentId/permissions'");
     expect(start, 'the route is still a hand route in routes/permissions.ts').toBeGreaterThan(-1);
@@ -113,7 +113,7 @@ describe('network-reachable hand routes', () => {
     expect(handler).toContain("problem(c, 'not_from_wifi', { detail: wifiRaiseRefusal().error })");
   });
 
-  it('refuse a raise from Wi-Fi with not_from_wifi, and take a lowering', async () => {
+  it('refuse a raise from the network with not_from_wifi, and take a lowering', async () => {
     const app = wifiApp();
     const path = '/api/agents/agent-test/permissions';
     const raise = await request(app)
@@ -130,7 +130,7 @@ describe('network-reachable hand routes', () => {
 });
 
 describe('a held device on a network-reachable document review route', () => {
-  /** The owner's two Wi-Fi sign-ins: the phone was let run agents, the laptop was not. */
+  /** The owner's two network sign-ins: the phone was let run agents, the laptop was not. */
   function seedOwner(): void {
     const db = createTestDb();
     initAuth(db, configHome);
@@ -154,7 +154,7 @@ describe('a held device on a network-reachable document review route', () => {
     }
   }
 
-  /** The work review routes, reached from Wi-Fi on the owner's sign-in from `device`. */
+  /** The work review routes, reached from the network on the owner's sign-in from `device`. */
   function fromDevice(device: string, workReview: object) {
     const source = () => ({ workReview, actor: () => ({}) }) as unknown as DocChannelHttp;
     return target.mount(

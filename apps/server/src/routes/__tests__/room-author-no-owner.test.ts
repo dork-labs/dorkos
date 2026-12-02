@@ -2,7 +2,7 @@
  * The caller's room author before anybody owns this install (ADR 261125-114705,
  * amendment 13): where `context.caller` names nobody, the person at this
  * computer keeps an author only where the session gate let the request in with
- * no credential, and a request from Wi-Fi or a tunnel never gets one.
+ * no credential, and a request from the network or a tunnel never gets one.
  *
  * Its own file because it needs an install with no owner, which
  * `room-author-harness.ts` registers up front.

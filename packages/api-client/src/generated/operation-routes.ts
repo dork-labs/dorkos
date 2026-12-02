@@ -580,7 +580,6 @@ export const OPERATION_ROUTES = {
   "work-queue.view_queue": { method: "GET", path: "/agents/{agentId}/work-queue" },
   "workbench.check_port": { method: "POST", path: "/workbench/port-checks" },
   "workbench.createBridge": { method: "POST", path: "/workbench/bridge" },
-  "workbench.getServe": { method: "GET", path: "/workbench/serve/{token}/{splat}" },
   "workbench.sign": { method: "POST", path: "/workbench/sign" },
   "workspaces.create": { method: "POST", path: "/workspaces" },
   "workspaces.delete": { method: "DELETE", path: "/workspaces/{id}" },

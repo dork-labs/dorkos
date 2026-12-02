@@ -28,7 +28,7 @@ describe('isLanAccessHost', () => {
 });
 
 describe('the trusted origins', () => {
-  it('include this computer’s Wi-Fi origins only while Wi-Fi access is open', () => {
+  it('include this computer’s network origins only while network access is open', () => {
     expect(resolveTrustedOrigins()).not.toContain('http://studio.local:4242');
     setLanTrust({ port: 4242, names: ['studio.local'], secureCookies: true });
     expect(getLanAccessOrigins()).toEqual([

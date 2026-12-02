@@ -129,7 +129,7 @@ export function mountSessionSendMessage(
     // agent work, never as the person.
     // Whoever is not the person may only run a chat where they could start one
     // themselves (DOR-3644), and an agent's launch carries its own marks on.
-    // From Wi-Fi, the turn runs at the runtime's default at most (DOR-3037).
+    // From the network, the turn runs at the runtime's default at most (DOR-3037).
     const facts = honoRequestFacts(c);
     const launch = httpLaunchOf(facts, sessionId);
     // A pending room seat opens only for a person, checked as a person-chat birth is: anyone

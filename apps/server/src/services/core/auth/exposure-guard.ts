@@ -72,7 +72,7 @@ export function readExposureState(): ExposureState {
 /**
  * Whether the instance may currently be exposed beyond localhost. Convenience
  * over `isExposureAllowed(readExposureState())` for the tunnel enforcement
- * points, Wi-Fi access and managed remote access. Never on an agent computer
+ * points, network access and managed remote access. Never on an agent computer
  * (DOR-2940), which is reached only by the agents running on it, so none of
  * them ever opens there.
  */

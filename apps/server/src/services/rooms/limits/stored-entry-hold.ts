@@ -1,6 +1,6 @@
 /**
  * Reads a room post's stored hold (DOR-3037): whether a person wrote it from
- * Wi-Fi, so the turns it starts and the beats that read it are held to the
+ * the network, so the turns it starts and the beats that read it are held to the
  * runtime's default. Kept on the row (`room_entries.held_to_default`), so the
  * hold outlives a restart; read by `entryHeldToDefault` when this process did
  * not write the post itself.

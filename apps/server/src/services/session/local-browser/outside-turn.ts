@@ -23,7 +23,7 @@ export interface OutsideTurnSources {
   agentPathOf: (sessionId: string) => Promise<string | null>;
   /** The chat's stored launch origin, or null when none is stored. */
   launchOriginOf: (sessionId: string) => string | null;
-  /** The turn's marks; a Wi-Fi sign-in's hold sets `outsider`, and so does a read (DOR-3969). */
+  /** The turn's marks; a network sign-in's hold sets `outsider`, and so does a read (DOR-3969). */
   marksOf: typeof marksOf;
   /** How the turn STARTED: marked, clean, or not recorded. A read never changes it. */
   startedMarked: (sessionId: string) => TurnStart;
@@ -40,7 +40,7 @@ const LIVE_SOURCES: OutsideTurnSources = {
 /**
  * Which mark makes this chat's turn an outsider's, or null for none: a stranger started the chat,
  * its latest turn holds outside words from a room or another chat, the turn started marked (a
- * Wi-Fi sign-in's hold, a carried mark), or only a read during the turn marked it (DOR-4693).
+ * network sign-in's hold, a carried mark), or only a read during the turn marked it (DOR-4693).
  * Startup hands it to the browser handoff, which lets the last of these through for a page DorkOS
  * saw refuse the browser.
  *

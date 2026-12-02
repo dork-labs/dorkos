@@ -7,7 +7,7 @@
  * then the query string, then the JSON body for a write; see
  * {@link HttpSurface}) and hands it to {@link dispatchCapability}, the same
  * dispatcher `POST /api/capabilities/{id}/invoke` uses. So a REST path and the
- * invoke endpoint meet the same tier gate, Wi-Fi rule, approval header and
+ * invoke endpoint meet the same tier gate, network rule, approval header and
  * statuses.
  *
  * ## Why the route table is static

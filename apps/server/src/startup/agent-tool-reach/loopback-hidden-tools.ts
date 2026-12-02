@@ -16,6 +16,7 @@ import {
   ACCOUNT_TOOL_NAMES,
   CREATE_AGENT_TOOL_NAMES,
 } from '../../services/core/operator/agent-tools/account-agent-capabilities.js';
+import { USAGE_BREAKDOWN_TOOL_NAMES } from '../../services/core/operator/agent-tools/usage-breakdown-capability.js';
 import { EXTENSION_BUILDER_TOOL_NAMES } from '../../services/extensions/builder-tools/builder-tool-capabilities.js';
 import {
   BINDING_TOOL_NAMES,
@@ -35,8 +36,9 @@ export const LOOPBACK_HIDDEN_TOOL_NAMES: readonly string[] = [
   ...TRACE_TOOL_NAMES,
   // The eight agent directory tools until C12i.
   ...MESH_AGENT_TOOL_NAMES,
-  // The two account tools until C12b.
+  // The three account tools until C12b.
   ...ACCOUNT_TOOL_NAMES,
+  ...USAGE_BREAKDOWN_TOOL_NAMES,
   // `create_agent` until C12j.
   ...CREATE_AGENT_TOOL_NAMES,
   // The six mini app builder tools until C12k.

@@ -153,7 +153,7 @@ export function buildSecondFactorGate(): MiddlewareHandler<RequestFactsEnv> {
     if (c.req.method !== 'POST' || normalizedPath(c.req.path) !== '/api/auth/sign-in/email') {
       return next();
     }
-    // Wi-Fi takes no password at all; the auth mount refuses it there.
+    // The network takes no password at all; the auth mount refuses it there.
     if (ingressOf(c.env.incoming) === 'wifi') return next();
     const requestClass = classifyRequest(honoRequestFacts(c), currentServerRole());
     if (requestClass.kind === 'this-computer') return next();

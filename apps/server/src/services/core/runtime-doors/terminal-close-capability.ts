@@ -6,7 +6,7 @@
  *
  * Anyone the session gate let in may close one, as on the hand route (an agent
  * already has a shell here), now also through `dorkos call`. No MCP surface. A
- * Wi-Fi sign-in is still refused by the central network list before the mount
+ * network sign-in is still refused by the central network list before the mount
  * runs (`WIFI_REFUSED_ROUTES`, `/api/terminal`). Opening one
  * (`POST /api/terminal`) stays a hand route, since it ties the terminal to the
  * sign-in that opened it (`routes/terminal.ts`).

@@ -234,8 +234,8 @@ describe('a turn that answers a mini app’s post', () => {
     expect(seen[0]!.carriedOutsider).toBe(true);
   });
 
-  // Security S2 on #3576: a post held to the default for who was calling (a Wi-Fi sign-in).
-  it('counts a person’s post from Wi-Fi as outside words', async () => {
+  // Security S2 on #3576: a post held to the default for who was calling (a network sign-in).
+  it('counts a person’s post from the network as outside words', async () => {
     service.post(
       channel.id,
       ownerViewer,

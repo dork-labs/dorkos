@@ -8,7 +8,7 @@
  * they sit on the `observe` tier with no permission area, and agents reach them
  * through `dorkos call`. Making a folder changes this computer, so it is a
  * person's only (DOR-4978): behind the person bar on every door, with no MCP
- * surface. A Wi-Fi sign-in is refused it before the mount, by the Wi-Fi level's
+ * surface. A network sign-in is refused it before the mount, by the network level's
  * refused-route list, as on the hand route.
  *
  * @module services/core/directory/directory-capabilities

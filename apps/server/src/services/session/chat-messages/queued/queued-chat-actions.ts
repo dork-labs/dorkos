@@ -77,7 +77,7 @@ type MoveReason = 'no-running-turn' | 'steer-not-allowed' | 'steer-did-not-land'
  * Why a row may not join the running turn now, or `null` when it may.
  *
  * A message runs at its receiving agent's own level (DOR-3440), but what its
- * sender's turn carried rides on the row: a teammate's chain, a Wi-Fi hold,
+ * sender's turn carried rides on the row: a teammate's chain, a network hold,
  * outside words, or a hold to the runtime's default. A running turn cannot
  * take those on after it started, so a
  * row that carries any of them never joins one; it runs next, as its own turn,

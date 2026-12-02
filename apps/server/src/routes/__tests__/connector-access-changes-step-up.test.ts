@@ -63,7 +63,7 @@ describe('access change undo confirmation', () => {
     }
   );
 
-  it('keeps an undo from Wi-Fi refused', async () => {
+  it('keeps an undo from the network refused', async () => {
     const res = await owner.call('post', UNDO, 'wifi').send({});
     expect(res.status).toBe(403);
     expect(res.body.heldActionId).toBeUndefined();

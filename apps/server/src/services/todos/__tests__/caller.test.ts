@@ -76,10 +76,10 @@ describe('personProof', () => {
   });
 });
 
-describe('personProof from Wi-Fi (DOR-5070)', () => {
+describe('personProof from the network (DOR-5070)', () => {
   const HOST = '192.168.1.20:4243';
 
-  /** The owner's two Wi-Fi sign-ins: the phone was let run agents, the laptop was not. */
+  /** The owner's two network sign-ins: the phone was let run agents, the laptop was not. */
   function seedWifiSignIns(): void {
     const db = createDb(':memory:');
     runMigrations(db);
@@ -104,7 +104,7 @@ describe('personProof from Wi-Fi (DOR-5070)', () => {
     state.authDb = db;
   }
 
-  /** The owner's cookie on a Wi-Fi sign-in, sent by the app's own page. */
+  /** The owner's cookie on a network sign-in, sent by the app's own page. */
   function fromWifi(sessionId: string): RequestFacts {
     return {
       headers: { host: HOST },
@@ -121,17 +121,17 @@ describe('personProof from Wi-Fi (DOR-5070)', () => {
     state.authDb = undefined;
   });
 
-  it('is not proven by a Wi-Fi sign-in the owner never let run agents', () => {
+  it('is not proven by a network sign-in the owner never let run agents', () => {
     seedWifiSignIns();
     expect(personProof(fromWifi('laptop'))).toBe(false);
   });
 
-  it('is proven by a Wi-Fi sign-in the owner let run agents, as a message from it would be', () => {
+  it('is proven by a network sign-in the owner let run agents, as a message from it would be', () => {
     seedWifiSignIns();
     expect(personProof(fromWifi('phone'))).toBe(true);
   });
 
-  it("still holds a Wi-Fi request another page sent on the owner's cookie", () => {
+  it("still holds a network request another page sent on the owner's cookie", () => {
     seedWifiSignIns();
     const facts = fromWifi('phone');
     expect(
@@ -145,7 +145,7 @@ describe('personProof from Wi-Fi (DOR-5070)', () => {
   });
 
   describe('heldWifiOwner', () => {
-    it("is the owner's sign-in on a Wi-Fi device not let run agents", () => {
+    it("is the owner's sign-in on a network device not let run agents", () => {
       seedWifiSignIns();
       expect(heldWifiOwner(fromWifi('laptop'))).toBe(true);
     });

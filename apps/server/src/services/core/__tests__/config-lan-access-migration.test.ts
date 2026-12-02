@@ -40,7 +40,7 @@ function serverOnDisk(home: string): Record<string, unknown> {
   return JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')).server;
 }
 
-describe("the '0.116.0' Wi-Fi access migration", () => {
+describe("the '0.116.0' network access migration", () => {
   it('writes lanAccess: false beside the fields an older server section kept', () => {
     const home = seed({ port: 4300, cwd: '/work', boundary: null, open: false });
     new ConfigManager(home);

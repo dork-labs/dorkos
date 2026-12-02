@@ -1,5 +1,5 @@
 /**
- * From Wi-Fi a permission write may lower what agents may do, never raise it
+ * From the network a permission write may lower what agents may do, never raise it
  * (DOR-3037): Careful, Ask and Blocked land; Trusted, Allowed, putting a
  * setting back to a looser default, bringing agents along and Undo are
  * refused with `not_from_wifi`. At this computer nothing changes.
@@ -27,7 +27,7 @@ vi.mock('../../services/core/config-manager.js', () => ({
 const target = swappableServer();
 const REFUSED = expect.objectContaining({ code: 'not_from_wifi', detail: WIFI_RAISE_REFUSAL });
 
-/** The real routes over an in-memory world on Full power, reached from Wi-Fi on `x-test-via`. */
+/** The real routes over an in-memory world on Full power, reached from the network on `x-test-via`. */
 function build(options: Parameters<typeof createPermissionWorld>[0] = { preset: 'full' }): {
   app: Server;
   world: ReturnType<typeof createPermissionWorld>;
@@ -54,7 +54,7 @@ function build(options: Parameters<typeof createPermissionWorld>[0] = { preset: 
   return { app: target.mount(built), world };
 }
 
-describe('the preset from Wi-Fi', () => {
+describe('the preset from the network', () => {
   it('takes Careful', async () => {
     const { app } = build();
     const res = await request(app)
@@ -103,7 +103,7 @@ describe('the preset from Wi-Fi', () => {
   });
 });
 
-describe('everyone’s defaults from Wi-Fi', () => {
+describe('everyone’s defaults from the network', () => {
   it('takes a tighter area, and refuses loosening it back or removing the change', async () => {
     const { app } = build();
     const tighten = await request(app)
@@ -132,7 +132,7 @@ describe('everyone’s defaults from Wi-Fi', () => {
   });
 });
 
-describe('one agent’s permissions from Wi-Fi', () => {
+describe('one agent’s permissions from the network', () => {
   it('takes Blocked and Ask first, and refuses Allowed and Full autonomy back', async () => {
     const { app } = build();
     const path = '/api/agents/agent-test/permissions';
@@ -157,7 +157,7 @@ describe('one agent’s permissions from Wi-Fi', () => {
   });
 });
 
-describe('Undo from Wi-Fi', () => {
+describe('Undo from the network', () => {
   it('is refused, whichever way it would go', async () => {
     const { app } = build();
     const res = await request(app)

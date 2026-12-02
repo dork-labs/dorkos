@@ -142,8 +142,8 @@ export class ExtensionRoomThreads {
    * @param roomId - The room.
    * @param rootEntryId - The thread's root entry.
    * @param text - The reply.
-   * @param heldToDefault - The reply came from Wi-Fi (DOR-3037): it says so on
-   *   its row beside the outsider mark, as a person's own post from Wi-Fi does.
+   * @param heldToDefault - The reply came from the network (DOR-3037): it says so on
+   *   its row beside the outsider mark, as a person's own post from the network does.
    * @returns The reply as stored.
    * @throws {ExtensionRoomError} When the room is not allowed, cannot be read,
    *   or is a room whose messages leave this computer.

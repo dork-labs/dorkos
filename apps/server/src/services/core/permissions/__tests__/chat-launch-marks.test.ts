@@ -37,7 +37,7 @@ function signIn(route: string | null, from: string, to: string) {
       ${Date.parse(from)}, ${route}, 'u')`);
 }
 
-/** The Wi-Fi hold column a later migration adds (DOR-3037), for a database that lacks it. */
+/** The network hold column a later migration adds (DOR-3037), for a database that lacks it. */
 function addHeldColumn() {
   const columns = db.all<{ name: string }>(sql`PRAGMA table_info(room_entries)`);
   if (!columns.some((c) => c.name === 'held_to_default')) {
@@ -178,7 +178,7 @@ describe('chatLaunchMarks', () => {
     expect(marked('seatless', 'room')).toBe(true);
   });
 
-  it('a room chat in a room holding a post held to the default (a Wi-Fi sign-in’s) stays', () => {
+  it('a room chat in a room holding a post held to the default (a network sign-in’s) stays', () => {
     addHeldColumn();
     author('me', 'user:local');
     room('wifi', 'wifi-chat');
@@ -222,7 +222,7 @@ describe('chatLaunchMarks', () => {
     expect(marked('by-start', 'agent-launch')).toBe(true);
   });
 
-  it('a chat a person opened during a live Wi-Fi sign-in stays, and so do the chats it opens', () => {
+  it('a chat a person opened during a live network sign-in stays, and so do the chats it opens', () => {
     signIn('wifi', '2026-10-19T11:00:00.000Z', '2026-10-19T13:00:00.000Z');
     chat('during', 'interactive');
     chat('during-legacy', null);
@@ -234,7 +234,7 @@ describe('chatLaunchMarks', () => {
     expect(marked('child', 'chat-message')).toBe(true);
   });
 
-  it('a chat a person opened outside any Wi-Fi sign-in’s life still rises', () => {
+  it('a chat a person opened outside any network sign-in’s life still rises', () => {
     signIn('wifi', '2026-10-19T08:00:00.000Z', '2026-10-19T09:00:00.000Z');
     signIn('wifi', '2026-10-19T14:00:00.000Z', '2026-10-19T15:00:00.000Z');
     chat('between', 'interactive');

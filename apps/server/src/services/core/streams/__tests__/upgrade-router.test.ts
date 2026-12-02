@@ -211,7 +211,7 @@ async function withTrustedHost(fn: () => Promise<void>): Promise<void> {
 // policy itself is pinned in `lib/__tests__/trusted-origins-browser.test.ts`;
 // here, only the router's wiring of it, and that a refusal never opens a socket.
 describe('attachUpgradeRouter', () => {
-  it('refuses every upgrade at the Wi-Fi level when no person gate is wired (C6)', async () => {
+  it('refuses every upgrade at the network level when no person gate is wired (C6)', async () => {
     setPersonGate(undefined);
     try {
       await listen([acceptingRoute]);

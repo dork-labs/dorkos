@@ -1,7 +1,7 @@
 /**
- * Every write route the server mounts, classified for the Wi-Fi level
- * (DOR-2969 part 3): either the Wi-Fi list refuses it, or it is named below as
- * allowed on Wi-Fi, under a one-line reason. A new write route fails here
+ * Every write route the server mounts, classified for the network level
+ * (DOR-2969 part 3): either the network list refuses it, or it is named below as
+ * allowed on the network, under a one-line reason. A new write route fails here
  * until somebody decides which.
  *
  * The inventory is the route census baseline (`http/__tests__/route-census.
@@ -14,7 +14,7 @@ import census from '../../../../http/__tests__/route-census.baseline.json' with 
 import { matchWifiRefusedRoute } from '../sessions/wifi-level.js';
 
 /**
- * Write routes a Wi-Fi sign-in keeps, by why. Each entry is a census line,
+ * Write routes a network sign-in keeps, by why. Each entry is a census line,
  * exactly as the baseline spells it.
  */
 const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
@@ -144,10 +144,10 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
     // An app's screen data, bound to the app like /data (DOR-3293).
     'PUT /api/extensions/:id/prefs',
     // A frame's caller token: names which app is calling, grants nothing the
-    // app's own routes, which Wi-Fi keeps, do not (DOR-3293).
+    // app's own routes, which the network keeps, do not (DOR-3293).
     'POST /api/extension-frame/caller-token',
     // A frame's video link: plays one path of the app's own routes, as no
-    // person, which Wi-Fi already reaches through api.media (DOR-4321).
+    // person, which the network already reaches through api.media (DOR-4321).
     'POST /api/extensions/:id/media-tickets',
     'POST /api/cloud/credits/notices/dismiss',
     'DELETE /api/cloud/link-flows/current',
@@ -178,9 +178,9 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
   ],
   // The generic capability mount (`routes/capability-http.ts`) runs the
   // capability dispatcher, which refuses every act and destructive capability
-  // from Wi-Fi before it runs, unless it declares a network mode (ADR
+  // from the network before it runs, unless it declares a network mode (ADR
   // 261125-114705): pausing lowers power (`lowers-power`), and a person's own
-  // to-do writes are held to the Wi-Fi hold (`person-held`, DOR-5070); so does
+  // to-do writes are held to the network hold (`person-held`, DOR-5070); so does
   // stopping a chat or one of its tasks (`lowers-power`, DOR-4978).
   'Capability paths: the dispatcher refuses act and destructive tiers; pausing and a person’s to-do writes declare a network mode':
     [
@@ -201,10 +201,10 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
       'DELETE /api/agents/:agentId/mcp-servers/:name/enabled',
       'POST /api/agents/:agentId/mcp-servers/:name/checks',
       'PUT /api/agents/:agentId/mcp-servers/:name/client',
-      // A program's claims (DOR-5463): `act`, no network mode, so the dispatcher refuses Wi-Fi.
+      // A program's claims (DOR-5463): `act`, no network mode, so the dispatcher refuses the network.
       'POST /api/program-claims',
       'DELETE /api/program-claims',
-      // Renaming a computer (W5): `act`, no network mode, so the dispatcher refuses Wi-Fi.
+      // Renaming a computer (W5): `act`, no network mode, so the dispatcher refuses the network.
       'PATCH /api/space-computers/:hostId',
       // Continuing a chat on another runtime (DOR-5552): `act`, no network mode, so refused.
       'POST /api/sessions/:sessionId/continue-on-runtime',
@@ -271,19 +271,19 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
   ],
   'Document work review: one run under a route that is already allowed, or clearing it, which only narrows':
     ['POST /api/canvas/docs/:id/work/:batchId/replay', 'PATCH /api/canvas/docs/:id/work/:batchId'],
-  // DOR-3234: plain-http Wi-Fi gets `insecure-connection` from the route itself,
-  // with no password field, so the password never crosses Wi-Fi in the clear.
+  // DOR-3234: plain-http network gets `insecure-connection` from the route itself,
+  // with no password field, so the password never crosses the network in the clear.
   '"Confirm it’s you": the route itself refuses plain-http Wi-Fi': [
     'DELETE /api/step-up/:heldActionId',
     'POST /api/step-up/:heldActionId/change-password',
     'POST /api/step-up/:heldActionId/password',
   ],
-  // DOR-4744: a Wi-Fi device asks for a code and types it, with no password.
+  // DOR-4744: a network device asks for a code and types it, with no password.
   'Signing in on Wi-Fi: a device by a code from this computer': [
     'POST /api/wifi-sign-in/start',
     'POST /api/wifi-sign-in/finish',
   ],
-  // DOR-3647: answers 404 on Wi-Fi itself, before any check.
+  // DOR-3647: answers 404 on the network itself, before any check.
   'Passkey sign-in: refused on Wi-Fi by the route itself, before the gate': [
     'POST /api/owner-sign-in/passkey/options',
     'POST /api/owner-sign-in/passkey/finish',
@@ -324,7 +324,7 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
     'DELETE /api/local-browser/sign-in-window',
     'POST /api/local-browser/handoff/hand-back',
     'DELETE /api/local-browser/handoff',
-    // Settings → Backups: the route's own person bar refuses plain-http Wi-Fi (DOR-4253).
+    // Settings → Backups: the route's own person bar refuses plain-http network (DOR-4253).
     'DELETE /api/config/backups/:name',
     'PATCH /api/config/backups/:name',
   ],
@@ -397,7 +397,7 @@ const allowed = new Map(
   )
 );
 
-describe('every write route is classified for the Wi-Fi level', () => {
+describe('every write route is classified for the network level', () => {
   const writes = routes.filter((route) => WRITE_METHODS.has(route.split(' ')[0]!));
   // Test-only routes are mounted only under the test runtime.
   const product = writes.filter((route) => !route.includes(' /api/test/'));

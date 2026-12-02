@@ -131,7 +131,7 @@ const USER_AGENT: Partial<Record<RequestIngress, string>> = {
  */
 async function signInVia(ingress: RequestIngress, browser = true): Promise<string> {
   const userAgent = browser ? USER_AGENT[ingress] : undefined;
-  // Wi-Fi takes no password; a device signs in by code (DOR-4744).
+  // The network takes no password; a device signs in by code (DOR-4744).
   if (ingress === 'wifi') {
     return wifiSignInCookie(getAuth()!, String(headersVia(ingress, '').host ?? ''), userAgent);
   }
@@ -372,7 +372,7 @@ describe('signing out ends what that sign-in had open', () => {
     expect((await devices('delete', '/sessions', 'wifi', phone)).status).toBe(403);
     expect(tabletStream.closed()).toBe(false);
 
-    // Your own, from Wi-Fi.
+    // Your own, from the network.
     const phoneId = await idOf(phone, 'wifi');
     expect((await devices('delete', `/sessions/${phoneId}`, 'wifi', phone)).status).toBe(204);
     await settle();

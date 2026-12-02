@@ -5,7 +5,7 @@
  *
  * `operator-only` (`config-write-policy.ts`) keeps agents away from a setting.
  * This narrower set also keeps people away who are not at this computer: a
- * signed-in owner on Wi-Fi or a tunnel can still change ordinary settings, but
+ * signed-in owner on the network or a tunnel can still change ordinary settings, but
  * one of these only in the app on the computer DorkOS runs on, so a device
  * reached from outside can never widen its own reach. `PATCH /api/config` runs
  * `refuseFrontDoorChange` (`lib/caller-authority.ts`) on a patch touching any

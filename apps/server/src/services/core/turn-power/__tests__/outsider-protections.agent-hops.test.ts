@@ -1,5 +1,5 @@
 /**
- * A turn a Wi-Fi sign-in's hold bound is recorded as one that read words DorkOS can't vouch for: a
+ * A turn a network sign-in's hold bound is recorded as one that read words DorkOS can't vouch for: a
  * note it saves to the agent's memory says so in the stamp DorkOS writes, and it cannot rewrite a
  * note the operator gave. Through the real seam that records turn levels and the real
  * `memory_write` capability over a real memory file.

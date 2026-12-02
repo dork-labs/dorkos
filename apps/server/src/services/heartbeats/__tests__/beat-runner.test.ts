@@ -470,7 +470,7 @@ describe('a beat whose account is out of usage', () => {
       accounts: {
         preview: async (_agent, sessionId, opts) => {
           asked.push({ sessionId, afterLimit: opts.afterLimit });
-          return { kind: 'move', to: { id: 'claude5', label: 'Claude5' } };
+          return { kind: 'move', to: { id: 'claude5', label: 'Claude5' }, why: 'out' };
         },
         hitLimit: () => false,
         newEpisode: () => false,

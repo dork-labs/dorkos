@@ -589,7 +589,7 @@ describe('remote extension confirmation', () => {
     }
   );
 
-  it('refuses Wi-Fi yes with guidance and no held action, but accepts no', async () => {
+  it('refuses network yes with guidance and no held action, but accepts no', async () => {
     const handler = vi.fn(() => ({ resolve: 'rejected' as const }));
     fx.inbox.setHandler('flow', handler);
     const id = await raised();

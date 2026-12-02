@@ -54,7 +54,7 @@ interface StartFactsInput {
  * read an outsider's words, as the spread a launch takes; empty otherwise.
  *
  * It carries a teammate's chain and caps nothing (`ceilingCarrying`), so the
- * spin-off starts at the level asked for, or its own. A Wi-Fi hold rides as a
+ * spin-off starts at the level asked for, or its own. A network hold rides as a
  * mark (DOR-3561): the spin-off keeps its level and is refused raises.
  *
  * @param caller - Who is starting it: the calling chat, or only the agent.

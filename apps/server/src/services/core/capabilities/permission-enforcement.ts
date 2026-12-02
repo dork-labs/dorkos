@@ -329,7 +329,7 @@ const PERMISSION_RAISING_AREAS: ReadonlySet<PermissionAreaId> = new Set([
 /**
  * Act-tier actions that hand out new power without reaching those areas: a
  * package (code that runs), a new agent, an MCP server switched on. The direct
- * routes for each already refuse Wi-Fi; their cards do too (DOR-3037).
+ * routes for each already refuse the network; their cards do too (DOR-3037).
  */
 export const POWER_GRANTING_ACTION_IDS: ReadonlySet<string> = new Set([
   'marketplace.install',
@@ -345,7 +345,7 @@ export const POWER_GRANTING_ACTION_IDS: ReadonlySet<string> = new Set([
  * Permissions, Safety limits or Reach & secrets areas, by its own area or by
  * what its input touches (`change_permission`, a settings patch to a trust
  * stop or a limit, an agent's boundaries), or it is one of
- * {@link POWER_GRANTING_ACTION_IDS}. Kept on its approval card, so a Wi-Fi
+ * {@link POWER_GRANTING_ACTION_IDS}. Kept on its approval card, so a network
  * sign-in cannot grant it, even once.
  *
  * @param action - The gated action.

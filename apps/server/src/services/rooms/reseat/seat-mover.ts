@@ -7,11 +7,20 @@
  *
  * - **Its account ran out** during a turn: move once per message, then answer
  *   that message again on the new seat (the dispatcher's re-run).
- * - **Its account is nearly out** (95% of the 5-hour or weekly window) before a
- *   turn starts: move first, then run the turn on the new seat.
+ * - **Its account is out or signed out** before a turn starts: move first, then
+ *   run the turn on the new seat.
  * - **Its transcript expired** (Claude Code removes old ones): start a fresh
  *   session in the same seat, with no account change.
  * - **A person moved it** (`rooms.reseat`).
+ *
+ * Whether an account move happens, and to which account, is the turn account
+ * rule's (DOR-5190), read through the space face before the turn
+ * (`SpaceTurnPort.previewAccount`, {@link SeatMoverDeps.accountOutlook}), the
+ * same rule admission decides every other kind of turn by. An open chat moves
+ * only when its account is out or signed out, never when it is only nearly out,
+ * and never onto the main sign-in unless the person lets agents use it. The
+ * mover picks no account on its own; only a person's or an agent's own move
+ * ({@link RoomSeatMover.byHand}) names one.
  *
  * What a move carries, in order, and why each is not optional:
  *
@@ -41,11 +50,11 @@ import type { SessionSettings } from '@dorkos/shared/schemas';
 import { logger } from '../../../lib/logger.js';
 import { mayAutoPick, type RankedAccount } from '../../core/usage/account-ranking.js';
 import type { ReseatNoticeReason } from '../notices/notice-copy.js';
+import type { AccountPreview } from '../../runs/index.js';
 import {
   canTakeWork,
   highestUsedPct,
   isMainAccount,
-  nearlyOut,
   pickReseatAccount,
   reseatCandidates,
 } from './reseat-accounts.js';
@@ -134,7 +143,7 @@ export interface SeatMove {
 }
 
 /** Why the seat moved, for the Activity entry. */
-export type ReseatTrigger = 'limit' | 'nearly-out' | 'stranded' | 'person' | 'failed';
+export type ReseatTrigger = 'limit' | 'out' | 'stranded' | 'person' | 'failed';
 
 /** One Activity entry per move (Security Must 6). */
 export interface ReseatActivity {
@@ -163,6 +172,19 @@ export interface SeatAccount {
 
 /** Everything the mover reads from or writes to the app. Injected so a test supplies all of it. */
 export interface SeatMoverDeps {
+  /**
+   * What the turn account rule says about a seat's open chat (DOR-5190): stay,
+   * move to another account (and why), or none can take it. Production asks
+   * the space face (`SpaceTurnPort.previewAccount` with `carriesOn`). Absent:
+   * no seat moves for its account on its own.
+   *
+   * @param seat - The seat, with its chat.
+   * @param opts.afterLimit - The seat's last turn just ran into a usage limit.
+   */
+  accountOutlook?: (
+    seat: Seat & { sessionId: string },
+    opts: { afterLimit: boolean }
+  ) => Promise<AccountPreview>;
   /** Strict prior-turn and current runtime authority, unknown refuses. */
   recoveryCandidate?: (seat: Seat) => Promise<FailedSeatCandidate | null>;
   /** Same app database requirement store; no preference-hint authority. */
@@ -170,8 +192,10 @@ export interface SeatMoverDeps {
   /** Health read port: production identity policy, fake account world in tests. */
   signinHealthy?: (root: string) => boolean;
   /**
-   * Whether an automatic move, or an agent's own, may land on the main sign-in
-   * (`runtimes.agentsUseMainSignIn`, DOR-5190). Absent reads as no.
+   * Whether an agent's own move may land on the main sign-in
+   * (`runtimes.agentsUseMainSignIn`, DOR-5190). Absent reads as no. An
+   * automatic move reads the setting through the turn account rule
+   * ({@link SeatMoverDeps.accountOutlook}).
    */
   mainForAgents?: () => boolean;
   /** Move the seat's binding; `false` when the store refused or there was no seat. */
@@ -293,8 +317,8 @@ export class RoomSeatMover {
 
   /**
    * Before a turn: start a fresh session for a seat whose transcript expired,
-   * or move a seat whose account is out or nearly out when another account
-   * has room. Nothing for an unbound seat or a runtime without accounts.
+   * or move a seat whose account is out or signed out when the turn account
+   * rule names another. Nothing for an unbound seat or a runtime without accounts.
    *
    * @param seat - The seat about to run a turn.
    * @param entryId - The message the turn answers.
@@ -315,28 +339,21 @@ export class RoomSeatMover {
       return this.reseat(seat, { trigger: 'stranded', entryId, runtime, ...opts });
     }
     // A seat that never ran keeps the room's new-session rules; only a running
-    // conversation is moved ahead of its limit.
+    // conversation is moved off an account that cannot take its turn.
     if (transcript !== 'present') return null;
+    const outlook = await this.outlook({ ...seat, sessionId: seat.sessionId }, false);
+    if (outlook.kind !== 'move') return null;
     const current = await this.deps.accountOf(runtime, seat.sessionId, seat.agentPath);
-    if (current.id === null || current.usage === null || !nearlyOut(current.usage)) return null;
-    const pick = pickReseatAccount(
-      await this.deps.ranking(runtime, seat.agentPath),
-      {
-        runtime,
-        currentAccountId: current.id,
-      },
-      { signinHealthy: this.deps.signinHealthy, mainForAgents: this.mainForAgents() }
-    );
-    if (pick.kind === 'none') return null;
     // Counted against the message, so a limit later in the same turn does not
     // move the seat a second time.
     this.noteMoved(seat, entryId);
     return this.reseat(seat, {
-      trigger: 'nearly-out',
+      trigger: 'out',
+      why: outlook.why,
       entryId,
       runtime,
       current,
-      target: pick.account,
+      target: outlook.to,
       ...opts,
     });
   }
@@ -368,27 +385,40 @@ export class RoomSeatMover {
     // seat back onto the account that just ran out helps nobody.
     if (current.id === null) return { kind: 'cannot-move' };
     this.noteMoved(seat, entryId);
-    const pick = pickReseatAccount(
-      await this.deps.ranking(runtime, seat.agentPath),
-      {
-        runtime,
-        currentAccountId: current.id,
-      },
-      { signinHealthy: this.deps.signinHealthy, mainForAgents: this.mainForAgents() }
-    );
-    if (pick.kind === 'none') return pick;
+    const outlook = await this.outlook({ ...seat, sessionId: seat.sessionId }, true);
+    // Nothing known about its accounts: the room says what it always said.
+    if (outlook.kind === 'stay') return { kind: 'cannot-move' };
+    if (outlook.kind === 'none') return { kind: 'none', earliestResetAt: outlook.until };
     const move = await this.reseat(seat, {
       trigger: 'limit',
+      why: outlook.why,
       entryId,
       runtime,
       current,
-      target: pick.account,
+      target: outlook.to,
       ...opts,
     });
     return { kind: 'moved', move };
   }
 
-  /** Whether the person lets an automatic or agent's move land on the main sign-in. */
+  /** The rule's outlook for a seat's open chat; nothing known, or a failed read, stays. */
+  private async outlook(
+    seat: Seat & { sessionId: string },
+    afterLimit: boolean
+  ): Promise<AccountPreview> {
+    try {
+      return (await this.deps.accountOutlook?.(seat, { afterLimit })) ?? { kind: 'stay' };
+    } catch (err) {
+      logger.warn('[rooms] could not read the account rule for a seat; it stays', {
+        roomId: seat.roomId,
+        authorId: seat.authorId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return { kind: 'stay' };
+    }
+  }
+
+  /** Whether the person lets an agent's own move land on the main sign-in. */
   private mainForAgents(): boolean {
     return this.deps.mainForAgents?.() === true;
   }

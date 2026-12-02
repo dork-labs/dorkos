@@ -8,7 +8,7 @@
  *
  * Two rows. A plain turn: the page's opener is this agent and configure passes.
  * A turn held to the runtime default in a chat set below Full, exactly as the launch
- * holds a Wi-Fi sign-in's (the one hold left, DOR-3440; every other origin runs at
+ * holds a network sign-in's (the one hold left, DOR-3440; every other origin runs at
  * the agent's set level): the page still binds its opener, and configure
  * is put in front of a person (DorkOS's own `canUseTool` raises the card) rather
  * than run.
@@ -198,7 +198,7 @@ async function runTurn(row: Row) {
     // A chat set to Full asks nobody, whoever started the turn (DOR-3394), so the
     // row that must ask is a chat set below it.
     permissionMode: (row === 'held' ? 'default' : 'bypassPermissions') as PermissionModeId,
-    // What the launch sets on a held turn (a Wi-Fi sign-in's).
+    // What the launch sets on a held turn (a network sign-in's).
     ...(row === 'held' ? { turnPermissionCeiling: 'runtime-default' as const } : {}),
     pendingInteractions: new Map<string, PendingInteraction>(),
     eventQueue: [] as StreamEvent[],

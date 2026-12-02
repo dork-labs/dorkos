@@ -53,7 +53,7 @@ describe('adaptCookiesForPlainHttp on a real server', () => {
     server = null;
   });
 
-  /** Serve one route through the adapter, as the Wi-Fi listener does. */
+  /** Serve one route through the adapter, as the network listener does. */
   async function serve(secure: boolean, handler: RequestListener): Promise<number> {
     server = createServer((req, res) => {
       adaptCookiesForPlainHttp(req, res, secure);
@@ -132,7 +132,7 @@ describe('adaptLanCookies', () => {
     }
   });
 
-  it('does nothing while Wi-Fi access is closed', () => {
+  it('does nothing while network access is closed', () => {
     const req = incoming('studio.local:4242');
     adaptLanCookies(req);
     expect(req.headers.cookie).toBe('better-auth.session_token=x');

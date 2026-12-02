@@ -288,7 +288,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'ALL /api/devices/*',
       'DELETE /api/devices/sessions/:id',
       'DELETE /api/devices/sessions',
-      // Wi-Fi sign-in codes, a device's switch and the owner's sign-in checks (DOR-4744, DOR-3647).
+      // Network sign-in codes, a device's switch and the owner's sign-in checks (DOR-4744, DOR-3647).
       'POST /api/devices/sign-in-requests/:id/decision',
       'PUT /api/devices/sessions/:id/runs-agents',
       'ALL /api/owner-factors/*',

@@ -17,7 +17,7 @@ import { jsonContent, structuredJsonContent } from '../../agent-tool-kit/agent-t
 import type { CoreToolReach } from './core-tool-reach.js';
 
 /**
- * Refused in a turn that read words DorkOS cannot vouch for (a Wi-Fi sign-in's
+ * Refused in a turn that read words DorkOS cannot vouch for (a network sign-in's
  * hold), ceiling or not (Security on #3201, DOR-3289): the
  * answer carries account ids, plan, credits and spend, and the turn could post
  * it where the stranger reads. Read from the turn's own record: its mark or its outside-words
@@ -27,7 +27,7 @@ import type { CoreToolReach } from './core-tool-reach.js';
  * and the read runs, with one Activity line saying a marked turn made it. Usage
  * holds no token or key, so it is none of the three refusals Full keeps.
  */
-const MARKED_TURN_REFUSAL = {
+export const MARKED_TURN_REFUSAL = {
   error: 'This turn read words from outside your team, so it can’t read account usage.',
   code: 'MARKED_TURN',
 };
@@ -36,10 +36,11 @@ const MARKED_TURN_REFUSAL = {
  * Whether the calling turn is refused for its mark: marked, in a session, and in a chat that is
  * not set to Full. A marked call in a Full chat runs, and writes the Activity line here.
  *
+ * @param reach - The turn's marks and the Full check, handed in.
  * @param resolveProvenance - The calling session and agent, in a session.
  * @param action - The tool's name and title, for the Activity line.
  */
-function refusedForMark(
+export function refusedForMark(
   reach: CoreToolReach,
   resolveProvenance: TaskProvenanceResolver | undefined,
   action: { actionId: string; title: string }

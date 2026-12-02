@@ -9,7 +9,7 @@
  * starts an agent turn (Security, #3460). With an owner account it may not. It never reassigns,
  * retitles or redates anything, and every change it makes lowers the row to the stranger bound.
  *
- * The owner's sign-in on a Wi-Fi device not let run agents (`held`, DOR-5070) gets that allowance
+ * The owner's sign-in on a network device not let run agents (`held`, DOR-5070) gets that allowance
  * too, but may never give an agent work ({@link mayGiveAgentWork}): otherwise anyone on the
  * network could hand an agent a task (Security, 2026-11-25).
  *
@@ -132,7 +132,7 @@ export function mayRank(row: TodoRow, actor: TodoActor): boolean {
 
 /**
  * Whether an actor may give an agent work: make a to-do assigned to an agent, or change or answer
- * for an agent's promise, any of which can wake it. Everyone may but a person on a Wi-Fi device
+ * for an agent's promise, any of which can wake it. Everyone may but a person on a network device
  * not let run agents (`held`); that person may still make and finish their own to-dos.
  *
  * @param actor - Who is asking.
@@ -149,7 +149,7 @@ export function mayGiveAgentWork(actor: {
  * asks here, so the HTTP doors and anything later share one rule and one sentence.
  *
  * @param actor - Who is asking.
- * @throws {TodoPromiseError} `HELD_DEVICE` for a person on a held Wi-Fi device.
+ * @throws {TodoPromiseError} `HELD_DEVICE` for a person on a held network device.
  */
 export function requireMayGiveAgentWork(actor: {
   readonly kind: string;

@@ -38,7 +38,7 @@ import { WIFI_DENY_REASON_REFUSAL } from '../session-answer-wifi.js';
 const decide = (target: Parameters<typeof request>[0], id: string, body: object) =>
   request(target).post(`/api/approvals/${id}/decision`).send(body);
 
-/** What every approval yes from Wi-Fi hears (DOR-3648): it may only deny. */
+/** What every approval yes from the network hears (DOR-3648): it may only deny. */
 const WIFI_APPROVAL_REFUSAL = 'Answer at your computer or over Remote Access.';
 
 // The routes are served through the `/api` chain, whose host guard and session
@@ -47,19 +47,19 @@ vi.mock('../../services/core/config-manager.js', () => ({
   configManager: { get: vi.fn(() => undefined), set: vi.fn() },
 }));
 
-// The session gate admits every request here; the Wi-Fi block below presents
+// The session gate admits every request here; the network block below presents
 // the person the gate would have proved. Local requests were admitted anyway.
 vi.mock('../../services/core/auth/session-gate.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../services/core/auth/session-gate.js')>()),
   decideSessionGate: vi.fn(async () => ({ allowed: true })),
 }));
 
-// The person the Wi-Fi block signs in as is this install's owner, so what it
+// The person the network block signs in as is this install's owner, so what it
 // still may not do is pinned for the owner's own sign-in (DOR-3242).
 vi.mock('../../services/core/auth/index.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../services/core/auth/index.js')>()),
   readOwnerAccount: () => ({ id: 'owner' }),
-  // The owner allowed this Wi-Fi sign-in to run agents, at the computer (DOR-4744).
+  // The owner allowed this network sign-in to run agents, at the computer (DOR-4744).
   readAuthDb: await (async () => {
     const { allowedWifiDeviceDb } =
       await import('../../services/core/auth/__tests__/wifi-allowed-device.js');
@@ -443,7 +443,7 @@ describe('POST /api/capabilities/:id/invoke — tier enforcement', () => {
   });
 });
 
-describe('a Wi-Fi sign-in and capabilities (DOR-2969)', () => {
+describe('a network sign-in and capabilities (DOR-2969)', () => {
   let ran: string[];
   let approvals: ApprovalService;
 
@@ -471,7 +471,7 @@ describe('a Wi-Fi sign-in and capabilities (DOR-2969)', () => {
   }
 
   /**
-   * The invoke and approvals routes, reached over Wi-Fi by a signed-in person:
+   * The invoke and approvals routes, reached over the network by a signed-in person:
    * the owner unless `userId` names somebody else.
    */
   function wifiApp(userId = 'owner') {
@@ -528,7 +528,7 @@ describe('a Wi-Fi sign-in and capabilities (DOR-2969)', () => {
     expect(ran).toEqual([]);
   });
 
-  it('only denies from Wi-Fi: every allow, once or always, is refused with where to answer (DOR-3648)', async () => {
+  it('only denies from the network: every allow, once or always, is refused with where to answer (DOR-3648)', async () => {
     const ask = (capabilityId: string) =>
       approvals.request({ capabilityId, inputHash: hashApprovalInput({}), summary: 'x' });
     const destructive = ask('tiers.destructive');
@@ -538,7 +538,7 @@ describe('a Wi-Fi sign-in and capabilities (DOR-2969)', () => {
       [destructive.approvalId, { answer: 'once' }],
       [act.approvalId, { answer: 'always' }],
       [act.approvalId, { answer: 'once' }],
-      // Wi-Fi is refused before the body is read, as the old grant door did.
+      // The network is refused before the body is read, as the old grant door did.
       [act.approvalId, {}],
       [act.approvalId, { answer: 'forever' }],
     ] as const) {

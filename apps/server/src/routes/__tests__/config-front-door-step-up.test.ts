@@ -29,7 +29,7 @@ describe('front-door settings confirmation', () => {
     }
   );
 
-  it('keeps front-door patches from Wi-Fi refused', async () => {
+  it('keeps front-door patches from the network refused', async () => {
     const res = await owner
       .call('patch', '/api/config', 'wifi')
       .send({ server: { lanAccess: true } });

@@ -50,7 +50,7 @@ export interface QueuedMessageEdit {
   /** Where to move it, relative to another message on the same queue. */
   move?: MoveTarget;
   /**
-   * The new words came from somewhere DorkOS cannot vouch for (a Wi-Fi sign-in,
+   * The new words came from somewhere DorkOS cannot vouch for (a network sign-in,
    * DOR-3037), so the message's turn runs at the runtime's default level at
    * most, whoever queued it first.
    */

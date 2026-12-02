@@ -173,9 +173,10 @@ describe('a seat whose account runs out', () => {
 });
 
 describe('before a turn', () => {
-  it('moves a seat whose account is at 95% and runs the turn on the new seat', async () => {
+  // DOR-5190: an open chat moves only when its account cannot take the turn.
+  it('moves a seat whose account is signed out and runs the turn on the new seat', async () => {
     const w = open({
-      accounts: [{ id: 'claude4', fiveHour: 96 }, { id: 'claude3' }],
+      accounts: [{ id: 'claude4', signedOut: true }, { id: 'claude3' }],
       bound: true,
       turn: () => 'answer',
     });
@@ -185,18 +186,32 @@ describe('before a turn', () => {
     expect(w.runner.turns[0]!.accountHint).toBe('claude3');
     expect(w.notices()).toEqual([
       {
-        text: 'ana is continuing on Claude3, because Claude4 is almost out of usage.',
+        text: 'Claude4 is signed out, so ana is continuing on Claude3.',
         notice: 'agent_reseated',
       },
     ]);
   });
 
-  it('leaves a seat at 95% where it is when no other account has room', async () => {
+  it('moves a seat whose account is already out, before its turn', async () => {
     const w = open({
-      accounts: [
-        { id: 'claude4', fiveHour: 96 },
-        { id: 'claude3', fiveHour: 99 },
-      ],
+      accounts: [{ id: 'claude4', limitedUntil: SOON(), knownOut: true }, { id: 'claude3' }],
+      bound: true,
+      turn: () => 'answer',
+    });
+    postAs(w.harness.service, w.room.id, { authorId: w.harness.human, text: '@ana go' });
+    await w.harness.service.triggersIdle();
+    expect(w.runner.turns.map((t) => t.sessionId)).toEqual(['moved-1']);
+    expect(w.notices()).toEqual([
+      {
+        text: "ana ran out of usage on Claude4, so it's continuing on Claude3.",
+        notice: 'agent_reseated',
+      },
+    ]);
+  });
+
+  it('leaves a seat at 95% where it is: an open chat does not move until its account is out', async () => {
+    const w = open({
+      accounts: [{ id: 'claude4', fiveHour: 96 }, { id: 'claude3' }],
       bound: true,
       turn: () => 'answer',
     });

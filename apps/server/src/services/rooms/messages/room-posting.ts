@@ -127,7 +127,7 @@ export class RoomPosting {
    * @param input - The post itself; see {@link RoomPostInput}, which documents each field.
    * @param authorLevel - The level the turns this post starts are held to, for
    *   a tool post a verified session made (see {@link RoomPosting.postFromTool}),
-   *   or `'runtime-default'` for a person's post from Wi-Fi (DOR-3037).
+   *   or `'runtime-default'` for a person's post from the network (DOR-3037).
    * @returns The committed entry, carrying what writing it asked of the room —
    *   see {@link PostedEntry}.
    */

@@ -71,7 +71,7 @@ export class TodoConfirm {
    * @param id - The promise.
    * @param answer - Yes or Not yet.
    * @throws {TodoPromiseError} `NOT_FOUND`, `NOTHING_TO_CHANGE` when no answer is waiting, or
-   *   `HELD_DEVICE` from a held Wi-Fi device (Not yet wakes the agent).
+   *   `HELD_DEVICE` from a held network device (Not yet wakes the agent).
    */
   answer(actor: TodoPromiseActor, id: string, answer: TodoConfirmAnswer): TodoPromise {
     requireMayGiveAgentWork(actor);

@@ -2,7 +2,7 @@
  * Which calls could raise what agents may do (DOR-3037): the ones that reach
  * the Permissions, Safety limits or Reach & secrets areas, by their own area or
  * by what their input touches. Their approval cards cannot be granted from
- * Wi-Fi.
+ * the network.
  */
 import { describe, expect, it } from 'vitest';
 import { callRaisesPermissions } from '../permission-enforcement.js';

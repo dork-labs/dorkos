@@ -101,7 +101,7 @@ describe('who can reach and wake your agents in a space waits for the owner', ()
     }
   );
 
-  it('keeps connecting from Wi-Fi refused, with nothing held', async () => {
+  it('keeps connecting from the network refused, with nothing held', async () => {
     const res = await owner
       .call('post', '/api/community-connections', 'wifi')
       .send({ url: 'https://northwind.example.test', installName: 'Northwind desk' });

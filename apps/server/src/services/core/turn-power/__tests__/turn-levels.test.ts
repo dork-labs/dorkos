@@ -1,7 +1,7 @@
 /**
  * The level a turn runs at is recorded as it is sent and kept with each room post its author
  * writes. A turn answering a post runs at its own agent's level, whoever wrote it (DOR-3440): only
- * a Wi-Fi sign-in's hold on the post itself, or a teammate's chain, bounds it.
+ * a network sign-in's hold on the post itself, or a teammate's chain, bounds it.
  */
 import { afterEach, describe, it, expect } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
@@ -181,7 +181,7 @@ describe('the ceiling a room entry puts on the turn it starts (DOR-3440)', () =>
     expect(ceilingForEntries(REGISTRY, [{ id: fresh('e'), authorId: 'stranger' }])).toEqual({});
   });
 
-  it('holds a post a Wi-Fi sign-in wrote, and a burst holding one, to the runtime default', () => {
+  it('holds a post a network sign-in wrote, and a burst holding one, to the runtime default', () => {
     const held = fresh('e-wifi');
     noteEntryHeldToDefault(held);
     expect(ceilingForEntry(REGISTRY, { id: held, authorId: 'dorian' })).toEqual({
@@ -223,7 +223,7 @@ describe('a turn a continuation’s hold clamped (DOR-3203)', () => {
     expect(lastTurnHeld(chat)).toBe(true);
   });
 
-  it('is unlike a Wi-Fi hold, which marks the turn and records it as held', async () => {
+  it('is unlike a network hold, which marks the turn and records it as held', async () => {
     const chat = fresh('wifi-held');
     const db = createTestDb();
     setContinuationHoldDb(db);

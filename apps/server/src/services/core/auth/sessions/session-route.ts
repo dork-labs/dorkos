@@ -3,10 +3,10 @@
  * DOR-2969; ADR 261015-125850 rule 5).
  *
  * Every session records the way the sign-in that made it came in: this
- * computer, Wi-Fi, the own tunnel, managed remote access, any other network
+ * computer, the network, the own tunnel, managed remote access, any other network
  * path, or a hub. A cookie copied from one route and replayed on another (a
- * Wi-Fi cookie sent to the tunnel's address, a cookie from this computer sent
- * over Wi-Fi) then verifies as nobody, so the caller is asked to sign in again
+ * network cookie sent to the tunnel's address, a cookie from this computer sent
+ * over the network) then verifies as nobody, so the caller is asked to sign in again
  * there.
  *
  * - **Stamped, never sent.** The `route` column is a Better Auth session field
@@ -19,7 +19,7 @@
  *   scope the session came from code in this process and gets no route.
  * - **No route means this computer.** A session made before routes were
  *   recorded, or by in-process code, works only on `local`.
- * - **Wi-Fi sign-ins last 7 days at most**, counted from the sign-in, whatever
+ * - **Network sign-ins last 7 days at most**, counted from the sign-in, whatever
  *   use renews, and end after 12 hours unused (DOR-4744). **Every other device's sign-in lasts 90 days at most**
  *   (DOR-3172): use keeps one alive for 30 days at a time, but never past
  *   that, so a copied cookie cannot live forever. This computer's own
@@ -46,11 +46,11 @@ export const SESSION_ROUTES = ['local', 'wifi', 'tunnel', 'managed', 'network', 
 /** The route a person session was made on, and the only one it works on. */
 export type SessionRoute = (typeof SESSION_ROUTES)[number];
 
-/** How long a Wi-Fi sign-in lasts at most, from the moment it was made: 7 days. */
+/** How long a network sign-in lasts at most, from the moment it was made: 7 days. */
 export const WIFI_SESSION_MAX_SECONDS = 7 * 24 * 60 * 60;
 
 /**
- * How long a Wi-Fi sign-in may sit unused before it ends: 12 hours, on top of
+ * How long a network sign-in may sit unused before it ends: 12 hours, on top of
  * its 7-day limit. Counted on the server from {@link RoutedSession.lastActiveAt}.
  */
 export const WIFI_SESSION_IDLE_SECONDS = 12 * 60 * 60;
@@ -138,7 +138,7 @@ export interface RoutedSession {
 }
 
 /**
- * Whether a Wi-Fi sign-in has ended for lack of use: unused past
+ * Whether a network sign-in has ended for lack of use: unused past
  * {@link WIFI_SESSION_IDLE_SECONDS}, or never stamped. A code sign-in is
  * stamped when it is made (`checked-sign-in.ts`), so one with no use time was
  * made some other way, and ends.

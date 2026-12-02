@@ -14,7 +14,7 @@
  * | 3 | the first-API-request log line (`http/first-contact.ts`)                 |
  * | 4 | CORS, `hono/cors` over `http/cors-policy.ts`                             |
  * | 5 | `X-Content-Type-Options: nosniff`, also carried onto the raw response    |
- * | 6 | the `Host` allowlist on `/api` (`host-guard.ts`), then the Wi-Fi level   |
+ * | 6 | the `Host` allowlist on `/api` (`host-guard.ts`), then the network level   |
  * | 6b| the server's version on `/api`, and an old page's change refused (`app-version.ts`) |
  * | 7 | Better Auth, signed webhook ingress ({@link ApiChainOptions.beforeBodyParsing}) |
  * | 8 | body parsing (`http/request-body.ts`)                                    |
@@ -219,7 +219,7 @@ export function createApiApp(options: ApiChainOptions): Hono<ApiEnv> {
     await next();
   });
 
-  // The Wi-Fi level (`services/core/auth/sessions/wifi-level.ts`), ahead of Better Auth
+  // The network level (`services/core/auth/sessions/wifi-level.ts`), ahead of Better Auth
   // so its API key and sign-out endpoints are covered too.
   app.use(wifiLevelMiddleware());
   // A change from a page older than this server is refused before any route runs (DOR-5515).

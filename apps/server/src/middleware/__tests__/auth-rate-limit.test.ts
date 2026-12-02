@@ -317,7 +317,7 @@ describe('buildAuthRateLimiter', () => {
       });
     });
 
-    it('keeps Wi-Fi keyed by the socket peer, whatever X-Forwarded-For says', async () => {
+    it('keeps the network keyed by the socket peer, whatever X-Forwarded-For says', async () => {
       const limiter = buildAuthRateLimiter();
       currentLimiter = (c, next) => {
         markIngress(c.env.incoming, 'wifi');

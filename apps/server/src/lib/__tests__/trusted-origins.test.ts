@@ -477,7 +477,7 @@ describe('getTunnelOrigins / getTunnelHosts', () => {
 });
 
 // DOR-4132: the canvas browser reads this list to know this server by every name it answers to,
-// so it must be exactly the non-loopback half of the trust list. Real Wi-Fi and hub state, set the
+// so it must be exactly the non-loopback half of the trust list. Real network and hub state, set the
 // way their controllers set it; made-up names and addresses.
 describe('getOwnServingOrigins', () => {
   const mutable = env as { DORKOS_SERVER_ROLE?: string };
@@ -509,7 +509,7 @@ describe('getOwnServingOrigins', () => {
     resetHubServingStateForTests();
   });
 
-  it('names this server’s tunnel, Wi-Fi and hub addresses', () => {
+  it('names this server’s tunnel, network and hub addresses', () => {
     const own = getOwnServingOrigins();
     expect(own[0]).toBe('https://box.tail.ts.net');
     expect(own).toContain('http://studio.local:4242');

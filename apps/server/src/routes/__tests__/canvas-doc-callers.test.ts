@@ -4,7 +4,7 @@
  * route's access, behind the real `/api` chain. It takes the same caller as
  * every other route (the order `context.caller` is built by, and the room routes' ladder):
  *
- * - the person and the owner's Wi-Fi device act as the owner;
+ * - the person and the owner's network device act as the owner;
  * - an agent token acts as its own agent, bound to that token;
  * - a revoked agent token is refused: `401` on the document routes, and the
  *   file-save routes' own "not available", as they always answered it;
@@ -373,7 +373,7 @@ describe('canvas document callers, once an owner exists', () => {
     expect(await routes({ loginOn: true, cookie })).toEqual(OWNER_ANSWERS);
   });
 
-  it("lets the owner's Wi-Fi device read and write the document", async () => {
+  it("lets the owner's network device read and write the document", async () => {
     const wifi = await routes({ loginOn: true, cookie: wifiCookie, wifi: true });
     expect(wifi.channel).toEqual({ status: 200 });
     expect(wifi.events).toEqual({ status: 201 });

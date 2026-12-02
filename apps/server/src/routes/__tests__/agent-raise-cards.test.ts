@@ -376,7 +376,7 @@ describe('an agent adding someone who may approve on a chat connection', () => {
     expect(manager.updateConfig).not.toHaveBeenCalled();
   });
 
-  it('takes no yes from Wi-Fi', async () => {
+  it('takes no yes from the network', async () => {
     const asked = await agentAddsApprover();
     const res = await request(app('wifi'))
       .post(`/api/approvals/${asked.body.approvalId}/decision`)

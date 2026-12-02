@@ -30,7 +30,7 @@ import type { TurnOrigin } from '../origin/turn-origin.js';
 /** What a row stores when its sender's turn carried no teammate's chain. */
 const NO_BOUND = 'none';
 
-/** The bound a row stores beside its teammate's chain when its sender's turn held a Wi-Fi hold. */
+/** The bound a row stores beside its teammate's chain when its sender's turn held a network hold. */
 const CARRIED_HOLD = { carriedOutsider: true } as const;
 
 /**
@@ -41,7 +41,7 @@ const CARRIED_WORDS = { carriedWords: true } as const;
 
 /**
  * What a chat message row stores as its sender's bound (`ceilingJson`): a teammate's chain, the
- * sender's Wi-Fi hold, which the turn it starts carries as a mark (DOR-3561), never a cap, and
+ * sender's network hold, which the turn it starts carries as a mark (DOR-3561), never a cap, and
  * whether the sender's chat had read outside words, which the turn it starts is noted with
  * (DOR-4029). Kept on the row, so a message queued before a restart still carries them.
  *
@@ -99,7 +99,7 @@ function storedFlag(json: string, key: 'carriedOutsider' | 'carriedWords'): bool
 }
 
 /**
- * Whether a stored bound carries its sender's Wi-Fi hold on (DOR-3561). A row from before the
+ * Whether a stored bound carries its sender's network hold on (DOR-3561). A row from before the
  * hold was stored carries none.
  *
  * @param json - The row's `ceilingJson`.
@@ -163,7 +163,7 @@ export function rowsCeiling(
 }
 
 /**
- * Whether any sending row behind a queue row carries its sender's Wi-Fi hold on (DOR-3561).
+ * Whether any sending row behind a queue row carries its sender's network hold on (DOR-3561).
  *
  * @param rows - The chat message rows joined behind the queue row.
  */
@@ -181,7 +181,7 @@ export function rowsCarryWords(rows: readonly { ceilingJson: string }[]): boolea
 }
 
 /**
- * Whether a sender's Wi-Fi hold, or the outside words its chat read, keep its words out of another
+ * Whether a sender's network hold, or the outside words its chat read, keep its words out of another
  * chat's running turn: the running turn holds no hold (a running turn cannot be marked, DOR-3561)
  * or read none (DOR-4029). They wait for the next turn, which the row marks and notes at launch.
  *

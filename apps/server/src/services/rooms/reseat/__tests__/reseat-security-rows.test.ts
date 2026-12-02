@@ -23,6 +23,7 @@ import type { RankedAccount } from '../../../core/usage/account-ranking.js';
 import type { AccountUsageStore } from '../../../core/usage/account-usage-store.js';
 import type { RuntimeAccount } from '../../../core/usage/runtime-accounts.js';
 import { RoomSeatMover, type ReseatActivity, type SeatMoverDeps } from '../seat-mover.js';
+import { ruleOutlook } from './seat-mover.fixture.js';
 
 /** The stored `runtimes.claudeCode` block the account rules are read from. */
 let claudeCode: Record<string, unknown> = {};
@@ -85,7 +86,13 @@ function mover(overrides: Partial<SeatMoverDeps> = {}) {
   const settings = new Map<string, SessionSettings>();
   const activity: ReseatActivity[] = [];
   let n = 0;
+  const accounts: Pick<SeatMoverDeps, 'accountOf' | 'ranking'> = {
+    accountOf: async () => ({ id: 'claude4', label: 'claude4', usage: usage('claude4', true) }),
+    ranking: async () => [rankedRow('claude4', true), rankedRow('claude3')],
+    ...overrides,
+  };
   const m = new RoomSeatMover({
+    accountOutlook: ruleOutlook(accounts),
     rebind: () => true,
     runtimeOf: async () => 'claude-code',
     newSeatRuntime: async () => 'claude-code',

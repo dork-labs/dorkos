@@ -230,7 +230,7 @@ describe('the person bar at this computer, with an owner and no password asked',
         .post('/api/person-session')
         .set(appHeaders({ [INGRESS_HEADER]: 'wifi' }))
         .send({ password: PASSWORD });
-      // Wi-Fi always needs a sign-in at the gate, before this route is reached.
+      // The network always needs a sign-in at the gate, before this route is reached.
       expect(res.status).toBe(401);
       expect(cookiesOf(res)).toBe('');
     });

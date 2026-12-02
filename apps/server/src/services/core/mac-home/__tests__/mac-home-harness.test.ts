@@ -8,7 +8,7 @@
  * proved against the Mac's real key. The far computer is an agent computer
  * with no owner of its own, so it dials on its own fact (Security's C1): the
  * gate never reads the experiment, Remote Access or the owner check, and its
- * `canExpose()` stays false, so its tunnel, a non-loopback bind and Wi-Fi
+ * `canExpose()` stays false, so its tunnel, a non-loopback bind and the network
  * still refuse. Also G4 (the bearer is checked before anything) and M3 (the
  * experiment turned off ends the live connection).
  */
@@ -189,7 +189,7 @@ describe('an SSH-forward computer and its Mac home, with no hosted service', () 
       })
     ).resolves.toMatchObject({ ok: false, reason: 'exposure_not_allowed' });
     expect(ingressOpened).toEqual([]);
-    // Its Wi-Fi: the switch, even set on, is turned off and nothing listens.
+    // Its network: the switch, even set on, is turned off and nothing listens.
     const wifiWrites: boolean[] = [];
     const wifi = new LanAccess({
       readSetting: () => wifiWrites.at(-1) ?? true,

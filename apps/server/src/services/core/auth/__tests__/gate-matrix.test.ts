@@ -50,7 +50,7 @@ vi.mock('../index.js', () => ({
     },
   }),
   hasAnyUser: () => posture.owner,
-  // No database: a Wi-Fi sign-in's last use is not recorded here.
+  // No database: a network sign-in's last use is not recorded here.
   readAuthDb: () => undefined,
   verifyRequestAuth: async () => null,
 }));
@@ -295,7 +295,7 @@ describe('who counts as at this computer', () => {
     expect(isAtThisComputer(caller.facts)).toBe(caller.atThisComputer);
   });
 
-  it('never counts a tunnel, Wi-Fi, managed or relayed request, even under the container flag', () => {
+  it('never counts a tunnel, the network, managed or relayed request, even under the container flag', () => {
     posture.insecureBind = true;
     for (const ingress of ['wifi', 'own-tunnel', 'managed', 'relay'] as const) {
       expect(
@@ -415,8 +415,8 @@ describe('the container exception, as the sign-up hook asks it', () => {
 });
 
 /**
- * The Wi-Fi rows (F4 part 3, DOR-2969): one request per refused surface, for
- * every caller kind. Only the Wi-Fi caller is refused, and only by the Wi-Fi
+ * The network rows (F4 part 3, DOR-2969): one request per refused surface, for
+ * every caller kind. Only the network caller is refused, and only by the network
  * level; every other caller's answer is the gate's, unchanged above.
  */
 const WIFI_REFUSED_SURFACES: readonly [string, string, string][] = [
@@ -430,7 +430,7 @@ const WIFI_REFUSED_SURFACES: readonly [string, string, string][] = [
   ['sign-out-all', 'DELETE', '/api/devices/sessions'],
 ];
 
-describe('the Wi-Fi level: every refused surface × every caller kind', () => {
+describe('the network level: every refused surface × every caller kind', () => {
   beforeEach(() => {
     posture.ask = false;
     posture.owner = true;
@@ -462,7 +462,7 @@ describe('the Wi-Fi level: every refused surface × every caller kind', () => {
     }
   );
 
-  it('keeps chat and its streams for a Wi-Fi sign-in', () => {
+  it('keeps chat and its streams for a network sign-in', () => {
     const wifi = CALLERS.find((caller) => caller.name === 'Wi-Fi')!.facts;
     for (const [method, path] of [
       ['POST', '/api/sessions/s1/messages'],
