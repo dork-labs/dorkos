@@ -251,7 +251,8 @@ function markedAdapterSecretRefusal(
  * in its own threads, then every message. A save that moves a connection's mode,
  * or one channel's, further along this list lets more people in a group start
  * turns, so it is held as opening DMs is (DOR-5616). There is no "off" mode: a
- * channel is switched off by its own `enabled`.
+ * channel is switched off by its own `enabled`, and turning one on is held the
+ * same way ({@link channelSwitchRaises}).
  */
 export const GROUP_REPLY_ORDER = [
   'mention-only',
@@ -312,6 +313,58 @@ export function groupReplyRaises(
   return raises;
 }
 
+/** The per-channel overrides a config holds, as `{ channel: enabled }`. */
+function channelSwitches(config: Record<string, unknown> | undefined): Record<string, unknown> {
+  const overrides = config?.channelOverrides;
+  if (typeof overrides !== 'object' || overrides === null) return {};
+  return Object.fromEntries(
+    Object.entries(overrides as Record<string, unknown>).map(([channel, rule]) => [
+      channel,
+      (rule as { enabled?: unknown } | null)?.enabled,
+    ])
+  );
+}
+
+/** One channel a save turns on: off before, or not listed before. */
+export interface ChannelSwitchRaise {
+  readonly channel: string;
+  readonly from: 'off' | 'not listed';
+}
+
+/**
+ * Every channel a save turns on, read against what is stored (DOR-5616): a
+ * channel whose `enabled` goes from false to anything but false, and a channel
+ * the save newly lists that does not start off. Turning one off is not here. A
+ * save that doesn't name `channelOverrides` leaves them as stored.
+ *
+ * @param incoming - The connection settings as the request sends them.
+ * @param existing - The settings as stored, or none for a new connection.
+ */
+export function channelSwitchRaises(
+  incoming: Record<string, unknown>,
+  existing: Record<string, unknown> | undefined
+): ChannelSwitchRaise[] {
+  if (!Object.hasOwn(incoming, 'channelOverrides')) return [];
+  const before = channelSwitches(existing);
+  const after = channelSwitches(incoming);
+  return Object.keys(after).flatMap((channel): ChannelSwitchRaise[] => {
+    if (after[channel] === false) return [];
+    if (!Object.hasOwn(before, channel)) return [{ channel, from: 'not listed' }];
+    return before[channel] === false ? [{ channel, from: 'off' }] : [];
+  });
+}
+
+/** Whether a save widens who may start turns in groups: a wider reply mode, or a channel on. */
+function widensGroupReach(
+  incoming: Record<string, unknown>,
+  existing: Record<string, unknown> | undefined
+): boolean {
+  return (
+    groupReplyRaises(incoming, existing).length > 0 ||
+    channelSwitchRaises(incoming, existing).length > 0
+  );
+}
+
 /** A mode in plain words for a card. */
 function replyWords(mode: unknown): string {
   if (mode === 'mention-only') return 'Only when mentioned';
@@ -345,7 +398,8 @@ function grantEffect(
 ): ReturnType<typeof ownerGrantEffect> {
   const effect = ownerGrantEffect(incoming, existing, card);
   const raises = groupReplyRaises(incoming, existing);
-  if (raises.length === 0) return effect;
+  const switches = channelSwitchRaises(incoming, existing);
+  if (raises.length === 0 && switches.length === 0) return effect;
   const lists = effect.changes.length > 0;
   return {
     ...effect,
@@ -359,6 +413,11 @@ function grantEffect(
         from: replyWords(raise.from),
         to: replyWords(raise.to),
       })),
+      ...switches.map((on) => ({
+        what: `Group replies${shownChannel(on.channel)}`,
+        from: on.from === 'off' ? 'Off' : 'Not listed',
+        to: 'On',
+      })),
     ],
   };
 }
@@ -369,6 +428,7 @@ function grantState(config: Record<string, unknown> | undefined): string {
     ownerListState(config),
     config?.respondMode ?? DEFAULT_RESPOND_MODE,
     channelModes(config),
+    channelSwitches(config),
   ]);
 }
 
@@ -456,7 +516,7 @@ export function registerSettingRoutes(router: Hono<ApiEnv>, deps: SettingRouteDe
     const name = quotedName(label ?? type);
     const addedIds = addedListIds(config, undefined);
     const opensDms = opensDirectMessages(config, undefined);
-    const widensGroups = groupReplyRaises(config, undefined).length > 0;
+    const widensGroups = widensGroupReach(config, undefined);
     return runOrHold(
       c,
       {
@@ -512,7 +572,7 @@ export function registerSettingRoutes(router: Hono<ApiEnv>, deps: SettingRouteDe
     const addedIds = addedListIds(config, stored);
     // An unknown connection is the save's own 404.
     const opensDms = existing !== undefined && opensDirectMessages(config, stored);
-    const widensGroups = existing !== undefined && groupReplyRaises(config, stored).length > 0;
+    const widensGroups = existing !== undefined && widensGroupReach(config, stored);
     return runOrHold(
       c,
       {

@@ -179,3 +179,54 @@ describe('a lowering of a connection’s group reply mode', () => {
     expect(approvals.listPending()).toEqual([]);
   });
 });
+
+describe('turning a group channel on', () => {
+  beforeEach(() => {
+    stored = { ...stored, channelOverrides: { C01: { enabled: false }, C02: { enabled: true } } };
+  });
+  const turnOn = { channelOverrides: { C01: { enabled: true }, C02: { enabled: true } } };
+  const addOn = {
+    channelOverrides: { C01: { enabled: false }, C02: { enabled: true }, C03: {} },
+  };
+
+  it.each([
+    ['turning one back on', turnOn],
+    ['adding a channel that starts on', addOn],
+  ])('from an agent goes on the owner’s card for %s, and changes nothing', async (_l, config) => {
+    const res = await save(config, true);
+    expect(res.status).toBe(428);
+    expect(res.body.code).toBe('agent_raise_card');
+    const card = approvals.listPending()[0];
+    expect(approvals.fullDetail(card!.approvalId) ?? card?.detail).toContain('→ On');
+    expect(manager.updateConfig).not.toHaveBeenCalled();
+  });
+
+  it('from the owner is held for "Confirm it’s you", and changes nothing', async () => {
+    const res = await save(turnOn);
+    expect(res.status).toBe(428);
+    expect(res.body.code).toBe('step_up_required');
+    expect(manager.updateConfig).not.toHaveBeenCalled();
+  });
+
+  it('from an agent adding a connection with a channel on is refused', async () => {
+    const res = await request(app())
+      .post('/api/relay/adapters')
+      .set('Origin', ORIGIN)
+      .set(AGENT[0], AGENT[1])
+      .send({ type: 'slack', id: 'sl2', config: { channelOverrides: { C01: { enabled: true } } } });
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('owner_only');
+    expect(manager.addAdapter).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an agent', true],
+    ['the owner', false],
+  ])('turned off by %s applies at once', async (_label, asAgent) => {
+    const off = { channelOverrides: { C01: { enabled: false }, C02: { enabled: false } } };
+    const res = await save(off, asAgent);
+    expect(res.status).toBe(200);
+    expect(manager.updateConfig).toHaveBeenCalledOnce();
+    expect(approvals.listPending()).toEqual([]);
+  });
+});
