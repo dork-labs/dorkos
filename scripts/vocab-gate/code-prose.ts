@@ -34,7 +34,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import ts from 'typescript';
-import type { BannedTerm, Violation } from '../check-vocab-gate.ts';
+import type { BannedTerm, Violation } from '../check-vocab-gate.js';
 
 /** The waves this scope enforces. Wave 8 ("Wi-Fi", DOR-5135) is the only one so far. */
 export const CODE_PROSE_WAVES = new Set(['wave-8']);

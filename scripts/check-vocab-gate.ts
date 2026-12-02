@@ -179,7 +179,7 @@ import ts from 'typescript';
 import { readSpaceServer } from './lib/space-server.mjs';
 import { exitOnHelp } from './lib/gate-help.mjs';
 import { buttonLabel } from './vocab-gate/button-label.mjs';
-import { codeProseRoots, runCodeProseScan } from './vocab-gate/code-prose.ts';
+import { codeProseRoots, runCodeProseScan } from './vocab-gate/code-prose.js';
 
 /** `relative()`'s output with OS separators normalized to `/`, for portable path matching. */
 function toPosixRelative(from: string, to: string): string {
