@@ -93,6 +93,7 @@ import {
   agentsCreateAgentToolsDomain,
   runtimesAccountToolsDomain,
 } from '../operator/agent-tools/account-agent-capabilities.js';
+import { runtimesUsageBreakdownDomain } from '../operator/agent-tools/usage-breakdown-capability.js';
 import {
   CAPABILITY_SERVICES,
   type CapabilityService,
@@ -365,8 +366,13 @@ export function composeDorkOsCapabilityRegistry(
   // Unconditional too (C9b): the agent directory tools. Mesh has no switch, so they need no
   // service; with no registry (a failed start) each answers that the directory is off.
   domains.push(meshAgentToolsDomain);
-  // Unconditional too (C9b): the account tools and `create_agent`, which refuse with nothing wired.
-  domains.push(runtimesAccountToolsDomain, agentsCreateAgentToolsDomain);
+  // Unconditional too (C9b): the account tools and `create_agent`, which refuse with nothing wired,
+  // and who used an account's window (DOR-3590), which refuses the same way.
+  domains.push(
+    runtimesAccountToolsDomain,
+    runtimesUsageBreakdownDomain,
+    agentsCreateAgentToolsDomain
+  );
   // Unconditional too (C9b): the mini app builder tools. The extension system has no switch, so
   // they need no service; with no extension manager each answers that it is not available.
   domains.push(extensionBuilderToolsDomain);
@@ -461,6 +467,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     relayTraceAgentToolsDomain,
     meshAgentToolsDomain,
     runtimesAccountToolsDomain,
+    runtimesUsageBreakdownDomain,
     agentsCreateAgentToolsDomain,
     extensionBuilderToolsDomain,
     relayMessageAgentToolsDomain,

@@ -174,9 +174,11 @@ export const DORKOS_AGENT_TOOLS = new Set(
     'compact_my_session',
     // Account usage, and one idle account's own reading (DOR-3289 slice 1): no
     // turn runs, nothing is spent, the probe keeps its once-a-minute floor. In a
-    // held turn neither runs unasked (see isAutoAllowedCall).
+    // held turn neither runs unasked (see isAutoAllowedCall). Who used an account's
+    // window (DOR-3590) is the same read, split by agent and chat.
     'accounts_usage',
     'accounts_probe',
+    'accounts_usage_breakdown',
     // The agent's OWN connected-account grants, read so a run can find its access with nobody
     // there (DOR-3205). Never the execute tools. A stranger's turn asks; see own-connection-reads.
     ...OWN_CONNECTION_READS,
@@ -425,7 +427,7 @@ const CHAT_STOP_QUALIFIED = inSessionToolName(CHAT_STOP_TOOL);
 
 /** The account tools, which a turn held to a ceiling never runs unasked (DOR-3289). */
 const ACCOUNT_TOOLS_QUALIFIED: ReadonlySet<string> = new Set(
-  ['accounts_usage', 'accounts_probe'].map(inSessionToolName)
+  ['accounts_usage', 'accounts_probe', 'accounts_usage_breakdown'].map(inSessionToolName)
 );
 
 /**

@@ -2,7 +2,9 @@
  * The account and agent-creation tools as capabilities (spec
  * `computer-side-starts-alone` §5.1, C9b): `accounts_usage`, `accounts_probe`
  * and `create_agent` left the hand gate and Claude Code's folder, and the
- * registry now gates them on both MCP servers.
+ * registry now gates them on both MCP servers. `accounts_usage_breakdown`
+ * (DOR-3590) was born a capability, with no old gate id, in its own domain
+ * beside them (`./usage-breakdown-capability.ts`).
  *
  * What a person or an agent sees does not change:
  *
@@ -77,7 +79,9 @@ type McpTool = (typeof ACCOUNT_AGENT_TOOL_NAMES)[number];
  *
  * @param context - What the registry verified about this call.
  */
-function provenanceOf(context: CapabilityHandlerContext): TaskProvenanceResolver | undefined {
+export function provenanceOf(
+  context: CapabilityHandlerContext
+): TaskProvenanceResolver | undefined {
   if (context.mcpServer !== 'in-session') return undefined;
   const { sessionId, identity } = context;
   return () => ({

@@ -22,6 +22,7 @@ import {
   RELAY_MESSAGE_TOOL_NAMES,
 } from '../../../services/relay/agent-tools/relay-message-capabilities.js';
 import { START_SPIN_OFF_TOOL_NAMES } from '../../../services/core/operator/agent-tools/start-spin-off-capability.js';
+import { USAGE_BREAKDOWN_TOOL_NAMES } from '../../../services/core/operator/agent-tools/usage-breakdown-capability.js';
 import { LOOPBACK_HIDDEN_TOOL_NAMES } from '../loopback-hidden-tools.js';
 
 describe('the tools hidden from the loopback runtimes', () => {
@@ -33,6 +34,8 @@ describe('the tools hidden from the loopback runtimes', () => {
       TRACE_TOOL_NAMES,
       MESH_AGENT_TOOL_NAMES,
       ACCOUNT_TOOL_NAMES,
+      // Not converted, born a capability (DOR-3590), and hidden with the account tools.
+      USAGE_BREAKDOWN_TOOL_NAMES,
       CREATE_AGENT_TOOL_NAMES,
       EXTENSION_BUILDER_TOOL_NAMES,
       RELAY_MESSAGE_TOOL_NAMES,

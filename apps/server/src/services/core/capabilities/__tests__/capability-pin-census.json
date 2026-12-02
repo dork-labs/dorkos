@@ -298,6 +298,7 @@
   "runtimes.openrouter_sign_in_status tier=observe area=- audience=- mcp=-",
   "runtimes.probe_account_usage tier=act area=- audience=- mcp=in-session,external",
   "runtimes.read_account_usage tier=observe area=- audience=- mcp=in-session,external",
+  "runtimes.read_account_usage_breakdown tier=observe area=- audience=- mcp=in-session,external",
   "session-relay.devices tier=observe area=- audience=person mcp=-",
   "session-relay.end_presence tier=act area=- audience=person mcp=-",
   "session-relay.passkeys tier=observe area=- audience=person mcp=-",
