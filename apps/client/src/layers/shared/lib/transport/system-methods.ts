@@ -53,7 +53,7 @@ import type { RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
 import { MAX_CAPABILITY_LIMIT, type CapabilityCatalog } from '@dorkos/shared/capabilities';
 import type { TransportScanOptions, TransportScanEvent } from '@dorkos/shared/mesh-schemas';
 import { createTransportApiClient } from './api-client';
-import { fetchJSON, buildQueryString } from './http-client';
+import { fetchJSON } from './http-client';
 import { parseSSEStream } from './sse-parser';
 import { uploadFilesOverHttp } from './upload-methods';
 import { writeFileOverHttp } from './file-write-method';
@@ -262,8 +262,8 @@ export function createSystemMethods(baseUrl: string) {
       return (await api.call('health.get', {})) as HealthResponse;
     },
 
-    getConfig(): Promise<ServerConfig> {
-      return fetchJSON<ServerConfig>(baseUrl, '/config');
+    async getConfig(): Promise<ServerConfig> {
+      return api.call('config.get', {});
     },
 
     async updateConfig(patch: Record<string, unknown>): Promise<void> {
@@ -515,7 +515,7 @@ export function createSystemMethods(baseUrl: string) {
     },
 
     async stopTunnel(): Promise<void> {
-      await fetchJSON<{ ok: boolean }>(baseUrl, '/tunnel', { method: 'DELETE' });
+      await api.call('tunnel.delete', {});
     },
 
     // ── Admin ─────────────────────────────────────────────────────────────
@@ -594,9 +594,12 @@ export function createSystemMethods(baseUrl: string) {
       return answer.templates;
     },
 
-    getMcpConfig(projectPath: string, opts?: { runtime?: string }): Promise<McpConfigResponse> {
-      const qs = buildQueryString({ path: projectPath, runtime: opts?.runtime });
-      return fetchJSON<McpConfigResponse>(baseUrl, `/mcp-config${qs}`);
+    async getMcpConfig(
+      projectPath: string,
+      opts?: { runtime?: string }
+    ): Promise<McpConfigResponse> {
+      const query = { path: projectPath, ...(opts?.runtime && { runtime: opts.runtime }) };
+      return api.call('mcpConfig.get', { query });
     },
 
     // ── File Uploads ──────────────────────────────────────────────────────

@@ -37,6 +37,8 @@ export const HELD_WRITES = new Set([
   'put /api/heartbeats/triage-credits',
   'post /api/mcp-servers',
   'put /api/mcp-servers/{name}',
+  // Letting more agents run one of them holds mid-write (`routes/mcp-servers.ts`).
+  'patch /api/mcp-servers/{name}',
   // Making a program, and giving one more (DOR-5313).
   'post /api/programs',
   'patch /api/programs/{programId}',

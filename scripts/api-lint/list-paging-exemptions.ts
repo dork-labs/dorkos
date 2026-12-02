@@ -115,6 +115,11 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
     "One document file's latest 25 saves: a fixed window, read under the file's lock."
   ),
   e('/api/canvas/docs/{id}/routes', 'small-fixed', "One document's declared event routes."),
+  e(
+    '/api/config',
+    'small-fixed',
+    "This computer's settings: one view; its lists hold a few experiments and dismissals."
+  ),
   e('/api/config/backups', 'small-fixed', 'The few database backups kept on this computer.'),
   e(
     '/api/connectors/apps/{toolkit}/actions',
@@ -133,6 +138,7 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
   e('/api/health/deep', 'small-fixed', 'One row per setup check.'),
   e('/api/local-browser/handoff/state', 'small-fixed', "This computer's one browser hand-off."),
   e('/api/local-browser/state', 'small-fixed', 'One browser connection.'),
+  e('/api/mcp-config', 'small-fixed', "One folder's MCP servers for one runtime: the few set up."),
   e('/api/mcp-servers', 'small-fixed', 'The few MCP servers a person typed in for every agent.'),
   e('/api/mcp-servers/{name}/allows', 'small-fixed', "One server's standing yes per agent."),
   e('/api/models', 'small-fixed', 'The models a runtime offers: a short fixed list.'),

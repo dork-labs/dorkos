@@ -19,6 +19,8 @@ import { registerDiscoveryScanOpenApi } from './discovery-scan-openapi.js';
 import { registerLocalBrowserOpenApi } from '../../session/local-browser/openapi.js';
 import { registerConnectorHoldsOpenApi } from '../../connectors/execution/holds-openapi.js';
 import { registerRelayAdapterOpenApi } from './relay-adapters.js';
+import { registerHostSettingsOpenApi } from './host-settings-openapi.js';
+import { registerSignInStepsOpenApi } from './sign-in-steps-openapi.js';
 import { registerConnectorExclusionsOpenApi } from '../../connectors/access/exclusions-openapi.js';
 import {
   registerHubComputerStreamOpenApi,
@@ -77,7 +79,21 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
  *
  * @param registry - The server's OpenAPI registry.
  */
-export function registerStreamOpenApi(registry: OpenAPIRegistry): void {
+function registerStreamOpenApi(registry: OpenAPIRegistry): void {
   registerHubComputerStreamOpenApi(registry, RelayedSessionStreamFrameSchema);
   registerServedStreamsOpenApi(registry);
+}
+
+/**
+ * Register what must come after the legacy registry and the capabilities: the
+ * event streams ({@link registerStreamOpenApi}), then the domain paths that
+ * reuse schemas those first describe. A component takes the form of the first
+ * operation that uses it, so theirs stands.
+ *
+ * @param registry - The server's OpenAPI registry.
+ */
+export function registerLateDomainOpenApi(registry: OpenAPIRegistry): void {
+  registerStreamOpenApi(registry);
+  registerHostSettingsOpenApi(registry);
+  registerSignInStepsOpenApi(registry);
 }

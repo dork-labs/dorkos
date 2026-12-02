@@ -61,7 +61,6 @@
  * | `POST`   | `/api/agents/{agentId}/pause`                           | `agents.pause`                                    |
  * | `POST`   | `/api/auth/revoke-session`                              | `auth.revokeSession`                              |
  * | `POST`   | `/api/hub/computers/link-code` (a named segment)        | `hub.createComputersLinkCode`                     |
- * | `POST`   | `/api/remote-access/close`                              | `remoteAccess.close`                              |
  * | `PATCH`  | `/api/config`                                           | `config.update`                                   |
  * | `DELETE` | `/api/config/backups/{name}`                            | `config.deleteBackups`                            |
  *
