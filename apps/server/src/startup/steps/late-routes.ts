@@ -145,7 +145,7 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
   // from the Hono `/api` app (`http/hono-api.ts`), which reads this.
   deps.profile = {
     avatars: new LocalAvatarStore(dorkHome),
-    caller: (request, access) => resolveCaller(request, access),
+    caller: (request, access) => resolveCaller(request, access, 'profile'),
     authors: roomAuthors,
     ownerAccount: () => readOwnerAccount(),
     setAccountImage: (userId, imageUrl) => setUserImage(userId, imageUrl),

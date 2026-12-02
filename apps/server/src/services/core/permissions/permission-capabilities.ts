@@ -49,7 +49,6 @@ import {
 } from '@dorkos/shared/permissions';
 import { APPROVAL_REQUEST_REASON_MAX_LENGTH } from '@dorkos/shared/approval-schemas';
 import type { ActionConsent, McpServerId } from '@dorkos/shared/capabilities';
-
 import {
   movedToolOf,
   permissionGateSources,
@@ -66,6 +65,7 @@ import {
 } from '../capabilities/capability-definition.js';
 import { agentRequestWriter, agentWriter } from './permission-history.js';
 import { PermissionError, type PermissionService } from './permission-service.js';
+import { sessionAccountFacts } from '../member-checks/member-directory.js';
 
 /**
  * Extend the shared dependency bag with the permission write owner, so an
@@ -353,7 +353,7 @@ async function requestAccess(
   return registry.invoke(target.id, input.arguments, {
     identity,
     ...(context.agentIdentityPresented ? { agentIdentityPresented: true } : {}),
-    ...(context.userId ? { userId: context.userId } : {}),
+    ...sessionAccountFacts(context),
     ...(context.sessionId ? { sessionId: context.sessionId } : {}),
     ...(context.cwd ? { cwd: context.cwd } : {}),
     ...(context.serverPrincipal ? { serverPrincipal: context.serverPrincipal } : {}),

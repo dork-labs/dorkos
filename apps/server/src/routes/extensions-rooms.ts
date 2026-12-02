@@ -139,7 +139,7 @@ export function registerExtensionRoomRoutes(
     if (!asksForRooms(record)) return sdkRefusal(c, 'room_not_allowed', NO_ROOMS_DECLARED);
     let resolved: ReturnType<typeof resolveCallerViewer>;
     try {
-      resolved = resolveCallerViewer(facts, callerAccessOf(c.req.method));
+      resolved = resolveCallerViewer(facts, callerAccessOf(c.req.method), 'extension-rooms');
     } catch {
       return sdkRefusal(c, 'person_required', 'Only the person can use a mini app’s rooms.');
     }
@@ -332,7 +332,7 @@ export function registerExtensionRoomRoutes(
     }
     // Only rooms the person is in: a mini app reads with the person's own
     // membership, so a room they cannot read would grant nothing but noise.
-    const viewer = resolveCallerViewer(honoRequestFacts(c)).viewer();
+    const viewer = resolveCallerViewer(honoRequestFacts(c), 'write', 'extension-rooms').viewer();
     const service = getRoomService();
     const unknown = body.data.roomIds.filter((roomId) => {
       try {

@@ -48,7 +48,7 @@ export function enterG8a(world: ParityWorld, cell: ParityCell, door: G8aDoor) {
   setRoomService(service);
   const author =
     door === 'route'
-      ? resolveCaller(requestFactsOf(cell, 'GET'), 'read')
+      ? resolveCaller(requestFactsOf(cell, 'GET'), 'read', 'room-route')
       : callerAuthor(service, capabilityContextOf(cell, 'GET'));
   const room = (id: string, members: string[]) =>
     store.createRoom(
