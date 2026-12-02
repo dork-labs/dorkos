@@ -1,5 +1,5 @@
 /** First discovery and first Send use the same registered home and installed revision. */
-import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MeshCore } from '@dorkos/mesh';
@@ -118,6 +118,14 @@ it('lists and dispatches the registered OpenCode agent’s first selected comman
   });
   const [entry] = await installFixture(root, dorkHome, workspace, 1);
   const reference = installedCommandReference(entry!);
+  for (const name of [COMMAND, 'report-summary']) {
+    const skill = join(workspace, '.agents', 'skills', name);
+    await mkdir(skill, { recursive: true });
+    await writeFile(
+      join(skill, 'SKILL.md'),
+      `---\nname: ${name}\ndescription: Draft a summary.\n---\n\nUse plain language.\n`
+    );
+  }
   const allocation = await harness
     .call('post', '/api/session-locations/chats')
     .send({ kind: 'registered-agent', agentId: agent.id });
@@ -136,6 +144,20 @@ it('lists and dispatches the registered OpenCode agent’s first selected comman
   expect(await rows({})).toEqual([]);
   expect(await rows({ cwd: root })).toEqual([]);
   expect(await rows({ cwd: workspace, runtime: 'claude-code' })).toEqual([]);
+  const menu = await harness
+    .call('get', '/api/commands')
+    .query({ sessionId: draftId, cwd: workspace });
+  expect(menu.status).toBe(200);
+  const names = menu.body.commands as { fullCommand: string; packageCommandReference?: string }[];
+  expect(names.filter((row) => row.fullCommand === '/' + COMMAND)).toEqual([
+    expect.objectContaining({ packageCommandReference: reference }),
+  ]);
+  expect(names.find((row) => row.fullCommand === '/report-summary')).toMatchObject({
+    description: 'Draft a summary.',
+  });
+  expect(names.find((row) => row.fullCommand === '/report-summary')).not.toHaveProperty(
+    'packageCommandReference'
+  );
   const choices = await rows({ cwd: workspace });
   const selected = choices.find(
     (row: { fullCommand: string }) => row.fullCommand === '/' + COMMAND

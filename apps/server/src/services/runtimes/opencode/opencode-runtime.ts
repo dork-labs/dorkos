@@ -94,10 +94,10 @@ import {
 } from './sessions/session-mapper.js';
 import { OpenCodeToolTurnContext } from './tool-turn/context.js';
 import {
-  installedCommandRegistry,
   prepareInstalledCommand,
   resolveInstalledCommand,
 } from './messaging/installed-command-dispatch.js';
+import { openCodeSkillMenu } from './messaging/skill-menu.js';
 import { releaseCommandRequest, type OpenCodeCommandRequest } from './tool-turn/command-request.js';
 import { dispatchOpenCodePrompt, type PromptDispatch } from './tool-turn/prompt.js';
 import { isHostTurnEvent } from './tool-turn/host-events.js';
@@ -1281,9 +1281,9 @@ export class OpenCodeRuntime implements AgentRuntime {
     return this.provider.installedCommands ? resolveInstalledCommand(cwd, name) : undefined;
   }
 
-  /** A local chat lists its verified installed commands without starting the sidecar. */
-  async getCommands(_refresh?: boolean, cwd?: string) {
-    return installedCommandRegistry(this.provider.installedCommands ? cwd : undefined);
+  /** List a local chat's skills and installed commands without starting the sidecar. */
+  async getCommands(_refresh?: boolean, cwd?: string, agentPath?: string) {
+    return openCodeSkillMenu(this.provider.installedCommands ? cwd : undefined, agentPath);
   }
 
   // --- MCP (read-only status + managed injection, delegated to OpenCodeMcpManager) ---
