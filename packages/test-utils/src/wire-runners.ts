@@ -21,15 +21,34 @@ import {
   wireReport,
 } from './wire-runner-pieces.js';
 import { bootOverWire, uncheckedInProcess, uncheckedOverWire } from './wire-runner-raw.js';
+import { InProcessStreams } from './wire-runner-streams.js';
 import type {
+  HomeParts,
   InProcessEnd,
   InProcessParts,
   OverWireParts,
   WireComputerView,
   WireEnds,
+  WireReadChannel,
+  WireReadServer,
   WireRunner,
   WireStart,
 } from './wire-conformance.js';
+
+/** A home's forwarding runtime over whichever channel is current (step W8). */
+function forwardingOver(
+  parts: HomeParts,
+  home: HomeProcess,
+  channel: () => WireReadChannel | null
+): WireEnds['forwarding'] {
+  return (runtimeType, folders = []) =>
+    parts.forwarding({
+      channel,
+      bootId: () => home.state.latest(WIRE_COMPUTER_ID)?.bootId ?? null,
+      runtimeType,
+      folders,
+    });
+}
 
 /** The boot a restarted computer process reports: a new process, a new boot. */
 const RESTARTED_BOOT = '01KJXYKJYW4N8QGQ5W4GB6YB01';
@@ -59,6 +78,12 @@ class InProcessConnection {
   readonly computer: ReturnType<InProcessParts['computerLink']>;
   readonly link: NonNullable<ReturnType<InProcessParts['homeLink']>>;
   readonly end: InProcessEnd;
+  /** The computer's read server, when the case gave it something to read (W8). */
+  readonly reads: WireReadServer | null;
+  /** Every frame the read server was handed. */
+  readonly readsHandled: unknown[] = [];
+  /** The home's open reads and streams on this connection (W8). */
+  readonly streams: InProcessStreams;
 
   constructor(
     private readonly parts: InProcessParts,
@@ -75,8 +100,14 @@ class InProcessConnection {
       close: () => this.homeClosed(),
     };
     const report = wireReport(options);
+    this.reads = options.reads ? parts.readServer(options.reads) : null;
     // The hello the real dialer would send, read by both ends.
-    const hello = parts.computerHello(options.computer, pinRole, report);
+    const hello = parts.computerHello(options.computer, pinRole, report, this.reads?.features());
+    this.streams = new InProcessStreams(
+      this.toComputer,
+      () => (this.homeUp ? this.link.agreed : []),
+      () => hello
+    );
     this.computer = parts.computerLink(hello, pinRole, this.toHome, report);
     this.link =
       parts.homeLink(hello, home.fake, this.toComputer, homeRole, home.state, this.end) ??
@@ -90,7 +121,14 @@ class InProcessConnection {
   readonly toComputer = (text: string): boolean => {
     if (!this.homeUp) return false;
     this.queue.push(() => {
-      if (this.computerUp && this.computer.read(text).kind === 'close') this.computerClosed();
+      if (!this.computerUp) return;
+      const read = this.computer.read(text);
+      if (read.kind === 'close') return this.computerClosed();
+      const frame = read.frame as { type?: string; streamId?: string } | undefined;
+      if (read.kind === 'web' && frame?.type === 'stream.close') this.reads?.stop(frame.streamId!);
+      if (read.kind !== 'read' || !this.reads) return;
+      this.readsHandled.push(read.frame);
+      this.reads.handle(read.frame as never, (out) => this.toHome(JSON.stringify(out)));
     });
     return true;
   };
@@ -100,7 +138,10 @@ class InProcessConnection {
     if (!this.computerUp) return false;
     this.sent += 1;
     this.queue.push(() => {
-      if (this.homeUp && this.link.read(text).kind === 'close') this.homeClosed();
+      if (!this.homeUp) return;
+      const read = this.link.read(text);
+      if (read.kind === 'close') this.homeClosed();
+      else if (read.kind === 'frame') this.streams.deliver(read.frame);
     });
     return true;
   };
@@ -114,6 +155,7 @@ class InProcessConnection {
   drop(): void {
     this.computerUp = false;
     this.computer.closeAll();
+    this.reads?.closeAll();
     this.queue.length = 0;
     this.endHome();
   }
@@ -132,6 +174,7 @@ class InProcessConnection {
   private computerClosed(): void {
     this.computerUp = false;
     this.computer.closeAll();
+    this.reads?.closeAll();
     this.queue.push(() => this.endHome());
   }
 
@@ -141,12 +184,14 @@ class InProcessConnection {
     this.queue.push(() => {
       this.computerUp = false;
       this.computer.closeAll();
+      this.reads?.closeAll();
     });
   }
 
   private endHome(): void {
     if (!this.homeUp) return;
     this.homeUp = false;
+    this.streams.closeAll();
     this.parts.homeClosed(this.home.state, this.end);
   }
 }
@@ -222,6 +267,10 @@ export function inProcessRunner(parts: InProcessParts): WireRunner {
           all.push(current);
         },
         stop: () => home.state.stop(),
+        forwarding: forwardingOver(parts, home, () =>
+          current.homeUp ? current.streams.channel() : null
+        ),
+        readsHandled: () => all.flatMap((one) => one.readsHandled),
       };
       return ends;
     },
@@ -243,6 +292,7 @@ export function overWireRunner(parts: OverWireParts): WireRunner {
       let opts = options;
       let home = new HomeProcess(parts, options);
       const wires: Wire[] = [];
+      const handled: unknown[] = [];
       const identity = wireIdentity(options);
       /** One computer process: its dialer and the wire it last dialled on. */
       const process = (start: WireStart) => {
@@ -253,12 +303,14 @@ export function overWireRunner(parts: OverWireParts): WireRunner {
           homeEnd = parts.home(wire.hub, home.fake, wireIdentity(start), home.state);
           return wire.computer;
         };
+        const reads = start.reads ? parts.readServer(start.reads) : undefined;
         const computer = parts.computer(
           connect,
           fakeComputer(start.computer),
           start.now,
           identity,
-          wireReport(start)
+          wireReport(start),
+          reads ? watched(reads, handled) : undefined
         );
         let handshake = 0;
         const dial = () => {
@@ -337,11 +389,29 @@ export function overWireRunner(parts: OverWireParts): WireRunner {
           current.dial();
         },
         stop: () => home.state.stop(),
+        forwarding: forwardingOver(parts, home, () => {
+          const end = current.homeEnd();
+          return end?.connected ? end.channel() : null;
+        }),
+        readsHandled: () => handled,
       };
       return ends;
     },
     boot: async (options) => bootOverWire(parts, options),
     startUnchecked: async (options) =>
       uncheckedOverWire(parts, options, new HomeProcess(parts, options)),
+  };
+}
+
+/** A read server that notes each frame it is handed. */
+function watched(server: WireReadServer, handled: unknown[]): WireReadServer {
+  return {
+    features: () => server.features(),
+    handle: (frame, emit) => {
+      handled.push(frame);
+      server.handle(frame, emit);
+    },
+    stop: (streamId) => server.stop(streamId),
+    closeAll: () => server.closeAll(),
   };
 }

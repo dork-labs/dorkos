@@ -9,7 +9,7 @@
  * closes its connection. The role is the pin's, from the home's signed link
  * answer (step W2): a home cannot make a linked Mac an agent computer later.
  *
- * An agent computer that named one reads with `AgentComputerWebFrameSchema` and:
+ * An agent computer that named one reads with `HomeToAgentComputerFrameSchema` and:
  *
  * - accepts the home's `features` frame only as the first sealed frame after
  *   its `finish`, and only once; a second one, or one after any other frame,
@@ -33,12 +33,16 @@
  * port, so its pin refuses `session.send`, `session.interrupt` and
  * `interaction.respond` (invariant N1).
  *
+ * The reads (step W8) go to the computer's read server, each only once both
+ * sides named it. With `session.snapshot` agreed, `session.stream` goes there
+ * too and carries the raw stream: a computer names the reads only while it
+ * serves that stream, so the two always come together.
+ *
  * @module services/core/session-relay/wire-clients/hub-features
  */
 import { monotonicFactory } from 'ulidx';
 import {
   AGENT_COMPUTER_RELAY_FEATURES,
-  AgentComputerWebFrameSchema,
   encodeRelayCallFrame,
   missingRelayCallFeature,
   parseRelayCallResult,
@@ -62,6 +66,8 @@ import {
 } from '@dorkos/shared/wire/features';
 import type { ComputerRole } from '@dorkos/shared/wire/link';
 import { COMPUTER_STATUS_REFUSED, type ComputerStatusCall } from '@dorkos/shared/wire/status';
+import { HomeToAgentComputerFrameSchema, READ_FEATURES, isReadOp } from '@dorkos/shared/wire/reads';
+import type { AgentComputerReadFrame } from '../agent-computer-server.js';
 import { AGENT_COMPUTER_CAPPED_CALLS } from '@dorkos/shared/wire/limits';
 import { CallLanes } from './call-lanes.js';
 import { StatusReporter, type ComputerReportSource } from './status-reporter.js';
@@ -134,10 +140,12 @@ export const COMPUTER_REPORT_FEATURES = [
 export function helloFeatures(
   served: readonly string[],
   role: ComputerRole,
-  report: (() => ComputerReportSource | null) | undefined
+  report: (() => ComputerReportSource | null) | undefined,
+  reads: readonly string[] = []
 ): string[] {
-  const reports = role === 'agent-computer' && (report?.() ?? null) !== null;
-  return reports ? [...new Set([...served, ...COMPUTER_REPORT_FEATURES])] : [...served];
+  if (role !== 'agent-computer') return [...served];
+  const reports = (report?.() ?? null) !== null ? COMPUTER_REPORT_FEATURES : [];
+  return [...new Set([...served, ...reports, ...reads])];
 }
 
 /** A call's outcome: the checked answer body, or why there is none. */
@@ -149,6 +157,8 @@ export type HubFrameRead =
   | { kind: 'web'; frame: RelayWebFrame }
   /** Answer the home with this frame. */
   | { kind: 'reply'; frame: RelayComputerFrame }
+  /** A read, or a raw stream, for the computer's read server. */
+  | { kind: 'read'; frame: AgentComputerReadFrame }
   /** Taken care of here. */
   | { kind: 'handled' }
   /** Close the connection. */
@@ -219,7 +229,7 @@ export class HubFeatureLink {
   read(inner: string): HubFrameRead {
     const first = !this.heard;
     this.heard = true;
-    const schema = this.speaks ? AgentComputerWebFrameSchema : RelayWebFrameSchema;
+    const schema = this.speaks ? HomeToAgentComputerFrameSchema : RelayWebFrameSchema;
     const frame = decodeRelayFrame(inner, schema);
     if (!frame) return { kind: 'close' };
     if (frame.type === 'request' && this.role === 'agent-computer') {
@@ -239,14 +249,22 @@ export class HubFeatureLink {
         this.settle(frame);
         return { kind: 'handled' };
       case 'cancel':
-        // No home request is served here yet, so there is nothing to give up.
+        // A read is given up by `stream.close`; no home request is given up by `cancel` yet.
         return this.agreedSet.includes('call.cancel') ? { kind: 'handled' } : { kind: 'close' };
       case 'request': {
         const op = frame.request.op;
+        if (isReadOp(op)) {
+          return this.agreedSet.includes(READ_FEATURES[op])
+            ? { kind: 'read', frame: frame as AgentComputerReadFrame }
+            : this.replyError(frame.id, wireFeatureRefusal(READ_FEATURES[op]));
+        }
+        if (op === 'session.stream' && this.agreedSet.includes('session.snapshot')) {
+          return { kind: 'read', frame: frame as AgentComputerReadFrame };
+        }
         if (!(AGENT_COMPUTER_RELAY_FEATURES as readonly string[]).includes(op)) {
           return { kind: 'web', frame: frame as RelayWebFrame };
         }
-        // No agent-computer request is served yet, agreed or not.
+        // No other agent-computer request is served yet, agreed or not.
         return this.replyError(frame.id, wireFeatureRefusal(op as AgentComputerFeature));
       }
       default:

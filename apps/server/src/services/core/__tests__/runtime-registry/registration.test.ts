@@ -5,12 +5,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import { createTestDb } from '@dorkos/test-utils/db';
+import { RuntimeRegistry } from '../../runtime-registry.js';
 import {
-  RuntimeRegistry,
   applyConfiguredDefaultRuntime,
   applyAndWatchConfiguredDefaultRuntime,
   registerOptionalRuntime,
-} from '../../runtime-registry.js';
+} from '../../runtime-seam/runtime-defaults.js';
 import { logger } from '../../../../lib/logger.js';
 import { createMockRuntime } from './runtime-registry.fixtures.js';
 

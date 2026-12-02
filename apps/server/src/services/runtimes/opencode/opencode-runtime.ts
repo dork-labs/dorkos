@@ -52,7 +52,7 @@ import type {
   SessionOpts,
   MessageOpts,
   CommandIntentOpts,
-  SseResponse,
+  LockHolder,
   SessionSettingsPort,
   ToolDecisionOptions,
   AgentRegistryPort,
@@ -1197,7 +1197,7 @@ export class OpenCodeRuntime implements AgentRuntime {
 
   // --- Session locking ---
 
-  acquireLock(sessionId: string, clientId: string, res: SseResponse, token?: symbol): boolean {
+  acquireLock(sessionId: string, clientId: string, res: LockHolder, token?: symbol): boolean {
     return this.locks.acquireLock(sessionId, clientId, res, token);
   }
 

@@ -22,7 +22,14 @@ import type { RoomWithRoster } from '@dorkos/shared/room-schemas';
 import type { AuthorRegistry } from '../author-registry.js';
 import type { RoomService } from '../room-service.js';
 import type { RoomStore } from '../room-store.js';
-import { createSessionWorkSource } from '../welcome-back/work-source.js';
+import { createSessionWorkSource, type RecentChats } from '../welcome-back/work-source.js';
+import { listRecentSessions } from '../../session/catalog/recent-sessions.js';
+
+/** The chat list read startup hands in, over these runtimes. */
+const listedBy =
+  (runtimes: AgentRuntime[]): RecentChats =>
+  async (agentPaths, limit) =>
+    (await listRecentSessions({ runtimes, agentPaths, limit })).sessions;
 import type { WelcomeBackWorkSource } from '../welcome-back/greeter.js';
 import { agentLookupFor, createRoomHarness } from './room-test-harness.js';
 
@@ -84,7 +91,7 @@ describe('what the welcome-back source counts as news', () => {
     return createSessionWorkSource({
       store,
       authors,
-      runtimes: () => [runtimeReturning(byDir)],
+      recentChats: listedBy([runtimeReturning(byDir)]),
     });
   }
 
@@ -185,7 +192,7 @@ describe('what the welcome-back source counts as news', () => {
   });
 
   it('reads nothing at all when no runtime can answer', async () => {
-    const source = createSessionWorkSource({ store, authors, runtimes: () => [] });
+    const source = createSessionWorkSource({ store, authors, recentChats: listedBy([]) });
 
     expect(await source.since({ roomId: room.id, since: LEFT_AT })).toEqual([]);
   });

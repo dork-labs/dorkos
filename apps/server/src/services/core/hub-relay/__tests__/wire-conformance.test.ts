@@ -20,8 +20,10 @@ import {
   wireBootKey,
   wireConformance,
   type WireHomeState,
+  type WireForwardingOptions,
   type WireIdentity,
   type WireParts,
+  type WireReadBacking,
   type WireRecordLog,
   type WireReport,
   type WireRole,
@@ -41,6 +43,12 @@ import { HubRelayRegistry } from '../hub-relay-registry.js';
 import { LinkedComputerSchema } from '../computer-store.js';
 import { recordedConnection } from '../relay-endpoint.js';
 import { rawComputerOn } from './raw-computer.js';
+import { AgentComputerReadServer } from '../../session-relay/agent-computer-server.js';
+import { SessionLockManager } from '../../../session/session-lock.js';
+import { ForwardingRuntime } from '../forwarding-runtime/forwarding-runtime.js';
+import { connectionChannel } from '../forwarding-runtime/forwarding-runtimes.js';
+import { ReadSlots } from '../forwarding-runtime/read-slots.js';
+import type { ReadChannel } from '../forwarding-runtime/read-channel.js';
 
 const ORIGIN = 'https://home.example.test';
 const LATER = '2099-01-01T00:00:00.000Z';
@@ -141,9 +149,45 @@ const keysOf = (identity: WireIdentity) => ({
 const homeState = (now: (() => number) | undefined, records: WireRecordLog) =>
   new TestHome(now, records);
 
+/** The computer's real read server, over a case's runtimes and chats (step W8). */
+const readServer = (backing: WireReadBacking) =>
+  new AgentComputerReadServer({
+    runtime: (type) => backing.runtimes[type] ?? null,
+    locate: async (sessionId) => {
+      const chat = backing.chats[sessionId];
+      const runtime = chat ? backing.runtimes[chat.runtime] : undefined;
+      return chat && runtime
+        ? {
+            runtime,
+            cwd: chat.cwd,
+            internalId: sessionId,
+            ctx: { cwd: chat.cwd, permissionMode: 'default' },
+          }
+        : null;
+    },
+    folder: async (cwd) => cwd,
+  });
+
+/** The home's real forwarding runtime, over a case's channel (step W8). */
+const forwarding = (options: WireForwardingOptions) =>
+  new ForwardingRuntime({
+    hostId: '01KJXYKJYW4N8QGQ5W4GB6YH05',
+    runtimeType: options.runtimeType,
+    computerName: () => 'Build box',
+    channel: options.channel as () => ReadChannel | null,
+    present: () => options.channel() !== null,
+    bootId: options.bootId,
+    reportedFolders: () => options.folders,
+    slots: new ReadSlots(),
+    locks: new SessionLockManager(),
+    boundTo: () => null,
+  });
+
 const parts: WireParts = {
   inProcess: {
     homeState,
+    readServer,
+    forwarding,
     homeLink: (hello, calls, send, role, state, end) => {
       const home = homeOf(state);
       const options = { ...recordedConnection(recordAs(role), EXPERIMENT_ON), calls, home };
@@ -160,13 +204,15 @@ const parts: WireParts = {
       return link;
     },
     homeClosed: (state, end) => homeOf(state).registry.forget(end),
-    computerHello: (served, role, report) =>
-      helloFeatures(served, role, () => (report ? reportOf(report) : null)),
+    computerHello: (served, role, report, reads) =>
+      helloFeatures(served, role, () => (report ? reportOf(report) : null), reads),
     computerLink: (named, role, send, report) =>
       new HubFeatureLink(named, role, { send, report: report ? reportOf(report) : null }),
   },
   overWire: {
     homeState,
+    readServer,
+    forwarding,
     home: (socket, calls, identity, state) => {
       const key = keysOf(identity).home;
       const home = homeOf(state);
@@ -180,9 +226,17 @@ const parts: WireParts = {
         onClose: (closed) => home.registry.forget(closed),
       });
       home.registry.notePending(connection);
-      return connection;
+      return {
+        get connected() {
+          return connection.connected;
+        },
+        get agreedFeatures() {
+          return connection.agreedFeatures;
+        },
+        channel: () => connectionChannel(connection),
+      };
     },
-    computer: (connect, server, now, identity, report) => {
+    computer: (connect, server, now, identity, report, reads) => {
       const pin = pinAs(identity.pinRole);
       const dialer = new RelayDialer({
         readPin: () => pin,
@@ -190,6 +244,7 @@ const parts: WireParts = {
         computerKey: () => keysOf(identity).computer,
         appVersion: '0.143.0',
         server,
+        ...(reads ? { reads: reads as unknown as AgentComputerReadServer } : {}),
         connect,
         now,
         report: () => (report ? reportOf(report) : null),

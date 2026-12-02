@@ -21,6 +21,7 @@ import {
   onConnectionPromoted,
 } from './hub-relay-registry.js';
 import { HubViewerTracker } from './viewer-tracker.js';
+import { forwardingRuntimes } from './forwarding-runtime/index.js';
 
 export {
   HUB_RELAY_MAX_COMPUTERS,
@@ -91,6 +92,14 @@ export {
   type HubRelayWake,
 } from './computer-waker.js';
 export { HubViewerTracker, type ViewerCountTarget } from './viewer-tracker.js';
+export {
+  FORWARDING_TYPE_PREFIX,
+  ForwardingRuntime,
+  RemoteRuntimeError,
+  forwardingRuntimes,
+  type ForwardingWiring,
+  type LockBook,
+} from './forwarding-runtime/index.js';
 
 /**
  * The hub's open chat streams per computer. Each computer's live connection is
@@ -134,5 +143,6 @@ export async function forgetLinkedComputer(
 ): Promise<boolean> {
   const was = await unlinkComputer(computerId, dorkHome);
   dropComputerConnection(computerId);
+  forwardingRuntimes.forget(computerId);
   return was;
 }

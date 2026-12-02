@@ -27,6 +27,7 @@ import { createDb, runMigrations, type Db } from '@dorkos/db';
 import { MeshCore } from '@dorkos/mesh';
 import { frontDoorListener } from './http/front-door.js';
 import { composeFrontDoor } from './http/hono-api.js';
+import { recentChats, wireChatReads } from './startup/reads/chat-reads.js';
 import { MainRequestAdmission } from './services/core/lifecycle/main-request-admission.js';
 import { initBoundary } from './lib/boundary.js';
 import { logger } from './lib/logger.js';
@@ -185,7 +186,8 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
   // The rooms graph. `/api/rooms` is mounted unconditionally,
   // so without this every room route answers 500 ("RoomService not initialized")
   // — including the SSE stream a rooms eval collects.
-  const rooms = createRoomSubsystem({ db });
+  const rooms = createRoomSubsystem({ db, recentChats });
+  wireChatReads();
   setRoomService(rooms.service);
   setRoomInternals(rooms.bridges, rooms.authors);
   setRoomAttachmentStores({

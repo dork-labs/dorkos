@@ -36,6 +36,7 @@ import { relayHomeDir, relayProtectedRoots, relayXdgConfigHome } from './relay-p
 import type { RelayRequestServerDeps } from './relay-request-server.js';
 import type { RelayAgent, RelaySessionFacts } from './relay-serves.js';
 import type { ComputerReportSource } from './wire-clients/status-reporter.js';
+import type { AgentComputerReadDeps } from './agent-computer-server.js';
 
 /** What the server hands the relay once its startup pieces exist. */
 export interface SessionRelayWiring {
@@ -96,10 +97,6 @@ export function liveRelayDeps(wiring: () => SessionRelayWiring | null): RelayReq
     };
   };
 
-  /** A folder, or `null` when the boundary refuses it. */
-  const inBoundary = async (cwd: string | null): Promise<string | null> =>
-    cwd !== null && !(await boundaryRefusal(cwd, { allowDorkHome: true })) ? cwd : null;
-
   /** One listed or located row with its origin overlays applied. */
   const overlaid = (row: Session | null): Session | null => {
     const resolvers = origins();
@@ -127,7 +124,7 @@ export function liveRelayDeps(wiring: () => SessionRelayWiring | null): RelayReq
       const runtime = await runtimeRegistry.resolveForSession(sessionId, { allowUnbound: true });
       const key = resolveSettingsKey(sessionId, runtime);
       const internalId = runtime.getInternalSessionId(sessionId) ?? sessionId;
-      const cwd = await inBoundary(await resolveSessionCwdOrNull(runtime, sessionId, undefined));
+      const cwd = await inBoundaryOf(await resolveSessionCwdOrNull(runtime, sessionId, undefined));
       const row = cwd === null ? null : await runtime.getSession(cwd, internalId);
       return {
         sessionId,
@@ -140,7 +137,7 @@ export function liveRelayDeps(wiring: () => SessionRelayWiring | null): RelayReq
     },
 
     listAgentSessions: async (agent) => {
-      const projectDir = await inBoundary(agent.projectPath);
+      const projectDir = await inBoundaryOf(agent.projectPath);
       if (projectDir === null) return [];
       const { sessions } = await aggregateSessionList({
         runtimes: runtimeRegistry.listRuntimes(),
@@ -156,7 +153,7 @@ export function liveRelayDeps(wiring: () => SessionRelayWiring | null): RelayReq
       return Promise.all(
         sessions.map(async (row) => ({
           sessionId: row.id,
-          cwd: await inBoundary(row.cwd ?? projectDir),
+          cwd: await inBoundaryOf(row.cwd ?? projectDir),
           agentPath: await runtimeRegistry.getSessionAgentPath(row.id),
           launchOrigin: runtimeRegistry.getSessionLaunchOrigin(row.id),
           row,
@@ -235,5 +232,38 @@ export function liveRelayDeps(wiring: () => SessionRelayWiring | null): RelayReq
       ),
     bumpSignCount: (credentialId, expected, signCount) =>
       bumpSignCount(credentialId, expected, signCount),
+  };
+}
+
+/** A folder, or `null` when this computer's boundary refuses it. */
+async function inBoundaryOf(cwd: string | null): Promise<string | null> {
+  return cwd !== null && !(await boundaryRefusal(cwd, { allowDorkHome: true })) ? cwd : null;
+}
+
+/**
+ * The read server's readers (step W8), all this computer's own: its runtimes
+ * by type (never one that forwards to another computer), a chat's place by its
+ * own records, and a folder only inside its boundary.
+ */
+export function liveReadDeps(): AgentComputerReadDeps {
+  return {
+    runtime: (type) =>
+      !type.startsWith('remote:') && runtimeRegistry.has(type) ? runtimeRegistry.get(type) : null,
+    locate: async (sessionId) => {
+      if (!(await sessionExists(sessionId))) return null;
+      const runtime = await runtimeRegistry.resolveForSession(sessionId, { allowUnbound: true });
+      const cwd = await inBoundaryOf(await resolveSessionCwdOrNull(runtime, sessionId, undefined));
+      if (cwd === null) return null;
+      const stored = await runtimeRegistry.getSessionSettings(
+        resolveSettingsKey(sessionId, runtime)
+      );
+      return {
+        runtime,
+        cwd,
+        internalId: runtime.getInternalSessionId(sessionId) ?? sessionId,
+        ctx: { cwd, permissionMode: stored?.permissionMode ?? 'default' },
+      };
+    },
+    folder: (cwd) => inBoundaryOf(cwd),
   };
 }

@@ -525,6 +525,14 @@
       "types": "./src/wire/status.ts",
       "default": "./dist/wire/status.js"
     },
+    "./wire/reads": {
+      "types": "./src/wire/reads.ts",
+      "default": "./dist/wire/reads.js"
+    },
+    "./wire/read-answers": {
+      "types": "./src/wire/read-answers.ts",
+      "default": "./dist/wire/read-answers.js"
+    },
     "./session-relay-link": {
       "types": "./src/session-relay-link.ts",
       "default": "./dist/session-relay-link.js"

@@ -54,6 +54,8 @@ import {
   notePendingConnection,
   promoteConnection,
 } from './hub-relay-registry.js';
+import { SERVED_READ_FEATURES } from '@dorkos/shared/wire/reads';
+import { forwardingRuntimes } from './forwarding-runtime/index.js';
 import type { HomeCallServer } from './agent-computer-hello.js';
 
 /** A relay secret as computers present it: 32 random bytes, base64url. */
@@ -155,13 +157,19 @@ export function recordedConnection(
 }
 
 /**
- * What this home serves an agent computer (spec `space-computer-contract`
+ * What this home speaks with an agent computer (spec `space-computer-contract`
  * §5): its status, which the connection takes itself (with a run of refusals
- * it met, W6), and giving up a call.
+ * it met, W6), giving up a call, and the reads it sends (W8).
  * No other call is served yet; each later step adds its own here.
  */
 export const HOME_CALLS: HomeCallServer = {
-  features: ['computer.status', 'computer.status.runs', 'computer.status.refusals', 'call.cancel'],
+  features: [
+    'computer.status',
+    'computer.status.runs',
+    'computer.status.refusals',
+    'call.cancel',
+    ...SERVED_READ_FEATURES,
+  ],
   serve: () => Promise.reject(new Error('No call is served yet')),
 };
 
@@ -179,12 +187,16 @@ export function acceptLive(
   computer: LinkedComputer,
   signer: HubRelaySigner
 ): void {
+  if (computer.role === 'agent-computer') forwardingRuntimes.know(computer);
   notePendingConnection(
     new HubComputerConnection({
       socket,
       signer,
       onOpen: promoteConnection,
-      onClose: forgetConnection,
+      onClose: (connection) => {
+        forgetConnection(connection);
+        forwardingRuntimes.dropped(connection.computerId);
+      },
       calls: HOME_CALLS,
       ...recordedConnection(computer),
     })

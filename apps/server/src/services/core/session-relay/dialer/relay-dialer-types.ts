@@ -16,6 +16,7 @@ import type { RelayPin } from '../pin-store.js';
 import type { RelayHomeRefusal } from './relay-backoff.js';
 import type { RelayLinkState } from '../relay-presence.js';
 import type { ComputerReportSource } from '../wire-clients/status-reporter.js';
+import type { AgentComputerReadServer } from '../agent-computer-server.js';
 
 /** The few things the dialer needs from a WebSocket, so tests can stand in for one. */
 export interface RelaySocket {
@@ -66,6 +67,11 @@ export interface RelayDialerDeps {
   appVersion: string;
   /** Answers relayed requests. */
   server: RelayRequestServer;
+  /**
+   * Answers an agent-computer pin's reads and raw streams (step W8); named in
+   * `hello` only on such a pin. None, no reads.
+   */
+  reads?: AgentComputerReadServer;
   /** Open a WebSocket to `url` with these headers. */
   connect: (url: string, headers: Record<string, string>) => RelaySocket;
   /** The clock; injectable for tests. */

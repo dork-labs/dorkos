@@ -1,0 +1,218 @@
+/**
+ * The home's forwarding runtimes, one per agent computer and runtime type
+ * (spec `space-computer-contract` §6.2, step W8, DOR-5289).
+ *
+ * - **Which computers**: each agent computer the home's records name with a
+ *   `dork:host:` reference, learned at startup and whenever one of them dials
+ *   ({@link ForwardingRuntimes.know}); an unlinked one is let go with all its
+ *   runtimes ({@link ForwardingRuntimes.forget}).
+ * - **Which runtimes**: each type a computer's latest report names, made as the
+ *   report is applied; and, on demand, the type a chat is bound to, so a chat
+ *   read after a home restart and before its computer reports finds its runtime
+ *   (it reads as away until then).
+ * - **They stay while the computer is away**, so a chat bound to one keeps its
+ *   binding; their reads then answer `REMOTE_COMPUTER_AWAY`.
+ * - Each computer has one set of read places, shared by its runtimes, whose
+ *   waiting reads all fail when its connection ends.
+ *
+ * The registry, the lock books and the bindings are handed in at startup
+ * ({@link ForwardingWiring}): this module imports no other domain.
+ *
+ * @module services/core/hub-relay/forwarding-runtime/forwarding-runtimes
+ */
+import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
+import { logger } from '../../../../lib/logger.js';
+import { RELAY_COMPUTER_OFFLINE } from '../relay-call-errors.js';
+import type { HubComputerConnection } from '../computer-connection.js';
+import type { HomeComputers } from '../computer-status/home-computers.js';
+import {
+  FORWARDING_TYPE_PREFIX,
+  ForwardingRuntime,
+  forwardingType,
+  type LockBook,
+} from './forwarding-runtime.js';
+import type { ReadChannel } from './read-channel.js';
+import { ReadSlots } from './read-slots.js';
+
+/** What startup hands the forwarding runtimes. */
+export interface ForwardingWiring {
+  /** Hold one in the registry's forwarding slot. */
+  register(runtime: AgentRuntime): void;
+  /** Let one go from it. */
+  unregister(type: string): void;
+  /** A new lock book for one runtime's chats. */
+  locks(): LockBook;
+  /** The runtime type a chat is bound to on the home, or `null`. */
+  boundTo(sessionId: string): string | null;
+}
+
+/** An agent computer, as the home's record names it. */
+export interface KnownComputer {
+  /** Its channel id. */
+  computerId: string;
+  /** Its record's reference, `dork:host:<ULID>`; none, no forwarding runtimes. */
+  hostId?: string;
+  /** What a person calls it. */
+  computerName?: string;
+}
+
+interface Host {
+  computerId: string;
+  hostId: string;
+  name: string;
+  slots: ReadSlots;
+  runtimes: Map<string, ForwardingRuntime>;
+}
+
+/** The ULID of a `dork:host:` reference, or `null`. */
+function hostUlid(hostRef: string | undefined): string | null {
+  const match = /^dork:host:([0-9A-HJKMNP-TV-Z]{26})$/.exec(hostRef ?? '');
+  return match ? match[1]! : null;
+}
+
+/** A computer's live connection, as a forwarding runtime reads through it. */
+export function connectionChannel(connection: HubComputerConnection): ReadChannel {
+  return {
+    agreed: () => connection.agreedFeatures,
+    open: (ask, onFrame, onEnd) =>
+      ask.op === 'session.stream'
+        ? connection.openStream(ask.sessionId, ask.resume, onFrame, onEnd)
+        : connection.openRead(ask, onFrame, onEnd),
+  };
+}
+
+/** Every forwarding runtime this home holds. */
+export class ForwardingRuntimes {
+  private wiring: ForwardingWiring | null = null;
+  private readonly hosts = new Map<string, Host>();
+
+  /**
+   * Hold this home's forwarding runtimes, made as its computers report.
+   *
+   * @param home - This home's view of its computers.
+   * @param connection - A computer's live connection, or `null`.
+   */
+  constructor(
+    private readonly home: HomeComputers<HubComputerConnection>,
+    private readonly connection: (computerId: string) => HubComputerConnection | null
+  ) {
+    home.onReport((computerId) => this.reported(computerId));
+  }
+
+  /**
+   * Startup hands over the registry, the lock books and the bindings. `null` withdraws them.
+   *
+   * @param wiring - See {@link ForwardingWiring}.
+   */
+  wire(wiring: ForwardingWiring | null): void {
+    this.wiring = wiring;
+  }
+
+  /**
+   * Know an agent computer from the home's record of it.
+   *
+   * @param computer - The record.
+   */
+  know(computer: KnownComputer): void {
+    const hostId = hostUlid(computer.hostId);
+    if (hostId === null) return;
+    const name = computer.computerName ?? 'Another computer';
+    const held = this.hosts.get(computer.computerId);
+    if (held && held.hostId === hostId) {
+      held.name = name;
+      return;
+    }
+    if (held) this.forget(computer.computerId);
+    this.hosts.set(computer.computerId, {
+      computerId: computer.computerId,
+      hostId,
+      name,
+      slots: new ReadSlots(),
+      runtimes: new Map(),
+    });
+  }
+
+  /**
+   * Let an unlinked computer go, with every forwarding runtime it had.
+   *
+   * @param computerId - Its channel id.
+   */
+  forget(computerId: string): void {
+    const host = this.hosts.get(computerId);
+    if (!host) return;
+    this.hosts.delete(computerId);
+    host.slots.failWaiting(RELAY_COMPUTER_OFFLINE);
+    for (const type of host.runtimes.keys())
+      this.wiring?.unregister(forwardingType(host.hostId, type));
+  }
+
+  /**
+   * A computer's connection ended: its waiting reads fail now, not when a place frees.
+   *
+   * @param computerId - Its channel id.
+   */
+  dropped(computerId: string): void {
+    this.hosts.get(computerId)?.slots.failWaiting(RELAY_COMPUTER_OFFLINE);
+  }
+
+  /**
+   * Make the forwarding runtime for `type` when its computer is known: the
+   * registry's resolver for a chat bound to it.
+   *
+   * @param type - `remote:<hostId>:<runtimeType>`.
+   */
+  resolve(type: string): void {
+    if (!type.startsWith(FORWARDING_TYPE_PREFIX)) return;
+    const [hostId, runtimeType] = type.slice(FORWARDING_TYPE_PREFIX.length).split(':');
+    if (!hostId || !runtimeType) return;
+    const host = [...this.hosts.values()].find((one) => one.hostId === hostId);
+    if (host) this.ensure(host, runtimeType);
+  }
+
+  /** A report was applied: make a runtime for each type it names. */
+  private reported(computerId: string): void {
+    const host = this.hosts.get(computerId);
+    const report = this.home.reports.latest(computerId);
+    if (!host || !report) return;
+    for (const { type } of report.runs.runtimes) {
+      const runtime = this.ensure(host, type);
+      // What the runtime says about reading, once, so it answers while away.
+      if (runtime && !runtime.isDescribed) {
+        runtime.describe().catch((error: unknown) => {
+          logger.info('[HubRelay] A computer did not describe its runtime', {
+            error: (error as Error).name,
+          });
+        });
+      }
+    }
+  }
+
+  private ensure(host: Host, runtimeType: string): ForwardingRuntime | null {
+    const wiring = this.wiring;
+    if (!wiring) return null;
+    const held = host.runtimes.get(runtimeType);
+    if (held) return held;
+    const { computerId } = host;
+    const runtime = new ForwardingRuntime({
+      hostId: host.hostId,
+      runtimeType,
+      computerName: () => host.name,
+      channel: () => {
+        const live = this.connection(computerId);
+        return live?.connected ? connectionChannel(live) : null;
+      },
+      present: () => this.home.present(computerId),
+      bootId: () => this.home.reports.latest(computerId)?.bootId ?? null,
+      reportedFolders: () =>
+        (this.home.reports.latest(computerId)?.runs.chats ?? [])
+          .filter((chat) => chat.runtimeType === runtimeType)
+          .map((chat) => chat.cwd),
+      slots: host.slots,
+      locks: wiring.locks(),
+      boundTo: (sessionId) => wiring.boundTo(sessionId),
+    });
+    host.runtimes.set(runtimeType, runtime);
+    wiring.register(runtime);
+    return runtime;
+  }
+}

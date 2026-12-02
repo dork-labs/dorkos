@@ -8,7 +8,7 @@ import type {
   SessionWarmth,
   MessageOpts,
   CommandIntentOpts,
-  SseResponse,
+  LockHolder,
   ManagedMcpServerResolver,
   McpAppServerConnection,
   InteractionAnswerOptions,
@@ -482,7 +482,7 @@ export class TestModeRuntime implements AgentRuntime {
     return { content: '', newOffset: 0 };
   }
 
-  acquireLock(_id: string, _clientId: string, _res: SseResponse): boolean {
+  acquireLock(_id: string, _clientId: string, _res: LockHolder): boolean {
     return true;
   }
 

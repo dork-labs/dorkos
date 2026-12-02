@@ -64,6 +64,22 @@ const RUNTIME_CLASSES = [
   'TestModeRuntime',
 ];
 
+/**
+ * Runtimes that never run a turn, so no turn of theirs can skip the marks: each refuses every
+ * member that would start, steer or stop one, and the turn port carries their chats' turns. Each
+ * is held apart from `register`, with the reason; the census checks the refusal is still there.
+ */
+const READ_ONLY_RUNTIMES = new Map<string, { file: string; reason: string }>([
+  [
+    'ForwardingRuntime',
+    {
+      file: 'services/core/hub-relay/forwarding-runtime/forwarding-runtime.ts',
+      reason:
+        'reads a chat on another computer; held in the registry’s forwarding slot (spec space-computer-contract §6.2)',
+    },
+  ],
+]);
+
 /** Builders allowed to construct a runtime without registering it: they return one to a caller that does. */
 const BUILDERS = new Map<string, string>([
   [
@@ -131,7 +147,18 @@ describe('the registry is the only way to a runtime', () => {
     const declared = sourcesMatching('implements[^{]*AgentRuntime')
       .flatMap((file) => runtimeClassesIn(readFileSync(path.join(SERVER_SRC, file), 'utf8')))
       .sort();
-    expect(declared).toEqual(RUNTIME_CLASSES);
+    expect(declared).toEqual([...RUNTIME_CLASSES, ...READ_ONLY_RUNTIMES.keys()].sort());
+  });
+
+  it('holds a runtime apart from register only while it refuses every turn', () => {
+    for (const [name, { file }] of READ_ONLY_RUNTIMES) {
+      const source = readFileSync(path.join(SERVER_SRC, file), 'utf8');
+      for (const member of ['sendMessage', 'executeCommandIntent']) {
+        expect(source, `${name}.${member}`).toMatch(
+          new RegExp(`\\n  ${member}\\([^)]*\\)[^{]*\\{\\s*throw turnsUseTurnPort\\(`)
+        );
+      }
+    }
   });
 
   it('hands every runtime it builds to register, the agent computer bridge included', () => {

@@ -9,16 +9,20 @@
  * room's own policy: membership, the archived refusal, the per-turn ceiling and
  * the ledger.
  *
- * **The two session listeners are wired HERE, at module scope**, the way
+ * **The rename listener is wired HERE, at module scope**, the way
  * `message-dispatcher.ts` wires its own. A listener registered only at boot
  * could be absent from a test or direct service caller, losing the session
  * rename that carries the canvas. There is nothing to configure or tear down,
  * so there is nothing for a root to decide.
  *
+ * **A chat that is gone is told by both composition roots** (the server's and
+ * the harness's), through {@link wireChatRemoval}: the runtimes' chat list read
+ * says so (spec `space-computer-contract` §6.2), and this domain reads no turn
+ * code to hear it.
+ *
  * @module server/services/canvas
  */
 import { onDurableSessionRekey } from '../session/turn-identity/durable-rekey.js';
-import { onSessionRemoved } from '../session/catalog/session-list-broadcaster.js';
 import { logger } from '../../lib/logger.js';
 import { CanvasService } from './canvas-service.js';
 import { sessionScope } from './scopes.js';
@@ -108,7 +112,7 @@ export function peekCanvasService(): CanvasService | undefined {
 
 // Wired on import rather than from the composition root, for the reason the
 // module doc gives: both shells import this domain, and only one of them runs
-// `index.ts`. Both listeners are no-ops until a service is registered.
+// `index.ts`. It is a no-op until a service is registered.
 onDurableSessionRekey((oldId, newId) => {
   try {
     active?.rekeyScope(sessionScope(oldId), sessionScope(newId));
@@ -122,6 +126,17 @@ onDurableSessionRekey((oldId, newId) => {
     });
   }
 });
-onSessionRemoved((sessionId) => {
-  active?.noteSessionOrphaned(sessionId);
-});
+let chatRemovalWired = false;
+
+/**
+ * Hear each chat that is gone, so its canvas is swept as an orphan. A
+ * composition root calls it with the chat list's removal feed; a second call
+ * changes nothing, so a root that boots twice in one process hears each once.
+ *
+ * @param onRemoved - Subscribe a listener to the removal feed.
+ */
+export function wireChatRemoval(onRemoved: (listener: (sessionId: string) => void) => void): void {
+  if (chatRemovalWired) return;
+  chatRemovalWired = true;
+  onRemoved((sessionId) => active?.noteSessionOrphaned(sessionId));
+}

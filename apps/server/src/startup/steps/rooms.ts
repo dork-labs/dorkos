@@ -1,4 +1,5 @@
 import { configManager } from '../../services/core/config-manager.js';
+import { recentChats, wireChatReads } from '../reads/chat-reads.js';
 import { introductionsOnAtStartup } from '../../services/rooms/introductions/introducer.js';
 import { getRunRecord, setRoomSlotSeat, turnPort } from '../../services/runs/index.js';
 import { roomAudience, roomReadCursors } from '../../services/rooms/service/room-audience.js';
@@ -129,6 +130,8 @@ export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
   // moves, which is after that graph exists: nothing moves a cursor during boot.
   const readCursorService = roomReadCursors(db, () => roomService);
   setReadCursorService(readCursorService);
+  // The space side's chat reads (a list and its removals), read through the runtimes.
+  wireChatReads();
 
   const docChannelRuntimePrincipals: { current?: ConnectorRuntimePrincipalService } = {};
   const roomAttachmentBytes = new LocalRoomAttachmentStore(dorkHome);
@@ -146,6 +149,7 @@ export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
     canvasDocuments,
   } = createRoomSubsystem({
     db,
+    recentChats,
     // A channel turn waits for its burst to go quiet (DOR-3398). Not under the
     // scripted test runtime, whose browser specs would wait 20s per answer.
     burstQuietMs: env.DORKOS_TEST_RUNTIME ? 0 : ROOM_BURST_QUIET_MS,
