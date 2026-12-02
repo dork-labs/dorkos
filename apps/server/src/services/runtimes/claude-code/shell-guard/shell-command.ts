@@ -7,16 +7,23 @@
  */
 import { lstatSync } from 'node:fs';
 import path from 'node:path';
+import { withKnownOutputs } from './known-outputs.js';
 import {
+  bracedVariables,
   expandBraces,
   expandVariables,
-  parseShell,
+  listUses,
   MAX_PATH_PIECE,
   pathPieces,
+  withListValue,
+} from './shell-expansion.js';
+import {
+  parseShared,
+  parseShell,
+  type ParseShared,
   type ShellSegment,
   type WordFacts,
 } from './shell-words.js';
-import { withKnownOutputs } from './known-outputs.js';
 import {
   factsByWord,
   forList,
@@ -125,7 +132,8 @@ export function commandOf(segment: ShellSegment): {
       }
     } else {
       return {
-        verb: name.replace(/^python[\d.]+$/, 'python'),
+        // zsh's `chdir` is `cd`.
+        verb: name.replace(/^python[\d.]+$/, 'python').replace(/^chdir$/, 'cd'),
         args: segment.words.slice(at + 1),
         viaXargs,
       };
@@ -147,31 +155,60 @@ export function scriptTexts(segment: ShellSegment): string[] {
 }
 
 /**
- * Add what a segment runs through a shell, `eval` or `$(…)`, as segments of their own. The load
- * gate's classifier reads the same expansion (DOR-4209), so both agree on what a command runs.
+ * Add what a segment runs through a shell or `eval` as segments of their own. {@link parseShell}
+ * already reads what `$(…)` runs; each word's plain `$(…)` and backticks are read again here too,
+ * so one this parse reads differently still counts. The load gate's classifier reads the same expansion
+ * (DOR-4209), so both agree on what a command runs.
  *
  * @param segments - The commands {@link parseShell} found.
  * @param depth - How many shells deep this already is; callers leave it out.
+ * @param shared - What the parses of every shell inside share; callers leave it out.
  */
-export function withNested(segments: ShellSegment[], depth = 0): ShellSegment[] {
+export function withNested(
+  segments: ShellSegment[],
+  depth = 0,
+  shared: ParseShared = parseShared()
+): ShellSegment[] {
   if (depth >= MAX_NESTING) return segments;
   const out: ShellSegment[] = [];
   for (const segment of segments) {
     out.push(segment);
     const { verb, args } = commandOf(segment);
-    const inner: string[] = [];
-    if (SHELLS.has(verb)) inner.push(...scriptTexts(segment));
-    if (verb === 'eval') inner.push(args.join(' '));
-    for (const word of [...segment.words, ...segment.redirects]) {
-      // A `$(…)` left whole by double quotes. Only one with no parens inside: a PR body in a
-      // heredoc is prose, and reading it as commands would refuse a sentence.
-      for (const match of word.matchAll(/\$\(([^()]*)\)|`([^`]*)`/g)) {
-        inner.push(match[1] ?? match[2] ?? '');
-      }
-    }
-    if (inner.length > 0) out.push(...withNested(inner.flatMap(parseShell), depth + 1));
+    const outer = segment.scope ?? [];
+    // Another shell and a substitution run as a process of their own, so a `cd` in one ends with
+    // it; `eval` runs here. Their numbers are below zero, apart from every subshell's.
+    const own = (text: string) => inScope(parseShell(text, shared), [...outer, -++shared.ids]);
+    const words = [...segment.words, ...segment.redirects];
+    const plain = words.flatMap((word) =>
+      [...word.matchAll(/\$\(([^()]*)\)|`([^`]*)`/g)].map((match) => match[1] ?? match[2] ?? '')
+    );
+    const inner = [
+      ...(SHELLS.has(verb) ? scriptTexts(segment) : []).map(own),
+      ...plain.map(own),
+      ...(verb === 'eval' ? [inScope(evalReading(parseShell(args.join(' '), shared)), outer)] : []),
+    ].flat();
+    if (inner.length > 0) out.push(...withNested(inner, depth + 1, shared));
   }
   return out;
+}
+
+/**
+ * `eval`'s commands, which run where the shell stands when it gets to `eval`: bash 3.2's second
+ * reading of them starts from there too, not from the start of the scope `eval` sits in.
+ */
+function evalReading(segments: ShellSegment[]): ShellSegment[] {
+  for (const segment of segments) delete segment.restart;
+  return segments;
+}
+
+/** Segments put inside the scope `outer`. */
+function inScope(segments: ShellSegment[], outer: readonly number[]): ShellSegment[] {
+  for (const segment of segments) {
+    const scope = [...outer, ...(segment.scope ?? [])];
+    if (scope.length > 0) segment.scope = scope;
+    if (segment.restart !== undefined) segment.restart += outer.length;
+  }
+  return segments;
 }
 
 /**
@@ -193,9 +230,10 @@ export interface ResolveOptions {
   pieces: boolean;
   /**
    * The folder the word's command stands in, for a write. A write has to be sure, so it takes this
-   * one folder rather than every folder the command reaches, and opens wildcards as a shell does:
-   * a `*` skips dot files, and a script's `2 * 3` opens nothing. A read takes every folder and
-   * every file, because matching more only asks.
+   * one folder rather than every folder the command reaches (unless a group in a pipe or the
+   * background leaves which one unclear), and opens wildcards as a shell does: a `*` skips dot
+   * files, and a script's `2 * 3` opens nothing. A read takes every folder and every file, because
+   * matching more only asks.
    */
   writingFrom?: string;
   /**
@@ -223,6 +261,42 @@ export interface Resolved {
   relative?: boolean;
   /** The word as its variables spell it, before `..` is folded away, for a plain word. */
   spelled?: string[];
+}
+
+/** A command's first word that starts or ends a group, a loop or a branch. */
+const GROUPS = new Set([
+  '{',
+  '}',
+  'if',
+  'fi',
+  'while',
+  'until',
+  'for',
+  'select',
+  'done',
+  'case',
+  'esac',
+]);
+
+/** A function this command defines: `f() …` or `function f …`. */
+const DEFINES = /(?:^|[\s;&|(){}])(?:function\s+([A-Za-z_][\w.-]*)|([A-Za-z_][\w.-]*)\s*\(\s*\))/g;
+
+/** The most files one command's writes may name before it counts as unreadable. */
+const MAX_WRITE_TARGETS = 1_024;
+
+/** Programs that only take files away: a wildcard they name that matches nothing makes none. */
+const REMOVERS = new Set(['rm', 'rmdir', 'unlink', 'shred', 'find']);
+
+/**
+ * The words a command may make a file at: its redirects, and every word of one that isn't a
+ * {@link REMOVERS} or `git rm`/`git clean`. A wildcard there that matches nothing names itself,
+ * as bash leaves it.
+ */
+function madeWords(segment: ShellSegment): string[] {
+  const { verb, args } = commandOf(segment);
+  const removes =
+    REMOVERS.has(verb) || (verb === 'git' && args.some((arg) => /^(rm|clean)$/.test(arg)));
+  return removes ? segment.redirects : [...segment.redirects, ...args];
 }
 
 /** Which construct set a name in a way the reader doesn't follow. */
@@ -287,82 +361,6 @@ function keptLiteral(word: string, facts: WordFacts | undefined): string {
   return chars.join('');
 }
 
-/** A word with each plain `$NAME` written as `${NAME}`, which names the same variable. */
-function bracedVariables(word: string): string {
-  // Only outside a `${…}`: inside one, a brace added would close it early (`${HOME:-$X}`).
-  let depth = 0;
-  return word.replace(/\$\{|\}|\$([A-Za-z_]\w*)/g, (whole, name: string | undefined) => {
-    if (whole === '${') depth += 1;
-    else if (whole === '}') depth = Math.max(0, depth - 1);
-    else if (depth === 0) return `\${${name}}`;
-    return whole;
-  });
-}
-
-/** One use of a `for` list's variable in a word: `${name}`, or `${name<op>default}`. */
-interface ListUse {
-  start: number;
-  end: number;
-  op: string;
-  fallback: string;
-}
-
-/** The operators whose `${name<op>…}` gives the variable's value once it is set. */
-const SET_VALUE_OPS = /^(?::?[-=?])/;
-
-/**
- * Where a word uses a `for` list's variable, already braced by {@link bracedVariables}; `null`
- * when it uses it in a form whose value cannot be read here (`${d#…}`, `${d/…}`, `${d:0}`).
- */
-function listUses(word: string, name: string): ListUse[] | null {
-  const uses: ListUse[] = [];
-  const opener = `\${${name}`;
-  let start = word.indexOf(opener);
-  while (start !== -1) {
-    const at = start + opener.length;
-    const use = listUseAt(word, start, at);
-    if (use === null) return null;
-    if (use !== undefined) uses.push(use);
-    start = word.indexOf(opener, use?.end ?? at);
-  }
-  return uses;
-}
-
-/**
- * The use of a list's variable whose `${name` runs from `start` to `at`: `undefined` when it is a
- * longer name, `null` when its form cannot be read.
- */
-function listUseAt(word: string, start: number, at: number): ListUse | null | undefined {
-  if (word[at] === '}') return { start, end: at + 1, op: '', fallback: '' };
-  // A longer name (`${dir}` for a list named `d`) is another variable.
-  if (/\w/.test(word[at] ?? '')) return undefined;
-  const op = SET_VALUE_OPS.exec(word.slice(at, at + 2))?.[0];
-  if (op === undefined) return null;
-  let depth = 1;
-  let end = at + op.length;
-  for (; end < word.length && depth > 0; end += 1) {
-    if (word.startsWith('${', end)) {
-      depth += 1;
-      end += 1;
-    } else if (word[end] === '}') depth -= 1;
-  }
-  if (depth > 0) return null;
-  return { start, end, op, fallback: word.slice(at + op.length, end - 1) };
-}
-
-/** A word with each use of a list's variable given one value from the list. */
-function withListValue(word: string, uses: readonly ListUse[], value: string): string {
-  let out = '';
-  let from = 0;
-  for (const use of uses) {
-    // `${d:-x}` with `d` set empty gives `x`; every other form gives the value.
-    const given = value === '' && (use.op === ':-' || use.op === ':=') ? use.fallback : value;
-    out += `${word.slice(from, use.start)}${given}`;
-    from = use.end;
-  }
-  return out + word.slice(from);
-}
-
 /**
  * Parse a command, following its `cd`s, `NAME=value`s and `for` lists.
  *
@@ -376,7 +374,8 @@ export function readCommand(
   command: string,
   where: { cwd: string; home: string; env: Readonly<Record<string, string | undefined>> }
 ): ReadCommand {
-  const parsed = withNested(parseShell(command));
+  const shared = parseShared();
+  const parsed = withNested(parseShell(command, shared), 0, shared);
   const vars: Record<string, string | undefined> = {
     HOME: where.home,
     ...where.env,
@@ -393,7 +392,7 @@ export function readCommand(
   // Whether each word is read exactly (`word-exactness.ts`): what the parse saw, and the names
   // the command sets in ways this doesn't follow.
   const facts = factsByWord(parsed);
-  const redirected = new Set(parsed.flatMap((segment) => segment.redirects));
+  const made = new Set(parsed.flatMap(madeWords));
   // Each name the command sets in a way this doesn't follow, and which way, for counting.
   const runTime = new Map<string, RunTimeSetter>();
   // Each name given more than one exact value, and every value it was given.
@@ -530,8 +529,37 @@ export function readCommand(
   // Whether where a command stands still rests on where the call started: until a `cd` to an
   // absolute place, or home, it does; `cd -`, `popd` and `pushd` with no folder go back to it.
   let fromStart = true;
+  // A `cd` in a subshell, a `$(…)` or another shell ends with it: leaving one goes back to where
+  // the command stood when it went in.
+  const scopes: { id: number; current: string; fromStart: boolean }[] = [];
+  const enter = ({ scope = [], restart }: ShellSegment): void => {
+    let kept = 0;
+    while (kept < scopes.length && scopes[kept]!.id === scope[kept]) kept += 1;
+    if (scopes.length > kept) ({ current, fromStart } = scopes[kept]!);
+    scopes.length = kept;
+    for (const id of scope.slice(kept)) {
+      scopes.push({ id, current, fromStart });
+      // Bash 3.2's second reading of a text starts where that text started.
+      if (scopes.length - 1 !== restart) continue;
+      const start = scopes[restart - 1] ?? { current: where.cwd, fromStart: true };
+      ({ current, fromStart } = start);
+    }
+  };
+  // A group, loop or function in a pipe or the background runs in a subshell this doesn't single
+  // out: then a write counts from every folder a `cd` reached.
+  const fed = new Set(parsed.map((segment) => segment.pipedFrom));
+  const functions = new Set([...command.matchAll(DEFINES)].map((found) => found[1] ?? found[2]));
+  const loose = parsed.some(
+    (segment) =>
+      (segment.pipedFrom || segment.background || fed.has(segment)) &&
+      (GROUPS.has(segment.words[0] ?? '') || functions.has(commandOf(segment).verb))
+  );
+  let targets = MAX_WRITE_TARGETS;
   const segments = parsed.map((segment) => {
+    enter(segment);
     const { verb, args } = commandOf(segment);
+    // The last command of a pipeline runs in a subshell in bash and in this shell in zsh.
+    if (segment.pipedFrom && ['cd', 'pushd', 'popd'].includes(verb)) unreadable = true;
     // Past the cap the command is unreadable anyway, and each `cd` here makes a longer path.
     if (cwds.size > MAX_CWDS) return { segment, cwd: current, fromStart };
     folderUnclear ||= movesUnclearly(verb, args, vars.CDPATH !== undefined);
@@ -595,8 +623,14 @@ export function readCommand(
           if (!pieces && folderUnclear && !unclear && !path.isAbsolute(named)) {
             unclear = 'unclear-folder';
           }
-          for (const cwd of writingFrom ? [writingFrom] : cwds) {
+          const folders = !writingFrom
+            ? cwds
+            : loose
+              ? new Set([writingFrom, ...cwds])
+              : [writingFrom];
+          for (const cwd of folders) {
             if (!budget.spend(PATH_COST + named.length)) return null;
+            if (writingFrom && --targets < 0) return null;
             results.add(path.resolve(cwd, named));
           }
         }
@@ -611,8 +645,9 @@ export function readCommand(
         const globbing = { dotFiles: !writingFrom, ...(keep ? { keep } : {}) };
         const globbed = openGlob(result, globbing, budget);
         if (globbed === null) return null;
-        // A redirect to a wildcard that matches nothing writes the word as it stands, as bash does.
-        all.push(...(globbed.length || !writingFrom || !redirected.has(word) ? globbed : [result]));
+        // A written-to wildcard that matches nothing names the word as it stands, as bash does:
+        // `touch`, `tee` and `cp` make that file, as a redirect does.
+        all.push(...(globbed.length || !writingFrom || !made.has(word) ? globbed : [result]));
       }
       const form = unclear === 'unmodelled-form' ? unmodelledForm(word, own) : undefined;
       const setter = unclear === 'set-at-run-time' ? setterIn(word, runTime) : undefined;
