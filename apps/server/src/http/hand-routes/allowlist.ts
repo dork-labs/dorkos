@@ -19,6 +19,13 @@
  * (`pending.json` beside it), which may only shrink. `scripts/api-lint` reads
  * this file too, so its `hand-registered-path` rule skips these routes.
  *
+ * An entry with `keptOut` is also a route the API document leaves out on
+ * purpose: api-lint's `undocumented-route` rule skips it, and fails when it is
+ * documented after all or no longer served. That is all `keptOut` does. Only
+ * api-lint reads it, never the session gate, a gate exemption, a rate limit or
+ * which tools an agent sees (Security's condition, DOR-4978;
+ * `../__tests__/kept-out-census.test.ts` holds it).
+ *
  * This file imports nothing, so a script can load it with plain Node.
  *
  * @module http/hand-routes/allowlist
@@ -53,6 +60,21 @@ export type HandRouteCategory =
    */
   | 'person-bar-differs';
 
+/**
+ * The categories a route the API document leaves out may have, each with one
+ * meaning there: a page a browser renders, a callback in another side's shape,
+ * the document itself, or a sign-in step that is not a callable API.
+ */
+export const KEPT_OUT_CATEGORIES = [
+  'html-page',
+  'callback',
+  'health-docs',
+  'sign-in-handshake',
+] as const;
+
+/** One of {@link KEPT_OUT_CATEGORIES}. */
+export type KeptOutCategory = (typeof KEPT_OUT_CATEGORIES)[number];
+
 /** One route that stays a hand route. */
 export interface HandRouteAllowlistEntry {
   /** The method, upper-cased as the route census writes it (`ALL` for any). */
@@ -63,6 +85,11 @@ export interface HandRouteAllowlistEntry {
   readonly category: HandRouteCategory;
   /** One line on why. */
   readonly reason: string;
+  /**
+   * Set only when the API document leaves the route out on purpose, to its
+   * `category` again; `reason` says why, once. Only api-lint reads it.
+   */
+  readonly keptOut?: KeptOutCategory;
 }
 
 /** Why the scheduled-task writes stay by hand (Security's ruling on DOR-4978). */
@@ -84,6 +111,12 @@ const handshake = ([method, path, reason]: Handshake): HandRouteAllowlistEntry =
   path,
   category: 'sign-in-handshake',
   reason,
+});
+
+/** A sign-in step the API document leaves out (Security, t2d). */
+const keptOutHandshake = (step: Handshake): HandRouteAllowlistEntry => ({
+  ...handshake(step),
+  keptOut: 'sign-in-handshake',
 });
 
 /** Every route that stays a hand route, grouped by category. */
@@ -295,24 +328,28 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     path: '/api/agents/mcp-oauth/callback',
     category: 'callback',
     reason: "An MCP server's OAuth redirect.",
+    keptOut: 'callback',
   },
   {
     method: 'GET',
     path: '/api/runtimes/opencode/openrouter/oauth/callback',
     category: 'callback',
     reason: "OpenRouter's OAuth redirect.",
+    keptOut: 'callback',
   },
   {
     method: 'POST',
     path: '/api/connectors/webhooks/:providerInstanceId',
     category: 'callback',
     reason: "A connected service's signed webhook.",
+    keptOut: 'callback',
   },
   {
     method: 'POST',
     path: '/api/relay/webhooks/:adapterId',
     category: 'callback',
     reason: "A chat connection's webhook.",
+    keptOut: 'callback',
   },
 
   // Sign-in handshakes: steps that end by setting a session cookie. Security's ruling R15
@@ -322,15 +359,6 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
   ...(
     [
       ['ALL', '/api/auth/*', 'The sign-in library mounts its own routes and cookies.'],
-      ['POST', '/api/desktop/sign-in', "The desktop app's sign-in, which sets the cookie."],
-      ['POST', '/api/wifi-sign-in/start', 'Signing in from your network, before the session gate.'],
-      ['POST', '/api/wifi-sign-in/finish', 'Sets the cookie of a sign-in from your network.'],
-      [
-        'POST',
-        '/api/owner-sign-in/passkey/options',
-        "The owner's passkey sign-in, before the gate.",
-      ],
-      ['POST', '/api/owner-sign-in/passkey/finish', "Sets the owner's passkey sign-in cookie."],
       ['POST', '/api/session-relay/passkeys/options', "An approvals passkey's challenge."],
       [
         'POST',
@@ -345,6 +373,26 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
       ['DELETE', '/api/step-up/:heldActionId', 'Drops one held action.'],
     ] satisfies Handshake[]
   ).map(handshake),
+  // Sign-in steps the API document leaves out (Security, t2d): the five that run before
+  // any session exists, and the token that names which app a frame's call comes from.
+  ...(
+    [
+      ['POST', '/api/desktop/sign-in', "The desktop app's sign-in, which sets the cookie."],
+      ['POST', '/api/wifi-sign-in/start', 'Signing in from your network, before the session gate.'],
+      ['POST', '/api/wifi-sign-in/finish', 'Sets the cookie of a sign-in from your network.'],
+      [
+        'POST',
+        '/api/owner-sign-in/passkey/options',
+        "The owner's passkey sign-in, before the gate.",
+      ],
+      ['POST', '/api/owner-sign-in/passkey/finish', "Sets the owner's passkey sign-in cookie."],
+      [
+        'POST',
+        '/api/extension-frame/caller-token',
+        "One frame's caller token, minted only for a person's window.",
+      ],
+    ] satisfies Handshake[]
+  ).map(keptOutHandshake),
 
   // HTML pages and the files they load.
   {
@@ -352,42 +400,48 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     path: '/api/connectors/mini-app-access/page',
     category: 'html-page',
     reason: "The mini app access page's HTML.",
+    keptOut: 'html-page',
   },
   {
     method: 'GET',
     path: '/api/connectors/mini-app-access/page.css',
     category: 'html-page',
     reason: "The mini app access page's stylesheet.",
+    keptOut: 'html-page',
   },
   {
     method: 'GET',
     path: '/api/connectors/mini-app-access/page.js',
     category: 'html-page',
     reason: "The mini app access page's script.",
+    keptOut: 'html-page',
   },
   {
     method: 'GET',
     path: '/api/extension-frame',
     category: 'html-page',
     reason: "The empty, sandboxed document an app's screens run in.",
+    keptOut: 'html-page',
   },
   {
     method: 'GET',
     path: '/api/workbench/serve/:token',
     category: 'html-page',
     reason: 'A served workbench page.',
+    keptOut: 'html-page',
   },
   {
     method: 'GET',
     path: '/api/workbench/serve/:token/:splat{.+}',
     category: 'html-page',
     reason: "A served workbench page's files.",
+    keptOut: 'html-page',
   },
 
   // Health and the API's own document.
   healthDocs('/api/health', 'The liveness check, answered before anything else is up.'),
   healthDocs('/api/health/deep', 'The deep health check.'),
-  healthDocs('/api/openapi.json', 'The OpenAPI document itself.'),
+  { ...healthDocs('/api/openapi.json', 'The OpenAPI document itself.'), keptOut: 'health-docs' },
   healthDocs('/api/capabilities/catalog', CATALOG_MEMBER_VIEW),
   { method: 'ALL', path: '/api/docs', category: 'health-docs', reason: 'The API reference page.' },
   {

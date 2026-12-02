@@ -8562,26 +8562,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/workbench/serve/{token}/{splat}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Serve a local file signed by /sign
-         * @description Statically serves a local file from the signed token's `cwd` so relative assets resolve, with the remainder re-confined against `cwd` (a `..`/symlink escape is rejected). Needs no sign-in: the signed token in the URL is the credential, because the browser frame has no origin of its own and sends no cookie. `{splat}` stands in for the whole remainder of the path (it may contain `/`); the bare `/api/workbench/serve/{token}` form (root → index.html) is registered the same way with no remainder.
-         */
-        get: operations["workbench.getServe"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/approvals/pending": {
         parameters: {
             query?: never;
@@ -69375,73 +69355,6 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationProblem"];
-        };
-    };
-    "workbench.getServe": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                token: string;
-                /** @description The remainder path under `cwd`; may contain `/`. */
-                splat: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description File contents, content-typed by extension */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description `invalid_request`: a bad path (null byte, symlink loop, not a directory) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unauthenticated`: the link expired */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `forbidden` (a forged or malformed link, the wrong kind of link, or a protected file) or `outside_boundary` (the path escapes `cwd`) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no such file, a folder, or a computer that serves no previews */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `internal_error`: the file could not be read */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
         };
     };
     "approvals.listPending": {

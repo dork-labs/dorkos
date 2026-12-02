@@ -68,6 +68,9 @@
  * it) is empty: from then every other route is a capability `http` surface.
  * `list-paging` never counts the lists in `list-paging-exemptions.ts`, each
  * with a reason (small or fixed views, or ones a later item reshapes).
+ * `undocumented-route` never counts a route the allowlist marks `keptOut`, and
+ * such a route that is documented or no longer served fails outright
+ * (`kept-out.ts`).
  *
  * Exit 2 means it could not run (an unreadable input, a bad or empty `--base`,
  * a flag with no value): a gate that cannot measure must not pass.
@@ -87,8 +90,8 @@
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   BASELINE_PATH,
   baselineAt,
@@ -100,6 +103,7 @@ import {
 } from './baseline-file.ts';
 import { HAND_ROUTE_ALLOWLIST } from '../../apps/server/src/http/hand-routes/allowlist.ts';
 import { ApiLintError, operations, parseCensus, parseSpec } from './document.ts';
+import { keptOutKeys, keptOutProblems } from './kept-out.ts';
 import { withoutExemptLists } from './list-paging-exemptions.ts';
 import {
   duplicateOperationIds,
@@ -130,6 +134,9 @@ export { BASELINE_PATH, type Counts, type UnitCounts } from './baseline-file.ts'
 /** The OpenAPI document, relative to the root. */
 export const SPEC_PATH = PUBLISHED_DOCUMENT_PATH;
 
+/** The tree this script and the allowlist it imports belong to. */
+const OWN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
 /** The route census, relative to the root. */
 export const CENSUS_PATH = 'apps/server/src/http/__tests__/route-census.baseline.json';
 
@@ -141,6 +148,8 @@ export interface Measurement {
   items: Record<RuleId, Items>;
   /** Shared operation id to the operations that carry it. */
   duplicates: Record<string, string[]>;
+  /** What is wrong with the routes kept out of the document on purpose, one line each. */
+  keptOut: string[];
   /**
    * How much was read. The CLI neither prints nor checks it; the repo-wide
    * test asserts on it, so a run that read nothing cannot pass that test.
@@ -171,10 +180,10 @@ export interface Inputs {
 /** One reason the check fails. */
 export interface Finding {
   /** Which part of the ratchet was broken. */
-  kind: 'grew' | 'new' | 'stale' | 'raised' | 'duplicate';
+  kind: 'grew' | 'new' | 'stale' | 'raised' | 'duplicate' | 'kept-out';
   /** The rule. */
   rule: RuleId;
-  /** The route group or file; for `duplicate`, the shared operation id. */
+  /** The route group or file; for `duplicate`, the shared operation id; for `kept-out`, the problem. */
   unit: string;
   /** The count now, when it has one. */
   count?: number;
@@ -187,7 +196,7 @@ export interface Finding {
 const UPDATE = '`pnpm check:api-lint -- --update`';
 
 /**
- * Whether a finding fails the check. A shared operation id always does; any
+ * Whether a finding fails the check. A shared operation id or a kept-out problem always does; any
  * other finding does only when its rule is blocking ({@link RULES}), and a
  * stale entry does not in the merge queue.
  *
@@ -195,7 +204,7 @@ const UPDATE = '`pnpm check:api-lint -- --update`';
  * @param queue - Whether the run is in the merge queue (`--queue`).
  */
 export function isBlocking(f: Finding, queue = false): boolean {
-  if (f.kind === 'duplicate') return true;
+  if (f.kind === 'duplicate' || f.kind === 'kept-out') return true;
   if (queue && f.kind === 'stale') return false;
   return RULES[f.rule].blocking;
 }
@@ -270,7 +279,7 @@ export function measure(root: string, inputs: Inputs = {}): Measurement {
     'error-missing': errorMissingItems(doc),
     'error-shape': errorShapeItems(doc),
     'list-paging': withoutExemptLists(listPagingItems(doc)),
-    'undocumented-route': undocumentedRouteItems(doc, routes),
+    'undocumented-route': undocumentedRouteItems(doc, routes, keptOutKeys(HAND_ROUTE_ALLOWLIST)),
     'unserved-operation': unservedOperationItems(doc, routes),
     'hand-registered-path': handRegistryItems(root),
   };
@@ -281,7 +290,11 @@ export function measure(root: string, inputs: Inputs = {}): Measurement {
     routes: routes.length,
     registryFiles: Object.keys(items['hand-registered-path']).length,
   };
-  return { counts, items, duplicates: duplicateOperationIds(doc), scanned };
+  // The allowlist is this tree's own file, so it is judged only against this
+  // tree's committed document and census, never a scratch tree or another file.
+  const ownFiles = resolve(root) === OWN_ROOT && !inputs.spec && !inputs.census;
+  const keptOut = ownFiles ? keptOutProblems(doc, routes, HAND_ROUTE_ALLOWLIST) : [];
+  return { counts, items, duplicates: duplicateOperationIds(doc), keptOut, scanned };
 }
 
 /**
@@ -296,6 +309,15 @@ export function duplicateFindings(duplicates: Record<string, string[]>): Finding
     unit,
     operations,
   }));
+}
+
+/**
+ * The hard findings: every problem with a route kept out of the document.
+ *
+ * @param problems - What {@link measure} found.
+ */
+export function keptOutFindings(problems: string[]): Finding[] {
+  return problems.map((unit) => ({ kind: 'kept-out' as const, rule: 'undocumented-route', unit }));
 }
 
 /**
@@ -380,6 +402,8 @@ export function describe(f: Finding): string {
   switch (f.kind) {
     case 'duplicate':
       return `operation-id: "${f.unit}" is shared by ${(f.operations ?? []).join(', ')}. Each operationId must be unique.`;
+    case 'kept-out':
+      return `undocumented-route: ${f.unit}`;
     case 'grew':
       return `${where}: ${f.count} (baseline ${f.baseline}). ${RULES[f.rule].fix}`;
     case 'new':
@@ -450,7 +474,7 @@ function main(argv: string[]): number {
   if (internal) inputs.internal = internal;
   if (census) inputs.census = census;
   const m = measure(root, inputs);
-  const hard = duplicateFindings(m.duplicates);
+  const hard = [...duplicateFindings(m.duplicates), ...keptOutFindings(m.keptOut)];
 
   if (argv.includes('--init')) {
     writeBaseline(root, m.counts);

@@ -248,7 +248,6 @@
     "POST /api/direct-chats",
     "POST /api/extension-decisions/:id/action",
     "POST /api/extension-decisions/:id/offer",
-    "POST /api/extension-frame/caller-token",
     "POST /api/extensions/:id/decisions/:decisionId/action",
     "POST /api/extensions/:id/forward",
     "POST /api/extensions/:id/forward/pending/:pendingId/allow",
