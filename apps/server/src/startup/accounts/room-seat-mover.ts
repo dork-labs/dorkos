@@ -1,62 +1,54 @@
-import { failedSeatCandidate } from './failed-seat-candidate.js';
 /**
  * The production {@link RoomSeatMover}: the mover's ports filled from the
  * running server, and the one instance the room dispatcher and `rooms.reseat`
  * share.
  *
  * Built by the rooms startup step once the Claude Code transcript reader
- * exists, because an expired seat is found by asking it.
+ * exists, because an expired seat is found by asking it. A composition root:
+ * it fills the space-side mover's ports from turn code (the seat's account and
+ * its summary for a person's move, the settings a move carries), so the rooms
+ * domain imports none of it.
  *
- * @module services/rooms/reseat/create-seat-mover
+ * @module startup/accounts/room-seat-mover
  */
 import type { RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
 import { sessionPath } from '@dorkos/shared/session-link';
-import type { ActivityService } from '../../activity/activity-service.js';
-import { runtimeRegistry } from '../../core/runtime-registry.js';
-import { coreRanking } from '../../core/usage/account-ranking.js';
-import { projectOfFolder } from '../../core/usage/account-eligibility.js';
-import { getAccountUsageStore } from '../../core/usage/current-usage-store.js';
-import { mayAutoPickClaudeRoot } from '../../runtimes/claude-code/accounts/account-login-metadata.js';
-import { resolveTurnRuntimeType } from '../../runtimes/shared/resolve-agent-runtime-type.js';
-import { accountUsageForSession } from '../../session/fleet/session-account.js';
+import type { ActivityService } from '../../services/activity/activity-service.js';
+import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { coreRanking } from '../../services/core/usage/account-ranking.js';
+import { projectOfFolder } from '../../services/core/usage/account-eligibility.js';
+import { getAccountUsageStore } from '../../services/core/usage/current-usage-store.js';
+import { mayAutoPickClaudeRoot } from '../../services/runtimes/claude-code/accounts/account-login-metadata.js';
+import { resolveTurnRuntimeType } from '../../services/runtimes/shared/resolve-agent-runtime-type.js';
+import { accountUsageForSession } from '../../services/session/fleet/session-account.js';
 import {
   readAgentExecutionDefaults,
   resolveUnattendedPermissionMode,
-} from '../../session/resolution/resolve-session-defaults.js';
+} from '../../services/session/resolution/resolve-session-defaults.js';
 import {
   gatherCarryOverSummary,
   runGitForSummary,
-} from '../../session/fleet/carry-over-summary.js';
-import { claudeTranscriptPath } from '../../runtimes/claude-code/sessions/project-slug.js';
-import type { SpaceTurnPort } from '../../runs/index.js';
-import type { RoomStore } from '../room-store.js';
+} from '../../services/session/fleet/carry-over-summary.js';
+import { claudeTranscriptPath } from '../../services/runtimes/claude-code/sessions/project-slug.js';
+import type { SpaceTurnPort } from '../../services/runs/index.js';
+import type { RoomStore } from '../../services/rooms/room-store.js';
 import {
   probeRoomBindingTranscript,
   type RoomBindingTranscriptDeps,
-} from '../session-bindings/room-binding-transcripts.js';
-import { RESEAT_RUNTIME, RoomSeatMover, type ReseatActivity } from './seat-mover.js';
+} from '../../services/rooms/session-bindings/room-binding-transcripts.js';
+import {
+  RESEAT_RUNTIME,
+  RoomSeatMover,
+  type ReseatActivity,
+} from '../../services/rooms/reseat/seat-mover.js';
+import { failedSeatCandidate } from '../../services/rooms/reseat/failed-seat-candidate.js';
+import { reseatSettings } from '../../services/session/fleet/carry-over-power.js';
 import {
   hasTestAccountWorld,
   testWorldRan,
   testWorldRanking,
   testWorldSeatAccount,
-} from './test-account-world.js';
-
-let current: RoomSeatMover | null = null;
-
-/** The server's seat mover, or `null` before the rooms step built it (and in tests). */
-export function getRoomSeatMover(): RoomSeatMover | null {
-  return current;
-}
-
-/**
- * Install the server's seat mover, or `null` to take it away.
- *
- * @param mover - The mover.
- */
-export function setRoomSeatMover(mover: RoomSeatMover | null): void {
-  current = mover;
-}
+} from '../../services/rooms/reseat/test-account-world.js';
 
 /** What a move's Activity entry says it was for. */
 const TRIGGER_WORDS: Record<ReseatActivity['trigger'], string> = {
@@ -191,6 +183,7 @@ export function createRoomSeatMover(opts: {
     settingsOf: (sessionId) => runtimeRegistry.getSessionSettings(sessionId),
     saveSettings: (sessionId, settings) => runtimeRegistry.saveSessionSettings(sessionId, settings),
     declaredModes: (runtime) => capabilitiesOf(runtime)?.permissionModes,
+    reseatSettings,
     // The same question the room runner asks for a new seat's first turn, so a
     // seat with no stored mode moves at exactly the level it ran at.
     effectiveModeOf: async (seat, runtime) => {

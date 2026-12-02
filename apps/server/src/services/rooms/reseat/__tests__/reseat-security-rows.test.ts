@@ -24,6 +24,7 @@ import type { AccountUsageStore } from '../../../core/usage/account-usage-store.
 import type { RuntimeAccount } from '../../../core/usage/runtime-accounts.js';
 import { RoomSeatMover, type ReseatActivity, type SeatMoverDeps } from '../seat-mover.js';
 import { ruleOutlook } from './seat-mover.fixture.js';
+import { reseatSettings } from '../../../session/fleet/carry-over-power.js';
 
 /** The stored `runtimes.claudeCode` block the account rules are read from. */
 let claudeCode: Record<string, unknown> = {};
@@ -92,6 +93,7 @@ function mover(overrides: Partial<SeatMoverDeps> = {}) {
     ...overrides,
   };
   const m = new RoomSeatMover({
+    reseatSettings,
     accountOutlook: ruleOutlook(accounts),
     rebind: () => true,
     runtimeOf: async () => 'claude-code',
@@ -348,7 +350,8 @@ describe('Musts 5 and 6: the tool and the audit', () => {
   });
 
   it('writes exactly one Activity entry per move, naming who, from, to and the message', async () => {
-    const { recordReseatActivity } = await import('../create-seat-mover.js');
+    const { recordReseatActivity } =
+      await import('../../../../startup/accounts/room-seat-mover.js');
     const emitted: unknown[] = [];
     const activity = {
       emit: (event: unknown) => {

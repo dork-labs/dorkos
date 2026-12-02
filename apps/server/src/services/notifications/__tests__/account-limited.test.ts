@@ -96,7 +96,9 @@ beforeEach(() => {
     usageAtPath: () => null,
   } as unknown as AccountUsageStore);
   armEscalation.mockClear();
-  unsubscribe = watchSessionLifecycle();
+  unsubscribe = watchSessionLifecycle({
+    limitAccountPath: (sessionId) => limits.get(sessionId)?.accountPath ?? null,
+  });
 });
 
 afterEach(() => {
