@@ -18,6 +18,7 @@
   "chat.send tier=act area=messages audience=- mcp=in-session",
   "chat.start_spin_off tier=act area=agents audience=- mcp=in-session,external",
   "chat.stop tier=act area=messages audience=- mcp=in-session",
+  "chat.stop_background_work tier=act area=- audience=person mcp=-",
   "chat.view_received_message tier=observe area=messages audience=- mcp=-",
   "cloud.check_community_name tier=observe area=- audience=- mcp=-",
   "cloud.link_summary tier=observe area=- audience=- mcp=-",

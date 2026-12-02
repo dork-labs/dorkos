@@ -42,6 +42,7 @@ export const WIFI_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityWifiMode> =
   ['agent.pause', 'lowers-power'],
   ['sessions.interrupt', 'lowers-power'],
   ['sessions.stop_task', 'lowers-power'],
+  ['chat.stop_background_work', 'lowers-power'],
   ['todos.add_as_person', 'person-held'],
   ['todos.change_as_person', 'person-held'],
   ['todos.change_promise', 'person-held'],

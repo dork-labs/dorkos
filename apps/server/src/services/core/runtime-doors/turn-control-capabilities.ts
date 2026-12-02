@@ -8,6 +8,7 @@
  * | `sessions.interrupt`  | `POST /api/sessions/{sessionId}/interrupt`            |
  * | `sessions.stop_task`  | `POST /api/sessions/{sessionId}/tasks/{taskId}/stop`  |
  * | `sessions.queue`      | `GET /api/sessions/{sessionId}/queue`                 |
+ * | `chat.stop_background_work` | `POST /api/sessions/{sessionId}/background-stops`     |
  *
  * ## Who may call them: a person
  *
@@ -30,6 +31,7 @@
  * @module services/core/runtime-doors/turn-control-capabilities
  */
 import { z } from 'zod';
+import type { BackgroundStopAnswer } from '@dorkos/shared/agent-runtime';
 import {
   InterruptReceiptSchema,
   QueuedMessageSchema,
@@ -76,6 +78,14 @@ export interface TurnControl {
    * @param taskId - The task.
    */
   stopTask(chatId: string, taskId: string): Promise<TaskStopOutcome>;
+  /**
+   * Stop every background task the chat holds, whichever reply started it,
+   * and save the line that says so (DOR-3844).
+   *
+   * @param chatId - A chat id that parsed.
+   * @param requestId - The request's id, so a retry saves one line.
+   */
+  stopBackgroundWork(chatId: string, requestId?: string): Promise<BackgroundStopAnswer>;
   /**
    * The messages waiting on the chat, head first.
    *
@@ -137,6 +147,11 @@ function readableChat(
 
 /** What a refused agent is pointed at instead: its own tool for stopping a chat. */
 const AGENTS_USE = 'Agents stop another chat with chat_stop.';
+
+/** What "Stop all background work" did; never a count (`BackgroundStopAnswer`). */
+const BackgroundStopAnswerSchema = z
+  .enum(['none', 'ended', 'may-remain', 'unsupported'])
+  .describe('What became of the chat’s background work.');
 
 /** Why the stops need no permission area: stopping only lowers power. */
 const STOP_NOTE = 'stopping: only lowers power';
@@ -243,3 +258,46 @@ export const turnControlDomain: CapabilityDomain = {
     }),
   ],
 };
+
+/**
+ * "Stop all background work" (DOR-3844): the chat family's person-only door
+ * (`chat.stop_background_work`), served beside `chat.send` and `chat.read` in
+ * the chat domain. It folds in the read guard as the turn controls do, and
+ * asks this computer through {@link TurnControl.stopBackgroundWork}.
+ */
+export const stopBackgroundWorkCapability = defineCapability({
+  id: 'chat.stop_background_work',
+  title: 'Stop all of a chat’s background work',
+  description:
+    'Stop every background task the chat holds, whichever reply started it: background ' +
+    'commands, helper agents and watchers. It stops what it can see was started by the ' +
+    'chat. `none`: nothing was running. `ended`: everything it could see stopped. ' +
+    '`may-remain`: some may still be running. `unsupported`: this chat’s runtime cannot ' +
+    'say what it runs in the background. On Codex, work started in a reply that is still ' +
+    'open is reached by that reply’s own Stop.',
+  tier: 'act',
+  area: null,
+  areaNote: STOP_NOTE,
+  wifi: 'lowers-power',
+  input: z.object({
+    id: ChatIdSchema,
+    requestId: z
+      .string()
+      .uuid()
+      .optional()
+      .describe('A fresh id per press, so a retried request saves one line.'),
+  }),
+  output: z.object({ answer: BackgroundStopAnswerSchema }),
+  surfaces: {
+    http: {
+      method: 'post',
+      path: '/api/sessions/{sessionId}/background-stops',
+      params: { sessionId: 'id' },
+      audience: 'person',
+    },
+  },
+  invoke: async (_deps, input, context) => {
+    const { id, turns } = readableChat(input.id, context);
+    return { answer: await turns.stopBackgroundWork(id, input.requestId) };
+  },
+});

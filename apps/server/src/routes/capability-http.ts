@@ -112,6 +112,8 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
     SESSION_READS_FOLD_THE_GUARD,
   'POST /api/sessions/:sessionId/tasks/:taskId/stop skips ALL /api/sessions/:id/*':
     SESSION_READS_FOLD_THE_GUARD,
+  'POST /api/sessions/:sessionId/background-stops skips ALL /api/sessions/:id/*':
+    SESSION_READS_FOLD_THE_GUARD,
   'GET /api/sessions/:sessionId/queue skips ALL /api/sessions/:id/*': SESSION_READS_FOLD_THE_GUARD,
   // A chat continued on another runtime folds it in too (`runtime-doors/runtime-move-capabilities.ts`).
   'GET /api/sessions/:sessionId/continue-on-runtime skips ALL /api/sessions/:id/*':

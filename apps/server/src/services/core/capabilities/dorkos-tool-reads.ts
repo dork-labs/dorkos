@@ -494,6 +494,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'sessions.list_daily_counts': 'local',
   'sessions.list_pending_interactions': 'local',
   'sessions.report_stream_health': 'local',
+  // What became of the chat's own background work: four words, nothing another chat sent.
+  'chat.stop_background_work': 'local',
   // A person's own reads (DOR-4978): the accounts a chat could continue on, by their labels,
   // and the folder one of their saved references names.
   'sessions.get_continue_options': 'local',

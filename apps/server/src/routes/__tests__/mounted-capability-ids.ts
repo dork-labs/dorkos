@@ -107,6 +107,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'relay.block_unclaimed_chat',
   'relay.leave_unclaimed_chat',
   'chat.view_received_message',
+  'chat.stop_background_work',
   'todos.view_promises',
   'todos.add_promise_for_agent',
   'todos.change_promise',

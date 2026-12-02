@@ -626,6 +626,18 @@ Stop a running background task (subagent or bash command). Delegates to the acti
 - `409` - `task_not_running`: that task already stopped.
 - `500` - The runtime threw.
 
+### POST /api/sessions/:sessionId/background-stops
+
+Stop every background task the chat holds, whichever reply started it: background commands, helper agents and watchers ("Stop all background work", DOR-3844). It stops what it can see was started by the chat. The computer face's `stopBackgroundWork` asks the chat's runtime. A capability the mount serves (`chat.stop_background_work`), person-only: an agent or a program with an `Authorization` header gets `403 person_only`. Works from a sign-in on your network, since it only lowers power.
+
+Body: `{ requestId?: uuid }`, a fresh id per press, so a retried request saves one line.
+
+**Responses:**
+
+- `200` - `{ answer }`, one of `none` (nothing was running), `ended` (everything it could see stopped), `may-remain` (some may still be running) or `unsupported` (this chat's runtime cannot say what it runs in the background: OpenCode, Doe). Never a count. On `ended` and `may-remain` the chat shows a line, saved as a chat-message `stop` row with no sender chat, and its next turn is told once. On Codex, work started in a reply that is still open is reached by that reply's own Stop.
+- `400` - Invalid session ID.
+- `404` - `session_not_found`.
+
 ### POST /api/sessions/:sessionId/interrupt
 
 Stop the active turn and clear the session's waiting-message queue before asking the runtime to interrupt. Cleared messages are returned so the client can put the person's words back in the composer, including when the interrupt fails. A capability the mount serves (`sessions.interrupt`), person-only, and allowed from a sign-in on your network.

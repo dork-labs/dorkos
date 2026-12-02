@@ -388,6 +388,12 @@ const TURN_BLOCK_SPECS = {
     'state',
     'When DorkOS ended the chat’s process with a timer pending.'
   ),
+  background_stopped: turn(
+    'Background work stopped',
+    'session/turn-cutoff/background-stopped.ts',
+    'state',
+    'When a person stopped all of the chat’s background work.'
+  ),
   new_since_last_run: turn(
     'New since last run',
     'session/new-since/turn-note.ts',

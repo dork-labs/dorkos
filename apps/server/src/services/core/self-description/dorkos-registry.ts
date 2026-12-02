@@ -108,7 +108,10 @@ import { getCloudLinkManager } from '../auth/cloud-link.js';
 import { connectionAccessDomain } from '../../connectors/owner-access/owner-access-capabilities.js';
 import { providerKeyDomain } from '../../connectors/provider-keys/provider-key-capabilities.js';
 import { spacesEnabled } from '../../communities/spaces-config.js';
-import { turnControlDomain } from '../runtime-doors/turn-control-capabilities.js';
+import {
+  stopBackgroundWorkCapability,
+  turnControlDomain,
+} from '../runtime-doors/turn-control-capabilities.js';
 import { chatWindowDomain } from '../runtime-doors/chat-window-capabilities.js';
 import { filesDomain } from '../directory/file-capabilities.js';
 import { uiDomain } from '../../session/browser-seat/ui-capabilities.js';
@@ -135,6 +138,16 @@ import { shapeListDomain } from '../../shapes/shape-list-capability.js';
 import { sessionRelayDomain } from '../session-relay-doors/session-relay-capabilities.js';
 import { createLanAccessReadDomain } from '../lan-access/lan-access-capabilities.js';
 import { createRemoteAccessReadDomain } from '../remote/reads/remote-access-report-capability.js';
+
+/**
+ * The chat family with a person's "Stop all background work" beside
+ * `chat.send` and `chat.read` (DOR-3844). Declared with the turn controls,
+ * which own the computer-side wiring, and joined to the chat domain here.
+ */
+const chatDomainWithStops = {
+  ...chatDomain,
+  capabilities: [...chatDomain.capabilities, stopBackgroundWorkCapability],
+};
 
 /**
  * Where network access stands, read through a late import: the controller is built when
@@ -274,7 +287,7 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.claimFeedDeps) domains.push(claimFeedDomain);
   if (deps.roomDeps) domains.push(roomsDomain);
   if (deps.sessionCompactionDeps) domains.push(sessionDomain);
-  if (deps.chatMessageDeps) domains.push(chatDomain);
+  if (deps.chatMessageDeps) domains.push(chatDomainWithStops);
   if (deps.todoPromiseDeps) domains.push(todoPromisesDomain);
   // The promise list and a person's "add a promise", on their REST paths (DOR-4978).
   if (deps.todoPromiseHttpDeps) domains.push(todoPromiseHttpDomain);
@@ -466,7 +479,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     claimFeedDomain,
     roomsDomain,
     sessionDomain,
-    chatDomain,
+    chatDomainWithStops,
     todoPromisesDomain,
     todoPromiseHttpDomain,
     todoPromiseWriteDomain,

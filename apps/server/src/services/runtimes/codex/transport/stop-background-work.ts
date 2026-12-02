@@ -1,0 +1,81 @@
+/**
+ * "Stop all background work" for one Codex chat (DOR-3844): every background
+ * command and helper agent the chat holds, whichever reply started it.
+ *
+ * Codex tracks a task once the reply that started it completes
+ * (`trackLeftovers`); work started in a reply that is still open is reached by
+ * that reply's own Stop. A command is terminated with what it started
+ * (`command-tree.ts`), so the answer is `ended` only when Codex stopped every
+ * task and nothing it started may still run.
+ *
+ * @module services/runtimes/codex/transport/stop-background-work
+ */
+import type { BackgroundTask, CodexBackgroundWork } from '../app-server/background-work.js';
+import type { CodexJsonRpcClient } from '../app-server/json-rpc-client.js';
+import type { LeftoverOutcome } from './command-tree.js';
+
+/** How the transport stops each kind of task. */
+export interface StopBackgroundWays {
+  /** Terminate commands with what they started; calls `onStopped` for each Codex stopped. */
+  commands: (
+    tasks: readonly BackgroundTask[],
+    onStopped: (task: BackgroundTask) => void
+  ) => Promise<LeftoverOutcome>;
+  /** Interrupt one helper agent's running turn; `true` when one was running. */
+  helper: (task: BackgroundTask) => Promise<boolean>;
+}
+
+/**
+ * Stop every background task one chat holds. Each is marked as stopped on a
+ * person's word first, so none wakes the chat.
+ *
+ * @param sessionId - The chat.
+ * @param background - The transport's background-work tracker.
+ * @param ways - How each kind of task is stopped.
+ * @returns `none` with nothing to stop; `ended` when Codex stopped everything
+ *   and nothing it started may remain; `may-remain` otherwise.
+ */
+export async function stopSessionBackground(
+  sessionId: string,
+  background: Pick<CodexBackgroundWork, 'runningTasks' | 'markStopping' | 'markTerminated'>,
+  ways: StopBackgroundWays
+): Promise<'none' | 'ended' | 'may-remain'> {
+  const tasks = background.runningTasks(sessionId);
+  if (tasks.length === 0) return 'none';
+  for (const task of tasks) background.markStopping(task.taskId);
+  const commands = tasks.filter((task) => task.kind === 'bash');
+  const helpers = tasks.filter((task) => task.kind === 'agent');
+  const [leftovers, ...interrupted] = await Promise.allSettled([
+    ways.commands(commands, (task) => background.markTerminated(task.taskId)),
+    ...helpers.map((task) => ways.helper(task)),
+  ]);
+  // A helper whose turn had already ended answers false: nothing of it runs.
+  const helpersDone = interrupted.every((result) => result.status === 'fulfilled');
+  const commandsDone =
+    leftovers!.status === 'fulfilled' &&
+    leftovers!.value !== 'may-remain' &&
+    // A command with no terminal id cannot be addressed, so it may still run.
+    commands.every((task) => task.processId !== undefined);
+  return helpersDone && commandsDone ? 'ended' : 'may-remain';
+}
+
+/**
+ * Interrupt a helper agent's running turn: read its thread for the turn in
+ * progress, then `turn/interrupt` it (allowed for a parent-owned helper).
+ *
+ * @param client - The app-server connection the helper runs in.
+ * @param threadId - The helper's thread (its task id).
+ * @param timeoutMs - Bound on each request.
+ * @returns `true` when a turn was running and was interrupted.
+ */
+export async function interruptHelperTurn(
+  client: Pick<CodexJsonRpcClient, 'request'>,
+  threadId: string,
+  timeoutMs: number
+): Promise<boolean> {
+  const read = await client.request('thread/read', { threadId, includeTurns: true }, { timeoutMs });
+  const running = (read.thread.turns ?? []).find((turn) => turn.status === 'inProgress');
+  if (!running) return false;
+  await client.request('turn/interrupt', { threadId, turnId: running.id }, { timeoutMs });
+  return true;
+}

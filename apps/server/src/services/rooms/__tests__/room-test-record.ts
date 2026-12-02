@@ -149,6 +149,10 @@ export class HarnessComputer implements ComputerTurnPort, RunEnder {
   async stop(): Promise<InterruptReceipt | undefined> {
     return undefined;
   }
+  /** Room rows never stop a chat's background work. */
+  async stopBackgroundWork(): Promise<'unsupported'> {
+    return 'unsupported';
+  }
 }
 
 /** A harness's record and the computer face it hands its runs to. */
