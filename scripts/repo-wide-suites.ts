@@ -38,6 +38,8 @@ export const REPO_WIDE_SUITES = [
   // census and the server's hand-written OpenAPI registry (DOR-4996).
   '__tests__/check-api-lint.test.ts',
   '__tests__/check-api-lint-list-paging-exemptions.test.ts',
+  // Reads the hand-route allowlist beside the document and the route census (DOR-4978).
+  '__tests__/check-api-lint-undocumented-route.test.ts',
   '__tests__/check-api-lint-verb-path-exceptions.test.ts',
   '__tests__/check-boundary.test.ts',
   // Reads package.json, lefthook.yml and ci/required-checks.json (DOR-4947).

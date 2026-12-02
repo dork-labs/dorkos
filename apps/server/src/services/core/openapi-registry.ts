@@ -1283,39 +1283,8 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/workbench/serve/{token}/{splat}',
-  tags: ['Workbench'],
-  summary: 'Serve a local file signed by /sign',
-  description:
-    "Statically serves a local file from the signed token's `cwd` so relative assets " +
-    'resolve, with the remainder re-confined against `cwd` (a `..`/symlink escape is ' +
-    'rejected). Needs no sign-in: the signed token in the URL is the credential, because ' +
-    'the browser frame has no origin of its own and sends no cookie. `{splat}` stands in for the whole remainder of the path (it may ' +
-    'contain `/`); the bare `/api/workbench/serve/{token}` form (root → index.html) ' +
-    'is registered the same way with no remainder.',
-  request: {
-    params: z.object({
-      token: z.string(),
-      splat: z.string().describe('The remainder path under `cwd`; may contain `/`.'),
-    }),
-  },
-  responses: {
-    200: { description: 'File contents, content-typed by extension' },
-    400: problemResponse(
-      '`invalid_request`: a bad path (null byte, symlink loop, not a directory)'
-    ),
-    401: problemResponse('`unauthenticated`: the link expired'),
-    403: problemResponse(
-      '`forbidden` (a forged or malformed link, the wrong kind of link, or a protected file) or `outside_boundary` (the path escapes `cwd`)'
-    ),
-    404: problemResponse(
-      '`not_found`: no such file, a folder, or a computer that serves no previews'
-    ),
-    500: problemResponse('`internal_error`: the file could not be read'),
-  },
-});
+// `GET /api/workbench/serve/{token}` and its files are pages a browser renders, which the API
+// document leaves out on purpose (`keptOut` in `http/hand-routes/allowlist.ts`, DOR-4978).
 
 // --- Tasks Scheduler ---
 
