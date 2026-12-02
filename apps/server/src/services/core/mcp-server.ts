@@ -9,6 +9,7 @@ import type { CapabilityRegistry } from './capabilities/index.js';
 import type { AgentIdentity } from './agent-identity/agent-identity-service.js';
 import { logger } from '../../lib/logger.js';
 import { SERVER_ICONS } from './mcp-tool-metadata.js';
+import { sessionAccountFacts } from './member-checks/member-directory.js';
 
 /** Who is calling the outside `/mcp` server, as its auth resolved them. */
 export interface ExternalMcpCaller {
@@ -16,6 +17,8 @@ export interface ExternalMcpCaller {
   readonly identity?: AgentIdentity;
   /** The signed-in person the surface verified. */
   readonly userId?: string;
+  /** The session gate's legacy-key mark on that person's proof. */
+  readonly legacyMcpKey?: true;
   /** Whether an `X-DorkOS-Agent` header was there at all, resolved or not. */
   readonly agentIdentityPresented?: boolean;
 }
@@ -31,12 +34,13 @@ export interface ExternalMcpCaller {
 export function externalMcpCallerFacts(caller: ExternalMcpCaller): {
   identity?: AgentIdentity;
   userId?: string;
+  legacyMcpKey?: true;
   agentIdentityPresented?: true;
 } {
   return {
     ...(caller.identity ? { identity: caller.identity } : {}),
     ...(caller.agentIdentityPresented ? { agentIdentityPresented: true as const } : {}),
-    ...(caller.userId ? { userId: caller.userId } : {}),
+    ...sessionAccountFacts(caller),
   };
 }
 
@@ -88,8 +92,8 @@ export function externalMcpCallerFacts(caller: ExternalMcpCaller): {
  *   carried an `X-DorkOS-Agent` token. This server is rebuilt per request, so
  *   the identity is captured by every capability tool handler it registers and
  *   the resulting invocations are attributed to that agent.
- * @param userId - The signed-in person behind the call, when the surface
- *   verified one. Its ABSENCE is a distinct fact from "the owner".
+ * @param session - The signed-in person behind the call, when the surface
+ *   verified one, with its legacy-key mark. Its ABSENCE is a distinct fact from "the owner".
  * @param agentIdentityPresented - Whether an `X-DorkOS-Agent` header was there
  *   at all, resolved or not. Carried SEPARATELY from `identity` because a token
  *   this machine has no record of leaves that empty while still meaning a
@@ -105,7 +109,7 @@ export function createExternalMcpServer(
   marketplaceDeps?: MarketplaceMcpDeps,
   registry?: CapabilityRegistry,
   identity?: AgentIdentity,
-  userId?: string,
+  session?: Pick<ExternalMcpCaller, 'userId' | 'legacyMcpKey'>,
   agentIdentityPresented?: boolean,
   hiddenToolNames?: ReadonlySet<string>
 ): McpServer {
@@ -120,7 +124,7 @@ export function createExternalMcpServer(
 
   // Every DorkOS tool is a capability (C9b): the registry's gate runs in front of each one. A
   // tool Blocked for this caller is not listed (spec `agent-permissions` D15).
-  const facts = externalMcpCallerFacts({ identity, userId, agentIdentityPresented });
+  const facts = externalMcpCallerFacts({ identity, ...session, agentIdentityPresented });
 
   // ── Registry-backed tools (operator + marketplace + self-description) ─────
   const capabilityRegistry =

@@ -370,6 +370,12 @@ export function conformanceSampleInputs(
     'profile.link_identity': { authorId: 'conformance-author' },
     'profile.unlink_identity': { authorId: 'conformance-author' },
     'read-cursors.advance': { kind: 'session', id: 'conformance-session', lastReadSeq: 1 },
+    // A canvas document's reads need its id, and a receipt its event's (DOR-5595).
+    'canvas.read_doc_channel': { id: 'conformance-doc' },
+    'canvas.get_doc_event': { id: 'conformance-doc', eventId: 'conformance-event' },
+    'canvas.list_doc_routes': { id: 'conformance-doc' },
+    'canvas.list_doc_work': { id: 'conformance-doc' },
+    'canvas.list_doc_file_saves': { id: 'conformance-doc' },
     'mcp.check_global_tools': { name: 'conformance-srv' },
     // The lists refuse a caller the mount handed no answer about (DOR-4978).
     'mcp.list_global_allows': { name: 'conformance-srv' },

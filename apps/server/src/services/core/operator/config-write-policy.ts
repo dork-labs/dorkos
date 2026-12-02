@@ -867,6 +867,8 @@ export const CONFIG_WRITE_POLICY = {
   // agents from launching agents until the machine falls over. An agent that
   // could raise it would be raising its own limit, so only a person may.
   'runtimes.maxAgentChats': 'operator-only',
+  // An agent would be granting itself the person's own sign-in (DOR-5190).
+  'runtimes.agentsUseMainSignIn': 'operator-only',
   // The machine-wide load gate every agent's heavy shell jobs wait behind
   // (DOR-4209). Every leaf is the person's: an agent that could switch it off,
   // raise the limit, add slots, shorten the hard cap or take a command off the

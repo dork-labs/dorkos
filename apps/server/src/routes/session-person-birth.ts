@@ -1,18 +1,23 @@
 /** Keep a person's acknowledged chat tied to its exact source until first binding. */
 import type { MeshCore } from '@dorkos/mesh';
+import type { Problem } from '@dorkos/shared/problem';
 import type { RequestFacts } from '../http/request-facts.js';
 import { BoundaryError, validateBoundaryOrDorkHome } from '../lib/boundary.js';
+import { clearsTheAgentBar } from '../lib/caller-authority.js';
 import { readOwnerAccount } from '../services/core/auth/index.js';
 import { PreparedSettingsWriteError } from '../services/core/runtime-seam/prepared-settings-write.js';
 import type { PersonChatBinding } from '../services/core/runtime-seam/person-draft-settings.js';
-import { SessionBirthWriteError } from '../services/core/runtime-seam/session-birth-write.js';
+import {
+  SessionBirthWriteError,
+  type RoomSeatBirthWriteContext,
+} from '../services/core/runtime-seam/session-birth-write.js';
 import {
   personChatOwnerKey,
   type SessionLocationStore,
 } from '../services/core/runtime-seam/session-location-store.js';
 import { primaryOf } from '../services/session/resolution/session-key-registry.js';
+import type { RoomSessionPlacePort } from '../services/workspace/room-session-place.js';
 import { problemBody } from '@dorkos/http-kit';
-import type { Problem } from '@dorkos/shared/problem';
 import {
   firstSendBar,
   firstSendBarAnswersOf,
@@ -73,6 +78,28 @@ export function observePersonChat(store: SessionLocationStore, id: string) {
   const draft = store.draftSource(id);
   if ((!allocation || allocation.sourceKind === 'internal') && !draft) return;
   return { allocation, draft };
+}
+
+/**
+ * The pending room seat a person opens with an ordinary send or settings
+ * change, checked with the same person bars as a person-chat birth.
+ *
+ * @param id - The chat the request names.
+ * @param facts - The request's facts.
+ * @param place - The room binding port, which alone knows a seat's pending birth.
+ * @returns Nothing when the chat is no pending seat; `refused` when the caller
+ *   is not a person, which the route answers as a missing chat; else the seat's
+ *   source for the first write.
+ */
+export function observePersonRoomSeat(
+  id: string,
+  facts: RequestFacts,
+  place: RoomSessionPlacePort | undefined
+): RoomSeatBirthWriteContext | 'refused' | undefined {
+  const seat = place?.pendingSeatBirth?.(id);
+  if (!seat) return;
+  if (assessSessionLocationPerson(facts) || !clearsTheAgentBar(facts)) return 'refused';
+  return { ...seat, delivery: 'person-http' };
 }
 
 /**

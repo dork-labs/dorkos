@@ -40,8 +40,9 @@
  *
  * @module services/runtimes/opencode/approvals
  */
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
-import type { DirectoryGrant } from '@dorkos/shared/agent-runtime';
+import type { DirectoryGrant, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { ApprovalEvent, PermissionModeId, StreamEvent } from '@dorkos/shared/types';
 import { logger, logError } from '../../../../lib/logger.js';
 import { logRefusal } from '../../../observability/refusals.js';
@@ -489,8 +490,20 @@ export function shellStartFolder(
   const base = turn.directory || turn.cwd;
   const workdir = input.dorkosWorkdir;
   // OpenCode takes an empty `workdir` as none.
-  if (workdir === null || workdir === '') return base;
-  return typeof workdir === 'string' ? path.resolve(base, workdir) : null;
+  if (workdir === null || workdir === '') return realFolder(base);
+  return typeof workdir === 'string' ? realFolder(path.resolve(base, workdir)) : null;
+}
+
+/**
+ * Where a folder really is, its links followed, since the shell runs there and `..` climbs from
+ * there; as named when it isn't there yet (Security S1).
+ */
+function realFolder(folder: string): string {
+  try {
+    return realpathSync(folder);
+  } catch {
+    return folder;
+  }
 }
 
 /**
@@ -751,4 +764,28 @@ async function* decideApproval(
     }
   }
   yield event;
+}
+
+/**
+ * What a send says about asks in its turn: whether it runs at Full, the mode it requested,
+ * and whether nobody is there to answer one (`unattendedApprovals` or `unattended`), so a
+ * held DorkOS tool answers at once (C10-5b).
+ *
+ * @param opts - The send's options.
+ * @param storedMode - The chat's stored permission mode.
+ */
+export function sendAskFacts(
+  opts:
+    | Pick<
+        MessageOpts,
+        'permissionMode' | 'permissionCeiling' | 'unattended' | 'unattendedApprovals'
+      >
+    | undefined,
+  storedMode: PermissionModeId | undefined
+): { full: boolean; sendPermissionMode: PermissionModeId | undefined; unattended: boolean } {
+  return {
+    full: effectiveApprovalMode(storedMode, opts?.permissionCeiling) === 'bypassPermissions',
+    sendPermissionMode: opts?.permissionMode,
+    unattended: opts?.unattended === true || opts?.unattendedApprovals === true,
+  };
 }

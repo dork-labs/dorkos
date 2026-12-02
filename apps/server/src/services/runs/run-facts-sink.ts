@@ -134,6 +134,10 @@ function recordStarted(store: RunStore, fact: Extract<RunFact, { kind: 'started'
       startedAt: store.stamp(),
       ...store.lease(),
       ...(fact.agentId !== undefined ? { agentId: fact.agentId } : {}),
+      // Set once: a run that went back in line and started again keeps the first.
+      ...(fact.folderAgentId !== undefined && run.folderAgentId === null
+        ? { folderAgentId: fact.folderAgentId }
+        : {}),
     });
   });
 }
@@ -165,6 +169,7 @@ function recordRuntimeTurn(store: RunStore, fact: Extract<RunFact, { kind: 'star
       runtime: fact.runtime,
       runtimeTurnRef: fact.runtimeTurnRef,
       ...(fact.agentId !== undefined ? { agentId: fact.agentId } : {}),
+      ...(fact.folderAgentId !== undefined ? { folderAgentId: fact.folderAgentId } : {}),
     });
   });
 }
@@ -184,8 +189,14 @@ function recordEnded(
     // The runtime's refusal is observed at settle, after any `turn_end`, and
     // it is the truer reading of how the turn ended (DOR-2994).
     const refused = fact.ending === 'refused';
+    const ending = refused ? fact.ending : (run.ending ?? fact.ending);
     store.endTurn(refused ? { ...run, ending: null } : run, fact.ending, {
       ...(fact.refusal !== undefined ? { refusal: fact.refusal } : {}),
+      // Kept only on a run that did end failed: a `turn_end` that already
+      // recorded another ending wins over this settle's.
+      ...(fact.failure !== undefined && ending === 'failed'
+        ? { failure: { text: fact.failure, fromOutside: true as const } }
+        : {}),
     });
     notices?.atSettle(store.get(run.id)!);
   });

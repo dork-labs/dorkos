@@ -19,7 +19,7 @@ import {
   eq,
   type Db,
 } from '@dorkos/db';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withCanvasDocReads } from '../../http/__tests__/composed-listener.js';
 import type { HonoApiDeps } from '../../http/hono-api.js';
 import {
   createRoomSubsystem,
@@ -53,6 +53,7 @@ const deps: HonoApiDeps = {};
 const fixture = swappableServer();
 const server = fixture.server;
 let cookies: string[];
+let proof: string;
 let rooms: RoomSubsystem;
 let http: ReturnType<typeof composeDocChannelHttp>;
 let approvals: ApprovalService;
@@ -67,7 +68,10 @@ const event = (payload: unknown = { done: true }) => ({
   payload,
 });
 const endpoint = () => `/api/canvas/docs/${documentId}`;
-const post = (body: object) => request(server).post(`${endpoint()}/events`).send(body);
+// The owner's session: a write needs it once an owner exists (DOR-3330), as in rooms.
+const write = () =>
+  request(server).post(`${endpoint()}/events`).set('Cookie', cookies).set('X-DorkOS-Person', proof);
+const post = (body: object) => write().send(body);
 function operator() {
   return {
     surface: 'http' as const,
@@ -129,18 +133,20 @@ beforeAll(async () => {
   initAuth(db, dir);
   configManager.set('auth', { enabled: false });
   const admission = new MainRequestAdmission();
-  fixture.mount(composedListener(admission, deps));
+  fixture.mount(composedListener(admission, withCanvasDocReads(deps, db)));
   const signup = await request(server)
     .post('/api/auth/sign-up/email')
     .set('Origin', origin)
     .send({ email: 'owner@dork.test', password: 'correct-horse-battery-staple', name: 'Owner' });
   expect(signup.status).toBe(200);
+  // The owner's one step-up at this computer: its session and the app's proof (DOR-3330).
   const login = await request(server)
-    .post('/api/auth/sign-in/email')
+    .post('/api/person-session')
     .set('Origin', origin)
-    .send({ email: 'owner@dork.test', password: 'correct-horse-battery-staple' });
+    .send({ password: 'correct-horse-battery-staple' });
   expect(login.status).toBe(200);
   cookies = login.headers['set-cookie'] as unknown as string[];
+  proof = login.body.proof as string;
 });
 beforeEach(() => {
   configManager.set('auth', { enabled: false });
@@ -241,15 +247,8 @@ describe('mounted document HTTP endpoints', () => {
     expect((await request(server).get(`${endpoint()}/channel?${query}`)).status).toBe(400);
   });
   it('rejects empty/malformed JSON, reserved types and forged authority fields', async () => {
-    expect((await request(server).post(`${endpoint()}/events`)).status).toBe(400);
-    expect(
-      (
-        await request(server)
-          .post(`${endpoint()}/events`)
-          .set('Content-Type', 'application/json')
-          .send('{')
-      ).status
-    ).toBe(400);
+    expect((await write()).status).toBe(400);
+    expect((await write().set('Content-Type', 'application/json').send('{')).status).toBe(400);
     expect((await post({ ...event(), type: 'doc.edited' })).status).toBe(400);
     for (const key of [
       'routes',
@@ -413,7 +412,7 @@ describe('mounted document HTTP endpoints', () => {
   });
   it('keeps login-on reads and writes behind the actual session gate', async () => {
     configManager.set('auth', { enabled: true });
-    expect((await post(event())).status).toBe(401);
+    expect((await request(server).post(`${endpoint()}/events`).send(event())).status).toBe(401);
     const input = event();
     expect(
       (await request(server).post(`${endpoint()}/events`).set('Cookie', cookies).send(input)).status

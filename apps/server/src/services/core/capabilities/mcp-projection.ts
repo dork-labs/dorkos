@@ -52,6 +52,7 @@ import { projectInSessionCard } from './in-session-card.js';
 import { canRaiseApproval } from './permission-enforcement.js';
 import type { ApprovalService } from '../approvals/index.js';
 import { capabilityRuns } from './declarations/requires.js';
+import { sessionAccountFacts } from '../member-checks/member-directory.js';
 
 /**
  * What the IN-SESSION MCP surface threads through a tool call that the
@@ -400,7 +401,7 @@ function invokeThroughRegistry(
   return registry.invoke(id, input, {
     ...(context?.identity ? { identity: context.identity } : {}),
     ...(context?.agentIdentityPresented ? { agentIdentityPresented: true } : {}),
-    ...(context?.userId ? { userId: context.userId } : {}),
+    ...sessionAccountFacts(context),
     ...(context?.sessionId ? { sessionId: context.sessionId } : {}),
     ...(context?.cwd ? { cwd: context.cwd } : {}),
     ...(context?.narrowedReads ? { narrowedReads: true as const } : {}),

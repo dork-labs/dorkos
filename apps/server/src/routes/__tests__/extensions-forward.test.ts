@@ -165,11 +165,8 @@ beforeEach(async () => {
   roomStore = subsystem.store;
   setRoomService(service);
   setEntryMarksStore(createEntryMarksStore(db));
-  chats = wireDirectChats({
-    store: subsystem.store,
-    authors: subsystem.authors,
-    rooms: subsystem.service,
-  });
+  const quiet = { watch: () => () => undefined };
+  chats = wireDirectChats({ ...subsystem, rooms: subsystem.service, turns: quiet });
   initAuditTrail({
     log: new AuditLog(db),
     accounts: new AccountIds({ db, installId: 'inst-1', readOwnerAccount: () => null }),

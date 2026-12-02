@@ -273,7 +273,9 @@ describe('the profile stays opt-in and the host stays at its defaults', () => {
     expect(jobSteps(job)).toEqual({
       uses: ['actions/checkout@v7', 'actions/download-artifact@v8'],
       runs: [
-        'docker build --target runtime -t dorkos-runtime .',
+        // The npm publish-age cutoff the image's install reads (DOR-5609).
+        `echo "NPM_BEFORE=$(node -e 'process.stdout.write(new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())')" >> "$GITHUB_ENV"`,
+        'docker build --build-arg "NPM_BEFORE=${NPM_BEFORE:?}" --target runtime -t dorkos-runtime .',
         [
           'for knob in kernel.apparmor_restrict_unprivileged_userns kernel.unprivileged_userns_clone user.max_user_namespaces; do',
           '  echo "$knob = $(sysctl -n "$knob" 2>/dev/null || echo absent)"',
@@ -286,7 +288,7 @@ describe('the profile stays opt-in and the host stays at its defaults', () => {
     });
     const code = codeLines(job);
     // No run: hiding at another indent, no way to go green on a red step.
-    expect(code.match(/\brun:/g)).toHaveLength(3);
+    expect(code.match(/\brun:/g)).toHaveLength(4);
     expect(code).not.toMatch(/continue-on-error/);
     expect(code).not.toMatch(/^\s*if:/m);
     const script = codeLines(

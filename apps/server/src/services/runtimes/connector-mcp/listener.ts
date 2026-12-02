@@ -120,13 +120,16 @@ function createListenerApp(options: ConnectorRuntimeMcpListenerOptions): Hono<Co
  * The listener's Node request handler: the loopback boundary first, on the raw
  * request, before Hono reads anything, then the app.
  */
-function connectorRuntimeRequestListener(app: Hono<ConnectorRuntimeEnv>): RequestListener {
+function connectorRuntimeRequestListener(
+  app: Hono<ConnectorRuntimeEnv>,
+  boundPort: () => number | undefined
+): RequestListener {
   const viaHono = getRequestListener(app.fetch, {
     overrideGlobalObjects: false,
     autoCleanupIncoming: false,
   });
   return (req, res) => {
-    if (!clearsConnectorRuntimeLoopback(req)) {
+    if (!clearsConnectorRuntimeLoopback(req, boundPort())) {
       res.writeHead(403, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(LOOPBACK_REFUSAL));
       return;
@@ -150,7 +153,11 @@ function connectorRuntimeRequestListener(app: Hono<ConnectorRuntimeEnv>): Reques
 export async function startConnectorRuntimeMcpListener(
   options: ConnectorRuntimeMcpListenerOptions
 ): Promise<ConnectorRuntimeMcpListener> {
-  const server = createServer(connectorRuntimeRequestListener(createListenerApp(options)));
+  // Set once the socket is bound; until then every request is refused.
+  const bound: { port?: number } = {};
+  const server = createServer(
+    connectorRuntimeRequestListener(createListenerApp(options), () => bound.port)
+  );
   await new Promise<void>((resolve, reject) => {
     const onError = (error: Error) => {
       server.off('listening', onListening);
@@ -171,6 +178,7 @@ export async function startConnectorRuntimeMcpListener(
     throw new Error('Connector runtime MCP listener did not receive a TCP address.');
   }
 
+  bound.port = address.port;
   let closed = false;
   const origin = `http://127.0.0.1:${address.port}`;
   return {

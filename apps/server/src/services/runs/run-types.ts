@@ -37,10 +37,26 @@ export interface RunEndingDetail {
   stopRequests?: RunStopRequest[];
   /** The runtime's own words when it refused the turn (DOR-2994). */
   refusal?: string;
+  /**
+   * A failed run's one line of what the runtime said went wrong (§3.4.1, at
+   * most `RUN_FAILURE_MAX_CHARS`). Words from outside DorkOS, so marked: a
+   * reader shows them as the runtime's, never as DorkOS's own.
+   */
+  failure?: { text: string; fromOutside: true };
   /** The run ended before the runtime read its words, so nobody knows if it did. */
   delivery?: 'unknown';
   /** Why a run that never started was cancelled. */
   cancelledBecause?: string;
+  /**
+   * The account a run is held to, when it could not start there (DOR-5190):
+   * its name, why, and when it is usable again, for the line its caller shows.
+   */
+  account?: { name: string; why: 'out' | 'nearly-out' | 'signed-out'; until: string | null };
+  /**
+   * The run waited for an account because only the main sign-in had room,
+   * and it is kept for the person's own work (DOR-5190).
+   */
+  mainSignInKept?: true;
   /** A private message's attempt whose outcome nobody can know (§4.7). */
   outcomeUnknown?: true;
   /** What recovery decided follows the run after a restart (§7.3), with its line. */
@@ -79,6 +95,12 @@ export interface TurnRun {
   chatSeq: number;
   chainId: string;
   agentId: string | null;
+  /**
+   * The agent whose home the turn's folder belongs to, as the computer
+   * resolved it at the start (§3.4.1). Labels and grouping only, read through
+   * `runAgentForDisplay`; nothing that decides what a turn may do reads it.
+   */
+  folderAgentId: string | null;
   /** Who asked, as a `dork:` reference (§4.1), when the caller named one. */
   askedByRef: string | null;
   /** What started it; `null` for a runtime's own turn or an unrecorded caller. */
@@ -100,6 +122,8 @@ export interface TurnRun {
   /** What the launch owed a person to know, from its `started` fact (T3 shows them). */
   warnings: SessionLaunchWarning[];
   runtime: string | null;
+  /** The account admission let the run go on (DOR-5190), written once; `null` until then. */
+  accountRef: string | null;
   runtimeTurnRef: number | null;
   ownerEpoch: string | null;
   leaseUntil: number | null;
@@ -170,6 +194,7 @@ export interface NewRun {
   /** Who asked, as a `dork:` reference (§4.1 `asked_by_ref`), when the caller named one. */
   askedByRef?: string;
   agentId?: string;
+  folderAgentId?: string;
   runtime?: string;
   runtimeTurnRef?: number;
   /** The key its source made it under (§6.4): a second create with it fails on the unique index. */
@@ -184,6 +209,7 @@ export type RunPatch = Partial<
     TurnRunRow,
     | 'waitReason'
     | 'runtime'
+    | 'accountRef'
     | 'runtimeTurnRef'
     | 'ownerEpoch'
     | 'leaseUntil'
@@ -194,6 +220,8 @@ export type RunPatch = Partial<
     | 'endedAt'
     | 'settledAt'
     | 'agentId'
+    | 'folderAgentId'
+    | 'originJson'
     | 'queueMessageId'
     | 'warningsJson'
     | 'lostBackgroundJson'
@@ -202,6 +230,16 @@ export type RunPatch = Partial<
     | 'notAfter'
   >
 > & { endingDetail?: RunEndingDetail };
+
+/**
+ * A run as the run rule reads it (spec `turns-survive-restarts` §3.4.1): the
+ * tools port's check and the binding link compare these fields and nothing
+ * else. `folderAgentId` is left out on purpose, so neither can read it.
+ */
+export type RunRuleView = Pick<
+  TurnRun,
+  'id' | 'sessionId' | 'agentId' | 'status' | 'startedAt' | 'endingDetail'
+>;
 
 /** Options for {@link RunStore}. */
 export interface RunStoreOptions {
@@ -236,6 +274,12 @@ export interface RunStoreOptions {
    * chat, by the id its queue rows are kept under.
    */
   onChanged?: (chatKey: string) => void;
+  /**
+   * A run's `waitingOnPerson` changed (§3.4.1, T17b): no status moved, but a
+   * reader that counts waiting chats must hear it. Inside the write's
+   * transaction.
+   */
+  onWaitingChanged?: (runId: string) => void;
 }
 
 /**

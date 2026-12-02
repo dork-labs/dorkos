@@ -20,7 +20,10 @@ export class DoeToolTurnContext {
     private readonly queue: RuntimeEventQueue<StreamEvent>,
     runtimeSignal: AbortSignal,
     private readonly isCurrent: () => boolean,
-    private readonly policy: Pick<RuntimeToolTurnFacts, 'effectiveMode' | 'chosenMode'>
+    private readonly policy: Pick<
+      RuntimeToolTurnFacts,
+      'effectiveMode' | 'chosenMode' | 'unattended'
+    >
   ) {
     this.signal = AbortSignal.any([runtimeSignal, this.lifetime.signal]);
   }

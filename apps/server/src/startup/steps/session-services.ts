@@ -11,6 +11,8 @@ import { createComputerTurnPort } from '../../services/session/turn-port/compute
 import { setComputerTurnPort } from '../../services/session/turn-port/index.js';
 import { setTurnPreparer } from '../../services/session/turn-port/preparers.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { readTurnAccountFacts } from '../turn-account-facts.js';
+import { predictLaunchBillsPerToken } from '../../services/runtimes/claude-code/messaging/per-token-billing.js';
 import { resolveTurnRuntimeType } from '../../services/runtimes/shared/resolve-agent-runtime-type.js';
 import { runRoomFilesStep } from '../../services/rooms/turn-door/room-files.js';
 import { initSeenVersions } from '../../services/session/new-since/seen-versions.js';
@@ -30,7 +32,14 @@ import {
   AgentSendService,
 } from '../../services/extensions/agent-send/agent-send.js';
 import { AgentSendStore } from '../../services/extensions/agent-send/agent-send-store.js';
-import { wireChatMessaging } from '../../services/session/chat-messages/chat-message-wiring.js';
+import {
+  canonicalChatId,
+  emitChatActivity,
+  wireChatMessaging,
+} from '../../services/session/chat-messages/chat-message-wiring.js';
+import { backgroundEndingWriter } from '../../services/session/chat-messages/stops/background-stop-record.js';
+import { backgroundEndingReport } from '../../services/session/turn-cutoff/background-ended.js';
+import { connectBackgroundEndingReporter } from '../../services/runtimes/shared/background/background-endings.js';
 import { setSpinOffTurnPort } from '../../services/session/chat-messages/startup/spin-off-startup.js';
 import { handOverTurn, turnPort } from '../../services/runs/index.js';
 import { ChatMessageStore } from '../../services/session/chat-messages/chat-message-store.js';
@@ -150,10 +159,19 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       meshCore: () => refs.meshCore,
       roomSessionPlace: () => refs.roomSessionPlacePort,
       // A room's turn launches on its own path (T10): the registry and the runtime ladder.
-      roomLaunch: { runtimes: runtimeRegistry, runtimeTypeOf: resolveTurnRuntimeType },
+      roomLaunch: {
+        runtimes: runtimeRegistry,
+        runtimeTypeOf: resolveTurnRuntimeType,
+        // Read at call time: the room's binding port is wired later in boot.
+        pendingSeatBirth: (sessionId) => refs.roomSessionPlacePort?.pendingSeatBirth?.(sessionId),
+      },
       // The runtime a chat is bound to, never a default: a protected start's binding (T11b).
       boundRuntimeOf: (sessionId) =>
         runtimeRegistry.getSessionBindings([sessionId]).get(sessionId)?.runtime,
+      // The accounts a run could use, read here for the space side's account rule (DOR-5190).
+      accountFacts: readTurnAccountFacts,
+      // A stored or inherited API key bills every launch per token: then no move is safe.
+      billsPerToken: () => predictLaunchBillsPerToken(),
       // "Stop all background work" reaches the chat's own runtime (DOR-3844).
       runtimeOf: (sessionId) => runtimeRegistry.resolveForSession(sessionId),
     })
@@ -190,6 +208,18 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   });
   // The computer side's view of those rows: a rekey carries them, a history reads stops.
   wireChatRowsPort(chatMessageStore);
+  // When DorkOS itself ends a chat's background work, the chat keeps a line saying why (DOR-3844).
+  // A line saved before its close whose outcome a stop cut off says some may still run.
+  chatMessageStore.settlePendingBackgroundStops();
+  connectBackgroundEndingReporter(
+    backgroundEndingReport(
+      backgroundEndingWriter({
+        store: chatMessageStore,
+        canonicalId: canonicalChatId,
+        announce: emitChatActivity,
+      })
+    )
+  );
   // A spin-off's first turn starts through the turn port (T6).
   setSpinOffTurnPort({ handOver: handOverTurn, port: turnPort });
   // What agents promised (spec `heartbeats` §12). The due timers are rebuilt

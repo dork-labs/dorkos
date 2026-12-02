@@ -317,7 +317,7 @@ describe('an unverifiable agent token on the mcp.* capability surfaces', () => {
             undefined,
             registry,
             caller.identity,
-            caller.userId,
+            caller,
             caller.agentIdentityPresented
           )
         ),

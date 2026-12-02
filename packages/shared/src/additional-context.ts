@@ -27,7 +27,7 @@ import { UiStateSchema, type UiState } from './schemas.js';
 import { DirectNotesDataSchema, type DirectNotesData } from './direct-notes-context.js';
 import {
   ContextWarningDataSchema,
-  TurnCutoffDataSchema,
+  TurnCutoffEntrySchema,
   TimersStoppedEntrySchema,
   BackgroundStoppedEntrySchema,
   NewSinceDataSchema,
@@ -56,9 +56,11 @@ export type {
   StalledTurnCutoff,
   TimersStoppedData,
   BackgroundStoppedData,
+  BackgroundEndReason,
   TurnCutoffData,
   NewSinceData,
 } from './owed-notes-context.js';
+export { BackgroundEndReasonSchema } from './owed-notes-context.js';
 
 /** Kinds of additional context DorkOS can attach to a turn. */
 export type ContextKind =
@@ -1333,11 +1335,7 @@ export const AdditionalContextEntrySchema = z.discriminatedUnion('kind', [
     scope: z.literal('per-turn'),
     data: ContextWarningDataSchema,
   }),
-  z.object({
-    kind: z.literal('turn_cutoff'),
-    scope: z.literal('per-turn'),
-    data: TurnCutoffDataSchema,
-  }),
+  TurnCutoffEntrySchema,
   TimersStoppedEntrySchema,
   BackgroundStoppedEntrySchema,
   z.object({

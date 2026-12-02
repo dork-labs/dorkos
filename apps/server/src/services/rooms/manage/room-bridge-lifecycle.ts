@@ -30,6 +30,7 @@ import type { RoomStore } from '../room-store.js';
 import type { RoomSystemPosts } from '../messages/room-system-posts.js';
 import type { RoomUpdates } from './room-updates.js';
 import type { RoomVisibility } from '../service/room-visibility.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 
 /**
  * Input to {@link RoomService.rebridge} — re-bridging a chat that already has a
@@ -102,25 +103,21 @@ export class RoomBridgeLifecycle {
    * relay concern this domain does not write.
    *
    * @param roomId - The bridged room to archive.
-   * @param operatorAuthorId - The install owner; the bridge always acts as them.
+   * @param viewer - The install owner; the bridge always acts as them.
    * @param opts.reason - The platform's own words for why, when the disconnect
    *   was forced rather than chosen (bot blocked or kicked, §10.3). Written into
    *   the notice; omitted for a plain operator unbridge.
    */
-  archiveBridgedRoom(
-    roomId: string,
-    operatorAuthorId: string,
-    opts: { reason?: string } = {}
-  ): void {
-    const room = this.visibility.requireVisibleRoom(roomId, operatorAuthorId);
-    this.authority.requireOperator(operatorAuthorId, 'whether a chat is connected');
+  archiveBridgedRoom(roomId: string, viewer: RoomViewer, opts: { reason?: string } = {}): void {
+    const room = this.visibility.requireVisibleRoom(roomId, viewer);
+    this.authority.requireOperator(viewer.authorId, 'whether a chat is connected');
     const bridge = this.bridges.findBridgeByRoom(roomId);
     if (!bridge) {
       throw new RoomError('NOT_A_BRIDGED_ROOM', 'This room is not bridged to an external chat');
     }
     if (!room.archived) {
       this.systemPosts.postNotice(roomId, buildBridgeDisconnectedNotice(opts.reason));
-      this.updates.updateRoom(roomId, operatorAuthorId, { archived: true });
+      this.updates.updateRoom(roomId, viewer, { archived: true });
     }
     if (bridge.archivedAt === null) {
       this.bridges.archiveBridge(roomId, new Date().toISOString());

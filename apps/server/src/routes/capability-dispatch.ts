@@ -62,7 +62,7 @@ import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { logger } from '../lib/logger.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, problemBody, sendProblem, validationProblem } from '@dorkos/http-kit';
-import { honoRequestFacts } from '../http/request-facts.js';
+import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
 import {
   clearsTheAgentBar,
   frontDoorRefusal,
@@ -74,7 +74,6 @@ import {
 import { presentsProgramCredential } from '../lib/http/program-credential.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import { heldWifiOwner, personProof } from '../services/todos/caller.js';
-import type { RequestFacts } from '../http/request-facts.js';
 import { gateResponse, loggableRefusal, toolRefusalProblem } from './capability-refusals.js';
 import { holdConfirmFirst } from './capability-confirm-first.js';
 import { mountRefusesWifi } from './capability-wifi.js';
@@ -99,6 +98,8 @@ import {
 import { assessPerson, isMarkedCrossSite, isTrustedRequestOrigin } from '../lib/http/person-bar.js';
 import { callerOfRequest } from './capability-caller.js';
 import { roomAuthorPassFor, roomAuthorRefusal } from './room-author-pass.js';
+import { callerBindingPassFor } from '../services/core/capabilities/context/caller-binding.js';
+import { sessionAccountFacts } from '../services/core/member-checks/member-directory.js';
 
 /** What a request answers while boot has not handed the registry over. */
 const STILL_STARTING = 'DorkOS is still starting. Try again in a moment.';
@@ -443,6 +444,8 @@ async function invokeAs(
     call.rest === true && capability
       ? roomAuthorPassFor(facts, capability.roomAuthorAccess ?? 'write', callerPass)
       : undefined;
+  // A verified agent's binding, beside the caller (amendment 16): only on its own REST path.
+  const bindingPass = call.rest === true ? callerBindingPassFor(facts, callerPass) : undefined;
   const active =
     confirmed === undefined && FOLLOWS_CLIENT.has(id) ? requestAbortSignal(c) : undefined;
   try {
@@ -450,9 +453,10 @@ async function invokeAs(
       ...(active ? { signal: active.signal } : {}),
       ...(identity ? { identity } : {}),
       ...(agentIdentityPresented ? { agentIdentityPresented } : {}),
-      ...(user ? { userId: user.userId } : {}),
+      ...sessionAccountFacts(user),
       ...(callerPass ? { callerPass } : {}),
       ...(authorPass ? { roomAuthorPass: authorPass } : {}),
+      ...(bindingPass ? { callerBindingPass: bindingPass } : {}),
       ...(approvalToken ? { approvalToken } : {}),
       ...(person ? { person } : {}),
       ...(call.accountDecision ? { accountDecision: call.accountDecision } : {}),

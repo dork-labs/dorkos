@@ -26,6 +26,7 @@ import type { RoomVisibility } from '../service/room-visibility.js';
 import { eventFanOut } from '../../core/event-fan-out.js';
 import type { RoomSystemPosts } from '../messages/room-system-posts.js';
 import { buildRoomArchivedNotice } from '../notices/notice-copy.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 
 /**
  * The fields of an update that only the install's OWNER may send (DOR-1429).
@@ -118,19 +119,19 @@ export class RoomUpdates {
    * the distinction survives all the way to `RoomStore.updateRoom`'s `set`.
    *
    * @param roomId - The room id.
-   * @param viewerAuthorId - The caller; must be the person who owns this install.
+   * @param viewer - The caller; must be the person who owns this install.
    * @param patch - The validated update request.
    * @returns The updated room with its roster.
    */
-  updateRoom(roomId: string, viewerAuthorId: string, patch: UpdateRoomRequest): RoomWithRoster {
-    const room = this.visibility.requireVisibleRoom(roomId, viewerAuthorId);
+  updateRoom(roomId: string, viewer: RoomViewer, patch: UpdateRoomRequest): RoomWithRoster {
+    const room = this.visibility.requireVisibleRoom(roomId, viewer);
     this.authority.requireOperator(
-      viewerAuthorId,
+      viewer.authorId,
       ROOM_TURN_LIMIT_FIELDS.some((field) => Object.hasOwn(patch, field))
         ? 'how much a room may spend on automatic replies'
         : 'what a room is called, what it is about, or whether it is put away'
     );
-    return this.applyRoomPatch(room, viewerAuthorId, patch);
+    return this.applyRoomPatch(room, viewer, patch);
   }
 
   /**
@@ -156,18 +157,18 @@ export class RoomUpdates {
    * participation, the same as describing the room.
    *
    * @param roomId - The room to change; the caller must be able to see it.
-   * @param callerAuthorId - The agent asking, already resolved.
+   * @param viewer - The agent asking, already resolved.
    * @param patch - The title, topic and lead half of an update.
    * @returns The updated room with its roster.
    */
   updateRoomFromTool(
     roomId: string,
-    callerAuthorId: string,
+    viewer: RoomViewer,
     patch: { title?: string; topic?: string | null; leadAuthorId?: string | null }
   ): RoomWithRoster {
-    const room = this.visibility.requireVisibleRoom(roomId, callerAuthorId);
-    this.authority.requireSystemRoomWritable(room, callerAuthorId, patch);
-    this.authority.requireDmTitleWritable(room, callerAuthorId, patch);
+    const room = this.visibility.requireVisibleRoom(roomId, viewer);
+    this.authority.requireSystemRoomWritable(room, viewer.authorId, patch);
+    this.authority.requireDmTitleWritable(room, viewer.authorId, patch);
     // A hand-over, never a takeover: an agent may pass the lead on when it holds
     // it, or take it when nobody does. Choosing among agents is the person's.
     if (
@@ -175,14 +176,14 @@ export class RoomUpdates {
       patch.leadAuthorId !== room.leadAuthorId &&
       !room.wellKnown &&
       room.leadAuthorId &&
-      room.leadAuthorId !== callerAuthorId
+      room.leadAuthorId !== viewer.authorId
     ) {
       throw new RoomError(
         'INVALID_LEAD',
         'Another agent leads this channel. It can hand the lead on, or the person can change it.'
       );
     }
-    return this.applyRoomPatch(room, callerAuthorId, patch);
+    return this.applyRoomPatch(room, viewer, patch);
   }
 
   /**
@@ -206,14 +207,14 @@ export class RoomUpdates {
    * archiving it here would leave the bridge row believing it is still live.
    *
    * @param roomId - The channel to archive; the caller must be on its roster.
-   * @param callerAuthorId - The agent asking, already resolved.
+   * @param viewer - The agent asking, already resolved.
    * @returns The archived room with its roster.
    * @throws {RoomError} `ROOM_NOT_FOUND` when the caller is not a member,
    *   `TOOL_ARCHIVE_NOT_IN_DM` for anything that is not a channel, `SYSTEM_ROOM`
    *   for the home channel, and `TOOL_ARCHIVE_BRIDGED` for a bridged one.
    */
-  archiveRoomFromTool(roomId: string, callerAuthorId: string): RoomWithRoster {
-    const { room } = this.visibility.requireMemberRoom(roomId, callerAuthorId);
+  archiveRoomFromTool(roomId: string, viewer: RoomViewer): RoomWithRoster {
+    const { room } = this.visibility.requireMemberRoom(roomId, viewer.authorId);
     // `!== 'channel'`, never `=== 'dm'`: an unrecognized kind takes the
     // narrower branch (`.claude/rules/room-conduct.md`).
     if (room.kind !== 'channel') {
@@ -222,7 +223,7 @@ export class RoomUpdates {
         'A direct message stays until the person archives it.'
       );
     }
-    this.authority.requireSystemRoomWritable(room, callerAuthorId, { archived: true });
+    this.authority.requireSystemRoomWritable(room, viewer.authorId, { archived: true });
     if (this.bridges.findBridgeByRoom(roomId)) {
       throw new RoomError(
         'TOOL_ARCHIVE_BRIDGED',
@@ -230,12 +231,12 @@ export class RoomUpdates {
       );
     }
     // Already away: nothing to write, and no second notice.
-    if (room.archived) return this.projection.withRoster(room, callerAuthorId);
-    const name = this.displayNameOf(callerAuthorId);
+    if (room.archived) return this.projection.withRoster(room, viewer.authorId);
+    const name = this.displayNameOf(viewer.authorId);
     // The archive first, the notice after: a notice written first would stay
     // in the log saying the room was archived when the archive then failed.
-    const archived = this.applyRoomPatch(room, callerAuthorId, { archived: true });
-    this.systemPosts.postArchivedNotice(roomId, buildRoomArchivedNotice(name, callerAuthorId));
+    const archived = this.applyRoomPatch(room, viewer, { archived: true });
+    this.systemPosts.postArchivedNotice(roomId, buildRoomArchivedNotice(name, viewer.authorId));
     return archived;
   }
 
@@ -323,12 +324,12 @@ export class RoomUpdates {
    * never sees a half-applied rename.
    *
    * @param room - The room as it stands, already resolved and visible to the caller.
-   * @param viewerAuthorId - The caller, for the roster projection and for naming
+   * @param viewer - The caller, for the roster projection and for naming
    *   a slug collision in terms they are allowed to hear.
    * @param patch - The validated update.
    * @returns The updated room with its roster.
    */
-  applyRoomPatch(room: Room, viewerAuthorId: string, patch: UpdateRoomRequest): RoomWithRoster {
+  applyRoomPatch(room: Room, viewer: RoomViewer, patch: UpdateRoomRequest): RoomWithRoster {
     const roomId = room.id;
     const { deliverNotices, ...roomPatch } = patch;
     if (deliverNotices !== undefined && !this.bridges.findBridgeByRoom(roomId)) {
@@ -339,7 +340,7 @@ export class RoomUpdates {
     if (roomPatch.leadAuthorId !== undefined) this.requireValidLead(room, roomPatch.leadAuthorId);
     // Resolved FIRST, because the slug this room is about to have is the one an
     // un-archive has to be judged against — not the one it is leaving behind.
-    const slugPatch = this.renamedSlug(room, roomPatch.title, viewerAuthorId);
+    const slugPatch = this.renamedSlug(room, roomPatch.title, viewer);
     const nextSlug = slugPatch.slug ?? room.slug;
     // Un-archiving reclaims a slug the partial unique index released when the
     // room was archived. Somebody may have taken it since — refuse the same way
@@ -349,7 +350,7 @@ export class RoomUpdates {
     if (roomPatch.archived === false && room.archived && room.kind === 'channel' && nextSlug) {
       const holder = this.store.findLiveChannelBySlug(nextSlug);
       if (holder && holder.id !== room.id) {
-        this.visibility.refuseSlugTaken(nextSlug, holder.id, viewerAuthorId);
+        this.visibility.refuseSlugTaken(nextSlug, holder.id, viewer);
       }
     }
     const updated = this.store.updateRoom(roomId, { ...roomPatch, ...slugPatch });
@@ -374,7 +375,7 @@ export class RoomUpdates {
       },
       this.roomAudience(updated.id)
     );
-    return this.projection.withRoster(updated, viewerAuthorId);
+    return this.projection.withRoster(updated, viewer.authorId);
   }
 
   /**
@@ -396,7 +397,7 @@ export class RoomUpdates {
   private renamedSlug(
     room: Room,
     title: string | undefined,
-    viewerAuthorId: string
+    viewer: RoomViewer
   ): { slug?: string } {
     if (title === undefined || room.kind !== 'channel') return {};
     const slug = slugify(title);
@@ -413,7 +414,7 @@ export class RoomUpdates {
     if (slug === room.slug) return {};
     const holder = this.store.findLiveChannelBySlug(slug);
     if (holder && holder.id !== room.id) {
-      this.visibility.refuseSlugTaken(slug, holder.id, viewerAuthorId);
+      this.visibility.refuseSlugTaken(slug, holder.id, viewer);
     }
     return { slug };
   }

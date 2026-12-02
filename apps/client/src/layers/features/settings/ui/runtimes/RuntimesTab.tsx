@@ -18,6 +18,7 @@
  *
  * @module features/settings/ui/runtimes/RuntimesTab
  */
+import { MainSignInCard } from './MainSignInCard';
 import { SigninPolicySection } from './SigninPolicySection';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -166,6 +167,7 @@ export function RuntimesTab() {
         onChangeRuntime={(runtime, stop) => trust.changeTrustStop(runtime, stop)}
       />
 
+      <MainSignInCard />
       <SigninPolicySection />
       <ExecutionExceptionsStrip />
     </div>

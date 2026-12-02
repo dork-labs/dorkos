@@ -8,7 +8,13 @@
 import { describe, expect, it } from 'vitest';
 import { CREDITS_ACCOUNT_ID, type AccountUsage } from '@dorkos/shared/account-usage';
 import type { RankedAccount } from '../../../core/usage/account-ranking.js';
-import { nearlyOut, pickReseatAccount } from '../reseat-accounts.js';
+import {
+  accountRoomOf,
+  isMainAccount,
+  moveTargetFacts,
+  nearlyOut,
+  pickReseatAccount,
+} from '../reseat-accounts.js';
 
 type Window = AccountUsage['windows'][number];
 
@@ -172,5 +178,74 @@ describe('pickReseatAccount', () => {
       currentAccountId: 'claude4',
     });
     expect(pick).toEqual({ kind: 'none', earliestResetAt: null });
+  });
+});
+
+describe('the turn account rule’s facts (DOR-5190)', () => {
+  it('reads each account’s room', () => {
+    expect(accountRoomOf(row('a'))).toBe('ok');
+    expect(accountRoomOf(row('a', { fiveHour: 96 }))).toBe('nearly-out');
+    expect(accountRoomOf(row('a', { limited: null }))).toBe('out');
+    expect(accountRoomOf({ ...row('a'), signedOut: true })).toBe('signed-out');
+  });
+
+  // DOR-3591 M1: Main and credits are judged by folder, whatever the row's id.
+  it('keeps a row on Main’s folder or the credits folder off every automatic pick', () => {
+    const twin = { ...row('twin'), mainSignIn: true as const };
+    const paid = { ...row('paid'), creditsFolder: true as const };
+    expect(isMainAccount(twin)).toBe(true);
+    const facts = moveTargetFacts(
+      [row('meadow'), twin, paid, row('quarry')],
+      'claude-code',
+      'meadow',
+      () => 0
+    );
+    expect(facts.map((f) => [f.id, f.main])).toEqual([
+      ['twin', true],
+      ['quarry', false],
+    ]);
+    expect(
+      pickReseatAccount(
+        [row('meadow'), twin, paid],
+        { runtime: 'claude-code', currentAccountId: 'meadow' },
+        { mainForAgents: false }
+      )
+    ).toMatchObject({ kind: 'none' });
+  });
+
+  // DOR-3248: an automatic move never lands on anything that bills.
+  it('never offers an account billed per turn as a move target', () => {
+    const metered = row('keyed');
+    metered.usage = { ...metered.usage, spend: { costUsd: 1 } } as unknown as AccountUsage;
+    expect(
+      moveTargetFacts(
+        [row('meadow'), metered, row('quarry')],
+        'claude-code',
+        'meadow',
+        () => 0
+      ).map((f) => f.id)
+    ).toEqual(['quarry']);
+  });
+
+  it('offers the accounts a run could move to, keeping out ones for their reset time', () => {
+    const facts = moveTargetFacts(
+      [
+        row('meadow'),
+        row(CREDITS_ACCOUNT_ID),
+        row('kept', { noAutoMove: true }),
+        row('barred', { notAllowed: true }),
+        { ...row('gone'), signedOut: true },
+        row('orchard', { limited: '2026-10-20T16:10:00.000Z' }),
+        row('quarry'),
+      ],
+      'claude-code',
+      'meadow',
+      (id) => (id === 'quarry' ? 2 : 0)
+    );
+    expect(facts.map((fact) => [fact.id, fact.room, fact.liveRuns])).toEqual([
+      ['orchard', 'out', 0],
+      ['quarry', 'ok', 2],
+    ]);
+    expect(facts[0]!.usableAgainAt).toBe('2026-10-20T16:10:00.000Z');
   });
 });

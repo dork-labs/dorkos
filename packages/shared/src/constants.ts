@@ -53,3 +53,26 @@ export const STATUS_VALUE_MAX_CHARS = 13;
  * to fork the ladder.
  */
 export const EFFORT_LEVELS = ['none', 'minimal', 'low', 'medium', 'high', 'max', 'xhigh'] as const;
+
+/**
+ * Shortest gap between two fan-outs that exist only to report a NEW tool
+ * (`SessionStatus.activity`).
+ *
+ * A busy turn starts tools several times a second, and every fan-out here
+ * becomes an SSE frame on every connected client, for every session in the
+ * fleet. Two seconds is slow enough that the wire cost is a rounding error and
+ * fast enough that a person watching a sidebar sees the row change while the
+ * tool is still running.
+ *
+ * It throttles NEW activity only. Clearing one is never delayed — see
+ * `SessionStateProjector.ingest` on the server.
+ */
+export const ACTIVITY_FANOUT_THROTTLE_MS = 2_000;
+
+/**
+ * The error code of a turn the runtime refused before the message reached the
+ * agent (DOR-2994): nothing ran, and the turn settles `failed` with the
+ * error's words as the reason. A room reads it to tell a refused turn from one
+ * that ran.
+ */
+export const TURN_NOT_STARTED_CODE = 'turn_not_started';

@@ -19,7 +19,7 @@ import {
   eq,
   type Db,
 } from '@dorkos/db';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withCanvasDocReads } from '../../http/__tests__/composed-listener.js';
 import type { HonoApiDeps } from '../../http/hono-api.js';
 import {
   createRoomSubsystem,
@@ -57,6 +57,7 @@ const deps: HonoApiDeps = {};
 const fixture = swappableServer();
 const server = fixture.server;
 let cookies: string[];
+let proof: string;
 let memberCookies: string[];
 let apiKey: string;
 let metrics: DocChannelMetrics;
@@ -74,7 +75,10 @@ const event = (payload: unknown = { done: true }) => ({
   payload,
 });
 const endpoint = () => `/api/canvas/docs/${documentId}`;
-const post = (body: object) => request(server).post(`${endpoint()}/events`).send(body);
+// The owner's session and the app's proof: a write needs them once an owner exists (DOR-3330).
+const write = () =>
+  request(server).post(`${endpoint()}/events`).set('Cookie', cookies).set('X-DorkOS-Person', proof);
+const post = (body: object) => write().send(body);
 function operator() {
   return {
     surface: 'http' as const,
@@ -138,18 +142,19 @@ beforeAll(async () => {
   initAuth(db, dir);
   configManager.set('auth', { enabled: false });
   const admission = new MainRequestAdmission();
-  fixture.mount(composedListener(admission, deps));
+  fixture.mount(composedListener(admission, withCanvasDocReads(deps)));
   const signup = await request(server)
     .post('/api/auth/sign-up/email')
     .set('Origin', origin)
     .send({ email: 'owner@dork.test', password: 'correct-horse-battery-staple', name: 'Owner' });
   expect(signup.status).toBe(200);
   const login = await request(server)
-    .post('/api/auth/sign-in/email')
+    .post('/api/person-session')
     .set('Origin', origin)
-    .send({ email: 'owner@dork.test', password: 'correct-horse-battery-staple' });
+    .send({ password: 'correct-horse-battery-staple' });
   expect(login.status).toBe(200);
   cookies = login.headers['set-cookie'] as unknown as string[];
+  proof = login.body.proof as string;
   const owner = db.select().from(user).get()!;
   const credential = db.select().from(account).get()!;
   const memberId = randomUUID();
@@ -288,19 +293,12 @@ describe('document metrics through the full app', () => {
     }
   });
   it('counts actual parser and schema refusals once and leaves early app denials uncounted', async () => {
-    expect(
-      (
-        await request(server)
-          .post(`${endpoint()}/events`)
-          .set('Content-Type', 'application/json')
-          .send('{')
-      ).status
-    ).toBe(400);
+    expect((await write().set('Content-Type', 'application/json').send('{')).status).toBe(400);
     expect((await post(event({ text: 'x'.repeat(17000) }))).status).toBe(413);
     expect((await post({ ...event(), scope: 'forged' })).status).toBe(400);
     expect((await post(event()).set('Host', 'attacker.test')).status).toBe(403);
     configManager.set('auth', { enabled: true });
-    expect((await post(event())).status).toBe(401);
+    expect((await request(server).post(`${endpoint()}/events`).send(event())).status).toBe(401);
     expect(attempts().rejectedRequestsByClass).toMatchObject({
       invalid: 2,
       too_large: 1,

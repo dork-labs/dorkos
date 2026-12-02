@@ -4987,6 +4987,10 @@ export const ServerConfigSchema = z
         description:
           'How much room this computer has right now, for the Team view: the cap on chats agents may run at once, the one-minute load average (null where the system reports none) and the free bytes on the DorkOS data disk (null when it cannot be read). Absent from an older server',
       }),
+    agentsUseMainSignIn: z.boolean().optional().openapi({
+      description:
+        "Whether an automatic account move may put agent work on a runtime's main sign-in (`runtimes.agentsUseMainSignIn`, DOR-5190). Off by default: the main sign-in is kept for the person's own work. Only a person changes it, through PATCH. Absent from an older server",
+    }),
     dismissedUpgradeVersions: z
       .array(z.string())
       .openapi({ description: 'Versions the user has dismissed upgrade notifications for' }),
@@ -6360,7 +6364,7 @@ export const TaskRunAccountMoveSchema = z
   .object({
     from: TaskRunAccountSchema,
     to: TaskRunAccountSchema,
-    reason: z.enum(['limited', 'signed-out']),
+    reason: z.enum(['limited', 'nearly-out', 'signed-out']),
   })
   .openapi('TaskRunAccountMove');
 

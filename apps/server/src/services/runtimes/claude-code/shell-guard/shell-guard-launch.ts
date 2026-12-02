@@ -50,7 +50,26 @@ export function launchShellRoots(
     env,
     agentHomes: () => registry?.listWithPaths?.().map((agent) => agent.projectPath) ?? [],
     ...(openHome ? { openHome } : {}),
+    // The whole protected-files list, as on OpenCode and Doe: Claude Code's own deny rules don't
+    // bind its shell (Security M9, DOR-3819).
+    protectedWrites: true,
+    // A write target the guard can't read exactly is refused (DOR-5469).
+    unclearRefuses: true,
+    shell: launchShell(env),
   };
+}
+
+/**
+ * The shell Claude Code runs commands in: its override when that names bash or zsh, else the
+ * login shell. Anything else is unknown, so the forms that depend on the shell stay unclear (Z1).
+ *
+ * @param env - The environment the launch's shell starts with.
+ */
+export function launchShell(
+  env: Readonly<Record<string, string | undefined>>
+): 'bash' | 'zsh' | 'unknown' {
+  const name = (env.CLAUDE_CODE_SHELL || env.SHELL || '').split('/').pop();
+  return name === 'zsh' || name === 'bash' ? name : 'unknown';
 }
 
 /**

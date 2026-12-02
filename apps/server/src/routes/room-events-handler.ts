@@ -51,7 +51,7 @@ export async function roomEventsHandler(c: Context<ApiEnv>): Promise<Response> {
   let viewer: RoomViewer;
   try {
     service = getRoomService();
-    viewer = resolveCallerViewer(facts, 'read').viewer();
+    viewer = resolveCallerViewer(facts, 'read', 'room-route').viewer();
     // Fail BEFORE headers flush, so it is a plain 404 the client can read
     // rather than a socket that opens and immediately dies. `getRoom` is
     // membership-scoped, so this refuses an unknown room and a room the caller

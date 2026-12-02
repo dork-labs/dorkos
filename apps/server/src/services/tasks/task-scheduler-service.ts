@@ -1068,16 +1068,17 @@ export class TaskSchedulerService {
         // start a conversation on an account that may not work in this folder's
         // project fails here with the plain sentence, before either dispatch
         // path starts anything, so direct and relay runs say the same thing.
-        const accountRefusal = await checkRunAccount({
+        const account = await checkRunAccount({
           store: this.store,
           task,
           run,
           execution,
           placement,
           activityService: this.activityService,
+          turns: this.turns,
         });
-        if (accountRefusal) {
-          failRun(this.store, run, accountRefusal);
+        if (account.refusal) {
+          failRun(this.store, run, account.refusal);
           return recordDispatchEnd(dispatchId, 'failed');
         }
         // A Stop during preparation ended this run before a runtime owned it.
@@ -1100,15 +1101,14 @@ export class TaskSchedulerService {
         // takes the v1 reading instead, see {@link V1_RELAY_RUNTIME}.
         const relayVerdict = this.assessRelayDispatch(execution.runtimeType, task.id, run.trigger);
         // A fire at the scheduler's cap goes in process, where it waits for a slot
-        // (spec `turns-survive-restarts` §3.5); the bus would not hold it.
-        const atCap = this.runs.count() >= this.config.maxConcurrentRuns;
-        const viaRelay = relayVerdict.deliverable && !runMarked(this.store, task) && !atCap;
+        // (spec `turns-survive-restarts` §3.5), and so does one whose account
+        // admission moves or holds (DOR-5190); the bus would do neither.
+        const here = account.inProcess || this.runs.count() >= this.config.maxConcurrentRuns;
+        const viaRelay = relayVerdict.deliverable && !runMarked(this.store, task) && !here;
         span.setAttr(ATTR.TASK_DISPATCH, viaRelay ? 'relay' : 'direct');
         if (!relayVerdict.deliverable) {
           span.setAttr(ATTR.TASK_DISPATCH_REASON, relayVerdict.reason);
-          logger.debug(
-            `run ${run.id} runs in this process: ${describeRelayRefusal(relayVerdict.reason)}`
-          );
+          logger.debug(`run ${run.id} runs here: ${describeRelayRefusal(relayVerdict.reason)}`);
         }
         try {
           await (viaRelay

@@ -392,15 +392,15 @@ check 'Q7 a dispatched p on a resumed cut, even P itself: no write' '2 ' "$(IN_P
 check 'Q7 a resumed cut writes no cut record of its own' '0 no' \
   "$(CUT_RECORD=$tmp/rec.json run_cut | cut -d' ' -f1) $([ -e "$tmp/rec.json" ] && echo yes || echo no)"
 fx
-rec=$(ACTOR=alice GITHUB_EVENT_NAME=workflow_dispatch GITHUB_RUN_ID=77 IN_VERSION=0.142.0 IN_P=$P IN_CONFIRM=true \
-  CUT_RECORD=$tmp/rec.json run_cut >/dev/null; jq -c . "$tmp/rec.json")
-check 'Q7 a new cut records the dispatcher and the inputs' \
-  "{\"event\":\"workflow_dispatch\",\"actor\":\"alice\",\"version\":\"0.142.0\",\"p\":\"$P\",\"run\":\"77\",\"inputs\":{\"version\":\"0.142.0\",\"p\":\"$P\",\"confirm\":true}}" "$rec"
+rec=$(ACTOR=alice TRIGGERING_ACTOR=bob GITHUB_EVENT_NAME=workflow_dispatch GITHUB_RUN_ID=77 IN_VERSION=0.142.0 IN_P=$P IN_CONFIRM=true \
+  CUT_RECORD=$tmp/rec.json run_cut >/dev/null; jq -c . "$tmp/rec.json"; [ -e "$tmp/rec.json.tmp" ] && echo 1 || echo 0)
+check 'Q7 a new cut records the dispatcher, who re-ran it and the inputs, with no temp file left' \
+  "{\"event\":\"workflow_dispatch\",\"actor\":\"alice\",\"triggering_actor\":\"bob\",\"version\":\"0.142.0\",\"p\":\"$P\",\"run\":\"77\",\"inputs\":{\"version\":\"0.142.0\",\"p\":\"$P\",\"confirm\":true}}"$'\n0' "$rec"
 fx
 rm -f "$tmp/rec.json"
-rec=$(ACTOR=x GITHUB_EVENT_NAME=schedule GITHUB_RUN_ID=78 CUT_RECORD=$tmp/rec.json run_cut >/dev/null
-  jq -c '[.event, .inputs.version, .inputs.p, .inputs.confirm]' "$tmp/rec.json")
-check 'Q7 a scheduled cut records no inputs' '["schedule","","",false]' "$rec"
+rec=$(ACTOR=x TRIGGERING_ACTOR='a b' GITHUB_EVENT_NAME=schedule GITHUB_RUN_ID=78 CUT_RECORD=$tmp/rec.json run_cut >/dev/null
+  jq -c '[.event, .inputs.version, .inputs.p, .inputs.confirm, .triggering_actor]' "$tmp/rec.json")
+check 'Q7 a scheduled cut records no inputs, and a malformed triggering actor as none' '["schedule","","",false,""]' "$rec"
 fx
 rm -f "$tmp/rec.json"
 CUT_RECORD=$tmp/rec.json NODE_FAIL=commit run_cut >/dev/null

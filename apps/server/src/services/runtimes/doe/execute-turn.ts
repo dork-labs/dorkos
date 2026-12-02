@@ -385,6 +385,8 @@ export async function executeDoeTurn(
           modeChoice,
           opts?.permissionCeiling
         ),
+        // Nobody to answer: the same two options Doe's own asks read (C10-5b).
+        unattended: opts?.unattended === true || opts?.unattendedApprovals === true,
       });
     }
     if (beat)

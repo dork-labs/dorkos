@@ -105,11 +105,16 @@ export function holdTrigger(
   }
   let sessionId: string;
   try {
+    const existing = self.deps.store.getRoomSession(room.id, candidate.authorId);
+    // A seat minted here records its birth with it (DOR-1692). A person's first
+    // send to a direct chat has its own admission path.
+    const birth = existing === null && room.kind === 'channel' ? 'minted' : undefined;
     sessionId = self.deps.store.bindRoomSession(
       room.id,
       candidate.authorId,
-      self.deps.store.getRoomSession(room.id, candidate.authorId) ?? randomUUID(),
-      new Date(arrivedAt).toISOString()
+      existing ?? randomUUID(),
+      new Date(arrivedAt).toISOString(),
+      birth
     );
   } catch (err) {
     logger.warn('[rooms] could not bind a room session, so this agent was not triggered', {
@@ -208,6 +213,9 @@ export async function letGo(
   if (run.endingDetail.stopRequests?.some((request) => request.via === 'stop')) {
     return { kind: 'nothing', why: 'halted' };
   }
+  // Its frame wrote the line already, and a restart came before the room took the
+  // run back: the turn is over for the room, so nothing starts (T10b-2).
+  if (store.turnAnswers.settled(run.chainId)) return { kind: 'nothing', why: 'line_written' };
   const room = store.getRoom(hold.roomId);
   if (!room || room.archived || store.getMember(room.id, hold.authorId) === null) {
     logger.info('[rooms] a waiting message never ran: the agent is no longer in the room', {
@@ -228,15 +236,21 @@ export async function letGo(
   const collection = collectionOf(self, room, hold);
   const seat = store.getRoomSession(room.id, hold.authorId);
   if (seat && seat !== run.sessionId) self.line?.moveToChat(run.id, seat);
-  if (hold.pick === undefined && gatedOut(self, collection)) {
+  // A continuation carries its cut first attempt's pick, which already passed the
+  // gate and let its siblings go: it asks the continuation words instead (T10b-2).
+  const carryOn = self.line?.continuationWordsOf(run);
+  if (carryOn === undefined && hold.pick === undefined && gatedOut(self, collection)) {
     return { kind: 'nothing', why: 'not_addressed' };
   }
   const chosen = pickedOf(self, run, hold, collection);
   if (!chosen) return { kind: 'nothing', why: 'nothing_to_answer' };
-  pickSiblings(self, room, run.id);
-  self.comingUp.delete(run.id);
+  if (carryOn === undefined) {
+    pickSiblings(self, room, run.id);
+    self.comingUp.delete(run.id);
+  }
   const sessionId = self.line?.get(run.id)?.sessionId ?? seat;
-  const claimed = claimPicked(self, collection, chosen, sessionId, run.chainId);
+  const continues = carryOn !== undefined ? { words: carryOn } : undefined;
+  const claimed = claimPicked(self, collection, chosen, sessionId, run.chainId, continues);
   if (!claimed) return { kind: 'nothing', why: 'refused' };
   const words = deferred<{ input: StartTurnInput; within: <T>(fn: () => T) => T }>();
   const answer = deferred<HandOverNowAnswer>();
@@ -360,6 +374,8 @@ export function heardRun(self: RoomTriggerDispatcher, run: TurnRun): void {
   if (run.status !== 'cancelled' && run.status !== 'superseded' && run.status !== 'settled') return;
   if (self.frames.has(run.id) || self.heard.has(run.id)) return;
   noteHeard(self, run.id);
+  // A chain whose line is written writes none here, across a restart too (T10b-2).
+  const lineWritten = self.deps.store.turnAnswers.settled(run.chainId);
   self.comingUp.delete(run.id);
   const hold = self.line?.holdOf(run.id);
   if (!hold) {
@@ -367,7 +383,10 @@ export function heardRun(self: RoomTriggerDispatcher, run: TurnRun): void {
     return;
   }
   const why = run.endingDetail.cancelledBecause;
+  // A continuation that never started ends its chain: the chain's own line says so (M1).
   if (
+    run.continuesRunId === null &&
+    !lineWritten &&
     run.status === 'cancelled' &&
     (why === 'expired' || why === 'paused' || why === 'start_failed')
   ) {

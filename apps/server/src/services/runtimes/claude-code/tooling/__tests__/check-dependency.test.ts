@@ -43,6 +43,9 @@ vi.mock('../claude-sign-in-expiry.js', async (importOriginal) => ({
 vi.mock('../../claude-config-dir.js', () => ({
   resolveActiveClaudeRoot: vi.fn(),
   claudeConfigDirEnv: vi.fn((root: string) => ({ CLAUDE_CONFIG_DIR: root })),
+  // The auth probe checks the folder it would read (DOR-3418); none is excluded here.
+  expandClaudeAccountHome: (dir: string) => dir.replace(/^~/, '/home/tester'),
+  inheritedClaudeRoot: () => '/home/tester/.claude',
 }));
 
 const mockedBundled = vi.mocked(resolveClaudeBinaryBeforePath);

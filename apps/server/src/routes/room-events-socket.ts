@@ -32,7 +32,7 @@ export const roomEventsRoute: UpgradeRoute = {
   // The router runs the credential gate before this is called.
   credential: 'required',
 
-  authorize({ url, headers, match, locals }): UpgradeDecision {
+  authorize({ url, headers, match, locals, facts }): UpgradeDecision {
     const roomId = decodeURIComponent(match[1]!);
 
     // Refusals go out as a close frame rather than a failed handshake, because
@@ -54,7 +54,7 @@ export const roomEventsRoute: UpgradeRoute = {
       // The identity the chain's session gate and agent-identity step resolve
       // for a request was resolved by `authorizeStreamUpgrade` instead, because
       // no chain runs for an upgrade.
-      viewer = resolveCallerViewer(upgradeCaller(headers, locals), 'read').viewer();
+      viewer = resolveCallerViewer(upgradeCaller(headers, locals), 'read', 'room-route').viewer();
       // Refuse BEFORE any frame is sent. `getRoom` is membership-scoped, so this
       // refuses an unknown room and a room the caller is not in identically —
       // subscribing to somebody else's DM by id is the same leak as reading it.
@@ -106,10 +106,8 @@ export const roomEventsRoute: UpgradeRoute = {
           roomId,
           viewer,
           sinceCursor,
-          documentNotifications: docScopeNotifications(
-            `room:${roomId}`,
-            upgradeCaller(headers, locals)
-          ),
+          // The upgrade's whole facts: the document channel names its caller by the person rule.
+          documentNotifications: docScopeNotifications(`room:${roomId}`, facts),
         });
       },
     };

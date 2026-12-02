@@ -216,6 +216,9 @@ export class OpenCodeMcpManager {
         url: injection.url,
         headers: injection.headers,
         enabled: true,
+        // A DorkOS tool that asks now holds for the person's answer (C10-5b): the same
+        // ceiling as the connections server, not the MCP client's one-minute default.
+        timeout: CONNECTOR_RUNTIME_TOOL_TIMEOUT_MS,
       },
     };
   }

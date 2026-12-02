@@ -267,8 +267,8 @@ describe('the dorkos tool server on a Codex turn', () => {
       await drain(makeRuntime().sendMessage('s1', 'hello', { cwd: agentDir }));
 
       const dorkos = lastMcpServers()['dorkos'];
-      expect(dorkos).toBeDefined();
       expect(dorkos?.['url']).toBe('http://127.0.0.1:4341/agent-mcp');
+      expect(dorkos?.['tool_timeout_sec']).toBe(CONNECTOR_RUNTIME_TOOL_TIMEOUT_MS / 1000);
       // `env_http_headers`, never `http_headers` — see the argv case below.
       expect(dorkos?.['http_headers']).toBeUndefined();
       expect(dorkos?.['env_http_headers']).toEqual({

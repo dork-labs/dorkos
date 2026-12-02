@@ -79,7 +79,8 @@ import { tapEachEvent, warnOnRuntimeError } from '../turn-stream/tap-each-event.
 import { noteDispatchedTurn, noteRuntimeTurnSettled } from './late-turns.js';
 import { reportRun } from '../message-dispatcher/run-feed.js';
 import { watchPersonWaits } from '../message-dispatcher/person-wait.js';
-import { holdRun, releaseRun } from '../turn-port/facts.js';
+import { folderAgentField, holdRun, releaseRun } from '../turn-port/facts.js';
+import { failureLine } from '../turn-port/failure-line.js';
 import { queueKeyOf } from '../resolution/session-key-registry.js';
 
 /**
@@ -289,6 +290,7 @@ async function projectRuntimeTurn(
           openedBy: 'runtime',
           runtime: runtime.type,
           runtimeTurnRef: seq,
+          ...folderAgentField(projector.cwd),
         });
         stopWaits = watchPersonWaits(runId, projector.sessionId);
       },
@@ -303,7 +305,15 @@ async function projectRuntimeTurn(
     // Its run ends before it lets go of the lock, so a launch the release
     // wakes never meets it live.
     stopWaits?.();
-    if (opened) reportRun({ kind: 'ended', runId, ending: said.error ? 'failed' : 'completed' });
+    if (opened) {
+      const failure = failureLine(said.error);
+      reportRun({
+        kind: 'ended',
+        runId,
+        ending: said.error ? 'failed' : 'completed',
+        ...(failure !== undefined ? { failure } : {}),
+      });
+    }
     releaseRun(runId);
     releaseOnce();
     // After the session is handed back, so a follower that dispatches more

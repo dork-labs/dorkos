@@ -2,12 +2,14 @@
 import { z } from 'zod';
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import {
-  FileSaveDiscoverySchema,
   FileSaveRecoverBodySchema,
   FileSaveRecoverResultSchema,
 } from '@dorkos/shared/file-save/recovery';
 import { problemResponse } from '../../../../core/openapi/problem-openapi.js';
-/** Register current-birth discovery and proof-only recovery API documentation. */
+/**
+ * Register proof-only recovery API documentation. Its current-birth discovery
+ * (`GET .../file-saves`) is a capability the mount documents.
+ */
 export function registerFileSaveRecoveryOpenApi(registry: OpenAPIRegistry): void {
   const id = z.string().min(1).max(200);
   const failures = {
@@ -19,22 +21,6 @@ export function registerFileSaveRecoveryOpenApi(registry: OpenAPIRegistry): void
       '`temporarily_unavailable`: evidence, authority or storage unavailable; no fence is cleared'
     ),
   };
-  registry.registerPath({
-    method: 'get',
-    path: '/api/canvas/docs/{id}/file-saves',
-    tags: ['Canvas'],
-    summary: 'Discover current-owner original save evidence',
-    description:
-      'Ordinary authenticated operator, current chat FILE only. Latest25 current-owner/full-birth summaries, explicit truncation; no draft, path, credentials or foreign operation identifiers. Admission result is a momentary observation, never a write capability or proof of global vacancy.',
-    request: { params: z.object({ id }) },
-    responses: {
-      200: {
-        description: 'Bounded historical evidence; no filesystem effects',
-        content: { 'application/json': { schema: FileSaveDiscoverySchema } },
-      },
-      ...failures,
-    },
-  });
   registry.registerPath({
     method: 'post',
     path: '/api/canvas/docs/{id}/file-saves/{eventId}/recover',

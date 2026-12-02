@@ -18,7 +18,7 @@ import {
   type Db,
 } from '@dorkos/db';
 import type { CanvasChannelRoute } from '@dorkos/shared/canvas-channel-schemas';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withCanvasDocReads } from '../../http/__tests__/composed-listener.js';
 import type { HonoApiDeps } from '../../http/hono-api.js';
 import {
   createRoomSubsystem,
@@ -154,7 +154,7 @@ beforeAll(async () => {
   runMigrations(db);
   initAuth(db, dir);
   configManager.set('auth', { enabled: false });
-  const listener = composedListener(new MainRequestAdmission(), deps);
+  const listener = composedListener(new MainRequestAdmission(), withCanvasDocReads(deps, db));
   // A test-only header stands in for the Wi-Fi listener's own ingress mark.
   fixture.mount((req, res) => {
     if (req.headers['x-test-ingress'] === 'wifi') markIngress(req, 'wifi');

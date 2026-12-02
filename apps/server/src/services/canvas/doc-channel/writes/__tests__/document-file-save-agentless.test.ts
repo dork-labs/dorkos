@@ -16,10 +16,8 @@ import { FileSaveDiscoverySchema } from '@dorkos/shared/file-save/recovery';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { honoGroupListener } from '../../../../../http/__tests__/hono-group-listener.js';
-import {
-  createCanvasDocEventRoutes,
-  canvasDocBodyRule,
-} from '../../../../../routes/canvas-doc-events.js';
+import { canvasDocBodyRule } from '../../../../../routes/canvas-doc-events.js';
+import { canvasDocGroups } from '../../__tests__/doc-channel-http.js';
 import { capabilityGroup } from '../../../../../http/__tests__/capability-group.js';
 import { testFileDeps } from '../../../../../http/__tests__/file-deps.js';
 import { filesDomain } from '../../../../core/directory/file-capabilities.js';
@@ -91,7 +89,7 @@ async function setup(agentPath: string | null, boundary?: (dir: string) => strin
   bindSession(h, agentPath);
   docs.mount(
     honoGroupListener(
-      { path: '/api/canvas/docs', routes: createCanvasDocEventRoutes(() => h.http) },
+      canvasDocGroups(() => h.http),
       { bodyRules: [canvasDocBodyRule(() => undefined)] }
     )
   );

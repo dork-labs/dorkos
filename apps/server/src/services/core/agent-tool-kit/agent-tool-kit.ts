@@ -16,6 +16,7 @@
  *
  * @module services/core/agent-tool-kit/agent-tool-kit
  */
+import type { AgentAccountReach } from '../operator/agent-execution/agent-account-reach.js';
 import type { TranscriptReader } from '../../runtimes/claude-code/sessions/transcript-reader.js';
 import type { TaskStore } from '../../tasks/task-store.js';
 import type { TaskRegistrar } from '../../tasks/task-registrar.js';
@@ -121,6 +122,12 @@ export interface AgentToolDeps {
    * refuses and creates nothing.
    */
   extensionsReach?: BuilderToolReach;
+  /**
+   * What `update_agent_execution` reaches to propose an agent's account
+   * (`operator/agent-execution/agent-account-reach.ts`, DOR-3591). Without it, an account
+   * change is refused and nothing else changes.
+   */
+  accountReach?: AgentAccountReach;
   /**
    * The registration seam that keeps running cron jobs in step with task rows,
    * resolved LAZILY (DOR-1493).

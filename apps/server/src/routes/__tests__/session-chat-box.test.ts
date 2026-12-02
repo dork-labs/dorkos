@@ -116,7 +116,7 @@ function launchFacts(opts: (typeof launched)[number]) {
     carriedMarks: opts.carriedMarks,
     unattended: opts.unattended,
     clientId: opts.clientId,
-    personChatSource: opts.personChatSource,
+    chatBirthSource: opts.chatBirthSource,
     content: request.content,
     cwd: request.cwd,
     agentPath: request.agentPath,
@@ -291,8 +291,8 @@ describe('F41: a person’s chat source crosses as stored, and the launch path s
     const stored = readDraftSource(db, id)!;
     const binding = { draft: stored } as NonNullable<ChatBoxMessage['personSource']>;
     const { status, body } = await send(message(id, {}, { personSource: binding }));
-    expect(launched[0]!.personChatSource).toEqual(JSON.parse(JSON.stringify({ draft: stored })));
-    expect(launched[0]!.personChatSource).toEqual({ draft: stored });
+    expect(launched[0]!.chatBirthSource).toEqual(JSON.parse(JSON.stringify({ draft: stored })));
+    expect(launched[0]!.chatBirthSource).toEqual({ draft: stored });
     expect(status).toBe(404);
     expect(body).toMatchObject({ detail: 'No chat with that id.' });
     expect(record.store.listForChat(id)[0]).toMatchObject({

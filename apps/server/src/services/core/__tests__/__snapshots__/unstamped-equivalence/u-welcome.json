@@ -202,6 +202,7 @@
     "turnLimitsEnabled": true
   },
   "runtimes": {
+    "agentsUseMainSignIn": false,
     "claudeCode": {
       "accounts": [],
       "defaultAccount": null,

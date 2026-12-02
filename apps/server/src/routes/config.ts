@@ -152,6 +152,9 @@ router.get('/', async (c) => {
     approvalAnswerContext: await approvalAnswerContext(honoRequestFacts(c)),
     serverRole: currentServerRole(),
     capacity: await describeCapacity(process.env.DORK_HOME!),
+    // Read by Settings → Runtimes' main sign-in switch; written through PATCH
+    // by a person only (operator-only for agents, DOR-5190).
+    agentsUseMainSignIn: configManager.get('runtimes')?.agentsUseMainSignIn === true,
     dismissedUpgradeVersions:
       (configManager.get('ui') as { dismissedUpgradeVersions?: string[] } | undefined)
         ?.dismissedUpgradeVersions ?? [],

@@ -8,7 +8,8 @@ name: release-window
 # PR. scripts/release-window-check.sh has the three rules and why:
 #   1. while the MERGE_FREEZE repository variable is set, only the PR it names
 #      may merge (it replaces .temp/coord/FREEZE);
-#   2. a PR into main that changes VERSION is the merge-tail app's
+#   2. a PR into main that changes VERSION (its tree entry at the PR's merge base and
+#      head, in the queue too, while main's queue groups ALLGREEN) is the merge-tail app's
 #      release-backmerge/vX.Y.Z, proven file by file against tag vX.Y.Z's
 #      commit (Security, DOR-5098 Q9), or a hand release MERGE_FREEZE names; in
 #      the queue it goes in alone;
@@ -49,6 +50,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             scripts/release-window-check.sh
+            scripts/release/release-window-proof.sh
             scripts/queue-repeat-guard.sh
           sparse-checkout-cone-mode: false
 
@@ -62,8 +64,9 @@ jobs:
           MERGE_FREEZE: ${{ vars.MERGE_FREEZE }}
           EVENT: ${{ github.event_name }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          # Rule 2's facts, from the event, as env only: the script checks the
-          # head ref against release-backmerge/vX.Y.Z before it uses it.
+          # Rule 2's facts, from the event, as env only: the script reads VERSION
+          # at the base ref's merge base and the head SHA, and checks the head
+          # ref against release-backmerge/vX.Y.Z before it uses it.
           PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           PR_AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}

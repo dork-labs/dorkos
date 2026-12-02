@@ -56,7 +56,12 @@ export function buildLoadOverrides(
       canonicalCwd: input.cwd,
     });
     if (input.tools.dorkosTools) {
-      servers[DORKOS_MCP_SERVER_NAME] = { url: input.tools.dorkosTools.url, http_headers: headers };
+      servers[DORKOS_MCP_SERVER_NAME] = {
+        url: input.tools.dorkosTools.url,
+        http_headers: headers,
+        // A DorkOS tool that asks now holds for the person's answer (C10-5b).
+        tool_timeout_sec: CONNECTOR_RUNTIME_TOOL_TIMEOUT_MS / 1000,
+      };
     }
     if (input.tools.connectorTools) {
       servers[CONNECTOR_RUNTIME_MCP_SERVER_NAME] = {

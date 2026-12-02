@@ -63,13 +63,16 @@ const refusal = (reason: RefusalReason, refusalCode: string): Resolution => ({
   reason,
 });
 
+// Each caller names its door: a door off the rule lists unless a row names a room door.
 const route = (rest: Partial<MemberCaller> = {}): MemberCaller => ({
   door: 'route',
+  named: 'member-gate-route',
   agentTokenPresented: false,
   ...rest,
 });
 const capability = (rest: Partial<MemberCaller> = {}): MemberCaller => ({
   door: 'capability',
+  named: 'capability',
   agentTokenPresented: false,
   ...rest,
 });
@@ -308,6 +311,12 @@ describe('the rooms say what the directory refuses', () => {
       ['named-nobody', capability(), 'read'],
       ['key-writes', route(key(OWNER_ID)), 'write'],
       ['no-session-write', route(), 'write'],
+      [
+        'legacy-key',
+        route({ named: 'room-route', account: { ...key(OWNER_ID).account, legacyMcpKey: true } }),
+        'read',
+      ],
+      ['approval-retry', route({ named: 'room-route', approvalTokenPresented: true }), 'read'],
     ];
     const listed = [...callers.map(([reason]) => reason), 'directory-unwired'].sort();
     expect(listed).toEqual(Object.keys(ROOM_REFUSALS).sort());
@@ -385,6 +394,79 @@ describe('the agent id comes with the caller, from its author row', () => {
       expect(author.id).toBe('agent-author');
       const answer = dir.resolveMember(route({ agent: caller }), 'write');
       expect(answer).toEqual({ member: agentMember(minted), actsAs: { agent: HANDLE } });
+    }
+  });
+});
+
+describe('the legacy MCP key and an approval retry (DOR-5597)', () => {
+  const LEGACY = refusal('legacy-key', 'UNIDENTIFIED_CALLER');
+  const RETRY = refusal('approval-retry', 'UNIDENTIFIED_CALLER');
+  const legacy = (userId: string) => ({
+    account: { ...key(userId).account, legacyMcpKey: true as const },
+  });
+  const ROUTE_KEY = { ...OWNER, program: { keyId: 'key-1', ceiling: 'owner' as const } };
+  type Row = [string, MemberCaller, Resolution, Login?];
+
+  it.each<Row>([
+    // The seeded legacy key is not the owner at the room doors, in either posture.
+    ['legacy key, room route', route({ named: 'room-route', ...legacy(OWNER_ID) }), LEGACY],
+    [
+      'legacy key, room capability, login on',
+      capability({ named: 'room-capability', ...legacy(OWNER_ID) }),
+      LEGACY,
+      true,
+    ],
+    // Off the closed list (DOR-5614 widens it), the same key reads as its account, as before.
+    [
+      'legacy key, a door off the list (route)',
+      route(legacy(OWNER_ID)),
+      { member: ROUTE_KEY, actsAs: { owner: OWNER_ID } },
+    ],
+    [
+      'legacy key, a door off the list (capability)',
+      capability(legacy(OWNER_ID)),
+      { member: OWNER, actsAs: { owner: OWNER_ID } },
+      true,
+    ],
+    // A real API key on the owner's account keeps its answer at the room door.
+    [
+      'owner API key, room route',
+      route({ named: 'room-route', ...key(OWNER_ID) }),
+      { member: ROUTE_KEY, actsAs: { owner: OWNER_ID } },
+    ],
+    // An approval token is never the operator, nor the session beside it.
+    [
+      'approval token, no session',
+      route({ named: 'room-route', approvalTokenPresented: true }),
+      RETRY,
+    ],
+    [
+      'approval token with the owner session',
+      route({ named: 'room-route', approvalTokenPresented: true, ...cookie(OWNER_ID) }),
+      RETRY,
+      true,
+    ],
+    // Off the closed list, a door keeps its own check for the token and answers as before.
+    [
+      'approval token, a door off the list',
+      route({ named: 'search', approvalTokenPresented: true }),
+      { member: OWNER, actsAs: { operator: true } },
+    ],
+    // The agent rungs come first: an agent turn carrying the header is still that agent.
+    [
+      'approval token on a verified agent',
+      route({ named: 'room-route', approvalTokenPresented: true, ...agent('agent-1') }),
+      { member: agentMember('agent-1'), actsAs: { agent: HANDLE } },
+    ],
+  ])('%s', (_name, caller, expected, login = false) => {
+    const { dir } = directory(OWNER_ID, login);
+    expect(dir.resolveMember(caller, 'read')).toEqual(expected);
+  });
+
+  it('refuses both with words that name no credential', () => {
+    for (const reason of ['legacy-key', 'approval-retry'] as const) {
+      expect(ROOM_REFUSALS[reason].code).toBe('UNIDENTIFIED_CALLER');
+      expect(ROOM_REFUSALS[reason].words).not.toMatch(/legacy|approval|token/iu);
     }
   });
 });

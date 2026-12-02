@@ -20,6 +20,9 @@
  * Stops in a mirrored room never come here: they act for the connection's stored owner and read
  * no owner account (`mirrorOwnerRoomViewer`).
  *
+ * Its state (the streak, the waiting jobs, the timer) lives at module level, so two servers in
+ * one process (tests) share it: {@link stopOwnerRoomWait} clears it between them.
+ *
  * @module services/rooms/service/owner-room-viewer-or-wait
  */
 import { logger } from '../../../lib/logger.js';

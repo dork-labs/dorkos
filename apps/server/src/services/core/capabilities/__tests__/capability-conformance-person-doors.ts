@@ -11,8 +11,8 @@ import type { CapabilityDeps } from '../capability-definition.js';
  * person's extension doors and lists, an empty Inbox and no push devices, the
  * crash-report intake, the port check, closing a terminal, a project's
  * agent-file status, an empty claim feed, the profile and read-state doors,
- * which refuse any call with no room author before these run, and no chat
- * that ran out of usage.
+ * which refuse any call with no room author before these run, no chat
+ * that ran out of usage, and no document channel for a canvas document's reads.
  */
 export const conformancePersonDoorDeps: Pick<
   CapabilityDeps,
@@ -34,6 +34,7 @@ export const conformancePersonDoorDeps: Pick<
   | 'profileDoorDeps'
   | 'readStateDoorDeps'
   | 'continueOptionsDeps'
+  | 'canvasDocReadDeps'
 > = {
   // `/api/programs`: behind the person bar, so a call with no mount pass is refused
   // before any of these run (DOR-5313).
@@ -109,6 +110,8 @@ export const conformancePersonDoorDeps: Pick<
   // call is refused before any of these run (DOR-4978).
   profileDoorDeps: {} as NonNullable<CapabilityDeps['profileDoorDeps']>,
   readStateDoorDeps: {} as NonNullable<CapabilityDeps['readStateDoorDeps']>,
+  // A canvas document's reads (DOR-5595): no document channel, so each answers `503`.
+  canvasDocReadDeps: { channel: () => undefined },
   // `GET /api/agents/current` and the persona move: no agent lives in any folder.
   agentHomeDeps: { agentAt: async () => null },
   // `/api/mcp-servers`: person-only, so the anonymous probe is refused before any of these run.

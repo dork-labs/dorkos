@@ -12,7 +12,7 @@ import type {
 
 it('keeps the frozen live-facts and canonical caller signatures', () => {
   expectTypeOf<keyof RuntimeToolTurnFacts>().toEqualTypeOf<
-    'effectiveMode' | 'chosenMode' | 'neverAsks' | 'session' | 'signal'
+    'effectiveMode' | 'chosenMode' | 'neverAsks' | 'unattended' | 'session' | 'signal'
   >();
   expectTypeOf<RuntimeToolTurnFacts['effectiveMode']>().toEqualTypeOf<string | undefined>();
   expectTypeOf<RuntimeToolTurnFacts['chosenMode']>().toEqualTypeOf<string | undefined>();

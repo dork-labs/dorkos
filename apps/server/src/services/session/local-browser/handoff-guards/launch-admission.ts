@@ -4,6 +4,7 @@ import { outsideTurnRefusal, type OutsideTurnCheck } from './outside-turn-reason
 import type { SignInWindow } from '../sign-in-window.js';
 import { prepareProfileFolder } from '../profile-folders.js';
 import { assertSignInUrl } from './page-address.js';
+import { LocalBrowserError } from '../errors.js';
 
 /** Async live admission, then a synchronous custody fence immediately before the physical spawn. */
 export function handoffLaunchAdmission(
@@ -35,10 +36,14 @@ export async function launchHandoffSignIn(
   signIns: SignInWindow,
   directory: string,
   snapshot: ReturnType<typeof prepareHandoffPage>,
-  admission: ReturnType<typeof handoffLaunchAdmission>
+  admission: ReturnType<typeof handoffLaunchAdmission>,
+  signal?: AbortSignal
 ): Promise<void> {
-  if (snapshot.close) await snapshot.close.close();
+  if (snapshot.close) await snapshot.close.close(signal);
   else await browser.disconnect();
+  // A cancelled handoff opens nothing, even when its close finished first (DOR-4820).
+  if (signal?.aborted)
+    throw new LocalBrowserError('cancelled', 'The browser handoff was cancelled.');
   const folder = await prepareProfileFolder(directory, snapshot.profileId);
   await signIns.start(folder, snapshot.profileId, snapshot.tab.url, admission);
 }

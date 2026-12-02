@@ -21,6 +21,7 @@ import { HISTORY_PAGE_MAX, clampHistoryLimit } from './room-reads.js';
 import type { RoomMessageFinder, RoomSearchScope } from '../service/room-service-deps.js';
 import type { RoomStore } from '../room-store.js';
 import type { RoomVisibility } from '../service/room-visibility.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 
 /**
  * The key one cross-room match is ranked under: room first, then position.
@@ -140,7 +141,7 @@ export class RoomSearch {
    * and the first is the decisive one.
    *
    * - **The spec says so in a table.** message-search §7 gives the operator
-   *   "all" rooms, {@link RoomVisibility.seesEveryRoom} says "nothing on their own
+   *   "all" rooms, `viewer.seesEveryRoom` says "nothing on their own
    *   machine hides from them", and `GET /api/search`'s own reference text tells
    *   every caller that is what it does.
    * - **Search is the export path, not the reading path.** The nearest neighbour
@@ -163,13 +164,13 @@ export class RoomSearch {
    * model: the index is handed what this domain resolved and is never asked to
    * work out who anybody is.
    *
-   * @param viewerAuthorId - The caller's author id.
+   * @param viewer - The caller's author id.
    * @returns `'all'` for the operator, or every room they are in keyed to the
    *   `seq` they may read above. An empty map is a real answer — somebody in no
    *   rooms — and matches nothing.
    */
-  searchScope(viewerAuthorId: string): RoomSearchScope {
-    if (this.visibility.seesEveryRoom(viewerAuthorId)) {
+  searchScope(viewer: RoomViewer): RoomSearchScope {
+    if (viewer.seesEveryRoom) {
       if (!this.visibility.hasRestrictedMirrors()) return 'all';
       // `'all'` cannot subtract a hidden remote cache row. Once a mirror is
       // present, name the permitted local rooms explicitly so the index never
@@ -177,13 +178,13 @@ export class RoomSearch {
       return new Map(
         this.store
           .listRooms({ includeArchived: true })
-          .filter((room) => this.visibility.canSee(room.id, viewerAuthorId))
+          .filter((room) => this.visibility.canSee(room.id, viewer))
           .map((room) => [room.id, 0])
       );
     }
     const floors = new Map<string, number>();
-    for (const membership of this.store.listMembershipsFor(viewerAuthorId)) {
-      if (!this.visibility.canSee(membership.roomId, viewerAuthorId)) continue;
+    for (const membership of this.store.listMembershipsFor(viewer.authorId)) {
+      if (!this.visibility.canSee(membership.roomId, viewer)) continue;
       floors.set(membership.roomId, membership.joinedSeq);
     }
     return floors;
@@ -253,7 +254,7 @@ export class RoomSearch {
    * `origin_key` carries `source_id` beside it in the query — so a session whose
    * opaque id collides with a room's is still a different container.
    *
-   * @param viewerAuthorId - The caller. Their memberships ARE the scope.
+   * @param viewer - The caller. Their memberships ARE the scope.
    * @param opts.query - The words to look for. Matched by STEM, not substring.
    * @param opts.limit - The most matches to return, clamped to
    *   {@link HISTORY_PAGE_MAX}.
@@ -261,13 +262,10 @@ export class RoomSearch {
    *   Empty for a caller in no rooms, for a query with no searchable word, and
    *   for a query that matches nothing — the three are one answer on purpose.
    */
-  searchMemberRooms(
-    viewerAuthorId: string,
-    opts: { query: string; limit: number }
-  ): MemberRoomMatch[] {
+  searchMemberRooms(viewer: RoomViewer, opts: { query: string; limit: number }): MemberRoomMatch[] {
     const floors = new Map<string, number>();
-    for (const membership of this.store.listMembershipsFor(viewerAuthorId)) {
-      if (!this.visibility.canSee(membership.roomId, viewerAuthorId)) continue;
+    for (const membership of this.store.listMembershipsFor(viewer.authorId)) {
+      if (!this.visibility.canSee(membership.roomId, viewer)) continue;
       floors.set(membership.roomId, membership.joinedSeq);
     }
     if (floors.size === 0) return [];

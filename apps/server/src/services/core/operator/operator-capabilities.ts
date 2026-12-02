@@ -22,8 +22,7 @@
  */
 import { z } from 'zod';
 import { RecentSessionsQuerySchema } from '@dorkos/shared/schemas';
-import { AgentRuntimeSchema, TraitsSchema } from '@dorkos/shared/mesh-schemas';
-import { EFFORT_LEVELS } from '@dorkos/shared/constants';
+import { TraitsSchema } from '@dorkos/shared/mesh-schemas';
 import {
   AGENT_BOUNDARY_INPUTS,
   AGENT_FILE_INPUTS,
@@ -31,6 +30,7 @@ import {
   refuseAgentToolFiles,
 } from './agent-file-inputs.js';
 import { defineUpdateAgentConfig } from './agent-config.js';
+import { defineUpdateAgentExecution } from './agent-execution/agent-execution-tool.js';
 import { CONFIG_PATCH_TOO_LARGE_MESSAGE } from './config-patch-card.js';
 import { CONFIG_PATCH_CARD, configPatchFitsStoredCard } from './config-patch-card-view.js';
 
@@ -42,8 +42,6 @@ import type { AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
 import {
   createUpdateAgentHandler,
   createUpdateAgentBoundariesHandler,
-  createUpdateAgentExecutionHandler,
-  describeAgentExecutionApproval,
   createConfigGetHandler,
   createConfigPatchHandler,
   createCheckUpdateHandler,
@@ -53,7 +51,6 @@ import {
   createFeedbackDraftHandler,
   type UpdateAgentArgs,
   type UpdateAgentBoundariesArgs,
-  type UpdateAgentExecutionArgs,
   type SidebarAddToGroupArgs,
   type SidebarRemoveFromGroupArgs,
   type FeedbackDraftArgs,
@@ -372,7 +369,7 @@ export const operatorDomain: CapabilityDomain = {
         // harness chooses the prefix, so a bare name is uncallable on
         // claude-code and unreliable everywhere else (DOR-1292). The form is
         // enforced by `messaging/__tests__/context-tool-names.test.ts`.
-        "An agent's runtime, model and effort are NOT changed here: they are changed with the tool " +
+        "An agent's runtime, model, effort and account are NOT changed here: they are changed with the tool " +
         'whose name ends in `update_agent_execution`, which asks a person first. ' +
         "NOPE.md (the agent's safety boundaries) is NOT edited here, and neither is the switch that " +
         'decides whether the agent is given it. Both live on the boundaries tool, whose name ends in ' +
@@ -491,6 +488,13 @@ export const operatorDomain: CapabilityDomain = {
             'Refused here. Change it with the tool whose name ends in `update_agent_execution`; ' +
               'it asks a person first.'
           ),
+        account: z
+          .unknown()
+          .optional()
+          .describe(
+            'Refused here. Change it with the tool whose name ends in `update_agent_execution`; ' +
+              'it asks a person first.'
+          ),
       }),
       output: z.unknown(),
       surfaces: {
@@ -557,63 +561,7 @@ export const operatorDomain: CapabilityDomain = {
           )
         ),
     }),
-    // An agent's runtime, model and effort get their own capability for the
-    // reason NOPE.md did (DOR-2328): a tier is per-capability, and these three
-    // decide what every schedule that follows the agent runs on and what it
-    // costs, so a person sees the change, old → new, before it happens.
-    defineCapability({
-      id: 'operator.update_agent_execution',
-      title: 'Change what an agent runs on',
-      description:
-        "Change an agent's runtime, model or effort (how hard it thinks). Every schedule that " +
-        'follows the agent runs differently afterwards, so a person approves every call, your own ' +
-        "agent's included, and the card shows each change as it is now and as it would be. Send " +
-        'only what should change; null returns model or effort to the default. Target the agent ' +
-        'by agent_id or cwd. Say plainly what you want to change and why before you ask.',
-      tier: 'destructive',
-      // Other agents, with update_agent: it changes an agent. Being destructive,
-      // an area-level Allowed still asks; only an Allowed set on this one action
-      // runs it without a card.
-      area: 'agents',
-      input: z.object({
-        ...agentSelectorSchema,
-        runtime: AgentRuntimeSchema.optional().describe('Which program runs the agent'),
-        model: z
-          .string()
-          .min(1)
-          .nullable()
-          .optional()
-          .describe("The model, in the runtime's own ids; null returns it to the default"),
-        effort: z
-          .enum(EFFORT_LEVELS)
-          .nullable()
-          .optional()
-          .describe('How hard it thinks; null returns it to the default'),
-      }),
-      output: z.unknown(),
-      // The sentence names the agent; the change itself, old → new, is the
-      // card's detail, read from the agent as it stands and bound into the
-      // approval (`describeApprovalChange`).
-      approvalDisplayFields: ['agent_id', 'cwd'],
-      describeApprovalChange: (deps, input) =>
-        describeAgentExecutionApproval(
-          requireOperatorDeps(deps),
-          input as UpdateAgentExecutionArgs
-        ),
-      surfaces: {
-        mcp: {
-          toolName: 'update_agent_execution',
-          servers: ['in-session', 'external'],
-          annotations: { idempotentHint: true },
-        },
-      },
-      invoke: async (deps, input) =>
-        unwrapMcpEnvelope(
-          await createUpdateAgentExecutionHandler(requireOperatorDeps(deps))(
-            input as UpdateAgentExecutionArgs
-          )
-        ),
-    }),
+    defineUpdateAgentExecution(requireOperatorDeps),
     defineUpdateAgentConfig(requireOperatorDeps),
     defineCapability({
       id: 'operator.config_patch',

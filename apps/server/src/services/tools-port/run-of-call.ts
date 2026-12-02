@@ -25,11 +25,11 @@
  * @module services/tools-port/run-of-call
  */
 import type { ToolsPortContext } from '@dorkos/shared/tools-port';
-import type { TurnRun } from '../runs/run-types.js';
+import type { RunRuleView } from '../runs/run-types.js';
 import type { LoopbackCaller, RunReads } from './types.js';
 
 /** The run a call belongs to, or why it belongs to none. */
-export type RunOfCall = { readonly run: TurnRun } | { readonly refused: string };
+export type RunOfCall = { readonly run: RunRuleView } | { readonly refused: string };
 
 /**
  * Decide which run a call belongs to.

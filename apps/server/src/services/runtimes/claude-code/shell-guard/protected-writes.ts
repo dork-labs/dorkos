@@ -1,11 +1,11 @@
 /**
  * The protected-files list, as a shell command's writes meet it (DOR-4522).
  *
- * Claude Code's own deny rules keep its shell off most of the list, and Codex's sandbox keeps its
- * shell off all of it. OpenCode and Doe have neither: their file tools check the list, and their
- * shells ran with no check at all. So for those two the guard checks every path a command writes
- * against the same list the file tools refuse (`PROTECTED_PATHS`, through `isProtectedPath`):
- * installed packages, the Terminal command, the config and the rest, at every level the list says.
+ * Codex's sandbox keeps its shell off the list. Claude Code's deny rules bind its file tools but
+ * not its shell, and OpenCode's and Doe's shells had no check at all. So for all three the guard
+ * checks every path a command writes against the same list the file tools refuse
+ * (`PROTECTED_PATHS`, through `isProtectedPath`): installed packages, the Terminal command, the
+ * config and the rest, at every level the list says (Claude Code since DOR-5469, Security M9).
  *
  * Removing or moving a whole folder counts for what is below it: a fixed entry by where it sits,
  * and an entry at any depth (a project's `.dork/plugins`) by the folder it starts with or a

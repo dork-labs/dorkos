@@ -33,6 +33,13 @@ export interface RuntimeToolTurnFacts {
   readonly chosenMode: string | undefined;
   /** Existing person-only Never ask policy, distinct from effective mode. */
   readonly neverAsks: boolean;
+  /**
+   * Nobody is there to answer an ask in this turn (`MessageOpts.unattendedApprovals` or
+   * `MessageOpts.unattended`: a scheduled run, an event's turn, a carried-over account). A
+   * held DorkOS tool then answers at once instead of waiting. Required, so a runtime that
+   * forgets it cannot hold a scheduled run open with nobody there (C10-5b).
+   */
+  readonly unattended: boolean;
   /** Existing invoking-session event queue and optional wake-up callback. */
   readonly session: CapabilityHoldSession;
   /** Cancellation of the exact current turn. */

@@ -9,10 +9,8 @@ import { eq, sql, canvasDocFileSaveIntents, canvasDocBatches } from '@dorkos/db'
 import { CanvasDocIncarnationSchema } from '@dorkos/shared/canvas-channel-schemas';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { honoGroupListener } from '../../../../../http/__tests__/hono-group-listener.js';
-import {
-  createCanvasDocEventRoutes,
-  canvasDocBodyRule,
-} from '../../../../../routes/canvas-doc-events.js';
+import { canvasDocBodyRule } from '../../../../../routes/canvas-doc-events.js';
+import { canvasDocGroups } from '../../__tests__/doc-channel-http.js';
 import { initBoundary } from '../../../../../lib/boundary.js';
 import { initConfigManager } from '../../../../core/config-manager.js';
 import { setCanvasService } from '../../../index.js';
@@ -95,7 +93,7 @@ export async function setup() {
   const allow = () => h.db.run(sql`DROP TRIGGER refuse_recovery_receipt`);
   server.mount(
     honoGroupListener(
-      { path: '/api/canvas/docs', routes: createCanvasDocEventRoutes(() => h.http) },
+      canvasDocGroups(() => h.http),
       { bodyRules: [canvasDocBodyRule(() => undefined)] }
     )
   );

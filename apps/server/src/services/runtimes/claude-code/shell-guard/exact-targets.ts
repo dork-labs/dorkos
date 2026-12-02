@@ -3,15 +3,23 @@
  * word the reader doesn't know exactly (`word-exactness.ts`), or whose shell text the reader can't
  * follow, is `unclear`. A write target is read exactly, or it doesn't count as read.
  *
- * Nothing refuses on this yet. `shellWriteVerdict` doesn't call it, and the conformance suite
- * (`__tests__/shell-guard-conformance.test.ts`) and the count-only dry run
- * (`scripts/shell-guard-dry-run.ts`) say what it would answer.
+ * The guard refuses an `unclear` write on every runtime whose launch sets `unclearRefuses`
+ * (`refusal-words.ts` decides and words it). The conformance suite
+ * (`__tests__/shell-guard-conformance.test.ts`) pins its answers, and the count-only dry run
+ * (`scripts/shell-guard-dry-run.ts`) counts them on recorded commands.
  *
  * @module services/runtimes/claude-code/shell-guard/exact-targets
  */
+import { lstatSync } from 'node:fs';
 import path from 'node:path';
 import { writtenWords, type ShellGuardRoots } from './shell-check.js';
-import { commandOf, readCommand, SHELLS, type ReadCommand } from './shell-command.js';
+import {
+  commandOf,
+  readCommand,
+  SHELLS,
+  type ReadCommand,
+  type RunTimeSetter,
+} from './shell-command.js';
 import type { ShellSegment } from './shell-words.js';
 import type { UnclearWhy, UnmodelledForm } from './word-exactness.js';
 
@@ -28,15 +36,32 @@ export interface ShellCall {
    * `null` means the runtime didn't say, so no relative word can be read exactly.
    */
   start?: string | null;
-  /** Whether the shell may be zsh, whose subscripts and qualifiers bash doesn't have. */
-  zsh?: boolean;
+  /**
+   * The shell that runs the command, a fact the runtime records. zsh has glob qualifiers and
+   * subscripts bash doesn't; an unknown shell leaves every such form unclear.
+   */
+  shell?: ShellKind;
 }
 
-/** Why a command's writes can't be read exactly, with the form's kind for `unmodelled-form`. */
+/** A shell the reader knows by name; `unknown` when the runtime can't say which runs. */
+export type ShellKind = 'bash' | 'zsh' | 'sh' | 'unknown';
+
+/** What set a name, or filled in a word, while the command runs, for counting only. */
+export type SetterKind = RunTimeSetter | 'find-exec' | 'placeholder' | 'piped-feed';
+
+/** Why a command's writes can't be read exactly, with what kind of form or setter. */
 export interface UnclearWriteDetail {
   why: UnclearWhy;
   form?: UnmodelledForm;
+  setter?: SetterKind;
 }
+
+/**
+ * zsh glob qualifiers that only select or sort the glob's matches, which the reader reads as the
+ * glob itself: file types and permissions, `^` and `-`, the `M T N D n` flags, `o`/`O` with a sort
+ * key, and `[n]` or `[n,m]`. Anything else, `e` and `+` above all, runs code or takes an argument.
+ */
+const PURE_QUALIFIER = /^(?:[/.@=p*%rwxAIERWXsStUG^\-MTNDn]|[oO][nLlamcdN]|\[-?\d+(?:,-?\d+)?\])+$/;
 
 /**
  * Why a command's writes can't be read exactly, or `undefined` when they can.
@@ -66,11 +91,6 @@ export function unclearWriteDetail(
   call: ShellCall = {}
 ): UnclearWriteDetail | undefined {
   if (command.length > MAX_COMMAND) return undefined;
-  // `<>` opens a file to read and write; this reader doesn't take it as a write yet.
-  if (/(?:^|[^<\\])\d*<>/.test(command)) return { why: 'unmodelled-form', form: 'open-read-write' };
-  if (call.zsh && /[*?\]]\([^)]*\)/.test(command)) {
-    return { why: 'unmodelled-form', form: 'zsh-qualifier' };
-  }
   const cwd = call.start ?? roots.cwd;
   const read = readCommand(command, { ...roots, cwd });
   for (const [index, { segment, cwd: standing }] of read.segments.entries()) {
@@ -84,15 +104,39 @@ export function unclearWriteDetail(
   return undefined;
 }
 
-/** Why a word the reader resolves isn't exact. */
-function wordWhy(read: ReadCommand, word: string, cwd: string): UnclearWriteDetail | undefined {
-  const resolved = read.resolve(word, { pieces: false, writingFrom: cwd });
-  if (!resolved?.unclear) return undefined;
-  return { why: resolved.unclear, ...(resolved.form ? { form: resolved.form } : {}) };
+/** Why a word the reader resolves isn't exact, for the shell that runs it. */
+function wordWhy(
+  read: ReadCommand,
+  word: string,
+  cwd: string,
+  shell: ShellKind = 'bash'
+): UnclearWriteDetail | undefined {
+  let resolved;
+  try {
+    resolved = read.resolve(word, { pieces: false, writingFrom: cwd });
+  } catch {
+    // A bracket form left open, which the write check refuses on its own.
+    return { why: 'unmodelled-form', form: 'unclosed-bracket' };
+  }
+  if (resolved?.unclear) {
+    return {
+      why: resolved.unclear,
+      ...(resolved.form ? { form: resolved.form } : {}),
+      ...(resolved.setter ? { setter: resolved.setter } : {}),
+    };
+  }
+  // zsh filters the glob by its qualifier; bash refuses the `(`, so the command doesn't run.
+  const qualifier = resolved?.qualifier;
+  if (qualifier === undefined || shell === 'bash' || shell === 'sh') return undefined;
+  if (shell === 'zsh' && PURE_QUALIFIER.test(qualifier)) return undefined;
+  return { why: 'unmodelled-form', form: 'zsh-qualifier' };
 }
 
 /** A reason with no form. */
-const because = (why: UnclearWhy): UnclearWriteDetail => ({ why });
+const because = (why: UnclearWhy, setter?: SetterKind): UnclearWriteDetail => ({
+  why,
+  ...(setter ? { setter } : {}),
+});
 
 /** The words a command writes to, judged. */
 function writesUnclear(
@@ -106,21 +150,53 @@ function writesUnclear(
   // What `find -exec` hands a copier or mover lands where this can't read.
   const execAt = args.findIndex((arg) => /^-(exec|execdir|ok|okdir)$/.test(arg));
   if (verb === 'find' && FIND_COPIERS.has(path.basename(args[execAt + 1] ?? ''))) {
-    return because('set-at-run-time');
+    return because('set-at-run-time', 'find-exec');
   }
   for (const { word, pieces } of writtenWords(segment, previous)) {
     // A script's text is another language; the write check reads its named paths.
     if (pieces) continue;
     // `xargs -I {}` and `find -exec … {}` fill this in as they run.
-    if (word.includes('{}')) return because('set-at-run-time');
-    const why = wordWhy(read, word, cwd);
+    if (word.includes('{}')) return because('set-at-run-time', 'placeholder');
+    const why = wordWhy(read, word, cwd, call.shell);
     if (why) return why;
+    // As its variables spell it too: `$X/..` with `X` a link climbs the same way (Security).
+    const spelled = read.resolve(word, { pieces: false, writingFrom: cwd })?.spelled ?? [];
+    if ([word, ...spelled].some((one) => linkThenParent(one, cwd, read))) {
+      return { why: 'unmodelled-form', form: 'link-then-parent' };
+    }
     if (call.start === null && !isAbsoluteSpelling(word)) return because('unclear-folder');
-    if (call.zsh && /\$\{?[A-Za-z_]\w*\}?(?:\[|:[A-Za-z])/.test(word)) {
+    const zshMay = call.shell === 'zsh' || call.shell === 'unknown';
+    if (zshMay && /\$\{?[A-Za-z_]\w*\}?(?:\[|:[A-Za-z])/.test(word)) {
       return { why: 'unmodelled-form', form: 'zsh-subscript' };
     }
   }
   return undefined;
+}
+
+/**
+ * Whether a word climbs out of a link with `..`: the shell takes that `..` from where the link
+ * really points, while the reader folds it away as written, so the two name different places. Only
+ * the folder a `..` climbs out of matters; a link further up names the same place either way.
+ */
+function linkThenParent(word: string, cwd: string, read: ReadCommand): boolean {
+  const parts = word.split('/');
+  if (!parts.includes('..')) return false;
+  const base = read.resolve(parts[0] === '' ? '/' : '.', { pieces: false, writingFrom: cwd });
+  const stack: string[] = [base?.paths[0] ?? cwd];
+  for (const part of parts[0] === '' ? parts.slice(1) : parts) {
+    if (part === '' || part === '.') continue;
+    if (part !== '..') {
+      stack.push(path.join(stack.at(-1)!, part));
+      continue;
+    }
+    const left = stack.length > 1 ? stack.pop()! : stack[0]!;
+    try {
+      if (lstatSync(left).isSymbolicLink()) return true;
+    } catch {
+      // Not there yet: nothing to climb out of.
+    }
+  }
+  return false;
 }
 
 /** Whether a word names a path from the root or a home, whatever folder the call starts in. */
@@ -170,10 +246,12 @@ function feedUnclear(
   const fedShell = SHELLS.has(verb) && segment.pipedFrom !== undefined;
   const fedWriter = viaXargs && writtenWords(segment, previous).length > 0;
   if (!fedShell && !fedWriter) return undefined;
-  if (!previous) return because('set-at-run-time');
+  if (!previous) return because('set-at-run-time', 'piped-feed');
   const feeder = commandOf(previous);
   // Only a literal `echo` or `printf` says what comes down the pipe.
-  if (feeder.verb !== 'echo' && feeder.verb !== 'printf') return because('set-at-run-time');
+  if (feeder.verb !== 'echo' && feeder.verb !== 'printf') {
+    return because('set-at-run-time', 'piped-feed');
+  }
   for (const word of feeder.args) {
     const why = wordWhy(read, word, cwd);
     if (why) return why;

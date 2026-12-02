@@ -21,13 +21,13 @@ import { and, desc, eq, gt, inArray } from 'drizzle-orm';
 import type { MeshCore } from '@dorkos/mesh';
 import { agentConnectionAttachments, pulseRuns, pulseSchedules, type Db } from '@dorkos/db';
 import { resolveWorkingHours, zonedDay } from '@dorkos/shared/working-hours';
+import { attemptKey, wordsReachedAgent } from '@dorkos/shared/run-schemas';
 import { configManager } from '../core/config-manager.js';
 import { runsSchedules } from '../core/agent-computer/sealed.js';
 import { runtimeRegistry } from '../core/runtime-registry.js';
 import type { TodoPromiseService } from '../todos/index.js';
 import { resolveAgentIdForPath } from '../mesh/agent-path-lookup.js';
 import { resolveSessionCwd } from '../workspace/resolve-session-cwd.js';
-import { onDispatchLifecycle } from '../session/message-dispatcher.js';
 import { auditTrail } from '../audit/audit-trail.js';
 import { liveWakersOffReader } from './wakers-off/live-wakers-off.js';
 import { setWakersOffReader } from './wakers-off/wakers-off-capability.js';
@@ -43,7 +43,7 @@ import { createBeatTurnLauncher, ownTurnRunning } from './beat-launch.js';
 import { createOpenWorkReader } from './gatherers/open-work-reader.js';
 import { createIdleAlert } from './idle-watch/start-idle-alert.js';
 import type { OpenWorkReader } from './gatherers/open-work.js';
-import { createBeatSeatPort } from './accounts/beat-seat.js';
+import { createBeatAccounts } from './accounts/beat-accounts.js';
 import { noteTurnStarted } from './beat-turns.js';
 import { EventWakes, wakeAgent } from './event-wakes.js';
 import { systemClock } from './beat-scheduler.js';
@@ -175,6 +175,9 @@ function agentReader(mesh: () => MeshCore | undefined) {
  * @param deps - What the composition root hands over.
  */
 export function startHeartbeats(deps: HeartbeatsWiringDeps): HeartbeatsHandle {
+  // Without it a person's turn in a beat chat would never end the beat.
+  const port = deps.turnPort();
+  if (!port) throw new Error('Startup: the run record is not installed before startHeartbeats().');
   const { db } = deps;
   const store = new HeartbeatStore(db);
   // A beat never counts as an agent's ordinary chat for lifting a file cap (DOR-3703).
@@ -235,10 +238,13 @@ export function startHeartbeats(deps: HeartbeatsWiringDeps): HeartbeatsHandle {
     launcher: createBeatTurnLauncher(deps.turnPort),
     outbox,
     reports: { raises, managerOf, isAgent, presenceOf, nameOf },
-    ownTurnRunning: (agentId) => ownTurnRunning(resolveAgentIdForPath, agentId),
+    ownTurnRunning: (agentId) => ownTurnRunning(port, agentId),
     resolveCwd: async (agent) => (await resolveSessionCwd({ agentPath: agent.projectPath })).cwd,
     triage: triage.port,
-    seats: createBeatSeatPort(async (agentPath) => (await resolveSessionCwd({ agentPath })).cwd),
+    accounts: createBeatAccounts(
+      deps.turnPort,
+      async (agentPath) => (await resolveSessionCwd({ agentPath })).cwd
+    ),
   });
   const hub = new EventWakes({
     clock: systemClock,
@@ -274,7 +280,7 @@ export function startHeartbeats(deps: HeartbeatsWiringDeps): HeartbeatsHandle {
     },
     refresh: (agentId) => void runner.refreshAgent(agentId),
   });
-  const stopFollowing = follow(deps, {
+  const stopFollowing = follow(deps, port, {
     enabled,
     hub,
     outbox,
@@ -322,11 +328,13 @@ export function startHeartbeats(deps: HeartbeatsWiringDeps): HeartbeatsHandle {
  * a beat chat.
  *
  * @param deps - What the composition root handed over.
+ * @param port - The space face, whose runs say when a turn's message reached the agent.
  * @param parts - The pieces to switch on and off.
  * @returns Stop following.
  */
 function follow(
   deps: HeartbeatsWiringDeps,
+  port: Pick<SpaceTurnPort, 'watch'>,
   parts: {
     enabled: () => boolean;
     hub: EventWakes;
@@ -353,8 +361,14 @@ function follow(
     wakeAgent(event.todoPromise.agentId, { type: 'commitment-due', eventId: event.todoPromise.id })
   );
   // A turn started by any other message in a beat chat is an ordinary turn (§7.2).
-  const unwatchTurns = onDispatchLifecycle((event) => {
-    if (event.phase === 'started') noteTurnStarted(event.sessionId, event.messageId);
+  // Read from the run record: a beat names its run by its message id before it
+  // starts, so the beat's own run never reads as another message's.
+  // Once per attempt: `watch` may hand over more than one reading of a run.
+  const acted = new Map<string, string>();
+  const unwatchTurns = port.watch((run) => {
+    if (!wordsReachedAgent(run) || acted.get(run.sessionId) === attemptKey(run)) return;
+    acted.set(run.sessionId, attemptKey(run));
+    noteTurnStarted(run.sessionId, run.id);
   });
   const unwatchConfig = configManager.onChange((change) => {
     if (change.sections.includes('heartbeats')) apply();

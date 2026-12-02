@@ -41,8 +41,22 @@ import {
   type TurnStartAnswer,
   type TurnStartRequest,
 } from '@dorkos/shared/turn-port';
+import {
+  ACCOUNT_WAIT_ENDED,
+  NO_ACCOUNT_LEDGER,
+  type TurnAccountFacts,
+} from '@dorkos/shared/turn-account';
 import type { ComputerTurnPort } from '../../../session/turn-port/index.js';
-import { admit, type AdmissionDeps, type AdmissionVerdict } from '../../admission.js';
+import {
+  accountRuleDecides,
+  accountWaitDeadline,
+  admit,
+  admitAccount,
+  type AccountRuleSettings,
+  type AccountVerdict,
+  type AdmissionDeps,
+  type AdmissionVerdict,
+} from '../../admission.js';
 import type { RunStore, TurnRun } from '../../run-store.js';
 import type { SpaceTurnPort } from '../../turn-port.js';
 import type { TurnEffect } from '../effect-store.js';
@@ -104,7 +118,10 @@ export function startTurnHandler(deps: StartTurnDeps): EffectHandler {
     onTimeout: 'await',
     handle: (effect, ctx) => handOver(deps, effect, ctx),
     onExpired: (effect) => {
-      if (effect.runId !== null) deps.starts.cancel(effect.runId, 'expired');
+      if (effect.runId === null) return;
+      // A run that waited for an account with room ends saying so (DOR-5190).
+      const accountWait = deps.runs.get(effect.runId)?.waitReason === 'account_out';
+      deps.starts.cancel(effect.runId, accountWait ? ACCOUNT_WAIT_ENDED : 'expired');
     },
     checkHeld: (effect) => {
       // Waiting for a launch this process no longer holds (its plan was
@@ -168,11 +185,24 @@ async function handOver(
     deps.starts.cancel(run.id, 'start_lost');
     return { kind: 'done' };
   }
-  const verdict = (deps.admit ?? admit)({ ...run, origin: run.origin }, start.data, {
+  // Read before admission, so nothing awaits between its answer and the slot's claim.
+  const facts = await accountFactsOf(deps, run, start.data);
+  const admitted = { ...run, origin: run.origin };
+  const opened = (deps.admit ?? admit)(admitted, start.data, {
     runs: deps.runs,
     ...deps.admission,
   });
-  if ('wait' in verdict) return endOrWait(deps, run, effect, ctx, verdict, start.data);
+  if ('wait' in opened) return endOrWait(deps, run, effect, ctx, opened, start.data);
+  const verdict = admitAccount(admitted, start.data, facts, ctx.now(), accountSettingsOf(deps));
+  if ('wait' in verdict) {
+    waitForAccount(deps.runs, deps.starts, run, verdict, ctx.now());
+    return endOrWait(deps, run, effect, ctx, verdict, start.data);
+  }
+  if ('refuse' in verdict) {
+    deps.starts.cancel(run.id, verdict.refuse, { account: verdict.account });
+    return { kind: 'done' };
+  }
+  goOnAccount(deps, run, verdict);
   // Nothing awaits between admission's answer and the slot's claim.
   deps.scheduleCap?.claim(run);
   let answer: TurnStartAnswer | undefined;
@@ -194,6 +224,71 @@ async function handOver(
   }
   deps.starts.cancel(run.id, answer.refused);
   return { kind: 'done' };
+}
+
+/**
+ * What the computer knows about the accounts a run could use, when the account
+ * rule decides its account and it has none yet (DOR-5190). Never throws.
+ */
+export async function accountFactsOf(
+  deps: Pick<StartTurnDeps, 'computer'>,
+  run: TurnRun,
+  start: StartPayload
+): Promise<TurnAccountFacts> {
+  if (run.origin === null || !accountRuleDecides(run.origin) || run.accountRef !== null) {
+    return NO_ACCOUNT_LEDGER;
+  }
+  const face = deps.computer();
+  if (!face?.accountFacts) return NO_ACCOUNT_LEDGER;
+  return face.accountFacts({
+    sessionId: run.sessionId,
+    ...(start.runtime !== undefined ? { runtime: start.runtime } : {}),
+    ...(start.cwd !== undefined ? { cwd: start.cwd } : {}),
+    ...(start.accountHint !== undefined ? { accountHint: start.accountHint } : {}),
+    ...(run.agentId !== null ? { agentId: run.agentId } : {}),
+  });
+}
+
+/** The person's settings the account rule reads. */
+export function accountSettingsOf(deps: {
+  admission: Pick<AdmissionDeps, 'mainForAgents'>;
+}): AccountRuleSettings {
+  return { mainForAgents: deps.admission.mainForAgents?.() === true };
+}
+
+/**
+ * Bound a run's first account wait (it never waits past its account's reset,
+ * or a day), and keep whether only the main sign-in had room, so the line
+ * that ends it says so (DOR-5190).
+ */
+export function waitForAccount(
+  runs: RunStore,
+  starts: Pick<StartTurns, 'setDeadline'>,
+  run: TurnRun,
+  wait: Extract<AccountVerdict, { wait: unknown }>,
+  now: number
+): void {
+  if (run.notAfter === null) starts.setDeadline(run.id, accountWaitDeadline(wait, now));
+  if (wait.onlyMainHadRoom !== (run.endingDetail.mainSignInKept === true)) {
+    const { mainSignInKept: _kept, ...rest } = run.endingDetail;
+    runs.annotate(run.id, {
+      endingDetail: wait.onlyMainHadRoom ? { ...rest, mainSignInKept: true } : rest,
+    });
+  }
+}
+
+/**
+ * Write the account a run goes on, once, and tell its source when admission
+ * moved it to another (DOR-5190).
+ */
+export function goOnAccount(
+  deps: Pick<StartTurnDeps, 'runs' | 'port'>,
+  run: TurnRun,
+  verdict: Extract<AccountVerdict, { go: true }>
+): void {
+  if (run.accountRef !== null || verdict.accountRef === undefined) return;
+  deps.runs.annotate(run.id, { accountRef: verdict.accountRef });
+  if (verdict.moved) deps.port.accountMoved(run, verdict.moved);
 }
 
 /**

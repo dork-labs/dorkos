@@ -86,7 +86,10 @@ export interface NewChatMessage extends Partial<
 
 /** What may change on a chat message after it is written. */
 export type ChatMessagePatch = Partial<
-  Pick<ChatMessageRow, 'status' | 'failureReason' | 'queueMessageId' | 'toSessionId' | 'replyToId'>
+  Pick<
+    ChatMessageRow,
+    'status' | 'failureReason' | 'queueMessageId' | 'toSessionId' | 'replyToId' | 'text' | 'summary'
+  >
 >;
 
 /** Most ids one batched read asks SQLite for at once, well under its variable limit. */
@@ -356,6 +359,28 @@ export class ChatMessageStore {
       )
       .orderBy(asc(chatMessages.createdAt))
       .all();
+  }
+
+  /**
+   * At boot: a background-stop line still `pending` was saved before its
+   * process closed and never learned the outcome (the server stopped in
+   * between), so some of the work may still run (DOR-3844). Settled to
+   * `may-remain`, never "stopped".
+   *
+   * @returns How many lines it settled.
+   */
+  settlePendingBackgroundStops(): number {
+    return this.db
+      .update(chatMessages)
+      .set({ text: 'may-remain', updatedAt: this.now().toISOString() })
+      .where(
+        and(
+          eq(chatMessages.kind, 'stop'),
+          eq(chatMessages.fromSessionId, ''),
+          eq(chatMessages.text, 'pending')
+        )
+      )
+      .run().changes;
   }
 
   /**

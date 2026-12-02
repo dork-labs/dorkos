@@ -136,13 +136,17 @@ function capabilitiesOf(runtime: string): RuntimeCapabilities | undefined {
  * @param opts.transcripts - The transcript probe the boot sweep uses; absent
  *   when Claude Code is not in this process, and then no seat reads as expired.
  * @param opts.activity - Reads the Activity feed writer when a move is recorded.
+ * @param opts.mainForAgents - The person's `runtimes.agentsUseMainSignIn`, read at each move.
  */
 export function createRoomSeatMover(opts: {
   store: Pick<RoomStore, 'rebindRoomSession' | 'sessionLedger'>;
   transcripts: RoomBindingTranscriptDeps | undefined;
   activity: () => ActivityService | undefined;
+  /** Whether an automatic or agent's move may land agent work on the main sign-in (DOR-5190). */
+  mainForAgents?: () => boolean;
 }): RoomSeatMover {
   return new RoomSeatMover({
+    ...(opts.mainForAgents ? { mainForAgents: opts.mainForAgents } : {}),
     recoveryCandidate: failedSeatCandidate,
     requiredLaunches: runtimeRegistry.requiredLaunches(),
     signinHealthy: (root) => {

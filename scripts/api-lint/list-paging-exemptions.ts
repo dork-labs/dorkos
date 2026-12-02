@@ -105,6 +105,11 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
     "One agent's queue: at most 200 waiting, what runs, and the last 20 ended."
   ),
   e(
+    '/api/canvas/docs/{id}/channel',
+    'small-fixed',
+    "One document's channel: at most 200 events a read, read on from `since` (DOR-5595)."
+  ),
+  e(
     '/api/canvas/docs/{id}/file-saves',
     'small-fixed',
     "One document file's latest 25 saves: a fixed window, read under the file's lock."

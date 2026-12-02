@@ -117,6 +117,7 @@ import { isTrustedCaller } from './trusted-caller.js';
 import { nobodyToAskMessage, turnHasNobodyToAsk } from '../turn-power/full-autonomy.js';
 import { turnReadOutsideWords } from '../turn-power/outsider-turn.js';
 import { withOutsideWordsNote } from '../approvals/notes/outside-words.js';
+import { cardNotesOutsideWords } from './marked-turn-holds.js';
 import { blockedLimitMessage } from './blocked-limit-message.js';
 import {
   blockedPermissionMessage,
@@ -916,7 +917,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
         ...binding,
         summary: withOutsideWordsNote(
           describeGatedAttempt(action, input, identity, subject, serviceAction),
-          action.id.startsWith('marketplace.') &&
+          cardNotesOutsideWords(action.id) &&
             turnReadOutsideWords(requestingSession?.sessionId, identity?.agentPath)
         ),
         ...(detail !== undefined ? { detail } : {}),
