@@ -25,6 +25,7 @@ import {
   viewerOf,
 } from './room-test-harness.js';
 import { schedulePump } from '../../session/message-dispatcher/pump.js';
+import { roomTurnDoor, setRoomTurnDoor } from '../turn-door/door.js';
 import { ANA, BO, useRealRoomTurnDoor } from './room-real-door.fixture.js';
 
 const world = useRealRoomTurnDoor();
@@ -248,6 +249,32 @@ describe('the parity table, through the real turn port (T10a)', () => {
     expect(w.lines()).toEqual(['turn_failed']);
   });
 
+  it('a line its frame wrote, then a restart before the take-back: still one line, never started', async () => {
+    const door = roomTurnDoor()!;
+    // The process dies after the frame's line and before it takes its run back.
+    setRoomTurnDoor({ ...door, withdraw: () => false });
+    const w = open({ waitMs: 50, ceilingMs: 150 });
+    world.runtime.isSegmentPending.mockReturnValue(true);
+    w.ask();
+    await idle(w.h);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await idle(w.h);
+    expect(w.lines()).toEqual(['turn_failed']);
+    setRoomTurnDoor(door);
+    world.restart();
+    world.runtime.isSegmentPending.mockReturnValue(false);
+    const next = open(undefined, w.room);
+    for (let i = 0; i < 4; i++) {
+      await idle(next.h);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+    const run = world.record.line.latestFor(w.room.id, w.ana)!;
+    expect(run).toMatchObject({ status: 'cancelled' });
+    expect(run.endingDetail.cancelledBecause).toBe('line_written');
+    expect(world.runtime.sendMessage).not.toHaveBeenCalled();
+    expect(next.lines()).toEqual(['turn_failed']);
+  });
+
   it('a turn parked in memory across a restart is built again from the room once', async () => {
     const w = open();
     world.runtime.isSegmentPending.mockReturnValue(true);
@@ -290,6 +317,55 @@ describe('the parity table, through the real turn port (T10a)', () => {
     expect(run.status).toBe('cancelled');
     expect(run.endingDetail.cancelledBecause).toBe('start_failed');
     expect(w.lines()).toEqual(['turn_failed']);
+  }, 10_000);
+
+  /** Ana's turn is cut mid-way by a restart that carries cut turns on; the next boot's room. */
+  async function cutByRestart() {
+    const w = open();
+    world.script = async function* () {
+      yield { type: 'text_delta', data: { text: 'working' } } as StreamEvent;
+      await new Promise<never>(() => undefined);
+    };
+    w.ask();
+    await idle(w.h);
+    world.restart({ continuesCut: true });
+    return { w, next: open(undefined, w.room) };
+  }
+
+  /** Let the next boot recover, carry on and settle. */
+  async function settleAfterRestart(next: ReturnType<typeof open>): Promise<void> {
+    for (let i = 0; i < 4; i++) {
+      await idle(next.h);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+  }
+
+  it('a cut turn carried on through the real port answers, and the room adds no line', async () => {
+    const { w, next } = await cutByRestart();
+    world.script = async function* () {
+      next.h.service.postFromTool(w.room.id, { authorId: w.ana, text: 'green' });
+      yield done;
+    };
+    await settleAfterRestart(next);
+    expect(world.runtime.sendMessage).toHaveBeenCalledTimes(2);
+    const chain = world.record.store.runsInChain(
+      world.record.line.latestFor(w.room.id, w.ana)!.chainId
+    );
+    expect(chain.map((run) => run.attempt)).toEqual([1, 2]);
+    expect(next.lines()).toEqual([]);
+  });
+
+  it('a carry-on whose launch fails gets exactly one line, and no second try', async () => {
+    const { w, next } = await cutByRestart();
+    world.runtime.acquireLock.mockImplementation(() => {
+      throw new Error('the lock broke');
+    });
+    await settleAfterRestart(next);
+    const chain = world.record.store.runsInChain(
+      world.record.line.latestFor(w.room.id, w.ana)!.chainId
+    );
+    expect(chain).toHaveLength(2);
+    expect(next.lines()).toEqual(['turn_failed']);
   }, 10_000);
 
   it('a moved seat’s seed past the port’s cap is cut, saying so, and its turn still runs', async () => {

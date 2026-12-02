@@ -368,6 +368,8 @@ export function createRoomHarness(opts: {
   record?: RunRecord;
   /** The clock of the harness's own record (leases, deadlines), for a restart test. */
   runNow?: () => number;
+  /** The test runtime carries on a turn a restart cut (`continuesInterruptedTurn`, T10b-2). */
+  continuesCut?: boolean;
   /** A pause admission reads, for the harness's own record. */
   pausedAgent?: (agentId: string | null, cwd: string | undefined) => { name: string } | undefined;
 }): RoomHarness {
@@ -531,6 +533,16 @@ export function createRoomHarness(opts: {
         roomSlots: () => seat.slots,
         ...(opts.runNow ? { now: opts.runNow } : {}),
         ...(opts.pausedAgent ? { pausedAgent: opts.pausedAgent } : {}),
+        ...(opts.continuesCut
+          ? {
+              recovery: {
+                capabilitiesOf: () => ({
+                  continuesInterruptedTurn: true,
+                  wakesForLostBackgroundWork: false,
+                }),
+              },
+            }
+          : {}),
       });
   const record = opts.record ?? own!.record;
   const computer = own?.computer;
