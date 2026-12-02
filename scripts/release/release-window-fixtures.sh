@@ -24,7 +24,8 @@ NOTES=apps/server/src/services/session/new-since/agent-release-notes.ts
 # gh stub. Commits are folders, $FAKE_TREES/<ref>/<path>. git/trees/<ref> and
 # <ref>%3A<folder> answer "<name>\t<mode>\t<type>\t<sha>" per entry (a symlink is
 # 120000, its blob the link text), git/blobs/<sha> the bytes, and a missing
-# commit or folder is a 404. The contents API answers as GitHub does: `raw`
+# commit or folder is a 404; a link or a submodule on the way to a folder is a
+# 422, and a folder holding .submodule is a submodule (160000). The contents API answers as GitHub does: `raw`
 # follows a symlink, and `object` calls a symlink to a regular file a 'file'
 # with the link's own blob.
 #   FAKE_FILES     the PR's files, "<status>\t<file>\t<previous>" per line
@@ -35,7 +36,8 @@ NOTES=apps/server/src/services/session/new-since/agent-release-notes.ts
 #   FAKE_GROUPING  main's merge queue grouping_strategy (rules/branches/main)
 #   FAKE_PARENTS, FAKE_PARENT, FAKE_TITLE, FAKE_GROUP_FILES  what
 #                  commits/<group head> answers: its parent count, first
-#                  parent, title and files (FAKE_FILES unless set)
+#                  parent, title and files (FAKE_FILES unless set; none at
+#                  all with FAKE_NO_FILES=1)
 #   FAKE_FAIL      a read that answers HTTP 502: files, pull, tag, mergebase
 #                  (any other compare), compare, rules, commit, blob,
 #                  tree:<ref> or tree:<ref>:<folder>, or contents:<path>@<ref>
@@ -82,17 +84,26 @@ case $url in
     jq -n --arg n "${FAKE_PARENTS:-1}" --arg p "${FAKE_PARENT:-$GB}" --arg f "${FAKE_GROUP_FILES-$FAKE_FILES}" \
       --arg t "${FAKE_TITLE:-chore(release): v1.3.0 (#31)}" '{parents: [range($n | tonumber) | {sha: $p}],
         commit: {message: ($t + "\n\n* body")}, files: [$f | split("\n")[] | select(length > 0) | split("\t")
-        | {status: .[0], filename: .[1]} + (if (.[2] // "") != "" then {previous_filename: .[2]} else {} end)]}' ;;
+        | {status: .[0], filename: .[1]} + (if (.[2] // "") != "" then {previous_filename: .[2]} else {} end)]}
+        | if env.FAKE_NO_FILES == "1" then del(.files) else . end' ;;
   */git/trees/*)
     t=${url##*/git/trees/} dir=''
     ref=${t%%%3A*}
     [ "$ref" = "$t" ] || { dir=${t#*%3A}; dir=${dir//%2F//}; }
     down "tree:$ref${dir:+:$dir}"
-    d=$FAKE_TREES/$ref${dir:+/$dir}
-    [ -d "$FAKE_TREES/$ref" ] && [ -d "$d" ] && [ ! -L "$d" ] || nf
+    d=$FAKE_TREES/$ref
+    [ -d "$d" ] || nf
+    IFS=/ read -ra parts <<<"$dir"
+    for c in "${parts[@]}"; do # as git does: only a folder is a tree on the way
+      d=$d/$c
+      [ -e "$d" ] || [ -L "$d" ] || nf
+      [ ! -L "$d" ] && [ -d "$d" ] && [ ! -e "$d/.submodule" ] ||
+        { echo 'gh: Invalid object requested. SHA must identify a commit or a tree. (HTTP 422)' >&2; exit 1; }
+    done
     for e in "$d"/*; do
       [ -e "$e" ] || [ -L "$e" ] || continue
       if [ -L "$e" ]; then m='120000 blob' sha=$(printf '%s' "$(readlink "$e")" | git hash-object --stdin)
+      elif [ -e "$e/.submodule" ]; then m='160000 commit' sha=$(cat "$e/.submodule")
       elif [ -d "$e" ]; then m='040000 tree' sha=$(printf '%s' "$e" | git hash-object --stdin)
       else m='100644 blob'; [ ! -x "$e" ] || m='100755 blob'; sha=$(git hash-object --no-filters "$e"); fi
       printf '%s\t%s\t%s\t%s\n' "${e##*/}" "${m% *}" "${m#* }" "$sha"
@@ -187,7 +198,7 @@ fresh() {
   export FAKE_HEAD_REF=release-backmerge/v1.3.0 FAKE_HEAD_SHA=$HD FAKE_TAG_REF=$'tag\t'$AT
   export PR_BASE_REF=main PR_AUTHOR='dorkos-merge-tail[bot]' PR_AUTHOR_TYPE=Bot
   export PR_HEAD_REPO=made-up/repo PR_HEAD_REF=release-backmerge/v1.3.0 PR_HEAD_SHA=$HD
-  unset FAKE_CHANGED FAKE_FAIL FAKE_NPM FAKE_COMMITS FAKE_GROUPING FAKE_PARENTS FAKE_PARENT FAKE_TITLE FAKE_GROUP_FILES
+  unset FAKE_CHANGED FAKE_FAIL FAKE_NPM FAKE_COMMITS FAKE_GROUPING FAKE_PARENTS FAKE_PARENT FAKE_TITLE FAKE_GROUP_FILES FAKE_NO_FILES
   export MERGE_FREEZE=
 }
 

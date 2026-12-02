@@ -66,7 +66,8 @@ behind() { # #31 is an ordinary PR built on the back-merge's commit in the queue
 behind
 qrun
 check 'an ordinary PR queued behind a back-merge passes on rule 3' 0 "$rc"
-check 'it reads VERSION at the group head for rule 3' yes "$(has "$(cat "$GH_LOG")" "contents/VERSION?ref=$QH -H Accept: application/vnd.github.raw")"
+check 'it reads VERSION at the group head for rule 3' yes \
+  "$(has "$(cat "$GH_LOG")" "git/blobs/$(git hash-object --no-filters "$FAKE_TREES/$QH/VERSION")")"
 behind
 FAKE_NPM=1.2.3 qrun
 refused 'an ordinary PR behind a back-merge not yet on npm' 'this merge group would land on 1.3.0'
@@ -193,6 +194,29 @@ for m in pr group; do
   check "$m: a commit GitHub does not have is exit 2" 2 "$rc"
   check "$m: and names it" yes "$(has "$out" "could not read the git tree for VERSION at ${NB:0:12}")"
 done
+for m in pr group; do # S-c: a submodule VERSION (tree mode 160000)
+  fresh
+  for r in "$HD" "$QH"; do
+    rm "$FAKE_TREES/$r/VERSION" && mkdir "$FAKE_TREES/$r/VERSION" && printf '%s' "$NB" >"$FAKE_TREES/$r/VERSION/.submodule"
+  done
+  go
+  refused "$m: a submodule VERSION" "VERSION at ${HD:0:12} is not a regular file (its tree entry is '160000 commit"
+done
+fresh
+mv "$FAKE_TREES/$HD/docs" "$FAKE_TREES/$HD/docs-real" && ln -s docs-real "$FAKE_TREES/$HD/docs"
+run pr 31
+check 'a release file under a linked folder is exit 2 (GitHub answers 422)' 2 "$rc"
+check 'and names it' yes "$(has "$out" "could not read the git tree for docs/changelog.mdx at ${HD:0:12}")"
+fresh
+FAKE_NO_FILES=1 qrun
+check 'a group head commit read with no files array is exit 2' 2 "$rc"
+check 'and says so' yes "$(has "$out" "could not read the files of the merge group's head")"
+fresh
+put main 1.2.3 $'1.2.3\n' && ln -s 1.2.3 "$FAKE_TREES/main/VERSION"
+cp "$FAKE_TREES/$MB/VERSION" "$FAKE_TREES/$HD/VERSION"
+FAKE_FILES=$'modified\tsrc/a.ts\t' PR_AUTHOR=someone PR_AUTHOR_TYPE=User run pr 32
+check 'rule 3 reads VERSION at main through its tree entry: a link is exit 2' 2 "$rc"
+check 'and says so' yes "$(has "$out" "VERSION at main is not a regular file")"
 fresh
 rm -rf "${FAKE_TREES:?}/$TG"
 FAKE_FILES=$'removed\tchangelog/unreleased/261130-a.md\t\n'"$FAKE_FILES" run pr 31

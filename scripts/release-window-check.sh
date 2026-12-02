@@ -135,11 +135,14 @@ gh_read() {
   return 2
 }
 
-# VERSION at a ref, strict x.y.z.
+# VERSION at a commit or branch, strict x.y.z: the blob of its root tree
+# entry (tree_entry), which must be a regular file.
 version_at() {
   local v
-  v=$("$GH" api "repos/$REPO/contents/VERSION?ref=$1" -H 'Accept: application/vnd.github.raw') ||
-    err "could not read VERSION at $1"
+  tree_entry "$1" VERSION
+  [[ "$ENTRY" =~ ^100(644|755)\ blob\ [0-9a-f]{40}$ ]] || err "VERSION at $1 is not a regular file ('$ENTRY')"
+  v=$("$GH" api "repos/$REPO/git/blobs/${ENTRY##* }" -H 'Accept: application/vnd.github.raw') ||
+    err "could not read VERSION at $1 (git/blobs API)"
   v=$(tr -d '[:space:]' <<<"$v")
   [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || err "VERSION at $1 is not x.y.z ('$v')"
   echo "$v"

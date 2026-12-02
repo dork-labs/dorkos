@@ -6,7 +6,7 @@ status: proposed
 actor: agent
 gates:
   - wf.release-window.release-window
-prs: [4966, 4977]
+prs: [4966, 4977, 4982]
 ratchet-release: []
 field-changes: []
 ---
@@ -41,14 +41,15 @@ version lines. `scripts/test-release-window-(check|backmerge).sh` joined Securit
 three homes, with hit and near-miss rows in `.github/scripts/security-path-release-window.test.mjs`.
 
 **Security's M1 on #4966 (t2d, follow-up).** Whether a PR changes VERSION is no longer read from the
-file list, which GitHub stops at 3000 files. It is VERSION's root tree entry (mode and blob; see the tree-entry ruling
-below) at the PR's merge base (compare API, against its base ref) and its head, in both modes (the
-queue ruling below); a failed read exits 2 and names it, and a VERSION that is not a regular file
-is refused. When the blob differs, pulls/N/files must list all of pulls/N's `changed_files` and
-name VERSION, or the PR is refused; that check runs only then, so an ordinary PR or group of any size
-reads neither pulls/N nor its files. In the queue a PR that changes VERSION must be alone in its group before
-the proof runs. Rule 2's per-file proof moved to `scripts/release/release-window-proof.sh`
-(sourced, sparse-checked-out beside the script) so the script stays under 500 lines.
+file list, which GitHub stops at 3000 files. It is VERSION's root tree entry (mode and blob; see the
+tree-entry ruling below) at the PR's merge base (compare API, against its base ref) and its head, in
+both modes (the queue ruling below); a failed read exits 2 and names it, and a VERSION that is not a
+regular file is refused. When the blob differs, pulls/N/files must list all of pulls/N's
+`changed_files` and name VERSION, or the PR is refused; that check runs only then, so an ordinary PR
+of any size reads neither pulls/N nor its files, and an ordinary queue entry reads pulls/N (for its
+head) but not its files. In the queue a PR that changes VERSION must be alone in its group before
+the proof runs. Rule 2's per-file proof moved to `scripts/release/release-window-proof.sh` (sourced,
+sparse-checked-out beside the script) so the script stays under 500 lines.
 
 **Security's ruling on the queue (t2d, M1 follow-up).** In the queue, whether a PR changes VERSION is
 the named PR's own diff (its merge base and pulls/N's head), as on the PR. A PR that changes VERSION
@@ -67,17 +68,17 @@ notes file pass the version-only checks between the group head's parent and the 
 (only `.version` or `.info.version`, X.Y.Z at the group head, and only stamped `next` notes), so a
 dependency bump main took after the PR's merge base does not refuse the back-merge.
 
-**Security's tree-entry ruling (t2d, after #4977).** The contents API answers a symlink whose target
-is a regular file as `type: file` with the link's own blob, so a VERSION link whose text is the
-current version looked unchanged while every reader on disk followed it to another file. Whether
-VERSION changes is now its root tree entry (`git/trees/<commit>`) at both ends, comparing mode and
-blob and refusing anything but 100644 or 100755; the proof's `blob_at` reads every release file the
-same way (the tree of the file's folder, `git/trees/<commit>%3A<folder>`, one read per file as
-before rather than a recursive read of the whole tree), and the proof reads bytes only as that
-entry's blob (`git/blobs`). A 404 for a missing commit exits 2; a missing folder is an absent file
-only when the commit's root tree reads. On a back-merge the group's squash may change only the PR's
-listed files (from the group head's commit, refused at 300 or more since that list may be cut
-short), and `PR_BASE_REF` must look like a branch name before it goes into the compare URL.
+**Security's tree-entry ruling (t2d, after #4977).** Every file is read through its git tree entry,
+never the contents API. Whether VERSION changes is its root tree entry (`git/trees/<commit>`) at
+both ends, comparing mode and blob and refusing anything but 100644 or 100755; the proof's `blob_at`
+reads every release file the same way (the tree of the file's folder,
+`git/trees/<commit>%3A<folder>`, one read per file as before rather than a recursive read of the
+whole tree), and bytes are read only as that entry's blob (`git/blobs`), VERSION for (c) and rule 3
+included; a submodule or a link on the way to a folder is refused or exits 2. A 404 for a missing
+commit exits 2; a missing folder is an absent file only when the commit's root tree reads. On a
+back-merge the group's squash may change only the PR's listed files (from the group head's commit,
+refused at 300 or more since that list may be cut short; a commit read with no file list exits 2),
+and `PR_BASE_REF` must look like a branch name before it goes into the compare URL.
 
 **Target.** Rows in `scripts/test-release-window-backmerge.sh` for each refusal in (a)–(d), the
 accept, failed reads, a PR without a VERSION change, a PR into `release/v*`, the hand release, and
@@ -98,7 +99,9 @@ refused when it changes a manifest beyond `.version`, another API field or bytes
 its stamp. For the tree-entry ruling, in each mode: a VERSION link whose text is the current
 version, an executable VERSION, and a commit GitHub does not have; a missing tag commit read through
 a folder first; a group squash that changes an unlisted file or 300 or more; and base refs that are
-not branch names. The first live back-merge passes release-window on its PR and its queue entry.
+not branch names. After the sweep of #4982: a submodule VERSION per mode, a release file under a
+linked folder, a group head commit read with no file list, and a linked VERSION on main for rule 3.
+The first live back-merge passes release-window on its PR and its queue entry.
 
 Revert if release-window passes a PR into main that changes VERSION and is neither the app's
 back-merge nor a PR that `MERGE_FREEZE` names, or refuses a back-merge that `backmerge.ts` wrote

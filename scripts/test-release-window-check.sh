@@ -19,8 +19,8 @@ fail=0
 #                   changed_files the count of FAKE_FILES (rule 2's hand release;
 #                   the back-merge proof is scripts/test-release-window-backmerge.sh)
 #   FAKE_VERSION    VERSION at any ref; FAKE_VERSION_<ref> overrides per ref
-#                   (refs here are `main` or the fake SHAs below), as bytes
-#                   (contents API) or as VERSION's entry in git/trees/<ref>
+#                   (refs here are `main` or the fake SHAs below), as VERSION's
+#                   entry in git/trees/<ref> and its bytes in git/blobs/<sha>
 #   compare         <base>...$P answers the merge base $M; any other the
 #                   merge group's total_commits, FAKE_COMMITS
 #   rules, commits  main's merge queue groups ALLGREEN; the group head is #12's
@@ -32,8 +32,8 @@ cat >"$tmp/gh" <<'EOF'
 #!/usr/bin/env bash
 printf 'gh %s\n' "$*" >>"$GH_LOG"
 [ "$1" = api ] || { echo "stub gh: unexpected $*" >&2; exit 1; }
-url='' accept=''
-for a in "$@"; do case $a in repos/*) url=$a ;; Accept:*) accept=$a ;; esac; done
+url=''
+for a in "$@"; do case $a in repos/*) url=$a ;; esac; done
 case "$url" in
   *"/files"*)
     [ "${FAKE_FAIL:-}" = files ] && exit 1
@@ -43,15 +43,12 @@ case "$url" in
     printf 'dorian\tUser\tmade-up/repo\trelease/v1.3.0\t%s\t%s\n' "$P" \
       "$(printf '%s\n' "${FAKE_FILES:-src/a.ts}" | wc -l | tr -d ' ')"
     ;;
-  *"contents/VERSION?ref="*)
+  *"/git/blobs/"*) # the VERSION text whose blob this is
     [ "${FAKE_FAIL:-}" = version ] && exit 1
-    ref=${url#*ref=}
-    var="FAKE_VERSION_$ref"
-    v=$(printf '%s\n' "${!var:-${FAKE_VERSION:-1.2.3}}")
-    case $accept in
-      *object*) printf 'file\t%s\tVERSION\n' "$(git hash-object --stdin <<<"$v")" ;;
-      *) printf '%s\n' "$v" ;;
-    esac
+    for v in "${FAKE_VERSION:-1.2.3}" $(env | sed -n 's/^FAKE_VERSION_[^=]*=//p'); do
+      [ "$(git hash-object --stdin <<<"$v")" != "${url##*/}" ] || { printf '%s\n' "$v"; exit 0; }
+    done
+    exit 1
     ;;
   *"/git/trees/"*)
     [ "${FAKE_FAIL:-}" = version ] && exit 1
@@ -114,7 +111,7 @@ has() { grep -qF -- "$2" <<<"$1" && echo yes || echo no; }
 # --- pr mode ---
 run pr 12
 check 'an ordinary PR with main published passes' 0 "$rc"
-check 'it reads main'\''s VERSION' yes "$(has "$(cat "$GH_LOG")" 'contents/VERSION?ref=main')"
+check 'it reads main'\''s VERSION' yes "$(has "$(cat "$GH_LOG")" 'git/trees/main ')"
 check 'it asks npm for that version' yes "$(has "$(cat "$GH_LOG")" 'registry.npmjs.org/dorkos/1.2.3')"
 
 FAKE_VERSION=1.3.0 FAKE_NPM=1.2.3 run pr 12
@@ -169,7 +166,7 @@ check 'and says so' yes "$(has "$out" 'PR_HEAD_SHA is not a commit SHA')"
 # --- group mode ---
 run group 12 "$B" "$H"
 check 'an ordinary queue entry passes' 0 "$rc"
-check 'it reads VERSION at the group head' yes "$(has "$(cat "$GH_LOG")" "contents/VERSION?ref=$H")"
+check 'it reads VERSION at the group head' yes "$(has "$(cat "$GH_LOG")" "git/trees/$H ")"
 
 FAKE_VERSION=1.3.0 FAKE_NPM=1.2.3 run group 12 "$B" "$H"
 check 'an entry on a base whose VERSION is not on npm fails' 1 "$rc"
