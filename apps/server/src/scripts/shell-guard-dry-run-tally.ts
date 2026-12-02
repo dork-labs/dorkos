@@ -254,7 +254,7 @@ function listHits(
   const places = new Map<string, Set<ListPlace>>();
   let work: WorkCategory | undefined;
   for (const [index, { segment, cwd }] of read.segments.entries()) {
-    const written = writtenWords(segment, read.segments[index - 1]?.segment);
+    const written = writtenWords(segment, segment.pipedFrom ?? read.segments[index - 1]?.segment);
     for (const { word, pieces } of written) {
       const targets = read.resolve(word, { pieces, writingFrom: cwd })?.paths ?? [];
       for (const target of targets) {
@@ -359,7 +359,7 @@ export function tallyCall(
   };
   stage('counting', () => {
     const segments = withNested(parseShell(call.command));
-    if (segments.some((segment, i) => writtenWords(segment, segments[i - 1]).length > 0)) {
+    if (segments.some((one, i) => writtenWords(one, one.pipedFrom ?? segments[i - 1]).length > 0)) {
       day.writing += 1;
     }
   });

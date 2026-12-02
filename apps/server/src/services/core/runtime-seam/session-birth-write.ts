@@ -24,11 +24,24 @@ import { primaryOf } from '../../session/resolution/session-key-registry.js';
 /** The exact pending source for a newly inserted room seat (`RoomSeatSource`). */
 export type RoomSeatBirthWriteContext = RoomSeatSource;
 
+/** The exact scheduled run that reserved its own new chat. */
+export interface TaskRunBirthWriteContext {
+  kind: 'task-run';
+  runId: string;
+  scheduleId: string;
+  sessionId: string;
+  runtime: string;
+  allocationCreatedAt: string;
+  /** The task store rechecks the run on this exact transaction. */
+  sourceIsCurrent: (tx: DbTransaction, context: TaskRunBirthWriteContext) => boolean;
+}
+
 /** Prepared server inputs. These values describe an admitted owner and never grant admission themselves. */
 export type SessionBirthWriteContext = {
   allocationCreatedAt: string;
 } & (
   | RecoveryBirthContext
+  | TaskRunBirthWriteContext
   | {
       kind: 'person-location';
       sessionId: string;
@@ -56,6 +69,11 @@ export type SessionBirthWriteContext = {
     }
   | RoomSeatBirthWriteContext
 );
+
+/** Copy prepared facts before an await, retaining the task store's synchronous reader. */
+export function snapshotSessionBirth(context: SessionBirthWriteContext | undefined) {
+  return context?.kind === 'task-run' ? { ...context } : structuredClone(context);
+}
 
 type InsertBirthFields = { readonly modelLaunchState?: 'pending-v1' };
 type BirthWritePurpose = 'room-seat-settings';
@@ -151,6 +169,18 @@ function assertSource(
   }
   if (allocation.sourceKind !== 'internal') throw new SessionBirthWriteError('source');
   const source = allocation.internalSource;
+  if (context.kind === 'task-run') {
+    if (
+      source?.kind !== 'task-run' ||
+      source.runId !== context.runId ||
+      source.mintedSessionId !== sessionId ||
+      context.sessionId !== sessionId ||
+      primaryOf(sessionId) !== sessionId ||
+      context.sourceIsCurrent(tx, context) !== true
+    )
+      throw new SessionBirthWriteError('source');
+    return;
+  }
   if (context.kind === 'chat-message') {
     const receipt = tx
       .select()
@@ -240,7 +270,7 @@ function writeWithin<T>(
 ): T {
   if (Object.prototype.toString.call(write) === '[object AsyncFunction]')
     throw new SessionBirthWriteError('async');
-  const prepared = context === undefined ? undefined : structuredClone(context);
+  const prepared = snapshotSessionBirth(context);
   const roomSeat = prepared?.kind === 'room-seat' ? prepared : undefined;
   const retainRoomSeat = purpose === 'room-seat-settings';
   if (retainRoomSeat && roomSeat?.delivery !== 'person-http')
@@ -283,6 +313,8 @@ function writeWithin<T>(
     return result;
   }
   if (roomSeat && (after.runtime === null || after.agentPath !== roomSeat.agentPath))
+    throw new SessionBirthWriteError('write');
+  if (prepared?.kind === 'task-run' && after.runtime !== prepared.runtime)
     throw new SessionBirthWriteError('write');
   if (source && after.runtime === null) {
     const recorded = tx.insert(sessionDraftSources).values(source).run();

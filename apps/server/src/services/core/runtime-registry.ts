@@ -3,6 +3,7 @@ import type { PersonDraftWitness } from './runtime-seam/person-draft-settings.js
 import { bindSessionWrite } from './runtime-seam/bind-session-write.js';
 import { writeNativeSession } from './runtime-seam/native-session-write.js';
 import {
+  snapshotSessionBirth,
   withSessionBirthWrite,
   type SessionBirthWriteContext,
 } from './runtime-seam/session-birth-write.js';
@@ -331,8 +332,7 @@ export class RuntimeRegistry {
     draft?: PersonDraftWitness
   ): Promise<boolean> {
     const db = this.requireDb('persistSessionRuntime');
-    const preparedBirth = birth === undefined ? undefined : structuredClone(birth);
-    const preparedDraft = draft === undefined ? undefined : structuredClone(draft);
+    const [preparedBirth, preparedDraft] = [snapshotSessionBirth(birth), structuredClone(draft)];
     const required = this.requiredLaunches().forSession(sessionId);
     if (required && required.destinationSessionId !== sessionId)
       throw new RequiredSessionIdentityError('Recovery alias requires its canonical chat.');

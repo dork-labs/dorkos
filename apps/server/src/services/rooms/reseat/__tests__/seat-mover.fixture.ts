@@ -10,6 +10,7 @@ import { SIGNED_OUT_REASON, type RankedAccount } from '../../../core/usage/accou
 import { previewAccountOf } from '../../../runs/account-preview.js';
 import { accountFactOf, moveTargetFacts } from '../reseat-accounts.js';
 import { RoomSeatMover, type ReseatActivity, type SeatMoverDeps } from '../seat-mover.js';
+import { reseatSettings } from '../../../session/fleet/carry-over-power.js';
 
 /** One ranked account, described by what a test cares about. */
 export function row(
@@ -87,6 +88,7 @@ export function mover(overrides: Partial<SeatMoverDeps> = {}) {
     ...overrides,
   };
   const m = new RoomSeatMover({
+    reseatSettings,
     accountOutlook: ruleOutlook(accounts),
     rebind: (roomId, authorId, sessionId) => {
       bound.set(`${roomId}/${authorId}`, sessionId);

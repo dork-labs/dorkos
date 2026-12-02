@@ -20,7 +20,7 @@ import type {
   FeedbackSubmission,
   RoomTranscriptPreview,
 } from '@dorkos/shared/telemetry-events';
-import { fetchJSON } from './http-client';
+import { createTransportApiClient } from './api-client';
 
 /**
  * Create the feedback methods bound to a base URL.
@@ -28,14 +28,11 @@ import { fetchJSON } from './http-client';
  * @param baseUrl - Server base URL (already includes `/api`).
  */
 export function createFeedbackMethods(baseUrl: string) {
+  const api = createTransportApiClient(baseUrl);
   return {
-    // Stays hand-written: `POST /api/feedback` has no operationId (DOR-5473).
     async sendFeedback(submission: FeedbackSubmission): Promise<{ ok: boolean }> {
       try {
-        return await fetchJSON<{ ok: boolean }>(baseUrl, '/feedback', {
-          method: 'POST',
-          body: JSON.stringify(submission),
-        });
+        return (await api.call('feedback.create', { body: submission })) as { ok: boolean };
       } catch {
         // Best-effort delivery: a network error is a truthful `ok: false`, not an
         // exception the caller must handle.
@@ -43,7 +40,6 @@ export function createFeedbackMethods(baseUrl: string) {
       }
     },
 
-    // Stays hand-written: `GET /api/feedback/mine` has no operationId (DOR-5473).
     /**
      * List this install's own feedback submissions from the local server's
      * `GET /api/feedback/mine` proxy. Rejects on failure — unlike
@@ -51,10 +47,9 @@ export function createFeedbackMethods(baseUrl: string) {
      * directly, so there is no honest-`{ ok }` degrade to construct here.
      */
     async listMyFeedback(): Promise<FeedbackListItem[]> {
-      return fetchJSON<FeedbackListItem[]>(baseUrl, '/feedback/mine');
+      return (await api.call('feedback.getMine', {})) as FeedbackListItem[];
     },
 
-    // Stays hand-written: `GET /api/feedback/room-transcript` has no operationId (DOR-5473).
     /**
      * The room excerpt a report written in `roomId` would attach, and its
      * newest message's `seq`, from the server's
@@ -62,11 +57,9 @@ export function createFeedbackMethods(baseUrl: string) {
      * the preview can say it could not load.
      */
     async previewRoomTranscript(roomId: string): Promise<RoomTranscriptPreview> {
-      const params = new URLSearchParams({ roomId });
-      return fetchJSON<RoomTranscriptPreview>(
-        baseUrl,
-        `/feedback/room-transcript?${params.toString()}`
-      );
+      return (await api.call('feedback.getRoomTranscript', {
+        query: { roomId },
+      })) as RoomTranscriptPreview;
     },
   };
 }

@@ -9,6 +9,12 @@
  *
  * @module services/runtimes/claude-code/shell-guard/shell-words
  */
+import {
+  arithmeticAt,
+  arithmeticWithin,
+  opensArithmetic,
+  type ArithmeticWithin,
+} from './shell-arithmetic.js';
 
 /** One command in a chain or pipeline. */
 export interface ShellSegment {
@@ -24,6 +30,8 @@ export interface ShellSegment {
   wordFacts?: (WordFacts | undefined)[];
   /** What the parse knows about each of {@link redirects} beyond its text, by index. */
   redirectFacts?: (WordFacts | undefined)[];
+  /** Part of the command is too much to tell, so nothing about it can be trusted. */
+  unreadable?: true;
 }
 
 /**
@@ -92,6 +100,11 @@ export const MAX_PATH_PIECE = 4_096;
  * @param command - The command line.
  */
 export function parseShell(command: string): ShellSegment[] {
+  return parseWithin(command, arithmeticWithin());
+}
+
+/** {@link parseShell}, for a command that may sit inside arithmetic. */
+function parseWithin(command: string, within: ArithmeticWithin): ShellSegment[] {
   const segments: ShellSegment[] = [];
   const fresh = (): ShellSegment => ({
     words: [],
@@ -111,6 +124,8 @@ export function parseShell(command: string): ShellSegment[] {
   let inBackticks = false;
   let nextIsRedirect = false;
   const heredocs: string[] = [];
+  // The last run of bare `$`, outside quotes and escapes: only an odd run ends in one that expands.
+  let bare = { end: -2, run: 0 };
   // Where in the word the last `$` the shell expands was put, so `"$TMPDIR"page.html` keeps its
   // variable's name apart from the text after it: the word becomes `${TMPDIR}page.html`.
   let dollarAt = -1;
@@ -158,8 +173,18 @@ export function parseShell(command: string): ShellSegment[] {
   let i = 0;
   while (i < command.length) {
     const char = command[i]!;
-    if (char === '\\' && command[i + 1] === '\n') {
+    // `$((…))`, a `((…))` command and `$[…]` are arithmetic: one word, and a `<<` in them is a
+    // shift, not a heredoc. The commands it runs are read on their own (`shell-arithmetic.ts`).
+    const sum = opensArithmetic(command, i, { bare, inWord })
+      ? arithmeticAt(command, i, { within, into: segments, read: parseWithin })
+      : -1;
+    if (sum !== -1) {
+      word += command.slice(i, sum);
+      inWord = true;
+      i = sum;
+    } else if (char === '\\' && command[i + 1] === '\n') {
       // A line continuation: the command carries on, as if the break weren't there.
+      if (bare.end === i - 1) bare = { ...bare, end: i + 1 };
       i += 2;
     } else if (char === '\\') {
       keepNameApart(command[i + 1]);
@@ -254,15 +279,6 @@ export function parseShell(command: string): ShellSegment[] {
         i += 1;
       }
     } else if (';&|()`'.includes(char)) {
-      // `$((…))` and a `((…))` command are arithmetic: one piece of text, never a command, and
-      // a `<<` in them is a shift, not a heredoc.
-      const sum = char === '(' && (word.endsWith('$') || !inWord) ? arithmeticEnd(command, i) : -1;
-      if (sum !== -1) {
-        word += command.slice(i, sum);
-        inWord = true;
-        i = sum;
-        continue;
-      }
       // An unquoted `$(…)` or backtick ends this parse's word, but not the shell's: the shell puts
       // the output in. A redirect it ends still has a target, so it is kept, empty.
       // A `$(…)` whose output is read without running it stays in the word, as the shell's does.
@@ -320,6 +336,7 @@ export function parseShell(command: string): ShellSegment[] {
       i += 1;
     } else {
       if (char === '$') dollarAt = word.length;
+      if (char === '$') bare = { end: i, run: bare.end === i - 1 ? bare.run + 1 : 1 };
       if (char === '$' && command[i + 1] === '"') facts.undecoded = true;
       word += char;
       inWord = true;
@@ -328,23 +345,6 @@ export function parseShell(command: string): ShellSegment[] {
   }
   endSegment();
   return segments;
-}
-
-/**
- * Where an arithmetic `((…))` that opens at `open` ends, just past its `))`; `-1` when it isn't
- * one (`$( (a) )` is a command in a subshell) or never closes.
- */
-function arithmeticEnd(command: string, open: number): number {
-  if (command[open + 1] !== '(') return -1;
-  let depth = 0;
-  for (let at = open + 2; at < command.length; at++) {
-    if (command[at] === '(') depth += 1;
-    else if (command[at] === ')') {
-      if (depth > 0) depth -= 1;
-      else return command[at + 1] === ')' ? at + 2 : -1;
-    }
-  }
-  return -1;
 }
 
 /** The first character a word takes from `at` on, past the quotes that open there. */

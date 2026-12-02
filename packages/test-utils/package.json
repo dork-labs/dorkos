@@ -16,6 +16,10 @@
       "types": "./src/run-custody/posix/index.d.mts",
       "import": "./src/run-custody/posix/index.mjs"
     },
+    "./run-custody/windows-inbox-artifact": {
+      "types": "./src/run-custody/windows/inbox-artifact.d.mts",
+      "import": "./src/run-custody/windows/inbox-artifact.mjs"
+    },
     "./react-helpers": "./src/react-helpers.tsx",
     "./relay-socket-pair": "./src/relay-socket-pair.ts",
     "./sse-helpers": "./src/sse-helpers.ts",

@@ -17,6 +17,7 @@ import { sleptDuringRunError } from '@dorkos/shared/schedule-notice-copy';
 import { createAwakeClock, type AwakeClock, type AwakeTimers } from '@dorkos/shared/awake-clock';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { initBoundary } from '../../../lib/boundary.js';
+import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { TaskSchedulerService } from '../task-scheduler-service.js';
 import { TaskStore } from '../task-store.js';
 import { isTerminalRunStatus } from '../lifecycle/run-statuses.js';
@@ -94,12 +95,15 @@ function agentWorkingFor(ms: number, onStart: () => void = () => {}) {
 let store: TaskStore;
 
 beforeEach(async () => {
-  store = new TaskStore(createTestDb());
+  const db = createTestDb();
+  runtimeRegistry.setDb(db);
+  store = new TaskStore(db);
   await initBoundary('/');
 });
 
 afterEach(() => {
   vi.useRealTimers();
+  store.close();
 });
 
 function newTask(maxRuntime: number) {

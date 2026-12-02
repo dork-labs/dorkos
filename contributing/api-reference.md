@@ -945,7 +945,7 @@ All three are **refused, not stripped**: a partial write that silently dropped t
 - `403` - Path outside configured boundary
 - `404` - No agent registered at this path
 
-### POST /api/agents/resolve
+### POST /api/agents/lookups
 
 Batch-resolve agents for multiple paths. Avoids N+1 queries in the DirectoryPicker.
 
@@ -957,11 +957,12 @@ Batch-resolve agents for multiple paths. Avoids N+1 queries in the DirectoryPick
 }
 ```
 
-Maximum 20 paths per request.
+Maximum 100 paths per request. It reads only; it changes nothing.
 
 **Responses:**
 
-- `200` - `{ agents: Record<string, AgentManifest | null> }` — keys are paths, values are manifests or `null` for unregistered directories
+- `200` - `{ agents: Record<string, AgentManifest | null> }` — keys are paths, values are manifests or `null` for unregistered directories, or ones DorkOS may not read
+- `400` - No paths, more than 100, or an empty one
 
 ## Permissions Endpoints (`routes/permissions.ts`)
 

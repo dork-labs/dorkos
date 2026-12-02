@@ -71,6 +71,22 @@ function oneLine(text: string, limit: number): string {
   return flat.length > limit ? `${flat.slice(0, limit - 1)}…` : flat;
 }
 
+/** Format one skill name, description and file for the outside-home prompt. */
+export function formatHomeSkillLine(name: string, description: string, file: string): string {
+  return `- ${oneLine(name, 80)}: ${oneLine(description, DESCRIPTION_LIMIT)} (${file})`;
+}
+
+/** Frame the outside-home skill list, or omit it when none are available. */
+export function formatHomeSkillsBlock(lines: readonly string[]): string {
+  if (lines.length === 0) return '';
+  return [
+    '<agent_skills>',
+    'You are working outside your home, so your own skills are not loaded here. When one applies, read its SKILL.md first and follow it.',
+    ...lines,
+    '</agent_skills>',
+  ].join('\n');
+}
+
 /**
  * Build the `<agent_skills>` block, or `''` when the session works inside the
  * home or the home has no skills. It never throws: a skill that can't be read
@@ -93,8 +109,7 @@ export function buildHomeSkillsBlock(home: AgentHome, cwd: string | undefined): 
         requireNameMatch: false,
       });
       if (!parsed.ok) continue;
-      const description = oneLine(parsed.definition.meta.description, DESCRIPTION_LIMIT);
-      lines.push(`- ${oneLine(skill.name, 80)}: ${description} (${file})`);
+      lines.push(formatHomeSkillLine(skill.name, parsed.definition.meta.description, file));
     } catch {
       // An unreadable skill is left out; the rest still help.
     }
@@ -103,10 +118,5 @@ export function buildHomeSkillsBlock(home: AgentHome, cwd: string | undefined): 
   if (skills.length > HOME_SKILLS_LIMIT) {
     lines.push(`(${skills.length - HOME_SKILLS_LIMIT} more in ${root})`);
   }
-  return [
-    '<agent_skills>',
-    'You are working outside your home, so your own skills are not loaded here. When one applies, read its SKILL.md first and follow it.',
-    ...lines,
-    '</agent_skills>',
-  ].join('\n');
+  return formatHomeSkillsBlock(lines);
 }

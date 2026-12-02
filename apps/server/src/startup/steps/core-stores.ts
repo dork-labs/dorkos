@@ -128,6 +128,7 @@ import { startForwardingRuntimes } from '../reads/forwarding-runtimes.js';
 import { currentServerRole } from '../../lib/server-role.js';
 import { requireRecordSink } from '../../services/session/turn-port/index.js';
 import { RoomTurnAnswers } from '../../services/rooms/turn-answers/turn-answers.js';
+import { setStoredUsageLimitReader } from '../../services/rooms/notices/usage-limit.js';
 
 /** What {@link wireCoreStores} reads from the startup steps before it. */
 export interface WireCoreStoresInput {
@@ -350,6 +351,12 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   // claude-account-fleet D4).
   const sessionLimitStore = new SessionLimitStore(db);
   setSessionLimitStore(sessionLimitStore);
+  // Rooms read a chat's stored limit through this, never the store itself.
+  setStoredUsageLimitReader((sessionId) => {
+    const stored = sessionLimitStore.get(sessionId);
+    if (!stored || stored.state === 'reset-ready' || stored.state === 'moved') return null;
+    return { resetsAt: stored.limit.resetsAt ?? null };
+  });
   // How past limits ended is kept for 30 days (spec claude-account-ui §7.1).
   try {
     sessionLimitStore.sweepHistory();

@@ -8,21 +8,7 @@ import type {
   InstructionsQuery,
   InstructionsView,
 } from '@dorkos/shared/agent-instructions-schemas';
-import { fetchJSON } from './http-client';
-
-/**
- * The query string for a view, leaving out what was not chosen.
- *
- * @param query - Runtime, place and level.
- */
-function search(query: Partial<InstructionsQuery>): string {
-  const params = new URLSearchParams();
-  if (query.runtime) params.set('runtime', query.runtime);
-  if (query.place) params.set('place', query.place);
-  if (query.level) params.set('level', query.level);
-  const text = params.toString();
-  return text ? `?${text}` : '';
-}
+import { createTransportApiClient } from './api-client';
 
 /**
  * Create the agent instructions methods bound to a base URL.
@@ -30,21 +16,25 @@ function search(query: Partial<InstructionsQuery>): string {
  * @param baseUrl - Server base URL (already includes `/api`).
  */
 export function createInstructionsMethods(baseUrl: string) {
+  const api = createTransportApiClient(baseUrl);
   return {
-    // Stays hand-written: `GET /api/agent-instructions` has no operationId (DOR-5473).
-    getAgentInstructionsTemplate(query: Partial<InstructionsQuery>): Promise<InstructionsView> {
-      return fetchJSON(baseUrl, `/agent-instructions${search(query)}`);
+    async getAgentInstructionsTemplate(
+      query: Partial<InstructionsQuery>
+    ): Promise<InstructionsView> {
+      // What was not chosen stays out of the query, as it always has.
+      return (await api.call('agentInstructions.get', {
+        query: { runtime: query.runtime, place: query.place, level: query.level },
+      })) as InstructionsView;
     },
 
-    // Stays hand-written: `GET /api/agents/{id}/instructions` has no operationId (DOR-5473).
-    getAgentInstructionsPreview(
+    async getAgentInstructionsPreview(
       agentId: string,
       query: Partial<InstructionsQuery>
     ): Promise<InstructionsView> {
-      return fetchJSON(
-        baseUrl,
-        `/agents/${encodeURIComponent(agentId)}/instructions${search(query)}`
-      );
+      return (await api.call('agents.getInstructions', {
+        path: { agentId },
+        query: { runtime: query.runtime, place: query.place, level: query.level },
+      })) as InstructionsView;
     },
   };
 }

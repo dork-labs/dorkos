@@ -1,5 +1,32 @@
 /** Durable history and ownership reads for scheduled conversations. */
-import { and, desc, eq, isNotNull, pulseRuns, sessionMetadata, sql, type Db } from '@dorkos/db';
+import {
+  and,
+  desc,
+  eq,
+  isNotNull,
+  isNull,
+  pulseRuns,
+  roomSessions,
+  sessionBirthAllocations,
+  sessionMetadata,
+  sessionNativeBindings,
+  sql,
+  type Db,
+  type DbTransaction,
+} from '@dorkos/db';
+import type { TaskRunBirthWriteContext } from '../../core/runtime-seam/session-birth-write.js';
+
+function scheduledBirthIsCurrent(tx: DbTransaction, context: TaskRunBirthWriteContext): boolean {
+  const run = tx.select().from(pulseRuns).where(eq(pulseRuns.id, context.runId)).get();
+  return (
+    run?.scheduleId === context.scheduleId &&
+    run.sessionId === context.sessionId &&
+    run.status === 'running' &&
+    run.finishedAt === null &&
+    run.trigger === 'scheduled' &&
+    run.resolvedRuntime === context.runtime
+  );
+}
 
 /** Authoritative ownership, read together from one session metadata row. */
 export interface RunSessionBinding {
@@ -10,6 +37,66 @@ export interface RunSessionBinding {
 /** The run and session tables behind sticky-session decisions. */
 export class RunSessionStore {
   constructor(private readonly db: Db) {}
+
+  /** Publish the run's first chat and its reservation as one write before binding. */
+  reserveFreshSession(
+    runId: string,
+    scheduleId: string,
+    runtime: string,
+    sessionId: string
+  ): TaskRunBirthWriteContext {
+    return this.db.transaction(
+      (tx) => {
+        if (
+          tx.select().from(pulseRuns).where(eq(pulseRuns.sessionId, sessionId)).get() ||
+          tx.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, sessionId)).get() ||
+          tx
+            .select()
+            .from(sessionNativeBindings)
+            .where(eq(sessionNativeBindings.sessionId, sessionId))
+            .get() ||
+          tx.select().from(roomSessions).where(eq(roomSessions.sessionId, sessionId)).get()
+        )
+          throw new Error('This task chat already exists.');
+        const reserved = tx
+          .update(pulseRuns)
+          .set({ sessionId })
+          .where(
+            and(
+              eq(pulseRuns.id, runId),
+              eq(pulseRuns.scheduleId, scheduleId),
+              eq(pulseRuns.resolvedRuntime, runtime),
+              eq(pulseRuns.trigger, 'scheduled'),
+              eq(pulseRuns.status, 'running'),
+              isNull(pulseRuns.finishedAt),
+              isNull(pulseRuns.sessionId)
+            )
+          )
+          .run();
+        if (reserved.changes !== 1) throw new Error('This task run cannot reserve a new chat.');
+        const allocationCreatedAt = new Date().toISOString();
+        tx.insert(sessionBirthAllocations)
+          .values({
+            sessionId,
+            version: 1,
+            createdAt: allocationCreatedAt,
+            sourceKind: 'internal',
+            internalSource: { kind: 'task-run', runId, mintedSessionId: sessionId },
+          })
+          .run();
+        return {
+          kind: 'task-run',
+          runId,
+          scheduleId,
+          sessionId,
+          runtime,
+          allocationCreatedAt,
+          sourceIsCurrent: scheduledBirthIsCurrent,
+        };
+      },
+      { behavior: 'immediate' }
+    );
+  }
 
   /** Read the id and runtime from the same most recent run. */
   latestStickyRun(taskId: string): { sessionId: string; runtime: string | null } | null {
