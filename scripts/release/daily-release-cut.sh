@@ -17,9 +17,10 @@
 #   RESUME <X.Y.Z>, the plan must come to X.Y.Z, or exit is 1. Once the plan
 #   passes, main's scripts/release-checks/chromium-age.ts (Security's DOR-3876
 #   condition, `/system:release` Check 8) measures the fallback Chromium pinned
-#   in P's playwright-backend.ts: its exit 1 (over the limit) is exit 4, and
-#   its exit 2 or anything else (could not measure) is exit 5. Both refuse the
-#   cut; a check that could not measure never passes.
+#   in P's playwright-backend.ts: its exit 1 with its `STOP.` verdict (over the
+#   limit) is exit 4, an exit 1 without it (a crash or a throw: the check
+#   failed) is exit 6, and its exit 2 or anything else (could not measure) is
+#   exit 5. Each refuses the cut; a check that gave no verdict never passes.
 # `cut` (job `cut`) writes, in this order, so a run that stops part way leaves
 #   nothing the next run cannot redo:
 #   1. Reads release/vX.Y.Z. It may exist only at P (a cut that stopped before
@@ -35,14 +36,18 @@
 #      auto-merge (rebase) at exactly that commit.
 #   A stop after 3 leaves only release-commit/vX.Y.Z: the next cut deletes it
 #   in step 2. A stop after 4 leaves release/vX.Y.Z at P with no PR: the next
-#   run (cut or advance) decides RESUME and redoes steps 2, 3 and 5.
+#   run (cut or advance) decides RESUME and redoes steps 2, 3 and 5; for a
+#   rollback's branch at P_prev it decides ROLLBACK again (DOR-5605), which
+#   redoes them with --rollback.
 # Exit 0: done. 2: usage, an unreadable state, or a step that failed.
 # Fixtures: scripts/test-daily-release-cut.sh.
 
 CHROMIUM_PIN=apps/server/src/services/session/local-browser/playwright-backend.ts
 
 # chromium <checkout of P>: main's chromium-age.ts on P's pin. Prints its
-# verdict; returns 0 within the limit, 4 over it, 5 when it could not measure.
+# verdict; returns 0 within the limit, 4 over it (exit 1 and output that
+# starts with its `STOP.` verdict), 6 for any other exit 1 (the check failed),
+# 5 when it could not measure.
 chromium() {
   local out rc
   out=$("$NODE" "$TOOLS/scripts/release-checks/chromium-age.ts" --pin-file "$1/$CHROMIUM_PIN" 2>&1)
@@ -50,8 +55,12 @@ chromium() {
   case "$rc" in
     0) echo "$out" ;;
     1)
-      echo "chromium-age.ts exit 1: the fallback Chromium pinned at P is over the age limit, so no cut. $out"
-      return 4
+      if [[ "$out" == "STOP."* ]]; then
+        echo "chromium-age.ts exit 1: the fallback Chromium pinned at P is over the age limit, so no cut. $out"
+        return 4
+      fi
+      echo "chromium-age.ts exit 1 with no STOP. verdict: the Chromium age check failed, so no cut. $out"
+      return 6
       ;;
     *)
       echo "chromium-age.ts exit $rc: the fallback Chromium's age at P could not be measured, so no cut. $out"

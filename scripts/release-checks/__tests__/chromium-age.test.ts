@@ -203,6 +203,22 @@ describe('runChromiumAge exit codes', () => {
     ).toBe(1);
   });
 
+  // daily-release-cut.sh reads exit 1 as "over the limit" only when the output starts with
+  // `STOP.`; any other exit 1 (a throw) is "the check failed" (Security S1 on #4947).
+  it('says STOP. first, and only that line, when the pin is over the limit', async () => {
+    const lines: string[] = [];
+    const out = { log: (t: string) => lines.push(t), error: (t: string) => lines.push(t) };
+    const sources = {
+      pinned: () => '157.0.1.1',
+      ...dashSchedule(async (url: string) =>
+        url.includes('/fetch_releases') ? RELEASES : SCHEDULE
+      ),
+    };
+    expect(await runChromiumAge(sources, NOW, out)).toBe(1);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/^STOP\. /);
+  });
+
   it.each([
     ['bad JSON from the release feed', () => JSON.parse('<html>busy</html>'), () => SCHEDULE],
     ['bad JSON from the schedule', () => RELEASES, () => JSON.parse('{"mstones": [')],
