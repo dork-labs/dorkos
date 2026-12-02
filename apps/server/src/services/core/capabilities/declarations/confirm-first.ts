@@ -114,10 +114,19 @@ interface ConfirmFirstCommon<Input> {
  */
 export interface AccountOwnerConfirmFirst<Input = unknown> extends ConfirmFirstCommon<Input> {
   readonly bar: 'account-owner';
-  /** What it acts on, in the server's words. */
-  readonly target: string;
+  /**
+   * What it acts on, in the server's words: a constant, or the id the parsed
+   * input names (a seat, a hosted space), as the account writes' hand routes named it.
+   */
+  readonly target: string | ((input: Input) => string);
   /** The sheet's sentence. */
   readonly reason: string;
+  /**
+   * What the front-door half's refusal names as the thing that may not change
+   * here ("Only the owner can change …"), a server constant; `the DorkOS
+   * account` when absent, as every held account write says it.
+   */
+  readonly subject?: string;
   /**
    * The account owner bar. Held account writes also re-run it on confirmation
    * and are bound to the account link they were asked against

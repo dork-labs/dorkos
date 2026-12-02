@@ -1,6 +1,6 @@
 /**
- * How the DorkOS account reads refuse over HTTP once the capability mount
- * serves them (DOR-4978): the hand routes' problem codes and sentences, kept.
+ * How the DorkOS account reads and doors refuse over HTTP once the capability
+ * mount serves them (DOR-4978): the hand routes' problem codes and sentences, kept.
  * A capability throws a `CapabilityToolError` whose problem comes from a fixed
  * table (`routes/capability-refusals.ts`); {@link CLOUD_READ_TOOL_REFUSALS} is
  * this folder's part of it, and the reads throw only these sentences.
@@ -19,6 +19,13 @@ export const CLOUD_READ_SENTENCES = {
   usageGrouping: 'Group usage by seat, model or day.',
   notAnAddress: 'That isn’t a web address.',
   spacesOff: 'Spaces are switched off. Turn them on in Settings → Advanced → Experiments.',
+  // The account doors' own (`cloud-account-capabilities.ts`).
+  linkUnreachable: 'Couldn’t reach DorkOS to start linking. Try again shortly.',
+  noSuchBillingPage: 'That billing page doesn’t exist.',
+  noOffer: 'Choose an offer.',
+  noSeatHolder: 'Choose a person or an agent.',
+  noSpaceName: 'Give the space a name.',
+  nothingToKeep: 'Nothing to confirm.',
 } as const;
 
 /** One refusal: its problem code, its fixed sentence, and the other sentences it may say. */
@@ -36,9 +43,14 @@ export const CLOUD_READ_TOOL_REFUSALS: Readonly<Record<string, CloudReadRefusal>
   CLOUD_ACCOUNT_UNREACHABLE: {
     code: 'upstream_unavailable',
     detail: S.unreachable,
-    alsoSays: [S.spaceUnreachable],
+    alsoSays: [S.spaceUnreachable, S.linkUnreachable],
   },
   CLOUD_USAGE_GROUPING_INVALID: { code: 'invalid_request', detail: S.usageGrouping },
   CLOUD_SPACE_ADDRESS_INVALID: { code: 'invalid_request', detail: S.notAnAddress },
   CLOUD_SPACES_SWITCHED_OFF: { code: 'spaces_disabled', detail: S.spacesOff },
+  CLOUD_BILLING_PAGE_UNKNOWN: { code: 'not_found', detail: S.noSuchBillingPage },
+  CLOUD_BILLING_OFFER_MISSING: { code: 'invalid_request', detail: S.noOffer },
+  CLOUD_SEAT_HOLDER_INVALID: { code: 'invalid_request', detail: S.noSeatHolder },
+  CLOUD_SPACE_NAME_MISSING: { code: 'invalid_request', detail: S.noSpaceName },
+  CLOUD_SPACE_KEEP_INVALID: { code: 'invalid_request', detail: S.nothingToKeep },
 };

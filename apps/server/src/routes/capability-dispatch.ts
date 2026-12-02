@@ -14,7 +14,7 @@
  * | --- | --- |
  * | The capability ran | the route's success status (`200` unless declared) |
  * | A person must approve first | `202`, the approval payload (not an error) |
- * | A declared precheck found its part of DorkOS not started (`http.precheck`) | `503` problem, first |
+ * | A declared precheck refused (`http.precheck`): a part of DorkOS not started, spaces off, a hub | its problem (`503`, `404`, `409`), first |
  * | A caller that is not a person called a person-only capability (`http.audience: 'person'`) | `403` problem, `person_only` (from `registry.invoke`) |
  * | The account-decision bar refused (`http.callerBar: 'account-decision'`) | its `403`/`401` problem, before the input is read |
  * | The person bar refused (`http.callerBar: 'person'`) | its `403` problem, before the input is read |
@@ -83,6 +83,7 @@ import { isDocOperatorAccount } from '../services/canvas/doc-channel/doc-source-
 import { readCallerPrincipal } from '../lib/caller-principal.js';
 import { notificationEntitlement } from '../services/notifications/notification-entitlement.js';
 import { problemRefusalUnlessOwner } from './cloud-owner-bar.js';
+import { precheckOf } from './cloud-account-prechecks.js';
 import { CONFIRM_ANOTHER_WAY, frontDoorProblem } from './front-door-step-up.js';
 import {
   accountDecisionBar,
@@ -159,7 +160,7 @@ export interface CapabilityDoorPorts {
    * registry refuses such a capability `person_only`.
    */
   accountDecision?: AccountDecisionPolicy;
-  /** Each declared precheck (`http.precheck`): its `503` problem, or `undefined` to go on. */
+  /** Each declared precheck (`http.precheck`): its problem, or `undefined` to go on. */
   prechecks?: Partial<Record<HttpPrecheck, () => Problem | undefined>>;
 }
 
@@ -195,7 +196,7 @@ export async function dispatchCapability(
 
   const http = capability.surfaces.http;
   // A declared precheck answers first, as the hand group's middleware did.
-  const unavailable = http?.precheck && dispatch.ports?.prechecks?.[http.precheck]?.();
+  const unavailable = http?.precheck && precheckOf(http.precheck, dispatch.ports)?.();
   if (unavailable) return sendProblem(c, unavailable);
 
   const facts = honoRequestFacts(c);

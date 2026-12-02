@@ -103,7 +103,7 @@ const movedTo = (entry: string): CapabilityDefinition | undefined => {
 const moved = rows.filter(([entry]) => movedTo(entry) !== undefined);
 
 describe('the Wi-Fi reach baseline', () => {
-  it('holds its rows: 131, by reach (Security signed the first 122)', () => {
+  it('holds its rows: 137, by reach (Security signed the first 122)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
       all: rows.length,
@@ -114,9 +114,9 @@ describe('the Wi-Fi reach baseline', () => {
       barred: rows.filter(([, row]) => row.bar).length,
       movesWith: rows.filter(([, row]) => row.movesWith).length,
     }).toEqual({
-      all: 131,
+      all: 137,
       list: 9,
-      refused: 39,
+      refused: 45,
       observe: 19,
       handlerRules: 64,
       barred: 12,

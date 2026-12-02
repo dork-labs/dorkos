@@ -100,19 +100,20 @@ export function problemRefusalUnlessOwner(
  * The owner and front-door bars run again on confirmation; a relink needs a fresh ask.
  *
  * @param c - The request asking for the write.
- * @param action - The fixed account change.
+ * @param action - The fixed account change. `subject` names what the
+ *   front-door bar's refusal says may not change here; `the DorkOS account` unless given.
  */
 export function runAccountWrite(
   c: Context<ApiEnv>,
-  action: Omit<FrontDoorWrite, 'subject'>
+  action: Omit<FrontDoorWrite, 'subject'> & { subject?: string }
 ): Promise<Response> {
-  if (readOwnerAccount() === null)
-    return runFrontDoorWrite(c, { ...action, subject: 'the DorkOS account' });
+  const subject = action.subject ?? 'the DorkOS account';
+  if (readOwnerAccount() === null) return runFrontDoorWrite(c, { ...action, subject });
   const generation = getCloudLinkGeneration();
   const token = configManager.get('cloud')?.instanceToken ?? null;
   return runFrontDoorWrite(c, {
     ...action,
-    subject: 'the DorkOS account',
+    subject,
     run: async (confirming) => {
       if (refuseUnlessAccountOwner(confirming) !== undefined) {
         return problem(c, 'owner_only', { detail: 'Only the owner can change this account.' });

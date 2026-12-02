@@ -265,6 +265,14 @@ export function conformanceSampleInputs(
     'heartbeat.end_beat': { summary: 'A conformance beat.' },
     // A valid answer; the person-only door refuses the anonymous call before it runs.
     'heartbeat.choose_triage_credits': { useCredits: false },
+    // The account doors, each with its required fields; the person-only door refuses the
+    // anonymous call before it runs.
+    'cloud.assign_seat': { seatId: 'conformance-seat', subject: { kind: 'user', id: 'u1' } },
+    'cloud.open_billing_page': { page: 'portal' },
+    'cloud.start_community': { idempotencyKey: 'conformance-key', name: 'Conformance' },
+    'cloud.take_community_claim_link': { communityId: 'conformance-space' },
+    'cloud.keep_community': { communityId: 'conformance-space', expectedHeldCommunityIds: [] },
+    'cloud.restore_community': { communityId: 'conformance-space' },
     // The runtime setup reads, each with its required field; the person-only door refuses
     // the anonymous call before it runs.
     'runtimes.account_usage': { runtime: 'claude-code' },

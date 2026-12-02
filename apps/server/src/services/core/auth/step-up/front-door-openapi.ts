@@ -142,7 +142,6 @@ const HELD_OPERATION_IDS: Readonly<Record<string, string>> = {
   'post /api/relay/adapters/config-tests': 'relay.test_adapter_config',
   'put /api/relay/adapters/{id}/enabled': 'relay.enable_adapter',
   'put /api/cloud/communities/moves/{moveId}/file': 'cloud.send_move_file',
-  'post /api/cloud/communities/{communityId}/restorations': 'cloud.restore_community',
 };
 
 /**
@@ -178,21 +177,9 @@ function nativeBody(path: string): z.ZodType {
   if (path === '/api/lan-access') return z.object({ enabled: z.boolean() });
   if (path === '/api/cloud/credits/default')
     return z.object({ runtime: z.string().min(1), useCredits: z.boolean() });
-  if (path === '/api/cloud/communities')
-    return z.object({
-      idempotencyKey: z.string().min(1).max(200),
-      name: z.string().trim().min(1).max(80),
-      shortName: CommunityShortNameSchema.optional(),
-    });
-  if (path.endsWith('/keep'))
-    return z.object({ expectedHeldCommunityIds: z.array(z.string().min(1)).max(1000) });
   if (path === '/api/auth/revoke-session') return z.object({ token: z.string() });
   if (path.endsWith('/teammate-spend'))
     return z.object({ monthlyLimitUsd: z.number().positive().nullable() });
-  if (path.includes('/seats/'))
-    return z.object({
-      subject: z.object({ kind: z.enum(['agent', 'user']), id: z.string().min(1) }),
-    });
   if (path === '/api/config' || path.startsWith('/api/auth/api-key/'))
     return z.record(z.string(), z.unknown());
   return z.object({});

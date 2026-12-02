@@ -104,6 +104,8 @@ import { computerReadsDomains } from '../runtime-doors/computer-read-capabilitie
 import { projectsDomain } from '../../projects/project-capabilities.js';
 import { teamDomain } from '../../identity/team-capabilities.js';
 import { CLOUD_FOLDER_READS, createCloudReadDomain } from '../cloud/cloud-read-capabilities.js';
+import { createCloudAccountDomain } from '../cloud/cloud-account-capabilities.js';
+import { spendingReadDomain } from '../../connectors/spending/spending-read-capability.js';
 import { getCloudLinkManager } from '../auth/cloud-link.js';
 import { connectionAccessDomain } from '../../connectors/owner-access/owner-access-capabilities.js';
 import { providerKeyDomain } from '../../connectors/provider-keys/provider-key-capabilities.js';
@@ -176,6 +178,11 @@ const cloudReadDomain = createCloudReadDomain({
   ...CLOUD_FOLDER_READS,
   linkSummary: () => getCloudLinkManager().getSummary(),
   spacesEnabled,
+});
+
+/** The DorkOS account's held writes (DOR-4978), handed the link manager's start here. */
+const cloudAccountDomain = createCloudAccountDomain({
+  startLink: () => getCloudLinkManager().startLink(),
 });
 
 /**
@@ -267,7 +274,8 @@ export function composeDorkOsCapabilityRegistry(
     );
   }
   // The owner's access doors and the provider statuses, on `/api/connectors` (DOR-4978).
-  if (deps.connectionAccessDeps) domains.push(connectionAccessDomain);
+  // The spend limit read sits behind the account-decision bar the connector doors wire.
+  if (deps.connectionAccessDeps) domains.push(connectionAccessDomain, spendingReadDomain);
   if (deps.providerKeyDeps) domains.push(providerKeyDomain);
   // The person's extension doors, on `/api/extensions` behind the person bar, and the
   // mini app lists beside them, which any caller reads (DOR-4978).
@@ -379,8 +387,8 @@ export function composeDorkOsCapabilityRegistry(
   // chat that ran out of usage could continue, a person's read on every server (DOR-4978).
   domains.push(turnControlDomain, chatWindowDomain);
   if (deps.continueOptionsDeps) domains.push(continueOptionsDomain);
-  // The DorkOS account's reads, on every server as the hand routes were (DOR-4978).
-  domains.push(cloudReadDomain);
+  // The DorkOS account's reads and doors, on every server as the hand routes were (DOR-4978).
+  domains.push(cloudReadDomain, cloudAccountDomain);
   // Unconditional too: the folder picker, the diff review and the workspace
   // reads read the filesystem and process-wide stores every server has, so
   // their paths answer wherever the hand routes used to. The file browser too
@@ -520,6 +528,8 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     chatWindowDomain,
     continueOptionsDomain,
     cloudReadDomain,
+    cloudAccountDomain,
+    spendingReadDomain,
     connectionAccessDomain,
     providerKeyDomain,
     directoryDomain,

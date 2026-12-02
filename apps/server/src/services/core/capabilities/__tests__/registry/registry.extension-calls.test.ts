@@ -423,6 +423,15 @@ describe('a confirm-first hold is a reviewed list’s alone (ADR 261125-114705, 
       .map((capability) => [capability.id, capability.confirmFirst?.bar])
       .sort(([a], [b]) => String(a).localeCompare(String(b)));
     expect(declaring).toEqual([
+      ['cloud.assign_seat', 'account-owner'],
+      ['cloud.keep_community', 'account-owner'],
+      ['cloud.open_billing_page', 'account-owner'],
+      ['cloud.request_account_deletion', 'account-owner'],
+      ['cloud.request_account_export', 'account-owner'],
+      ['cloud.restore_community', 'account-owner'],
+      ['cloud.start_community', 'account-owner'],
+      ['cloud.start_link_flow', 'account-owner'],
+      ['cloud.take_community_claim_link', 'account-owner'],
       ['connectors.answer_agent_request', 'front-door'],
       ['connectors.let_agent_back_in', 'front-door'],
       ['connectors.start_agent_request_sign_in', 'front-door'],
