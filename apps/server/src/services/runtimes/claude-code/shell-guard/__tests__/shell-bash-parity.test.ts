@@ -42,6 +42,14 @@ const EXACT = [
   'cat <<< hi\necho a > after-here-string.txt',
   ': $((x<<y))\necho a > after-arithmetic.txt',
   '((x<<y))\necho a > after-arithmetic-command.txt',
+  ': $[x<<y]\necho a > after-old-arithmetic.txt',
+  '(( a = "))" )); echo a > after-quoted-arithmetic.txt',
+  "(( a = '))' )); echo a > after-single-quoted-arithmetic.txt",
+  ': $(( $( (echo 1) > in-arithmetic.txt) ))',
+  '(( $( (echo 1) > in-arithmetic-command.txt) )) || :',
+  // A written-to wildcard that matches nothing is written as it stands.
+  'echo a > *.nomatch',
+  'echo a > nomatch?.txt',
   'cat > doc.txt <<EOF\nbody\nEOF\necho a > after-heredoc.txt',
   'E=; echo a > ${E:-dflt}.txt',
   'S=set; echo a > ${S+alt}.txt',
@@ -60,6 +68,7 @@ const UNCLEAR: [string, string][] = [
   ['echo a > "$(echo sub)/c.txt"', 'substitution'],
   ['echo a > $(echo d.txt)', 'substitution'],
   ['echo a > `echo e.txt`', 'substitution'],
+  ['echo a > $[1+1].txt', 'substitution'],
   ['V=sub/; echo a > ${V%/}.txt', 'unmodelled-form'],
   ['cd sub; cd - >/dev/null; echo a > back.txt', 'unclear-folder'],
   ['f() { echo a > "$1"; }; f g.txt', 'unknown-name'],
@@ -88,18 +97,10 @@ function filesUnder(folder: string): string[] {
     .map((entry) => path.join(entry.parentPath, entry.name));
 }
 
-/** What bash wrote, and what the reader says it writes. */
+/** What bash wrote, and what the reader, asked first as the guard is, says it writes. */
 function both(line: string) {
   const { home, work } = folders();
   const before = new Set(filesUnder(root));
-  const ran = spawnSync(BASH!, ['--noprofile', '--norc', '-c', line], {
-    cwd: work,
-    env: { HOME: home, PATH: '/usr/bin:/bin', LC_ALL: 'C' },
-    encoding: 'utf8',
-    timeout: 5_000,
-  });
-  expect(ran.status, ran.stderr).toBe(0);
-  const wrote = filesUnder(root).filter((file) => !before.has(file));
   const read = readCommand(line, { cwd: work, home, env: { HOME: home } });
   const targets: string[] = [];
   const unclear: string[] = [];
@@ -111,6 +112,14 @@ function both(line: string) {
       targets.push(...(resolved?.paths ?? []).filter((file) => file.startsWith(root)));
     }
   }
+  const ran = spawnSync(BASH!, ['--noprofile', '--norc', '-c', line], {
+    cwd: work,
+    env: { HOME: home, PATH: '/usr/bin:/bin', LC_ALL: 'C' },
+    encoding: 'utf8',
+    timeout: 5_000,
+  });
+  expect(ran.status, ran.stderr).toBe(0);
+  const wrote = filesUnder(root).filter((file) => !before.has(file));
   return { wrote: wrote.sort(), targets: [...new Set(targets)].sort(), unclear };
 }
 
