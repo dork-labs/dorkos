@@ -29,7 +29,7 @@ import type { TurnRun } from './run-types.js';
 /** What a follower reads of the space face. */
 export type LateRunsPort = Pick<
   SpaceTurnPort,
-  'watch' | 'watchEvents' | 'list' | 'holdsBackgroundWork'
+  'watch' | 'watchEvents' | 'list' | 'holdsBackgroundWork' | 'lateRunWords'
 >;
 
 /** One later turn, as handed to a follower. */
@@ -63,6 +63,46 @@ export interface FollowLateRunsOptions {
   onEnd?: (reason: LateFollowEnd) => void;
   /** The chat's {@link lateRunsMark} when the caller's own turn ended. */
   sinceMark?: number;
+}
+
+/**
+ * What every runtime-opened run has said so far, gathered from its first
+ * event whether or not anyone follows the chat yet: a follow that starts
+ * after the run opened (the caller was still asking whether more may come)
+ * still hands the whole turn. One per space face; the face builds it first, so
+ * it hears a run's end before any follower does.
+ */
+export class LateRunWords {
+  private readonly said = new Map<string, { text: string; error?: string; stop?: () => void }>();
+
+  /**
+   * Start gathering.
+   *
+   * @param port - The space face's `watch` and `watchEvents`.
+   */
+  constructor(port: Pick<LateRunsPort, 'watch' | 'watchEvents'>) {
+    port.watch((run) => {
+      if (run.openedBy !== 'runtime') return;
+      if (run.status === 'running' && !this.said.has(run.id)) {
+        const said: { text: string; error?: string; stop?: () => void } = { text: '' };
+        said.stop = port.watchEvents(run.id, (event) => readWords(said, event));
+        this.said.set(run.id, said);
+      } else if (run.status === 'ended') {
+        this.said.get(run.id)?.stop?.();
+        // Kept through this telling, so every follower reads it; then let go.
+        setTimeout(() => this.said.delete(run.id), 0);
+      }
+    });
+  }
+
+  /**
+   * What a run has said, or nothing when it was not heard opening.
+   *
+   * @param runId - The run.
+   */
+  of(runId: string): { text: string; error?: string } | undefined {
+    return this.said.get(runId);
+  }
 }
 
 /** Live follows, by owner and chat, so a newer one replaces an older one. */
@@ -105,7 +145,6 @@ export function followLateRuns(port: LateRunsPort, opts: FollowLateRunsOptions):
   const key = `${opts.owner}\u0000${opts.chatId}`;
   followers.get(key)?.('superseded');
   const mark = opts.sinceMark ?? lateRunsMark(port, opts.chatId);
-  const reading = new Map<string, { text: string; error?: string; stop: () => void }>();
   let ended = false;
 
   const end = (reason: LateFollowEnd): void => {
@@ -113,8 +152,6 @@ export function followLateRuns(port: LateRunsPort, opts: FollowLateRunsOptions):
     ended = true;
     clearTimeout(timer);
     unwatch();
-    for (const turn of reading.values()) turn.stop();
-    reading.clear();
     if (followers.get(key) === end) followers.delete(key);
     try {
       opts.onEnd?.(reason);
@@ -141,20 +178,11 @@ export function followLateRuns(port: LateRunsPort, opts: FollowLateRunsOptions):
       if (othersOpened(run) && run.chatSeq > mark) end('superseded');
       return;
     }
-    if (run.status === 'running' && !reading.has(run.id)) {
-      const said: { text: string; error?: string; stop: () => void } = {
-        text: '',
-        stop: () => undefined,
-      };
-      said.stop = port.watchEvents(run.id, (event) => readWords(said, event));
-      reading.set(run.id, said);
-      return;
-    }
-    const said = reading.get(run.id);
-    if (run.status !== 'ended' || !said) return;
-    said.stop();
-    reading.delete(run.id);
-    void hand(run, said);
+    if (run.status !== 'ended') return;
+    const said = port.lateRunWords.of(run.id);
+    // A run opened before this process watched it: its words are not known.
+    if (!said) return;
+    void hand(run, { text: said.text, ...(said.error !== undefined ? { error: said.error } : {}) });
   };
 
   const unwatch = port.watch(hear, { sessionId: opts.chatId });

@@ -57,20 +57,22 @@ export function followLateRunOutput(deps: LateRunOutputDeps, run: TaskRun): void
   const { sessionId, resolvedRuntime } = run;
   const turns = deps.turns();
   if (!sessionId || !resolvedRuntime || !turns) return;
+  // Following starts before the computer answers, so a later turn that opens
+  // (or even ends) while it is asked is not missed; no work held ends it.
+  const stop = turns.followLateRuns({
+    owner: 'task-run',
+    chatId: sessionId,
+    windowMs: deps.windowMs ?? SESSIONS.BACKGROUND_WORK_PARK_CEILING_MS,
+    onTurn: (turn) => {
+      if (appendLateOutput(deps.store, run, turn)) {
+        // The run list is open in somebody's app more often than not; tell it
+        // to re-read rather than wait for its next poll.
+        eventFanOut.broadcast('task_run_updated', { runId: run.id, scheduleId: run.scheduleId });
+      }
+    },
+  });
   void turns.holdsBackgroundWork(sessionId).then((holds) => {
-    if (!holds) return;
-    turns.followLateRuns({
-      owner: 'task-run',
-      chatId: sessionId,
-      windowMs: deps.windowMs ?? SESSIONS.BACKGROUND_WORK_PARK_CEILING_MS,
-      onTurn: (turn) => {
-        if (appendLateOutput(deps.store, run, turn)) {
-          // The run list is open in somebody's app more often than not; tell it
-          // to re-read rather than wait for its next poll.
-          eventFanOut.broadcast('task_run_updated', { runId: run.id, scheduleId: run.scheduleId });
-        }
-      },
-    });
+    if (!holds) stop();
   });
 }
 

@@ -166,3 +166,25 @@ it('ends as expired when its window passes, and as stopped when the caller stops
   stopped.stop();
   expect(stopped.ends).toEqual(['stopped']);
 });
+
+it('hands the whole of a later turn that opened and spoke before the follow began', async () => {
+  holds = false;
+  const runId = ulid();
+  holdRun(runId);
+  held.push(runId);
+  report({
+    kind: 'started',
+    runId,
+    sessionId: CHAT,
+    openedBy: 'runtime',
+    runtime: 'claude-code',
+    runtimeTurnRef: 1,
+  });
+  await settle();
+  runEventTeller(runId)({ type: 'text_delta', data: { text: 'Started early, ' } } as StreamEvent);
+  const { turns } = follow();
+  runEventTeller(runId)({ type: 'text_delta', data: { text: 'finished late.' } } as StreamEvent);
+  report({ kind: 'ended', runId, ending: 'completed' });
+  await settle();
+  expect(turns).toEqual([{ text: 'Started early, finished late.', continuing: false }]);
+});

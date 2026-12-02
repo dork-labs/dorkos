@@ -39,7 +39,12 @@
  * @module services/runs/turn-port
  */
 import { RunWatchers, type RunWatchFilter } from './run-watchers.js';
-import { followLateRuns, lateRunsMark, type FollowLateRunsOptions } from './late-runs.js';
+import {
+  followLateRuns,
+  lateRunsMark,
+  LateRunWords,
+  type FollowLateRunsOptions,
+} from './late-runs.js';
 import {
   RunIdSchema,
   StartTurnInputSchema,
@@ -359,6 +364,8 @@ export class SpaceTurnPort {
   private readonly roomContexts = new Map<string, RoomTurn['context']>();
   private readonly sources = new Map<string, WordSource>();
   private readonly watchers = new RunWatchers((runId) => this.deps.runs.get(runId), chatKeyOf);
+  /** What runtime-opened runs say, for {@link followLateRuns}; built after the watchers, heard first. */
+  readonly lateRunWords: LateRunWords = new LateRunWords(this);
 
   /**
    * Build the space face over the run record and its outbox.

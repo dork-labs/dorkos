@@ -165,6 +165,42 @@ describe('a run whose agent reports back after its turn ended', () => {
     expect(store.getRun(runId)?.outputSummary).not.toContain('My answer to that person.');
   });
 
+  it('credits a later turn that opened while the run was still asking whether more may come', async () => {
+    // Every ask waits on the same answer, given once the turn has opened.
+    let answer: (holds: boolean) => void = () => undefined;
+    const answered = new Promise<boolean>((resolve) => (answer = resolve));
+    installRunRecord(createTestDb(), {
+      epoch: '01BOOTEPOCHLATEOUTPUT00001',
+      computer: () => ({ holdsBackgroundWork: () => answered }) as unknown as ComputerTurnPort,
+    });
+    record = getRunRecord()!;
+    report = createRunFactsSink(record.store).report;
+    const runId = finishRun();
+    // The agent opens its report before the computer has answered.
+    const turnId = ulid();
+    holdRun(turnId);
+    held.push(turnId);
+    report({
+      kind: 'started',
+      runId: turnId,
+      sessionId,
+      openedBy: 'runtime',
+      runtime: 'claude-code',
+      runtimeTurnRef: 1,
+    });
+    await flush();
+    runEventTeller(turnId)({
+      type: 'text_delta',
+      data: { text: 'Opened in the gap.' },
+    } as StreamEvent);
+    answer(true);
+    await flush();
+    report({ kind: 'ended', runId: turnId, ending: 'completed' });
+    await flush();
+
+    expect(store.getRun(runId)?.outputSummary).toContain('Opened in the gap.');
+  });
+
   it('keeps no more than a bounded amount of later output, however much the agent says', async () => {
     const runId = finishRun();
     await flush();
