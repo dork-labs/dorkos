@@ -354,7 +354,8 @@ A source's name can use letters, numbers, dots, dashes and underscores, and star
 number.
 
 A source address is either an `https://` link to a git repository, or a folder on this machine
-written as `file:///path/to/folder`. Nothing else works: DorkOS reads a marketplace's listing over
+written as `file:///path/to/folder`. A folder must be inside the folders DorkOS may use, and its
+files must be real files, not links; your personal marketplace always works. Nothing else works: DorkOS reads a marketplace's listing over
 the web, so SSH-style addresses like `git@github.com:org/repo` have no listing to read. Anything
 else is turned down when you add it, with a note saying so, which also keeps out the exotic
 addresses git accepts that run a command instead of fetching a repository.

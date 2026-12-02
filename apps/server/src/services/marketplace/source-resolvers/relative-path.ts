@@ -15,6 +15,7 @@ import { access } from 'node:fs/promises';
 import { RELATIVE_PATH_SENTINEL_SHA, type ResolvedSourceDescriptor } from '@dorkos/marketplace';
 import type { FetchedPackage, FetchPackageOptions } from '../package-fetcher.js';
 import { PackageNotFoundError } from '../errors.js';
+import { assertLocalSourceAllowed } from '../sources/local-source.js';
 
 /**
  * Resolve a relative-path plugin source against an already-cloned
@@ -25,6 +26,7 @@ import { PackageNotFoundError } from '../errors.js';
  *   `packageName` is read for the error message; nothing else is consulted.
  * @returns A {@link FetchedPackage} pointing at the joined directory.
  * @throws {PackageNotFoundError} when the joined path does not exist on disk.
+ * @throws {BoundaryError} when DorkOS may not read that folder (DOR-2138).
  */
 export async function relativePathResolver(
   resolved: Extract<ResolvedSourceDescriptor, { type: 'relative-path' }>,
@@ -41,5 +43,9 @@ export async function relativePathResolver(
       `Plugin path ${resolved.path} not found in marketplace root ${resolved.marketplaceRoot}`
     );
   }
-  return { path: fullPath, commitSha: RELATIVE_PATH_SENTINEL_SHA, fromCache: true };
+  // A file:// marketplace's package is read where it is, from the cached
+  // listing, so it is held here to the rule the listing is (DOR-2138), and
+  // read from the real folder that was checked.
+  const real = await assertLocalSourceAllowed(fullPath);
+  return { path: real, commitSha: RELATIVE_PATH_SENTINEL_SHA, fromCache: true };
 }
