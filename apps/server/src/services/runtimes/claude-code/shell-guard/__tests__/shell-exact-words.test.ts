@@ -153,6 +153,8 @@ describe('the guard now reads these as the shell does', () => {
     `X=${agent}/.mcp.json; echo x > $X; X=/tmp/elsewhere`,
     // `+=` appends.
     `X=${agent}; X+=/.mcp.json; echo x > $X`,
+    // A redirect to a wildcard that matches nothing writes the word as it stands.
+    `echo x > ${agent}/.claude/*.json`,
   ])('%s writes a setup file', (command) => {
     expect(shellWriteVerdict(command, roots)).toBe('writes');
   });

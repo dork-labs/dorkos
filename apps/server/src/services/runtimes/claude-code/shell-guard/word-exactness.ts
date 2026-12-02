@@ -22,7 +22,7 @@ import { closingBrace, KNOWN_OUTPUT, type ShellSegment, type WordFacts } from '.
  * - `set-at-run-time`: a variable the command sets in a way the reader doesn't follow (`read`,
  *   `+=`, from `$(…)`, two different values and the like).
  * - `unmodelled-form`: a `${…}` form, a `~` form or a quoting the reader doesn't decode.
- * - `substitution`: `$(…)`, backticks or `$((…))`.
+ * - `substitution`: `$(…)`, backticks, `$((…))` or `$[…]`.
  * - `unclear-folder`: a relative word, after a `cd` the reader couldn't follow.
  */
 export type UnclearWhy =
@@ -150,6 +150,8 @@ function scan(
     if (char === '`') return 'substitution';
     if (char !== '$') continue;
     const next = word[at + 1] ?? '';
+    // Old-style arithmetic, `$[1+1]`, which the shell works out.
+    if (next === '[') return 'substitution';
     if (next === '(') {
       // `$(pwd)` is the working folder, which the reader follows.
       if (word.startsWith('$(pwd)', at)) {

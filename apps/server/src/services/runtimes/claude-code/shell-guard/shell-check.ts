@@ -599,7 +599,7 @@ export function shellWriteVerdict(command: string, roots: ShellGuardRoots): Shel
   const namesDesktop = !full && namesDesktopAppData(command);
   const guarded = (name: string): boolean => namesSetup(name) || namesCookieStore(name);
   for (const [index, { segment, cwd, fromStart }] of segments.entries()) {
-    const written = writtenWords(segment, segments[index - 1]?.segment);
+    const written = writtenWords(segment, segment.pipedFrom ?? segments[index - 1]?.segment);
     earlier.folderMoved ||= ['cd', 'pushd', 'popd'].includes(commandOf(segment).verb);
     if (namesDesktop && written.length > 0) return 'writes';
     // `dorkos browser login` saves the session every agent browser starts from, and `forget`
