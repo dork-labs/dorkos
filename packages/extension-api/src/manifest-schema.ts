@@ -190,11 +190,29 @@ const ExtensionAllowSchema = z
   })
   .strict();
 
+/**
+ * A file an extension names in its own folder: relative, in `/` form, with no
+ * `..` segment, no leading `/` or drive letter, no `\\` and no NUL
+ * (DOR-5638). Links are the build's to check (`extension-plugin-guard.ts`).
+ */
+const ExtensionRelativePathSchema = z
+  .string()
+  .min(1)
+  .refine(
+    (value) =>
+      !value.includes('\\') &&
+      !value.includes('\0') &&
+      !value.startsWith('/') &&
+      !/^[A-Za-z]:/.test(value) &&
+      value.split('/').every((segment) => segment !== '..'),
+    { message: "Must be a path inside the extension's own folder, like ./server.ts" }
+  );
+
 /** Server-side capability declarations for data-provider extensions. */
 const ServerCapabilitiesSchema = z
   .object({
-    /** Path to the server entry point relative to extension directory. */
-    serverEntry: z.string().default('./server.ts'),
+    /** Path to the server entry point, inside the extension's own folder. */
+    serverEntry: ExtensionRelativePathSchema.default('./server.ts'),
     /**
      * Where the server half runs. Omitted means `in-process`, inside DorkOS
      * with its full access. `subprocess` runs it in its own process, limited
