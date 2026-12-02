@@ -431,7 +431,7 @@ jobs:
         with:
           name: daily-release-cut-v${{ needs.plan.outputs.version }}
           path: ${{ github.workspace }}/cut-record.json
-          retention-days: 30
+          overwrite: true # a re-run of the cut job replaces its own attempt's record
 
   advance:
     needs: plan
