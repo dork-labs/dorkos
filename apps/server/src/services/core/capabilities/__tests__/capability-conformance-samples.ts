@@ -136,6 +136,7 @@ export function conformanceSampleInputs(
     'relay.delete_binding': { id: 'conformance-route' },
     // The account tools and create_agent (C9b): with nothing wired, each answers that.
     'runtimes.probe_account_usage': { account: 'default' },
+    'runtimes.read_account_usage_breakdown': { account: 'default' },
     'agents.create_agent': { name: 'conformance-agent' },
     // `session_start` (C9b): with nothing wired to reach, it answers that.
     'chat.start_spin_off': { prompt: 'Conformance', cwd: fixture.sandboxCwd },

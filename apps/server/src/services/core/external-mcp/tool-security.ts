@@ -110,6 +110,9 @@ export const GUARDED_READ_ONLY_TOOL_NAMES: ReadonlySet<string> = new Set<string>
   // it is the operator's billing state and the folders their accounts live in,
   // which a tokenless health check has no need of.
   'accounts_usage',
+  // Who used a Claude account's window (DOR-3590): the same billing state, split
+  // by agent and by chat, with the chats' titles.
+  'accounts_usage_breakdown',
   // Where an agent in a room could move (re-seat): the owner's accounts, their
   // usage and why each can or cannot take it. Billing state again, so guarded.
   'reseat_room_agent_options',

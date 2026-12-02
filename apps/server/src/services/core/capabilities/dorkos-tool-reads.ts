@@ -560,6 +560,9 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   get_session_count: 'local',
   get_agent: 'local',
   accounts_usage: 'local',
+  // Who used an account's window (DOR-3590): counts, ids and chat titles; marks the turn itself
+  // when a listed title may quote outside words.
+  'runtimes.read_account_usage_breakdown': 'self',
   accounts_probe: 'local',
   session_start: 'local',
   tasks_list: 'local',
