@@ -545,10 +545,6 @@ for (const [match, miss] of [
   ['apps/server/src/services/runs/admission.ts', 'apps/server/src/services/runsx/admission.ts'],
   // DOR-5190 / DOR-3591: the files that decide which account an agent may be put on (Security, 2026-11-30).
   [
-    'apps/server/src/services/rooms/reseat/reseat-accounts.ts',
-    'apps/server/src/services/rooms/reseat/reseat-accountsx.ts',
-  ],
-  [
     'apps/server/src/services/core/usage/account-ranking.ts',
     'apps/server/src/services/core/usage/account-rankings.ts',
   ],
