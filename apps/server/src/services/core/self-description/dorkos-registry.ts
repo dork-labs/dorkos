@@ -68,6 +68,7 @@ import { workbenchPortCheckDomain } from '../runtime-doors/port-check-capability
 import { terminalCloseDomain } from '../runtime-doors/terminal-close-capability.js';
 import { profileDoorDomain } from '../../identity/doors/profile-capabilities.js';
 import { readStateDoorDomain } from '../../identity/doors/read-state-capability.js';
+import { canvasDocReadDomain } from '../../canvas/doc-channel/doors/doc-read-capabilities.js';
 import { workClaimDomain } from '../../session/claims/work-claim-capabilities.js';
 import { programClaimDomain } from '../../session/claims/program-claim-capabilities.js';
 import { programClaimNotes } from '../../session/claims/program-claim-service.js';
@@ -287,6 +288,7 @@ export function composeDorkOsCapabilityRegistry(
   // The person's profile writes and read cursors, each on the caller's room author (DOR-4978).
   if (deps.profileDoorDeps) domains.push(profileDoorDomain);
   if (deps.readStateDoorDeps) domains.push(readStateDoorDomain);
+  if (deps.canvasDocReadDeps) domains.push(canvasDocReadDomain);
   // Chat from the web, on `/api/session-relay` (DOR-4978).
   if (deps.sessionRelayDeps) domains.push(sessionRelayDomain);
   // The chat-connection setup reads on `/api/relay`, while chat connections run (DOR-4978).
@@ -482,6 +484,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     pushDoorDomain,
     profileDoorDomain,
     readStateDoorDomain,
+    canvasDocReadDomain,
     sessionRelayDomain,
     relaySetupReadDomain,
     claimFeedDomain,
@@ -566,6 +569,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     terminalCloseDeps: {} as CapabilityDeps['terminalCloseDeps'],
     profileDoorDeps: {} as CapabilityDeps['profileDoorDeps'],
     readStateDoorDeps: {} as CapabilityDeps['readStateDoorDeps'],
+    canvasDocReadDeps: {} as CapabilityDeps['canvasDocReadDeps'],
     sessionRelayDeps: {} as CapabilityDeps['sessionRelayDeps'],
     relaySetupReadDeps: {} as CapabilityDeps['relaySetupReadDeps'],
     claimFeedDeps: {} as CapabilityDeps['claimFeedDeps'],

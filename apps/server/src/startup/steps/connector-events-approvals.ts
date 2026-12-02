@@ -37,6 +37,7 @@ import { createDocChannelHttpComposition } from '../../services/canvas/doc-chann
 import { identifyCaller } from '../../services/core/capabilities/context/caller.js';
 import { roomAuthorFacts, roomWorkSpace } from '../../services/rooms/service/room-author-facts.js';
 import { resolveCaller } from '../../routes/room-caller.js';
+import { isPersonCaller } from '../../routes/capability-caller.js';
 import { DocChannelLiveBuffer } from '../../services/canvas/doc-channel/streams/live-buffer.js';
 import { subscribeCommittedDocEvents } from '../../services/canvas/doc-channel/committed-events.js';
 import { setDocScopeNotificationsFactory } from '../../services/canvas/doc-channel/streams/registry.js';
@@ -187,6 +188,7 @@ export async function wireConnectorEventsAndApprovals(
       docChannelRuntimePrincipals.current?.revalidatePrincipal(proof) ?? Promise.resolve(false),
     resolveRoomCaller: resolveCaller,
     identifyCaller,
+    isPerson: isPersonCaller,
   });
   const docStreamAuthority = {
     resolveScope: (scope: string) => canvasDocuments.lifecycle.resolveScope(scope),

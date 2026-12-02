@@ -1,7 +1,7 @@
 /**
  * The gate-bypass scan's protected effects about who a person is
  * (`gate-bypass-scan.test.ts`): claiming an outside account as the operator,
- * and minting or building the caller's room author. Its own file so the scan's list can
+ * minting or building the caller's room author, and a verified agent's binding. Its own file so the scan's list can
  * grow here without the over-limit test file growing.
  *
  * @module services/core/capabilities/__tests__/bypass-identity
@@ -51,6 +51,23 @@ export const IDENTITY_PROTECTED_EFFECTS: ProtectedEffect[] = [
       'routes/capability-dispatch.ts':
         'the HTTP dispatcher, on a capability’s own REST path only, beside the caller it minted',
       'routes/room-author-pass.ts': 'the definition itself',
+    },
+  },
+  {
+    what: 'mints a verified agent’s binding, the value a document token stays tied to (ADR 261125-114705, amendment 16)',
+    call: 'mintCallerBindingPass(',
+    allowed: {
+      'services/core/capabilities/context/caller-binding.ts':
+        'the definition itself, reached only through callerBindingPassFor, for a verified agent',
+    },
+  },
+  {
+    what: 'builds a verified agent’s binding for one capability call',
+    call: 'callerBindingPassFor(',
+    allowed: {
+      'routes/capability-dispatch.ts':
+        'the HTTP dispatcher, on a capability’s own REST path only, beside the caller it minted',
+      'services/core/capabilities/context/caller-binding.ts': 'the definition itself',
     },
   },
 ];

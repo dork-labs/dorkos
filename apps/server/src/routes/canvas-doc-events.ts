@@ -5,19 +5,22 @@ import type { DocRouteControls } from '../services/canvas/doc-channel/route-cont
 import type { DocWorkReview } from '../services/canvas/doc-channel/route-controls/work-review.js';
 import type { ActivityService } from '../services/activity/activity-service.js';
 import type { InstallationFileWrites } from '../services/canvas/doc-channel/writes/installation-file-writes.js';
-/** Private document event endpoints, behind the app's host, origin and session gates. */
+/**
+ * Private document event endpoints, behind the app's host, origin and session
+ * gates. The document's reads (its channel, an event's receipt, its routes, its
+ * work and its file saves) are capabilities the mount serves
+ * (`services/canvas/doc-channel/doors/doc-read-capabilities.ts`); the writes
+ * stay here.
+ */
 import type { ServerResponse } from 'node:http';
 import bodyParser from 'body-parser';
 import { Hono, type Context } from 'hono';
-import {
-  CanvasChannelEventIdSchema,
-  CanvasChannelReplayQuerySchema,
-} from '@dorkos/shared/canvas-channel-schemas';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problemBody, readJsonBody, underMount, type BodyRule } from '@dorkos/http-kit';
 import { docRefusalProblem } from './canvas-doc-refusal.js';
-import { readQuery } from '../http/request-query.js';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
+import type { CallerIdentity } from '../services/core/capabilities/context/caller.js';
+import { eventRefusal, refusalClass } from '../services/canvas/doc-channel/doors/doc-refusals.js';
 import type { DocChannelActor } from '../services/canvas/doc-channel/authorization.js';
 import type { DocChannelAccess } from '../services/canvas/doc-channel/http-composition.js';
 import type { DocChannelService } from '../services/canvas/doc-channel/service.js';
@@ -25,7 +28,6 @@ import { logger } from '../lib/logger.js';
 import type {
   DocChannelMetrics,
   DocChannelHttpOutcome,
-  DocChannelRejectionClass,
 } from '../services/observability/doc-channel-metrics.js';
 
 /** Where the routes read the document channel from, at request time. */
@@ -35,7 +37,7 @@ export type DocChannelHttpSource = () => DocChannelHttp | undefined;
 function observeResult(
   res: ServerResponse,
   metrics: DocChannelMetrics | undefined,
-  operation: 'ingest' | 'replay' | 'receipt',
+  operation: 'ingest',
   outcome: DocChannelHttpOutcome
 ): void {
   res.once('finish', () => {
@@ -46,18 +48,6 @@ function observeResult(
     }
   });
 }
-function refusalClass(status: number): DocChannelRejectionClass {
-  if (status === 400) return 'invalid';
-  if (status === 413) return 'too_large';
-  if ([401, 403, 404].includes(status)) return 'authority';
-  if (status === 409) return 'conflict';
-  if (status === 422) return 'manifest';
-  if (status === 429) return 'rate_backlog';
-  if (status === 507) return 'storage';
-  if (status === 503) return 'unavailable';
-  return 'other';
-}
-
 /** The composition root resolves authenticated callers; page envelopes carry no authority. */
 export interface DocChannelHttp {
   fileWrites?: InstallationFileWrites;
@@ -67,10 +57,10 @@ export interface DocChannelHttp {
   routeControls?: DocRouteControls;
   /** A person's review of expired and in-doubt work (`routes/canvas-doc-work-review.ts`). */
   workReview?: DocWorkReview;
-  actor(
-    caller: Pick<RequestFacts, 'headers' | 'agentIdentity' | 'user'>,
-    access: DocChannelAccess
-  ): DocChannelActor;
+  /** Who a request is to the document channel, at the access it asks for (`http-composition.ts`). */
+  actor(caller: RequestFacts, access: DocChannelAccess): DocChannelActor;
+  /** Who a caller the server already named is to the document channel (`http-composition.ts`). */
+  actorOf(caller: CallerIdentity | undefined, binding: string | undefined): DocChannelActor;
 }
 
 /** The ingest path, `/api/canvas/docs/:id/events`. */
@@ -138,48 +128,14 @@ export function createCanvasDocEventRoutes(
   }
 
   /** Translate typed refusals without echoing private paths, payloads or authority evidence. */
-  function failure(
-    c: Context<ApiEnv>,
-    error: unknown,
-    operation: 'ingest' | 'replay' | 'receipt'
-  ): Response {
-    const refusal = error as { code?: unknown; status?: unknown; retryAfterSeconds?: unknown };
-    const knownStatus =
-      refusal?.code === 'AGENT_IDENTITY_UNVERIFIED'
-        ? 401
-        : refusal?.code === 'INVALID_APP_MANIFEST'
-          ? 422
-          : 500;
-    const status =
-      typeof refusal?.status === 'number' && refusal.status >= 400 && refusal.status <= 599
-        ? refusal.status
-        : knownStatus;
-    const code = typeof refusal?.code === 'string' ? refusal.code : 'DOC_CHANNEL_FAILED';
-    const messages: Record<number, string> = {
-      400: 'The document event or query is not valid.',
-      401: 'Sign in or use a valid agent token.',
-      403: 'You cannot use this document.',
-      404: 'The document is not available.',
-      409: 'The document changed. Refresh it before trying again.',
-      413: 'The document event is too large.',
-      422: 'The app does not accept this event.',
-      429: 'The document has too many pending events. Try again later.',
-      503: 'Document events are not available yet.',
-      507: 'The document event could not be saved.',
-    };
+  function failure(c: Context<ApiEnv>, error: unknown, operation: 'ingest'): Response {
+    const refusal = eventRefusal(error);
     observeResult(c.env.outgoing, source()?.metrics, operation, {
       kind: 'refused',
-      reason: refusalClass(status),
+      reason: refusalClass(refusal.status),
     });
-    if (status === 500) logger.error('[canvas-doc-events] request failed', error);
-    return docRefusalProblem(c, {
-      status,
-      refusal: code,
-      detail: messages[status] ?? 'The document request could not be completed.',
-      ...(status === 429 && typeof refusal.retryAfterSeconds === 'number'
-        ? { retryAfterMs: refusal.retryAfterSeconds * 1000 }
-        : {}),
-    });
+    if (refusal.status === 500) logger.error('[canvas-doc-events] request failed', error);
+    return docRefusalProblem(c, refusal);
   }
 
   router.post('/:id/events', async (c) => {
@@ -194,50 +150,6 @@ export function createCanvasDocEventRoutes(
       return c.json(receipt, receipt.receipt.status === 'duplicate' ? 200 : 201);
     } catch (error) {
       return failure(c, error, 'ingest');
-    }
-  });
-  router.get('/:id/channel', async (c) => {
-    try {
-      const deps = dependencies();
-      const raw = readQuery(c);
-      const numeric: Record<string, unknown> = { ...raw };
-      for (const key of ['since', 'limit'])
-        if (key in raw) {
-          const value = raw[key];
-          numeric[key] = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN;
-        }
-      const query = CanvasChannelReplayQuerySchema.safeParse(numeric);
-      if (!query.success)
-        throw Object.assign(new Error(), { code: 'INVALID_DOC_QUERY', status: 400 });
-      const snapshot = await deps.service.replay(
-        documentId(c),
-        deps.actor(honoRequestFacts(c), 'read'),
-        query.data.since,
-        query.data.limit
-      );
-      observeResult(c.env.outgoing, deps.metrics, 'replay', {
-        kind: snapshot.resetRequired ? 'retention_reset' : 'success',
-      });
-      return c.json(snapshot);
-    } catch (error) {
-      return failure(c, error, 'replay');
-    }
-  });
-  router.get('/:id/events/:eventId', async (c) => {
-    try {
-      const deps = dependencies();
-      const id = CanvasChannelEventIdSchema.safeParse(c.req.param('eventId'));
-      if (!id.success)
-        throw Object.assign(new Error(), { code: 'INVALID_DOC_EVENT_ID', status: 400 });
-      const receipt = await deps.service.receipt(
-        documentId(c),
-        id.data,
-        deps.actor(honoRequestFacts(c), 'read')
-      );
-      observeResult(c.env.outgoing, deps.metrics, 'receipt', { kind: 'success' });
-      return c.json(receipt);
-    } catch (error) {
-      return failure(c, error, 'receipt');
     }
   });
   // Claim every path under `/api/canvas/docs`, served or not, so a request to

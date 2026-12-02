@@ -22,6 +22,11 @@ import {
 } from '../../services/core/telemetry/client-error-capability.js';
 import { readStateDoorDomain } from '../../services/identity/doors/read-state-capability.js';
 import { readStateDoorDeps } from '../../routes/read-cursors.js';
+import { canvasDocReadDomain } from '../../services/canvas/doc-channel/doors/doc-read-capabilities.js';
+import { setCallerOwnerReader } from '../../routes/capability-caller.js';
+import { readOwnerAccount } from '../../services/core/auth/index.js';
+import { wireCallerLookups } from '../../services/canvas/doc-channel/__tests__/doc-channel-http.js';
+import type { Db } from '@dorkos/db';
 // The composed app launches turns, which read agent facts through the port; wired as boot does.
 import '../../services/core/agent-identity/__tests__/wire-test-facts.js';
 import '../../__tests__/wire-member-directory.js';
@@ -106,4 +111,27 @@ export function withReadState(deps: HonoApiDeps = {}): HonoApiDeps {
     ...deps,
     capabilities: composeRegistry([readStateDoorDomain], { logger: noopLogger, readStateDoorDeps }),
   };
+}
+
+/**
+ * Route-group deps with a registry holding a canvas document's reads, which
+ * the capability mount serves (DOR-5595), over the document channel the test
+ * hands the route groups. It reads `deps.docChannel` at call time, as boot
+ * does, so a test may set or delete it after building the listener. It names
+ * the owner for `context.caller` as boot does too.
+ *
+ * @param deps - The route groups' deps; `capabilities` is set on this same object.
+ * @param db - The test's database, when its agents call the reads with their tokens.
+ * @returns The same deps.
+ */
+export function withCanvasDocReads(deps: HonoApiDeps, db?: Db): HonoApiDeps {
+  // `context.caller` names the owner by the reader boot hands it (`core-stores.ts`), and with
+  // the test's database an agent by its folder, as boot does once Mesh is up.
+  if (db) wireCallerLookups(db);
+  else setCallerOwnerReader(() => readOwnerAccount()?.id ?? null);
+  deps.capabilities = composeRegistry([canvasDocReadDomain], {
+    logger: noopLogger,
+    canvasDocReadDeps: { channel: () => deps.docChannel },
+  });
+  return deps;
 }

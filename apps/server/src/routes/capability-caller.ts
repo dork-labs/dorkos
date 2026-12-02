@@ -17,11 +17,12 @@ import { resolveAgentIdForPath } from '../services/mesh/agent-path-lookup.js';
  * refusing anything: no agent identity, and the person's session wherever one
  * can be asked for. `isPersonTurn` also notes a request it would refuse for
  * want of that session, which turns a write's refusal into the app's password
- * step-up; naming the caller of every call must not do that.
+ * step-up; naming the caller of every call must not do that. The document
+ * channel names its hand routes' callers with it too (`DocChannelHttp.actor`).
  *
  * @param facts - The request's facts.
  */
-function isPerson(facts: RequestFacts): boolean {
+export function isPersonCaller(facts: RequestFacts): boolean {
   if (presentsAgentIdentity(facts)) return false;
   return facts.user?.credential === 'cookie' || !personSessionRequired(facts);
 }
@@ -61,7 +62,7 @@ export function callerOwnerAccountId(): string | null {
  */
 export function callerOfRequest(facts: RequestFacts): CallerPass | undefined {
   return buildCaller(facts, {
-    isPerson,
+    isPerson: isPersonCaller,
     ownerAccountId: () => ownerAccountIdOf(),
     agentIdAt: resolveAgentIdForPath,
   });

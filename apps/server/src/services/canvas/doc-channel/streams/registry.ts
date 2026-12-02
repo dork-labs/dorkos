@@ -6,8 +6,12 @@ export interface DocScopeNotificationStream extends AsyncIterable<CanvasChannelN
   prepareForSend(notification: CanvasChannelNotification): CanvasChannelNotification;
 }
 export type DocScopeNotifications = (signal: AbortSignal) => DocScopeNotificationStream;
-/** Who is subscribing: the raw agent header and what the chain resolved. */
-export type DocScopeCaller = Pick<RequestFacts, 'headers' | 'agentIdentity' | 'user'>;
+/**
+ * Who is subscribing: the request's facts, the raw agent header and what the
+ * chain resolved included, so the document channel names the caller by the
+ * server's own person rule.
+ */
+export type DocScopeCaller = RequestFacts;
 export type DocScopeNotificationsFactory = (
   scope: string,
   caller: DocScopeCaller

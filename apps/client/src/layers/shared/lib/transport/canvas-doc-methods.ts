@@ -3,10 +3,11 @@ import { createFileSaveRecoveryMethods } from './file-saves/recovery-methods';
  * Thin document event calls. Scope and caller identity are resolved by the server.
  * The route and work calls go through the generated API client (DOR-5473).
  */
-import type {
-  PageEvent,
-  CanvasChannelEventReceipt,
-  CanvasChannelReplayResponse,
+import {
+  CanvasChannelReplayResponseSchema,
+  type PageEvent,
+  type CanvasChannelEventReceipt,
+  type CanvasChannelReplayResponse,
 } from '@dorkos/shared/canvas-channel-schemas';
 import {
   CanvasDocRouteChangeSchema,
@@ -26,7 +27,7 @@ import {
 } from '@dorkos/shared/canvas-doc-routes';
 import { createTransportApiClient } from './api-client';
 import { readAllPages } from '../read-all-pages';
-import { fetchJSON, fetchResponse } from './http-client';
+import { fetchResponse } from './http-client';
 import type { Transport } from '@dorkos/shared/transport';
 /** Bind document event methods to an API URL. */
 export function createCanvasDocMethods(baseUrl: string): Pick<
@@ -60,7 +61,7 @@ export function createCanvasDocMethods(baseUrl: string): Pick<
     originalFileSaveRecovery: createFileSaveRecoveryMethods(baseUrl),
     async getCanvasDocRoutes(documentId: string): Promise<CanvasDocRoutes> {
       const routes = CanvasDocRoutesSchema.parse(
-        await api.call('canvas.getDocsRoutes', { path: { id: documentId } })
+        await api.call('canvas.list_doc_routes', { path: { id: documentId } })
       );
       if (routes.documentId !== documentId)
         throw new Error('The route list belongs to another document.');
@@ -112,7 +113,7 @@ export function createCanvasDocMethods(baseUrl: string): Pick<
     async getCanvasDocWork(documentId: string): Promise<CanvasDocWork> {
       const read = async (cursor?: string) => {
         const page = CanvasDocWorkPageSchema.parse(
-          await api.call('canvas.listDocsWork', {
+          await api.call('canvas.list_doc_work', {
             path: { id: documentId },
             query: { limit: CANVAS_DOC_WORK_PAGE_MAX, ...(cursor && { cursor }) },
           })
@@ -171,16 +172,16 @@ export function createCanvasDocMethods(baseUrl: string): Pick<
       });
       return response.json() as Promise<CanvasChannelEventReceipt>;
     },
-    // Stays hand-written: `GET /api/canvas/docs/{id}/channel` has no operationId (DOR-5473).
-    getCanvasChannel(
+    async getCanvasChannel(
       documentId: string,
       query?: { since?: number; limit?: number }
     ): Promise<CanvasChannelReplayResponse> {
-      const params = new URLSearchParams();
-      if (query?.since !== undefined) params.set('since', String(query.since));
-      if (query?.limit !== undefined) params.set('limit', String(query.limit));
-      const suffix = params.size ? `?${params}` : '';
-      return fetchJSON(baseUrl, `${documentPath(documentId)}/channel${suffix}`);
+      return CanvasChannelReplayResponseSchema.parse(
+        await api.call('canvas.read_doc_channel', {
+          path: { id: documentId },
+          query: { since: query?.since, limit: query?.limit },
+        })
+      );
     },
     // Stays hand-written: sends its own generation header and runs with no timeout (DOR-5473).
     // Inspection uses the original operation lifetime too, including ambiguous acceptance.

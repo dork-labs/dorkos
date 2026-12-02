@@ -3,7 +3,6 @@
   "no-operation": {
     "browser-viewer-methods.ts#closeBrowserViewer": "DELETE /browser-viewers/*",
     "browser-viewer-methods.ts#subscribeBrowserViewer": "POST /browser-viewers",
-    "canvas-doc-methods.ts#getCanvasChannel": "GET /canvas/docs/{id}/channel",
     "cloud-methods.ts#cancelHostedCommunityMove": "POST /cloud/communities/moves/*/cancel",
     "cloud-methods.ts#checkHostedCommunityMoveRoom": "GET /cloud/communities/moves/room",
     "cloud-methods.ts#dismissCloudCreditsNotice": "POST /cloud/credits/notices/dismiss",

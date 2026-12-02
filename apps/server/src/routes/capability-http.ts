@@ -71,6 +71,10 @@ export const HAND_SERVED_CAPABILITIES: Readonly<Record<string, string>> = Object
 const CONNECTOR_GATE_FOLDED_IN =
   'The capability declares the connector-store precheck, which answers the same 503 first.';
 
+/** Why a canvas document's reads may skip the document group's catch-all. */
+const CANVAS_DOCS_CATCH_ALL =
+  'The catch-all answers only a path no route serves; the body limit is a chain rule, run first.';
+
 /** Why the task reads may skip the task step-up middleware. */
 const TASK_STEP_UP_WRITES_ONLY = 'The task step-up asks only before a write, and this is a read.';
 
@@ -212,6 +216,17 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
       'POST /api/extensions/:id/forget',
       'POST /api/extensions/:id/restart',
     ].map((door) => [`${door} skips ALL /api/extensions/media/:ticket`, EXTENSION_ID_BEFORE_MEDIA])
+  ),
+  // A canvas document's reads (DOR-5595): the document group's catch-all answers only a path no
+  // route serves, and its body limit is the chain's own rule, which runs before the mount.
+  ...Object.fromEntries(
+    [
+      'GET /api/canvas/docs/:id/channel',
+      'GET /api/canvas/docs/:id/events/:eventId',
+      'GET /api/canvas/docs/:id/routes',
+      'GET /api/canvas/docs/:id/work',
+      'GET /api/canvas/docs/:id/file-saves',
+    ].map((door) => [`${door} skips ALL /api/canvas/docs/*`, CANVAS_DOCS_CATCH_ALL])
   ),
 });
 

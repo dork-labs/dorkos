@@ -83,6 +83,17 @@ Decided with Security, the API lead and the architect on DOR-4440. Both land wit
     - **A bar made of several facts is a helper, not a fact.** The bar a person's first Send clears reads these two and the session facts through one helper (`firstSendBar`), which the hand routes and the capability both call and which answers pass or the reason. A missing word from the browser is not cross-site; the origin is still tested, and nothing passes on the first fact alone. The reason is never a request fact; facts stay yes/no.
     - Both are absent on MCP, in-session and in-process calls. There the helper has no facts to read and gives no pass.
 
+## Amendment (2026-12-02, DOR-5595): the caller's binding, `callerBinding`
+
+Decided with Security and the architect on DOR-5594 and DOR-5595. It lands with the canvas document routes' move to the capability mount, and is enforced by code and a pinned test.
+
+16. **A verified agent's binding sits beside `context.caller`.** It is one opaque value the server makes from the credential an agent's call was verified with, so a thing a handler handed to that agent (a document token) stays tied to the same agent. The HTTP dispatcher alone sets it, from what the gate verified, on a capability's own REST path only. It is frozen, and worked out only when a handler asks.
+    - It is never the credential, and cannot be turned back into one. A handler stores it and compares it for equality, and decides nothing else from it: not who the caller is, not what they may do. Who is calling is still `context.caller`.
+    - It exists only for a verified agent. A person, a program key, a peer, and an agent token that does not verify have none, and a handler that needs one refuses.
+    - It is absent on `/invoke`, MCP, in-session and in-process calls.
+    - It is never written to a log, an audit row, an error or an answer.
+    - It is not a request fact: amendment 5 stands, and the pinned list of yes/no answers does not grow. It has a pinned test of its own.
+
 Terminology (2026-12-01): this record says Wi-Fi; the product now says network, since the same listener carries wired and VPN (Tailscale) devices (DOR-5135). A later change renames the code names.
 
 ## Consequences
