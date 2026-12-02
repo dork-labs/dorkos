@@ -28,8 +28,6 @@ import {
   AdapterConfigUpdateSchema,
   AdapterCreateRequestSchema,
   AdapterTestRequestSchema,
-  DEFAULT_RESPOND_MODE,
-  type RespondMode,
 } from '@dorkos/shared/relay-schemas';
 import type { ApiEnv } from '../http/api-chain.js';
 import {
@@ -72,11 +70,14 @@ import {
 import { holdForStepUp } from './step-up-guard.js';
 import {
   addedListIds,
+  grantEffect,
+  grantState,
+  groupReplyReason,
   opensDirectMessages,
   OWNER_ADDS_LIST_ID_REFUSAL,
-  ownerGrantEffect,
   ownerGrantReason,
-  ownerListState,
+  storedForm,
+  widensGroupReach,
   type AddedListId,
 } from './relay-adapter-grants.js';
 import {
@@ -247,189 +248,20 @@ function markedAdapterSecretRefusal(
 }
 
 /**
- * The group reply modes, narrowest first: answer only when mentioned, then also
- * in its own threads, then every message. A save that moves a connection's mode,
- * or one channel's, further along this list lets more people in a group start
- * turns, so it is held as opening DMs is (DOR-5616). There is no "off" mode: a
- * channel is switched off by its own `enabled`, and turning one on is held the
- * same way ({@link channelSwitchRaises}).
+ * Whether a save types a secret the connection will keep. Settings that can't be
+ * read in the stored form type none the gate can see; they are held as a raise
+ * ({@link widensGroupReach}), and the store refuses them when they run.
  */
-export const GROUP_REPLY_ORDER = [
-  'mention-only',
-  'thread-aware',
-  'always',
-] as const satisfies readonly RespondMode[];
-
-/** A mode's place in {@link GROUP_REPLY_ORDER}; a mode it doesn't know is past the widest. */
-function replyRank(mode: unknown): number {
-  const at = GROUP_REPLY_ORDER.indexOf(mode as RespondMode);
-  return at === -1 ? GROUP_REPLY_ORDER.length : at;
-}
-
-/** The per-channel overrides a config holds, as `{ channel: respondMode }`. */
-function channelModes(config: Record<string, unknown> | undefined): Record<string, unknown> {
-  const overrides = config?.channelOverrides;
-  if (typeof overrides !== 'object' || overrides === null) return {};
-  return Object.fromEntries(
-    Object.entries(overrides as Record<string, unknown>).map(([channel, rule]) => [
-      channel,
-      (rule as { respondMode?: unknown } | null)?.respondMode,
-    ])
-  );
-}
-
-/** One group reply mode change, from and to, for a card or a sheet. */
-export interface GroupReplyRaise {
-  /** The channel it applies to, or `undefined` for the whole connection. */
-  readonly channel?: string;
-  readonly from: unknown;
-  readonly to: unknown;
-}
-
-/**
- * Every group reply mode a save moves wider, read against what is stored: the
- * connection's own mode and each channel's, a channel with no mode of its own
- * following the connection's. A key the save does not name is left as stored;
- * an unknown mode is wider than any (fail closed).
- *
- * @param incoming - The connection settings as the request sends them.
- * @param existing - The settings as stored, or none for a new connection.
- */
-export function groupReplyRaises(
-  incoming: Record<string, unknown>,
-  existing: Record<string, unknown> | undefined
-): GroupReplyRaise[] {
-  const topBefore = existing?.respondMode ?? DEFAULT_RESPOND_MODE;
-  const topAfter = Object.hasOwn(incoming, 'respondMode') ? incoming.respondMode : topBefore;
-  const before = channelModes(existing);
-  const after = Object.hasOwn(incoming, 'channelOverrides') ? channelModes(incoming) : before;
-  const raises: GroupReplyRaise[] = [];
-  if (replyRank(topAfter) > replyRank(topBefore)) raises.push({ from: topBefore, to: topAfter });
-  for (const channel of new Set([...Object.keys(before), ...Object.keys(after)])) {
-    const from = before[channel] ?? topBefore;
-    const to = after[channel] ?? topAfter;
-    if (replyRank(to) > replyRank(from)) raises.push({ channel, from, to });
-  }
-  return raises;
-}
-
-/** The per-channel overrides a config holds, as `{ channel: enabled }`. */
-function channelSwitches(config: Record<string, unknown> | undefined): Record<string, unknown> {
-  const overrides = config?.channelOverrides;
-  if (typeof overrides !== 'object' || overrides === null) return {};
-  return Object.fromEntries(
-    Object.entries(overrides as Record<string, unknown>).map(([channel, rule]) => [
-      channel,
-      (rule as { enabled?: unknown } | null)?.enabled,
-    ])
-  );
-}
-
-/** One channel a save turns on: off before, or not listed before. */
-export interface ChannelSwitchRaise {
-  readonly channel: string;
-  readonly from: 'off' | 'not listed';
-}
-
-/**
- * Every channel a save turns on, read against what is stored (DOR-5616): a
- * channel whose `enabled` goes from false to anything but false, and a channel
- * the save newly lists that does not start off. Turning one off is not here. A
- * save that doesn't name `channelOverrides` leaves them as stored.
- *
- * @param incoming - The connection settings as the request sends them.
- * @param existing - The settings as stored, or none for a new connection.
- */
-export function channelSwitchRaises(
-  incoming: Record<string, unknown>,
-  existing: Record<string, unknown> | undefined
-): ChannelSwitchRaise[] {
-  if (!Object.hasOwn(incoming, 'channelOverrides')) return [];
-  const before = channelSwitches(existing);
-  const after = channelSwitches(incoming);
-  return Object.keys(after).flatMap((channel): ChannelSwitchRaise[] => {
-    if (after[channel] === false) return [];
-    if (!Object.hasOwn(before, channel)) return [{ channel, from: 'not listed' }];
-    return before[channel] === false ? [{ channel, from: 'off' }] : [];
-  });
-}
-
-/** Whether a save widens who may start turns in groups: a wider reply mode, or a channel on. */
-function widensGroupReach(
-  incoming: Record<string, unknown>,
-  existing: Record<string, unknown> | undefined
+function typedSecretIn(
+  config: Record<string, unknown>,
+  manifest: ReturnType<AdapterManager['getManifest']>
 ): boolean {
-  return (
-    groupReplyRaises(incoming, existing).length > 0 ||
-    channelSwitchRaises(incoming, existing).length > 0
-  );
-}
-
-/** A mode in plain words for a card. */
-function replyWords(mode: unknown): string {
-  if (mode === 'mention-only') return 'Only when mentioned';
-  if (mode === 'thread-aware') return 'When mentioned, and in its threads';
-  if (mode === 'always') return 'Every message';
-  return 'A setting DorkOS doesn’t know';
-}
-
-/** A channel id short and plain enough to show, or none: an agent may have chosen it. */
-function shownChannel(channel: string | undefined): string {
-  return channel && /^[A-Za-z0-9_-]{1,40}$/.test(channel)
-    ? ` in ${channel}`
-    : channel
-      ? ' in a channel'
-      : '';
-}
-
-/** The sheet's sentence for a group reply mode raise. */
-function groupReplyReason(name: string): string {
-  return `Let your agents answer more group messages on ${name}.`;
-}
-
-/**
- * What a save that adds people, opens DMs or widens group replies does, for an
- * agent's card: the list and DM changes as before, then each reply mode change.
- */
-function grantEffect(
-  incoming: Record<string, unknown>,
-  existing: Record<string, unknown> | undefined,
-  card: { headline: string; note?: string }
-): ReturnType<typeof ownerGrantEffect> {
-  const effect = ownerGrantEffect(incoming, existing, card);
-  const raises = groupReplyRaises(incoming, existing);
-  const switches = channelSwitchRaises(incoming, existing);
-  if (raises.length === 0 && switches.length === 0) return effect;
-  const lists = effect.changes.length > 0;
-  return {
-    ...effect,
-    summary: lists
-      ? `${effect.summary} ${groupReplyReason(card.headline)}`
-      : groupReplyReason(card.headline),
-    changes: [
-      ...effect.changes,
-      ...raises.map((raise) => ({
-        what: `Group replies${shownChannel(raise.channel)}`,
-        from: replyWords(raise.from),
-        to: replyWords(raise.to),
-      })),
-      ...switches.map((on) => ({
-        what: `Group replies${shownChannel(on.channel)}`,
-        from: on.from === 'off' ? 'Off' : 'Not listed',
-        to: 'On',
-      })),
-    ],
-  };
-}
-
-/** The stored owner lists, DM rule and group reply modes, as one comparable value. */
-function grantState(config: Record<string, unknown> | undefined): string {
-  return JSON.stringify([
-    ownerListState(config),
-    config?.respondMode ?? DEFAULT_RESPOND_MODE,
-    channelModes(config),
-    channelSwitches(config),
-  ]);
+  try {
+    return hasTypedAdapterSecret(config, manifest);
+  } catch (err) {
+    if (err instanceof AdapterError) return false;
+    throw err;
+  }
 }
 
 /**
@@ -516,14 +348,18 @@ export function registerSettingRoutes(router: Hono<ApiEnv>, deps: SettingRouteDe
     const name = quotedName(label ?? type);
     const addedIds = addedListIds(config, undefined);
     const opensDms = opensDirectMessages(config, undefined);
-    const widensGroups = widensGroupReach(config, undefined);
+    const widensGroups = widensGroupReach(
+      config,
+      storedForm(config, () => adapterManager.getManifest(type)),
+      undefined
+    );
     return runOrHold(
       c,
       {
         target: id,
         input: { op: 'add', type, id, config, enabled, label },
         settings,
-        typedSecret: () => hasTypedAdapterSecret(config, adapterManager.getManifest(type)),
+        typedSecret: () => typedSecretIn(config, adapterManager.getManifest(type)),
         addedIds,
         opensDms,
         widensGroups,
@@ -572,7 +408,10 @@ export function registerSettingRoutes(router: Hono<ApiEnv>, deps: SettingRouteDe
     const addedIds = addedListIds(config, stored);
     // An unknown connection is the save's own 404.
     const opensDms = existing !== undefined && opensDirectMessages(config, stored);
-    const widensGroups = existing !== undefined && widensGroupReach(config, stored);
+    const incoming =
+      existing && storedForm(config, () => adapterManager.getManifest(existing.type));
+    const widensGroups =
+      existing !== undefined && widensGroupReach(config, incoming ?? null, stored);
     return runOrHold(
       c,
       {
@@ -582,7 +421,7 @@ export function registerSettingRoutes(router: Hono<ApiEnv>, deps: SettingRouteDe
         // An unknown connection is the save's own 404, not a held key.
         typedSecret: () =>
           existing !== undefined &&
-          hasTypedAdapterSecret(config, adapterManager.getManifest(existing.type)),
+          typedSecretIn(config, adapterManager.getManifest(existing.type)),
         addedIds,
         opensDms,
         widensGroups,
@@ -595,7 +434,12 @@ export function registerSettingRoutes(router: Hono<ApiEnv>, deps: SettingRouteDe
         agentCard: () => {
           const shown = grantState(stored);
           return {
-            effect: grantEffect(config, stored, cardConnection(adapterManager, id)),
+            effect: grantEffect(
+              config,
+              incoming ?? null,
+              stored,
+              cardConnection(adapterManager, id)
+            ),
             // Runs as the agent, with exactly what it sent. The lists are re-read in the same
             // tick as the save's own read and write (nothing awaits between), so a change made
             // since the card was raised answers 409 and saves nothing.

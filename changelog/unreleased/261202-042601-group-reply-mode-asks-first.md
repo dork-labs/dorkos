@@ -2,6 +2,7 @@
 covers:
   - "fix(server): a raise of a connection's group reply mode follows the connection-settings rule"
   - "fix(server): turning a connection's group channel on follows the connection-settings rule"
+  - 'fix(server): connection settings are compared in the form the connection stores'
 ---
 
 ### Fixed

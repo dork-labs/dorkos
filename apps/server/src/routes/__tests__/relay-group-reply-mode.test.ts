@@ -27,11 +27,8 @@ import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import type { AdapterManager } from '../../services/relay/adapter-manager.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
-import {
-  GROUP_REPLY_ORDER,
-  groupReplyRaises,
-  registerSettingRoutes,
-} from '../relay-adapter-setting-routes.js';
+import { registerSettingRoutes } from '../relay-adapter-setting-routes.js';
+import { GROUP_REPLY_ORDER, groupReplyRaises } from '../relay-adapter-grants.js';
 import { setTestOwner } from './test-owner.js';
 
 const target = swappableServer();
@@ -228,5 +225,74 @@ describe('turning a group channel on', () => {
     expect(res.status).toBe(200);
     expect(manager.updateConfig).toHaveBeenCalledOnce();
     expect(approvals.listPending()).toEqual([]);
+  });
+});
+
+// Connection settings are compared in the form the adapter stores: channel rules sent as JSON
+// text are read as the rules they hold, and anything that isn't a set of channel rules is a raise.
+describe('channel rules sent as text', () => {
+  beforeEach(() => {
+    stored = { ...stored, channelOverrides: { C01: { enabled: false } } };
+  });
+  const asText = (rules: unknown) => JSON.stringify(rules);
+  const add = (config: Record<string, unknown>, asAgent = false) => {
+    const req = request(app()).post('/api/relay/adapters').set('Origin', ORIGIN);
+    return (asAgent ? req.set(AGENT[0], AGENT[1]) : req).send({ type: 'slack', id: 'sl2', config });
+  };
+
+  it.each([
+    ['that turn a channel on', asText({ C01: { enabled: true } })],
+    [
+      'that widen a channel’s replies',
+      asText({ C01: { enabled: false }, C02: { respondMode: 'always' } }),
+    ],
+    ['that can’t be read', '{"C01": {"enabled": tru'],
+    ['that aren’t a set of channel rules', asText([{ C01: { enabled: true } }])],
+    ['that hold something other than a rule', asText({ C01: true })],
+  ])('from an agent on a save go on the owner’s card when %s', async (_l, rules) => {
+    const res = await save({ channelOverrides: rules }, true);
+    expect(res.status).toBe(428);
+    expect(res.body.code).toBe('agent_raise_card');
+    expect(manager.updateConfig).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['that turn a channel on', asText({ C01: { enabled: true } })],
+    ['that can’t be read', 'not json'],
+    ['that aren’t a set of channel rules', asText(['C01'])],
+  ])('from an agent adding a connection are refused when %s', async (_l, rules) => {
+    const res = await add({ channelOverrides: rules }, true);
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('owner_only');
+    expect(manager.addAdapter).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a save', () => save({ channelOverrides: asText({ C01: { enabled: true } }) })],
+    ['an add', () => add({ channelOverrides: asText({ C01: { enabled: true } }) })],
+  ])('from the owner are held for "Confirm it’s you" on %s when they widen', async (_l, send) => {
+    const res = await send();
+    expect(res.status).toBe(428);
+    expect(res.body.code).toBe('step_up_required');
+    expect(manager.updateConfig).not.toHaveBeenCalled();
+    expect(manager.addAdapter).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the same rules', asText({ C01: { enabled: false } })],
+    ['narrower rules', asText({ C01: { enabled: false, respondMode: 'mention-only' } })],
+  ])('from an agent apply at once when they hold %s', async (_l, rules) => {
+    const saved = await save({ channelOverrides: rules }, true);
+    expect(saved.status).toBe(200);
+    expect(manager.updateConfig).toHaveBeenCalledOnce();
+    const added = await add({ channelOverrides: asText({ C09: { enabled: false } }) }, true);
+    expect(added.status).toBe(201);
+    expect(manager.addAdapter).toHaveBeenCalledOnce();
+  });
+
+  it('count dropping an off channel as turning it on: an unlisted channel is on', async () => {
+    const res = await save({ channelOverrides: asText({}) }, true);
+    expect(res.status).toBe(428);
+    expect(res.body.code).toBe('agent_raise_card');
   });
 });
