@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   runtimeDocMcpFixture,
   docMcpPayload,
+  DOC_FIXTURE_AGENT_ID,
 } from '../../../../canvas/doc-channel/__tests__/runtime-doc-mcp-fixture.js';
 import { ClaudeConnectorTurnContext } from '../../connector-turn-context.js';
 import { createDorkOsToolServer } from '../index.js';
@@ -122,7 +123,7 @@ describe.each(['chat', 'room'] as const)('Claude %s Doc tools', (scope) => {
       })
     ).toHaveProperty('isError', true);
     expect(f.http.channels.getChannel(f.otherDoc.id)).toMatchObject({ stateRev: 0, nextDocSeq: 1 });
-    expect(f.http.channels.getChannel(f.doc.id)?.openerAgentId).toBe('agent-1');
+    expect(f.http.channels.getChannel(f.doc.id)?.openerAgentId).toBe(DOC_FIXTURE_AGENT_ID);
   });
 
   it('refuses current authority loss after the principal was first resolved', async () => {

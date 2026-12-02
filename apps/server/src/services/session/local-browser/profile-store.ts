@@ -20,8 +20,13 @@ export interface LocalBrowserProfileStore {
   remove(profileId: string): void;
 }
 
-/** What a signature covers. The prefix keeps it from meaning anything elsewhere. */
-function signBinding(
+/**
+ * Sign one binding. What a signature covers; the prefix keeps it from meaning anything elsewhere.
+ *
+ * @param key - The binding key.
+ * @param binding - The profile, the agent, its real folder and when it was bound.
+ */
+export function signBinding(
   key: Buffer,
   binding: { profileId: string; agentId: string; agentFolder: string; createdAt: string }
 ): string {

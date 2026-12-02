@@ -48,7 +48,7 @@ beforeEach(async () => {
   await writeFile(
     path.join(agent, '.dork', 'agent.json'),
     JSON.stringify({
-      id: 'ana',
+      id: '01JQXYZANA0000000000000000',
       name: 'Ana',
       runtime: 'claude-code',
       model: 'claude-haiku-4-5',

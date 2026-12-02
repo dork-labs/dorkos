@@ -199,7 +199,10 @@ describe('auto-import namespace at the scan root', () => {
   it('uses the scan root basename without aborting the scan', async () => {
     const base = await makeTempDir();
     // A manifest at the scan root derives its namespace from that directory.
-    await writeManifest(base, makeManifest({ id: '01ROOTAGENT', name: 'root-agent' }));
+    await writeManifest(
+      base,
+      makeManifest({ id: '01R00TAGENT000000000000000', name: 'root-agent' })
+    );
 
     const mesh = new MeshCore({ db, defaultScanRoot: base });
 

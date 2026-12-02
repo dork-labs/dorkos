@@ -7,6 +7,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { eq, turnRuns, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { installAgentIdFold } from '@dorkos/shared/agent-id-fold';
+import { configureAgentIdFold } from '../../../lib/identity/agent-id-fold.js';
+import { readManifest } from '@dorkos/shared/manifest';
+import { RelayAgentIdSchema } from '@dorkos/shared/session-relay';
 import { TOOLS_PORT_REFUSALS, type ToolsPortContext } from '@dorkos/shared/tools-port';
 import type { RunStatus } from '@dorkos/shared/turn-port';
 import { logger } from '../../../lib/logger.js';
@@ -259,38 +266,28 @@ describe('a tool the caller cannot see reads like a missing one (M3)', () => {
   });
 });
 
-describe('a loopback agent id that is not a ULID (DOR-5604)', () => {
+describe('an agent file whose id is not a ULID (DOR-5604)', () => {
   const handWritten = 'agent-written-by-hand';
-  const runOf = {
-    id: '01HZY8X3K7Q4M2N6P9R5T1V0WR',
-    sessionId: CHAT,
-    agentId: handWritten,
-    status: 'running',
-    endingDetail: {},
-  } as unknown as TurnRun;
-  const handPort = () =>
-    createToolsPort({
+  const handPort = (agentId: string) => {
+    const runOf = {
+      id: '01HZY8X3K7Q4M2N6P9R5T1V0WR',
+      sessionId: CHAT,
+      agentId,
+      status: 'running',
+      endingDetail: {},
+    } as unknown as TurnRun;
+    return createToolsPort({
       source: source(),
       runs: { runOfBinding: () => runOf, liveRunOf: () => runOf },
       tellLeftOut: () => {},
     });
+  };
 
-  it('runs when it is the id the server’s principal names', async () => {
+  it('is refused not_your_run on loopback, as on the wire, even when the principal names it', async () => {
+    expect(RelayAgentIdSchema.safeParse(handWritten).success).toBe(false);
     await expect(
-      handPort().call(
+      handPort(handWritten).call(
         ctx({ agentId: handWritten }),
-        caller({ agentId: handWritten }),
-        'demo_read',
-        {},
-        new AbortController().signal
-      )
-    ).resolves.toMatchObject({ ok: true });
-  });
-
-  it('is refused not_your_run when it is not', async () => {
-    await expect(
-      handPort().call(
-        ctx({ agentId: 'agent-someone-else' }),
         caller({ agentId: handWritten }),
         'demo_read',
         {},
@@ -298,6 +295,38 @@ describe('a loopback agent id that is not a ULID (DOR-5604)', () => {
       )
     ).resolves.toEqual(refusedNotYourRun);
     expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it('runs under the id its file is read as', async () => {
+    configureAgentIdFold('install-made-up-for-tools-port');
+    const home = mkdtempSync(path.join(tmpdir(), 'dor-5604-tools-port-'));
+    try {
+      mkdirSync(path.join(home, '.dork'));
+      writeFileSync(
+        path.join(home, '.dork', 'agent.json'),
+        JSON.stringify({
+          id: handWritten,
+          name: 'hand-written',
+          runtime: 'codex',
+          registeredAt: '2026-12-01T00:00:00.000Z',
+          registeredBy: 'a-person',
+        })
+      );
+      const manifest = await readManifest(home);
+      expect(manifest?.id).toMatch(/^0{10}[0-9A-HJKMNP-TV-Z]{16}$/);
+      await expect(
+        handPort(manifest!.id).call(
+          ctx({ agentId: manifest!.id }),
+          caller({ agentId: manifest!.id }),
+          'demo_read',
+          {},
+          new AbortController().signal
+        )
+      ).resolves.toMatchObject({ ok: true });
+    } finally {
+      installAgentIdFold(undefined);
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 });
 

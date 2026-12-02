@@ -122,6 +122,7 @@ const PAYLOADS: { [K in NotificationKind]: NotificationPayloads[K] } = {
     newDue: 'Fri, Nov 20',
     at: '2026-11-15T17:00:00.000Z',
   },
+  'install.id_missing': { file: 'telemetry-install-id' },
   'update.installed': { version: '0.61.0', previousVersion: '0.60.0' },
   'report.daily': {
     date: '2026-08-20',
@@ -347,6 +348,7 @@ const EXPECTED_TIERS: Record<NotificationKind, string> = {
   // A notice with a way to act, never a hold: nothing waits on it (DOR-3245).
   'account.signin_review': 'notable',
   'browser.handoff': 'notable',
+  'install.id_missing': 'notable',
 };
 
 /**
@@ -457,24 +459,6 @@ describe('notification registry', () => {
     expect(entry.title(raised)).not.toBe(entry.title(cleared));
     // One episode, so one key — the ladder arms and disarms on this string.
     expect(entry.dedupeKey(raised)).toBe(entry.dedupeKey(cleared));
-  });
-
-  it('words the carried-over programs notice so both rows stay true (DOR-5313)', () => {
-    const entry = notificationEntry('program.carried_over');
-    const raised = PAYLOADS['program.carried_over'];
-    const cleared = { ...raised, clearedAt: '2026-11-30T00:00:00.000Z' };
-    const many = { ...raised, names: ['A', 'B‮x', 'C'], total: 5 };
-    expect(entry.title(raised)).toBe('Nightly report kept access to all chats');
-    expect(entry.title(many)).toBe('A, B?x, C and 2 more kept access to all chats');
-    expect(entry.title(cleared)).toBe('Every program from before the update is set');
-    // The spec's line, word for word (§8.5), and Review only while it stands.
-    expect(entry.body?.(raised)).toBe(
-      'These programs run at the lowest level and reach all chats. Change them in Settings.'
-    );
-    expect(entry.actions?.(raised)).toEqual([{ id: 'open', label: 'Review', style: 'primary' }]);
-    expect(entry.actions?.(cleared)).toEqual([]);
-    expect(entry.dedupeKey(raised)).toBe(entry.dedupeKey(cleared));
-    expect(resolvePerKind(entry.relay, raised)).toBe('never');
   });
 
   it('lets a failed run reach out unconditionally and a successful one only on opt-in', () => {

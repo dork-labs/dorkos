@@ -27,6 +27,8 @@
  *   allow list is too long for its approval card (DOR-4455).
  * - `extensions/isolation/notices/extension-stopped-notice.ts`: an extension that runs
  *   separately stopped on its own (DOR-4785).
+ * - `emitters/install-id-missing.ts`: the install's id file is missing after agents
+ *   were folded from it, so some agents and connections are paused (DOR-5604).
  *
  * @module services/notifications/declared-entries
  */
@@ -103,6 +105,10 @@ import {
   type ExtensionStoppedPayloads,
 } from '../extensions/isolation/notices/extension-stopped-notice.js';
 import {
+  INSTALL_ID_MISSING_ENTRIES,
+  type InstallIdMissingPayloads,
+} from './emitters/install-id-missing.js';
+import {
   RESTART_NOTICE_ENTRIES,
   WORK_NOT_STARTED_ENTRIES,
   type RestartNoticePayloads,
@@ -133,6 +139,7 @@ export interface DeclaredPayloads
     ExtensionStoppedPayloads,
     WorkNotStartedPayloads,
     RestartNoticePayloads,
+    InstallIdMissingPayloads,
     SpendingPayloads {}
 
 /** Every declared entry, spread into the registry's `ENTRIES`. */
@@ -158,6 +165,7 @@ export const DECLARED_ENTRIES = {
   ...EXTENSION_STOPPED_ENTRIES,
   ...WORK_NOT_STARTED_ENTRIES,
   ...RESTART_NOTICE_ENTRIES,
+  ...INSTALL_ID_MISSING_ENTRIES,
   ...SPENDING_ENTRIES,
 };
 
@@ -189,5 +197,6 @@ export const DECLARED_WIRED_KINDS = [
   'extension.stopped',
   'extension.work_not_started',
   'turn.restarted',
+  'install.id_missing',
   ...SPENDING_NOTIFICATION_KINDS,
 ] as const;

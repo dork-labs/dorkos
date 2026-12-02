@@ -73,7 +73,7 @@ async function agentDirWithRuntime(runtime: string): Promise<string> {
   await writeFile(
     join(dir, '.dork', 'agent.json'),
     JSON.stringify({
-      id: 'agent-ana',
+      id: '01JQXYZANAAGENT00000000000',
       name: 'ana',
       runtime,
       registeredAt: new Date().toISOString(),

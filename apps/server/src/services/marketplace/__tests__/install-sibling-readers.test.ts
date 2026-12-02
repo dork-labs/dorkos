@@ -100,6 +100,8 @@ const NOT_READING_INSTALLS: Record<string, string> = {
     'lists only its own generated plugin roots under {dorkHome}/cache/extensions/skill-plugins, never an install or skills root',
   'apps/server/src/services/runtimes/claude-code/shell-guard/shell-check.ts':
     'lists a folder a shell command names only to tell whether a secret would land or be read there; it loads nothing from it',
+  'apps/server/src/startup/steps/boot-upgrades/agent-id-fold/stores.ts':
+    "lists Relay's mailboxes to move an old agent id's mail, never an install or skills root",
   'apps/server/src/services/harness/skills-watcher.ts':
     'lists a skills root only to notice change; a sibling appearing triggers a projection, whose scanner skips it',
 };

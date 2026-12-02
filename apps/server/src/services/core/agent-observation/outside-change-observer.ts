@@ -43,6 +43,7 @@
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { readThroughFold } from '@dorkos/shared/agent-id-fold';
 
 /** The agent a manifest path belongs to. */
 export interface ObservedAgentRef {
@@ -247,7 +248,8 @@ export class OutsideChangeObserver<V, C> {
         const snapshots = await this.load();
         const now = this.deps.canonical(value);
         const serialized = JSON.stringify(now);
-        const last = snapshots.get(agentId);
+        // A snapshot still under an agent's old name is its last-seen value (DOR-5604).
+        const last = readThroughFold(snapshots, agentId);
         if (last === serialized) {
           // A save that failed earlier is retried, so a restart does not
           // compare against a stale file and report the same edit twice.

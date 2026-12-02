@@ -121,7 +121,7 @@ class CcaShapedResponder implements AdapterRegistryLike {
 function makeManifest(): AgentManifest {
   return {
     workspace: { mode: 'home' },
-    id: 'agent-backend',
+    id: '01JQXYZAGENTBACKEND0000000',
     name: 'backend-bot',
     description: 'Backend engineering agent',
     runtime: 'claude-code',
@@ -215,7 +215,10 @@ describe('A2A gateway through the real RelayCore', () => {
   it('accumulates streamed text and completes + persists the task', async () => {
     await buildHarness({ chunks: ['Hello ', 'from ', 'the agent.'] });
 
-    const response = await rpc('message/send', sendParams('Say hello.', 'agent-backend'));
+    const response = await rpc(
+      'message/send',
+      sendParams('Say hello.', '01JQXYZAGENTBACKEND0000000')
+    );
     expect(response.error).toBeUndefined();
 
     const task = response.result as LegacyTask;
@@ -236,13 +239,18 @@ describe('A2A gateway through the real RelayCore', () => {
     });
     expect(historyTexts).toContain('user:Say hello.');
     expect(historyTexts).toContain('agent:Hello from the agent.');
-    expect(loaded.metadata).toEqual(expect.objectContaining({ agentId: 'agent-backend' }));
+    expect(loaded.metadata).toEqual(
+      expect.objectContaining({ agentId: '01JQXYZAGENTBACKEND0000000' })
+    );
   });
 
   it('propagates a streamed error as a failed task with the real message', async () => {
     await buildHarness({ chunks: ['partial '], errorMessage: 'SDK session crashed' });
 
-    const response = await rpc('message/send', sendParams('Do work.', 'agent-backend'));
+    const response = await rpc(
+      'message/send',
+      sendParams('Do work.', '01JQXYZAGENTBACKEND0000000')
+    );
     expect(response.error).toBeUndefined();
 
     const task = response.result as LegacyTask;

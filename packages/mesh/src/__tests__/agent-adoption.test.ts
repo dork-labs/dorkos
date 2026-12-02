@@ -89,7 +89,7 @@ describe('MeshCore.onAgentAdopted', () => {
   it('fires once for an agent the scan adopts for the first time', async () => {
     const base = await makeTempDir();
     const home = path.join(base, 'ana');
-    await seedAgent(home, makeManifest({ id: '01ANA0000000000000000000A', displayName: 'Ana' }));
+    await seedAgent(home, makeManifest({ id: '01ANA0000000000000000000A0', displayName: 'Ana' }));
 
     const mesh = new MeshCore({ db, defaultScanRoot: base, logger: quietLogger() });
     const adopted = vi.fn();
@@ -99,7 +99,7 @@ describe('MeshCore.onAgentAdopted', () => {
 
     expect(adopted).toHaveBeenCalledTimes(1);
     expect(adopted).toHaveBeenCalledWith({
-      id: '01ANA0000000000000000000A',
+      id: '01ANA0000000000000000000A0',
       name: 'ana',
       displayName: 'Ana',
       // The directory rides along: the rooms domain keys on it.
@@ -112,7 +112,7 @@ describe('MeshCore.onAgentAdopted', () => {
   it('stays silent when a later scan re-sees an agent it already knows', async () => {
     const base = await makeTempDir();
     const home = path.join(base, 'ana');
-    await seedAgent(home, makeManifest({ id: '01ANA0000000000000000000A' }));
+    await seedAgent(home, makeManifest({ id: '01ANA0000000000000000000A0' }));
 
     const mesh = new MeshCore({ db, defaultScanRoot: base, logger: quietLogger() });
     const adopted = vi.fn();
@@ -134,7 +134,7 @@ describe('MeshCore.onAgentAdopted', () => {
     const base = await makeTempDir();
     const primary = path.join(base, 'repo');
     const worktree = path.join(base, 'worktrees', 'one');
-    const manifest = makeManifest({ id: '01ANA0000000000000000000A' });
+    const manifest = makeManifest({ id: '01ANA0000000000000000000A0' });
     for (const dir of [primary, worktree]) await seedAgent(dir, manifest);
 
     const mesh = new MeshCore({ db, defaultScanRoot: base, logger: quietLogger() });
@@ -155,7 +155,7 @@ describe('MeshCore.onAgentAdopted', () => {
     const base = await makeTempDir();
     const oldHome = path.join(base, 'old');
     const newHome = path.join(base, 'new');
-    const manifest = makeManifest({ id: '01ANA0000000000000000000A' });
+    const manifest = makeManifest({ id: '01ANA0000000000000000000A0' });
     await seedAgent(oldHome, manifest);
 
     const mesh = new MeshCore({ db, defaultScanRoot: base, logger: quietLogger() });
@@ -178,8 +178,8 @@ describe('MeshCore.onAgentAdopted', () => {
 
   it('a throwing callback costs neither the other callbacks nor the rest of the scan', async () => {
     const base = await makeTempDir();
-    await seedAgent(path.join(base, 'ana'), makeManifest({ id: '01ANA0000000000000000000A' }));
-    await seedAgent(path.join(base, 'bo'), makeManifest({ id: '01BOB0000000000000000000B' }));
+    await seedAgent(path.join(base, 'ana'), makeManifest({ id: '01ANA0000000000000000000A0' }));
+    await seedAgent(path.join(base, 'bo'), makeManifest({ id: '01B0B0000000000000000000B0' }));
 
     const mesh = new MeshCore({ db, defaultScanRoot: base, logger: quietLogger() });
     const broken = vi.fn(() => {
@@ -196,8 +196,8 @@ describe('MeshCore.onAgentAdopted', () => {
     expect(broken).toHaveBeenCalledTimes(2);
     expect(healthy).toHaveBeenCalledTimes(2);
     expect(healthy.mock.calls.map(([agent]) => agent.id).sort()).toEqual([
-      '01ANA0000000000000000000A',
-      '01BOB0000000000000000000B',
+      '01ANA0000000000000000000A0',
+      '01B0B0000000000000000000B0',
     ]);
 
     // Both agents still registered: a thrown reaction costs no registration.
@@ -227,7 +227,7 @@ describe('MeshCore.onAgentAdopted', () => {
   it('does not fire for syncFromDisk — the creation paths that call it notify for themselves', async () => {
     const base = await makeTempDir();
     const home = path.join(base, 'ana');
-    await seedAgent(home, makeManifest({ id: '01ANA0000000000000000000A' }));
+    await seedAgent(home, makeManifest({ id: '01ANA0000000000000000000A0' }));
 
     const mesh = new MeshCore({ db, defaultScanRoot: base, logger: quietLogger() });
     const adopted = vi.fn();

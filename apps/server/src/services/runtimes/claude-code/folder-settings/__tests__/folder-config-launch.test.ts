@@ -47,7 +47,7 @@ import { _internal as cardWait } from '../../../../core/approvals/computer-asks/
 import { readFolderConfigParts } from '../folder-config-pin.js';
 import { pinRegisteredFolderConfigsOnce } from '../pin-folder-configs.js';
 
-const AGENT = { id: '01AGENT', name: 'Marketing' };
+const AGENT = { id: '01AGENT0000000000000000000', name: 'Marketing' };
 const HOOK = { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'x' }] }] };
 let root: string;
 let home: string;

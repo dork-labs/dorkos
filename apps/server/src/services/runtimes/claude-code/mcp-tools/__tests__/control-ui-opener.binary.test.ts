@@ -33,7 +33,10 @@ import type { PermissionModeId, StreamEvent } from '@dorkos/shared/types';
 import { composeRegistry } from '../../../../core/capabilities/index.js';
 import { peekCanvasService, setCanvasService } from '../../../../canvas/index.js';
 import { uiDomain } from '../../../../session/browser-seat/ui-capabilities.js';
-import { runtimeDocMcpFixture } from '../../../../canvas/doc-channel/__tests__/runtime-doc-mcp-fixture.js';
+import {
+  DOC_FIXTURE_AGENT_ID,
+  runtimeDocMcpFixture,
+} from '../../../../canvas/doc-channel/__tests__/runtime-doc-mcp-fixture.js';
 import { resolveBundledClaudeBinary } from '../../sdk/sdk-utils.js';
 import { ClaudeConnectorTurnContext } from '../../connector-turn-context.js';
 import { createCanUseTool } from '../../messaging/interactive-handlers.js';
@@ -313,14 +316,14 @@ describe.skipIf(BINARY === null)('real Claude Code: control_ui then configure_do
     expect(configureResult).toBeDefined();
     expect(configureResult).not.toContain('OPENER_REQUIRED');
     expect(JSON.parse(configureResult!)).toEqual({ configured: true });
-    expect(channel?.openerAgentId).toBe('agent-1');
+    expect(channel?.openerAgentId).toBe(DOC_FIXTURE_AGENT_ID);
     expect(channel?.declaration).toMatchObject({ routes: [{ id: 'own-route' }] });
   }, 90_000);
 
   it('a held turn below Full still binds the opener, and configure asks a person', async () => {
     const { session, pageDoc, channel, configureResult } = await runTurn('held');
     expect(pageDoc).toBeDefined();
-    expect(channel?.openerAgentId).toBe('agent-1');
+    expect(channel?.openerAgentId).toBe(DOC_FIXTURE_AGENT_ID);
     // Configure never ran: a card was up for it when the turn stopped, and
     // nothing was declared. (The CLI reports the stopped card as its result.)
     expect(configureResult ?? '').not.toContain('configured');

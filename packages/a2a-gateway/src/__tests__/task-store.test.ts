@@ -39,7 +39,7 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     },
     history: [buildMessage({ role: Role.ROLE_USER, text: 'Hello agent', messageId: 'msg-001' })],
     artifacts: [makeArtifact()],
-    metadata: { agentId: 'agent-backend', custom: 'value' },
+    metadata: { agentId: '01JQXYZAGENTBACKEND0000000', custom: 'value' },
     ...overrides,
   };
 }
@@ -137,7 +137,7 @@ describe('SqliteTaskStore', () => {
 
       const loaded = await store.load(task.id, ctx);
       expect(loaded!.metadata).toEqual({
-        agentId: 'agent-backend',
+        agentId: '01JQXYZAGENTBACKEND0000000',
         custom: 'value',
       });
     });

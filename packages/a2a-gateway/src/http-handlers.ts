@@ -33,6 +33,7 @@ import {
   formatSSEEvent,
 } from '@a2a-js/sdk';
 import { ContentTypeNotSupportedError } from '@a2a-js/sdk/errors';
+import { wireAgent } from './wire-agent.js';
 import {
   DefaultRequestHandler,
   JsonRpcTransportHandler,
@@ -300,7 +301,7 @@ export function createA2aGateway(deps: A2aGatewayDeps): A2aGateway {
     json(AgentCard.toJSON(generateFleetCard(agentRegistry.list(), config)));
 
   const agentCard = (agentId: string): Response => {
-    const agent = agentRegistry.get(agentId);
+    const agent = wireAgent(agentRegistry, agentId);
     if (!agent) return json({ error: 'Agent not found' }, 404);
     return json(AgentCard.toJSON(generateAgentCard(agent, config)));
   };
@@ -425,7 +426,7 @@ export function createA2aGateway(deps: A2aGatewayDeps): A2aGateway {
     request: Request,
     options?: A2aRpcOptions
   ): Promise<Response> => {
-    const agent = agentRegistry.get(agentId);
+    const agent = wireAgent(agentRegistry, agentId);
     if (!agent) {
       return rpcError(
         404,

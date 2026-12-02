@@ -148,8 +148,9 @@ export function seedAgentFace(agentId: string, chosen?: AgentFaceChoice): AgentF
     // Truthiness, not `??`: an empty string is not a face somebody chose, it is
     // a field that was cleared or never filled. Treating `''` as a choice is how
     // an agent ends up with a blank avatar that no picker can explain.
-    color: chosen?.color || AGENT_COLOR_PRESETS[colorIndex].hex,
-    icon: chosen?.icon || AGENT_EMOJI_SET[iconIndex],
+    // The modulo keeps both indexes in range, so each lookup is defined.
+    color: chosen?.color || AGENT_COLOR_PRESETS[colorIndex]!.hex,
+    icon: chosen?.icon || AGENT_EMOJI_SET[iconIndex]!,
   };
 }
 

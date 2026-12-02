@@ -29,7 +29,7 @@ const fixtureServer = fixtureTarget.server;
 function makeManifest(overrides: Partial<AgentManifest> = {}): AgentManifest {
   return {
     workspace: { mode: 'home' },
-    id: '01HZB1AGENTULID0000001',
+    id: '01HZB1AGENTV11D00000010000',
     name: 'backend-bot',
     description: 'An expert in REST API design',
     runtime: 'claude-code',
@@ -45,7 +45,7 @@ function makeManifest(overrides: Partial<AgentManifest> = {}): AgentManifest {
 }
 
 const AGENT_ALPHA = makeManifest({
-  id: '01HZB1ALPHA000000000001',
+  id: '01HZB1A1PHA000000000001000',
   name: 'alpha-agent',
   description: 'Alpha does code review',
   capabilities: ['code-review', 'linting'],
@@ -53,7 +53,7 @@ const AGENT_ALPHA = makeManifest({
 });
 
 const AGENT_BETA = makeManifest({
-  id: '01HZB1BETA0000000000001',
+  id: '01HZB1BETA0000000000001000',
   name: 'beta-agent',
   description: '',
   runtime: 'cursor',
@@ -223,14 +223,14 @@ describe('A2A routes', () => {
 
       expect(skills).toHaveLength(2);
 
-      const alphaSkill = skills.find((s: { id: string }) => s.id === '01HZB1ALPHA000000000001');
+      const alphaSkill = skills.find((s: { id: string }) => s.id === '01HZB1A1PHA000000000001000');
       expect(alphaSkill).toBeDefined();
       expect(alphaSkill.name).toBe('alpha-agent');
       expect(alphaSkill.description).toBe('Alpha does code review');
       expect(alphaSkill.tags).toContain('claude-code');
       expect(alphaSkill.tags).toContain('platform');
 
-      const betaSkill = skills.find((s: { id: string }) => s.id === '01HZB1BETA0000000000001');
+      const betaSkill = skills.find((s: { id: string }) => s.id === '01HZB1BETA0000000000001000');
       expect(betaSkill).toBeDefined();
       expect(betaSkill.name).toBe('beta-agent');
     });
@@ -356,7 +356,7 @@ describe('A2A routes', () => {
 
     it('returns empty skills when agent has no capabilities', async () => {
       const noCaps = makeManifest({
-        id: '01HZB1NOCAPS00000000001',
+        id: '01HZB1N0CAPS00000000001000',
         name: 'nocaps-agent',
         capabilities: [],
       });

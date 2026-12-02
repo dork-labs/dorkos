@@ -732,8 +732,8 @@ export async function createAgentWorkspace(
  *
  * A parked `.dork/uninstalled-agent.json` (an earlier uninstall of this same
  * package) is restored as `agent.json` first when none is there; any parked
- * copy left is then removed, so it can never go stale beside a manifest git
- * kept in place. A readable manifest is adopted; an unreadable one throws,
+ * copy left is then removed. A readable manifest is adopted, a non-ULID id folded and shipped
+ * `localNames` dropped (DOR-5604; DOR-5611 will mint instead); an unreadable one throws,
  * because it is the only copy of that agent's identity and must never be
  * written over.
  *

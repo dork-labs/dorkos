@@ -13470,8 +13470,10 @@ export interface components {
             callBudgetRemaining: number;
         };
         AgentManifest: {
-            /** @description ULID assigned at registration */
+            /** @description ULID assigned at registration (DOR-5604) */
             id: string;
+            /** @description The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it. */
+            localNames?: string[];
             name: string;
             /**
              * @description Human-readable display name. Falls back to name (slug) when absent.
@@ -14813,7 +14815,7 @@ export interface components {
             meta?: string;
         };
         /** @enum {string} */
-        NotificationKind: "step-up.remote-refused" | "ask.pending" | "schedule.parked" | "schedule.armed_by_agent" | "approval.pending" | "session.error" | "turn.completed" | "run.completed" | "dm.received" | "mention.received" | "agent.note" | "dead-letter.created" | "agent.unreachable" | "signin.required" | "update.installed" | "report.daily" | "account.limited" | "account.reset" | "credits.refused" | "extension.approval" | "extension.decision" | "extension.stopped" | "extension.work_not_started" | "turn.restarted" | "community.owner-replacement" | "community.teammate-limit" | "community.teammate-limits-reset" | "spending.near-limit" | "spending.limit-reached" | "spending.meter-reset" | "browser.handoff" | "heartbeat.credits-offer" | "connector.destructive_pending" | "connector.destructive_executed" | "connector.access_narrowed" | "connector.write_available" | "mcp-server.tool_added" | "mcp-server.reserved_name" | "web.new_device" | "computer.duplicate" | "signin.check_added" | "signin.check_removed" | "agent.secret_files" | "agent.folder_rules_too_long" | "program.carried_over" | "account.signin_review" | "shell.check_down" | "report.undelivered" | "todo.changed";
+        NotificationKind: "step-up.remote-refused" | "ask.pending" | "schedule.parked" | "schedule.armed_by_agent" | "approval.pending" | "session.error" | "turn.completed" | "run.completed" | "dm.received" | "mention.received" | "agent.note" | "dead-letter.created" | "agent.unreachable" | "signin.required" | "update.installed" | "report.daily" | "account.limited" | "account.reset" | "credits.refused" | "extension.approval" | "extension.decision" | "extension.stopped" | "extension.work_not_started" | "turn.restarted" | "community.owner-replacement" | "community.teammate-limit" | "community.teammate-limits-reset" | "spending.near-limit" | "spending.limit-reached" | "spending.meter-reset" | "browser.handoff" | "heartbeat.credits-offer" | "connector.destructive_pending" | "connector.destructive_executed" | "connector.access_narrowed" | "connector.write_available" | "mcp-server.tool_added" | "mcp-server.reserved_name" | "web.new_device" | "computer.duplicate" | "signin.check_added" | "signin.check_removed" | "agent.secret_files" | "agent.folder_rules_too_long" | "program.carried_over" | "account.signin_review" | "shell.check_down" | "report.undelivered" | "todo.changed" | "install.id_missing";
         /** @enum {string} */
         NotificationTier: "blocking" | "notable" | "quiet";
         NotificationSubject: {
@@ -15266,8 +15268,10 @@ export interface components {
         RegisterAgentRequest: {
             path: string;
             overrides?: {
-                /** @description ULID assigned at registration */
+                /** @description ULID assigned at registration (DOR-5604) */
                 id?: string;
+                /** @description The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it. */
+                localNames?: string[];
                 name?: string;
                 /**
                  * @description Human-readable display name. Falls back to name (slug) when absent.
@@ -49994,8 +49998,10 @@ export interface operations {
                 content: {
                     "application/json": {
                         agents: {
-                            /** @description ULID assigned at registration */
+                            /** @description ULID assigned at registration (DOR-5604) */
                             id: string;
+                            /** @description The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it. */
+                            localNames?: string[];
                             name: string;
                             /**
                              * @description Human-readable display name. Falls back to name (slug) when absent.
@@ -53364,8 +53370,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        /** @description ULID assigned at registration */
+                        /** @description ULID assigned at registration (DOR-5604) */
                         id: string;
+                        /** @description The id this agent had before DorkOS gave it a ULID. Only DorkOS writes it. */
+                        localNames?: string[];
                         name: string;
                         /**
                          * @description Human-readable display name. Falls back to name (slug) when absent.
@@ -64206,7 +64214,7 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     kind: "registered-agent";
-                    /** @description ULID assigned at registration */
+                    /** @description ULID assigned at registration (DOR-5604) */
                     agentId: string;
                 };
             };

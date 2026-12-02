@@ -12,6 +12,8 @@ import { agents } from '@dorkos/db';
 import type { Db } from '@dorkos/db';
 import type { AgentManifest, AgentRuntime } from '@dorkos/shared/mesh-schemas';
 import { EffortLevelSchema } from '@dorkos/shared/schemas';
+import { foldAgentId } from '@dorkos/shared/agent-id-fold';
+import { AGENT_ID_PATTERN } from '@dorkos/shared/dork-ref';
 import { computeHealthStatus } from './health.js';
 
 // === Types ===
@@ -41,8 +43,10 @@ export interface AgentListFilters {
  *   caller (the discovery layer) has to go and read the incumbent's manifest
  *   before it can tell a theft from a genuine move — and a scan must not abort
  *   on either.
+ * - `awaiting-fold` — the directory's row is still under the old name this id
+ *   was folded from (DOR-5604), so nothing was written: the boot fold moves it.
  */
-export type UpsertResult = 'registered' | 'duplicate-id';
+export type UpsertResult = 'registered' | 'duplicate-id' | 'awaiting-fold';
 
 /**
  * One committed change to an agent's IDENTITY — the facts a roster draws with.
@@ -228,6 +232,9 @@ export class AgentRegistry {
 
     // Check for path conflict: different agent ID at same path
     const existingAtPath = this.getByPath(agent.projectPath);
+    // A row still under the name this id was folded from is waiting for its boot
+    // move (DOR-5604): taking its place would orphan every row filed under it.
+    if (existingAtPath && this.awaitsFold(existingAtPath.id, agent.id)) return 'awaiting-fold';
     if (existingAtPath && existingAtPath.id !== agent.id) {
       // Fires its own `removed`: that row is genuinely gone, and a roster
       // drawing it has to stop.
@@ -260,8 +267,8 @@ export class AgentRegistry {
       model: agent.model ?? null,
       effort: agent.effort ?? null,
       account: agent.account ?? null,
-      reportsTo: agent.reportsTo ?? null,
-      createdBy: agent.createdBy ?? null,
+      reportsTo: this.agentRef(agent.reportsTo),
+      createdBy: this.agentRef(agent.createdBy),
       updatedAt: now,
       status: 'active' as const, // Re-registration clears unreachable
     };
@@ -290,8 +297,8 @@ export class AgentRegistry {
         model: agent.model ?? null,
         effort: agent.effort ?? null,
         account: agent.account ?? null,
-        reportsTo: agent.reportsTo ?? null,
-        createdBy: agent.createdBy ?? null,
+        reportsTo: this.agentRef(agent.reportsTo),
+        createdBy: this.agentRef(agent.createdBy),
         registeredAt: agent.registeredAt,
         updatedAt: now,
       })
@@ -346,7 +353,8 @@ export class AgentRegistry {
    * @param newPath - Absolute path the agent now lives at.
    * @returns `true` when the row was moved, `false` when no agent carries that id.
    */
-  relocate(id: string, newPath: string): boolean {
+  relocate(name: string, newPath: string): boolean {
+    const id = this.idOf(name);
     const existing = this.get(id);
     if (!existing) return false;
     if (existing.projectPath === newPath) return true;
@@ -390,13 +398,50 @@ export class AgentRegistry {
   }
 
   /**
-   * Look up an agent by ULID.
+   * The id a name stands for here (DOR-5604): the row with exactly that id when
+   * there is one (a ULID, or an old name whose move has not landed yet), else
+   * the old name folded.
+   */
+  private idOf(name: string): string {
+    if (AGENT_ID_PATTERN.test(name)) return name;
+    if (this.db.select({ id: agents.id }).from(agents).where(eq(agents.id, name)).get()) {
+      return name;
+    }
+    return foldAgentId(name) ?? name;
+  }
+
+  /** Whether `oldId` is a name not yet moved to `newId` by the boot fold. */
+  private awaitsFold(oldId: string, newId: string): boolean {
+    return !AGENT_ID_PATTERN.test(oldId) && foldAgentId(oldId) === newId;
+  }
+
+  /**
+   * An agent reference as a row keeps it: an old agent name an agent file still
+   * carries (`reportsTo`, `createdBy`) becomes that agent's id; anything else,
+   * a person's account included, is kept as written.
+   */
+  private agentRef(value: string | null | undefined): string | null {
+    if (!value || AGENT_ID_PATTERN.test(value)) return value ?? null;
+    const folded = foldAgentId(value);
+    if (!folded) return value;
+    return this.db.select({ id: agents.id }).from(agents).where(eq(agents.id, folded)).get()
+      ? folded
+      : value;
+  }
+
+  /**
+   * Look up an agent by ULID. A local door: an id that is not one is folded the
+   * way its `agent.json` was (DOR-5604), so an old name finds its agent.
    *
-   * @param id - The agent's ULID
+   * @param id - The agent's ULID, or the name it had before its id was folded
    * @returns The agent entry, or undefined if not found
    */
   get(id: string): AgentRegistryEntry | undefined {
-    const rows = this.db.select().from(agents).where(eq(agents.id, id)).all();
+    const rows = this.db
+      .select()
+      .from(agents)
+      .where(eq(agents.id, this.idOf(id)))
+      .all();
     const row = rows[0];
     return row ? this.rowToEntry(row) : undefined;
   }
@@ -449,7 +494,8 @@ export class AgentRegistry {
    * @param partial - Fields to update
    * @returns `true` if the agent was updated, `false` if not found
    */
-  update(id: string, partial: Partial<AgentRegistryEntry>): boolean {
+  update(name: string, partial: Partial<AgentRegistryEntry>): boolean {
+    const id = this.idOf(name);
     const existing = this.get(id);
     if (!existing) return false;
 
@@ -475,8 +521,8 @@ export class AgentRegistry {
         model: merged.model ?? null,
         effort: merged.effort ?? null,
         account: merged.account ?? null,
-        reportsTo: merged.reportsTo ?? null,
-        createdBy: merged.createdBy ?? null,
+        reportsTo: this.agentRef(merged.reportsTo),
+        createdBy: this.agentRef(merged.createdBy),
         updatedAt: now,
       })
       .where(eq(agents.id, id))
@@ -502,7 +548,8 @@ export class AgentRegistry {
    * @param id - The agent's ULID
    * @returns `true` if the agent was removed, `false` if not found
    */
-  remove(id: string): boolean {
+  remove(name: string): boolean {
+    const id = this.idOf(name);
     const existing = this.options.onIdentityChange ? this.get(id) : undefined;
     const result = this.db.delete(agents).where(eq(agents.id, id)).run();
     if (result.changes > 0) {
@@ -544,7 +591,11 @@ export class AgentRegistry {
    * @returns The agent entry with health fields, or undefined if not found
    */
   getWithHealth(id: string): AgentHealthEntry | undefined {
-    const rows = this.db.select().from(agents).where(eq(agents.id, id)).all();
+    const rows = this.db
+      .select()
+      .from(agents)
+      .where(eq(agents.id, this.idOf(id)))
+      .all();
     const row = rows[0];
     return row ? this.rowToHealthEntry(row) : undefined;
   }

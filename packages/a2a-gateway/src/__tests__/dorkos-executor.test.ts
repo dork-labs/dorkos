@@ -7,31 +7,11 @@ import type { AgentRegistryEntry } from '@dorkos/mesh';
 import type { Logger } from '@dorkos/shared/logger';
 import { AGENT_CANCEL_SUBJECT_PREFIX, A2A_GATEWAY_PRINCIPAL } from '@dorkos/shared/relay-schemas';
 import { DorkOSAgentExecutor } from '../dorkos-executor.js';
+import { ID, makeAgent } from './executor-fixtures.js';
 
 // ---------------------------------------------------------------------------
 // Mocks & Helpers
 // ---------------------------------------------------------------------------
-
-/** Create a minimal AgentRegistryEntry for testing. */
-function makeAgent(overrides: Partial<AgentRegistryEntry> = {}): AgentRegistryEntry {
-  return {
-    workspace: { mode: 'home' },
-    id: 'agent-01',
-    name: 'Test Agent',
-    description: 'A test agent',
-    runtime: 'claude-code' as AgentRegistryEntry['runtime'],
-    capabilities: ['code-review'],
-    behavior: { responseMode: 'always' },
-    personaEnabled: true,
-    namespace: 'default',
-    registeredAt: '2026-01-01T00:00:00Z',
-    registeredBy: 'mesh',
-    projectPath: '/projects/test',
-    scanRoot: '/projects',
-    mcpServers: [],
-    ...overrides,
-  };
-}
 
 /** Create a minimal A2A Message for testing. */
 function makeUserMessage(overrides: Partial<Message> = {}): Message {
@@ -49,7 +29,7 @@ function makeRequestContext(
     userMessage?: Message;
     metadata?: Record<string, unknown>;
     /**
-     * Target agent for the message metadata. Defaults to `'agent-01'` because
+     * Target agent for the message metadata. Defaults to `ID.a01` because
      * the Express routing layer now guarantees a target reaches the executor;
      * pass `null` to omit it and exercise the missing-target path.
      */
@@ -59,7 +39,7 @@ function makeRequestContext(
 ): RequestContext {
   const metadata =
     overrides.metadata ??
-    (overrides.agentId === null ? undefined : { agentId: overrides.agentId ?? 'agent-01' });
+    (overrides.agentId === null ? undefined : { agentId: overrides.agentId ?? ID.a01 });
   const msg = overrides.userMessage ?? makeUserMessage(metadata ? { metadata } : {});
   return {
     taskId: overrides.taskId ?? 'task-123',
@@ -290,7 +270,7 @@ describe('DorkOSAgentExecutor', () => {
 
   describe('initial Task event', () => {
     it('publishes a Task event before any status-update', async () => {
-      const ctx = makeRequestContext({ metadata: { agentId: 'agent-01' } });
+      const ctx = makeRequestContext({ metadata: { agentId: ID.a01 } });
 
       await startTurn(ctx, eventBus);
 
@@ -317,7 +297,7 @@ describe('DorkOSAgentExecutor', () => {
       await startTurn(ctx, eventBus);
 
       const [task] = taskEvents(eventBus);
-      expect(task!.metadata).toEqual(expect.objectContaining({ agentId: 'agent-01' }));
+      expect(task!.metadata).toEqual(expect.objectContaining({ agentId: ID.a01 }));
     });
 
     it('re-emits the stored task snapshot (not a fresh submitted task) for follow-up turns', async () => {
@@ -327,7 +307,7 @@ describe('DorkOSAgentExecutor', () => {
         status: { state: TaskState.TASK_STATE_WORKING, message: undefined, timestamp: undefined },
         history: [makeUserMessage(), makeUserMessage({ messageId: 'msg-002' })],
         artifacts: [],
-        metadata: { agentId: 'agent-01' },
+        metadata: { agentId: ID.a01 },
       };
       const ctx = makeRequestContext({ task: existingTask });
 
@@ -359,11 +339,11 @@ describe('DorkOSAgentExecutor', () => {
 
   describe('agent resolution', () => {
     it('resolves agent from userMessage metadata.agentId', async () => {
-      const ctx = makeRequestContext({ metadata: { agentId: 'agent-01' } });
+      const ctx = makeRequestContext({ metadata: { agentId: ID.a01 } });
 
       await startTurn(ctx, eventBus);
 
-      expect(registry.get).toHaveBeenCalledWith('agent-01');
+      expect(registry.get).toHaveBeenCalledWith(ID.a01);
     });
 
     it('resolves agent from task metadata when message metadata is absent', async () => {
@@ -373,13 +353,13 @@ describe('DorkOSAgentExecutor', () => {
           id: 'task-123',
           contextId: 'ctx-456',
           status: { state: TaskState.TASK_STATE_WORKING, message: undefined, timestamp: undefined },
-          metadata: { agentId: 'agent-01' },
+          metadata: { agentId: ID.a01 },
         },
       });
 
       await startTurn(ctx, eventBus);
 
-      expect(registry.get).toHaveBeenCalledWith('agent-01');
+      expect(registry.get).toHaveBeenCalledWith(ID.a01);
     });
 
     it('fails with a missing-target diagnostic when no agentId is provided (never guesses)', async () => {
@@ -428,14 +408,14 @@ describe('DorkOSAgentExecutor', () => {
 
   describe('Relay publish', () => {
     it('publishes to relay.agent.{namespace}.{agentId}', async () => {
-      registry = makeRegistry([makeAgent({ id: 'agent-42', namespace: 'production' })]);
+      registry = makeRegistry([makeAgent({ id: ID.a42, namespace: 'production' })]);
       buildExecutor();
-      const ctx = makeRequestContext({ metadata: { agentId: 'agent-42' } });
+      const ctx = makeRequestContext({ metadata: { agentId: ID.a42 } });
 
       await startTurn(ctx, eventBus);
 
       expect(relay.publish).toHaveBeenCalledWith(
-        'relay.agent.production.agent-42',
+        'relay.agent.production.01JQXYZAGENT4200000000000A',
         expect.any(Object),
         expect.any(Object)
       );
@@ -449,7 +429,7 @@ describe('DorkOSAgentExecutor', () => {
       await startTurn(ctx, eventBus);
 
       expect(relay.publish).toHaveBeenCalledWith(
-        'relay.agent.default.agent-01',
+        'relay.agent.default.01JQXYZAGENT0100000000000A',
         expect.any(Object),
         expect.any(Object)
       );
@@ -496,7 +476,7 @@ describe('DorkOSAgentExecutor', () => {
           id: 'task-123',
           contextId: 'ctx-456',
           status: { state: TaskState.TASK_STATE_WORKING, message: undefined, timestamp: undefined },
-          metadata: { agentId: 'agent-01' },
+          metadata: { agentId: ID.a01 },
         },
       });
       await startTurn(ctx2, secondBus);
@@ -889,7 +869,7 @@ describe('DorkOSAgentExecutor', () => {
               message: undefined,
               timestamp: undefined,
             },
-            metadata: { agentId: 'agent-01' },
+            metadata: { agentId: ID.a01 },
           },
         }),
         makeEventBus()
@@ -918,7 +898,7 @@ describe('DorkOSAgentExecutor', () => {
               message: undefined,
               timestamp: undefined,
             },
-            metadata: { agentId: 'agent-01' },
+            metadata: { agentId: ID.a01 },
           },
         }),
         makeEventBus()
@@ -1008,7 +988,7 @@ describe('DorkOSAgentExecutor', () => {
                 message: undefined,
                 timestamp: undefined,
               },
-              metadata: { agentId: 'agent-01' },
+              metadata: { agentId: ID.a01 },
             },
           }),
           followUpBus
@@ -1112,24 +1092,24 @@ describe('DorkOSAgentExecutor', () => {
 
     it('prefers message metadata agentId over task metadata agentId', async () => {
       registry = makeRegistry([
-        makeAgent({ id: 'msg-agent', name: 'Message Agent' }),
-        makeAgent({ id: 'task-agent', name: 'Task Agent' }),
+        makeAgent({ id: '01JQXYZMSGAGENT00000000000', name: 'Message Agent' }),
+        makeAgent({ id: '01JQXYZTASKAGENT0000000000', name: 'Task Agent' }),
       ]);
       buildExecutor();
 
       const ctx = makeRequestContext({
-        metadata: { agentId: 'msg-agent' },
+        metadata: { agentId: '01JQXYZMSGAGENT00000000000' },
         task: {
           id: 'task-123',
           contextId: 'ctx-456',
           status: { state: TaskState.TASK_STATE_WORKING, message: undefined, timestamp: undefined },
-          metadata: { agentId: 'task-agent' },
+          metadata: { agentId: '01JQXYZTASKAGENT0000000000' },
         },
       });
 
       await startTurn(ctx, eventBus);
 
-      expect(registry.get).toHaveBeenCalledWith('msg-agent');
+      expect(registry.get).toHaveBeenCalledWith('01JQXYZMSGAGENT00000000000');
     });
   });
 });

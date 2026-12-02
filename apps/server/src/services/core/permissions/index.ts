@@ -194,9 +194,10 @@ export function narrowingContext(
  * and the permission pages use goes through this, so none of them can honour
  * a folder's settings as written.
  *
- * A screened agent's file is then held to what a person set (DOR-3107): key by
- * key, the stricter of the file and the person-set record wins, so an agent
- * that edits its own file can tighten itself and never loosen itself.
+ * Pending or screened, an agent's file is then held to what a person set
+ * (DOR-3107): key by key, the stricter of the file and the person-set record
+ * wins, so an agent that edits its own file can tighten itself and never
+ * loosen itself.
  *
  * @param read - The underlying reader.
  * @param deps - The arrival record, the person-set record, the path-to-agent
@@ -217,10 +218,14 @@ export function narrowingReader(
     // file was never screened, so it follows the defaults.
     if (!agentId) return undefined;
     const stored = await read(agentPath);
-    if (deps.arrivals.isPending(agentId)) {
-      return narrowArrivedPermissions(stored, deps.context()).kept;
-    }
-    return stricterPermissions(stored, deps.personSet.get(agentId), deps.context());
+    const context = deps.context();
+    // A pending agent keeps only what is stricter than the defaults, and still
+    // answers to what a person set: an agent held by a fold that could not
+    // finish has a floor (DOR-5604), a real arrival has none yet.
+    const own = deps.arrivals.isPending(agentId)
+      ? narrowArrivedPermissions(stored, context).kept
+      : stored;
+    return stricterPermissions(own, deps.personSet.get(agentId), context);
   };
 }
 

@@ -94,7 +94,10 @@ export class ReportsToChain {
    */
   private lookup(id: string | null | undefined, source: ManagerSource): ManagerRef | null {
     if (!id) return null;
-    if (this.deps.getAgent(id)) return { kind: 'agent', accountId: id, source };
+    // The agent's own id, so an old name a file still carries (DOR-5604) is
+    // stored, compared and addressed as the id the agent has now.
+    const agent = this.deps.getAgent(id);
+    if (agent) return { kind: 'agent', accountId: agent.id, source };
     const person = this.deps.personAccountId(id);
     return person ? { kind: 'person', accountId: person, source } : null;
   }
@@ -135,10 +138,10 @@ export class ReportsToChain {
   resolveManager(agentId: string): ManagerRef {
     const agent = this.deps.getAgent(agentId);
     if (!agent) return this.owner();
-    const explicit = agent.reportsTo === agentId ? null : this.lookup(agent.reportsTo, 'reportsTo');
-    if (explicit) return explicit;
-    const creator = agent.createdBy === agentId ? null : this.lookup(agent.createdBy, 'createdBy');
-    if (creator) return creator;
+    const explicit = this.lookup(agent.reportsTo, 'reportsTo');
+    if (explicit && explicit.accountId !== agent.id) return explicit;
+    const creator = this.lookup(agent.createdBy, 'createdBy');
+    if (creator && creator.accountId !== agent.id) return creator;
     // DOR-2755: the project lead, then the group lead, go here once they exist.
     return this.owner();
   }
@@ -153,8 +156,9 @@ export class ReportsToChain {
    * @param agentId - The agent's mesh id.
    */
   resolveChainPerson(agentId: string): ManagerRef {
-    const seen: string[] = [agentId];
-    let current = agentId;
+    const start = this.deps.getAgent(agentId)?.id ?? agentId;
+    const seen: string[] = [start];
+    let current = start;
     for (;;) {
       const manager = this.resolveManager(current);
       if (manager.kind === 'person') return manager;
@@ -180,14 +184,17 @@ export class ReportsToChain {
    */
   wouldCreateCycle(agentId: string, newManagerId: string | null): boolean {
     if (newManagerId === null) return false;
-    if (newManagerId === agentId) return true;
+    // Compared as the ids the agents have now, so an old name cannot hide a loop.
+    const self = this.deps.getAgent(agentId)?.id ?? agentId;
+    const target = this.lookup(newManagerId, 'reportsTo')?.accountId ?? newManagerId;
+    if (target === self) return true;
     const seen = new Set<string>();
-    let current: string = newManagerId;
+    let current: string = target;
     while (this.deps.getAgent(current) && !seen.has(current)) {
       seen.add(current);
       const manager = this.resolveManager(current);
       if (manager.kind === 'person') return false;
-      if (manager.accountId === agentId) return true;
+      if (manager.accountId === self) return true;
       current = manager.accountId;
     }
     return false;

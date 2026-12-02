@@ -38,12 +38,16 @@ describe('PermissionObserver', () => {
 
   /** The permission events about the agent, newest first. */
   async function history() {
-    return (await listPermissionHistory(world.activity, { agentId: 'agent-ana', limit: 50 }))
-      .entries;
+    return (
+      await listPermissionHistory(world.activity, {
+        agentId: '01JQXYZAGENTANA00000000000',
+        limit: 50,
+      })
+    ).entries;
   }
 
   /** The id registered at `agentPath`; a test re-registers by changing it. */
-  let registeredId = 'agent-ana';
+  let registeredId = '01JQXYZAGENTANA00000000000';
   let activity: { emit: (event: never) => Promise<void> };
   const snapshotDir = () => path.join(root, 'dork-home', 'permissions');
 
@@ -72,7 +76,7 @@ describe('PermissionObserver', () => {
     fs.writeFileSync(
       path.join(agentPath, '.dork', 'agent.json'),
       JSON.stringify({
-        id: 'agent-ana',
+        id: '01JQXYZAGENTANA00000000000',
         name: 'ana',
         description: '',
         runtime: 'claude-code',
@@ -86,7 +90,7 @@ describe('PermissionObserver', () => {
       })
     );
     world = createPermissionWorld({ preset: 'careful' });
-    registeredId = 'agent-ana';
+    registeredId = '01JQXYZAGENTANA00000000000';
     activity = world.activity;
     observer = newObserver();
     read = observedPermissionReader(observer);
@@ -99,7 +103,7 @@ describe('PermissionObserver', () => {
         setRuntimeTrustStop: () => false,
       },
       agents: {
-        list: () => [{ id: 'agent-ana', name: 'Ana', projectPath: agentPath }],
+        list: () => [{ id: '01JQXYZAGENTANA00000000000', name: 'Ana', projectPath: agentPath }],
         readPermissions: read,
         writePermissions: (_id, next) =>
           observer.writing(agentPath, next, async () => editFile(next)),
@@ -142,7 +146,7 @@ describe('PermissionObserver', () => {
         attribution: 'outside',
         changes: [
           {
-            target: { kind: 'agent', agentId: 'agent-ana' },
+            target: { kind: 'agent', agentId: '01JQXYZAGENTANA00000000000' },
             key: { kind: 'area', area: 'rooms' },
             before: 'blocked',
             after: 'allowed',
@@ -169,7 +173,7 @@ describe('PermissionObserver', () => {
   it("does not report DorkOS's own write as an outside change", async () => {
     await read(agentPath);
     await service.setAgent(
-      'agent-ana',
+      '01JQXYZAGENTANA00000000000',
       { areas: { rooms: 'ask' }, surface: 'agent-page' },
       { attribution: 'local-trust', actorType: 'user', actorLabel: 'Someone on this computer' }
     );
@@ -195,16 +199,16 @@ describe('PermissionObserver', () => {
     await read(agentPath);
     editFile({ areas: { rooms: 'allowed' } });
 
-    const page = await service.getAgent('agent-ana');
+    const page = await service.getAgent('01JQXYZAGENTANA00000000000');
     expect(page.areas.find((a) => a.id === 'rooms')?.changedOutsideAt).toEqual(expect.any(String));
 
     // A person's change through DorkOS takes the mark away again.
     await service.setAgent(
-      'agent-ana',
+      '01JQXYZAGENTANA00000000000',
       { areas: { rooms: 'ask' }, surface: 'agent-page' },
       { attribution: 'local-trust', actorType: 'user', actorLabel: 'Someone on this computer' }
     );
-    const after = await service.getAgent('agent-ana');
+    const after = await service.getAgent('01JQXYZAGENTANA00000000000');
     expect(after.areas.find((a) => a.id === 'rooms')?.changedOutsideAt).toBeNull();
   });
 
@@ -216,7 +220,7 @@ describe('PermissionObserver', () => {
     const stale = deferred<AgentPermissions | undefined>();
     const inFlight = observer.readObserved(agentPath, () => stale.promise);
     await service.setAgent(
-      'agent-ana',
+      '01JQXYZAGENTANA00000000000',
       { areas: { rooms: 'ask' }, surface: 'agent-page' },
       { attribution: 'local-trust', actorType: 'user', actorLabel: 'Someone on this computer' }
     );
@@ -227,7 +231,9 @@ describe('PermissionObserver', () => {
 
     const events = await history();
     expect(events.map((e) => e.metadata.attribution)).toEqual(['local-trust']);
-    expect((await service.getAgent('agent-ana')).areas[0]!.changedOutsideAt).toBeNull();
+    expect(
+      (await service.getAgent('01JQXYZAGENTANA00000000000')).areas[0]!.changedOutsideAt
+    ).toBeNull();
   });
 
   it('still records the change when the last-seen record cannot be saved', async () => {
@@ -276,9 +282,9 @@ describe('PermissionObserver', () => {
       snapshotFile: path.join(snapshotDir(), 'multi.json'),
       agentAt: (p) =>
         p === agentPath
-          ? { id: 'agent-ana', name: 'Ana' }
+          ? { id: '01JQXYZAGENTANA00000000000', name: 'Ana' }
           : p === otherPath
-            ? { id: 'agent-bo', name: 'Bo' }
+            ? { id: '01JQXYZAGENTB0000000000000', name: 'Bo' }
             : undefined,
       areaOfAction: () => 'rooms',
       read: async () => undefined,

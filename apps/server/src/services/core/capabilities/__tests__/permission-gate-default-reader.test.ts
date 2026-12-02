@@ -24,7 +24,7 @@ describe('the permission gate before it is wired', () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'gate-default-'));
     dirs.push(dir);
     await writeManifest(dir, {
-      id: '01JKGATEDEFAULT00000000000',
+      id: '01JKGATEDEFAV1T00000000000',
       name: 'early',
       description: '',
       runtime: 'claude-code',

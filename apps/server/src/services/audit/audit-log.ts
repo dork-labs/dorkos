@@ -36,8 +36,6 @@
  *
  * @module services/audit/audit-log
  */
-import { createHash } from 'node:crypto';
-import { ulid } from 'ulidx';
 import {
   activityEvents,
   and,
@@ -61,135 +59,29 @@ import type {
   AuditChange,
   AuditEvent,
   AuditLinks,
-  AuditOperation,
-  AuditOutcome,
   AuditSource,
-  AuditTarget,
   AuditVerifyResult,
-  AuditVisibility,
 } from '@dorkos/shared/audit-schemas';
 import { logger } from '../../lib/logger.js';
-import { canonicalJson } from './canonical-json.js';
-import { redactAuditText, redactChange } from './audit-redaction.js';
+import {
+  appendAuditRow,
+  computeAuditHash,
+  GENESIS_HASH,
+  MEMBER_MARKS,
+  type AuditInput,
+  type AuditRow,
+} from './audit-append.js';
 import { markAuditScopeRecorded } from './audit-context.js';
 import { escapeLike, OWNER_READER, readableBy, type AuditReader } from './visibility.js';
 import type { AuditLogPage, AuditLogQuery, AuditLogTimelineQuery } from './audit-page.js';
 
-/** What the first row links to: 64 zeros. */
-export const GENESIS_HASH = '0'.repeat(64);
-
 /** How many trailing rows the startup check walks. */
 const STARTUP_TAIL_ROWS = 1_000;
-
-/** What a caller hands {@link AuditLog.record}. The log fills in the rest. */
-export interface AuditInput {
-  /** When it happened; defaults to now. */
-  at?: string;
-  /** Who acted. */
-  actor: AuditActor;
-  /** Who the actor was acting for. */
-  onBehalfOf?: AuditEvent['onBehalfOf'];
-  /** Which credential acted, hashed. */
-  credential?: AuditEvent['credential'];
-  /** Where it came in. */
-  source: AuditSource;
-  /** `domain.verb`. */
-  action: string;
-  /** The broad kind of operation. */
-  operation: AuditOperation;
-  /** What was acted on, or `null` for nothing in particular. */
-  target?: AuditTarget | null;
-  /** How it came out. */
-  outcome: AuditOutcome;
-  /** A short error. */
-  error?: string;
-  /** What changed. */
-  change?: AuditChange[];
-  /** Why, when the actor said. */
-  reason?: string;
-  /** Records elsewhere this event points at. */
-  links?: AuditLinks;
-  /** One plain line for the app. */
-  summary: string;
-  /** Who may read it; defaults to `space`. */
-  visibility?: AuditVisibility;
-  /** Account ids, required when `visibility` is `participants`. */
-  participants?: string[];
-  /**
-   * `'outside'` for an allowed call by a caller the member directory made no member of
-   * (spec `member-checks` §7.2), set only from the gate's answer; absent for a member.
-   * Any other value is refused: the row is not written.
-   */
-  member?: 'outside';
-}
-
-/** The only value the member mark may hold (closed, spec `member-checks` §7.2). */
-const MEMBER_MARKS: readonly string[] = ['outside'];
 
 /** Something that wants to know an event landed, as it landed. */
 export type AuditObserver = (event: AuditEvent) => void;
 
-type AuditRow = typeof auditEvents.$inferSelect;
-
-/** JSON for a nullable column: `null` stays SQL NULL. */
-function json(value: unknown): string | null {
-  return value === undefined ? null : canonicalJson(value);
-}
-
-/**
- * The object a row's hash is computed over: every stored column except `hash`,
- * keyed by its SQL column name, `actor_program_id` and `member` only when set (so a
- * row written before either column existed keeps its hash). Spelled out rather
- * than derived, because this list IS the contract a verifier implements.
- *
- * @param row - The row as stored.
- */
-export function hashInput(row: Omit<AuditRow, 'hash'>): Record<string, unknown> {
-  return {
-    seq: row.seq,
-    id: row.id,
-    at: row.at,
-    space_id: row.spaceId,
-    actor_id: row.actorId,
-    actor_kind: row.actorKind,
-    actor_name: row.actorName,
-    ...(row.actorProgramId !== null ? { actor_program_id: row.actorProgramId } : {}),
-    on_behalf_of: row.onBehalfOf,
-    credential: row.credential,
-    source: row.source,
-    session_id: row.sessionId,
-    action: row.action,
-    operation: row.operation,
-    target_type: row.targetType,
-    target_id: row.targetId,
-    target_name: row.targetName,
-    container_id: row.containerId,
-    outcome: row.outcome,
-    error: row.error,
-    change: row.change,
-    reason: row.reason,
-    links: row.links,
-    summary: row.summary,
-    visibility: row.visibility,
-    participants: row.participants,
-    // Keyed only when set, never as null: a row without the mark hashes byte for byte
-    // as every row did before the column existed (member-checks §7.2).
-    ...(row.member !== null ? { member: row.member } : {}),
-    prev_hash: row.prevHash,
-  };
-}
-
-/**
- * Compute a row's link in the chain.
- *
- * @param row - The row as stored, without its own hash.
- * @returns Lowercase hex SHA-256.
- */
-export function computeAuditHash(row: Omit<AuditRow, 'hash'>): string {
-  return createHash('sha256')
-    .update(row.prevHash + canonicalJson(hashInput(row)), 'utf8')
-    .digest('hex');
-}
+export { computeAuditHash, GENESIS_HASH, hashInput, type AuditInput } from './audit-append.js';
 
 /** Parse a JSON column back, or `undefined` when it is NULL. */
 function parse<T>(value: string | null): T | undefined {
@@ -276,63 +168,7 @@ export class AuditLog {
   record(input: AuditInput): AuditEvent | undefined {
     let row: AuditRow;
     try {
-      const visibility = input.visibility ?? 'space';
-      if (visibility === 'participants' && !input.participants?.length) {
-        throw new Error('a participants-only event must name its participants');
-      }
-      if (input.member !== undefined && !MEMBER_MARKS.includes(input.member)) {
-        throw new Error('a member mark may only be outside');
-      }
-      const target = input.target ?? null;
-      row = this.db.transaction(
-        (tx) => {
-          const last = tx
-            .select({ seq: auditEvents.seq, hash: auditEvents.hash })
-            .from(auditEvents)
-            .orderBy(desc(auditEvents.seq))
-            .limit(1)
-            .get();
-          const unhashed: Omit<AuditRow, 'hash'> = {
-            seq: (last?.seq ?? 0) + 1,
-            id: ulid(),
-            at: input.at ?? new Date().toISOString(),
-            spaceId: null,
-            actorId: input.actor.accountId,
-            actorKind: input.actor.kind,
-            actorName: input.actor.name,
-            actorProgramId: input.actor.kind === 'program' ? input.actor.programId : null,
-            onBehalfOf: input.onBehalfOf?.length ? json(input.onBehalfOf) : null,
-            credential: json(input.credential),
-            source: canonicalJson(input.source),
-            sessionId: input.source.sessionId ?? null,
-            action: input.action,
-            operation: input.operation,
-            targetType: target?.type ?? null,
-            // A target's id is swept like its name: a runtime tool's target is
-            // a command line, which can carry a key in either. A contract for
-            // every caller: an id holding a credential-shaped run (32+ hex,
-            // a known token prefix) is stored with that run redacted, so never
-            // key a lookup on such an id.
-            targetId: target ? redactAuditText(target.id) : null,
-            targetName: target?.name !== undefined ? redactAuditText(target.name) : null,
-            containerId: target?.containerId ?? null,
-            outcome: input.outcome,
-            error: input.error !== undefined ? redactAuditText(input.error) : null,
-            change: input.change?.length ? json(redactChange(input.change)) : null,
-            reason: input.reason !== undefined ? redactAuditText(input.reason) : null,
-            links: input.links ? json(input.links) : null,
-            summary: redactAuditText(input.summary),
-            visibility,
-            participants: visibility === 'participants' ? json(input.participants) : null,
-            member: input.member ?? null,
-            prevHash: last?.hash ?? GENESIS_HASH,
-          };
-          const stored: AuditRow = { ...unhashed, hash: computeAuditHash(unhashed) };
-          tx.insert(auditEvents).values(stored).run();
-          return stored;
-        },
-        { behavior: 'immediate' }
-      );
+      row = this.db.transaction((tx) => appendAuditRow(tx, input), { behavior: 'immediate' });
     } catch (err) {
       logger.warn('[Audit] Failed to record an audit event', { err, action: input.action });
       return undefined;

@@ -64,7 +64,7 @@ it('RT-MCP-01: executes registry projections through the real authenticated list
     bindingId: 'binding',
     runtime: 'doe',
     canonicalSessionId: 'session',
-    agentId: 'agent',
+    agentId: '01JQXYZDEAGENT000000000000',
     agentPath: '/agent',
     canonicalCwd: '/desk',
   });

@@ -54,7 +54,7 @@ async function stageAgent(options: { nope?: boolean } = {}): Promise<PreviewAgen
   await writeFile(
     path.join(dork, 'agent.json'),
     JSON.stringify({
-      id: '01JAGENT0000000000000000',
+      id: '01JAGENT000000000000000000',
       name: 'harbor-scout',
       displayName: 'Harbor Scout',
       description: 'Watches the docks.',
@@ -76,7 +76,7 @@ async function stageAgent(options: { nope?: boolean } = {}): Promise<PreviewAgen
     '---\ndescription: Tide times\n---\nSix and eighteen.\n',
     'utf8'
   );
-  return { id: '01JAGENT0000000000000000', home: testHome(agentDir), cwd: agentDir };
+  return { id: '01JAGENT000000000000000000', home: testHome(agentDir), cwd: agentDir };
 }
 
 beforeEach(async () => {

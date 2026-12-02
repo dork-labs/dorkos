@@ -238,6 +238,11 @@ export const NOTIFICATION_KINDS = [
   'report.undelivered',
   /** An agent moved or dropped a promise it made to a person, with its reason (DOR-3034). */
   'todo.changed',
+  /**
+   * This install's id file is missing or can't be read after agents were folded from it
+   * (DOR-5604), so the fold is off and some agents and connections are paused until it is back.
+   */
+  'install.id_missing',
 ] as const;
 
 /** What the app shows about DorkOS's check on agents' shell commands (DOR-3300). */

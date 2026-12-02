@@ -164,7 +164,7 @@ describe('editing HEARTBEAT.md through DorkOS', () => {
     const dir = join(root, 'agent');
     await mkdir(join(dir, '.dork'), { recursive: true });
     const manifest: AgentManifest = {
-      id: 'AGENT1',
+      id: '01JQXYZAGENT10000000000000',
       name: 'juno',
       description: '',
       runtime: 'claude-code',

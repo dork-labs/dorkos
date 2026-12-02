@@ -47,7 +47,7 @@ describe('refreshUntouchedTemplates', () => {
     const dir = path.join(dorkHome, 'agents', slug);
     await fs.mkdir(path.join(dir, '.dork'), { recursive: true });
     await writeManifest(dir, {
-      id: '01JTEMPLATEREFRESH00000000',
+      id: '01JTEMP1ATEREFRESH00000000',
       name: slug,
       ...(displayName ? { displayName } : {}),
       runtime: 'claude-code',

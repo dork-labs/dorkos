@@ -88,7 +88,7 @@ beforeEach(async () => {
   harness.spies.createAgentWorkspace.mockImplementation(async (input: unknown) => {
     const opts = input as { directory: string; name: string; displayName?: string };
     const manifest = {
-      id: 'agent-from-package',
+      id: '01JQXYZAGENTFR0MPACKAGE000',
       name: opts.name,
       ...(opts.displayName ? { displayName: opts.displayName } : {}),
       runtime: 'claude-code',

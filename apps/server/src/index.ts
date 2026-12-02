@@ -69,6 +69,10 @@ import { registerClaudeCodeFacts } from './startup/register-claude-code-facts.js
 import { openConfigAndDatabase } from './startup/steps/config-and-database.js';
 import { raiseExistingChatsOnBoot } from './startup/steps/boot-upgrades/raise-existing-chats.js';
 import { recordKeptFromAutoMovesOnBoot } from './startup/steps/boot-upgrades/record-kept-from-auto-moves.js';
+import {
+  finishAgentIdFoldOnBoot,
+  foldAgentIdsOnBoot,
+} from './startup/steps/boot-upgrades/fold-agent-ids.js';
 import { recordCodexTrustedFoldersOnBoot } from './startup/steps/codex-trusted-folders.js';
 import { applyDmViewUpgradeOnBoot } from './startup/steps/boot-upgrades/apply-dm-view-upgrade.js';
 import { startSecretFileScanOnBoot } from './startup/steps/secret-file-scan.js';
@@ -203,10 +207,13 @@ async function start() {
     });
   }
   logger.info(`[DB] Consolidated database ready at ${dbPath}`);
+  // Before anything reads an agent id: rows first, then what is on disk (DOR-5604).
+  await foldAgentIdsOnBoot(refs, { db, dorkHome });
   const upToCoreStores = { ...upToDatabase, ...(await wireCoreStores(refs, upToDatabase)) };
+  const heldAgentIds = await finishAgentIdFoldOnBoot(refs, upToCoreStores);
   const upToSessionServices = {
     ...upToCoreStores,
-    ...(await wireSessionServices(refs, upToCoreStores)),
+    ...(await wireSessionServices(refs, { ...upToCoreStores, heldAgentIds })),
   };
   const upToRuntimes = {
     ...upToSessionServices,

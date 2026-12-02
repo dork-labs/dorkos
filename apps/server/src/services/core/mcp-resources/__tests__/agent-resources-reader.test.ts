@@ -50,7 +50,7 @@ beforeAll(async () => {
     workspace: { mode: 'home' },
     projectPath: path.join(root, name),
   });
-  SCOUT = whole('01JXSCOUT00000000000000000', 'scout');
+  SCOUT = whole('01JXSC0VT00000000000000000', 'scout');
   RANGER = whole('01JXRANGER0000000000000000', 'ranger');
   const agents = [SCOUT, RANGER];
   deps = {

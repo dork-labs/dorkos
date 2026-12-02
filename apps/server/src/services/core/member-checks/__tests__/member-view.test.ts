@@ -238,7 +238,7 @@ describe('the tool lists a member is shown', () => {
     bindingId: 'binding-example',
     runtime: 'opencode',
     canonicalSessionId: 'session-example',
-    agentId: 'agent-example',
+    agentId: '01JQXYZEXAMPEAGENT0000000A',
     agentPath: AGENT.agentPath,
     canonicalCwd: '/made-up/work',
   });

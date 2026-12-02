@@ -34,7 +34,7 @@ import { AGENT_DEFAULTS_CHANGED_OUTSIDE_REASON } from '../../schedule-permission
 import { initAgentExecutionWrites } from '../../../core/agent-observation/agent-execution-writes.js';
 import { updateAgentManifest } from '../../../core/operator/agent-updater.js';
 
-const AGENT_ID = 'agent-warden';
+const AGENT_ID = '01JQXYZAGENTWARDEN00000000';
 
 interface Emitted {
   eventType: string;

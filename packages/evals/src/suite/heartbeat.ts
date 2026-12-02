@@ -137,7 +137,11 @@ function seedAgent(name: string, description: string) {
   return async (sandbox: EvalSandbox): Promise<void> => {
     const manifest: AgentManifest = {
       workspace: { mode: 'home' },
-      id: `01JQXYZEVALHEARTBEAT${name.toUpperCase().padEnd(6, '0').slice(0, 6)}`,
+      id: `01JQXYZEVA1HEARTBEAT${name
+        .toUpperCase()
+        .replace(/[^0-9A-HJKMNP-TV-Z]/g, '0')
+        .padEnd(6, '0')
+        .slice(0, 6)}`,
       name,
       displayName: name.charAt(0).toUpperCase() + name.slice(1),
       description,

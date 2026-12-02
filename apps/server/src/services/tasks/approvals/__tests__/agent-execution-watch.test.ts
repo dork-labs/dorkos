@@ -110,11 +110,11 @@ describe('startAgentExecutionWatch', () => {
   it('gives every registered agent a baseline at boot, followed or not', async () => {
     // Purpose: an agent first seen after an edit would carry the edit in as its
     // baseline, silently. An agent nobody follows yet can gain a follower later.
-    const lonely = await addAgent('agent-lonely');
+    const lonely = await addAgent('01JQXYZAGENT10NE1Y00000000');
     await watch.checkAll();
-    expect(baselines()).toEqual(['agent-lonely']);
+    expect(baselines()).toEqual(['01JQXYZAGENT10NE1Y00000000']);
 
-    const task = follower('agent-lonely');
+    const task = follower('01JQXYZAGENT10NE1Y00000000');
     await editFile(lonely, { model: 'claude-opus-4' });
     await watch.checkAll();
 
@@ -123,26 +123,26 @@ describe('startAgentExecutionWatch', () => {
   });
 
   it('forgets an agent that leaves, so a later agent under its id starts fresh', async () => {
-    const leaving = await addAgent('agent-leaving');
+    const leaving = await addAgent('01JQXYZAGENT1EAV1NG0000000');
     await watch.checkAgent(leaving);
 
-    await watch.forget('agent-leaving');
+    await watch.forget('01JQXYZAGENT1EAV1NG0000000');
 
     expect(baselines()).toEqual([]);
   });
 
   it('gives an agent a baseline when a schedule of its is approved', async () => {
     // Purpose: the last line of defence for an agent nothing else looked at.
-    await addAgent('agent-new');
+    await addAgent('01JQXYZAGENTNEW00000000000');
 
-    follower('agent-new');
+    follower('01JQXYZAGENTNEW00000000000');
 
-    await vi.waitFor(() => expect(baselines()).toEqual(['agent-new']));
+    await vi.waitFor(() => expect(baselines()).toEqual(['01JQXYZAGENTNEW00000000000']));
   });
 
   it('answers what the check before a fire read, for the run to use', async () => {
-    const projectPath = await addAgent('agent-fire');
-    const task = follower('agent-fire');
+    const projectPath = await addAgent('01JQXYZAGENTF1RE0000000000');
+    const task = follower('01JQXYZAGENTF1RE0000000000');
     await watch.checkAll();
 
     expect(await watch.beforeScheduledFire(task)).toEqual({

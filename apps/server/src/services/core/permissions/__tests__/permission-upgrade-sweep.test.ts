@@ -23,10 +23,15 @@ import {
 } from '../permission-upgrade-sweep.js';
 import { createPermissionWorld } from './permission-fixtures.js';
 
+/** A made-up agent id for a folder name: every agent id is a ULID (DOR-5604). */
+function agentIdOf(name: string): string {
+  return `01JQXYZ${name.toUpperCase().replace(/[^0-9A-HJKMNP-TV-Z]/g, '0')}`.padEnd(26, '0');
+}
+
 /** A minimal manifest file body, with whatever extra fields a test needs. */
 function manifestBody(id: string, extra: Record<string, unknown>) {
   return {
-    id,
+    id: agentIdOf(id),
     name: id,
     description: '',
     runtime: 'claude-code',

@@ -153,7 +153,7 @@ function meshWithAgent(agentPath: string): AgentRegistryPort {
   return {
     getByPath: (cwd: string) =>
       cwd === agentPath
-        ? { id: '01JAGENT0000000000000000', name: 'researcher', displayName: 'Researcher' }
+        ? { id: '01JAGENT000000000000000000', name: 'researcher', displayName: 'Researcher' }
         : undefined,
     listWithPaths: () => [],
     updateLastSeen: () => {},
@@ -190,7 +190,7 @@ describe('the dorkos tool server on a Codex turn', () => {
     await writeFile(
       path.join(agentDir, '.dork', 'agent.json'),
       JSON.stringify({
-        id: '01JAGENT0000000000000000',
+        id: '01JAGENT000000000000000000',
         name: 'researcher',
         description: 'Reads things carefully.',
         runtime: 'codex',
@@ -381,7 +381,7 @@ describe('the dorkos tool server on a Codex turn', () => {
           description: 'test',
           prompt: 'Read mail',
           filePath,
-          agentId: '01JAGENT0000000000000000',
+          agentId: '01JAGENT000000000000000000',
           runtime: 'codex',
         });
         store.approvals.patchAgentModeColumn(task.id, {
