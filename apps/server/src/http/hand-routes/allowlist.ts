@@ -283,6 +283,12 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     reason: 'A multipart file handed to a viewed browser.',
   },
   {
+    method: 'POST',
+    path: '/api/browser-viewers/:viewerId/frame',
+    category: 'bytes',
+    reason: "A viewed browser's next frame as JPEG bytes, or 204 when none is ready.",
+  },
+  {
     method: 'ALL',
     path: '/api/extensions/media/:ticket',
     category: 'bytes',

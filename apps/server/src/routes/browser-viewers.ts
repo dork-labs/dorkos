@@ -1,6 +1,7 @@
 /**
- * Owner-only, this-computer-only app-view protocol, deliberately absent from the developer OpenAPI catalog:
- * API keys/programs cannot use it. Person inputs use six finite guarded verbs.
+ * Owner-only, this-computer-only app-view protocol, described only in the internal part of the API
+ * document (`services/core/openapi/browser-viewers-openapi.ts`): API keys/programs cannot use it.
+ * Person inputs use six finite guarded verbs.
  */
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -72,7 +73,7 @@ export function createBrowserViewerRoutes(
       return problem(c, 'person_only', {
         detail: 'Turn on sign-in to watch the agent’s browser.',
       });
-    if (/\/(take-over|input|hand-back|copy|paste|files)$/.test(c.req.path) && !inputEnabled()) {
+    if (/\/(take-over|input|hand-back|copies|paste|files)$/.test(c.req.path) && !inputEnabled()) {
       registry.disableInput();
       return problem(c, 'temporarily_unavailable', { detail: 'Browser controls are off.' });
     }
