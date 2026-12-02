@@ -32,6 +32,7 @@ import {
   agentIdFoldConfigured,
   foldAgentId,
   FOLDED_AGENT_ID_PREFIX,
+  keepLiveOldNames,
 } from '@dorkos/shared/agent-id-fold';
 import { writeFileAtomic } from '@dorkos/shared/atomic-write';
 import { MANIFEST_DIR, MANIFEST_FILE, readManifest } from '@dorkos/shared/manifest';
@@ -203,6 +204,8 @@ export function foldAgentIdsInDatabase(db: Db, opts: { dorkHome: string }): Data
       result.failed.push(row.id);
     }
   }
+  // An old name still some agent's own id is that agent's in every record (N-a).
+  keepLiveOldNames([...result.taken, ...result.failed]);
   return result;
 }
 

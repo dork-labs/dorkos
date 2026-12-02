@@ -6,6 +6,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { AccessControl } from '@dorkos/relay';
 import { ExtensionSecretStore } from '../../../../../lib/secret-store/extension-secrets.js';
 import { ArrivalRecord } from '../../../../../services/core/permissions/arrival-record.js';
 import { PersonSetPermissions } from '../../../../../services/core/permissions/person-set-permissions.js';
@@ -15,6 +16,7 @@ import { OLD, readJson, useFoldWorld, writeJson } from './fold-fixture.js';
 
 const world = useFoldWorld();
 const quiet = { warn: () => {} };
+const OTHER = '01JQXYZ0THERAGENT000000000';
 
 /** Run one store's move for the world's fold. */
 async function move(name: string): Promise<void> {
@@ -96,17 +98,51 @@ describe('the permission records', () => {
         logger: quiet,
       }).get(id)
     ).toEqual({ areas: { files: 'blocked' } });
-    expect(
-      new ArrivalRecord({ file: path.join(dir, 'pending-arrivals.json'), logger: quiet }).isPending(
-        id
-      )
-    ).toBe(true);
+    const arrivals = new ArrivalRecord({
+      file: path.join(dir, 'pending-arrivals.json'),
+      logger: quiet,
+    });
+    expect(arrivals.isPending(id)).toBe(true);
+    // The boot retry screens the agent by its id now (N-c).
+    expect(arrivals.pendingIds()).toEqual([id]);
     expect(
       new DeclaredReaders({
         file: path.join(dir, 'declared-outside-readers.json'),
         logger: quiet,
       }).has('agent', id)
     ).toBe(true);
+  });
+
+  it("writes every permission record through the fold, so a person's clear outlasts the next move (S-3)", async () => {
+    const dir = path.join(world().home, 'permissions');
+    const files = {
+      floor: path.join(dir, 'person-set-agent-permissions.json'),
+      pending: path.join(dir, 'pending-arrivals.json'),
+      readers: path.join(dir, 'declared-outside-readers.json'),
+    };
+    // A move that failed left each record under the old name.
+    writeJson(files.floor, { version: 1, agents: { [OLD]: { filesAndCommands: 'autonomy' } } });
+    writeJson(files.pending, [OLD]);
+    writeJson(files.readers, { version: 1, agents: { [OLD]: true }, tasks: {} });
+    const id = world().fold.newId;
+
+    new PersonSetPermissions({ file: files.floor, logger: quiet }).set(id, undefined);
+    new ArrivalRecord({ file: files.pending, logger: quiet }).clear(id);
+    new DeclaredReaders({ file: files.readers, logger: quiet }).clearByPerson('agent', id);
+    // The next start moves each record again.
+    for (const name of [
+      'person-set-agent-permissions.json',
+      'pending-arrivals.json',
+      'declared-outside-readers.json',
+    ]) {
+      await move(name);
+    }
+
+    expect(new PersonSetPermissions({ file: files.floor, logger: quiet }).get(id)).toBeUndefined();
+    expect(new ArrivalRecord({ file: files.pending, logger: quiet }).isPending(id)).toBe(false);
+    expect(new DeclaredReaders({ file: files.readers, logger: quiet }).has('agent', id)).toBe(
+      false
+    );
   });
 });
 
@@ -177,6 +213,20 @@ describe('the grants and secrets', () => {
     expect(readdirSync(to)).toEqual(['Cookies']);
     expect(existsSync(from)).toBe(false);
   });
+
+  it('moves the browser folder over an empty one an earlier start made under the new id (N-b)', async () => {
+    const root = path.join(world().home, 'browser-profiles');
+    const from = path.join(root, `agent-${OLD}`);
+    const to = path.join(root, `agent-${world().fold.newId}`);
+    mkdirSync(from, { recursive: true });
+    mkdirSync(to, { recursive: true });
+    writeFileSync(path.join(from, 'Cookies'), 'made-up');
+
+    await move('browser-profiles/agent-<id>');
+
+    expect(readdirSync(to)).toEqual(['Cookies']);
+    expect(existsSync(from)).toBe(false);
+  });
 });
 
 describe('Relay', () => {
@@ -220,5 +270,24 @@ describe('Relay', () => {
     expect(readJson(path.join(relay, 'bindings.json'))).toEqual({
       bindings: [{ id: 'b', agentId: id }],
     });
+  });
+
+  it("keeps a person's deny binding the new id when the rules could not move (S-1)", async () => {
+    const relay = world().ctx.relayDir;
+    writeJson(path.join(relay, 'access-rules.json'), [
+      { from: 'relay.human.>', to: `relay.agent.helpers.${OLD}`, action: 'deny', priority: 10 },
+    ]);
+    const acl = new AccessControl(relay);
+    try {
+      const id = world().fold.newId;
+      expect(acl.checkAccess('relay.human.console.a', `relay.agent.helpers.${id}`).allowed).toBe(
+        false
+      );
+      expect(acl.checkAccess('relay.human.console.a', `relay.agent.helpers.${OTHER}`).allowed).toBe(
+        true
+      );
+    } finally {
+      acl.close();
+    }
   });
 });

@@ -69,6 +69,7 @@ import {
   NotificationService,
   setNotificationService,
 } from '../../services/notifications/notification-service.js';
+import { raiseInstallIdMissing } from '../../services/notifications/emitters/install-id-missing.js';
 import { PushSubscriptionStore } from '../../services/notifications/push-subscription-store.js';
 import { WebPushChannel } from '../../services/notifications/channels/web-push.js';
 import {
@@ -334,6 +335,8 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
     relay: () => refs.relayChannelDeps,
   });
   setNotificationService(notificationService);
+  // The install's id file went missing after agents were folded from it: say so once (DOR-5604).
+  raiseInstallIdMissing();
 
   // The escalation ladder (spec `notification-system` task 4.3,
   // ADR 260819-234829): what happens when nobody answers. Built beside the

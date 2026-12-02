@@ -32,7 +32,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { readManifest } from '@dorkos/shared/manifest';
-import { namesAgent } from '@dorkos/shared/agent-id-fold';
+import { dropOldNames, namesAgent } from '@dorkos/shared/agent-id-fold';
 import { logger } from '../../../lib/logger.js';
 
 /**
@@ -173,7 +173,9 @@ export class DeclaredReaders {
    * @param id - Its id, the task's {@link taskNameKey}, or the agent's folder.
    */
   clearByPerson(kind: DeclaredReaderKind, id: string): void {
-    if (!this.ids[kind].delete(id)) return;
+    // An agent's mark left under its old name goes too (DOR-5604).
+    const dropped = kind === 'agent' && dropOldNames(this.ids.agent, id);
+    if (!this.ids[kind].delete(id) && !dropped) return;
     this.save();
   }
 }

@@ -22,7 +22,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { AgentPermissions } from '@dorkos/shared/permissions';
-import { readThroughFold } from '@dorkos/shared/agent-id-fold';
+import { dropOldNames, readThroughFold } from '@dorkos/shared/agent-id-fold';
 
 /** Where the record lives, and where to report a failure. */
 export interface PersonSetPermissionsDeps {
@@ -126,6 +126,8 @@ export class PersonSetPermissions {
       this.pending.set(agentId, next);
       return;
     }
+    // Written through the fold: an old name's entry never outlives this write.
+    dropOldNames(this.agents, agentId);
     if (next) this.agents.set(agentId, next);
     else this.agents.delete(agentId);
     this.save();
@@ -141,6 +143,7 @@ export class PersonSetPermissions {
     if (this.seeded) return;
     this.agents = new Map(floors);
     for (const [agentId, next] of this.pending) {
+      dropOldNames(this.agents, agentId);
       if (next) this.agents.set(agentId, next);
       else this.agents.delete(agentId);
     }

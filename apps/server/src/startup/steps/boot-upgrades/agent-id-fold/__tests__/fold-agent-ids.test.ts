@@ -15,13 +15,20 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { agentIdFoldConfigured, installAgentIdFold } from '@dorkos/shared/agent-id-fold';
+import {
+  agentIdFoldConfigured,
+  installAgentIdFold,
+  readThroughFold,
+} from '@dorkos/shared/agent-id-fold';
 import type { CommunityRef } from '@dorkos/shared/community-adapter';
 import { AgentRegistry, MeshCore } from '@dorkos/mesh';
 import { getOrCreateInstanceId, INSTANCE_ID_FILENAME } from '../../../../../lib/instance-id.js';
 import { ExtensionSecretStore } from '../../../../../lib/secret-store/extension-secrets.js';
 import { ArrivalRecord } from '../../../../../services/core/permissions/arrival-record.js';
+import type { NarrowingContext } from '../../../../../services/core/permissions/arrival-narrowing.js';
+import { narrowingReader } from '../../../../../services/core/permissions/index.js';
 import { PersonSetPermissions } from '../../../../../services/core/permissions/person-set-permissions.js';
+import { installIdMissingNotice } from '../../../../../services/notifications/emitters/install-id-missing.js';
 import { ActivityService } from '../../../../../services/activity/activity-service.js';
 import { AuditLog } from '../../../../../services/audit/audit-log.js';
 import { CommunityAgentEnrollmentStore } from '../../../../../services/communities/remote/agent-enrollment-store.js';
@@ -44,6 +51,13 @@ import {
 } from './fold-fixture.js';
 
 const quiet = { warn: () => {} };
+
+/** Trusted preset, Act for everyone: an agent's own Full autonomy is a raise. */
+const TRUSTED: NarrowingContext = {
+  config: { preset: 'trusted', defaults: { areas: {}, actions: {} } },
+  actions: new Map(),
+  globalStop: 'act',
+};
 
 const world = useFoldWorld();
 const fold = (db = world().db) => foldAgentIdsInDatabase(db, { dorkHome: world().home });
@@ -154,6 +168,10 @@ describe('the database half', () => {
       { id: world().fold.newId },
       { id: OLD },
     ]);
+    // A record's entry under the taken agent's id stays its own (N-a).
+    const floors = new Map([[OLD, { filesAndCommands: 'autonomy' }]]);
+    expect(readThroughFold(floors, world().fold.newId)).toBeUndefined();
+    expect(readThroughFold(floors, OLD)).toEqual({ filesAndCommands: 'autonomy' });
   });
 
   it('keeps a failed agent, and its runs, under its old id for the next start (S3)', async () => {
@@ -202,6 +220,8 @@ describe('the install id', () => {
     // Nothing else this run makes one either: telemetry gets an id written nowhere.
     await getOrCreateInstanceId(home);
     expect(existsSync(path.join(home, INSTANCE_ID_FILENAME))).toBe(false);
+    // The person is told which file to put back (S-2; the Inbox row is in its own test).
+    expect(installIdMissingNotice()).toEqual({ file: INSTANCE_ID_FILENAME });
   });
 
   it('makes one on a first start with no folded agent, never over one that is there (N-6)', async () => {
@@ -216,6 +236,7 @@ describe('the install id', () => {
     await getOrCreateInstanceId(home);
     expect(readFileSync(path.join(home, INSTANCE_ID_FILENAME), 'utf-8')).toBe('');
     expect(made).not.toBe('');
+    expect(installIdMissingNotice()).toBeUndefined();
   });
 
   it('folds nothing, and leaves the old agent alone, when the install id cannot be read (S2)', async () => {
@@ -366,7 +387,7 @@ describe('the disk half', () => {
     insertAgent(db, OLD, path.join(home, 'gone'));
     writeJson(path.join(dir, 'person-set-agent-permissions.json'), {
       version: 1,
-      agents: { [OLD]: { areas: { files: 'blocked' } } },
+      agents: { [OLD]: { areas: { connections: 'blocked' }, filesAndCommands: 'ask' } },
     });
     chmodSync(dir, 0o555);
     try {
@@ -377,15 +398,24 @@ describe('the disk half', () => {
       const id = world().fold.newId;
       expect(held).toEqual([id]);
       const file = path.join(dir, 'person-set-agent-permissions.json');
-      expect(new PersonSetPermissions({ file, logger: quiet }).get(id)).toEqual({
-        areas: { files: 'blocked' },
-      });
+      const personSet = new PersonSetPermissions({ file, logger: quiet });
+      const floor = { areas: { connections: 'blocked' }, filesAndCommands: 'ask' };
+      expect(personSet.get(id)).toEqual(floor);
       const arrivals = new ArrivalRecord({
         file: path.join(dir, 'pending-arrivals.json'),
         logger: quiet,
         held,
       });
       expect(arrivals.isPending(id)).toBe(true);
+      // What every reader acts on: the person's floor, never the defaults (R2-M1b).
+      const own = { areas: { connections: 'allowed' }, filesAndCommands: 'autonomy' } as const;
+      const reader = narrowingReader(async () => own, {
+        arrivals,
+        personSet,
+        agentAt: () => id,
+        context: () => TRUSTED,
+      });
+      await expect(reader(home)).resolves.toEqual(floor);
       // Held in memory only: nothing is queued for a screen that would rewrite its file.
       expect(arrivals.pendingIds()).toEqual([]);
       expect(readJson(path.join(home, AGENT_ID_FOLDS_DONE_FILE))).toEqual([]);

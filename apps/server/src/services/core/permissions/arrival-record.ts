@@ -19,7 +19,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { namesAgent } from '@dorkos/shared/agent-id-fold';
+import { dropOldNames, foldAgentId, namesAgent } from '@dorkos/shared/agent-id-fold';
 
 /** What the record needs. */
 export interface ArrivalRecordDeps {
@@ -126,7 +126,9 @@ export class ArrivalRecord {
    */
   clear(agentId: string): void {
     this.recover();
-    if (!this.pending.delete(agentId)) return;
+    // Cleared through the fold: a mark left under its old name goes too.
+    const dropped = dropOldNames(this.pending, agentId);
+    if (!this.pending.delete(agentId) && !dropped) return;
     this.save();
   }
 
@@ -141,8 +143,16 @@ export class ArrivalRecord {
     return [...this.pending].some((id) => namesAgent(id, agentId));
   }
 
-  /** Every agent still waiting for its screen, for a retry at boot. */
+  /**
+   * Every agent still waiting for its screen, for a retry at boot: a mark under
+   * an old name is its agent's id now (N-c), and an agent the fold holds is
+   * never screened, so its file is not rewritten while a record is unmoved.
+   */
   pendingIds(): string[] {
-    return [...this.pending];
+    const ids = [...this.pending].map((id) => {
+      const now = foldAgentId(id);
+      return now !== null && now !== id && namesAgent(id, now) ? now : id;
+    });
+    return [...new Set(ids)].filter((id) => !this.held.has(id));
   }
 }

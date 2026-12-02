@@ -81,6 +81,14 @@ export function forbidInstanceIdCreation(): void {
 }
 
 /**
+ * Whether this run found the id missing after agents were folded from it, so
+ * the fold is off and connections owned by the old id are paused (DOR-5604).
+ */
+export function instanceIdMissing(): boolean {
+  return !creationAllowed;
+}
+
+/**
  * Read the per-install UUID without ever making one: the agent id fold's salt
  * (DOR-5604), which must stay the same for the life of the install.
  *

@@ -33,6 +33,9 @@ export const FOLDED_AGENT_ID_PREFIX = '0000000000';
 
 let foldOnThisInstall: ((id: string) => string) | undefined;
 
+/** Old names that are still an agent's own id: a fold that could not happen. */
+let liveOldNames: ReadonlySet<string> = new Set();
+
 /**
  * Install the fold. Called once by `configureAgentIdFold`; `undefined` removes
  * it (tests only).
@@ -41,6 +44,19 @@ let foldOnThisInstall: ((id: string) => string) | undefined;
  */
 export function installAgentIdFold(fold: ((id: string) => string) | undefined): void {
   foldOnThisInstall = fold;
+  liveOldNames = new Set();
+}
+
+/**
+ * The ids that are not ULIDs and are still some agent's own id this run,
+ * because its fold could not happen (its folded id was taken, or the move
+ * failed). A record's entry under such a name is that agent's, so it never
+ * reads through to the agent its name folds to (review N-a).
+ *
+ * @param names - The live agents' ids that are not ULIDs.
+ */
+export function keepLiveOldNames(names: Iterable<string>): void {
+  liveOldNames = new Set(names);
 }
 
 /** Whether the fold has been installed. */
@@ -111,7 +127,8 @@ export function foldManifestIdentity(raw: unknown): unknown {
 }
 
 /**
- * Whether `key` names `agentId`: it is that id, or an old name that folds to it.
+ * Whether `key` names `agentId`: it is that id, or an old name that folds to
+ * it and is not still another agent's own id (see {@link keepLiveOldNames}).
  * How a record kept by agent id reads through the fold (DOR-5604), so an entry
  * still under the old name applies to the agent whether or not it was moved.
  *
@@ -119,7 +136,9 @@ export function foldManifestIdentity(raw: unknown): unknown {
  * @param agentId - The agent's id now.
  */
 export function namesAgent(key: string, agentId: string): boolean {
-  return key === agentId || (!AGENT_ID_PATTERN.test(key) && foldAgentId(key) === agentId);
+  if (key === agentId) return true;
+  if (AGENT_ID_PATTERN.test(key) || liveOldNames.has(key)) return false;
+  return foldAgentId(key) === agentId;
 }
 
 /**
@@ -133,4 +152,25 @@ export function readThroughFold<T>(record: ReadonlyMap<string, T>, agentId: stri
   if (record.has(agentId)) return record.get(agentId);
   for (const [key, value] of record) if (namesAgent(key, agentId)) return value;
   return undefined;
+}
+
+/**
+ * Drop every key other than `agentId` itself that names it through the fold
+ * (see {@link namesAgent}): what a write does first, so an entry left under an
+ * old name by a move that failed can never read through, or move back, over
+ * what was written under the new id.
+ *
+ * @param keys - The record's keys; a Map or Set, changed in place.
+ * @param agentId - The agent's id now.
+ * @returns Whether a key was dropped.
+ */
+export function dropOldNames(
+  keys: { keys(): Iterable<string>; delete(key: string): boolean },
+  agentId: string
+): boolean {
+  let dropped = false;
+  for (const key of [...keys.keys()]) {
+    if (key !== agentId && namesAgent(key, agentId)) dropped = keys.delete(key) || dropped;
+  }
+  return dropped;
 }

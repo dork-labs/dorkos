@@ -240,12 +240,17 @@ const moveOwnBrowserFolder: Mover = async (ctx, fold) => {
   } catch {
     return;
   }
+  let there: string[] | undefined;
   try {
-    await fs.access(to);
-    return; // Already there; the old folder is left for the person, never merged.
-  } catch {
-    await fs.rename(from, to);
+    there = await fs.readdir(to);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
   }
+  // A folder made empty under the new id after an earlier move failed holds
+  // nothing to lose (N-b); one with anything in it is left, never merged.
+  if (there !== undefined && there.length > 0) return;
+  if (there !== undefined) await fs.rmdir(to);
+  await fs.rename(from, to);
 };
 
 /** A `config.json` list of agent ids, or of `<agentId>@...` entries. */
