@@ -709,7 +709,7 @@ export class OpenCodeRuntime implements AgentRuntime {
           {
             runtime: this.type,
             signal: controller.signal,
-            onLost: (loss) => logger.warn('[OpenCodeRuntime] Connections lease lost', loss),
+            onLost: toolTurn.leaseLost,
           }
         );
       }

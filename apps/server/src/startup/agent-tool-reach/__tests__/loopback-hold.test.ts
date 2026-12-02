@@ -23,6 +23,13 @@ import { DoeToolTurnContext } from '../../../services/runtimes/doe/tool-turn/con
 import type { LoopbackCaller } from '../../../services/tools-port/index.js';
 import { loopbackHold } from '../loopback-hold.js';
 
+const LOSS = {
+  bindingId: 'binding-1',
+  runtime: 'codex' as const,
+  reason: 'revoked',
+  expiresAt: '2099-01-01T00:00:00.000Z',
+  at: '2026-12-02T00:00:00.000Z',
+};
 const caller = { principal: { claims: { kind: 'runtime' } } } as unknown as LoopbackCaller;
 
 /** A principals port whose binding's live owner reads `read`. */
@@ -42,7 +49,7 @@ function liveTurn(runtime: 'codex' | 'opencode' | 'doe') {
       controller.signal
     );
     turn.setDelivery((events) => delivered.push(...(events as Array<{ type: string }>)));
-    return { read: () => turn.read()!, end: () => turn.close(), delivered };
+    return { read: () => turn.read()!, end: () => turn.close(), lost: turn.leaseLost, delivered };
   }
   if (runtime === 'opencode') {
     const turn = new OpenCodeToolTurnContext(
@@ -52,7 +59,12 @@ function liveTurn(runtime: 'codex' | 'opencode' | 'doe') {
       controller.signal
     );
     turn.attach((event) => delivered.push(event as { type: string }));
-    return { read: () => turn.read()!, end: () => controller.abort(), delivered };
+    return {
+      read: () => turn.read()!,
+      end: () => controller.abort(),
+      lost: turn.leaseLost,
+      delivered,
+    };
   }
   const queue = { push: (event: { type: string }) => delivered.push(event) };
   const turn = new DoeToolTurnContext(
@@ -61,7 +73,13 @@ function liveTurn(runtime: 'codex' | 'opencode' | 'doe') {
     () => true,
     policy
   );
-  return { read: () => turn.read()!, end: () => controller.abort(), delivered };
+  // Doe's lease-lost handler aborts its turn (execute-turn.ts).
+  return {
+    read: () => turn.read()!,
+    end: () => controller.abort(),
+    lost: () => controller.abort(),
+    delivered,
+  };
 }
 
 /** A fresh ask on a real approval service, as the gate mints it. */
@@ -178,7 +196,6 @@ describe.each(['codex', 'opencode', 'doe'] as const)(
     it('ends when the turn stops: the card closes, the claim goes back, a later yes is not spent here', async () => {
       const approvals = new ApprovalService(createTestDb());
       const turn = liveTurn(runtime);
-      const facts = turn.read();
       const surface = (await loopbackHold(principalsReading(turn.read), approvals)(
         caller,
         new AbortController().signal
@@ -191,6 +208,38 @@ describe.each(['codex', 'opencode', 'doe'] as const)(
       // The out-of-band deliverer may claim the answer again: the dead call holds no claim.
       expect(approvals.claimVerdictDelivery(ticket.approvalId)).toBe(true);
       expect(approvals.grant(ticket.approvalId)).toBeUndefined();
+    });
+
+    it('ends when its binding is revoked mid-hold: the claim goes back, a later yes runs nothing here', async () => {
+      const approvals = new ApprovalService(createTestDb());
+      const turn = liveTurn(runtime);
+      const surface = (await loopbackHold(principalsReading(turn.read), approvals)(
+        caller,
+        new AbortController().signal
+      ))!;
+      const { ticket, payload } = freshAsk(approvals);
+      const held = awaitCapabilityApproval({ ...surface, approvals }, payload);
+      await vi.waitFor(() => expect(cards(turn)).toHaveLength(1));
+      turn.lost(LOSS);
+      await expect(held).resolves.toBe('timeout');
+      expect(approvals.claimVerdictDelivery(ticket.approvalId)).toBe(true);
+    });
+
+    it('a yes that lands as the call ends does not resume it: the claim goes back', async () => {
+      const approvals = new ApprovalService(createTestDb());
+      const turn = liveTurn(runtime);
+      const call = new AbortController();
+      const surface = (await loopbackHold(principalsReading(turn.read), approvals)(
+        caller,
+        call.signal
+      ))!;
+      const { ticket, payload } = freshAsk(approvals);
+      const held = awaitCapabilityApproval({ ...surface, approvals }, payload);
+      await vi.waitFor(() => expect(cards(turn)).toHaveLength(1));
+      approvals.grant(ticket.approvalId);
+      call.abort();
+      await expect(held).resolves.toBe('timeout');
+      expect(approvals.claimVerdictDelivery(ticket.approvalId)).toBe(true);
     });
   }
 );
