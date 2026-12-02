@@ -50,6 +50,7 @@ function row(
       ],
       state: opts.limited ? 'limited' : 'ok',
       limit: opts.limited ? { window: 'five_hour', resetsAt: null } : null,
+      spend: null,
     } as AccountUsage,
   };
 }

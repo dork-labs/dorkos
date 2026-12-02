@@ -1,16 +1,12 @@
 /** Enforce durable recovery authority at the common Claude launch boundary. */
 import { resolve, join } from 'node:path';
-import { readFileSync } from 'node:fs';
-import {
-  CREDITS_BLANKED_SETTINGS_NAMES,
-  routesOrPays,
-  folderSettingsFiles,
-} from '../credits-launch.js';
+import { folderSettingsFiles } from '../credits-launch.js';
 import type { RequiredRoomLaunch } from '../../../../rooms/reseat/required-launch-store.js';
 import type { FailedSeatLedger } from '../../../../rooms/reseat/failed-seat-ledger.js';
 import { projectOfFolder } from '../../../../core/usage/account-eligibility.js';
 import { resolveLaunchAccountRoot } from '../../claude-config-dir.js';
 import { envBillsPerToken } from '../per-token-billing.js';
+import { routeEnvironment } from './launch-billing.js';
 
 /** Server-private authority supplied by the runtime's exact settings owner. */
 export interface RequiredLaunchReader {
@@ -109,26 +105,6 @@ export function enforceRequiredClaudeConfiguration(
   }
 }
 
-function billingSettings(
-  base: Record<string, string | undefined>,
-  value: unknown
-): Record<string, string | undefined> {
-  if (!value || typeof value !== 'object' || Array.isArray(value))
-    throw new Error('Recovery credential settings are unknown.');
-  const settings = value as Record<string, unknown>;
-  if (settings.apiKeyHelper !== undefined && settings.apiKeyHelper !== '')
-    throw new Error('Recovery credential helper is unknown.');
-  if (settings.env === undefined) return base;
-  if (!settings.env || typeof settings.env !== 'object' || Array.isArray(settings.env))
-    throw new Error('Recovery credential environment is unknown.');
-  const result = { ...base };
-  for (const [name, value] of Object.entries(settings.env)) {
-    if (typeof value !== 'string') throw new Error('Recovery credential environment is unknown.');
-    result[name] = value;
-  }
-  return result;
-}
-
 /** Positive route attestation for a previous SDK turn; unsupported normal launches stay unclassified. */
 export function validatedRecoveryRoute(
   root: string,
@@ -150,40 +126,10 @@ function finalRecoveryEnvironment(
   environment: Readonly<Record<string, string | undefined>>,
   final?: { cwd: string; settings: unknown }
 ): Record<string, string | undefined> {
-  let merged: Record<string, string | undefined> = { ...environment };
-  if (final) {
-    for (const file of [join(root, 'settings.json'), ...folderSettingsFiles(final.cwd)]) {
-      let text: string;
-      try {
-        text = readFileSync(file, 'utf8');
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
-        throw error;
-      }
-      const settings: unknown = JSON.parse(text);
-      merged = billingSettings(merged, settings);
-    }
-    if (final.settings !== undefined) merged = billingSettings(merged, final.settings);
-  }
-  // A final routing/host-auth switch cannot be treated as subscription proof.
-  const endpoint = merged.ANTHROPIC_BASE_URL;
-  if (!credits && endpoint && endpoint !== 'https://api.anthropic.com')
-    throw new Error('Recovery inference source is unknown.');
-  for (const [name, value] of Object.entries(merged)) {
-    if (
-      !value ||
-      name === 'ANTHROPIC_API_KEY' ||
-      name === 'ANTHROPIC_AUTH_TOKEN' ||
-      name === 'ANTHROPIC_BASE_URL'
-    )
-      continue;
-    if (
-      CREDITS_BLANKED_SETTINGS_NAMES.some((known) => known === name) ||
-      /^CLAUDE_CODE_(?:USE_|SKIP_|HOST_|PROVIDER_|SESSION_ACCESS|GATEWAY)/.test(name) ||
-      (routesOrPays(name) && /(?:BASE_URL|AUTH|KEY|TOKEN|HEADERS)/.test(name))
-    ) {
-      throw new Error('Recovery inference source is unsupported.');
-    }
-  }
-  return merged;
+  return routeEnvironment(
+    environment,
+    credits,
+    final ? [join(root, 'settings.json'), ...folderSettingsFiles(final.cwd)] : [],
+    final?.settings
+  );
 }

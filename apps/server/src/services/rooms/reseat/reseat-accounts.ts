@@ -22,7 +22,10 @@ import {
 } from '@dorkos/shared/account-usage';
 import { mayPickAccount, type AccountFact, type AccountRoom } from '@dorkos/shared/turn-account';
 import { mayAutoPick, type RankedAccount } from '../../core/usage/account-ranking.js';
-import { mayAutoPickClaudeRoot } from '../../runtimes/claude-code/accounts/account-login-metadata.js';
+import {
+  claudeRootBillsOwnPlan,
+  mayAutoPickClaudeRoot,
+} from '../../runtimes/claude-code/accounts/account-login-metadata.js';
 
 /** The share of the 5-hour or weekly window at which an account counts as nearly out. */
 export const NEARLY_OUT_PCT = 95;
@@ -73,21 +76,31 @@ export function highestUsedPct(usage: AccountUsage | null): number | null {
 
 /**
  * The accounts a seat on this runtime may move to: the same runtime, never
- * DorkOS credits, never one the project does not allow, and never one a person
- * kept out of automatic moves unless `opts.keptOut` says a person is choosing.
- * The one filter every pick and every offer goes through. The seat's own
- * account is still in the list; callers that offer a move leave it out.
+ * DorkOS credits, never a Claude Code folder whose own settings bill per token
+ * (an API key, a key helper, another endpoint; DOR-3248), never one the
+ * project does not allow, and never one a person kept out of automatic moves
+ * unless `opts.keptOut` says a person is choosing. The one filter every pick
+ * and every offer goes through. The seat's own account is still in the list;
+ * callers that offer a move leave it out.
  *
  * @param ranking - Core's ranking for the folder's project, best first.
  * @param runtime - The seat's runtime.
  * @param opts.keptOut - `true` to keep accounts kept out of automatic moves in
  *   the list: only for a person's own pick, never for a move DorkOS makes.
+ * @param opts.signinHealthy - Whether a Claude Code folder's sign-in may be picked.
+ * @param opts.billsOwnPlan - Whether a launch on a Claude Code folder is proved to
+ *   bill its own plan; read from the folder's settings by default.
  */
 export function reseatCandidates(
   ranking: readonly RankedAccount[],
   runtime: string,
-  opts: { keptOut?: boolean; signinHealthy?: (root: string) => boolean } = {}
+  opts: {
+    keptOut?: boolean;
+    signinHealthy?: (root: string) => boolean;
+    billsOwnPlan?: (root: string) => boolean;
+  } = {}
 ): RankedAccount[] {
+  const billsOwnPlan = opts.billsOwnPlan ?? claudeRootBillsOwnPlan;
   return ranking.filter(
     (row) =>
       row.runtime === runtime &&
@@ -95,7 +108,8 @@ export function reseatCandidates(
       row.creditsFolder !== true &&
       (runtime !== 'claude-code' ||
         (row.usage.path !== null &&
-          (opts.signinHealthy?.(row.usage.path) ?? mayAutoPickClaudeRoot(row.usage.path)))) &&
+          (opts.signinHealthy?.(row.usage.path) ?? mayAutoPickClaudeRoot(row.usage.path)) &&
+          billsOwnPlan(row.usage.path))) &&
       !row.notAllowed &&
       (opts.keptOut === true || !row.noAutoMove)
   );
@@ -233,6 +247,10 @@ export function accountFactOf(row: RankedAccount, liveRuns: number): AccountFact
     room: accountRoomOf(row),
     usableAgainAt: usableAgainAt(row.usage),
     liveRuns,
+    // Credits and metered spend bill per token; a folder's own settings are
+    // judged where candidates are read (`reseatCandidates`).
+    subscription:
+      row.id !== CREDITS_ACCOUNT_ID && row.creditsFolder !== true && row.usage.spend === null,
   };
 }
 

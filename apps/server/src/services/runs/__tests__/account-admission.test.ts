@@ -46,7 +46,16 @@ let handed: TurnStartRequest[];
 let failNextStart: boolean;
 
 function account(id: string, extra: Partial<AccountFact> = {}): AccountFact {
-  return { id, label: id, main: false, room: 'ok', usableAgainAt: null, liveRuns: 0, ...extra };
+  return {
+    id,
+    label: id,
+    main: false,
+    room: 'ok',
+    usableAgainAt: null,
+    liveRuns: 0,
+    subscription: true,
+    ...extra,
+  };
 }
 
 /** The computer face: it answers the facts it is given, and takes every run. */
