@@ -7,7 +7,15 @@
 #include <winternl.h>
 #include "private-directory.h"
 
-/* FILE_RENAME_INFORMATION flags documented for FileRenameInfoEx. */
+/* The user-mode SDK omits these native file information classes and declaration. */
+#define RENAME_INFORMATION ((FILE_INFORMATION_CLASS)10)
+#define RENAME_INFORMATION_EX ((FILE_INFORMATION_CLASS)65)
+
+NTSYSAPI NTSTATUS NTAPI NtSetInformationFile(HANDLE file, PIO_STATUS_BLOCK result,
+                                            PVOID information, ULONG length,
+                                            FILE_INFORMATION_CLASS information_class);
+
+/* FILE_RENAME_INFORMATION flags documented for FileRenameInformationEx. */
 #define RENAME_REPLACE_EXISTING 0x00000001
 #define RENAME_ALLOW_OPEN_TARGET 0x00000002
 
@@ -96,21 +104,24 @@ static DWORD pending_record(HANDLE directory, const WCHAR *name, HANDLE *stage) 
   return open_record(directory, pending, FILE_WRITE_DATA | WRITE_OWNER | DELETE, 0, FILE_CREATE, stage);
 }
 
-static DWORD rename_record(HANDLE directory, HANDLE stage, const WCHAR *name, BOOL replace) {
+static DWORD rename_record(HANDLE stage, const WCHAR *name, BOOL replace) {
   /* Keep alignment suitable for FILE_RENAME_INFO on every supported target. */
   union {
     FILE_RENAME_INFO header;
     BYTE bytes[sizeof(FILE_RENAME_INFO) + DORKOS_RECORD_NAME * sizeof(WCHAR)];
   } buffer = {0};
   FILE_RENAME_INFO *rename = &buffer.header;
-  rename->RootDirectory = directory;
   rename->FileNameLength = (DWORD)(wcslen(name) * sizeof(WCHAR));
   memcpy(buffer.bytes + offsetof(FILE_RENAME_INFO, FileName), name,
          rename->FileNameLength + sizeof(WCHAR));
   if (replace) rename->Flags = RENAME_REPLACE_EXISTING | RENAME_ALLOW_OPEN_TARGET;
-  return SetFileInformationByHandle(stage, replace ? FileRenameInfoEx : FileRenameInfo,
-                                    rename, sizeof(buffer))
-             ? ERROR_SUCCESS : GetLastError();
+  /* A simple native name with a null root stays in the opened staging file's directory. */
+  IO_STATUS_BLOCK result = {0};
+  const ULONG length = (ULONG)sizeof(FILE_RENAME_INFO) + rename->FileNameLength;
+  const NTSTATUS status =
+      NtSetInformationFile(stage, &result, rename, length,
+                           replace ? RENAME_INFORMATION_EX : RENAME_INFORMATION);
+  return status < 0 ? RtlNtStatusToDosError(status) : ERROR_SUCCESS;
 }
 
 static DWORD publish_record(HANDLE directory, DorkosRecord *record, BOOL replace) {
@@ -147,7 +158,7 @@ static DWORD publish_record(HANDLE directory, DorkosRecord *record, BOOL replace
   }
   if (error == ERROR_SUCCESS) {
     record->phase = "rename staging record";
-    error = rename_record(directory, stage, record->name, replace);
+    error = rename_record(stage, record->name, replace);
   }
   if (error != ERROR_SUCCESS) {
     record->cleanup_error = delete_record(stage);
