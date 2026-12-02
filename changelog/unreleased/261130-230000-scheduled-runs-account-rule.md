@@ -1,5 +1,6 @@
 ---
 covers:
+  - 'refactor(shared): one pure rule for which account a turn runs on'
   - 'feat(runs): a scheduled run whose account is out starts on another, or waits for one'
   - 'feat(tasks): a scheduled run waits for an account no longer than its next run or the reset'
 ---
