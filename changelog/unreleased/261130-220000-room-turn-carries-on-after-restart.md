@@ -4,6 +4,7 @@ covers:
   - 'fix(rooms): a waiting message keeps its held sign after a restart, from its saved run'
   - 'fix(rooms): a room turn that already answered is never carried on after a restart (DOR-5537)'
   - 'refactor(server): heartbeats, Direct chats and page delivery read the run record, and two constants move to shared (DOR-5233, T17a)'
+  - 'refactor(server): the two run listeners act once per attempt, and boot refuses to wire them without the run record (DOR-5233, T17a)'
 ---
 
 ### Changed
