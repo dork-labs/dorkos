@@ -29,7 +29,8 @@ import { MarketplaceCategorySchema, type MarketplaceCategory } from '@dorkos/mar
 
 import type { MarketplaceMcpDeps } from './marketplace-mcp-tools.js';
 import type { MarketplaceConfirmationContext } from './confirmation-provider.js';
-import { PERSONAL_MARKETPLACE_NAME, personalMarketplaceRoot } from './personal-marketplace.js';
+import { PERSONAL_MARKETPLACE_NAME } from './personal-marketplace.js';
+import { personalMarketplaceRoot } from '../../lib/dork-home.js';
 
 /**
  * Zod schema fragment registered as the `marketplace_create_package` tool's

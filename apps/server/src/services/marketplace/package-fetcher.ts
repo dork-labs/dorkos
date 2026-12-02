@@ -33,8 +33,8 @@ import { fileURLToPath } from 'node:url';
 import {
   CATALOG_MAX_BYTES,
   TooLargeError,
+  readPackageFileWithin,
   readResponseTextWithin,
-  readTextFileWithin,
 } from '@dorkos/shared/bounded-read';
 import type { Logger } from '@dorkos/shared/logger';
 import {
@@ -54,6 +54,7 @@ import { relativePathResolver } from './source-resolvers/relative-path.js';
 import { gitResolver } from './source-resolvers/git.js';
 import { npmResolver } from './source-resolvers/npm.js';
 import { assertSafeGitRemote } from './sources/source-url-policy.js';
+import { assertLocalSourceAllowed, readLocalDorkosSidecar } from './sources/local-source.js';
 import { validateBoundary } from '../../lib/boundary.js';
 import {
   GitRefNotFoundError,
@@ -492,7 +493,7 @@ export class PackageFetcher {
    */
   async fetchDorkosSidecar(source: MarketplaceSource): Promise<DorkosSidecar | null> {
     if (isFileUrl(source.source)) {
-      return this.readLocalDorkosSidecar(source);
+      return readLocalDorkosSidecar(source, fileUrlToPath(source.source), this.logger);
     }
     const url = resolveDorkosSidecarUrl(source.source);
     try {
@@ -533,50 +534,18 @@ export class PackageFetcher {
   }
 
   /**
-   * Read a `dorkos.json` sidecar from a `file://` marketplace source.
-   * Returns `null` if the file is missing or invalid — sidecars are
-   * always optional.
-   */
-  private async readLocalDorkosSidecar(source: MarketplaceSource): Promise<DorkosSidecar | null> {
-    const root = fileUrlToPath(source.source);
-    const sidecarPath = path.join(root, '.claude-plugin', 'dorkos.json');
-    let raw: string;
-    try {
-      raw = await readTextFileWithin(
-        sidecarPath,
-        CATALOG_MAX_BYTES,
-        "The marketplace's dorkos.json"
-      );
-    } catch (err) {
-      if (err instanceof TooLargeError) {
-        this.logger.warn('package-fetcher: local dorkos.json skipped', {
-          marketplaceName: source.name,
-          error: err.message,
-        });
-      }
-      return null;
-    }
-    const parsed = parseDorkosSidecar(raw);
-    if (!parsed.ok) {
-      this.logger.warn('package-fetcher: local dorkos.json parse failed', {
-        marketplaceName: source.name,
-        error: parsed.error,
-      });
-      return null;
-    }
-    return parsed.sidecar;
-  }
-
-  /**
    * Read and parse a `marketplace.json` document from a `file://` source on
    * disk. Used by the personal marketplace and any other locally-resolved
    * source. Caches the parsed document so resolver and search tools can read
    * it back through the same code paths as remote marketplaces.
    *
    * @param source - Marketplace source whose `source` field is a `file://` URL.
+   * @throws {BoundaryError} When DorkOS may not read the folder (`sources/local-source.ts`).
    */
   private async readLocalMarketplaceJson(source: MarketplaceSource): Promise<MarketplaceJson> {
-    const root = fileUrlToPath(source.source);
+    // The same boundary a `file://` package install is held to (DOR-2138),
+    // read from its real path, no link followed below it.
+    const root = await assertLocalSourceAllowed(fileUrlToPath(source.source));
     const raw = await this.readLocalMarketplaceJsonRaw(root);
     const parsed = parseMarketplaceJson(raw);
     if (!parsed.ok) {
@@ -603,31 +572,28 @@ export class PackageFetcher {
     const claudePluginPath = path.join(root, '.claude-plugin', 'marketplace.json');
     const what = "The marketplace's marketplace.json";
     try {
-      return await readTextFileWithin(rootPath, CATALOG_MAX_BYTES, what);
+      return await readPackageFileWithin(root, 'marketplace.json', CATALOG_MAX_BYTES, what);
     } catch (rootErr) {
       // A root file that is there but too large is the answer, not a reason to
       // look elsewhere.
       if (rootErr instanceof TooLargeError) throw rootErr;
       try {
-        return await readTextFileWithin(claudePluginPath, CATALOG_MAX_BYTES, what);
+        const rel = '.claude-plugin/marketplace.json';
+        return await readPackageFileWithin(root, rel, CATALOG_MAX_BYTES, what);
       } catch (pluginErr) {
         if (pluginErr instanceof TooLargeError) throw pluginErr;
-        // Neither file is there: say so in words a person reads on the add
-        // note or a refresh (DOR-2304), and keep both paths in the log.
-        if (isMissingFile(rootErr) && isMissingFile(pluginErr)) {
-          this.logger.warn('package-fetcher: no local marketplace.json', {
-            tried: [rootPath, claudePluginPath],
-          });
-          throw new Error("there's no marketplace listing in that folder", { cause: pluginErr });
-        }
-        // Two failures, and both survive: the root attempt as prose in the
-        // message, the `.claude-plugin` attempt as the cause. Chaining the
-        // second one is the deliberate half — it is the layout registries
-        // actually use, so it is the failure worth the stack trace.
+        // Say it in words a person reads on the add note, a refresh or an
+        // agent's source list (DOR-2304), never the folders: the personal
+        // marketplace is in the data folder. Both paths and errors go to the log.
+        const missing = isMissingFile(rootErr) && isMissingFile(pluginErr);
+        this.logger.warn('package-fetcher: local marketplace.json not read', {
+          tried: [rootPath, claudePluginPath],
+          error: rootErr instanceof Error ? rootErr.message : String(rootErr),
+        });
         throw new Error(
-          `Failed to read local marketplace at ${rootPath} or ${claudePluginPath}: ${
-            rootErr instanceof Error ? rootErr.message : String(rootErr)
-          }`,
+          missing
+            ? "there's no marketplace listing in that folder"
+            : "the marketplace listing in that folder couldn't be read",
           { cause: pluginErr }
         );
       }

@@ -16,6 +16,7 @@ import { mkdir, writeFile, access } from 'node:fs/promises';
 import path from 'node:path';
 import type { Logger } from '@dorkos/shared/logger';
 import type { MarketplaceSourceManager } from '../marketplace/sources/marketplace-source-manager.js';
+import { personalMarketplaceRoot } from '../../lib/dork-home.js';
 
 /** Source name used when registering the personal marketplace. */
 export const PERSONAL_MARKETPLACE_NAME = 'personal' as const;
@@ -28,16 +29,6 @@ export interface PersonalMarketplaceDeps {
   sourceManager: MarketplaceSourceManager;
   /** Logger for diagnostic output. */
   logger: Logger;
-}
-
-/**
- * Resolve the on-disk path of the personal marketplace root.
- *
- * @param dorkHome - Absolute path to the DorkOS data directory
- * @returns Absolute path to `${dorkHome}/personal-marketplace`
- */
-export function personalMarketplaceRoot(dorkHome: string): string {
-  return path.join(dorkHome, 'personal-marketplace');
 }
 
 /** Default README seeded on first run. Best-effort — never overwritten. */
