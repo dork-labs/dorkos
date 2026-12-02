@@ -65,7 +65,7 @@ import {
   listDoeCreditsModels,
   peekDoeCreditsPick,
 } from './auto-model.js';
-import { skillCommandsFor } from '../shared/home-skill-commands.js';
+import { doeSkillCommands } from './skill-menu.js';
 /** Host injection permits real offline fixtures without replacing the adapter's session behavior. */
 export interface DoeRuntimeOptions {
   directory?: string;
@@ -380,11 +380,14 @@ export class DoeRuntime extends DoeSessionRuntime implements AgentRuntime {
     return this.inference()?.provider ?? null;
   }
   /**
-   * The folder's skills as `/` commands, plus the agent's own outside its home (DOR-5262), as
-   * Codex lists them. A chosen one reaches the model as text, and it loads the skill by name.
+   * The folder's skills as `/` commands, the agent's own outside its home, and qualified
+   * installed skills. A chosen one reaches the turn as text, with the name the loader accepts.
    */
   async getCommands(_force?: boolean, cwd?: string, agentPath?: string): Promise<CommandRegistry> {
-    return { commands: skillCommandsFor(cwd, agentPath), lastScanned: new Date().toISOString() };
+    return {
+      commands: await doeSkillCommands(cwd, agentPath, this.mesh),
+      lastScanned: new Date().toISOString(),
+    };
   }
   /** Turns own their cleanup; idle metadata does not expire out of session listing. */
   checkSessionHealth(): void {}

@@ -55,7 +55,7 @@ export async function assembleDoeResources(
   const ancestors = doeAncestors(cwd);
   const authoredRoots: SkillRoot[] = [
     { path: path.join(cwd, '.agents/skills') },
-    { path: options.userSkillsDir ?? agentsUserSkillsDir() },
+    { path: options.userSkillsDir ?? agentsUserSkillsDir(), userInvocable: false },
     ...(options.agentPath ? [{ path: path.join(options.agentPath, '.agents/skills') }] : []),
   ];
   const skillRoots: SkillRoot[] = [];
@@ -64,7 +64,7 @@ export async function assembleDoeResources(
       for (const entry of await readdir(root.path, { withFileTypes: true })) {
         // Harness vendor projections have pkg__skill names; direct install sources below own these.
         if (entry.name.startsWith('.') || entry.name.includes('__')) continue;
-        skillRoots.push({ path: path.join(root.path, entry.name) });
+        skillRoots.push({ ...root, path: path.join(root.path, entry.name) });
       }
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
@@ -144,6 +144,7 @@ export async function assembleDoeResources(
         description: skill.description,
         location: `dorkos-operating:${skill.name}`,
         disableModelInvocation: false,
+        userInvocable: false as const,
       })),
     ];
   };
