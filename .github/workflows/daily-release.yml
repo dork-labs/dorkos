@@ -13,7 +13,7 @@ name: daily-release
 #              Chromium at P (DOR-3876), write the release commit, only then
 #              cut release/vX.Y.Z at P, and open the release PR
 #              (scripts/release/daily-release-cut.sh). A cut that stopped
-#              after the branch resumes: the gate must still ship P;
+#              after the branch resumes (a rollback's as ROLLBACK): the gate must still ship P;
 #   tag        release PR merged: tag the tip and start the native artifact;
 #   publish    artifact green, not on npm: dispatch release-publish.yml;
 #   surfaces   on npm, desktop-release.yml or publish-docker.yml has no run
@@ -72,9 +72,14 @@ name: daily-release
 # lets the run on only once today's slot has passed and no cron or backstop run
 # has done it yet (it uploads the timed-slot-daily-release-<date> artifact when
 # it has). The concurrency group below holds every run, so the cron and the
-# backstop never act at once. A dispatch skips `due` and runs at once, as
-# before; DAILY_RELEASE_LIVE and the hold (DAILY_RELEASE_HOLD, or an open
-# release-hold issue) work the same on every trigger.
+# backstop never act at once. A dispatch skips `due` and runs at once;
+# DAILY_RELEASE_LIVE and the hold (DAILY_RELEASE_HOLD, or an open release-hold
+# issue) work the same on every trigger. A dispatched cut that cuts takes the
+# day's slot too (Q2).
+#
+# THE MANUAL RELEASE (Security Q7): `-f action=cut` with `version`, `p` and
+# `confirm`, for a CUT only (scripts/release/daily-release-inputs.sh). The cut
+# records the dispatcher and the inputs for release-publish.yml's record.
 
 on:
   schedule:
@@ -94,11 +99,19 @@ on:
         options: [cut, advance, rollback]
       bad_version:
         description: 'rollback only: the bad version, X.Y.Z; it must be the newest on npm'
-        required: false
         type: string
       rehearse:
         description: 'rehearsal: with action=cut, plan the cut and replay the steps after npm, print only'
-        required: false
+        default: false
+        type: boolean
+      version:
+        description: 'cut only: the version, X.Y.Z, above npm latest and the highest tag; empty picks it'
+        type: string
+      p:
+        description: 'cut only: the commit to release, 40 hex; it must SHIP in release-gate.sh. Empty picks it'
+        type: string
+      confirm:
+        description: 'cut only: true to allow a version that is a new major'
         default: false
         type: boolean
 
@@ -174,6 +187,7 @@ jobs:
       previous: ${{ steps.plan.outputs.previous }}
       rollback: ${{ steps.plan.outputs.rollback }}
       live: ${{ steps.plan.outputs.live }}
+      day: ${{ steps.plan.outputs.day }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -201,27 +215,20 @@ jobs:
           BAD_VERSION: ${{ inputs.bad_version }}
           DAILY_RELEASE_HOLD: ${{ vars.DAILY_RELEASE_HOLD }}
           REHEARSE: ${{ inputs.rehearse }}
+          IN_VERSION: ${{ inputs.version }}
+          IN_P: ${{ inputs.p }}
+          IN_CONFIRM: ${{ inputs.confirm }}
         run: |
           set -euo pipefail
-          # A rehearsal plans the daily cut: action=cut, no bad_version.
-          if [ "${REHEARSE:-}" = true ] && { [ "$ACTION" != cut ] || [ -n "$BAD_VERSION" ]; }; then
-            echo "::error::daily-release: a rehearsal uses action=cut, with no bad_version. Nothing was read."
-            exit 1
-          fi
-          # bad_version is checked before anything reads it, and never echoed back.
-          if [ "$ACTION" = rollback ]; then
-            if ! [[ "$BAD_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-              echo "::error::daily-release: bad_version must be a plain X.Y.Z version."
-              exit 1
-            fi
-          else
-            BAD_VERSION=''
-          fi
+          # Every input is checked before anything reads, and never echoed back.
+          bash tools/scripts/daily-release.sh inputs
+          [ "$ACTION" = rollback ] || BAD_VERSION=''
           export BAD_VERSION
           bash tools/scripts/daily-release.sh facts >"$RUNNER_TEMP/facts.json"
           cat "$RUNNER_TEMP/facts.json"
           decision=$(bash tools/scripts/daily-release.sh decide "$RUNNER_TEMP/facts.json")
           echo "Decision: $decision"
+          bash tools/scripts/daily-release.sh inputs-cut "$decision"
           [[ "$decision" == REFUSE* ]] && echo "::warning::daily-release: $decision"
           echo "decision=$decision" >>"$GITHUB_OUTPUT"
           echo "previous=$(jq -r .previous "$RUNNER_TEMP/facts.json")" >>"$GITHUB_OUTPUT"
@@ -236,9 +243,13 @@ jobs:
           REPO: ${{ github.repository }}
           PREVIOUS: ${{ steps.decide.outputs.previous }}
           DECISION: ${{ steps.decide.outputs.decision }}
+          IN_P: ${{ inputs.p }}
         run: |
           set -euo pipefail
-          if [[ "$DECISION" =~ ^ROLLBACK\ ([0-9]+)\.([0-9]+)\.([0-9]+)\ [0-9.]+\ ([0-9a-f]{40})$ ]]; then
+          if [ -n "$IN_P" ]; then
+            # A dispatch's p, on a CUT only (inputs-cut): the gate must ship it.
+            pick=$(bash tools/scripts/daily-release.sh inputs-pin "$DECISION" "$PREVIOUS" "$IN_P")
+          elif [[ "$DECISION" =~ ^ROLLBACK\ ([0-9]+)\.([0-9]+)\.([0-9]+)\ [0-9.]+\ ([0-9a-f]{40})$ ]]; then
             # A rollback names P_prev; the gate must still ship it, as it is now.
             next="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
             pick=$(bash tools/scripts/daily-release.sh pin "$next" "${BASH_REMATCH[4]}")
@@ -266,7 +277,7 @@ jobs:
 
       # Main's tools, P's files as data: nothing from P is installed or run.
       # The plan, then main's chromium-age.ts on P's pin (DOR-3876): over the
-      # limit (exit 4) or not measured (exit 5) refuses the cut.
+      # limit (exit 4), not measured (exit 5) or failed (exit 6) refuses the cut.
       - name: Plan the release commit and check the fallback Chromium (dry run)
         id: version
         if: steps.pick.outputs.p != ''
@@ -274,6 +285,7 @@ jobs:
           PREVIOUS: ${{ steps.decide.outputs.previous }}
           P: ${{ steps.pick.outputs.p }}
           DECISION: ${{ steps.decide.outputs.decision }}
+          IN_VERSION: ${{ inputs.version }}
         run: |
           set -uo pipefail
           bash tools/scripts/daily-release.sh plan p "$P" "$RUNNER_TEMP" >>"$GITHUB_OUTPUT"
@@ -293,44 +305,7 @@ jobs:
           REHEARSE: ${{ inputs.rehearse }}
         run: |
           set -euo pipefail
-          live=false
-          if [ "$LIVE_VAR" = on ]; then
-            # Refuse to go live before the release commit can be written.
-            probe=$(node tools/scripts/release/release-commit.ts --commit 2>&1 || true)
-            if grep -q 'not wired' <<<"$probe"; then
-              echo "::error::DAILY_RELEASE_LIVE is on, but release-commit.ts --commit is not wired yet. Nothing was written."
-              exit 1
-            fi
-            live=true
-          fi
-          # A rehearsal never goes live, whatever DAILY_RELEASE_LIVE says.
-          [ "${REHEARSE:-}" != true ] || live=false
-          plan=null
-          [ "${PLAN_EXIT:-}" = 0 ] && plan=$(cat "$RUNNER_TEMP/plan.json")
-          err=''
-          [ -f "$RUNNER_TEMP/plan.err" ] && err=$(head -c 500 "$RUNNER_TEMP/plan.err")
-          jq -n --argjson live "$live" --arg decision "$DECISION" --arg pick "${PICK:-}" \
-            --argjson plan "$plan" --arg exit "${PLAN_EXIT:-}" --arg err "$err" \
-            '{live: $live, decision: $decision, pick: $pick, plan: $plan,
-              planExit: (if $exit == "" then null else ($exit | tonumber) end), planError: $err}' \
-            >"$RUNNER_TEMP/state.json"
-          bash tools/scripts/daily-release.sh summary "$RUNNER_TEMP/state.json" | tee -a "$GITHUB_STEP_SUMMARY"
-          step=$(tr '[:upper:]' '[:lower:]' <<<"${DECISION%% *}" | sed 's/^resume$/cut/')
-          version=${DECISION#* }
-          if [ "$step" = cut ] || [ "$step" = rollback ]; then
-            [ "${PLAN_EXIT:-}" = 0 ] && [ -n "$P" ] || step=none
-            version=${VERSION:-}
-          fi
-          [ "$step" = rollback ] && [ -n "${ROLLBACK:-}" ] || ROLLBACK=''
-          case "$step" in cut | rollback | tag | publish | surfaces | homebrew | backmerge | rebackmerge) ;; *) step=none version='' ;; esac
-          {
-            echo "step=$step"
-            echo "version=$version"
-            echo "p=${P:-}"
-            echo "previous=$PREVIOUS"
-            echo "rollback=$ROLLBACK"
-            echo "live=$live"
-          } >>"$GITHUB_OUTPUT"
+          bash tools/scripts/daily-release.sh step-outputs >>"$GITHUB_OUTPUT"
 
   hold:
     # A rollback only, before its cut: opens an issue labelled release-hold
@@ -396,6 +371,11 @@ jobs:
       P: ${{ needs.plan.outputs.p }}
       PREVIOUS: ${{ needs.plan.outputs.previous }}
       ROLLBACK: ${{ needs.plan.outputs.rollback }}
+      # The dispatch, checked in `plan`, and its dispatcher, for the cut record.
+      ACTOR: ${{ github.actor }}
+      IN_VERSION: ${{ inputs.version }}
+      IN_P: ${{ inputs.p }}
+      IN_CONFIRM: ${{ inputs.confirm }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -441,7 +421,17 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           set -euo pipefail
-          bash tools/scripts/daily-release.sh cut "$VERSION" "$P" "$PREVIOUS" p ${ROLLBACK:+"$ROLLBACK"}
+          CUT_RECORD=$RUNNER_TEMP/cut-record.json \
+            bash tools/scripts/daily-release.sh cut "$VERSION" "$P" "$PREVIOUS" p ${ROLLBACK:+"$ROLLBACK"}
+
+      # Read by scripts/release-record.sh after npm; written before any write.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: daily-release-cut-v${{ needs.plan.outputs.version }}
+          path: ${{ runner.temp }}/cut-record.json
+          retention-days: 30
+          if-no-files-found: ignore
 
   advance:
     needs: plan
@@ -667,25 +657,35 @@ jobs:
 
   slot-done:
     # Records today's slot as done, so no later cron or backstop run repeats
-    # it: an artifact named by `due` (timed-slot.sh reads it back). Only when
-    # the plan finished and no step it chose failed; otherwise the next push
-    # tries again, up to timed-slot.sh's MAX_FAILED failed runs a day.
+    # it: an artifact named by `due`, or for a dispatched cut that cut (Q2) by
+    # the plan's day (timed-slot.sh reads it back). Only when the plan finished
+    # and no step it chose failed; otherwise the next push tries again.
     needs: [due, plan, cut, advance]
     # Never on a rehearsal, whatever `due` says (t1g): a rehearsal must not mark
     # the day's slot done and so skip the real cut.
     if: >-
-      !cancelled() && !inputs.rehearse && needs.due.outputs.due == 'true' &&
-      needs.plan.result == 'success' && needs.cut.result != 'failure' && needs.advance.result != 'failure'
+      !cancelled() && !inputs.rehearse && needs.plan.result == 'success' &&
+      ((needs.due.outputs.due == 'true' && needs.cut.result != 'failure' && needs.advance.result != 'failure') ||
+      (github.event_name == 'workflow_dispatch' && needs.plan.outputs.step == 'cut' && needs.cut.result == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
     steps:
       - name: Write the slot record
-        run: echo "run $GITHUB_RUN_ID ($GITHUB_EVENT_NAME) did the slot at $(date -u +%FT%TZ)" >"$RUNNER_TEMP/slot.txt"
+        id: slot
+        env:
+          MARKER: ${{ needs.due.outputs.marker }}
+          DAY: ${{ needs.plan.outputs.day }}
+        run: |
+          set -euo pipefail
+          echo "run $GITHUB_RUN_ID ($GITHUB_EVENT_NAME) did the slot at $(date -u +%FT%TZ)" >"$RUNNER_TEMP/slot.txt"
+          [ -n "$MARKER" ] || MARKER=timed-slot-daily-release-$DAY
+          [[ "$MARKER" =~ ^timed-slot-daily-release-[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || exit 1
+          echo "marker=$MARKER" >>"$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ needs.due.outputs.marker }}
+          name: ${{ steps.slot.outputs.marker }}
           path: ${{ runner.temp }}/slot.txt
           retention-days: 3
           if-no-files-found: error

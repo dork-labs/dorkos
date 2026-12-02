@@ -54,7 +54,7 @@ export type OfferPackage = Pick<CreationSeed, 'packageName' | 'marketplace'>;
  * `useRequestInstall` routes it into the creation flow, so its arrival card is
  * the only place a person is told what they are about to turn on. The browse
  * listing the offer was built from carries no package contents, so the fact has
- * to be fetched — this is the same `POST /packages/:name/preview` the install
+ * to be fetched — this is the same `POST /packages/:name/previews` the install
  * dialog reads, and the same TanStack Query key, so an offer reached through the
  * package detail sheet answers from cache.
  *

@@ -106,6 +106,39 @@ export const TimersStoppedDataSchema = z.object({
   at: z.number().int().nonnegative(),
 });
 
+/**
+ * A person stopped all of this chat's background work (DOR-3844, "Stop all
+ * background work"), between its turns. The agent is told once, on its next
+ * turn, so it does not wait on work that will never report. SERVER-derived
+ * from the computer face's answer.
+ */
+export interface BackgroundStoppedData {
+  /** `ended` when DorkOS saw it all stop; `may-remain` when some may still run. */
+  answer: 'ended' | 'may-remain';
+  /** When it was stopped, as epoch ms. */
+  at: number;
+}
+
+/** Zod schema for {@link BackgroundStoppedData}. */
+export const BackgroundStoppedDataSchema = z.object({
+  answer: z.enum(['ended', 'may-remain']),
+  at: z.number().int().nonnegative(),
+});
+
+/** The `timers_stopped` context entry, as the additional-context union holds it. */
+export const TimersStoppedEntrySchema = z.object({
+  kind: z.literal('timers_stopped'),
+  scope: z.literal('per-turn'),
+  data: TimersStoppedDataSchema,
+});
+
+/** The `background_stopped` context entry, as the additional-context union holds it. */
+export const BackgroundStoppedEntrySchema = z.object({
+  kind: z.literal('background_stopped'),
+  scope: z.literal('per-turn'),
+  data: BackgroundStoppedDataSchema,
+});
+
 /** Compiled release facts owed to an agent's first ordinary turn after an update. */
 export interface NewSinceData {
   previousVersion: string;

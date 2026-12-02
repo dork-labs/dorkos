@@ -301,6 +301,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'connectors.get_owner_access_change': 'outside',
   'connectors.get_writes_back': 'local',
   'connectors.list_mini_app_access': 'local',
+  'connectors.get_spending': 'local',
   'connectors.revoke_mini_app_access': 'local',
   'connectors.set_chat_connection': 'local',
   'connectors.list_providers': 'local',
@@ -498,6 +499,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'sessions.list_daily_counts': 'local',
   'sessions.list_pending_interactions': 'local',
   'sessions.report_stream_health': 'local',
+  // What became of the chat's own background work: four words, nothing another chat sent.
+  'chat.stop_background_work': 'local',
   // A person's own reads (DOR-4978): the accounts a chat could continue on, by their labels,
   // and the folder one of their saved references names.
   'sessions.get_continue_options': 'local',
@@ -594,6 +597,16 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'cloud.nudge': 'local',
   'cloud.offers': 'local',
   'cloud.check_community_name': 'local',
+  // Its held writes (DOR-4978): the account's own answers, or the service's refusal.
+  'cloud.start_link_flow': 'local',
+  'cloud.assign_seat': 'local',
+  'cloud.open_billing_page': 'local',
+  'cloud.request_account_export': 'local',
+  'cloud.request_account_deletion': 'local',
+  'cloud.start_community': 'local',
+  'cloud.take_community_claim_link': 'local',
+  'cloud.keep_community': 'local',
+  'cloud.restore_community': 'local',
   relay_list_endpoints: 'local',
   relay_notify_user: 'local',
   relay_list_adapters: 'local',

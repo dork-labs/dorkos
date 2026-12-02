@@ -26,26 +26,36 @@ const response = (schema: z.ZodType, description: string) => ({
 /** Register only the ten routes mounted by the admitted computer surface. */
 export function registerComputerOpenApi(registry: OpenAPIRegistry): void {
   const operations: {
-    method: 'get' | 'post' | 'delete';
+    method: 'get' | 'post' | 'put' | 'delete';
     path: string;
     summary: string;
     schema: z.ZodType;
     body?: z.ZodType;
+    /** Pinned by hand where the path was renamed, so the generated client keeps its name. */
+    operationId?: string;
   }[] = [
     { method: 'get', path: '', summary: 'Read computer state', schema: ComputerStatusSchema },
     { method: 'post', path: '', summary: 'Create the computer', schema: ComputerStatusSchema },
     {
-      method: 'post',
-      path: '/start',
+      method: 'put',
+      path: '/running',
       summary: 'Start the retained computer',
       schema: ComputerStatusSchema,
+      operationId: 'computers.start',
     },
-    { method: 'post', path: '/stop', summary: 'Stop the computer', schema: ComputerStatusSchema },
+    {
+      method: 'delete',
+      path: '/running',
+      summary: 'Stop the computer',
+      schema: ComputerStatusSchema,
+      operationId: 'computers.stop',
+    },
     {
       method: 'post',
-      path: '/sign-in',
+      path: '/sign-in-window',
       summary: 'Open vendor sign-in inside the computer',
       schema: ComputerStatusSchema,
+      operationId: 'computers.signIn',
     },
     {
       method: 'post',
@@ -84,6 +94,7 @@ export function registerComputerOpenApi(registry: OpenAPIRegistry): void {
     registry.registerPath({
       method: operation.method,
       path: `/api/computers${operation.path}`,
+      ...(operation.operationId ? { operationId: operation.operationId } : {}),
       tags: ['Computers'],
       summary: operation.summary,
       description:

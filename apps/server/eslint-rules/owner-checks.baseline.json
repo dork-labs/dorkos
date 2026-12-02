@@ -422,7 +422,7 @@
       "problemRefusalUnlessOwner": [
         {
           "class": "b",
-          "n": 6,
+          "n": 2,
           "reason": "front door: moving a space to Cloud and keeping it: the linked account"
         }
       ]
@@ -468,14 +468,14 @@
       "problemRefusalUnlessOwner": [
         {
           "class": "b",
-          "n": 12,
+          "n": 7,
           "reason": "front door: link/unlink the DorkOS account"
         }
       ],
       "refuseFrontDoorChange": [
         {
           "class": "b",
-          "n": 2,
+          "n": 1,
           "reason": "front door: link/unlink the DorkOS account"
         }
       ],

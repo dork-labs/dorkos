@@ -982,7 +982,7 @@ SchedulerService → relay.publish('relay.system.tasks.{scheduleId}')
 
 ### Message Tracing
 
-Every `relay.publish()` records a `TraceSpan` in SQLite via `TraceStore` (in `apps/server/src/services/relay/trace-store.ts`). Spans are updated on delivery completion with status and timing. API: `GET /api/relay/messages/:id/trace`, `GET /api/relay/trace/metrics`.
+Every `relay.publish()` records a `TraceSpan` in SQLite via `TraceStore` (in `apps/server/src/services/relay/trace-store.ts`). Spans are updated on delivery completion with status and timing. API: `GET /api/relay/messages/:messageId/trace`, `GET /api/relay/trace/metrics`.
 
 ## Mesh
 

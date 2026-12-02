@@ -389,7 +389,7 @@ describe('the guard in front of every session route', () => {
   // (DOR-4978, Security R2): an agent is refused before the chat is looked up.
   it.each([
     ['post', '/interrupt', AGENT],
-    ['post', '/tasks/t1/stop', AGENT],
+    ['delete', '/tasks/t1', AGENT],
     ['get', '/queue', AGENT],
     ['get', '/continue-options', AGENT],
   ] as const)('%s /:id%s is person_only to %o', async (verb, tail, headers) => {

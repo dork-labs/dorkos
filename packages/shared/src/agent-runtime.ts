@@ -1746,6 +1746,21 @@ export interface AgentRuntime {
   stopTask(sessionId: string, taskId: string): Promise<InterruptReceipt>;
 
   /**
+   * Stop every background task the chat's runtime holds: work from earlier
+   * replies as well as the current one (DOR-3844, "Stop all background
+   * work"). A person's door only; an agent stops its own tasks with its own
+   * tools.
+   *
+   * Answers what became of the work, never a count that could read as "zero
+   * stopped" ({@link BackgroundStopAnswer}). Optional: a runtime that cannot
+   * list a chat's background work omits it, and the computer face answers
+   * `unsupported` for it.
+   *
+   * @param sessionId - The chat, in any id it answers to.
+   */
+  stopBackgroundWork?(sessionId: string): Promise<Exclude<BackgroundStopAnswer, 'unsupported'>>;
+
+  /**
    * Interrupt the active query for a session.
    *
    * **Returns a receipt, never a boolean** (spec `runtime-interrupt-receipts`).
@@ -2595,3 +2610,15 @@ export interface AgentRuntime {
   /** Inject the core session-settings store for durable hydrate/write-through. */
   setSessionSettings?(port: SessionSettingsPort): void;
 }
+
+/**
+ * What "Stop all background work" did for a chat (DOR-3844). Plain data, so
+ * it crosses the computer face as it is.
+ *
+ * - `none`: nothing was running in the background.
+ * - `ended`: everything DorkOS could see was stopped.
+ * - `may-remain`: DorkOS asked, but some of it may still be running (a stop
+ *   it could not confirm, or leftovers it could not attribute).
+ * - `unsupported`: this chat's runtime cannot say what it runs in the background.
+ */
+export type BackgroundStopAnswer = 'none' | 'ended' | 'may-remain' | 'unsupported';

@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { agentWorkTransportMocks } from './mock-work-queue.js';
 import { roomFileTransportMocks } from './mock-room-files.js';
 import { directChatTransportMocks } from './mock-direct-chats.js';
+import { backgroundTaskTransportMocks } from './mock-background-tasks.js';
 import { remoteCommunityTransportMocks } from './mock-remote-community.js';
 import { communityConnectionTransportMocks } from './mock-community-connections.js';
 import { remoteAccessTransportMocks } from './mock-remote-access.js';
@@ -489,10 +490,7 @@ export function createMockTransport(overrides: Partial<Transport> = {}): Transpo
     // no turn behind it has nothing to have stopped, and defaulting to a
     // stopped-and-confirmed receipt would let a test assert the "stopped" copy
     // without anything ever producing that ending.
-    stopTask: vi.fn().mockResolvedValue({
-      receipt: { outcome: 'not-running', reason: 'no-open-turn', runtime: 'mock' },
-      taskId: '',
-    }),
+    ...backgroundTaskTransportMocks(),
     interruptSession: vi.fn().mockResolvedValue({
       receipt: { outcome: 'not-running', reason: 'no-open-turn', runtime: 'mock' },
       cancelledQueued: [],

@@ -6,8 +6,8 @@
 #   scripts/daily-release.sh pick <version>
 #   scripts/daily-release.sh pin <version> <P-sha>
 #   scripts/daily-release.sh commits <checkout> <previous> <P-sha>
-#   scripts/daily-release.sh summary <state.json>
-#   scripts/daily-release.sh plan|cut ...   (scripts/release/daily-release-cut.sh)
+#   scripts/daily-release.sh summary <state.json> | step-outputs
+#   scripts/daily-release.sh plan|cut|inputs|inputs-cut|inputs-pin ...   (release/daily-release-cut.sh)
 #   scripts/daily-release.sh surfaces|homebrew <version>
 #   scripts/daily-release.sh backmerge <version> <checkout of main at B> <B>
 #   scripts/daily-release.sh rebackmerge <version>
@@ -37,7 +37,9 @@
 #                          release PR (a cut that stopped half way): the gate
 #                          must still ship P, then the cut job redoes the rest
 #   ROLLBACK <bad> <prev> <P_prev>   cut release/v<bad+1> at P_prev, the
-#                          commit v<prev> was cut at (design §6)
+#                          commit v<prev> was cut at (design §6). A cut or advance
+#                          decides it again for that branch left at P_prev with no
+#                          release PR, held only by DAILY_RELEASE_HOLD (DOR-5605)
 #   TAG|PUBLISH|SURFACES|HOMEBREW|BACKMERGE <X.Y.Z>   advance the release in
 #                          flight. HOMEBREW also finishes the latest release
 #                          after its back-merge, when its desktop release was
@@ -184,6 +186,8 @@ decide() {
           elif $i.pr != "merged" then
             if ($i.branchSha | sha | not) or $i.branchSha != $i.base then
               "WAIT release/\($v) has no merged release PR and is not at a main commit (cut by hand?)"
+            elif $r.pPrev == $i.branchSha and $r.newest == $r.bad and $r.aheadBy == 1 and ($r.prev | semver) then (if ($f.hold // "") != "" then "WAIT DAILY_RELEASE_HOLD is set: \($f.hold)" else "ROLLBACK \($r.bad) \($r.prev) \($r.pPrev)" end)
+            elif ($r.bad // "") != "" and ($f.holdIssue.title // "") == "Release hold: v\($r.bad) was rolled back" then "REFUSE release/\($v) is the rollback of v\($r.bad), but the branch is not at the commit of v\($r.prev // "?") (\($r.pPrev // "?")) with v\($r.bad) the newest on npm and v\($r.prev // "?") one commit on main; a rollback ships only that commit"
             else stop($f) // "RESUME \($i.version) \($i.branchSha)" end
           elif $i.tag | not then "TAG \($i.version)"
           elif $i.onNpm | not then
@@ -214,7 +218,7 @@ semver_gt() {
 }
 
 facts() {
-  local unreadable=() raw main='' previous='' inflight='null'
+  local unreadable=() raw main='' previous='' inflight='null' rollback
   mark() { unreadable+=("$1"); }
 
   if raw=$("$GH" api "repos/$REPO/contents/VERSION?ref=main" --jq '.content | @base64d | gsub("\\s"; "")') &&
@@ -342,11 +346,7 @@ facts() {
     holdIssue=$(jq -c . <<<"$raw")
   else mark 'release-hold issues'; fi
 
-  local rollback='null'
-  if [ "${ACTION:-cut}" = rollback ] && ! rollback=$(rollback_facts); then
-    rollback='null'
-    mark 'npm versions'
-  fi
+  rollback=$(rollback_for "$inflight") || { rollback='null'; mark 'npm versions'; }
 
   jq -n --arg now "$(now_iso)" --arg action "${ACTION:-cut}" --arg hold "${DAILY_RELEASE_HOLD:-}" \
     --argjson rehearse "$([ "${REHEARSE:-}" = true ] && echo true || echo false)" \
@@ -706,13 +706,13 @@ case "${1:-}" in
   pick) [ $# -eq 2 ] && [[ "$2" =~ $SEMVER ]] || usage; pick "$2" ;;
   pin) [ $# -eq 3 ] && [[ "$2" =~ $SEMVER ]] && [[ "$3" =~ ^[0-9a-f]{40}$ ]] || usage; pin "$2" "$3" ;;
   commits) [ $# -eq 4 ] || usage; commits "$2" "$3" "$4" ;;
-  summary)
-    [ $# -eq 2 ] || usage
+  summary | step-outputs)
+    { [ "$1" = summary ] && [ $# -eq 2 ]; } || { [ "$1" = step-outputs ] && [ $# -eq 1 ]; } || usage
     # shellcheck source=release/daily-release-summary.sh
     . "$(dirname "${BASH_SOURCE[0]}")/release/daily-release-summary.sh"
-    summary "$2"
+    if [ "$1" = summary ]; then summary "$2"; else step_outputs; fi
     ;;
-  plan | cut)
+  plan | cut | inputs | inputs-cut | inputs-pin)
     # shellcheck source=release/daily-release-cut.sh
     . "$(dirname "${BASH_SOURCE[0]}")/release/daily-release-cut.sh"
     cut_command "$@"

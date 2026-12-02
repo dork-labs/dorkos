@@ -1,15 +1,17 @@
 # shellcheck shell=bash
 # daily-release-summary.sh — the daily release's step summary (DOR-5123).
-# Sourced by scripts/daily-release.sh for its `summary` subcommand, never run
-# on its own: it uses that file's `err`.
+# Sourced by scripts/daily-release.sh for `summary` and `step-outputs`, never
+# run on its own: it uses that file's `err`, NODE and TOOLS.
 #
 #   scripts/daily-release.sh summary <state.json>
+#   scripts/daily-release.sh step-outputs
 #
 # Renders the step summary from the state the plan job assembled:
 # {live, decision, pick, plan, planExit, planError}. planExit is
 # release-commit.ts's exit (3: no fragments), or 4 when the fallback Chromium at
-# P is over the age limit and 5 when its age could not be measured
-# (scripts/release/daily-release-cut.sh `chromium`, DOR-3876).
+# P is over the age limit, 5 when its age could not be measured and 6 when the
+# check failed with no verdict (scripts/release/daily-release-cut.sh
+# `chromium`, DOR-3876).
 # Fixtures: scripts/test-daily-release-cut.sh.
 
 summary() {
@@ -46,7 +48,8 @@ summary() {
                  ["Open an issue labelled `release-hold` (unless one is open): no daily cut runs while it is open. Close it once the fix for v\($w[1]) is on main."]
                else [] end)
                + [ "Commit \($plan.subject | code) on \("release-commit/" + $v | code) through the Git Data API (signed by GitHub), in place of any \("release-commit/" + $v | code) an earlier attempt left with no open PR." ]
-               + (if $resume then [] else [ "Only then create branch \("release/" + $v | code) at P." ] end)
+               + (if $resume then [] elif $rb then [ "Only then create branch \("release/" + $v | code) at P, unless a rollback that stopped before its PR left it there." ]
+                  else [ "Only then create branch \("release/" + $v | code) at P." ] end)
                + [ "Open the release PR \("release-commit/" + $v | code) → \("release/" + $v | code), titled \($plan.subject | code), labelled `skip-changelog`, auto-merge by rebase.",
                    "Once it merges: tag \($v | code) at the tip and dispatch `browser-native-release-artifact.yml --ref \($v)`.",
                    "Once that run is green: dispatch `release-publish.yml` on main with `version=\($plan.version)`, `expected_sha=<the merged tip>`, `mode=routine`, `base=\($p)`.",
@@ -62,6 +65,8 @@ summary() {
           [ "Decision: **\($none)**. The fallback Chromium at P \($p | code) is over its age limit (DOR-3876): \($s.planError // "")" ]
         elif $cutting and $s.planExit == 5 then
           [ "Decision: **\($none)**. The age of the fallback Chromium at P \($p | code) could not be measured, and a check that cannot measure never passes (DOR-3876): \($s.planError // "")" ]
+        elif $cutting and $s.planExit == 6 then
+          [ "Decision: **\($none)**. The Chromium age check failed for P \($p | code), with no over-the-limit verdict, and a check that fails never passes (DOR-3876): \($s.planError // "")" ]
         elif $cutting and $s.planExit == 3 then
           [ "Decision: **\($none)**. P \($p | code) has no new changelog fragments." ]
         elif $cutting then
@@ -83,4 +88,49 @@ summary() {
         end)
       + (if $s.live then [] else ["", "Writes are off until the repository variable `DAILY_RELEASE_LIVE` is `on` (design build order row 11)."] end)
     | .[]' "$f" || err "could not render the summary"
+}
+
+# step_outputs: the plan job's last step ("Write the step summary"). Goes live
+# only when DAILY_RELEASE_LIVE (LIVE_VAR) is on and this is no rehearsal,
+# renders the summary into GITHUB_STEP_SUMMARY (and the log), and prints the
+# job's outputs: step, version, p, previous, rollback, live, and day (today,
+# UTC: the day a dispatched cut's slot marker names). From the env: DECISION,
+# PICK, P, PLAN_EXIT, VERSION, PREVIOUS, ROLLBACK, LIVE_VAR, REHEARSE and
+# RUNNER_TEMP, which holds the plan step's plan.json and plan.err.
+step_outputs() {
+  local live=false probe plan=null perr='' step version
+  if [ "${LIVE_VAR:-}" = on ]; then
+    # Refuse to go live before the release commit can be written.
+    probe=$("$NODE" "$TOOLS/scripts/release/release-commit.ts" --commit 2>&1 || true)
+    if grep -q 'not wired' <<<"$probe"; then
+      echo "::error::DAILY_RELEASE_LIVE is on, but release-commit.ts --commit is not wired yet. Nothing was written." >&2
+      exit 1
+    fi
+    live=true
+  fi
+  # A rehearsal never goes live, whatever DAILY_RELEASE_LIVE says.
+  [ "${REHEARSE:-}" != true ] || live=false
+  [ "${PLAN_EXIT:-}" = 0 ] && plan=$(cat "$RUNNER_TEMP/plan.json")
+  [ -f "$RUNNER_TEMP/plan.err" ] && perr=$(head -c 500 "$RUNNER_TEMP/plan.err")
+  jq -n --argjson live "$live" --arg decision "${DECISION:-}" --arg pick "${PICK:-}" \
+    --argjson plan "$plan" --arg exit "${PLAN_EXIT:-}" --arg err "$perr" \
+    '{live: $live, decision: $decision, pick: $pick, plan: $plan,
+      planExit: (if $exit == "" then null else ($exit | tonumber) end), planError: $err}' \
+    >"$RUNNER_TEMP/state.json" || err "could not assemble the state"
+  summary "$RUNNER_TEMP/state.json" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}" >&2
+  step=$(tr '[:upper:]' '[:lower:]' <<<"${DECISION%% *}" | sed 's/^resume$/cut/')
+  version=${DECISION#* }
+  if [ "$step" = cut ] || [ "$step" = rollback ]; then
+    [ "${PLAN_EXIT:-}" = 0 ] && [ -n "${P:-}" ] || step=none
+    version=${VERSION:-}
+  fi
+  [ "$step" = rollback ] && [ -n "${ROLLBACK:-}" ] || ROLLBACK=''
+  case "$step" in cut | rollback | tag | publish | surfaces | homebrew | backmerge | rebackmerge) ;; *) step=none version='' ;; esac
+  echo "step=$step"
+  echo "version=$version"
+  echo "p=${P:-}"
+  echo "previous=${PREVIOUS:-}"
+  echo "rollback=$ROLLBACK"
+  echo "live=$live"
+  echo "day=$(date -u +%F)"
 }

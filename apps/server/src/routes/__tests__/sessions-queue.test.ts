@@ -660,11 +660,11 @@ describe('POST /api/sessions/:id/interrupt — Stop clears the queue (task 4.7)'
   });
 });
 
-describe('POST /api/sessions/:id/tasks/:taskId/stop — the same receipt vocabulary', () => {
+describe('DELETE /api/sessions/:id/tasks/:taskId — the same receipt vocabulary', () => {
   it('answers the receipt for a stop that reached a real task', async () => {
     fakeRuntime.stopTask.mockResolvedValue(mockInterruptReceipt('acked'));
 
-    const res = await request(server).post(`/api/sessions/${SESSION_ID}/tasks/task-1/stop`);
+    const res = await request(server).delete(`/api/sessions/${SESSION_ID}/tasks/task-1`);
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
@@ -681,7 +681,7 @@ describe('POST /api/sessions/:id/tasks/:taskId/stop — the same receipt vocabul
     fakeRuntime.stopTask.mockResolvedValue(mockInterruptReceipt('unconfirmed'));
     fakeRuntime.hasSession.mockReturnValue(true);
 
-    const res = await request(server).post(`/api/sessions/${SESSION_ID}/tasks/task-1/stop`);
+    const res = await request(server).delete(`/api/sessions/${SESSION_ID}/tasks/task-1`);
 
     expect(res.status).toBe(200);
     expect(res.body.receipt.outcome).toBe('unconfirmed');
@@ -691,12 +691,12 @@ describe('POST /api/sessions/:id/tasks/:taskId/stop — the same receipt vocabul
     fakeRuntime.stopTask.mockResolvedValue(mockInterruptReceipt('not-running'));
 
     fakeRuntime.hasSession.mockReturnValue(true);
-    const conflict = await request(server).post(`/api/sessions/${SESSION_ID}/tasks/gone/stop`);
+    const conflict = await request(server).delete(`/api/sessions/${SESSION_ID}/tasks/gone`);
     expect(conflict.status).toBe(409);
     expect(conflict.body.code).toBe('task_not_running');
 
     fakeRuntime.hasSession.mockReturnValue(false);
-    const missing = await request(server).post(`/api/sessions/${SESSION_ID}/tasks/gone/stop`);
+    const missing = await request(server).delete(`/api/sessions/${SESSION_ID}/tasks/gone`);
     expect(missing.status).toBe(404);
     expect(missing.body.code).toBe('session_not_found');
   });

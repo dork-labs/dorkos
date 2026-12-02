@@ -1,5 +1,5 @@
 ---
-title: Stop the computer
+title: Open vendor sign-in inside the computer
 full: true
 _openapi:
   preload:
@@ -33,7 +33,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <Comp document="../../docs/api/openapi.json" operations={[{"path":"/api/computers/stop","method":"post"}]} showDescription />
+      <Comp document="../../docs/api/openapi.json" operations={[{"path":"/api/computers/sign-in-window","method":"post"}]} showDescription />
     </>
   );
 }

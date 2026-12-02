@@ -10,7 +10,9 @@
  *
  * - `--previous`: the last released version; P's VERSION must equal it.
  * - `--date`: the release date. Required, never taken from the clock.
- * - `--version`: overrides the bump; must be greater than `--previous`.
+ * - `--version`: overrides the bump; must be greater than `--previous`. With
+ *   `--commit` it is the version a manual release's dispatch named, which
+ *   daily-release.yml's plan job checked against npm and the tags.
  * - `--rollback`: the published version this release rolls back (design §6).
  *   `--repo` is then the commit the release before it was cut at, so its
  *   fragments are that release's; the version is the next patch after the
@@ -238,8 +240,8 @@ async function commit(values: Values, deps: CommitDeps): Promise<number> {
     console.error(COMMIT_NEEDS);
     return 2;
   }
-  if (values.version !== undefined || values.json) {
-    console.error('--commit takes its version from the plan; drop --version and --json.');
+  if (values.json) {
+    console.error('--commit prints only the new commit; drop --json.');
     return 2;
   }
   if (repo !== EXPECTED_REPO) {
@@ -254,6 +256,7 @@ async function commit(values: Values, deps: CommitDeps): Promise<number> {
       reader: diskReader(repoDir),
       previous,
       date,
+      ...(values.version === undefined ? {} : { version: values.version }),
       ...(values.rollback === undefined ? {} : { rollback: values.rollback }),
       ...(values.commits === undefined ? {} : { commits: readFileSync(values.commits, 'utf8') }),
     });

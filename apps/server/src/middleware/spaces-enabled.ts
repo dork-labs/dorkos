@@ -38,7 +38,7 @@ export function spaceReachable(ref: CommunityRef): boolean {
 }
 
 /** The sentence of the 404 problem every space route answers with while spaces are off. */
-const SPACES_DISABLED_DETAIL =
+export const SPACES_DISABLED_DETAIL =
   'Spaces are switched off. Turn them on in Settings → Advanced → Experiments.';
 
 /**

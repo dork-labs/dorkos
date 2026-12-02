@@ -430,7 +430,7 @@ The marketplace routes are mounted at `/api/marketplace` and backed by injected 
 | `POST`   | `/api/marketplace/cache/prune`                  | Remove cached packages no install needs (no options)                                                |
 | `GET`    | `/api/marketplace/packages`                     | Aggregate packages from all enabled sources                                                         |
 | `GET`    | `/api/marketplace/packages/:name`               | Fetch and validate a single package entry (`?marketplace=` to pin source)                           |
-| `POST`   | `/api/marketplace/packages/:name/preview`       | Build a `PermissionPreview` without installing                                                      |
+| `POST`   | `/api/marketplace/packages/:name/previews`      | Build a `PermissionPreview` without installing                                                      |
 | `POST`   | `/api/marketplace/packages/:name/install`       | Install a package (`{ marketplace?, source?, force?, yes?, projectPath? }`)                         |
 | `POST`   | `/api/marketplace/packages/:name/uninstall`     | Uninstall a package (`{ purge?, projectPath? }`)                                                    |
 | `POST`   | `/api/marketplace/packages/:name/update-checks` | Advisory update check; applying one goes through `POST /updates`                                    |
@@ -614,7 +614,7 @@ Fetch the current task list (task state, built from `TaskCreate`/`TaskUpdate` to
 - `304` - Not Modified (when `If-None-Match` matches current `ETag`)
 - `404` - Session not found
 
-### POST /api/sessions/:sessionId/tasks/:taskId/stop
+### DELETE /api/sessions/:sessionId/tasks/:taskId
 
 Stop a running background task (subagent or bash command). Delegates to the active runtime's `stopTask`. A capability the mount serves (`sessions.stop_task`), person-only: an agent or a program with an `Authorization` header gets `403 person_only`. Works from a sign-in on your network, since it only lowers power.
 
@@ -625,6 +625,18 @@ Stop a running background task (subagent or bash command). Delegates to the acti
 - `404` - `session_not_found`.
 - `409` - `task_not_running`: that task already stopped.
 - `500` - The runtime threw.
+
+### POST /api/sessions/:sessionId/background-stops
+
+Stop every background task the chat holds, whichever reply started it: background commands, helper agents and watchers ("Stop all background work", DOR-3844). It stops what it can see was started by the chat. The computer face's `stopBackgroundWork` asks the chat's runtime. A capability the mount serves (`chat.stop_background_work`), person-only: an agent or a program with an `Authorization` header gets `403 person_only`. Works from a sign-in on your network, since it only lowers power.
+
+Body: `{ requestId?: uuid }`, a fresh id per press, so a retried request saves one line.
+
+**Responses:**
+
+- `200` - `{ answer }`, one of `none` (nothing was running), `ended` (everything it could see stopped), `may-remain` (some may still be running) or `unsupported` (this chat's runtime cannot say what it runs in the background: OpenCode, Doe). Never a count. On `ended` and `may-remain` the chat shows a line, saved as a chat-message `stop` row with no sender chat, and its next turn is told once. On Codex, work started in a reply that is still open is reached by that reply's own Stop.
+- `400` - Invalid session ID.
+- `404` - `session_not_found`.
 
 ### POST /api/sessions/:sessionId/interrupt
 
@@ -1077,7 +1089,7 @@ Grouped request/response exchanges with human-readable labels. Builds structured
 - `200` - `{ conversations: Conversation[] }`
 - `500` - Server error
 
-### GET /api/relay/messages/:id
+### GET /api/relay/messages/:messageId
 
 Get a single message by ID.
 
@@ -1154,7 +1166,7 @@ Relay system metrics.
 
 - `200` - `{ totalMessages: number, totalEndpoints: number, totalDeadLetters: number }`
 
-### GET /api/relay/messages/:id/trace
+### GET /api/relay/messages/:messageId/trace
 
 Get delivery trace for a specific message. Available only when Relay is on.
 

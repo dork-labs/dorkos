@@ -872,9 +872,9 @@ contractSuite('the session routes, login off, nothing started', [
 
   // ---- stopping --------------------------------------------------------------
   {
-    name: 'POST /api/sessions/:id/tasks/:taskId/stop of a session nobody started is a 404',
-    method: 'POST',
-    path: `${S}/${fresh()}/tasks/t1/stop`,
+    name: 'DELETE /api/sessions/:id/tasks/:taskId of a session nobody started is a 404',
+    method: 'DELETE',
+    path: `${S}/${fresh()}/tasks/t1`,
     // On the mount (DOR-4978): its refusals repeat the title as their detail.
     expect: {
       status: 404,

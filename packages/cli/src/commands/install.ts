@@ -4,7 +4,7 @@
  *
  * Talks to a running DorkOS server via the marketplace HTTP API:
  *
- * 1. `POST /api/marketplace/packages/:name/preview` to fetch the manifest
+ * 1. `POST /api/marketplace/packages/:name/previews` to fetch the manifest
  *    and compute a `PermissionPreview`.
  * 2. Render the preview, prompt for confirmation (unless `--yes` or
  *    non-TTY), and bail on error-level conflicts unless `--force`.
@@ -143,7 +143,7 @@ export async function runInstall(args: InstallArgs): Promise<number> {
   try {
     const preview = await apiCall<PreviewResponseBody>(
       'POST',
-      `/api/marketplace/packages/${encodeURIComponent(args.name)}/preview`,
+      `/api/marketplace/packages/${encodeURIComponent(args.name)}/previews`,
       buildRequestBody(args)
     );
 

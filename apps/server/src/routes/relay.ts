@@ -334,10 +334,10 @@ export function createRelayRoutes(deps: RelayRouteDeps): Hono<ApiEnv> {
     }
   });
 
-  // GET /messages/:id — Get single message with its full per-endpoint delivery
+  // GET /messages/:messageId — Get single message with its full per-endpoint delivery
   // breakdown (all rows join on the envelope id after identity unification).
-  router.get('/messages/:id', (c) => {
-    const message = relayCore.getMessageDetail(c.req.param('id'));
+  router.get('/messages/:messageId', (c) => {
+    const message = relayCore.getMessageDetail(c.req.param('messageId'));
     if (!message) return problem(c, 'not_found', { detail: 'That message doesn’t exist.' });
     return c.json(message);
   });
@@ -470,10 +470,10 @@ export function createRelayRoutes(deps: RelayRouteDeps): Hono<ApiEnv> {
   // GET /metrics — Relay system metrics (from RelayCore)
   router.get('/metrics', (c) => c.json(relayCore.getMetrics()));
 
-  // GET /messages/:id/trace — Full trace for a message
-  router.get('/messages/:id/trace', (c) => {
+  // GET /messages/:messageId/trace — Full trace for a message
+  router.get('/messages/:messageId/trace', (c) => {
     if (!traceStore) return problem(c, 'not_found', { detail: TRACING_OFF });
-    const span = traceStore.getSpanByMessageId(c.req.param('id'));
+    const span = traceStore.getSpanByMessageId(c.req.param('messageId'));
     if (!span) return problem(c, 'not_found', { detail: 'No trace for that message.' });
     const spans = traceStore.getTrace(span.traceId);
     return c.json({ traceId: span.traceId, spans });

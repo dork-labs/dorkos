@@ -405,7 +405,9 @@ function invokeThroughRegistry(
     ...(context?.cwd ? { cwd: context.cwd } : {}),
     ...(context?.narrowedReads ? { narrowedReads: true as const } : {}),
     ...(context?.turnSessionIds ? { turnSessionIds: context.turnSessionIds } : {}),
-    ...(context?.hiddenToolNames ? { hiddenToolNames: context.hiddenToolNames } : {}),
+    ...(context?.runtimeHiddenToolNames
+      ? { runtimeHiddenToolNames: context.runtimeHiddenToolNames }
+      : {}),
     ...(context?.mcpServer === 'in-session' && context.sessionTurnFacts
       ? { sessionTurnFacts: context.sessionTurnFacts }
       : {}),

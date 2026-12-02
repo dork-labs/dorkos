@@ -68,6 +68,7 @@ case "$*" in
   *"/matching-refs/tags/"*) f=tags ;;
   *"/git/ref/tags/v"*) f=tagref ;;
   *"/git/commits/"*) f=rcommit ;;
+  *"/compare/main...v"*) f=comparetag ;;
   *"/compare/main..."*) f=compare ;;
   *"/issues?"*) f=holds ;;
   *"/pulls?state=open&head="*) f=openprs ;;
@@ -86,21 +87,23 @@ cat >"$tmp/npm" <<'STUB'
 #!/usr/bin/env bash
 printf 'npm %s\n' "$*" >>"$GH_LOG"
 if [ "$*" = 'view dorkos dist-tags.latest' ]; then [ -f "$FX/npmlatest" ] && cat "$FX/npmlatest"; exit; fi
+if [ "$*" = 'view dorkos versions --json' ]; then [ -f "$FX/npmversions" ] && cat "$FX/npmversions"; exit; fi
 echo 'npm error code E404' >&2
 exit 1
 STUB
-# node: release-commit.ts plans (PLAN_VERSION, PLAN_RC) or commits onto
-# release-commit/vX.Y.Z, refusing one that exists as the real one does;
-# chromium-age.ts exits CHROMIUM_RC.
+# node: release-commit.ts plans (PLAN_VERSION, PLAN_RC) or commits onto its
+# --target, refusing one that exists as the real one does; chromium-age.ts
+# prints CHROMIUM_OUT and exits CHROMIUM_RC.
 cat >"$tmp/node" <<'STUB'
 #!/usr/bin/env bash
 printf 'node %s\n' "$*" >>"$GH_LOG"
 case "$*" in
-  *chromium-age.ts*) echo "chromium says ${CHROMIUM_RC:-0}"; exit "${CHROMIUM_RC:-0}" ;;
+  *chromium-age.ts*) echo "${CHROMIUM_OUT:-chromium says ${CHROMIUM_RC:-0}}"; exit "${CHROMIUM_RC:-0}" ;;
   *" --commit" | *" --commit "*)
     [ "${NODE_FAIL:-}" = commit ] && exit 1
     [ "$(jq length "$FX/rcrefs")" = 0 ] || { echo 'release-commit/v0.142.0 exists' >&2; exit 1; }
-    echo "[{\"ref\":\"refs/heads/release-commit/v0.142.0\",\"object\":{\"sha\":\"$NODE_SHA\"}}]" >"$FX/rcrefs"
+    t=$(sed -E 's/.* --target ([^ ]+) .*/\1/' <<<"$*")
+    echo "[{\"ref\":\"refs/heads/$t\",\"object\":{\"sha\":\"$NODE_SHA\"}}]" >"$FX/rcrefs"
     echo "$NODE_SHA"
     ;;
   *) [ "${PLAN_RC:-0}" = 0 ] && echo "{\"version\":\"${PLAN_VERSION:-0.142.0}\"}"; exit "${PLAN_RC:-0}" ;;
@@ -110,7 +113,7 @@ chmod +x "$tmp/gh" "$tmp/npm" "$tmp/node"
 mkdir -p "$tmp/fx"
 export GH="$tmp/gh" NPM="$tmp/npm" NODE="$tmp/node" GH_LOG="$tmp/log" REPO=made-up/repo FX=$tmp/fx \
   NOW=2026-12-01T15:00:00Z NODE_SHA=$C
-unset GH_FAIL NODE_FAIL CHROMIUM_RC PLAN_RC PLAN_VERSION ACTION BAD_VERSION DAILY_RELEASE_HOLD REHEARSE
+unset GH_FAIL NODE_FAIL CHROMIUM_RC CHROMIUM_OUT PLAN_RC PLAN_VERSION ACTION BAD_VERSION DAILY_RELEASE_HOLD REHEARSE
 b64() { printf '%s\n' "$1" | base64 | tr -d '\n'; }
 # Nothing in flight: main and npm at 0.141.0; tag v0.141.0 at $D, the tip of
 # release/v0.141.0, which made VERSION 0.141.0 (its one parent $A: 0.140.1).
@@ -118,6 +121,7 @@ fx() {
   rm -f "$tmp/fx"/*
   echo "{\"content\":\"$(b64 0.141.0)\"}" >"$tmp/fx/version"
   echo 0.141.0 >"$tmp/fx/npmlatest"
+  echo '["0.140.1","0.141.0"]' >"$tmp/fx/npmversions"
   echo '[{"ref":"refs/tags/v0.140.1"},{"ref":"refs/tags/v0.141.0"},{"ref":"refs/tags/v0.99.0"}]' >"$tmp/fx/tags"
   echo "{\"object\":{\"type\":\"commit\",\"sha\":\"$D\"}}" >"$tmp/fx/tagref"
   echo "{\"parents\":[{\"sha\":\"$A\"}]}" >"$tmp/fx/rcommit"
@@ -209,6 +213,7 @@ fx_resume() { # <sha the branch is at> [<its merge base with main>]
 fx_resume "$B"
 check 'RESUME: the branch at a main commit, no release PR: resume at it' "RESUME 0.142.0 $B" "$(facts)"
 check 'RESUME: PREVIOUS is read for it' '0.141.0 none' "$(jq -r .previous "$tmp/facts.json") $(why)"
+check 'RESUME of an X.Y.0: no rollback read' 'null 0' "$(jq -c .rollback "$tmp/facts.json") $(grep -c versions "$GH_LOG")"
 check 'RESUME: advance resumes too' "RESUME 0.142.0 $B" "$(ACTION=advance facts)"
 check 'RESUME: a hold stops it' 'WAIT DAILY_RELEASE_HOLD is set: x' "$(DAILY_RELEASE_HOLD=x facts)"
 echo '[{"number":77,"title":"Release hold: v0.141.0 was rolled back"}]' >"$tmp/fx/holds"
@@ -223,6 +228,48 @@ check 'RESUME: no npm latest read for it' 0 "$(grep -c 'dist-tags' "$GH_LOG")"
 fx_resume "$B"
 echo '[{"number":8,"state":"open","merged_at":null,"head":{"ref":"release-commit/v0.142.0","repo":{"full_name":"made-up/repo"}}}]' >"$tmp/fx/releaseprs"
 check 'RESUME: never while the release PR is open' 'WAIT the release PR #8 for v0.142.0 is open' "$(facts)"
+
+# --- DOR-5605: a rollback of 0.142.0 left release/v0.142.1 at P_prev with no PR ---
+fx_rb() { # <sha of release/v0.142.1, or ''> <P_prev, where v0.141.0 was cut>
+  fx
+  echo "{\"content\":\"$(b64 0.142.0)\"}" >"$tmp/fx/version"
+  echo 0.142.0 >"$tmp/fx/npmlatest"
+  echo '["0.141.0","0.142.0"]' >"$tmp/fx/npmversions"
+  echo '[{"ref":"refs/tags/v0.141.0"},{"ref":"refs/tags/v0.142.0"}]' >"$tmp/fx/tags"
+  echo "{\"content\":\"$(b64 0.142.0)\"}" >"$tmp/fx/version_$D"
+  echo "{\"content\":\"$(b64 0.141.0)\"}" >"$tmp/fx/version_$A"
+  jq -nc --arg d "$D" --arg s "$1" '[{ref: "refs/heads/release/v0.142.0", object: {sha: $d}}]
+    + if $s == "" then [] else [{ref: "refs/heads/release/v0.142.1", object: {sha: $s}}] end' >"$tmp/fx/branches"
+  echo "{\"merge_base_commit\":{\"sha\":\"${1:-$2}\"}}" >"$tmp/fx/compare"
+  echo "{\"merge_base_commit\":{\"sha\":\"$2\"},\"ahead_by\":1}" >"$tmp/fx/comparetag"
+  echo '[{"number":77,"title":"Release hold: v0.142.0 was rolled back"}]' >"$tmp/fx/holds"
+}
+fx_rb "$B" "$B"
+check 'DOR-5605: at P_prev, its own hold open: the rollback again' "ROLLBACK 0.142.0 0.141.0 $B" "$(facts)"
+check 'DOR-5605: read as the rollback of 0.142.0, P_prev from tag v0.141.0' "0.142.0 0.141.0 $B 1 yes" \
+  "$(jq -r '.rollback | "\(.bad) \(.prev) \(.pPrev) \(.aheadBy)"' "$tmp/facts.json") $(has "$(cat "$GH_LOG")" compare/main...v0.141.0)"
+check 'DOR-5605: advance resumes it too' "ROLLBACK 0.142.0 0.141.0 $B" "$(ACTION=advance facts)"
+check 'DOR-5605: DAILY_RELEASE_HOLD stops it' 'WAIT DAILY_RELEASE_HOLD is set: x' "$(DAILY_RELEASE_HOLD=x facts)"
+echo "{\"content\":\"$(b64 0.141.0)\"}" >"$tmp/fx/version"
+check 'DOR-5605: before v0.142.0 is back-merged (main reads 0.141.0) too' "ROLLBACK 0.142.0 0.141.0 $B" "$(facts)"
+fx_rb "$C" "$B"
+check 'DOR-5605: the rollback'"'"'s branch not at P_prev is refused, never a new P' \
+  "REFUSE release/v0.142.1 is the rollback of v0.142.0, but the branch is not at the commit of v0.141.0 ($B) with v0.142.0 the newest on npm and v0.141.0 one commit on main; a rollback ships only that commit" "$(facts)"
+check '... with advance too' "$(facts | cut -c1-6)" "$(ACTION=advance facts | cut -c1-6)"
+echo '[]' >"$tmp/fx/holds"
+check 'DOR-5605: and with no hold, it resumes as a cut' "RESUME 0.142.1 $C" "$(facts)"
+fx_rb "$B" "$B"
+echo "{\"merge_base_commit\":{\"sha\":\"$B\"},\"ahead_by\":2}" >"$tmp/fx/comparetag"
+check 'DOR-5605: v0.141.0 not one commit on top of main: refused, never a new P' 'REFUSE release/v0.142.1 is the rollback of v0.142.0' "$(facts | cut -c1-51)"
+fx_rb "$B" "$B"
+echo '["0.141.0","0.142.0","0.143.0"]' >"$tmp/fx/npmversions"
+check 'DOR-5605: 0.142.0 not the newest on npm: refused, never a new P' 'REFUSE release/v0.142.1 is the rollback of v0.142.0' "$(facts | cut -c1-51)"
+fx_rb "$B" "$B"
+rm "$tmp/fx/npmversions"
+check 'DOR-5605: npm versions unreadable: refuse' 'REFUSE unreadable: npm versions' "$(facts)"
+fx_rb "$B" "$B"
+echo '[{"number":8,"state":"open","merged_at":null,"head":{"ref":"release-commit/v0.142.1","repo":{"full_name":"made-up/repo"}}}]' >"$tmp/fx/releaseprs"
+check 'DOR-5605: its PR open: wait, no rollback read' 'WAIT the release PR #8 for v0.142.1 is open 0' "$(facts) $(grep -c versions "$GH_LOG")"
 
 # --- G2: `plan`, then the fallback Chromium at P ---
 g() { git -C "$tmp/p" -c user.name=t -c user.email=t@t -c commit.gpgsign=false -c tag.gpgsign=false "$@"; }
@@ -242,10 +289,17 @@ check 'G2 exit 0: the cut goes on' $'previous=0.141.0\nexit=0\nversion=0.142.0\n
 check "G2: main's chromium-age.ts, on P's pin" "node $repo_root/scripts/release-checks/chromium-age.ts $PIN" \
   "$(grep chromium-age "$GH_LOG")"
 check 'G2: after the plan' 'release-commit chromium-age' "$(grep -oE 'release-commit|chromium-age' "$GH_LOG" | paste -sd' ' -)"
-check 'G2 exit 1 (over the limit): refused, exit 4' $'previous=0.141.0\nexit=4\nrc=0' "$(CHROMIUM_RC=1 plan)"
-contains 'G2 exit 1: the reason' 'chromium-age.ts exit 1: the fallback Chromium pinned at P is over the age limit, so no cut. chromium says 1' "$(cat "$tmp/out/plan.err")"
+# S1: exit 1 is "over the limit" only with chromium-age.ts's own `STOP. ` verdict first.
+STOP='STOP. Fallback Chromium 150.0.1.1, stable is 158: 61 days behind (limit 60). Bump Playwright so the pin moves before releasing (DOR-3876).'
+check 'G2 exit 1 with STOP. (over the limit): refused, exit 4' $'previous=0.141.0\nexit=4\nrc=0' "$(CHROMIUM_RC=1 CHROMIUM_OUT=$STOP plan)"
+contains 'G2 exit 1 with STOP.: the reason' "chromium-age.ts exit 1: the fallback Chromium pinned at P is over the age limit, so no cut. $STOP" "$(cat "$tmp/out/plan.err")"
+check 'S1 exit 1 without STOP. (a throw): refused, exit 6' $'previous=0.141.0\nexit=6\nrc=0' "$(CHROMIUM_RC=1 CHROMIUM_OUT='TypeError: x is not a function' plan)"
+contains 'S1 exit 1 without STOP.: its own reason' 'chromium-age.ts exit 1 with no STOP. verdict: the Chromium age check failed, so no cut. TypeError: x' "$(cat "$tmp/out/plan.err")"
+check 'S1 exit 1 with STOP. not first: exit 6' $'previous=0.141.0\nexit=6\nrc=0' "$(CHROMIUM_RC=1 CHROMIUM_OUT=$'Error: boom\n'"$STOP" plan)"
+check 'S1 exit 0 with STOP. is still exit 0' $'previous=0.141.0\nexit=0\nversion=0.142.0\nrc=0' "$(CHROMIUM_RC=0 CHROMIUM_OUT=$STOP plan)"
 check 'G2 exit 2 (could not measure): refused, exit 5' $'previous=0.141.0\nexit=5\nrc=0' "$(CHROMIUM_RC=2 plan)"
 contains 'G2 exit 2: its own reason' "chromium-age.ts exit 2: the fallback Chromium's age at P could not be measured, so no cut. chromium says 2" "$(cat "$tmp/out/plan.err")"
+check 'S1 exit 2 with STOP. first is still exit 5' $'previous=0.141.0\nexit=5\nrc=0' "$(CHROMIUM_RC=2 CHROMIUM_OUT=$STOP plan)"
 check 'G2 any other exit fails closed: exit 5' $'previous=0.141.0\nexit=5\nrc=0' "$(CHROMIUM_RC=3 plan)"
 check 'G2: no fragments, no Chromium read' $'previous=0.141.0\nexit=3\nrc=0 0' "$(PLAN_RC=3 plan) $(grep -c chromium-age "$GH_LOG")"
 check 'RESUME: the plan comes to the in-flight version' $'previous=0.141.0\nexit=0\nversion=0.142.0\nrc=0' "$(plan "RESUME 0.142.0 $P")"
@@ -264,10 +318,10 @@ w() { # the writes, in order: commit, delete, branch, pr, arm
 }
 run_cut() {
   : >"$GH_LOG"
-  GH_TOKEN=app "$SCRIPT" cut 0.142.0 "$P" 0.141.0 "$tmp/p" "$@" >"$tmp/cut.out" 2>"$tmp/cut.err"
+  GH_TOKEN=app "$SCRIPT" cut "${V:-0.142.0}" "$P" 0.141.0 "$tmp/p" "$@" >"$tmp/cut.out" 2>"$tmp/cut.err"
   echo "$? $(w)"
 }
-branch() { jq -r '[.[] | select(.ref == "refs/heads/release/v0.142.0") | .object.sha] | first // "none"' "$tmp/fx/branches"; }
+branch() { jq -r --arg r "refs/heads/release/v${1:-0.142.0}" '[.[] | select(.ref == $r) | .object.sha] | first // "none"' "$tmp/fx/branches"; }
 fx
 check 'G1: the commit, then the branch, then the PR and auto-merge' '0 commit branch pr arm' "$(run_cut)"
 check 'G1: the branch at P' yes "$(has "$(cat "$GH_LOG")" "--method POST repos/made-up/repo/git/refs -f ref=refs/heads/release/v0.142.0 -f sha=$P")"
@@ -288,6 +342,14 @@ echo "{\"merge_base_commit\":{\"sha\":\"$P\"}}" >"$tmp/fx/compare"
 check 'G1 a stop after the branch, before the PR: the branch at P' "2 commit branch pr $P" "$(GH_FAIL=prcreate run_cut) $(branch)"
 check 'G1 then the next run decides RESUME at P' "RESUME 0.142.0 $P" "$(facts)"
 check 'G1 and the re-run keeps the branch, redoes the commit, opens the PR' '0 delete commit pr arm' "$(run_cut)"
+fx_rb '' "$P"
+check 'DOR-5605 a rollback by hand cuts v0.142.1 at P_prev' "ROLLBACK 0.142.0 0.141.0 $P" "$(ACTION=rollback BAD_VERSION=0.142.0 facts)"
+check 'DOR-5605 it stops after its branch, before the PR' "2 commit branch pr $P" "$(V=0.142.1 GH_FAIL=prcreate run_cut 0.142.0) $(branch 0.142.1)"
+check 'DOR-5605 the next daily run decides the rollback again' "ROLLBACK 0.142.0 0.141.0 $P" "$(facts)"
+check 'DOR-5605 its plan is the rollback, at the in-flight version' $'rollback=0.142.0\nprevious=0.141.0\nexit=0\nversion=0.142.1\nrc=0' \
+  "$(PLAN_VERSION=0.142.1 plan "ROLLBACK 0.142.0 0.141.0 $P")"
+check 'DOR-5605 the re-run keeps the branch, redoes the commit with --rollback, opens the PR' '0 delete commit pr arm yes yes' \
+  "$(V=0.142.1 run_cut 0.142.0) $(has "$(cat "$GH_LOG")" "--target release-commit/v0.142.1 --parent $P --commit --rollback 0.142.0") $(has "$(cat "$GH_LOG")" '--base release/v0.142.1 --head release-commit/v0.142.1')"
 fx
 echo "[{\"ref\":\"refs/heads/release/v0.142.0\",\"object\":{\"sha\":\"$B\"}}]" >"$tmp/fx/branches"
 check 'G1 release/v0.142.0 somewhere else than P: no write' '2 ' "$(run_cut)"
@@ -309,6 +371,45 @@ for bad in "v0.142.0 $P 0.141.0 $tmp/p" "0.142.0 abc 0.141.0 $tmp/p" "0.142.0 $P
   GH_TOKEN=app "$SCRIPT" cut $bad >/dev/null 2>&1
   check "G1 usage: cut $bad" 2 "$?"
 done
+# --- a manual release's dispatch (Security Q7): version to the commit, the record ---
+fx
+check 'Q7 a dispatched version goes to the release commit' "0 commit branch pr arm yes" \
+  "$(IN_VERSION=0.142.0 run_cut) $(has "$(cat "$GH_LOG")" '--commit --version 0.142.0')"
+fx
+check 'Q7 no dispatched version: no --version (the plan picks it)' "0 no" "$(run_cut | cut -d' ' -f1) $(has "$(cat "$GH_LOG")" '--version')"
+fx
+check 'Q7 a dispatched version that is not the planned one: no write' '2 ' "$(IN_VERSION=0.143.0 run_cut)"
+fx
+check 'Q7 a dispatched version on a rollback: no write' '2 ' "$(IN_VERSION=0.142.0 run_cut 0.141.0)"
+fx
+check 'Q7 a dispatched p that is not P: no write' '2 ' "$(IN_P=$B run_cut)"
+fx
+echo "{\"merge_base_commit\":{\"sha\":\"$P\"}}" >"$tmp/fx/compare"
+echo "[{\"ref\":\"refs/heads/release/v0.142.0\",\"object\":{\"sha\":\"$P\"}}]" >"$tmp/fx/branches"
+check 'Q7 a dispatched version on a resumed cut: no write' '2 ' "$(IN_VERSION=0.142.0 run_cut)"
+contains 'Q7 and says so' 'release/v0.142.0 is being resumed; a dispatch'"'"'s version and p are not applied to it.' "$(cat "$tmp/cut.err")"
+check 'Q7 a dispatched p on a resumed cut, even P itself: no write' '2 ' "$(IN_P=$P run_cut)"
+check 'Q7 a resumed cut writes no cut record of its own' '0 no' \
+  "$(CUT_RECORD=$tmp/rec.json run_cut | cut -d' ' -f1) $([ -e "$tmp/rec.json" ] && echo yes || echo no)"
+fx
+rec=$(ACTOR=alice GITHUB_EVENT_NAME=workflow_dispatch GITHUB_RUN_ID=77 IN_VERSION=0.142.0 IN_P=$P IN_CONFIRM=true \
+  CUT_RECORD=$tmp/rec.json run_cut >/dev/null; jq -c . "$tmp/rec.json")
+check 'Q7 a new cut records the dispatcher and the inputs' \
+  "{\"event\":\"workflow_dispatch\",\"actor\":\"alice\",\"version\":\"0.142.0\",\"p\":\"$P\",\"run\":\"77\",\"inputs\":{\"version\":\"0.142.0\",\"p\":\"$P\",\"confirm\":true}}" "$rec"
+fx
+rm -f "$tmp/rec.json"
+rec=$(ACTOR=x GITHUB_EVENT_NAME=schedule GITHUB_RUN_ID=78 CUT_RECORD=$tmp/rec.json run_cut >/dev/null
+  jq -c '[.event, .inputs.version, .inputs.p, .inputs.confirm]' "$tmp/rec.json")
+check 'Q7 a scheduled cut records no inputs' '["schedule","","",false]' "$rec"
+fx
+rm -f "$tmp/rec.json"
+CUT_RECORD=$tmp/rec.json NODE_FAIL=commit run_cut >/dev/null
+check 'Q7 the record is written before the first write, so a cut that stops still has it' yes "$([ -s "$tmp/rec.json" ] && echo yes || echo no)"
+check 'Q7 plan: a dispatched version goes to the dry run on a CUT' yes \
+  "$(IN_VERSION=0.142.0 plan >/dev/null; has "$(cat "$GH_LOG")" '--json --version 0.142.0')"
+check 'Q7 plan: a dispatched version with any other decision stops it' 2 \
+  "$(IN_VERSION=0.142.0 DECISION="RESUME 0.142.0 $P" PREVIOUS=0.141.0 "$SCRIPT" plan "$tmp/p" "$P" "$tmp/out" >/dev/null 2>&1; echo $?)"
+
 # The order, as written: the commit before the branch, the branch before the PR.
 LIB=$repo_root/scripts/release/daily-release-cut.sh
 at() { grep -nF -- "$1" "$LIB" | head -1 | cut -d: -f1; }
@@ -324,7 +425,7 @@ contains 'G2: the plan step plans and checks the Chromium' 'bash tools/scripts/d
 contains 'G2: the plan job permissions are unchanged, all read' $'    permissions:\n      contents: read\n      actions: read\n      checks: read\n      pull-requests: read\n      # The hold: open issues labelled release-hold.\n      issues: read\n    outputs:' "$plan_job"
 contains 'RESUME: the pick step runs for it' "startsWith(steps.decide.outputs.decision, 'RESUME ')" "$plan_job"
 contains 'RESUME: the gate must still ship P' 'pick=$(bash tools/scripts/daily-release.sh pin "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}")' "$plan_job"
-contains 'RESUME: the cut job takes it' "<<<\"\${DECISION%% *}\" | sed 's/^resume\$/cut/')" "$plan_job"
+contains 'RESUME: the cut job takes it' "<<<\"\${DECISION%% *}\" | sed 's/^resume\$/cut/')" "$(cat "$repo_root/scripts/release/daily-release-summary.sh")"
 contains 'G1: the cut job runs the cut script' '          bash tools/scripts/daily-release.sh cut "$VERSION" "$P" "$PREVIOUS" p ${ROLLBACK:+"$ROLLBACK"}' "$cut_job"
 check 'G1: the cut job writes no ref itself' 0 "$(grep -cE -- '--method|pr create|release-commit\.ts' <<<"$cut_job")"
 contains 'G1: the cut job permissions are unchanged' $'    permissions:\n      contents: read\n    env:' "$cut_job"
@@ -377,7 +478,8 @@ contains 'rollback decision names both versions and the rollback line' \
   'Decision: **roll back v0.142.0**: cut v0.142.1 at P, the commit v0.141.0 was cut at, with the notes of v0.141.0 under `Rolled back 0.142.0.`.' "$out"
 contains 'rollback P is P_prev' "| Release point P | \`$A\` |" "$out"
 contains 'rollback opens the hold first' '1. Open an issue labelled `release-hold` (unless one is open): no daily cut runs while it is open.' "$out"
-contains 'then the same cut path' '3. Only then create branch `release/v0.142.1` at P.' "$out"
+contains 'then the same cut path, keeping a branch a stopped rollback left' \
+  '3. Only then create branch `release/v0.142.1` at P, unless a rollback that stopped before its PR left it there.' "$out"
 contains 'and the same publish, based on P_prev' "\`version=0.142.1\`, \`expected_sha=<the merged tip>\`, \`mode=routine\`, \`base=$A\`" "$out"
 contains 'rollback dry run: how to go live' 'Writes are off until the repository variable `DAILY_RELEASE_LIVE` is `on`' "$out"
 s "$rb"' | .pick = "NONE the gate refuses aaaaaaaaaaaa: x" | .plan = null | .planExit = null'
@@ -397,6 +499,9 @@ s '.plan = null | .planExit = 4 | .planError = "chromium-age.ts exit 1: x"'
 contains 'G2 exit 1 in the summary' "Decision: **no release today**. The fallback Chromium at P \`$A\` is over its age limit (DOR-3876): chromium-age.ts exit 1: x" "$out"
 s '.plan = null | .planExit = 5 | .planError = "chromium-age.ts exit 2: y"'
 contains 'G2 exit 2 in the summary, its own reason' 'could not be measured, and a check that cannot measure never passes (DOR-3876): chromium-age.ts exit 2: y' "$out"
+s '.plan = null | .planExit = 6 | .planError = "chromium-age.ts exit 1 with no STOP. verdict: z"'
+contains 'S1 a failed check in the summary, its own reason' "Decision: **no release today**. The Chromium age check failed for P \`$A\`, with no over-the-limit verdict, and a check that fails never passes (DOR-3876): chromium-age.ts exit 1 with no STOP. verdict: z" "$out"
+check 'S1 a failed check is not called over the limit' no "$(has "$out" 'over its age limit')"
 
 echo nope >"$tmp/s.json"
 "$SCRIPT" summary "$tmp/s.json" >/dev/null 2>&1

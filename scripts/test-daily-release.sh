@@ -779,8 +779,8 @@ contains 'the cut passes the rollback on' 'daily-release.sh cut "$VERSION" "$P" 
 check 'the plan job writes nothing' no "$(job plan | grep -E ': write$|create-github-app-token|--method' >/dev/null && echo yes || echo no)"
 contains 'bad_version reaches the script through the env only' 'BAD_VERSION: ${{ inputs.bad_version }}' "$(job plan)"
 check 'bad_version is read in that one env line and nowhere else' 1 "$(grep -c 'inputs\.bad_version' "$wf")"
-contains 'a rollback checks bad_version is plain X.Y.Z before facts' '[[ "$BAD_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]' "$(job plan)"
-check 'the format check runs before facts' yes "$(job plan | awk '/BAD_VERSION" =~/ {v = NR} /daily-release.sh facts/ {f = NR} END {print (v && f && v < f) ? "yes" : "no"}')"
+contains 'a rollback checks bad_version (daily-release-inputs.sh) before facts' '          bash tools/scripts/daily-release.sh inputs'$'\n' "$(job plan)"
+check 'the format check runs before facts' yes "$(job plan | awk '/daily-release.sh inputs$/ {v = NR} /daily-release.sh facts/ {f = NR} END {print (v && f && v < f) ? "yes" : "no"}')"
 check 'the format error never echoes bad_version' no "$(job plan | grep -E '::error::.*BAD_VERSION|::error::.*bad_version }' >/dev/null && echo yes || echo no)"
 
 # The advance job (DOR-5574): one token per step, scoped to what it writes;
@@ -801,7 +801,7 @@ check 'advance: no expression inside a run block' no \
 contains 'advance: surfaces with its own token' 'APP_TOKEN=$SURFACES_TOKEN bash tools/scripts/daily-release.sh surfaces "$VERSION"' "$adv"
 contains 'advance: back-merge with its own token, on the checkout of B' 'APP_TOKEN=$BACKMERGE_TOKEN bash tools/scripts/daily-release.sh backmerge "$VERSION" main "$B"' "$adv"
 contains 'advance: Homebrew with the workflow token only' 'bash tools/scripts/daily-release.sh homebrew "$VERSION"' "$adv"
-contains 'the plan job passes homebrew on' 'cut | rollback | tag | publish | surfaces | homebrew | backmerge | rebackmerge)' "$(job plan)"
+contains 'the plan job passes homebrew on' 'cut | rollback | tag | publish | surfaces | homebrew | backmerge | rebackmerge)' "$(cat "$repo_root/scripts/release/daily-release-summary.sh")"
 # The run titles the facts look for are the ones the surface workflows set.
 dr=$(sed -n "s/^DESKTOP_RUN='\(.*\)'$/\1/p" "$SCRIPT")
 dk=$(sed -n "s/^DOCKER_RUN='\(.*\)'$/\1/p" "$SCRIPT")

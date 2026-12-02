@@ -325,7 +325,7 @@ export const mcpDomain: CapabilityDomain = {
           servers: ['in-session', 'external'],
           annotations: { idempotentHint: true },
         },
-        http: { method: 'post', path: '/api/agents/{agentId}/mcp-servers/{name}/enable' },
+        http: { method: 'put', path: '/api/agents/{agentId}/mcp-servers/{name}/enabled' },
       },
       invoke: async (deps, input, context) => {
         const { service } = requireMcpDeps(deps);
@@ -356,7 +356,7 @@ export const mcpDomain: CapabilityDomain = {
           servers: ['in-session', 'external'],
           annotations: { idempotentHint: true },
         },
-        http: { method: 'post', path: '/api/agents/{agentId}/mcp-servers/{name}/disable' },
+        http: { method: 'delete', path: '/api/agents/{agentId}/mcp-servers/{name}/enabled' },
       },
       invoke: async (deps, input, context) => {
         const { service } = requireMcpDeps(deps);
@@ -397,7 +397,7 @@ export const mcpDomain: CapabilityDomain = {
           servers: ['in-session', 'external'],
           annotations: { idempotentHint: true, openWorldHint: true },
         },
-        http: { method: 'post', path: '/api/agents/{agentId}/mcp-servers/{name}/test' },
+        http: { method: 'post', path: '/api/agents/{agentId}/mcp-servers/{name}/checks' },
       },
       invoke: async (deps, input) => {
         const { service } = requireMcpDeps(deps);

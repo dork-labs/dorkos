@@ -17,6 +17,7 @@ import { editBaselineStore } from '../../diff/index.js';
 import { disposeProjector, peekProjector } from '../../session/index.js';
 import type { SessionLockManager } from '../../session/session-lock.js';
 import { isCreditsClaudeRoot } from './credits-root.js';
+import { stopEveryTask } from './sdk/turn-work-stop.js';
 import type { PluginReloadScheduler } from './messaging/plugin-reload-policy.js';
 import type { SessionStore } from './sessions/session-store.js';
 import type { SessionRecordPolicy } from './sessions/records/capacity.js';
@@ -33,15 +34,41 @@ export interface SessionEndingPort {
   /** The warm processes. */
   readonly pumps: Pick<SessionPumpRegistry, 'warmth' | 'evict' | 'peek'>;
   /** The persistent-dispatch wiring, forgotten with the process. */
-  readonly persistent: Pick<PersistentDispatch, 'forget' | 'bootingQuery' | 'runtimeTurnQuery'>;
+  readonly persistent: Pick<
+    PersistentDispatch,
+    'forget' | 'bootingQuery' | 'runtimeTurnQuery' | 'liveTaskIds'
+  >;
   /** The session locks the health check reads. */
   readonly lockManager: SessionLockManager;
   /** Plugin reloads held back, dropped with an evicted session. */
   readonly pluginReloads: Pick<PluginReloadScheduler, 'cancel'>;
   /** Interrupt the session's turn. */
   interruptQuery(sessionId: string): Promise<InterruptReceipt>;
+  /** Stop one background task by its id. */
+  stopTask(sessionId: string, taskId: string): Promise<InterruptReceipt>;
   /** The folder the session runs in, when known. */
   getSessionCwd(sessionId: string): string | undefined;
+}
+
+/**
+ * "Stop all background work" (DOR-3844): every task the chat holds, whichever
+ * reply started it: its process's live tasks, the current reply's, and any a
+ * Stop left running.
+ *
+ * @param port - The runtime's ending port.
+ * @param sessionId - The chat.
+ */
+export function stopHeldWork(
+  port: SessionEndingPort,
+  sessionId: string
+): Promise<'none' | 'ended' | 'may-remain'> {
+  const session = port.sessionStore.findSession(sessionId);
+  const ids = [
+    ...port.persistent.liveTaskIds(sessionId),
+    ...(session?.turnTaskIds?.keys() ?? []),
+    ...(session?.leftRunningTasks?.keys() ?? []),
+  ];
+  return stopEveryTask(ids, (taskId) => port.stopTask(sessionId, taskId));
 }
 
 /** The three live-turn witnesses shared with capacity admission. */

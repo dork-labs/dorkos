@@ -64,4 +64,31 @@ describe('useStopTask', () => {
     expect(toast.info).not.toHaveBeenCalled();
     expect(result.current.finishedTaskIds.size).toBe(0);
   });
+
+  it.each([
+    ['may-remain', 'Asked to stop. Some background work may still be running.'],
+    ['none', 'Nothing was running in the background.'],
+    ['unsupported', 'This chat’s runtime can’t stop all background work.'],
+  ] as const)(
+    'Stop all tells the person when it answers %s, never that it stopped',
+    async (answer, line) => {
+      const transport = {
+        stopBackgroundWork: vi.fn().mockResolvedValue({ answer }),
+      } as unknown as Transport;
+      const { result } = renderHook(() => useStopTask('chat-a', transport));
+      await act(() => result.current.stopAll());
+      expect(transport.stopBackgroundWork).toHaveBeenCalledWith('chat-a', expect.any(String));
+      expect(toast.info).toHaveBeenCalledWith(line);
+    }
+  );
+
+  it('Stop all stays quiet when everything it could see stopped: the chat shows the line', async () => {
+    const transport = {
+      stopBackgroundWork: vi.fn().mockResolvedValue({ answer: 'ended' }),
+    } as unknown as Transport;
+    const { result } = renderHook(() => useStopTask('chat-a', transport));
+    await act(() => result.current.stopAll());
+    expect(toast.info).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
 });

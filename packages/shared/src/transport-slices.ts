@@ -54,12 +54,14 @@ import type { BackupsTransport } from './transport-backups.js';
 import type { SessionLocationTransport } from './transport-session-locations.js';
 import type { DorkLinkTransport } from './transport-dork-links.js';
 import type { WorkGraphTransport } from './transport-work-graph.js';
+import type { BackgroundTaskTransport } from './transport-background-tasks.js';
 import type { ChatLinkTransport } from './transport-chat-links.js';
 
 /** Every Transport slice declared outside `transport.ts`. */
 export interface TransportSlices
   extends
     ClaudeSigninPolicyTransport,
+    BackgroundTaskTransport,
     ApprovalTransport,
     FileSaveRecoveryTransport,
     RoomTransport,
