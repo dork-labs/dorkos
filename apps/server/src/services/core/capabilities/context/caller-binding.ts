@@ -8,7 +8,8 @@
  * is stored under, the value the canvas document routes kept by hand.
  *
  * - **Only the HTTP dispatcher mints it**, from what the gate verified, on a
- *   capability's own REST path only (`routes/caller-binding-pass.ts`). It is
+ *   capability's own REST path only (`invokeAs` in `routes/capability-dispatch.ts`,
+ *   through {@link callerBindingPassFor}). It is
  *   absent on `/invoke`, MCP, in-session and in-process calls.
  * - **Only for a verified agent.** A person, a program key, a peer and an agent
  *   token that does not verify have none, and a handler that needs one refuses.

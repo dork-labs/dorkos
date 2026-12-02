@@ -343,6 +343,30 @@ describe('an agent’s binding on the moved reads (amendment 16)', () => {
   });
 });
 
+describe('another account’s session on the writes with no person bar', () => {
+  it('is never the owner: the events write and the save recovery refuse it', async () => {
+    const caller = { loginOn: true, cookie: cookies.other };
+    const owner = http.actorOf({ kind: 'person', accountId: ownerId }, undefined);
+    const { incarnation } = await http.service.replay(documentId, owner);
+    const events = await send('app', 'post', `/api/canvas/docs/${documentId}/events`, caller).send({
+      v: 1,
+      id: randomUUID(),
+      type: 'task.changed',
+      payload: {},
+    });
+    const recover = await send(
+      'app',
+      'post',
+      `/api/canvas/docs/${documentId}/file-saves/${randomUUID()}/recover`,
+      caller
+    ).send({ expectedIncarnation: incarnation });
+    expect([events, recover].map((res) => ({ status: res.status, code: res.body.code }))).toEqual([
+      { status: 404, code: 'not_found' },
+      { status: 404, code: 'not_found' },
+    ]);
+  });
+});
+
 describe('a person’s own reads stay the owner’s', () => {
   it('reads the routes as the owner, never as another account', async () => {
     const url = `/api/canvas/docs/${documentId}/routes`;
