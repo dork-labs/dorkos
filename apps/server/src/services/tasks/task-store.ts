@@ -87,7 +87,8 @@ export class TaskStore {
   /** Committed run observations used only for quiet system notices. */
   readonly runNotices = new RunNoticeObserver();
   private db: Db;
-  private readonly runSessions: RunSessionStore;
+  /** Durable ownership and history for each task run's chat. */
+  readonly runSessions: RunSessionStore;
   /** Optional listener fired once per run's terminal transition (DOR-240). */
   private onRunTerminal: RunTerminalListener | null = null;
   /**
