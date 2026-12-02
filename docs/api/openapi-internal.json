@@ -25071,6 +25071,523 @@
         "x-stability": "internal"
       }
     },
+    "/api/remote-access/closures": {
+      "post": {
+        "tags": [
+          "Access"
+        ],
+        "summary": "Close managed remote access now",
+        "description": "Closes DorkOS managed remote access at once: new requests are refused, and requests already running get a short time to finish. It changes no choice and no consent, so it may be opened again later. Any caller the login gate lets in may close it, agents included: closing only narrows who can reach this computer. A request over plain `http` from another device on your network is refused (`not_from_wifi`). Answers the full remote access report.",
+        "responses": {
+          "200": {
+            "description": "The remote access report after closing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemoteAccessReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login is on and the request carries no sign-in or key (the login gate’s body); or the app at this computer has no sign-in yet and must confirm it’s you first (`person_session_required`, a problem document)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthRequired"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "From another device on your network over plain `http` (`not_from_wifi`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "remoteAccess.createClosures",
+        "x-stability": "internal"
+      }
+    },
+    "/api/remote-access/withdraw": {
+      "post": {
+        "tags": [
+          "Access"
+        ],
+        "summary": "Withdraw managed remote access",
+        "description": "Turns managed remote access off here and asks DorkOS Cloud to forget this computer. Only the install’s owner, using the app at this computer or over an encrypted link, may withdraw it: never an agent, an approval token or an API key. It works with login or Cloud down. Answers once the local part is done; Cloud’s answer arrives on `GET /api/events` as `tunnel_status`. A request over plain `http` from another device on your network is refused (`not_from_wifi`). ",
+        "responses": {
+          "200": {
+            "description": "The remote access report after withdrawing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemoteAccessReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login is on and the request carries no sign-in or key (the login gate’s body); or the app at this computer has no sign-in yet and must confirm it’s you first (`person_session_required`, a problem document)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthRequired"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: no signed-in person while login is on, or an agent or approval token (`person_only`); not at this computer and not on an encrypted link, or not the owner using the app (`operator_only`); or from another device on your network over plain `http` (`not_from_wifi`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "remoteAccess.createWithdraw",
+        "x-stability": "internal"
+      }
+    },
+    "/api/mcp-config": {
+      "get": {
+        "tags": [
+          "Mcp"
+        ],
+        "summary": "List an agent folder’s MCP servers",
+        "description": "The MCP servers one runtime has for a folder: live from the runtime when it reports them, otherwise from the folder’s `.mcp.json` for Claude Code, and none for any other runtime. Any caller the login gate lets in may read it, for a folder inside the ones DorkOS may use.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The agent folder, an absolute path."
+            },
+            "required": true,
+            "description": "The agent folder, an absolute path.",
+            "name": "path",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The runtime to ask, such as `claude-code`. The default runtime when left out."
+            },
+            "required": false,
+            "description": "The runtime to ask, such as `claude-code`. The default runtime when left out.",
+            "name": "runtime",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The folder’s MCP servers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "servers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "stdio",
+                              "sse",
+                              "http"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "connected",
+                              "failed",
+                              "needs-auth",
+                              "pending",
+                              "disabled"
+                            ],
+                            "description": "Left out when the list comes from `.mcp.json`."
+                          },
+                          "error": {
+                            "type": "string",
+                            "description": "Why it failed, when it did."
+                          },
+                          "scope": {
+                            "type": "string",
+                            "description": "Where it is set up, such as `project` or `user`."
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "type"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "servers"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No `path`, or no runtime by that name (`invalid_request`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login is on and the request carries no sign-in or key: the login gate’s body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthRequired"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The folder is outside the ones DorkOS may use (`outside_boundary`) or can’t be read (`forbidden`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The folder’s MCP servers could not be read (`internal_error`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "mcpConfig.get",
+        "x-stability": "internal"
+      }
+    },
+    "/api/sign-in-landings/{id}": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Read how a sign-in to a service ended",
+        "description": "The record a sign-in to an MCP server or OpenRouter left when it finished: which service, whether it connected, and where to go back to. The record lives a short while. Only a request from the computer DorkOS runs on may call it; any other is refused (`operator_only`). ",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The record’s id, from `/signed-in?landing=<id>`."
+            },
+            "required": true,
+            "description": "The record’s id, from `/signed-in?landing=<id>`.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The record",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInLanding"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login is on, the request carries no sign-in, and a password is asked for at this computer too: the login gate’s body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthRequired"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not from the computer DorkOS runs on (`operator_only`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The record expired or never existed (`expired`, answered as `404`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "signInLandings.get",
+        "x-stability": "internal"
+      }
+    },
+    "/api/sign-in-landings/{id}/retries": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Start a sign-in to a service again",
+        "description": "Starts the same sign-in once more from its landing page. Answers the new sign-in link to open, or `connected` when it is already signed in. Only a request from the computer DorkOS runs on may call it; any other is refused (`operator_only`). ",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The record’s id, from `/signed-in?landing=<id>`."
+            },
+            "required": true,
+            "description": "The record’s id, from `/signed-in?landing=<id>`.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The new sign-in link, or already signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRetryResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login is on, the request carries no sign-in, and a password is asked for at this computer too: the login gate’s body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthRequired"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not from the computer DorkOS runs on (`operator_only`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The record expired or never existed (`expired`, answered as `404`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This sign-in can’t start again here (`signin_no_retry`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The service could not start the sign-in (`upstream_unavailable`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "signInLandings.createRetries",
+        "x-stability": "internal"
+      }
+    },
+    "/api/person-session": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Confirm it’s you at this computer",
+        "description": "The owner’s password, asked once when the app at this computer has no sign-in and an action needs the person (`person_session_required`). A match sets a long-lived sign-in cookie that works only at this computer, and answers the person proof the app sends beside it in `x-dorkos-person`. Only a request from this computer, from the app’s own page or no page, naming no agent and carrying no key or approval token, may ask. Wrong passwords are limited for every caller at once.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  }
+                },
+                "required": [
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The password matched",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "Set-Cookie": {
+                "description": "The sign-in, for this computer only.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "proof": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "proof"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No password sent (`invalid_request`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login is on, the request carries no sign-in, and a password is asked for at this computer too: the login gate’s body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthRequired"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A wrong password (`wrong_password`); not from this computer (`operator_only`); or a program, an agent, or a page that isn’t the app’s own (`person_only`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No owner account yet (`no_owner`), or the owner has no password (`no_password`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong passwords lately; `retryAfterMs` and `Retry-After` say when to try again (`rate_limited`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "personSession.create",
+        "x-stability": "internal"
+      }
+    },
     "/api/step-up/{heldActionId}": {
       "get": {
         "tags": [
@@ -26388,18 +26905,6 @@
     }
   },
   "components": {
-    "responses": {
-      "ValidationProblem": {
-        "description": "400 `invalid_request`: the input failed its schema. `detail` names the first field; `issues` lists them all.",
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/Problem"
-            }
-          }
-        }
-      }
-    },
     "schemas": {
       "ProjectResolveResponse": {
         "type": "object",
@@ -30362,6 +30867,104 @@
         },
         "required": [
           "path"
+        ]
+      },
+      "SignInLanding": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string",
+            "enum": [
+              "mcp",
+              "openrouter"
+            ]
+          },
+          "serviceName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "connected",
+              "failed"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "cancelled",
+              "expired",
+              "failed"
+            ]
+          },
+          "agentId": {
+            "type": "string"
+          },
+          "resumesConversation": {
+            "type": "boolean"
+          },
+          "returnPath": {
+            "type": "string"
+          },
+          "returnSurface": {
+            "type": "string",
+            "enum": [
+              "desktop",
+              "browser"
+            ]
+          },
+          "canRetry": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "service",
+          "serviceName",
+          "status",
+          "resumesConversation",
+          "returnSurface",
+          "canRetry"
+        ]
+      },
+      "SignInRetryResult": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "authorize"
+                ]
+              },
+              "authorizeUrl": {
+                "type": "string",
+                "format": "uri"
+              }
+            },
+            "required": [
+              "kind",
+              "authorizeUrl"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "connected"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          }
         ]
       }
     }
