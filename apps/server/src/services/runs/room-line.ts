@@ -30,6 +30,7 @@ import type { RunStore, TurnRun } from './run-store.js';
 import { continuationWords } from './recovery/continue-after-restart.js';
 import type { SpaceTurnPort, WordSource } from './turn-port.js';
 import type { RoomOutcomeOwner, RoomOutcomes } from './effects/handlers/room-outcome.js';
+import { moveWaitingRun } from './effects/move-waiting-run.js';
 
 /** A room trigger's run to save. */
 export interface RoomTriggerSave {
@@ -356,13 +357,15 @@ export class RoomLine {
    */
   moveToChat(runId: string, chatKey: string): boolean {
     const { runs, effects } = this.deps;
-    return runs.transaction(() => {
-      const run = runs.get(runId);
-      if (run?.status !== 'queued' || run.origin?.kind !== 'room') return false;
-      runs.moveToChat(run, chatKey);
-      effects.moveStartToChat(runId, chatKey);
-      return true;
-    });
+    const moved = moveWaitingRun(
+      runs,
+      effects,
+      runId,
+      chatKey,
+      (run) => run.origin?.kind === 'room',
+      this.deps.port()
+    );
+    return moved !== undefined;
   }
 
   /** Every waiting room run, lowest place first. */

@@ -34,7 +34,10 @@ function facts(
 describe('admitAccount', () => {
   const KEPT = { mainForAgents: false };
   const outFacts = facts(OUT);
-  const runOf = (kind: 'schedule' | 'room' | 'interactive', accountRef: string | null = null) =>
+  const runOf = (
+    kind: 'schedule' | 'room' | 'interactive' | 'chat-message' | 'heartbeat',
+    accountRef: string | null = null
+  ) =>
     ({ origin: { kind }, accountRef }) as unknown as TurnRun & { origin: TurnRun['origin'] & {} };
 
   it.each([
@@ -65,11 +68,57 @@ describe('admitAccount', () => {
     });
   });
 
-  it('keeps a chat that already runs on an account on it', () => {
-    const open = { ...outFacts, chatOpen: true } as TurnAccountFacts;
-    expect(admitAccount(runOf('schedule'), {}, open, NOW, KEPT)).toEqual({
-      go: true,
-      accountRef: 'meadow',
+  // DOR-5190: a chat never changes account; its work goes on in a new chat.
+  describe('a run whose chat already runs on an account', () => {
+    const openOn = (current: Partial<AccountFact>, others = [account('orchard')]) =>
+      ({ ...facts(current, others), chatOpen: true }) as TurnAccountFacts;
+
+    it.each([
+      ['has room', {}],
+      ['is only nearly out', { room: 'nearly-out' as const }],
+    ])('keeps it on that account when it %s', (_, current) => {
+      expect(admitAccount(runOf('schedule'), {}, openOn(current), NOW, KEPT)).toEqual({
+        go: true,
+        accountRef: 'meadow',
+      });
+    });
+
+    it.each([
+      ['out', OUT, 'out'],
+      ['signed out', { room: 'signed-out' as const }, 'signed-out'],
+    ] as const)('carries its work on in a new chat when its account is %s', (_, current, why) => {
+      expect(admitAccount(runOf('chat-message'), {}, openOn(current), NOW, KEPT)).toEqual({
+        continueIn: {
+          from: { id: 'meadow', label: 'meadow' },
+          to: { id: 'orchard', label: 'orchard' },
+          why,
+          resetsAt: 'usableAgainAt' in current ? current.usableAgainAt : null,
+        },
+      });
+    });
+
+    it('waits when no other account can take it, and a pinned run ends saying so', () => {
+      const alone = openOn(OUT, [account('orchard', { room: 'out' })]);
+      expect(admitAccount(runOf('chat-message'), {}, alone, NOW, KEPT)).toMatchObject({
+        wait: 'account_out',
+        waitsOn: 'meadow',
+      });
+      expect(
+        admitAccount(
+          runOf('schedule'),
+          { task: { accountPinned: true } } as never,
+          openOn(OUT),
+          NOW,
+          KEPT
+        )
+      ).toMatchObject({ refuse: 'account_pinned' });
+    });
+
+    it('keeps a beat’s open chat on its account: its loop starts a fresh chat itself', () => {
+      expect(admitAccount(runOf('heartbeat'), {}, openOn(OUT), NOW, KEPT)).toEqual({
+        go: true,
+        accountRef: 'meadow',
+      });
     });
   });
 });

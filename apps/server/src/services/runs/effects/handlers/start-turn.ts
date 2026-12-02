@@ -42,6 +42,7 @@ import {
   type TurnStartRequest,
 } from '@dorkos/shared/turn-port';
 import {
+  ACCOUNT_RETRY_MS,
   ACCOUNT_WAIT_ENDED,
   NO_ACCOUNT_LEDGER,
   type TurnAccountFacts,
@@ -202,6 +203,9 @@ async function handOver(
     deps.starts.cancel(run.id, verdict.refuse, { account: verdict.account });
     return { kind: 'done' };
   }
+  if ('continueIn' in verdict) {
+    return continueElsewhere(deps, run, effect, ctx, verdict.continueIn, start.data);
+  }
   goOnAccount(deps, run, verdict);
   // Nothing awaits between admission's answer and the slot's claim.
   deps.scheduleCap?.claim(run);
@@ -254,6 +258,53 @@ export function accountSettingsOf(deps: {
   admission: Pick<AdmissionDeps, 'mainForAgents'>;
 }): AccountRuleSettings {
   return { mainForAgents: deps.admission.mainForAgents?.() === true };
+}
+
+/**
+ * Admission's `continue` (DOR-5190): the run's chat is on an account that
+ * cannot take the turn, so the computer makes the new chat the work goes on in
+ * and the run moves there before it starts (`continueRunInChat`), with the old
+ * chat's summary as its seed and its new account written. It is then handed
+ * over on the next pass, in the new chat, where it is never moved again. A
+ * computer that makes no new chat leaves the run waiting for an account, as
+ * when no account has room.
+ */
+async function continueElsewhere(
+  deps: StartTurnDeps,
+  run: TurnRun,
+  effect: TurnEffect,
+  ctx: EffectContext,
+  move: Extract<AccountVerdict, { continueIn: unknown }>['continueIn'],
+  start: StartPayload
+): Promise<EffectAnswer> {
+  const face = deps.computer();
+  const made = face?.continueChat
+    ? await face.continueChat({ sessionId: run.sessionId, why: move.why, resetsAt: move.resetsAt })
+    : { refused: 'not_supported' };
+  const moved =
+    'sessionId' in made ? deps.starts.continueIn(run.id, made.sessionId, move) : undefined;
+  if (moved && 'sessionId' in made) {
+    const now = deps.runs.get(run.id) ?? moved;
+    deps.port.accountMoved(now, {
+      from: move.from,
+      to: move.to,
+      why: move.why,
+      fromChat: moved.sessionId,
+    });
+    const outcome = { busyRetries: busyRetriesOf(effect), failures: failuresOf(effect) };
+    return { kind: 'wait', retryAt: ctx.now(), outcome };
+  }
+  const resetAt = move.resetsAt === null ? Number.NaN : Date.parse(move.resetsAt);
+  const resetKnown = Number.isFinite(resetAt) && resetAt > ctx.now();
+  const wait = {
+    wait: 'account_out' as const,
+    retryAt: resetKnown ? resetAt : ctx.now() + ACCOUNT_RETRY_MS,
+    resetKnown,
+    onlyMainHadRoom: false,
+    waitsOn: move.from.id,
+  };
+  waitForAccount(deps.runs, deps.starts, run, wait, ctx.now());
+  return endOrWait(deps, run, effect, ctx, wait, start);
 }
 
 /**

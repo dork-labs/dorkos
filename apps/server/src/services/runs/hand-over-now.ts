@@ -144,6 +144,9 @@ export async function handOverNow(
     deps.starts.cancel(runId, verdict.refuse, { account: verdict.account });
     return { kind: 'refused', runId, reason: 'account_not_allowed' };
   }
+  // Its chat's account is out: the worker carries it on in a new chat, which
+  // takes a summary first, so this call does not wait on it.
+  if ('continueIn' in verdict) return waiting();
   goOnAccount(deps, run, verdict);
   const computer = deps.computer();
   if (!computer) return waiting();
