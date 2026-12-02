@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { matchNetworkRefusedRoute, networkLevelRefusal } from '../sessions/network-level.js';
-import reach from '../../../../http/hand-routes/wifi-reach.baseline.json' with { type: 'json' };
+import reach from '../../../../http/hand-routes/network-reach.baseline.json' with { type: 'json' };
 
 const split = (line: string) => line.split(' ') as [string, string];
 

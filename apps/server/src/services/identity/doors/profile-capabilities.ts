@@ -32,7 +32,7 @@
  *
  * A network sign-in changed its own profile on the hand routes, so each declares
  * `handler-rules` with no rule of its own
- * (`http/hand-routes/wifi-reach.baseline.json`). No MCP surface.
+ * (`http/hand-routes/network-reach.baseline.json`). No MCP surface.
  *
  * @module services/identity/doors/profile-capabilities
  */

@@ -9,7 +9,7 @@
  * gate let in may call them, as on the hand routes: the CLI an agent runs
  * (`dorkos cache prune`, `dorkos marketplace check-files`) calls them too. A
  * sign-in on the network may as well (`handler-rules`, with no rule of
- * its own, `http/hand-routes/wifi-reach.baseline.json`). Raising a card only
+ * its own, `http/hand-routes/network-reach.baseline.json`). Raising a card only
  * asks a person; deciding it stays the person's hand route. No MCP surface.
  *
  * Previewing a package stays by hand: an invalid package's refusal carries

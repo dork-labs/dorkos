@@ -18,7 +18,7 @@
  *
  * Anyone the session gate let in may report, as on the hand route, a network
  * sign-in included (`handler-rules`, with no rule of its own,
- * `http/hand-routes/wifi-reach.baseline.json`). No MCP surface.
+ * `http/hand-routes/network-reach.baseline.json`). No MCP surface.
  *
  * @module services/core/telemetry/client-error-capability
  */

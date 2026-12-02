@@ -27,7 +27,7 @@
  *
  * A sign-in on your network made the report on the hand route, so it declares
  * `handler-rules` with no rule of its own
- * (`http/hand-routes/wifi-reach.baseline.json`); the reads observe. No MCP
+ * (`http/hand-routes/network-reach.baseline.json`); the reads observe. No MCP
  * surface.
  *
  * The work runs on the computer side and is wired in by the session routes

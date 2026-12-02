@@ -1,7 +1,7 @@
 /**
  * Where each moved route proves its handler still keeps a network rule its hand
  * route had (Security t2d term 2, DOR-4978): for every rule a `handler-rules`
- * row of `../hand-routes/wifi-reach.baseline.json` names, a test on the
+ * row of `../hand-routes/network-reach.baseline.json` names, a test on the
  * capability's own REST path and one on `/invoke` that a network caller is still
  * refused. `network-reach-census.test.ts` fails a moved row with a rule and no
  * proof here, and a proof whose file or test title is missing.

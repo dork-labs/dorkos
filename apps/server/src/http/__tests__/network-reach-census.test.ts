@@ -2,7 +2,7 @@
  * A route keeps its network reach when it moves onto the capability mount
  * (DOR-4978, ADR 261125-114705 decision 3; Security t2d, architect t1m).
  *
- * `../hand-routes/wifi-reach.baseline.json` pins, per method and path, what a
+ * `../hand-routes/network-reach.baseline.json` pins, per method and path, what a
  * network caller met on each pending hand route: the central list (`list`), a
  * refusal (`refused`, which the mount answers `not_from_wifi`), a read
  * (`observe`), or the handler's own rules (`handler-rules`, with the rules it
@@ -18,12 +18,13 @@
  *
  * @vitest-environment node
  */
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import baseline from '../hand-routes/wifi-reach.baseline.json' with { type: 'json' };
+import baseline from '../hand-routes/network-reach.baseline.json' with { type: 'json' };
 import pendingFile from '../hand-routes/pending.json' with { type: 'json' };
 import { HAND_ROUTE_ALLOWLIST } from '../hand-routes/allowlist.js';
 import { honoPath, mountedCapabilities, routeKey } from '../../routes/capability-http.js';
@@ -122,6 +123,25 @@ describe('the network reach baseline', () => {
       barred: 12,
       movesWith: 2,
     });
+  });
+
+  it('keeps the values Security signed under the file name network-reach (DOR-5598)', () => {
+    // Every key maps to itself: no route path changed. The digest covers each key's
+    // reach, rules, bar and movesWith, as signed in the file this one renamed.
+    const signed = [...rows]
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([key, row]) => [
+        key,
+        {
+          reach: row.reach,
+          rules: row.rules ?? null,
+          bar: row.bar ?? null,
+          movesWith: row.movesWith ?? null,
+        },
+      ]);
+    expect(createHash('sha256').update(JSON.stringify(signed)).digest('hex')).toBe(
+      '330b4ffa8e2c1b08da9434e7b70b8af344a5762e48db598b25e4425cd80bfbe6'
+    );
   });
 
   it.each(rows)('%s is well formed', (entry, row) => {

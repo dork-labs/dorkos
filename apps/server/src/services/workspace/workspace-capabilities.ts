@@ -131,7 +131,7 @@ export const workspacesReadPortsCapability = defineCapability({
     'The three dev ports (`DORKOS_PORT`, `VITE_PORT`, `SITE_PORT`) of the managed workspace ' +
     'that holds `path`. Changes nothing. `404` when the folder is in no managed workspace.',
   // A POST that changes nothing, as its hand route was: `act` so a network sign-in keeps the
-  // hand route's reach through its declared mode (`wifi-reach.baseline.json`).
+  // hand route's reach through its declared mode (`network-reach.baseline.json`).
   tier: 'act',
   area: null,
   areaNote: 'a read of the ports a workspace was given, which opens nothing',

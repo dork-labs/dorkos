@@ -9,7 +9,7 @@
  * computer's are nobody's to look at, so neither says (`409 conflict`, the
  * hand route's sentence). Anyone the session gate let in may ask, as on the
  * hand route, a network sign-in included (`handler-rules`, with no rule of its
- * own, `http/hand-routes/wifi-reach.baseline.json`). No MCP surface.
+ * own, `http/hand-routes/network-reach.baseline.json`). No MCP surface.
  *
  * The probe runs on the computer side and is wired in by the composition layer
  * (`portCheckDeps`), so this front-door module imports no workbench code.

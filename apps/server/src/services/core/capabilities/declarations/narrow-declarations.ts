@@ -34,7 +34,7 @@ export const CANCEL_WINDOW_CAPABILITY_IDS: ReadonlySet<string> = new Set([
  *   it from the network before anything is held.
  * - `handler-rules`: a hand route that answered the network on purpose, once it
  *   moves (DOR-4978). Each id joins here with its batch, and its route must be
- *   a `handler-rules` row of `http/hand-routes/wifi-reach.baseline.json`,
+ *   a `handler-rules` row of `http/hand-routes/network-reach.baseline.json`,
  *   which holds the one-line reason and the rules its handler keeps
  *   (`http/__tests__/network-reach-census.test.ts`).
  */
@@ -189,7 +189,7 @@ export function assertNarrowDeclarations(
  * `program` bar, the one only a program passes ({@link assertProgramBar}). Every other bar
  * needs `audience: 'person'` (so every list an agent reads shows it closed to
  * agents), and takes no MCP surface and no network mode but `handler-rules`
- * (on the routes `http/hand-routes/wifi-reach.baseline.json` marks barred,
+ * (on the routes `http/hand-routes/network-reach.baseline.json` marks barred,
  * Security t2d). It takes a confirm-first hold only behind the `front-door`
  * bar (Security t1j, 2026-11-27): the mount runs the caller bar afresh on the
  * confirming request, refuses a confirm from another kind of caller, and keeps

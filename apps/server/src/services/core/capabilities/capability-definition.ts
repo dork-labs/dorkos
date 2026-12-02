@@ -92,7 +92,7 @@ export interface CapabilityDeps {
  *   reason on a held Deny, each read from `context.request.fromNetwork` or
  *   `context.request.networkTurnHeld`. It grants nothing the hand route did not:
  *   each moved route's reach and rules are pinned by method and path in
- *   `http/hand-routes/wifi-reach.baseline.json`. Behind a caller bar it is the
+ *   `http/hand-routes/network-reach.baseline.json`. Behind a caller bar it is the
  *   only mode allowed, and only on the routes that baseline marks barred.
  */
 export type CapabilityNetworkMode = 'lowers-power' | 'person-held' | 'handler-rules';

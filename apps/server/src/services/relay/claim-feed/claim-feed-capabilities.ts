@@ -21,7 +21,7 @@
  * none has a permission area: an agent or a key reaches them as before, now
  * also through `dorkos call`, and gets no MCP tool for them. A network sign-in
  * answered the three writes on purpose, so each declares `handler-rules` with
- * no rule of its own (`http/hand-routes/wifi-reach.baseline.json`), and reads
+ * no rule of its own (`http/hand-routes/network-reach.baseline.json`), and reads
  * the list as before.
  *
  * The list keeps its hand route's answer for a status it does not know: the

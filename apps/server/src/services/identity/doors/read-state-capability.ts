@@ -22,7 +22,7 @@
  *
  * A network sign-in marked its own threads read on the hand route, so it
  * declares `handler-rules` with no rule of its own
- * (`http/hand-routes/wifi-reach.baseline.json`). No MCP surface.
+ * (`http/hand-routes/network-reach.baseline.json`). No MCP surface.
  *
  * @module services/identity/doors/read-state-capability
  */
