@@ -673,6 +673,170 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{sessionId}/fork": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fork a chat into a new one
+         * @description Copies the chat into a new, separate chat, whole or up to `upToMessageId`. It runs in the folder `cwd` names, else a verified agent’s own folder, else the server’s default, and only where the caller may start a chat.
+         */
+        post: operations["sessions.fork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/reload-plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reload a chat’s plugins from disk
+         * @description Asks the chat’s running agent to read its plugins and commands again, and answers what it loaded. Takes no body. The chat needs a running agent, so send a message first.
+         */
+        post: operations["sessions.reloadPlugins"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/process/switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch now: run the waiting message, ending background work
+         * @description A message held while the agent finishes background work runs now, and that work ends. Only the owner of this DorkOS may do this. Takes no body. `switched: false` means no agent was running, which is a normal answer: the held message is already on its way.
+         */
+        post: operations["sessions.createProcessSwitch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/attachments/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download an image a chat’s turn made
+         * @description One image a turn produced, at the URL its message part carries. Served as the type it was stored as (PNG, JPEG, GIF or WebP), `inline`, with `X-Content-Type-Options: nosniff`. A request whose `If-None-Match` matches the `ETag` answers 304. Every refusal past the chat id is the same 404, so nothing tells whether a file exists.
+         */
+        get: operations["sessions.getAttachments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/files/raw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a media file from a chat’s folder
+         * @description The bytes of the file at `path`, inside `cwd`. Only pictures, PDFs, 3D models, sound and video are served, by extension; anything else is 415. Served with `X-Content-Type-Options: nosniff`, inline when the browser only shows that type, and an SVG under a sandboxing `Content-Security-Policy`, so the bytes never run as a page. Takes one `Range` of bytes (206), so sound and video can seek.
+         */
+        get: operations["files.getRaw"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/diff/baseline/raw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a media file as it was before a chat changed it
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The file’s earlier version, for the picture diff’s “before” side: the copy taken before the chat first changed it, else its last committed version. Only pictures, PDFs, 3D models, sound and video are served, by extension; anything else is 415. Served with `X-Content-Type-Options: nosniff`, inline when the browser only shows that type, and an SVG under a sandboxing `Content-Security-Policy`, so the bytes never run as a page. Never cached. 404 when there is no earlier version, which means the file is new.
+         */
+        get: operations["diff.getBaselineRaw"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/files/copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a file or folder in a chat’s folder
+         * @description Copies `from` to `to`, both inside `cwd`; a folder is copied with everything in it. Folders missing above `to` are made. Nothing is replaced: a name already taken is 409. Not from a sign-in on your network.
+         */
+        post: operations["files.createCopies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canvas/docs/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send an event from a document to its channel
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Records one event a canvas document’s page sent, and passes it to each route the document has on for its type. The whole event is at most 16 KB. Sending the same `id` again answers the first receipt with 200 and records nothing.
+         */
+        post: operations["canvas.createDocsEvents"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/discovery/scans": {
         parameters: {
             query?: never;
@@ -8050,6 +8214,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{sessionId}/devtools/ingest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand in a page’s console, network and screenshot captures
+         * @description The app forwards what a chat’s preview page reported, for the agent’s browser tools to read as unverified page evidence. Any well-formed chat id is taken, known or not. Captures are held in memory only, within a per-chat budget.
+         */
+        post: operations["sessions.createDevtoolsIngest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/devtools/action": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand in the result of one browser action
+         * @description What one click, typing or other action the agent asked for did on the page, keyed by its `requestId`. A result nothing is waiting for any more is taken and dropped.
+         */
+        post: operations["sessions.createDevtoolsAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/devtools/recording": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand in a finished browser recording
+         * @description Multipart: the GIF as `recording` and its last frame as a PNG `keyframe`, with the fields below, keyed by the `requestId` the waiting tool call made. Or, with no file, an `error` sentence saying why there is none (multipart or JSON). The server picks where the file goes, inside the chat’s folder; nothing in the request names a place.
+         */
+        post: operations["sessions.createDevtoolsRecording"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload files into a chat’s folder
+         * @description Multipart, field `files`. The files land in `.dork/.temp/uploads/` inside `cwd`, for the agent to read. The size, count and type limits are the `uploads` settings.
+         */
+        post: operations["uploads.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/uploads/{filename}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download an uploaded file
+         * @description An upload from `cwd`’s uploads folder. A picture, sound or video is served as its type; anything else as `application/octet-stream`, as a download, under a sandboxing `Content-Security-Policy`. Never sniffed and never shared-cached. Takes `Range` (206, or 416 past the end) and conditional requests (304, 412).
+         */
+        get: operations["uploads.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/terminal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open a terminal in a folder
+         * @description Starts a shell in `cwd` and answers its `id`. Attach to it with the WebSocket at `/api/terminal/{id}/socket`. Signing out the sign-in that opened it closes it. Served only where this computer runs terminals, and never to a sign-in on your network.
+         */
+        post: operations["terminal.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/your-browser/profile-scans": {
         parameters: {
             query?: never;
@@ -10891,6 +11175,196 @@ export interface components {
             /** @enum {boolean} */
             confirmsNoOutsideSync?: true;
         };
+        Session: {
+            warnings?: components["schemas"]["SessionLaunchWarning"][];
+            dorkosTools?: components["schemas"]["SessionDorkosTools"];
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            lastMessagePreview?: string;
+            permissionMode: components["schemas"]["PermissionModeId"];
+            runtime: string;
+            model?: string;
+            effort?: components["schemas"]["EffortLevel"];
+            fastMode?: boolean;
+            contextTokens?: number;
+            /** Format: date-time */
+            lastAutoCompactAt?: string;
+            origin?: components["schemas"]["SessionOrigin"];
+            originLabel?: string;
+            originRoomId?: string;
+            account?: string;
+            accountId?: string;
+            status?: {
+                lifecycle: components["schemas"]["SessionLifecycle"];
+                limit: components["schemas"]["SessionLimit"];
+                accountUsage?: components["schemas"]["AccountUsage"];
+            };
+            /**
+             * @deprecated
+             * @description Deprecated: the newest run in this chat (the newest `this-chat` item of `trackerItems`), kept for older flow installs. Read `trackerItems`.
+             */
+            trackerItem?: {
+                id: string;
+                stage?: string;
+                runStatus?: string;
+            };
+            trackerItems?: components["schemas"]["TrackerItemRef"][];
+            startedBy?: components["schemas"]["SessionStartedBy"];
+            /** Format: date-time */
+            userLastMessageAt?: string;
+            /** Format: date-time */
+            lastTouchedByYouAt?: string;
+            cwd?: string;
+        };
+        SessionLaunchWarning: {
+            /** @enum {string} */
+            code: "NO_DORKOS_TOOLS";
+            message: string;
+        };
+        /** @enum {string|null} */
+        SessionDorkosTools: "lost" | "back" | null;
+        PermissionModeId: string;
+        /** @enum {string} */
+        EffortLevel: "none" | "minimal" | "low" | "medium" | "high" | "max" | "xhigh";
+        /** @enum {string} */
+        SessionOrigin: "user" | "agent" | "channel" | "room" | "task" | "external";
+        /** @enum {string} */
+        SessionLifecycle: "idle" | "streaming" | "blocked" | "error" | "interrupted";
+        SessionLimit: {
+            accountId: string | null;
+            window: string;
+            resetsAt: string | null;
+            since: string;
+            plan?: components["schemas"]["LimitPlan"];
+            /**
+             * @default account
+             * @enum {string}
+             */
+            scope: "account" | "model";
+            state?: components["schemas"]["LimitState"];
+            modelFallback?: string;
+            allOut?: {
+                accountId: string;
+                resetsAt: string | null;
+            };
+        } | null;
+        /**
+         * @default limited
+         * @enum {string}
+         */
+        LimitState: "limited" | "wait-only" | "model-limited" | "all-accounts-out" | "handing-off" | "moved" | "waiting-reset" | "reset-ready";
+        AccountUsage: {
+            /** @enum {string} */
+            signInState?: "signed-in" | "signed-out" | "unknown";
+            /** @enum {string} */
+            runtime: "claude-code" | "codex" | "opencode" | "doe";
+            accountId: string | null;
+            path: string;
+            label: string | null;
+            color: string;
+            subscriptionType: string | null;
+            plan: components["schemas"]["LedgerPlan"];
+            credits: components["schemas"]["LedgerCredits"];
+            spend: components["schemas"]["LedgerSpend"];
+            windows: {
+                key: string;
+                label: string;
+                usedPct: number | null;
+                resetsAt: string | null;
+                status: components["schemas"]["RateLimitStatus"];
+                expired: boolean;
+                observedAt: string;
+                /** @enum {string} */
+                source: "statusline" | "sdk_event" | "sdk_usage" | "transcript" | "rollout" | "sidecar" | "provider_api" | "error";
+            }[];
+            /** @enum {string} */
+            state: "ok" | "warning" | "limited" | "unknown";
+            limit: {
+                window: string;
+                resetsAt: string | null;
+            } | null;
+            updatedAt: string | null;
+            unknown?: {
+                key: string;
+                label: string;
+                since: string;
+            }[];
+        } | null;
+        LedgerPlan: {
+            name: string;
+            observedAt: string;
+            /** @enum {string} */
+            source: "statusline" | "sdk_event" | "sdk_usage" | "transcript" | "rollout" | "sidecar" | "provider_api" | "error";
+        } | null;
+        LedgerCredits: {
+            hasCredits: boolean;
+            unlimited: boolean;
+            /** @default null */
+            balance: string | null;
+            observedAt: string;
+            /** @enum {string} */
+            source: "statusline" | "sdk_event" | "sdk_usage" | "transcript" | "rollout" | "sidecar" | "provider_api" | "error";
+        } | null;
+        LedgerSpend: {
+            periodStart: string;
+            costUsd: number;
+            /** @default null */
+            limitUsd: number | null;
+            observedAt: string;
+            /** @enum {string} */
+            source: "statusline" | "sdk_event" | "sdk_usage" | "transcript" | "rollout" | "sidecar" | "provider_api" | "error";
+        } | null;
+        /** @enum {string|null} */
+        RateLimitStatus: "allowed" | "allowed_warning" | "rejected" | null;
+        TrackerItemRef: {
+            id: string;
+            stage: string | null;
+            runStatus: string | null;
+            startedAt: string;
+            /** @enum {string} */
+            via: "this-chat" | "own-chat";
+            ownChatSessionId: string | null;
+        };
+        SessionStartedBy: {
+            /** @enum {string} */
+            kind: "extension";
+            extensionId: string;
+            extensionName: string;
+            reason: string;
+        } | {
+            /** @enum {string} */
+            kind: "chat";
+            sessionId: string;
+            title: string | null;
+            reason: string | null;
+            permission: {
+                mode: string;
+                sameAsStarter: boolean;
+            } | null;
+        };
+        ForkSessionRequest: {
+            upToMessageId?: string;
+            title?: string;
+        };
+        ReloadPluginsResult: {
+            commandCount: number;
+            pluginCount: number;
+            errorCount: number;
+        };
+        FileMutationResponse: {
+            /** @enum {boolean} */
+            ok: true;
+        };
+        CopyEntryRequest: {
+            cwd: string;
+            from: string;
+            to: string;
+        };
         /** @description A `candidate` frame: a folder that looks like an agent. */
         DiscoveryCandidate: {
             path: string;
@@ -11413,178 +11887,6 @@ export interface components {
             /** @description `ext:<extensionId>:<event>`, an event an extension emits. */
             type: string;
             payload?: unknown;
-        };
-        Session: {
-            warnings?: components["schemas"]["SessionLaunchWarning"][];
-            dorkosTools?: components["schemas"]["SessionDorkosTools"];
-            /** Format: uuid */
-            id: string;
-            title: string;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-            lastMessagePreview?: string;
-            permissionMode: components["schemas"]["PermissionModeId"];
-            runtime: string;
-            model?: string;
-            effort?: components["schemas"]["EffortLevel"];
-            fastMode?: boolean;
-            contextTokens?: number;
-            /** Format: date-time */
-            lastAutoCompactAt?: string;
-            origin?: components["schemas"]["SessionOrigin"];
-            originLabel?: string;
-            originRoomId?: string;
-            account?: string;
-            accountId?: string;
-            status?: {
-                lifecycle: components["schemas"]["SessionLifecycle"];
-                limit: components["schemas"]["SessionLimit"];
-                accountUsage?: components["schemas"]["AccountUsage"];
-            };
-            /**
-             * @deprecated
-             * @description Deprecated: the newest run in this chat (the newest `this-chat` item of `trackerItems`), kept for older flow installs. Read `trackerItems`.
-             */
-            trackerItem?: {
-                id: string;
-                stage?: string;
-                runStatus?: string;
-            };
-            trackerItems?: components["schemas"]["TrackerItemRef"][];
-            startedBy?: components["schemas"]["SessionStartedBy"];
-            /** Format: date-time */
-            userLastMessageAt?: string;
-            /** Format: date-time */
-            lastTouchedByYouAt?: string;
-            cwd?: string;
-        };
-        SessionLaunchWarning: {
-            /** @enum {string} */
-            code: "NO_DORKOS_TOOLS";
-            message: string;
-        };
-        /** @enum {string|null} */
-        SessionDorkosTools: "lost" | "back" | null;
-        PermissionModeId: string;
-        /** @enum {string} */
-        EffortLevel: "none" | "minimal" | "low" | "medium" | "high" | "max" | "xhigh";
-        /** @enum {string} */
-        SessionOrigin: "user" | "agent" | "channel" | "room" | "task" | "external";
-        /** @enum {string} */
-        SessionLifecycle: "idle" | "streaming" | "blocked" | "error" | "interrupted";
-        SessionLimit: {
-            accountId: string | null;
-            window: string;
-            resetsAt: string | null;
-            since: string;
-            plan?: components["schemas"]["LimitPlan"];
-            /**
-             * @default account
-             * @enum {string}
-             */
-            scope: "account" | "model";
-            state?: components["schemas"]["LimitState"];
-            modelFallback?: string;
-            allOut?: {
-                accountId: string;
-                resetsAt: string | null;
-            };
-        } | null;
-        /**
-         * @default limited
-         * @enum {string}
-         */
-        LimitState: "limited" | "wait-only" | "model-limited" | "all-accounts-out" | "handing-off" | "moved" | "waiting-reset" | "reset-ready";
-        AccountUsage: {
-            /** @enum {string} */
-            signInState?: "signed-in" | "signed-out" | "unknown";
-            /** @enum {string} */
-            runtime: "claude-code" | "codex" | "opencode" | "doe";
-            accountId: string | null;
-            path: string;
-            label: string | null;
-            color: string;
-            subscriptionType: string | null;
-            plan: components["schemas"]["LedgerPlan"];
-            credits: components["schemas"]["LedgerCredits"];
-            spend: components["schemas"]["LedgerSpend"];
-            windows: {
-                key: string;
-                label: string;
-                usedPct: number | null;
-                resetsAt: string | null;
-                status: components["schemas"]["RateLimitStatus"];
-                expired: boolean;
-                observedAt: string;
-                /** @enum {string} */
-                source: "statusline" | "sdk_event" | "sdk_usage" | "transcript" | "rollout" | "sidecar" | "provider_api" | "error";
-            }[];
-            /** @enum {string} */
-            state: "ok" | "warning" | "limited" | "unknown";
-            limit: {
-                window: string;
-                resetsAt: string | null;
-            } | null;
-            updatedAt: string | null;
-            unknown?: {
-                key: string;
-                label: string;
-                since: string;
-            }[];
-        } | null;
-        LedgerPlan: {
-            name: string;
-            observedAt: string;
-            /** @enum {string} */
-            source: "statusline" | "sdk_event" | "sdk_usage" | "transcript" | "rollout" | "sidecar" | "provider_api" | "error";
-        } | null;
-        LedgerCredits: {
-            hasCredits: boolean;
-            unlimited: boolean;
-            /** @default null */
-            balance: string | null;
-            observedAt: string;
-            /** @enum {string} */
-            source: "statusline" | "sdk_event" | "sdk_usage" | "transcript" | "rollout" | "sidecar" | "provider_api" | "error";
-        } | null;
-        LedgerSpend: {
-            periodStart: string;
-            costUsd: number;
-            /** @default null */
-            limitUsd: number | null;
-            observedAt: string;
-            /** @enum {string} */
-            source: "statusline" | "sdk_event" | "sdk_usage" | "transcript" | "rollout" | "sidecar" | "provider_api" | "error";
-        } | null;
-        /** @enum {string|null} */
-        RateLimitStatus: "allowed" | "allowed_warning" | "rejected" | null;
-        TrackerItemRef: {
-            id: string;
-            stage: string | null;
-            runStatus: string | null;
-            startedAt: string;
-            /** @enum {string} */
-            via: "this-chat" | "own-chat";
-            ownChatSessionId: string | null;
-        };
-        SessionStartedBy: {
-            /** @enum {string} */
-            kind: "extension";
-            extensionId: string;
-            extensionName: string;
-            reason: string;
-        } | {
-            /** @enum {string} */
-            kind: "chat";
-            sessionId: string;
-            title: string | null;
-            reason: string | null;
-            permission: {
-                mode: string;
-                sameAsStarter: boolean;
-            } | null;
         };
         SessionStatus: {
             contextUsage: components["schemas"]["SessionContextUsage"];
@@ -16278,10 +16580,6 @@ export interface components {
             type: "file" | "dir";
             content?: string;
         };
-        FileMutationResponse: {
-            /** @enum {boolean} */
-            ok: true;
-        };
         RenameEntryRequest: {
             cwd: string;
             from: string;
@@ -16422,6 +16720,97 @@ export interface components {
             text: string;
             selectionStart: number;
             selectionEnd: number;
+        };
+        DevtoolsIngest: {
+            recordingStart?: {
+                requestId: string;
+                recordingId: string;
+                /** @enum {string} */
+                phase: "reserved" | "started";
+                ok: boolean;
+                error?: string;
+            };
+            /** @enum {string} */
+            hostOutcome?: "host" | "page-reported";
+            bridgeGeneration?: string;
+            documentId?: string;
+            logicalUrl?: string;
+            seq: number;
+            dropped?: boolean;
+            reset?: boolean;
+            console: components["schemas"]["DevtoolsConsoleEntry"][];
+            network: components["schemas"]["DevtoolsNetworkEntry"][];
+            screenshot?: components["schemas"]["DevtoolsScreenshotResult"];
+            active?: boolean;
+            activation?: boolean;
+            instrumented?: boolean;
+        };
+        DevtoolsConsoleEntry: {
+            level: components["schemas"]["DevtoolsConsoleLevel"];
+            text: string;
+            args?: unknown[];
+            stack?: string;
+            timestamp: number;
+            source?: string;
+        };
+        /** @enum {string} */
+        DevtoolsConsoleLevel: "log" | "info" | "warn" | "error" | "debug";
+        DevtoolsNetworkEntry: {
+            method: string;
+            url: string;
+            status: number;
+            ok: boolean;
+            durationMs: number;
+            responseSize?: number;
+            timestamp: number;
+            /** @enum {string} */
+            initiator?: "fetch" | "xhr";
+        };
+        DevtoolsScreenshotResult: {
+            requestId: string;
+            dataUrl?: string;
+            error?: string;
+        };
+        DevtoolsActionResult: {
+            /** @enum {string} */
+            hostOutcome?: "host" | "page-reported";
+            bridgeGeneration?: string;
+            requestId: string;
+            ok: boolean;
+            did?: string;
+            matched?: number;
+            documentId?: string;
+            page?: components["schemas"]["BrowserPageSummary"];
+            outline?: string;
+            truncated?: boolean;
+            waitedMs?: number;
+            captured?: boolean;
+            error?: string;
+        };
+        BrowserPageSummary: {
+            title: string;
+            url: string;
+            focused: string | null;
+        };
+        DevtoolsRecordingUpload: {
+            /** @enum {string} */
+            hostOutcome?: "host" | "page-reported";
+            bridgeGeneration?: string;
+            documentId?: string;
+            requestId: string;
+            frames?: number;
+            durationMs?: number | null;
+            error?: string;
+        };
+        UploadResponse: {
+            uploads: components["schemas"]["UploadResult"][];
+        };
+        UploadResult: {
+            originalName: string;
+            savedPath: string;
+            filename: string;
+            size: number;
+            mimeType: string;
         };
         PasskeyCheckRequired: {
             code: string;
@@ -20484,6 +20873,688 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+        };
+    };
+    "sessions.fork": {
+        parameters: {
+            query?: {
+                /** @description The folder the new chat runs in. */
+                cwd?: string;
+            };
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Send `{}` to fork the whole chat under the title it derives. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForkSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description The new chat */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            /** @description `invalid_request`: the chat id is not a UUID, the body failed its checks, or the folder’s path has a character paths can’t hold */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `outside_boundary` (the folder is outside the ones DorkOS may use), `forbidden` (DorkOS may not read the folder), `protected_folder` (the folder holds private files), or `desk_not_own` (the caller may not start a chat there) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `session_not_found`: no such chat, nothing was forked, or an agent caller may not read it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the fork failed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.reloadPlugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the agent loaded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReloadPluginsResult"];
+                };
+            };
+            /** @description `invalid_request`: the chat id is not a UUID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `session_not_found`: an agent caller may not read this chat (the same answer as no such chat) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: the chat has no running agent yet; send a message first */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the reload failed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_supported`: this chat’s program can’t reload plugins */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the agent didn’t confirm the reload. It may still apply, so check before retrying */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.createProcessSwitch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether a running agent was switched */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        switched: boolean;
+                    };
+                };
+            };
+            /** @description `invalid_request`: the chat id is not a UUID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (an agent, or anything but a signed-in person) or `owner_only` (a person who does not own this DorkOS) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `session_not_found`: an agent caller may not read this chat (the same answer as no such chat) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.getAttachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+                /** @description `<attachmentId>.<ext>`, as the message part names it. */
+                file: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image */
+            200: {
+                headers: {
+                    /** @description Send it back as `If-None-Match`. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                    "image/jpeg": string;
+                    "image/gif": string;
+                    "image/webp": string;
+                };
+            };
+            /** @description Not changed: the `If-None-Match` tag still matches */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_request`: the chat id is not a UUID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found` (no such image in this chat) or `session_not_found` (an agent caller may not read this chat) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the image could not be read */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "files.getRaw": {
+        parameters: {
+            query: {
+                cwd: string;
+                path: string;
+            };
+            header?: {
+                /** @description One byte range, such as `bytes=0-1023`. */
+                range?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The whole file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            /** @description The part `Range` asked for */
+            206: {
+                headers: {
+                    /** @description Which bytes these are. */
+                    "Content-Range"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            /** @description `invalid_request` (the query failed its checks, or the path can’t be followed) or `not_a_file` (the path is a folder) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `outside_boundary` (the path is outside the chat’s folder or the folders DorkOS may use) or `forbidden` (DorkOS may not read the folder) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no file at that path */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: not a type this route serves */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `range_not_satisfiable`: that part of the file doesn’t exist */
+            416: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the file could not be read */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "diff.getBaselineRaw": {
+        parameters: {
+            query: {
+                cwd: string;
+                path: string;
+                sessionId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The earlier version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            /** @description `invalid_request`: the query failed its checks, or the path can’t be followed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `outside_boundary` (the path is outside the chat’s folder or the folders DorkOS may use) or `forbidden` (DorkOS may not read the folder) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found` (no earlier version) or `session_not_found` (an agent caller may not read the chat `sessionId` names) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: not a type this route serves */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the earlier version could not be read */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "files.createCopies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description Copied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileMutationResponse"];
+                };
+            };
+            /** @description `invalid_request` (the body failed its checks, or a path can’t be followed), `working_folder_root` (`from` or `to` is the chat’s top folder) or `copy_into_self` (a folder into itself) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `outside_boundary` (a path is outside the chat’s folder), `forbidden` (DorkOS may not read the folder, or the system refused the copy) or `not_from_wifi` (a sign-in on your network) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: nothing at `from` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `already_exists`: something already has the name `to` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the copy failed; nothing was left half done */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "canvas.createDocsEvents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The document. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {number} */
+                    v: 1;
+                    /** @description A UUID the page makes; a repeat is a duplicate. */
+                    id: string;
+                    /** @description Dot-separated. Types starting `doc.` or `state.`, and a few others, are kept for DorkOS. */
+                    type: string;
+                    /** @description Any JSON value. */
+                    payload?: unknown;
+                    coalesceKey?: string;
+                    /** Format: date-time */
+                    ts?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Already recorded: the first receipt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        receipt: {
+                            id: string;
+                            /** @enum {string} */
+                            status: "recorded" | "duplicate";
+                            docSeq: number;
+                        };
+                        deliveries: {
+                            eventId: string;
+                            routeId: string;
+                            batchId: string | null;
+                            /** @enum {string} */
+                            status: "saved" | "pending" | "routed" | "waiting" | "accepted" | "turn_started" | "turn_done" | "failed" | "in_doubt" | "expired" | "superseded" | "cancelled" | "handled" | "rejected" | "unavailable";
+                            turnId: string | null;
+                            reason: string | null;
+                            /** Format: date-time */
+                            nextEligibleAt?: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            /** @enum {string|null} */
+                            ackOutcome?: "handled" | "rejected" | null;
+                            /** Format: date-time */
+                            acknowledgedAt?: string | null;
+                        }[];
+                        payloadAvailable?: boolean;
+                    };
+                };
+            };
+            /** @description Recorded, with where it went */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        receipt: {
+                            id: string;
+                            /** @enum {string} */
+                            status: "recorded" | "duplicate";
+                            docSeq: number;
+                        };
+                        deliveries: {
+                            eventId: string;
+                            routeId: string;
+                            batchId: string | null;
+                            /** @enum {string} */
+                            status: "saved" | "pending" | "routed" | "waiting" | "accepted" | "turn_started" | "turn_done" | "failed" | "in_doubt" | "expired" | "superseded" | "cancelled" | "handled" | "rejected" | "unavailable";
+                            turnId: string | null;
+                            reason: string | null;
+                            /** Format: date-time */
+                            nextEligibleAt?: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            /** @enum {string|null} */
+                            ackOutcome?: "handled" | "rejected" | null;
+                            /** Format: date-time */
+                            acknowledgedAt?: string | null;
+                        }[];
+                        payloadAvailable?: boolean;
+                    };
+                };
+            };
+            /** @description `invalid_request` (the event or the document id is not valid) or `malformed_request` (the body is not JSON) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `forbidden`: the caller cannot use this document */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: the document is not available */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: the document changed; refresh it before trying again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: the event is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `invalid_request`: the document’s app does not accept this event */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited`: the document has too many pending events; `retryAfterMs` says how long to wait */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the event could not be handled */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: document events are not up yet */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the event could not be saved */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -67784,6 +68855,430 @@ export interface operations {
             };
             /** @description `temporarily_unavailable`: browser viewing or browser controls are off, or the page stopped or changed */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.createDevtoolsIngest": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The app window sending it. Without it, captures still land, but nothing claims. */
+                "x-client-id"?: string;
+            };
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DevtoolsIngest"];
+            };
+        };
+        responses: {
+            /** @description Taken */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_request`: the chat id is not a UUID, or the batch failed its checks */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `session_not_found`: an agent caller may not read this chat (the same answer as no such chat) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: a list, a console entry or the screenshot is over its size limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.createDevtoolsAction": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The app window sending it. Without it, captures still land, but nothing claims. */
+                "x-client-id"?: string;
+            };
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DevtoolsActionResult"];
+            };
+        };
+        responses: {
+            /** @description Taken */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_request`: the chat id is not a UUID, or the result failed its checks */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `session_not_found`: an agent caller may not read this chat (the same answer as no such chat) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.createDevtoolsRecording": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The app window sending it. Without it, captures still land, but nothing claims. */
+                "x-client-id"?: string;
+            };
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["DevtoolsRecordingUpload"] & {
+                    /** Format: binary */
+                    recording?: string;
+                    /** Format: binary */
+                    keyframe?: string;
+                };
+                "application/json": components["schemas"]["DevtoolsRecordingUpload"];
+            };
+        };
+        responses: {
+            /** @description Saved, and the waiting tool call has it */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_request` (the chat id is not a UUID, the fields failed their checks, or the recording is missing) or `malformed_request` (the form could not be read, or is over a count limit) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `outside_boundary` or `forbidden`: the chat’s folder can no longer be written */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found` (no recording is waiting for that `requestId`) or `session_not_found` (an agent caller may not read this chat) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: the upload is no longer wanted, because its page or tool call moved on */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: the recording is over the upload limit, or the last frame is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the recording could not be saved */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "uploads.create": {
+        parameters: {
+            query: {
+                /** @description The chat’s folder. */
+                cwd: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    files: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved, in the order sent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadResponse"];
+                };
+            };
+            /** @description `invalid_request` (`cwd` is missing, no file came, or the path has a character paths can’t hold) or `malformed_request` (the form could not be read, or is over a count limit) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `outside_boundary` (the path is outside the chat’s folder or the folders DorkOS may use) or `forbidden` (DorkOS may not read the folder) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: a file is over the size limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: a file’s type is not allowed in uploads */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the upload could not be saved */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "uploads.get": {
+        parameters: {
+            query: {
+                /** @description The chat’s folder. */
+                cwd: string;
+            };
+            header?: never;
+            path: {
+                /** @description The upload’s `filename`. */
+                filename: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            /** @description The part `Range` asked for */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            /** @description Not changed since the tag or date sent */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_request`: `cwd` is missing, or the path has a character paths can’t hold */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `outside_boundary` (the folder, or the file, is outside where DorkOS may read) or `forbidden` (DorkOS may not read the folder) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such upload */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `invalid_request`: the condition sent does not hold */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `invalid_request`: that part of the file doesn’t exist */
+            416: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the upload could not be sent */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "terminal.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    cwd: string;
+                    size?: {
+                        cols: number;
+                        rows: number;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Open */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                    };
+                };
+            };
+            /** @description `invalid_request`: the body failed its checks, or the folder’s path has a character paths can’t hold */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `outside_boundary` (the folder is outside the ones DorkOS may use), `forbidden` (DorkOS may not read the folder) or `not_from_wifi` (a sign-in on your network) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `terminal_limit`: too many terminals are open; close one first */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the shell could not start */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -574,7 +574,7 @@
     "POST /api/extensions/trusted-sources",
     "POST /api/feedback",
     "POST /api/files",
-    "POST /api/files/copy",
+    "POST /api/files/copies",
     "POST /api/files/rename",
     "POST /api/files/reveal",
     "POST /api/harness/adopt",

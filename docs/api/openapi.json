@@ -1051,6 +1051,806 @@
         ],
         "additionalProperties": false
       },
+      "Session": {
+        "type": "object",
+        "properties": {
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionLaunchWarning"
+            }
+          },
+          "dorkosTools": {
+            "$ref": "#/components/schemas/SessionDorkosTools"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastMessagePreview": {
+            "type": "string"
+          },
+          "permissionMode": {
+            "$ref": "#/components/schemas/PermissionModeId"
+          },
+          "runtime": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "effort": {
+            "$ref": "#/components/schemas/EffortLevel"
+          },
+          "fastMode": {
+            "type": "boolean"
+          },
+          "contextTokens": {
+            "type": "integer"
+          },
+          "lastAutoCompactAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/SessionOrigin"
+          },
+          "originLabel": {
+            "type": "string"
+          },
+          "originRoomId": {
+            "type": "string"
+          },
+          "account": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "object",
+            "properties": {
+              "lifecycle": {
+                "$ref": "#/components/schemas/SessionLifecycle"
+              },
+              "limit": {
+                "$ref": "#/components/schemas/SessionLimit"
+              },
+              "accountUsage": {
+                "$ref": "#/components/schemas/AccountUsage"
+              }
+            },
+            "required": [
+              "lifecycle",
+              "limit"
+            ]
+          },
+          "trackerItem": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "stage": {
+                "type": "string"
+              },
+              "runStatus": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "deprecated": true,
+            "description": "Deprecated: the newest run in this chat (the newest `this-chat` item of `trackerItems`), kept for older flow installs. Read `trackerItems`."
+          },
+          "trackerItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackerItemRef"
+            }
+          },
+          "startedBy": {
+            "$ref": "#/components/schemas/SessionStartedBy"
+          },
+          "userLastMessageAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastTouchedByYouAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cwd": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "createdAt",
+          "updatedAt",
+          "permissionMode",
+          "runtime"
+        ]
+      },
+      "SessionLaunchWarning": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "NO_DORKOS_TOOLS"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "SessionDorkosTools": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "lost",
+          "back",
+          null
+        ]
+      },
+      "PermissionModeId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
+      },
+      "EffortLevel": {
+        "type": "string",
+        "enum": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "max",
+          "xhigh"
+        ]
+      },
+      "SessionOrigin": {
+        "type": "string",
+        "enum": [
+          "user",
+          "agent",
+          "channel",
+          "room",
+          "task",
+          "external"
+        ]
+      },
+      "SessionLifecycle": {
+        "type": "string",
+        "enum": [
+          "idle",
+          "streaming",
+          "blocked",
+          "error",
+          "interrupted"
+        ]
+      },
+      "SessionLimit": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "accountId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "window": {
+            "type": "string"
+          },
+          "resetsAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "since": {
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/LimitPlan"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "account",
+              "model"
+            ],
+            "default": "account"
+          },
+          "state": {
+            "$ref": "#/components/schemas/LimitState"
+          },
+          "modelFallback": {
+            "type": "string"
+          },
+          "allOut": {
+            "type": "object",
+            "properties": {
+              "accountId": {
+                "type": "string"
+              },
+              "resetsAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "accountId",
+              "resetsAt"
+            ]
+          }
+        },
+        "required": [
+          "accountId",
+          "window",
+          "resetsAt",
+          "since"
+        ]
+      },
+      "LimitState": {
+        "type": "string",
+        "enum": [
+          "limited",
+          "wait-only",
+          "model-limited",
+          "all-accounts-out",
+          "handing-off",
+          "moved",
+          "waiting-reset",
+          "reset-ready"
+        ],
+        "default": "limited"
+      },
+      "AccountUsage": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "signInState": {
+            "type": "string",
+            "enum": [
+              "signed-in",
+              "signed-out",
+              "unknown"
+            ]
+          },
+          "runtime": {
+            "type": "string",
+            "enum": [
+              "claude-code",
+              "codex",
+              "opencode",
+              "doe"
+            ]
+          },
+          "accountId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "color": {
+            "type": "string"
+          },
+          "subscriptionType": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plan": {
+            "$ref": "#/components/schemas/LedgerPlan"
+          },
+          "credits": {
+            "$ref": "#/components/schemas/LedgerCredits"
+          },
+          "spend": {
+            "$ref": "#/components/schemas/LedgerSpend"
+          },
+          "windows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "usedPct": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "resetsAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "$ref": "#/components/schemas/RateLimitStatus"
+                },
+                "expired": {
+                  "type": "boolean"
+                },
+                "observedAt": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "statusline",
+                    "sdk_event",
+                    "sdk_usage",
+                    "transcript",
+                    "rollout",
+                    "sidecar",
+                    "provider_api",
+                    "error"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "usedPct",
+                "resetsAt",
+                "status",
+                "expired",
+                "observedAt",
+                "source"
+              ]
+            }
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "warning",
+              "limited",
+              "unknown"
+            ]
+          },
+          "limit": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "window": {
+                "type": "string"
+              },
+              "resetsAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "window",
+              "resetsAt"
+            ]
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unknown": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "since": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "since"
+              ]
+            }
+          }
+        },
+        "required": [
+          "runtime",
+          "accountId",
+          "path",
+          "label",
+          "color",
+          "subscriptionType",
+          "plan",
+          "credits",
+          "spend",
+          "windows",
+          "state",
+          "limit",
+          "updatedAt"
+        ]
+      },
+      "LedgerPlan": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "observedAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "statusline",
+              "sdk_event",
+              "sdk_usage",
+              "transcript",
+              "rollout",
+              "sidecar",
+              "provider_api",
+              "error"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "observedAt",
+          "source"
+        ]
+      },
+      "LedgerCredits": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "hasCredits": {
+            "type": "boolean"
+          },
+          "unlimited": {
+            "type": "boolean"
+          },
+          "balance": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "observedAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "statusline",
+              "sdk_event",
+              "sdk_usage",
+              "transcript",
+              "rollout",
+              "sidecar",
+              "provider_api",
+              "error"
+            ]
+          }
+        },
+        "required": [
+          "hasCredits",
+          "unlimited",
+          "observedAt",
+          "source"
+        ]
+      },
+      "LedgerSpend": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "periodStart": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
+          },
+          "costUsd": {
+            "type": "number",
+            "minimum": 0
+          },
+          "limitUsd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "default": null
+          },
+          "observedAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "statusline",
+              "sdk_event",
+              "sdk_usage",
+              "transcript",
+              "rollout",
+              "sidecar",
+              "provider_api",
+              "error"
+            ]
+          }
+        },
+        "required": [
+          "periodStart",
+          "costUsd",
+          "observedAt",
+          "source"
+        ]
+      },
+      "RateLimitStatus": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "allowed",
+          "allowed_warning",
+          "rejected",
+          null
+        ]
+      },
+      "TrackerItemRef": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "stage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "runStatus": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "via": {
+            "type": "string",
+            "enum": [
+              "this-chat",
+              "own-chat"
+            ]
+          },
+          "ownChatSessionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "stage",
+          "runStatus",
+          "startedAt",
+          "via",
+          "ownChatSessionId"
+        ]
+      },
+      "SessionStartedBy": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "extension"
+                ]
+              },
+              "extensionId": {
+                "type": "string"
+              },
+              "extensionName": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "extensionId",
+              "extensionName",
+              "reason"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "chat"
+                ]
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "permission": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "mode": {
+                    "type": "string"
+                  },
+                  "sameAsStarter": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "mode",
+                  "sameAsStarter"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "sessionId",
+              "title",
+              "reason",
+              "permission"
+            ]
+          }
+        ]
+      },
+      "ForkSessionRequest": {
+        "type": "object",
+        "properties": {
+          "upToMessageId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "ReloadPluginsResult": {
+        "type": "object",
+        "properties": {
+          "commandCount": {
+            "type": "integer"
+          },
+          "pluginCount": {
+            "type": "integer"
+          },
+          "errorCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "commandCount",
+          "pluginCount",
+          "errorCount"
+        ]
+      },
+      "FileMutationResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "CopyEntryRequest": {
+        "type": "object",
+        "properties": {
+          "cwd": {
+            "type": "string",
+            "minLength": 1
+          },
+          "from": {
+            "type": "string",
+            "minLength": 1
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "cwd",
+          "from",
+          "to"
+        ]
+      },
       "DiscoveryCandidate": {
         "type": "object",
         "properties": {
@@ -3052,740 +3852,6 @@
               "type"
             ],
             "description": "An event an app sent, named by the app."
-          }
-        ]
-      },
-      "Session": {
-        "type": "object",
-        "properties": {
-          "warnings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SessionLaunchWarning"
-            }
-          },
-          "dorkosTools": {
-            "$ref": "#/components/schemas/SessionDorkosTools"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "title": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "lastMessagePreview": {
-            "type": "string"
-          },
-          "permissionMode": {
-            "$ref": "#/components/schemas/PermissionModeId"
-          },
-          "runtime": {
-            "type": "string"
-          },
-          "model": {
-            "type": "string"
-          },
-          "effort": {
-            "$ref": "#/components/schemas/EffortLevel"
-          },
-          "fastMode": {
-            "type": "boolean"
-          },
-          "contextTokens": {
-            "type": "integer"
-          },
-          "lastAutoCompactAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "origin": {
-            "$ref": "#/components/schemas/SessionOrigin"
-          },
-          "originLabel": {
-            "type": "string"
-          },
-          "originRoomId": {
-            "type": "string"
-          },
-          "account": {
-            "type": "string"
-          },
-          "accountId": {
-            "type": "string"
-          },
-          "status": {
-            "type": "object",
-            "properties": {
-              "lifecycle": {
-                "$ref": "#/components/schemas/SessionLifecycle"
-              },
-              "limit": {
-                "$ref": "#/components/schemas/SessionLimit"
-              },
-              "accountUsage": {
-                "$ref": "#/components/schemas/AccountUsage"
-              }
-            },
-            "required": [
-              "lifecycle",
-              "limit"
-            ]
-          },
-          "trackerItem": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "stage": {
-                "type": "string"
-              },
-              "runStatus": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id"
-            ],
-            "deprecated": true,
-            "description": "Deprecated: the newest run in this chat (the newest `this-chat` item of `trackerItems`), kept for older flow installs. Read `trackerItems`."
-          },
-          "trackerItems": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TrackerItemRef"
-            }
-          },
-          "startedBy": {
-            "$ref": "#/components/schemas/SessionStartedBy"
-          },
-          "userLastMessageAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "lastTouchedByYouAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "cwd": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "createdAt",
-          "updatedAt",
-          "permissionMode",
-          "runtime"
-        ]
-      },
-      "SessionLaunchWarning": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "enum": [
-              "NO_DORKOS_TOOLS"
-            ]
-          },
-          "message": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "message"
-        ]
-      },
-      "SessionDorkosTools": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "enum": [
-          "lost",
-          "back",
-          null
-        ]
-      },
-      "PermissionModeId": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 64,
-        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
-      },
-      "EffortLevel": {
-        "type": "string",
-        "enum": [
-          "none",
-          "minimal",
-          "low",
-          "medium",
-          "high",
-          "max",
-          "xhigh"
-        ]
-      },
-      "SessionOrigin": {
-        "type": "string",
-        "enum": [
-          "user",
-          "agent",
-          "channel",
-          "room",
-          "task",
-          "external"
-        ]
-      },
-      "SessionLifecycle": {
-        "type": "string",
-        "enum": [
-          "idle",
-          "streaming",
-          "blocked",
-          "error",
-          "interrupted"
-        ]
-      },
-      "SessionLimit": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "accountId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "window": {
-            "type": "string"
-          },
-          "resetsAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "since": {
-            "type": "string"
-          },
-          "plan": {
-            "$ref": "#/components/schemas/LimitPlan"
-          },
-          "scope": {
-            "type": "string",
-            "enum": [
-              "account",
-              "model"
-            ],
-            "default": "account"
-          },
-          "state": {
-            "$ref": "#/components/schemas/LimitState"
-          },
-          "modelFallback": {
-            "type": "string"
-          },
-          "allOut": {
-            "type": "object",
-            "properties": {
-              "accountId": {
-                "type": "string"
-              },
-              "resetsAt": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "accountId",
-              "resetsAt"
-            ]
-          }
-        },
-        "required": [
-          "accountId",
-          "window",
-          "resetsAt",
-          "since"
-        ]
-      },
-      "LimitState": {
-        "type": "string",
-        "enum": [
-          "limited",
-          "wait-only",
-          "model-limited",
-          "all-accounts-out",
-          "handing-off",
-          "moved",
-          "waiting-reset",
-          "reset-ready"
-        ],
-        "default": "limited"
-      },
-      "AccountUsage": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "signInState": {
-            "type": "string",
-            "enum": [
-              "signed-in",
-              "signed-out",
-              "unknown"
-            ]
-          },
-          "runtime": {
-            "type": "string",
-            "enum": [
-              "claude-code",
-              "codex",
-              "opencode",
-              "doe"
-            ]
-          },
-          "accountId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "path": {
-            "type": "string"
-          },
-          "label": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "color": {
-            "type": "string"
-          },
-          "subscriptionType": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "plan": {
-            "$ref": "#/components/schemas/LedgerPlan"
-          },
-          "credits": {
-            "$ref": "#/components/schemas/LedgerCredits"
-          },
-          "spend": {
-            "$ref": "#/components/schemas/LedgerSpend"
-          },
-          "windows": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "key": {
-                  "type": "string"
-                },
-                "label": {
-                  "type": "string"
-                },
-                "usedPct": {
-                  "type": [
-                    "number",
-                    "null"
-                  ]
-                },
-                "resetsAt": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "status": {
-                  "$ref": "#/components/schemas/RateLimitStatus"
-                },
-                "expired": {
-                  "type": "boolean"
-                },
-                "observedAt": {
-                  "type": "string"
-                },
-                "source": {
-                  "type": "string",
-                  "enum": [
-                    "statusline",
-                    "sdk_event",
-                    "sdk_usage",
-                    "transcript",
-                    "rollout",
-                    "sidecar",
-                    "provider_api",
-                    "error"
-                  ]
-                }
-              },
-              "required": [
-                "key",
-                "label",
-                "usedPct",
-                "resetsAt",
-                "status",
-                "expired",
-                "observedAt",
-                "source"
-              ]
-            }
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "ok",
-              "warning",
-              "limited",
-              "unknown"
-            ]
-          },
-          "limit": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "window": {
-                "type": "string"
-              },
-              "resetsAt": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "window",
-              "resetsAt"
-            ]
-          },
-          "updatedAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "unknown": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "key": {
-                  "type": "string"
-                },
-                "label": {
-                  "type": "string"
-                },
-                "since": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "key",
-                "label",
-                "since"
-              ]
-            }
-          }
-        },
-        "required": [
-          "runtime",
-          "accountId",
-          "path",
-          "label",
-          "color",
-          "subscriptionType",
-          "plan",
-          "credits",
-          "spend",
-          "windows",
-          "state",
-          "limit",
-          "updatedAt"
-        ]
-      },
-      "LedgerPlan": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1
-          },
-          "observedAt": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "statusline",
-              "sdk_event",
-              "sdk_usage",
-              "transcript",
-              "rollout",
-              "sidecar",
-              "provider_api",
-              "error"
-            ]
-          }
-        },
-        "required": [
-          "name",
-          "observedAt",
-          "source"
-        ]
-      },
-      "LedgerCredits": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "hasCredits": {
-            "type": "boolean"
-          },
-          "unlimited": {
-            "type": "boolean"
-          },
-          "balance": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "default": null
-          },
-          "observedAt": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "statusline",
-              "sdk_event",
-              "sdk_usage",
-              "transcript",
-              "rollout",
-              "sidecar",
-              "provider_api",
-              "error"
-            ]
-          }
-        },
-        "required": [
-          "hasCredits",
-          "unlimited",
-          "observedAt",
-          "source"
-        ]
-      },
-      "LedgerSpend": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "periodStart": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
-          },
-          "costUsd": {
-            "type": "number",
-            "minimum": 0
-          },
-          "limitUsd": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "minimum": 0,
-            "default": null
-          },
-          "observedAt": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "statusline",
-              "sdk_event",
-              "sdk_usage",
-              "transcript",
-              "rollout",
-              "sidecar",
-              "provider_api",
-              "error"
-            ]
-          }
-        },
-        "required": [
-          "periodStart",
-          "costUsd",
-          "observedAt",
-          "source"
-        ]
-      },
-      "RateLimitStatus": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "enum": [
-          "allowed",
-          "allowed_warning",
-          "rejected",
-          null
-        ]
-      },
-      "TrackerItemRef": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "stage": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "runStatus": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "startedAt": {
-            "type": "string"
-          },
-          "via": {
-            "type": "string",
-            "enum": [
-              "this-chat",
-              "own-chat"
-            ]
-          },
-          "ownChatSessionId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "stage",
-          "runStatus",
-          "startedAt",
-          "via",
-          "ownChatSessionId"
-        ]
-      },
-      "SessionStartedBy": {
-        "oneOf": [
-          {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "extension"
-                ]
-              },
-              "extensionId": {
-                "type": "string"
-              },
-              "extensionName": {
-                "type": "string"
-              },
-              "reason": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "kind",
-              "extensionId",
-              "extensionName",
-              "reason"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "chat"
-                ]
-              },
-              "sessionId": {
-                "type": "string"
-              },
-              "title": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "reason": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "permission": {
-                "type": [
-                  "object",
-                  "null"
-                ],
-                "properties": {
-                  "mode": {
-                    "type": "string"
-                  },
-                  "sameAsStarter": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "mode",
-                  "sameAsStarter"
-                ]
-              }
-            },
-            "required": [
-              "kind",
-              "sessionId",
-              "title",
-              "reason",
-              "permission"
-            ]
           }
         ]
       },
@@ -22134,20 +22200,6 @@
           "type"
         ]
       },
-      "FileMutationResponse": {
-        "type": "object",
-        "properties": {
-          "ok": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          }
-        },
-        "required": [
-          "ok"
-        ]
-      },
       "RenameEntryRequest": {
         "type": "object",
         "properties": {
@@ -28898,6 +28950,1162 @@
             }
           }
         },
+        "x-stability": "preview"
+      }
+    },
+    "/api/sessions/{sessionId}/fork": {
+      "post": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Fork a chat into a new one",
+        "description": "Copies the chat into a new, separate chat, whole or up to `upToMessageId`. It runs in the folder `cwd` names, else a verified agent’s own folder, else the server’s default, and only where the caller may start a chat.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "sessionId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The folder the new chat runs in."
+            },
+            "required": false,
+            "description": "The folder the new chat runs in.",
+            "name": "cwd",
+            "in": "query"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Send `{}` to fork the whole chat under the title it derives.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForkSessionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new chat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the chat id is not a UUID, the body failed its checks, or the folder’s path has a character paths can’t hold",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`outside_boundary` (the folder is outside the ones DorkOS may use), `forbidden` (DorkOS may not read the folder), `protected_folder` (the folder holds private files), or `desk_not_own` (the caller may not start a chat there)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`session_not_found`: no such chat, nothing was forked, or an agent caller may not read it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the fork failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "sessions.fork",
+        "x-stability": "stable"
+      }
+    },
+    "/api/sessions/{sessionId}/reload-plugins": {
+      "post": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Reload a chat’s plugins from disk",
+        "description": "Asks the chat’s running agent to read its plugins and commands again, and answers what it loaded. Takes no body. The chat needs a running agent, so send a message first.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the agent loaded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReloadPluginsResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the chat id is not a UUID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`session_not_found`: an agent caller may not read this chat (the same answer as no such chat)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: the chat has no running agent yet; send a message first",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the reload failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "`not_supported`: this chat’s program can’t reload plugins",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "`temporarily_unavailable`: the agent didn’t confirm the reload. It may still apply, so check before retrying",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "sessions.reloadPlugins",
+        "x-stability": "stable"
+      }
+    },
+    "/api/sessions/{sessionId}/process/switch": {
+      "post": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Switch now: run the waiting message, ending background work",
+        "description": "A message held while the agent finishes background work runs now, and that work ends. Only the owner of this DorkOS may do this. Takes no body. `switched: false` means no agent was running, which is a normal answer: the held message is already on its way.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Whether a running agent was switched",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "switched": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "switched"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the chat id is not a UUID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only` (an agent, or anything but a signed-in person) or `owner_only` (a person who does not own this DorkOS)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`session_not_found`: an agent caller may not read this chat (the same answer as no such chat)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "sessions.createProcessSwitch",
+        "x-stability": "stable"
+      }
+    },
+    "/api/sessions/{sessionId}/attachments/{file}": {
+      "get": {
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Download an image a chat’s turn made",
+        "description": "One image a turn produced, at the URL its message part carries. Served as the type it was stored as (PNG, JPEG, GIF or WebP), `inline`, with `X-Content-Type-Options: nosniff`. A request whose `If-None-Match` matches the `ETag` answers 304. Every refusal past the chat id is the same 404, so nothing tells whether a file exists.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "sessionId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "`<attachmentId>.<ext>`, as the message part names it."
+            },
+            "required": true,
+            "description": "`<attachmentId>.<ext>`, as the message part names it.",
+            "name": "file",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image",
+            "headers": {
+              "ETag": {
+                "description": "Send it back as `If-None-Match`.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not changed: the `If-None-Match` tag still matches"
+          },
+          "400": {
+            "description": "`invalid_request`: the chat id is not a UUID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found` (no such image in this chat) or `session_not_found` (an agent caller may not read this chat)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the image could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "sessions.getAttachments",
+        "x-stability": "stable"
+      }
+    },
+    "/api/files/raw": {
+      "get": {
+        "tags": [
+          "Files"
+        ],
+        "summary": "Download a media file from a chat’s folder",
+        "description": "The bytes of the file at `path`, inside `cwd`. Only pictures, PDFs, 3D models, sound and video are served, by extension; anything else is 415. Served with `X-Content-Type-Options: nosniff`, inline when the browser only shows that type, and an SVG under a sandboxing `Content-Security-Policy`, so the bytes never run as a page. Takes one `Range` of bytes (206), so sound and video can seek.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "cwd",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "path",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "One byte range, such as `bytes=0-1023`."
+            },
+            "required": false,
+            "description": "One byte range, such as `bytes=0-1023`.",
+            "name": "range",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The whole file",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "The part `Range` asked for",
+            "headers": {
+              "Content-Range": {
+                "description": "Which bytes these are.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request` (the query failed its checks, or the path can’t be followed) or `not_a_file` (the path is a folder)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`outside_boundary` (the path is outside the chat’s folder or the folders DorkOS may use) or `forbidden` (DorkOS may not read the folder)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no file at that path",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`unsupported_media_type`: not a type this route serves",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "`range_not_satisfiable`: that part of the file doesn’t exist",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the file could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "files.getRaw",
+        "x-stability": "stable"
+      }
+    },
+    "/api/diff/baseline/raw": {
+      "get": {
+        "tags": [
+          "Diff"
+        ],
+        "summary": "Download a media file as it was before a chat changed it",
+        "description": "**Preview.** This operation may change in any release.\n\nThe file’s earlier version, for the picture diff’s “before” side: the copy taken before the chat first changed it, else its last committed version. Only pictures, PDFs, 3D models, sound and video are served, by extension; anything else is 415. Served with `X-Content-Type-Options: nosniff`, inline when the browser only shows that type, and an SVG under a sandboxing `Content-Security-Policy`, so the bytes never run as a page. Never cached. 404 when there is no earlier version, which means the file is new.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "cwd",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "path",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "sessionId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The earlier version",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the query failed its checks, or the path can’t be followed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`outside_boundary` (the path is outside the chat’s folder or the folders DorkOS may use) or `forbidden` (DorkOS may not read the folder)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found` (no earlier version) or `session_not_found` (an agent caller may not read the chat `sessionId` names)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`unsupported_media_type`: not a type this route serves",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the earlier version could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "diff.getBaselineRaw",
+        "x-stability": "preview"
+      }
+    },
+    "/api/files/copies": {
+      "post": {
+        "tags": [
+          "Files"
+        ],
+        "summary": "Copy a file or folder in a chat’s folder",
+        "description": "Copies `from` to `to`, both inside `cwd`; a folder is copied with everything in it. Folders missing above `to` are made. Nothing is replaced: a name already taken is 409. Not from a sign-in on your network.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyEntryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Copied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileMutationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request` (the body failed its checks, or a path can’t be followed), `working_folder_root` (`from` or `to` is the chat’s top folder) or `copy_into_self` (a folder into itself)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`outside_boundary` (a path is outside the chat’s folder), `forbidden` (DorkOS may not read the folder, or the system refused the copy) or `not_from_wifi` (a sign-in on your network)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: nothing at `from`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`already_exists`: something already has the name `to`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the copy failed; nothing was left half done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "files.createCopies",
+        "x-stability": "stable"
+      }
+    },
+    "/api/canvas/docs/{id}/events": {
+      "post": {
+        "tags": [
+          "Canvas"
+        ],
+        "summary": "Send an event from a document to its channel",
+        "description": "**Preview.** This operation may change in any release.\n\nRecords one event a canvas document’s page sent, and passes it to each route the document has on for its type. The whole event is at most 16 KB. Sending the same `id` again answers the first receipt with 200 and records nothing.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The document."
+            },
+            "required": true,
+            "description": "The document.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "v": {
+                    "type": "number",
+                    "enum": [
+                      1
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu",
+                    "description": "A UUID the page makes; a repeat is a duplicate."
+                  },
+                  "type": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*$/u",
+                    "description": "Dot-separated. Types starting `doc.` or `state.`, and a few others, are kept for DorkOS."
+                  },
+                  "payload": {
+                    "description": "Any JSON value."
+                  },
+                  "coalesceKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "ts": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "v",
+                  "id",
+                  "type"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Already recorded: the first receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "receipt": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "recorded",
+                            "duplicate"
+                          ]
+                        },
+                        "docSeq": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status",
+                        "docSeq"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "deliveries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "eventId": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu"
+                          },
+                          "routeId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "batchId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "saved",
+                              "pending",
+                              "routed",
+                              "waiting",
+                              "accepted",
+                              "turn_started",
+                              "turn_done",
+                              "failed",
+                              "in_doubt",
+                              "expired",
+                              "superseded",
+                              "cancelled",
+                              "handled",
+                              "rejected",
+                              "unavailable"
+                            ]
+                          },
+                          "turnId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 1000
+                          },
+                          "nextEligibleAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "ackOutcome": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "handled",
+                              "rejected",
+                              null
+                            ]
+                          },
+                          "acknowledgedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "eventId",
+                          "routeId",
+                          "batchId",
+                          "status",
+                          "turnId",
+                          "reason",
+                          "updatedAt"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 16
+                    },
+                    "payloadAvailable": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "receipt",
+                    "deliveries"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Recorded, with where it went",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "receipt": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "recorded",
+                            "duplicate"
+                          ]
+                        },
+                        "docSeq": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status",
+                        "docSeq"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "deliveries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "eventId": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu"
+                          },
+                          "routeId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "batchId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "saved",
+                              "pending",
+                              "routed",
+                              "waiting",
+                              "accepted",
+                              "turn_started",
+                              "turn_done",
+                              "failed",
+                              "in_doubt",
+                              "expired",
+                              "superseded",
+                              "cancelled",
+                              "handled",
+                              "rejected",
+                              "unavailable"
+                            ]
+                          },
+                          "turnId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 1000
+                          },
+                          "nextEligibleAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "ackOutcome": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "handled",
+                              "rejected",
+                              null
+                            ]
+                          },
+                          "acknowledgedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "eventId",
+                          "routeId",
+                          "batchId",
+                          "status",
+                          "turnId",
+                          "reason",
+                          "updatedAt"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 16
+                    },
+                    "payloadAvailable": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "receipt",
+                    "deliveries"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request` (the event or the document id is not valid) or `malformed_request` (the body is not JSON)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`: the caller cannot use this document",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: the document is not available",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: the document changed; refresh it before trying again",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`request_too_large`: the event is too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`invalid_request`: the document’s app does not accept this event",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: the document has too many pending events; `retryAfterMs` says how long to wait",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the event could not be handled",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: document events are not up yet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "507": {
+            "description": "`internal_error`: the event could not be saved",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "canvas.createDocsEvents",
         "x-stability": "preview"
       }
     },

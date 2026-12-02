@@ -190,16 +190,16 @@ export function createSessionMethods(
       })) as SessionUpdateResponse;
     },
 
-    forkSession(
+    async forkSession(
       id: string,
       opts?: { upToMessageId?: string; title?: string },
       cwd?: string
     ): Promise<Session> {
-      const qs = buildQueryString({ cwd });
-      return fetchJSON<Session>(baseUrl, `/sessions/${id}/fork${qs}`, {
-        method: 'POST',
-        body: JSON.stringify(opts ?? {}),
-      });
+      return (await api.call('sessions.fork', {
+        path: { sessionId: id },
+        query: { cwd },
+        body: opts ?? {},
+      })) as Session;
     },
 
     /**
@@ -212,10 +212,10 @@ export function createSessionMethods(
      */
     asClaudePluginTransport(sessionId: string): ClaudePluginTransport {
       return {
-        reloadPlugins(): Promise<ReloadPluginsResult> {
-          return fetchJSON<ReloadPluginsResult>(baseUrl, `/sessions/${sessionId}/reload-plugins`, {
-            method: 'POST',
-          });
+        async reloadPlugins(): Promise<ReloadPluginsResult> {
+          return (await api.call('sessions.reloadPlugins', {
+            path: { sessionId },
+          })) as ReloadPluginsResult;
         },
       };
     },
@@ -354,11 +354,10 @@ export function createSessionMethods(
     },
 
     async switchSessionProcess(sessionId: string): Promise<{ switched: boolean }> {
-      const data = await fetchJSON<{ switched?: unknown }>(
-        baseUrl,
-        `/sessions/${sessionId}/process/switch`,
-        { method: 'POST', headers: { 'X-Client-Id': getClientId() } }
-      );
+      const data = (await api.call('sessions.createProcessSwitch', {
+        path: { sessionId },
+        headers: { 'X-Client-Id': getClientId() },
+      })) as { switched?: unknown };
       return { switched: data.switched === true };
     },
 

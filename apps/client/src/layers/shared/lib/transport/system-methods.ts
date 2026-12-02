@@ -237,11 +237,10 @@ export function createSystemMethods(baseUrl: string) {
     },
 
     /** Copy an entry (recursively for directories); rejects (409) if the target exists. */
-    copyEntry(cwd: string, from: string, to: string): Promise<FileMutationResponse> {
-      return fetchJSON<FileMutationResponse>(baseUrl, '/files/copy', {
-        method: 'POST',
-        body: JSON.stringify({ cwd, from, to }),
-      });
+    async copyEntry(cwd: string, from: string, to: string): Promise<FileMutationResponse> {
+      return (await api.call('files.createCopies', {
+        body: { cwd, from, to },
+      })) as FileMutationResponse;
     },
 
     /** The server runs on a real desktop, so it can drive a file manager. */

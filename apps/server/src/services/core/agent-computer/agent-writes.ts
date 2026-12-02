@@ -45,8 +45,8 @@ export const AGENT_COMPUTER_WRITES: ReadonlyMap<string, string> = new Map([
   ['DELETE /api/sessions/:id/queue/:messageId', 'drops a message waiting its turn'],
   // Files: the work itself. An agent changes its folder with its own runtime's tools; the
   // file browser's writes on `/api/files` are a person's (DOR-4978), all but the copy, which
-  // stays a hand route until its path names a resource.
-  ['POST /api/files/copy', 'copies a file'],
+  // stays a hand route until it moves onto the mount.
+  ['POST /api/files/copies', 'copies a file'],
   ['POST /api/uploads', 'uploads a file for a message'],
   // Shared documents.
   ['POST /api/canvas/docs/:id/events', 'edits a shared document'],
