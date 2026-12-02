@@ -4,8 +4,9 @@
  * classified, and a new route judged against the narrowest one.
  */
 import { describe, expect, it } from 'vitest';
-import type { AdapterBinding } from '@dorkos/shared/relay-schemas';
+import { CreateBindingRequestSchema, type AdapterBinding } from '@dorkos/shared/relay-schemas';
 import {
+  NEW_CHAT_ROUTE,
   chatRouteFingerprint,
   createWidens,
   updateWidens,
@@ -100,6 +101,19 @@ describe('a new chat route', () => {
     ['a room', { roomId: 'room-1' }, 'roomId'],
   ])('widens with %s', (_label, extra, field) => {
     expect(createWidens({ ...NEW, ...extra })).toEqual([field]);
+  });
+
+  // The baseline is hand-written; a changed schema default must turn this red, never move it.
+  it('is judged against exactly the route a bare connection and agent get today', () => {
+    const bare = { adapterId: 'tg', agentId: 'agent-a' };
+    const made = CreateBindingRequestSchema.parse(bare);
+    for (const [key, value] of Object.entries(NEW_CHAT_ROUTE)) {
+      expect(made[key as keyof typeof made], key).toEqual(value);
+    }
+    // Sending the baseline's values stores what a bare create stores, and neither widens.
+    expect(CreateBindingRequestSchema.parse({ ...bare, ...NEW_CHAT_ROUTE })).toEqual(made);
+    expect(createWidens(bare)).toEqual([]);
+    expect(createWidens({ ...bare, ...NEW_CHAT_ROUTE })).toEqual([]);
   });
 
   it('widens with a field nobody classified', () => {
