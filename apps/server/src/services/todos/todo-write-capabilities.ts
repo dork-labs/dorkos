@@ -118,7 +118,7 @@ function personActorOf(
 ): TodoActor {
   const request = context.request;
   if (request?.ownerProven) return { kind: 'person', proven: true };
-  const held = request?.heldWifiOwner === true;
+  const held = request?.heldNetworkOwner === true;
   return { kind: 'person', proven: false, ownerless: !deps.ownerExists() || held, held };
 }
 

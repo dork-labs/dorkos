@@ -36,7 +36,7 @@ import { updateAgentManifest, AgentUpdateError } from '../services/core/operator
 import { creditsAgentModelRefusal } from '../services/core/cloud/credits-model-gate.js';
 import {
   refuseAgentExecutionWrites,
-  refuseAgentSelfFilesFromWifi,
+  refuseAgentSelfFilesFromNetwork,
 } from '../middleware/agent-execution-gate.js';
 import { logger } from '../lib/logger.js';
 import { homeOf, resolveAgentHome } from '../services/core/agent-identity/index.js';
@@ -414,31 +414,36 @@ export function createAgentsRoutes(deps: AgentsRouterDeps = {}): Hono<ApiEnv> {
   // Update agent fields by path
   // An agent's runtime, model and effort move every schedule that follows it,
   // so an agent changing them is sent to the tool that asks a person (DOR-2328).
-  router.patch('/current', refuseAgentExecutionWrites, refuseAgentSelfFilesFromWifi, async (c) => {
-    try {
-      const rawPath = rawPathOf(c);
-      if (!rawPath) return missingPath(c);
-      // Written to the home the path resolves to — the same one GET answered
-      // from — so an editor opened on a worktree or checkout changes the agent,
-      // never the branch's committed copy (spec `agent-home-desk` §3.2 row 9).
-      const agentPath = homeOf(resolveAgentHome(await validateBoundaryOrDorkHome(rawPath)));
-      if (!agentPath) return noAgentHere(c);
+  router.patch(
+    '/current',
+    refuseAgentExecutionWrites,
+    refuseAgentSelfFilesFromNetwork,
+    async (c) => {
+      try {
+        const rawPath = rawPathOf(c);
+        if (!rawPath) return missingPath(c);
+        // Written to the home the path resolves to — the same one GET answered
+        // from — so an editor opened on a worktree or checkout changes the agent,
+        // never the branch's committed copy (spec `agent-home-desk` §3.2 row 9).
+        const agentPath = homeOf(resolveAgentHome(await validateBoundaryOrDorkHome(rawPath)));
+        if (!agentPath) return noAgentHere(c);
 
-      // Manifest guards + write live in the shared agent-updater service so the
-      // `update_agent` MCP tool enforces the exact same rules (ADR-0043 sync
-      // included) without re-implementing them. Only a person turns off reading
-      // outside text (DOR-3969).
-      const body = readJsonBody(c);
-      const byPerson = clearsTheAgentBar(honoRequestFacts(c));
-      const updated = await updateAgentManifest({ agentPath, body, meshCore, byPerson });
-      return c.json(updated);
-    } catch (err) {
-      if (err instanceof BoundaryError) return boundaryProblem(c, err);
-      if (err instanceof AgentUpdateError) return updateProblem(c, err);
-      logger.error('[agents] PATCH /current failed', { err });
-      return problem(c, 'internal_error');
+        // Manifest guards + write live in the shared agent-updater service so the
+        // `update_agent` MCP tool enforces the exact same rules (ADR-0043 sync
+        // included) without re-implementing them. Only a person turns off reading
+        // outside text (DOR-3969).
+        const body = readJsonBody(c);
+        const byPerson = clearsTheAgentBar(honoRequestFacts(c));
+        const updated = await updateAgentManifest({ agentPath, body, meshCore, byPerson });
+        return c.json(updated);
+      } catch (err) {
+        if (err instanceof BoundaryError) return boundaryProblem(c, err);
+        if (err instanceof AgentUpdateError) return updateProblem(c, err);
+        logger.error('[agents] PATCH /current failed', { err });
+        return problem(c, 'internal_error');
+      }
     }
-  });
+  );
 
   return router;
 }

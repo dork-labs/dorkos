@@ -19,7 +19,7 @@ import type { Auth } from '../index.js';
 import { markSignedOutFromDevices, unmarkSignedOutFromDevices } from '../auth-audit.js';
 import { isDesktopSignIn } from '../desktop-sign-in.js';
 import { describeUserAgent, userAgentPlatform } from '../../../../lib/http/user-agent.js';
-import { SESSION_ROUTES, wifiSessionIdle } from './session-route.js';
+import { SESSION_ROUTES, networkSessionIdle } from './session-route.js';
 
 /** The session row fields read here. */
 interface SessionRow {
@@ -41,7 +41,7 @@ interface SessionRow {
  */
 function isLiveRow(row: SessionRow, now: number): boolean {
   if (new Date(row.expiresAt).getTime() <= now) return false;
-  return row.route !== 'wifi' || !wifiSessionIdle(row, now);
+  return row.route !== 'wifi' || !networkSessionIdle(row, now);
 }
 
 /** The key device ids are derived under; new at each start. */

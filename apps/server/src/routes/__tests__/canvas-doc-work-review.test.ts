@@ -38,7 +38,7 @@ import { decideAsPerson } from '../../services/canvas/doc-channel/route-controls
 import { DocChannelNotFoundError } from '../../services/canvas/doc-channel/authorization.js';
 import { ApprovalService } from '../../services/core/approvals/approval-service.js';
 import { getAuth, initAuth, readOwnerAccount } from '../../services/core/auth/index.js';
-import { wifiSignInCookie } from '../../services/core/auth/__tests__/wifi-test-sign-in.js';
+import { networkSignInCookie } from '../../services/core/auth/__tests__/network-test-sign-in.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
 import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
 import {
@@ -454,7 +454,7 @@ describe('document work review over the mounted app', () => {
     allowTasks();
     const expired = await work('expired');
     // The network takes no password; a device signs in by code (DOR-4744).
-    const wifi = (await wifiSignInCookie(getAuth()!, 'localhost')).split('; ');
+    const wifi = (await networkSignInCookie(getAuth()!, 'localhost')).split('; ');
     // A replay asks an agent to run, so the device must be one the owner let run agents.
     db.update(session).set({ wifiAgentTurnsAt: new Date() }).where(eq(session.route, 'wifi')).run();
     const replayed = await act(expired, 'replay').set('x-test-ingress', 'wifi').set('Cookie', wifi);
@@ -473,7 +473,7 @@ describe('document work review over the mounted app', () => {
     allowTasks();
     const uncertain = await work('in_doubt');
     // The network takes no password; a device signs in by code (DOR-4744).
-    const wifi = (await wifiSignInCookie(getAuth()!, 'localhost')).split('; ');
+    const wifi = (await networkSignInCookie(getAuth()!, 'localhost')).split('; ');
     // A replay asks an agent to run, so the device must be one the owner let run agents.
     db.update(session).set({ wifiAgentTurnsAt: new Date() }).where(eq(session.route, 'wifi')).run();
     const unconfirmed = await act(uncertain, 'replay')

@@ -25,7 +25,7 @@ import type { RequestFacts } from '../../../http/request-facts.js';
 import type { RequestUser } from '../../core/auth/session-gate.js';
 import { APPROVAL_TOKEN_HEADER } from '../../core/capabilities/index.js';
 import { requestFactsFor } from '../../../http/__tests__/described-request.js';
-import { callerAgentId, heldWifiOwner, personProof } from '../caller.js';
+import { callerAgentId, heldNetworkOwner, personProof } from '../caller.js';
 
 const OWNER_COOKIE: RequestUser = { userId: 'user_owner', credential: 'cookie' };
 const OWNER_KEY: RequestUser = {
@@ -80,7 +80,7 @@ describe('personProof from the network (DOR-5070)', () => {
   const HOST = '192.168.1.20:4243';
 
   /** The owner's two network sign-ins: the phone was let run agents, the laptop was not. */
-  function seedWifiSignIns(): void {
+  function seedNetworkSignIns(): void {
     const db = createDb(':memory:');
     runMigrations(db);
     const now = new Date();
@@ -105,7 +105,7 @@ describe('personProof from the network (DOR-5070)', () => {
   }
 
   /** The owner's cookie on a network sign-in, sent by the app's own page. */
-  function fromWifi(sessionId: string): RequestFacts {
+  function fromNetwork(sessionId: string): RequestFacts {
     return {
       headers: { host: HOST },
       peerAddress: '192.168.1.31',
@@ -122,50 +122,53 @@ describe('personProof from the network (DOR-5070)', () => {
   });
 
   it('is not proven by a network sign-in the owner never let run agents', () => {
-    seedWifiSignIns();
-    expect(personProof(fromWifi('laptop'))).toBe(false);
+    seedNetworkSignIns();
+    expect(personProof(fromNetwork('laptop'))).toBe(false);
   });
 
   it('is proven by a network sign-in the owner let run agents, as a message from it would be', () => {
-    seedWifiSignIns();
-    expect(personProof(fromWifi('phone'))).toBe(true);
+    seedNetworkSignIns();
+    expect(personProof(fromNetwork('phone'))).toBe(true);
   });
 
   it("still holds a network request another page sent on the owner's cookie", () => {
-    seedWifiSignIns();
-    const facts = fromWifi('phone');
+    seedNetworkSignIns();
+    const facts = fromNetwork('phone');
     expect(
       personProof({ ...facts, headers: { ...facts.headers, origin: 'http://evil.example' } })
     ).toBe(false);
   });
 
   it("leaves the owner's own cookie at this computer as it was", async () => {
-    seedWifiSignIns();
+    seedNetworkSignIns();
     expect(personProof(await here({ user: OWNER_COOKIE }))).toBe(true);
   });
 
-  describe('heldWifiOwner', () => {
+  describe('heldNetworkOwner', () => {
     it("is the owner's sign-in on a network device not let run agents", () => {
-      seedWifiSignIns();
-      expect(heldWifiOwner(fromWifi('laptop'))).toBe(true);
+      seedNetworkSignIns();
+      expect(heldNetworkOwner(fromNetwork('laptop'))).toBe(true);
     });
 
     it('is not a device let run agents (it proves the person instead), or this computer', async () => {
-      seedWifiSignIns();
-      expect(heldWifiOwner(fromWifi('phone'))).toBe(false);
-      expect(heldWifiOwner(await here({ user: OWNER_COOKIE }))).toBe(false);
+      seedNetworkSignIns();
+      expect(heldNetworkOwner(fromNetwork('phone'))).toBe(false);
+      expect(heldNetworkOwner(await here({ user: OWNER_COOKIE }))).toBe(false);
     });
 
     it("is never another page riding the owner's cookie, an agent, or someone else", () => {
-      seedWifiSignIns();
-      const laptop = fromWifi('laptop');
+      seedNetworkSignIns();
+      const laptop = fromNetwork('laptop');
       expect(
-        heldWifiOwner({ ...laptop, headers: { ...laptop.headers, origin: 'http://evil.example' } })
+        heldNetworkOwner({
+          ...laptop,
+          headers: { ...laptop.headers, origin: 'http://evil.example' },
+        })
       ).toBe(false);
       expect(
-        heldWifiOwner({ ...laptop, headers: { ...laptop.headers, 'x-dorkos-agent': 'token' } })
+        heldNetworkOwner({ ...laptop, headers: { ...laptop.headers, 'x-dorkos-agent': 'token' } })
       ).toBe(false);
-      expect(heldWifiOwner({ ...laptop, user: { ...laptop.user!, userId: 'user_guest' } })).toBe(
+      expect(heldNetworkOwner({ ...laptop, user: { ...laptop.user!, userId: 'user_guest' } })).toBe(
         false
       );
     });

@@ -107,8 +107,8 @@ describe('the spend limit read', () => {
     // A device on the network reaches DorkOS only through its own signed-in session.
     wifi = true;
     user = { userId: 'owner', credential: 'cookie', sessionId: 'owner-phone' };
-    const fromWifi = await read().set('Origin', OWN_ORIGIN);
-    expect([fromWifi.status, fromWifi.body]).toEqual([200, res.body]);
+    const fromNetwork = await read().set('Origin', OWN_ORIGIN);
+    expect([fromNetwork.status, fromNetwork.body]).toEqual([200, res.body]);
   });
 
   // Each of these got the summary from the hand route; each is refused now, on purpose.

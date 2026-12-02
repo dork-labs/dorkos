@@ -47,13 +47,13 @@ export const SESSION_ROUTES = ['local', 'wifi', 'tunnel', 'managed', 'network', 
 export type SessionRoute = (typeof SESSION_ROUTES)[number];
 
 /** How long a network sign-in lasts at most, from the moment it was made: 7 days. */
-export const WIFI_SESSION_MAX_SECONDS = 7 * 24 * 60 * 60;
+export const NETWORK_SESSION_MAX_SECONDS = 7 * 24 * 60 * 60;
 
 /**
  * How long a network sign-in may sit unused before it ends: 12 hours, on top of
  * its 7-day limit. Counted on the server from {@link RoutedSession.lastActiveAt}.
  */
-export const WIFI_SESSION_IDLE_SECONDS = 12 * 60 * 60;
+export const NETWORK_SESSION_IDLE_SECONDS = 12 * 60 * 60;
 
 /**
  * How long any other device's sign-in lasts at most, from the moment it was
@@ -69,7 +69,7 @@ export const OTHER_DEVICE_SESSION_MAX_SECONDS = 90 * 24 * 60 * 60;
  */
 export function sessionMaxSeconds(route: SessionRoute): number | null {
   if (route === 'local') return null;
-  return route === 'wifi' ? WIFI_SESSION_MAX_SECONDS : OTHER_DEVICE_SESSION_MAX_SECONDS;
+  return route === 'wifi' ? NETWORK_SESSION_MAX_SECONDS : OTHER_DEVICE_SESSION_MAX_SECONDS;
 }
 
 /** Refusal code when a session would be made on a route that never makes one. */
@@ -139,17 +139,17 @@ export interface RoutedSession {
 
 /**
  * Whether a network sign-in has ended for lack of use: unused past
- * {@link WIFI_SESSION_IDLE_SECONDS}, or never stamped. A code sign-in is
+ * {@link NETWORK_SESSION_IDLE_SECONDS}, or never stamped. A code sign-in is
  * stamped when it is made (`checked-sign-in.ts`), so one with no use time was
  * made some other way, and ends.
  *
  * @param session - The session.
  * @param now - The current time, for tests.
  */
-export function wifiSessionIdle(session: RoutedSession, now = Date.now()): boolean {
+export function networkSessionIdle(session: RoutedSession, now = Date.now()): boolean {
   const since = session.lastActiveAt;
   if (since === undefined || since === null) return true;
-  return !(now - new Date(since).getTime() <= WIFI_SESSION_IDLE_SECONDS * 1000);
+  return !(now - new Date(since).getTime() <= NETWORK_SESSION_IDLE_SECONDS * 1000);
 }
 
 /**
@@ -175,7 +175,7 @@ export function sessionWorksOn(
     const age = now - new Date(session.createdAt).getTime();
     if (!(age <= max * 1000)) return false;
   }
-  if (requestRoute === 'wifi' && wifiSessionIdle(session, now)) return false;
+  if (requestRoute === 'wifi' && networkSessionIdle(session, now)) return false;
   return true;
 }
 

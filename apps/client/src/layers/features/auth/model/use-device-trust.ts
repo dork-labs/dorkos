@@ -11,14 +11,14 @@
  */
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { WifiSignInRequest } from '@dorkos/shared/signed-in-devices';
+import type { NetworkSignInRequest } from '@dorkos/shared/signed-in-devices';
 import { signedInDevicesKey } from '@/layers/shared/lib';
 import { useTransport } from '@/layers/shared/model';
 import { withPasskeyCheck } from '../lib/passkey-ceremony';
 import { ownerFactorsKey } from './use-owner-factors';
 
 /** TanStack Query key for the waiting Wi-Fi sign-ins. */
-export const wifiSignInRequestsKey = ['devices', 'wifi-sign-in-requests'] as const;
+export const networkSignInRequestsKey = ['devices', 'network-sign-in-requests'] as const;
 
 /** How often the waiting list is read again while it is on screen. */
 const POLL_MS = 3000;
@@ -32,7 +32,7 @@ export interface ShownCode {
 /** What the devices section reads and does about Wi-Fi devices. */
 export interface DeviceTrust {
   /** Devices waiting to sign in, newest first. */
-  readonly requests: readonly WifiSignInRequest[];
+  readonly requests: readonly NetworkSignInRequest[];
   /** Codes shown, by request id. */
   readonly codes: Readonly<Record<string, ShownCode>>;
   /** The id of the request or device being changed, or `null`. */
@@ -83,8 +83,8 @@ export function useDeviceTrust(enabled: boolean): DeviceTrust {
   const [lastId, setLastId] = useState<string | null>(null);
 
   const list = useQuery({
-    queryKey: wifiSignInRequestsKey,
-    queryFn: () => transport.listWifiSignInRequests(),
+    queryKey: networkSignInRequestsKey,
+    queryFn: () => transport.listNetworkSignInRequests(),
     enabled,
     retry: false,
     refetchInterval: enabled ? POLL_MS : false,
@@ -111,7 +111,7 @@ export function useDeviceTrust(enabled: boolean): DeviceTrust {
       setError(sentenceOf(failure));
     } finally {
       setPendingId(null);
-      void queryClient.invalidateQueries({ queryKey: wifiSignInRequestsKey });
+      void queryClient.invalidateQueries({ queryKey: networkSignInRequestsKey });
       void queryClient.invalidateQueries({ queryKey: signedInDevicesKey });
     }
   };
@@ -126,7 +126,7 @@ export function useDeviceTrust(enabled: boolean): DeviceTrust {
     approve: (id) =>
       act(id, async () => {
         const result = await withPasskeyCheck((passkey) =>
-          transport.approveWifiSignIn(id, passkey)
+          transport.approveNetworkSignIn(id, passkey)
         );
         if (result.kind === 'needs-passkey') setNeedsPasskey(true);
         else if (result.kind === 'approved') {
@@ -136,7 +136,7 @@ export function useDeviceTrust(enabled: boolean): DeviceTrust {
           }));
         }
       }),
-    decline: (id) => act(id, () => transport.declineWifiSignIn(id)),
+    decline: (id) => act(id, () => transport.declineNetworkSignIn(id)),
     setRunsAgents: (deviceId, on) =>
       act(deviceId, async () => {
         const result = await withPasskeyCheck((passkey) =>

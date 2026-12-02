@@ -39,7 +39,7 @@ const AGENTS: Record<string, string> = { '/agents/ana': 'agent-ana', '/agents/bo
  * as forwarded from another device. Both reach the doors past the gate, so their own checks are
  * what's tested.
  */
-const VIA_WIFI = 'x-test-via-wifi';
+const VIA_NETWORK = 'x-test-via-network';
 const FORWARDED_AFTER_GATE = 'x-test-forwarded-for';
 
 // The gate verifies a presented key in every posture (DOR-5313): these are live keys.
@@ -94,7 +94,7 @@ describe('to-do routes', () => {
         // Stand in for the agent-identity step: the header names a home folder,
         // and an unknown one resolves to nothing (a token that did not verify).
         before: (c, next) => {
-          if (c.req.header(VIA_WIFI)) {
+          if (c.req.header(VIA_NETWORK)) {
             markIngress(c.env.incoming, 'wifi');
             c.set('user', {
               userId: 'user_owner',
@@ -208,18 +208,18 @@ describe('to-do routes', () => {
         { kind: 'person', proven: true }
       );
       // Adding a promise is done at the computer. In the real app the chain's network rule already
-      // refused this path (`wifi-level.ts`, "Record an agent's promises"), so production is
+      // refused this path (`network-level.ts`, "Record an agent's promises"), so production is
       // unchanged; this harness skips that rule, and the mount's own network refusal answers.
       const add = await request(fixtureServer)
         .post('/api/agents/agent-ana/todo-promises')
-        .set(VIA_WIFI, '1')
+        .set(VIA_NETWORK, '1')
         .send({ what: 'Delete the staging bucket' });
       expect(add.status).toBe(403);
       expect(add.body.code).toBe('not_from_wifi');
       expect(service.list()).toHaveLength(1);
       const drop = await request(fixtureServer)
         .patch(`/api/todo-promises/${given.id}`)
-        .set(VIA_WIFI, '1')
+        .set(VIA_NETWORK, '1')
         .send({ state: 'dropped' });
       expect(drop.status).toBe(400);
       expect(drop.body.code).toBe('invalid_request');

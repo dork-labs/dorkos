@@ -7,7 +7,7 @@
  *
  * @module routes/session-answers
  */
-import { refuseApprovalYesFromWifi } from '../services/core/approvals/model/approval-answer-policy.js';
+import { refuseApprovalYesFromNetwork } from '../services/core/approvals/model/approval-answer-policy.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import {
@@ -33,12 +33,12 @@ import {
   requireOperatorCookieUnderLogin,
 } from '../lib/caller-authority.js';
 import { logger } from '../lib/logger.js';
-import { refuseStandingYesFromWifi } from '../services/core/auth/sessions/wifi-level.js';
+import { refuseStandingYesFromNetwork } from '../services/core/auth/sessions/network-level.js';
 import {
   refuseDenyReason,
   refuseTypedAnswers,
   refuseTypedElicitation,
-} from './session-answer-wifi.js';
+} from './session-answer-network.js';
 import { parseSessionId } from '../lib/route-utils.js';
 import { invalidSessionId } from './session-route-replies.js';
 import { resolveDecisionAuthority } from '../services/core/approvals/index.js';
@@ -228,7 +228,7 @@ async function approveOne(
   { toolCallId, alwaysAllow, alwaysAllowBreadth }: AnswerOf<'approve'>,
   resolveRuntime: ResolveRuntime
 ): Promise<Response> {
-  const wifi = refuseApprovalYesFromWifi(facts);
+  const wifi = refuseApprovalYesFromNetwork(facts);
   if (wifi) return problem(c, 'not_from_wifi', { detail: wifi.error });
   const held = holdRemoteToolApproval(
     c,
@@ -236,7 +236,7 @@ async function approveOne(
     async (confirming, hash) => {
       const refused = requirePersonToAnswer(confirming);
       if (refused) return { status: refused.status, body: refused };
-      const standing = refuseStandingYesFromWifi(confirming, alwaysAllow === true);
+      const standing = refuseStandingYesFromNetwork(confirming, alwaysAllow === true);
       if (standing)
         return { status: 403, body: problemBody('not_from_wifi', { detail: standing.error }) };
       const runtime = await resolveRuntime(sessionId);
@@ -311,7 +311,7 @@ async function answerBatch(
 ): Promise<Response> {
   const approved = kind === 'approve-batch';
   if (approved) {
-    const wifi = refuseApprovalYesFromWifi(facts);
+    const wifi = refuseApprovalYesFromNetwork(facts);
     if (wifi) return problem(c, 'not_from_wifi', { detail: wifi.error });
     // A remote batch of two or more is refused whole, before anything runs;
     // the app sends remote answers one card at a time. Each is a one-time

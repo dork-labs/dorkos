@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { useOnWifi } from '@/layers/entities/config';
+import { useOnNetwork } from '@/layers/entities/config';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -171,7 +171,7 @@ function PasskeyControls() {
  * over Wi-Fi.
  */
 export function ApprovalPasskeys({ atThisComputer }: { atThisComputer: boolean }) {
-  const onWifi = useOnWifi();
+  const onWifi = useOnNetwork();
   return (
     <div className="space-y-1.5" data-testid="approval-passkeys-section">
       <p className="text-muted-foreground text-xs font-medium">Approvals from the web</p>

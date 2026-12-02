@@ -16,8 +16,8 @@ import {
   type PendingAuthenticator,
   type SignedInDeviceList,
   type SignOutEverywhereElseResult,
-  type WifiSignInApprovalStep,
-  type WifiSignInRequestList,
+  type NetworkSignInApprovalStep,
+  type NetworkSignInRequestList,
 } from '@dorkos/shared/signed-in-devices';
 import { createTransportApiClient } from './api-client';
 import { fetchJSON, fetchNoContent } from './http-client';
@@ -81,10 +81,10 @@ export function createDeviceMethods(baseUrl: string) {
         throw error;
       }
     },
-    async listWifiSignInRequests(): Promise<WifiSignInRequestList> {
-      return (await api.call('devices.getSignInRequests', {})) as WifiSignInRequestList;
+    async listNetworkSignInRequests(): Promise<NetworkSignInRequestList> {
+      return (await api.call('devices.getSignInRequests', {})) as NetworkSignInRequestList;
     },
-    async approveWifiSignIn(id: string, passkey?: unknown): Promise<WifiSignInApprovalStep> {
+    async approveNetworkSignIn(id: string, passkey?: unknown): Promise<NetworkSignInApprovalStep> {
       try {
         const approved = (await api.call('devices.answer_sign_in_request', {
           path: { id },
@@ -97,7 +97,7 @@ export function createDeviceMethods(baseUrl: string) {
         throw error;
       }
     },
-    async declineWifiSignIn(id: string): Promise<void> {
+    async declineNetworkSignIn(id: string): Promise<void> {
       // Never carries a passkey: declining only turns a device away.
       await api.call('devices.answer_sign_in_request', {
         path: { id },

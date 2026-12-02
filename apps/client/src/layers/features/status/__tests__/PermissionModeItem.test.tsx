@@ -26,7 +26,7 @@ vi.mock('@/layers/entities/runtime', () => ({
 // Which route this browser came in on: Wi-Fi caps what a turn sent from here
 // may do (DOR-3037).
 const onWifi = vi.hoisted(() => ({ value: false }));
-vi.mock('@/layers/entities/config', () => ({ useOnWifi: () => onWifi.value }));
+vi.mock('@/layers/entities/config', () => ({ useOnNetwork: () => onWifi.value }));
 
 // ---------------------------------------------------------------------------
 // Mock the popover shell only — the dial inside it is the real component, so

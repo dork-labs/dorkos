@@ -70,7 +70,7 @@ import { wireDirectChats, type DirectChats } from '../../services/rooms/direct-c
 import { AuditLog } from '../../services/audit/audit-log.js';
 import { AccountIds } from '../../services/audit/account-ids.js';
 import { initAuditTrail, resetAuditTrail } from '../../services/audit/audit-trail.js';
-import { matchWifiRefusedRoute } from '../../services/core/auth/sessions/wifi-level.js';
+import { matchNetworkRefusedRoute } from '../../services/core/auth/sessions/network-level.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import type { RoomTurnRequest } from '../../services/rooms/room-turn-port.js';
 import { setEntryMarksStore } from '../../services/core/turn-power/turn-levels.js';
@@ -633,13 +633,13 @@ describe('the forward agents setting', () => {
 
   it('is refused from the network, and so is the first-use Allow', () => {
     expect(
-      matchWifiRefusedRoute('PUT', ['/api/extensions/desk/forward-agents'], false)
+      matchNetworkRefusedRoute('PUT', ['/api/extensions/desk/forward-agents'], false)
     ).toBeDefined();
     expect(
-      matchWifiRefusedRoute('POST', ['/api/extensions/desk/forward/pending/p1/allow'], false)
+      matchNetworkRefusedRoute('POST', ['/api/extensions/desk/forward/pending/p1/allow'], false)
     ).toBeDefined();
     // The forward itself is not refused there: it is held to the default instead.
-    expect(matchWifiRefusedRoute('POST', [FORWARD], false)).toBeUndefined();
+    expect(matchNetworkRefusedRoute('POST', [FORWARD], false)).toBeUndefined();
   });
 });
 

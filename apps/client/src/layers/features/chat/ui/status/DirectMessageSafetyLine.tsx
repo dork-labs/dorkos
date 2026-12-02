@@ -5,7 +5,7 @@
  *
  * @module features/chat/ui/status/DirectMessageSafetyLine
  */
-import { WifiTurnCapPill } from '@/layers/features/status';
+import { NetworkTurnCapPill } from '@/layers/features/status';
 
 /** What the compaction warning needs, from the status section's own reading. */
 export interface DirectMessageCompaction {
@@ -32,7 +32,7 @@ export function DirectMessageSafetyLine({ compaction }: { compaction: DirectMess
       data-testid="dm-safety-line"
       className="text-muted-foreground flex items-center gap-2 pt-2 text-xs empty:hidden empty:p-0"
     >
-      <WifiTurnCapPill compact={false} />
+      <NetworkTurnCapPill compact={false} />
       {compaction.visible && (
         <span className="flex items-center gap-1.5" data-testid="dm-compact-warning">
           <span className="text-status-warning-fg">Context {compaction.percent}% full</span>

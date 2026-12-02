@@ -15,7 +15,7 @@ import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import type { PendingApproval } from '@dorkos/shared/approval-schemas';
 import { APP_LOGO_MAP } from '@dorkos/icons/app-logos';
-import { OUTSIDE_WORDS_KEPT_CARD_LINE, WIFI_KEPT_CARD_LINE } from '../ui/ApprovalServiceAction';
+import { OUTSIDE_WORDS_KEPT_CARD_LINE, NETWORK_KEPT_CARD_LINE } from '../ui/ApprovalServiceAction';
 import { buildApproval, renderCard, installApprovalCardSuite } from './ApprovalCard.fixtures';
 
 installApprovalCardSuite();
@@ -110,14 +110,14 @@ describe('a connected-app action says what it does (DOR-2504)', () => {
   // DOR-3242: an extra card at the desk must not read as a bug.
   it('says why it asks instead of waiting 60 seconds while Wi-Fi access is on', () => {
     renderCard(connectorApproval({ ...GMAIL_DELETE, keptCardBecause: 'wifi-open' }));
-    expect(screen.getByText(WIFI_KEPT_CARD_LINE)).toBeInTheDocument();
+    expect(screen.getByText(NETWORK_KEPT_CARD_LINE)).toBeInTheDocument();
   });
 
   // DOR-3969: a card a turn's outside words raised says why.
   it('says it asks because the turn read words from outside the team', () => {
     renderCard(connectorApproval({ ...GMAIL_DELETE, keptCardBecause: 'outside-words' }));
     expect(screen.getByText(OUTSIDE_WORDS_KEPT_CARD_LINE)).toBeInTheDocument();
-    expect(screen.queryByText(WIFI_KEPT_CARD_LINE)).not.toBeInTheDocument();
+    expect(screen.queryByText(NETWORK_KEPT_CARD_LINE)).not.toBeInTheDocument();
   });
 
   it('never shows the jargon title, the ids, or the summary sentence on top of it', () => {

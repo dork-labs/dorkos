@@ -560,7 +560,7 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     method: 'PATCH',
     path: '/api/agents/:agentId/permissions',
     category: 'network-reachable',
-    reason: 'network-reachable to lower only, wifi-raise-guard; waits for A5, DOR-5267',
+    reason: 'network-reachable to lower only, network-raise-guard; waits for A5, DOR-5267',
   },
   {
     method: 'POST',

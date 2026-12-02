@@ -166,11 +166,11 @@ export function usePasskeySignIn(): AuthActionState<[]> {
 }
 
 /** Where a network sign-in by code stands (DOR-4744). */
-export type WifiCodeSignInStep = 'idle' | 'asking' | 'waiting' | 'signing-in';
+export type NetworkCodeSignInStep = 'idle' | 'asking' | 'waiting' | 'signing-in';
 
-/** What {@link useWifiCodeSignIn} hands the screen. */
-export interface WifiCodeSignIn {
-  readonly step: WifiCodeSignInStep;
+/** What {@link useNetworkCodeSignIn} hands the screen. */
+export interface NetworkCodeSignIn {
+  readonly step: NetworkCodeSignInStep;
   /** The short code this device shows, to match on the computer. */
   readonly matchCode: string | null;
   /** What the computer calls this device ("Safari on iPhone"). */
@@ -205,9 +205,9 @@ async function postSignIn(
  * the one-time code the owner sees there after approving (DOR-4744). A network sign-in
  * takes no password.
  */
-export function useWifiCodeSignIn(): WifiCodeSignIn {
+export function useNetworkCodeSignIn(): NetworkCodeSignIn {
   const queryClient = useQueryClient();
-  const [step, setStep] = useState<WifiCodeSignInStep>('idle');
+  const [step, setStep] = useState<NetworkCodeSignInStep>('idle');
   const [error, setError] = useState<string | null>(null);
   const [requestId, setRequestId] = useState<string | null>(null);
   const [matchCode, setMatchCode] = useState<string | null>(null);

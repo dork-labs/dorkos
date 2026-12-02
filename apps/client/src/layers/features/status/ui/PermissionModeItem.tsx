@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Sparkles } from 'lucide-react';
 import type { PermissionModeDescriptor } from '@dorkos/shared/agent-runtime';
 import { useCapabilitiesForRuntime } from '@/layers/entities/runtime';
-import { useOnWifi } from '@/layers/entities/config';
+import { useOnNetwork } from '@/layers/entities/config';
 import { useAppStore } from '@/layers/shared/model';
 import {
   cn,
@@ -165,7 +165,7 @@ export function PermissionModeItem({
   // §6). Read unconditionally, before the early returns below.
   const setControlCenterOpen = useAppStore((s) => s.setControlCenterOpen);
   // From the network a turn runs at the runtime's default at most (DOR-3037).
-  const onWifi = useOnWifi();
+  const onWifi = useOnNetwork();
 
   // The picker's panel state lives in a store so a surface that is not the
   // status line can ask for it — see `permission-picker-store`. Read here, above
@@ -220,25 +220,25 @@ export function PermissionModeItem({
   // From the network the line shows the level a turn sent from here really runs at:
   // the runtime's default, when the chat's own mode is looser (DOR-3037). The
   // dial below still shows, and changes, the chat's own mode.
-  const wifiDescriptor = onWifi
+  const networkDescriptor = onWifi
     ? allDescriptors.find((d) => d.id === caps?.permissionModes.default)
     : undefined;
-  const wifiCapped =
-    wifiDescriptor !== undefined &&
+  const networkCapped =
+    networkDescriptor !== undefined &&
     chosenDescriptor !== undefined &&
     caps !== undefined &&
-    looserThan(caps.permissionModes, chosenDescriptor.id, wifiDescriptor.id);
-  const currentDescriptor = wifiCapped ? wifiDescriptor : chosenDescriptor;
+    looserThan(caps.permissionModes, chosenDescriptor.id, networkDescriptor.id);
+  const currentDescriptor = networkCapped ? networkDescriptor : chosenDescriptor;
   // No descriptor (capabilities still loading, or a mode the runtime does not
   // enumerate) falls back to the shared names, so the line and the session row
   // never call the same mode two different things.
-  const fullLabel = wifiCapped
-    ? `${wifiDescriptor.label} (network)`
+  const fullLabel = networkCapped
+    ? `${networkDescriptor.label} (network)`
     : (currentDescriptor?.label ?? permissionModeLabel(mode));
   // At phone width the network pill beside it is an icon already, so the chip
   // drops its "(network)" and keeps a word that fits.
   const currentLabel = compact
-    ? compactStatusValue(wifiCapped ? wifiDescriptor.label : fullLabel)
+    ? compactStatusValue(networkCapped ? networkDescriptor.label : fullLabel)
     : fullLabel;
   // Green when the session is at full power, and nothing otherwise: the word
   // keeps the line's own colour at every other stop, and the padlock on the

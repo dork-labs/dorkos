@@ -26,7 +26,7 @@ import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody } from '@dorkos/http-kit';
 import type { ProblemCode } from '@dorkos/shared/problem';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { wifiTurnCeiling } from '../services/core/auth/sessions/wifi-turn-ceiling.js';
+import { networkTurnCeiling } from '../services/core/auth/sessions/network-turn-ceiling.js';
 import { refusedNotAPerson } from './extensions-person-bar.js';
 import type { PersonBarCopy } from '../lib/http/person-bar.js';
 
@@ -99,7 +99,7 @@ export function registerExtensionStartWorkRoute(
     }
     try {
       // From the network, the chat's first turn runs at the runtime's default at most (DOR-3037).
-      const ceiling = wifiTurnCeiling(honoRequestFacts(c));
+      const ceiling = networkTurnCeiling(honoRequestFacts(c));
       return c.json(await service.start(id, readJsonBody(c, { emptyAs: {} }), 'api', ceiling));
     } catch (err) {
       if (err instanceof StartWorkError) {

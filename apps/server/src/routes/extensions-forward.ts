@@ -11,7 +11,7 @@
  * | `POST /:id/forward/pending/:pendingId/allow`   | allow the agent, send the kept text | forward bar; the network refuses |
  * | `POST /:id/forward/pending/:pendingId/decline` | drop the kept text            | forward bar |
  * | `GET  /:id/forward-agents`            | the agents the person allowed | read bar    |
- * | `PUT  /:id/forward-agents`            | change them                   | person bar + forward bar; the network refuses (`wifi-level.ts`) |
+ * | `PUT  /:id/forward-agents`            | change them                   | person bar + forward bar; the network refuses (`network-level.ts`) |
  *
  * **DorkOS reads the forward's body itself.** The page POSTs here directly;
  * no extension server code runs between the person's request and the post in

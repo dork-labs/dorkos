@@ -26,7 +26,7 @@ export function isTrustNoticeEligible(config: ServerConfig | undefined): boolean
   // Held while this browser is on Wi-Fi (DOR-3037), where every turn still asks
   // first, so "agents now work without asking" would be untrue. Never offered
   // means never marked seen: it shows on the first visit from this computer.
-  // The same read as `useOnWifi`, taken from the config this rule is given.
+  // The same read as `useOnNetwork`, taken from the config this rule is given.
   if (config.callerRoute === 'wifi') return false;
   return trustPosture(config.permissions?.preset) === 'trusted';
 }

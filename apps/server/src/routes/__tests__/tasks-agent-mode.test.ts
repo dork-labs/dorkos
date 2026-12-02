@@ -20,10 +20,10 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import type { Task } from '@dorkos/shared/schemas';
 
 const state = vi.hoisted(() => ({ authEnabled: false, modeControl: false, wifi: false }));
-vi.mock('../../services/core/auth/sessions/wifi-level.js', async (importOriginal) => {
+vi.mock('../../services/core/auth/sessions/network-level.js', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('../../services/core/auth/sessions/wifi-level.js')>();
-  return { ...actual, isFromWifi: vi.fn(() => state.wifi) };
+    await importOriginal<typeof import('../../services/core/auth/sessions/network-level.js')>();
+  return { ...actual, isFromNetwork: vi.fn(() => state.wifi) };
 });
 const DORK_HOME = vi.hoisted(() => '/tmp/dork-test-agent-mode');
 /** Stored notices by id, as the Undo route reads them back (M9). */

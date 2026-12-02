@@ -34,7 +34,7 @@ export type StatusStubName =
   | 'ConnectionItem'
   | 'SubagentsItem'
   | 'UsageRevealPopover'
-  | 'WifiTurnCapPill'
+  | 'NetworkTurnCapPill'
   | 'RuntimeItem';
 
 const STATUS_STUB_NAMES: readonly StatusStubName[] = [
@@ -49,7 +49,7 @@ const STATUS_STUB_NAMES: readonly StatusStubName[] = [
   'ConnectionItem',
   'SubagentsItem',
   'UsageRevealPopover',
-  'WifiTurnCapPill',
+  'NetworkTurnCapPill',
   'RuntimeItem',
 ];
 

@@ -44,7 +44,7 @@ import { configManager, initConfigManager } from '../../services/core/config-man
 import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { markLegacyMcpKey } from '../../services/core/auth/programs/credential-marks.js';
-import { wifiSignInCookie } from '../../services/core/auth/__tests__/wifi-test-sign-in.js';
+import { networkSignInCookie } from '../../services/core/auth/__tests__/network-test-sign-in.js';
 import {
   initAgentIdentityService,
   resetAgentIdentityService,
@@ -203,7 +203,7 @@ beforeAll(async () => {
     .map((value) => value.split(';')[0])
     .join('; ');
   keys.other = (await auth.api.createApiKey({ body: { userId: 'user_other', name: 'other' } })).key;
-  cookies.wifi = await wifiSignInCookie(auth, HOST);
+  cookies.wifi = await networkSignInCookie(auth, HOST);
 
   // A room's document the agent `own` is in: an agent reaches a document over HTTP only so.
   const author = rooms.authors.bindOwner(owner.id).id;

@@ -29,7 +29,7 @@ import { RoomRepoStore } from '../../services/rooms/repo/room-repo-store.js';
 import { composeDocChannelHttp } from '../../services/canvas/doc-channel/__tests__/doc-channel-http.js';
 import { ApprovalService } from '../../services/core/approvals/approval-service.js';
 import { getAuth, initAuth, readOwnerAccount } from '../../services/core/auth/index.js';
-import { wifiSignInCookie } from '../../services/core/auth/__tests__/wifi-test-sign-in.js';
+import { networkSignInCookie } from '../../services/core/auth/__tests__/network-test-sign-in.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
 import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
 import {
@@ -384,7 +384,7 @@ describe('document route controls over the mounted app', () => {
     declare();
     // A real network sign-in: the session it mints is held to the network level.
     // The network takes no password; a device signs in by code (DOR-4744).
-    const wifi = (await wifiSignInCookie(getAuth()!, 'localhost')).split('; ');
+    const wifi = (await networkSignInCookie(getAuth()!, 'localhost')).split('; ');
     const reviewed = await request(server)
       .post(`${endpoint()}/routes/helper/review`)
       .set('x-test-ingress', 'wifi')

@@ -6,7 +6,7 @@ import { ApprovalPrompt, type ApprovalPromptHandle } from '../ui/ApprovalPrompt'
 
 const wifi = vi.hoisted(() => ({ on: false, remote: false }));
 vi.mock('@/layers/entities/config', () => ({
-  useOnWifi: () => wifi.on,
+  useOnNetwork: () => wifi.on,
   useConfig: () => ({
     data: {
       approvalAnswerContext: {

@@ -84,7 +84,11 @@ import { requestSessionRoute, SESSION_ROUTES } from '../sessions/session-route.j
 import { decideMcpAuth } from '../../../../middleware/mcp-auth.js';
 import { authorizeStreamUpgrade } from '../../streams/stream-upgrade-auth.js';
 import { markIngress, type IngressKind } from '../../remote/ingress-mark.js';
-import { NOT_FROM_WIFI, refuseUpgradeFromWifi, wifiLevelRefusal } from '../sessions/wifi-level.js';
+import {
+  NOT_FROM_WIFI,
+  refuseUpgradeFromNetwork,
+  networkLevelRefusal,
+} from '../sessions/network-level.js';
 import type { RequestFacts } from '../../../../http/request-facts.js';
 import '../../../../startup/__tests__/wire-person-gate.js';
 
@@ -419,7 +423,7 @@ describe('the container exception, as the sign-up hook asks it', () => {
  * every caller kind. Only the network caller is refused, and only by the network
  * level; every other caller's answer is the gate's, unchanged above.
  */
-const WIFI_REFUSED_SURFACES: readonly [string, string, string][] = [
+const NETWORK_REFUSED_SURFACES: readonly [string, string, string][] = [
   ['terminal (HTTP)', 'POST', '/api/terminal'],
   ['file write', 'PUT', '/api/files/content'],
   ['API key', 'POST', '/api/auth/api-key/create'],
@@ -438,14 +442,14 @@ describe('the network level: every refused surface × every caller kind', () => 
   });
 
   const rows = CALLERS.flatMap((caller) =>
-    WIFI_REFUSED_SURFACES.map(
+    NETWORK_REFUSED_SURFACES.map(
       ([surface, method, path]) => [`${caller.name}, ${surface}`, caller, method, path] as const
     )
   );
 
   it.each(rows)('%s', (_label, caller, method, path) => {
     posture.insecureBind = caller.insecureBind === true;
-    const refusal = wifiLevelRefusal({ method, paths: [path], facts: caller.facts });
+    const refusal = networkLevelRefusal({ method, paths: [path], facts: caller.facts });
     if (caller.name === 'Wi-Fi')
       expect(refusal).toMatchObject({ status: 403, code: NOT_FROM_WIFI });
     else expect(refusal).toBe(undefined);
@@ -457,7 +461,7 @@ describe('the network level: every refused surface × every caller kind', () => 
       posture.insecureBind = caller.insecureBind === true;
       const req = upgradeRequest(caller.facts) as IncomingMessage & { url: string };
       req.url = '/api/terminal/t1/socket';
-      const refusal = refuseUpgradeFromWifi(req, '/api/terminal/t1/socket');
+      const refusal = refuseUpgradeFromNetwork(req, '/api/terminal/t1/socket');
       expect(refusal !== undefined).toBe(caller.name === 'Wi-Fi');
     }
   );
@@ -469,7 +473,7 @@ describe('the network level: every refused surface × every caller kind', () => 
       ['GET', '/api/sessions/s1/events'],
       ['POST', '/api/approvals/a1/decide'],
     ] as const) {
-      expect(wifiLevelRefusal({ method, paths: [path], facts: wifi })).toBe(undefined);
+      expect(networkLevelRefusal({ method, paths: [path], facts: wifi })).toBe(undefined);
     }
   });
 });

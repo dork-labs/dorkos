@@ -81,7 +81,7 @@ export const SignOutEverywhereElseResultSchema = z.object({
 export type SignOutEverywhereElseResult = z.infer<typeof SignOutEverywhereElseResultSchema>;
 
 /** One device on Wi-Fi waiting for the owner to approve its sign-in (DOR-4744). Never its secret. */
-export const WifiSignInRequestSchema = z.object({
+export const NetworkSignInRequestSchema = z.object({
   /** The id the app approves or declines it by. */
   id: z.string(),
   /** What the device says it is ("Safari on iPhone"). A label, never a check. */
@@ -98,38 +98,38 @@ export const WifiSignInRequestSchema = z.object({
   approved: z.boolean(),
 });
 
-/** See {@link WifiSignInRequestSchema}. */
-export type WifiSignInRequest = z.infer<typeof WifiSignInRequestSchema>;
+/** See {@link NetworkSignInRequestSchema}. */
+export type NetworkSignInRequest = z.infer<typeof NetworkSignInRequestSchema>;
 
 /** `GET /api/devices/sign-in-requests`. */
-export const WifiSignInRequestListSchema = z.object({
-  requests: z.array(WifiSignInRequestSchema),
+export const NetworkSignInRequestListSchema = z.object({
+  requests: z.array(NetworkSignInRequestSchema),
 });
 
-/** See {@link WifiSignInRequestListSchema}. */
-export type WifiSignInRequestList = z.infer<typeof WifiSignInRequestListSchema>;
+/** See {@link NetworkSignInRequestListSchema}. */
+export type NetworkSignInRequestList = z.infer<typeof NetworkSignInRequestListSchema>;
 
 /** `POST /api/devices/sign-in-requests/:id/decision` once approved: the code to show. */
-export const WifiSignInApprovalSchema = z.object({
+export const NetworkSignInApprovalSchema = z.object({
   /** The one-time code to type on the device. */
   code: z.string(),
   /** When it stops working (ISO 8601). */
   expiresAt: z.string(),
 });
 
-/** See {@link WifiSignInApprovalSchema}. */
-export type WifiSignInApproval = z.infer<typeof WifiSignInApprovalSchema>;
+/** See {@link NetworkSignInApprovalSchema}. */
+export type NetworkSignInApproval = z.infer<typeof NetworkSignInApprovalSchema>;
 
 /**
  * `POST /api/devices/sign-in-requests/:id/decision` body. An approve may carry
  * the browser's passkey response; a decline carries nothing else at all.
  */
-export const WifiSignInDecisionSchema = z.discriminatedUnion('answer', [
+export const NetworkSignInDecisionSchema = z.discriminatedUnion('answer', [
   z.object({ answer: z.literal('approve'), passkey: z.unknown().optional() }).strict(),
   z.object({ answer: z.literal('decline') }).strict(),
 ]);
-/** See {@link WifiSignInDecisionSchema}. */
-export type WifiSignInDecision = z.infer<typeof WifiSignInDecisionSchema>;
+/** See {@link NetworkSignInDecisionSchema}. */
+export type NetworkSignInDecision = z.infer<typeof NetworkSignInDecisionSchema>;
 
 /** Answer code (428) when an action waits for a fresh passkey check; carries `options`. */
 export const PASSKEY_CHECK_CODE = 'PASSKEY_CHECK_REQUIRED';
@@ -161,7 +161,7 @@ export interface SignedInDevicesTransport {
    */
   setDeviceRunsAgents(id: string, on: boolean, passkey?: unknown): Promise<PasskeyCheckedStep>;
   /** Devices on Wi-Fi waiting to be approved. At the computer DorkOS runs on only. */
-  listWifiSignInRequests(): Promise<WifiSignInRequestList>;
+  listNetworkSignInRequests(): Promise<NetworkSignInRequestList>;
   /**
    * Approve one device's Wi-Fi sign-in. Called first with no passkey, which
    * asks for a fresh passkey check; then with the browser's passkey response,
@@ -170,13 +170,13 @@ export interface SignedInDevicesTransport {
    * @param id - The request's id from the list.
    * @param passkey - The browser's response to the passkey check, the second time.
    */
-  approveWifiSignIn(id: string, passkey?: unknown): Promise<WifiSignInApprovalStep>;
+  approveNetworkSignIn(id: string, passkey?: unknown): Promise<NetworkSignInApprovalStep>;
   /**
    * Decline one device's Wi-Fi sign-in.
    *
    * @param id - The request's id from the list.
    */
-  declineWifiSignIn(id: string): Promise<void>;
+  declineNetworkSignIn(id: string): Promise<void>;
   /** The owner's sign-in checks. Read in person; changed at this computer only. */
   listOwnerFactors(): Promise<OwnerFactorList>;
   /**
@@ -281,7 +281,7 @@ export type AuthenticatorStartStep =
   | { kind: 'started'; pending: PendingAuthenticator };
 
 /** Where approving a Wi-Fi sign-in stands after one call. */
-export type WifiSignInApprovalStep =
+export type NetworkSignInApprovalStep =
   | Exclude<PasskeyCheckedStep, { kind: 'done' }>
   /** Approved: show this code. */
   | { kind: 'approved'; code: string; expiresAt: string };

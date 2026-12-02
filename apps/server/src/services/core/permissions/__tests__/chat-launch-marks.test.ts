@@ -181,7 +181,7 @@ describe('chatLaunchMarks', () => {
   it('a room chat in a room holding a post held to the default (a network sign-in’s) stays', () => {
     addHeldColumn();
     author('me', 'user:local');
-    room('wifi', 'wifi-chat');
+    room('wifi', 'network-chat');
     post('wifi', 'me', null);
     const held = post('wifi', 'me', null);
     db.run(sql`UPDATE room_entries SET held_to_default = 1 WHERE id = ${held}`);
@@ -189,7 +189,7 @@ describe('chatLaunchMarks', () => {
     post('local', 'me', null);
     const marked = chatLaunchMarks(db, true);
 
-    expect(marked('wifi-chat', 'room')).toBe(true);
+    expect(marked('network-chat', 'room')).toBe(true);
     expect(marked('local-chat', 'room')).toBe(false);
   });
 
@@ -206,13 +206,13 @@ describe('chatLaunchMarks', () => {
   });
 
   it('a chat a Wi-Fi-held turn opened stays: the sender level carries the outsider mark', () => {
-    chat('wifi-sender', 'interactive');
+    chat('network-sender', 'interactive');
     // What a turn held to 'runtime-default' records (`marksOfCeiling`), and a message stores.
-    opener('by-message', 'wifi-sender', { asks: 'always', reach: 'everything', outsider: true });
-    startedBy('by-start', 'wifi-sender');
+    opener('by-message', 'network-sender', { asks: 'always', reach: 'everything', outsider: true });
+    startedBy('by-start', 'network-sender');
     opener(
       'by-start',
-      'wifi-sender',
+      'network-sender',
       { asks: 'always', reach: 'everything', outsider: true },
       'start'
     );
@@ -247,10 +247,10 @@ describe('chatLaunchMarks', () => {
     for (const route of ['local', 'tunnel', 'network', null]) {
       signIn(route, '2026-10-19T11:00:00.000Z', '2026-10-19T13:00:00.000Z');
     }
-    chat('not-wifi', 'interactive');
+    chat('not-network', 'interactive');
     const marked = chatLaunchMarks(db);
 
-    expect(marked('not-wifi', 'interactive')).toBe(false);
+    expect(marked('not-network', 'interactive')).toBe(false);
     expect(marked('no-row', 'interactive')).toBe(false);
   });
 });

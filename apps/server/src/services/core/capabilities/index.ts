@@ -10,7 +10,7 @@ export {
   type CapabilityDefinition,
   type CapabilityDeps,
   type CapabilityDomain,
-  type CapabilityWifiMode,
+  type CapabilityNetworkMode,
 } from './capability-definition.js';
 export {
   capabilityListFilter,

@@ -41,9 +41,9 @@ vi.mock('../../services/core/config-manager.js', () => ({
   configManager: { get: vi.fn().mockReturnValue(null), set: vi.fn() },
 }));
 // Which listener a request came through, for the network case (DOR-3037).
-vi.mock('../../services/core/auth/sessions/wifi-level.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../services/core/auth/sessions/wifi-level.js')>()),
-  isFromWifi: vi.fn(() => false),
+vi.mock('../../services/core/auth/sessions/network-level.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/core/auth/sessions/network-level.js')>()),
+  isFromNetwork: vi.fn(() => false),
 }));
 vi.mock('../../services/session/fleet/continue-service.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../services/session/fleet/continue-service.js')>()),
@@ -73,7 +73,7 @@ import {
   waitForReset,
 } from '../../services/session/fleet/continue-service.js';
 import { rejectUnknownModel } from '../session-model-gate.js';
-import { isFromWifi } from '../../services/core/auth/sessions/wifi-level.js';
+import { isFromNetwork } from '../../services/core/auth/sessions/network-level.js';
 import { AccountNotAllowedError } from '../../services/core/usage/account-eligibility.js';
 import {
   SessionLimitStore,
@@ -155,12 +155,12 @@ describe('the out-of-usage routes', () => {
 
   it('holds the continuing turn to the runtime default when asked from the network', async () => {
     vi.mocked(continueSession).mockResolvedValue({ sessionId: 'new-1' });
-    vi.mocked(isFromWifi).mockReturnValue(true);
+    vi.mocked(isFromNetwork).mockReturnValue(true);
     try {
       const res = await request(testServer).post(`${base}/continue`).send({ account: 'spare' });
       expect(res.status).toBe(202);
     } finally {
-      vi.mocked(isFromWifi).mockReturnValue(false);
+      vi.mocked(isFromNetwork).mockReturnValue(false);
     }
     expect(vi.mocked(continueSession).mock.calls[0]![2].permissionCeiling).toBe('runtime-default');
   });

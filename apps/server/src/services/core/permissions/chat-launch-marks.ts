@@ -55,7 +55,7 @@ import { isOwnLaunchOrigin, openingMessageMarked } from './existing-chats-raise.
 const EXTERNAL_AUTHOR_PREFIX = 'platform:';
 
 /** The route a network sign-in's session records (`session.route`, DOR-2969). */
-const WIFI_ROUTE = 'wifi';
+const NETWORK_ROUTE = 'wifi';
 
 /**
  * Whether `room_entries` has the `held_to_default` column (DOR-3037), which a
@@ -164,7 +164,7 @@ export function chatLaunchMarks(db: Db, cacheRooms = false): ChatLaunchMarked {
   };
 
   /** Whether a network sign-in was live when a chat was made; unknown when it was made is not. */
-  const madeDuringWifiSignIn = (sessionId: string): boolean => {
+  const madeDuringNetworkSignIn = (sessionId: string): boolean => {
     const row = db
       .select({ createdAt: sessionMetadata.createdAt })
       .from(sessionMetadata)
@@ -179,7 +179,7 @@ export function chatLaunchMarks(db: Db, cacheRooms = false): ChatLaunchMarked {
         .from(authSession)
         .where(
           and(
-            eq(authSession.route, WIFI_ROUTE),
+            eq(authSession.route, NETWORK_ROUTE),
             lte(authSession.createdAt, at),
             gte(authSession.expiresAt, at)
           )
@@ -199,7 +199,7 @@ export function chatLaunchMarks(db: Db, cacheRooms = false): ChatLaunchMarked {
     const origin = row?.origin ?? null;
     if (!isOwnLaunchOrigin(origin)) return true;
     if (origin === 'room') return roomChatMarked(sessionId);
-    return (origin === 'interactive' || origin === null) && madeDuringWifiSignIn(sessionId);
+    return (origin === 'interactive' || origin === null) && madeDuringNetworkSignIn(sessionId);
   };
 
   /** Whether the first message to a chat was marked, or came from an outside chat. */
@@ -233,7 +233,7 @@ export function chatLaunchMarks(db: Db, cacheRooms = false): ChatLaunchMarked {
         return roomChatMarked(sessionId);
       case 'interactive':
       case null:
-        return madeDuringWifiSignIn(sessionId);
+        return madeDuringNetworkSignIn(sessionId);
       default:
         return false;
     }

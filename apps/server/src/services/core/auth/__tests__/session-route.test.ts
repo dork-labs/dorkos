@@ -9,13 +9,13 @@ import {
   sessionMaxSeconds,
   sessionRouteOf,
   sessionWorksOn,
-  WIFI_SESSION_IDLE_SECONDS,
-  WIFI_SESSION_MAX_SECONDS,
+  NETWORK_SESSION_IDLE_SECONDS,
+  NETWORK_SESSION_MAX_SECONDS,
   withoutSessionCookies,
 } from '../sessions/session-route.js';
 
 const NOW = Date.parse('2026-10-17T12:00:00Z');
-const WEEK = WIFI_SESSION_MAX_SECONDS * 1000;
+const WEEK = NETWORK_SESSION_MAX_SECONDS * 1000;
 
 describe('sessionWorksOn', () => {
   it('holds a session to its own route', () => {
@@ -56,7 +56,7 @@ describe('sessionWorksOn', () => {
   });
 
   it('ends a network session left unused for 12 hours (DOR-4744)', () => {
-    const idle = WIFI_SESSION_IDLE_SECONDS * 1000;
+    const idle = NETWORK_SESSION_IDLE_SECONDS * 1000;
     const signedIn = new Date(NOW - 2 * idle);
     const used = (ago: number) =>
       sessionWorksOn(
@@ -97,7 +97,7 @@ describe('sessionWorksOn', () => {
   });
 
   it('puts no idle limit on other routes', () => {
-    const longAgo = new Date(NOW - 2 * WIFI_SESSION_IDLE_SECONDS * 1000);
+    const longAgo = new Date(NOW - 2 * NETWORK_SESSION_IDLE_SECONDS * 1000);
     for (const route of ['tunnel', 'managed', 'local'] as const) {
       expect(sessionWorksOn({ route, createdAt: longAgo, lastActiveAt: longAgo }, route, NOW)).toBe(
         true

@@ -126,11 +126,11 @@ describe('requirePersonAtThisComputer', () => {
       headers: { ...remote, 'x-forwarded-proto': 'https' },
     });
     expect(requirePersonAtThisComputer(forged)).toBe('not-at-this-computer');
-    const wifiForged = await through('wifi', {
+    const networkForged = await through('wifi', {
       user: OWNER_COOKIE,
       headers: { 'x-forwarded-proto': 'https' },
     });
-    expect(requirePersonAtThisComputer(wifiForged)).toBe('not-at-this-computer');
+    expect(requirePersonAtThisComputer(networkForged)).toBe('not-at-this-computer');
   });
 
   it('refuses another device on the network', async () => {

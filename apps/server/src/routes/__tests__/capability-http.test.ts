@@ -656,7 +656,7 @@ describe('agent pause from a network sign-in, through both doors', () => {
   });
 
   /** The mount and the invoke endpoint, reached by the owner signed in over the network. */
-  function overWifi() {
+  function overNetwork() {
     return target.mount(
       honoGroupListener(
         [
@@ -686,7 +686,7 @@ describe('agent pause from a network sign-in, through both doors', () => {
   }
 
   it('pauses at its REST path, and refuses the resume', async () => {
-    const listener = overWifi();
+    const listener = overNetwork();
     await request(listener).post(`/api/agents/${SCOUT.id}/pause`).send({}).expect(200);
     expect(pauses.isPaused(SCOUT.id)).toBeDefined();
     const resume = await request(target.server).post(`/api/agents/${SCOUT.id}/resume`).send({});
@@ -696,7 +696,7 @@ describe('agent pause from a network sign-in, through both doors', () => {
   });
 
   it('pauses through the invoke endpoint, and refuses the resume', async () => {
-    const listener = overWifi();
+    const listener = overNetwork();
     await request(listener)
       .post('/api/capabilities/agent.pause/invoke')
       .send({ agentId: SCOUT.id })

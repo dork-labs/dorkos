@@ -32,7 +32,7 @@ import {
   invalidSessionId,
   notePersonMode,
   sessionNotFound,
-  wifiModeRaiseReply,
+  networkModeRaiseReply,
 } from './session-route-replies.js';
 import type { SessionLocationStore } from '../services/core/runtime-seam/session-location-store.js';
 import type { SessionRouteDeps } from './sessions.js';
@@ -138,7 +138,7 @@ export function mountSessionSettingsPatch(
     const modeError = requestedMode && rejectUndeclaredPermissionMode(modeRuntime, requestedMode);
     if (modeError) return problem(c, 'invalid_request', { detail: modeError });
     // From the network a chat's mode may go down, never up (DOR-3037), judged by the same runtime.
-    const raise = await wifiModeRaiseReply(c, modeRuntime, sessionId, requestedMode);
+    const raise = await networkModeRaiseReply(c, modeRuntime, sessionId, requestedMode);
     if (raise) return raise;
     // Same authority argument as the mode gate directly above, applied to the
     // model: only the runtime can say whether the id it was handed is real, and it

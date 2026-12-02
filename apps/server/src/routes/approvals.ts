@@ -152,8 +152,8 @@ import {
   validationProblem,
 } from '@dorkos/http-kit';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
-import { wifiTurnHeld } from '../services/core/auth/sessions/wifi-turn-ceiling.js';
-import { WIFI_DENY_REASON_REFUSAL } from './session-answer-wifi.js';
+import { networkTurnHeld } from '../services/core/auth/sessions/network-turn-ceiling.js';
+import { NETWORK_DENY_REASON_REFUSAL } from './session-answer-network.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import { refusePaidRunAnswer } from './approval-spend-guard.js';
 import { deskGoesOnWithoutSheet, holdForStepUp } from './step-up-guard.js';
@@ -164,7 +164,7 @@ import {
 } from '../services/core/approvals/model/front-door-cards.js';
 import {
   grantsPower,
-  refuseApprovalYesFromWifi,
+  refuseApprovalYesFromNetwork,
 } from '../services/core/approvals/model/approval-answer-policy.js';
 import type { StepUpCommitResult } from '../services/core/auth/step-up/step-up-holds.js';
 import {
@@ -629,7 +629,7 @@ export function createApprovalsRoutes(
         const person = personFromFacts(confirming);
         if (!('facts' in person)) return person;
         // The same network rule as the request: a confirmation finished on the network allows nothing.
-        const wifi = refuseApprovalYesFromWifi(confirming);
+        const wifi = refuseApprovalYesFromNetwork(confirming);
         if (wifi) return refused(problemBody('not_from_wifi', { detail: wifi.error }));
         const spendAtConfirm = refuseSpend(confirming);
         if (spendAtConfirm) return refused(spendAtConfirm);
@@ -691,8 +691,8 @@ export function createApprovalsRoutes(
     // From the network a Deny carries no reason: the agent reads it, in a turn that
     // may run at its own level (DOR-3037). A bare Deny still lands, and so does
     // the owner's own reason (DOR-3242).
-    if (reason?.trim() && wifiTurnHeld(honoRequestFacts(c))) {
-      return problem(c, 'not_from_wifi', { detail: WIFI_DENY_REASON_REFUSAL });
+    if (reason?.trim() && networkTurnHeld(honoRequestFacts(c))) {
+      return problem(c, 'not_from_wifi', { detail: NETWORK_DENY_REASON_REFUSAL });
     }
     const id = c.req.param('id');
     const scope = approvals.answerScope(id);
@@ -722,7 +722,7 @@ export function createApprovalsRoutes(
       // The network may only deny (DOR-3648). That covers every narrower network bar:
       // destructive (DOR-2969), raising what agents may do (DOR-3037) and a
       // paid run (DOR-4204 PR 2, Security Must 2).
-      const wifi = refuseApprovalYesFromWifi(honoRequestFacts(c));
+      const wifi = refuseApprovalYesFromNetwork(honoRequestFacts(c));
       if (wifi) return problem(c, 'not_from_wifi', { detail: wifi.error });
     }
     const parsed = ApprovalDecisionBodySchema.safeParse(raw);

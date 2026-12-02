@@ -102,7 +102,7 @@ export const workspacesPinCapability = defineCapability({
     'Pin a workspace so it stays at the top of the list (`pinned: true`), or unpin it. ' +
     'Changes nothing on disk.',
   // A person's display preference that changes no file and no power, so it is
-  // allowed from the network like a read cursor (`wifi-level-census.test.ts`), and
+  // allowed from the network like a read cursor (`network-level-census.test.ts`), and
   // only a person sets it.
   tier: 'observe',
   area: null,

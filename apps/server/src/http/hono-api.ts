@@ -22,7 +22,7 @@ import type { MainRequestAdmission } from '../services/core/lifecycle/main-reque
 import { createApiApp, type ApiEnv } from './api-chain.js';
 import { mountBetterAuth } from './better-auth.js';
 import { mountDesktopSignIn } from './desktop-sign-in.js';
-import { mountWifiSignIn } from './sign-in/wifi-sign-in.js';
+import { mountNetworkSignIn } from './sign-in/network-sign-in.js';
 import { mountOwnerPasskeySignIn } from './sign-in/owner-passkey-sign-in.js';
 import { createClientFiles } from './client-files.js';
 import { serveRouteCensus } from './route-census/census.js';
@@ -338,7 +338,7 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
       if (isAgentComputer()) return;
       if (auth) mountBetterAuth(early, { auth, maxAttempts: env.DORKOS_AUTH_SIGNIN_RATE_LIMIT });
       if (auth) mountDesktopSignIn(early, auth);
-      if (auth) mountWifiSignIn(early, auth);
+      if (auth) mountNetworkSignIn(early, auth);
       if (auth) mountOwnerPasskeySignIn(early, auth);
       if (deps.connectorEventIngress) {
         mountConnectorSignedIngress(early, deps.connectorEventIngress);

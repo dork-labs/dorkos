@@ -27,7 +27,7 @@ import { holdRemoteExtensionAnswer } from './extension-decision-step-up.js';
 import { deskGoesOnWithoutSheet } from './step-up-guard.js';
 import {
   grantsPower,
-  refuseApprovalYesFromWifi,
+  refuseApprovalYesFromNetwork,
 } from '../services/core/approvals/model/approval-answer-policy.js';
 import type { StepUpCommitResult } from '../services/core/auth/step-up/step-up-holds.js';
 import { Hono } from 'hono';
@@ -44,7 +44,7 @@ import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
 import { readQuery } from '../http/request-query.js';
 import { logger } from '../lib/logger.js';
-import { refuseStandingYesFromWifi } from '../services/core/auth/sessions/wifi-level.js';
+import { refuseStandingYesFromNetwork } from '../services/core/auth/sessions/network-level.js';
 import { refusedNotAPerson } from './extensions-person-bar.js';
 import type { PersonBarCopy } from '../lib/http/person-bar.js';
 import { answerOutcome, decisionRefusal } from './extension-decision-problems.js';
@@ -191,10 +191,10 @@ export function createExtensionDecisionsRoutes(
       const body = DecisionOfferRequestSchema.safeParse(readJsonBody(c, { emptyAs: {} }));
       if (!body.success)
         return validationProblem(c, body.error, { detail: 'Send { accept: true | false }.' });
-      const wifi = body.data.accept ? refuseApprovalYesFromWifi(honoRequestFacts(c)) : undefined;
+      const wifi = body.data.accept ? refuseApprovalYesFromNetwork(honoRequestFacts(c)) : undefined;
       if (wifi) return problem(c, 'not_from_wifi', { detail: wifi.error });
       // "Next time, on its own" is a standing yes: never from the network (DOR-2969).
-      const standing = refuseStandingYesFromWifi(honoRequestFacts(c), body.data.accept);
+      const standing = refuseStandingYesFromNetwork(honoRequestFacts(c), body.data.accept);
       if (standing) return problem(c, 'not_from_wifi', { detail: standing.error });
       const inbox = getExtensionInbox();
       if (!inbox) return problem(c, 'temporarily_unavailable', { detail: INBOX_NOT_READY });

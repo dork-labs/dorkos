@@ -20,7 +20,7 @@ import {
 import { formatRelativeTime } from '@/layers/shared/lib';
 import { useSignedInDevices } from '../model/use-signed-in-devices';
 import { useDeviceTrust, type DeviceTrust } from '../model/use-device-trust';
-import { TrustNote, WifiSignInRequests } from './WifiSignInRequests';
+import { TrustNote, NetworkSignInRequests } from './NetworkSignInRequests';
 
 /**
  * How each way in reads under a device's name. This computer says nothing: the
@@ -66,7 +66,7 @@ export function SignedInDevicesSection() {
         </p>
       </div>
 
-      {canSignOutOthers && <WifiSignInRequests trust={trust} />}
+      {canSignOutOthers && <NetworkSignInRequests trust={trust} />}
 
       <div className="space-y-1.5">
         {devices.isLoading ? (

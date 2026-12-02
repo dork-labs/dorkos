@@ -41,7 +41,7 @@ import { configManager, initConfigManager } from '../../services/core/config-man
 import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { markLegacyMcpKey } from '../../services/core/auth/programs/credential-marks.js';
-import { wifiSignInCookie } from '../../services/core/auth/__tests__/wifi-test-sign-in.js';
+import { networkSignInCookie } from '../../services/core/auth/__tests__/network-test-sign-in.js';
 import {
   initAgentIdentityService,
   resetAgentIdentityService,
@@ -332,7 +332,7 @@ describe('canvas document callers, before anyone owns this install', () => {
 
 describe('canvas document callers, once an owner exists', () => {
   let cookie = '';
-  let wifiCookie = '';
+  let networkCookie = '';
   let ownerKey = '';
   let otherKey = '';
   let legacyKey = '';
@@ -365,7 +365,7 @@ describe('canvas document callers, once an owner exists', () => {
       })
       .run();
     otherKey = (await auth.api.createApiKey({ body: { userId: 'user_other', name: 'other' } })).key;
-    wifiCookie = await wifiSignInCookie(auth, HOST);
+    networkCookie = await networkSignInCookie(auth, HOST);
   }, 60_000);
   afterAll(teardown);
 
@@ -374,7 +374,7 @@ describe('canvas document callers, once an owner exists', () => {
   });
 
   it("lets the owner's network device read and write the document", async () => {
-    const wifi = await routes({ loginOn: true, cookie: wifiCookie, wifi: true });
+    const wifi = await routes({ loginOn: true, cookie: networkCookie, wifi: true });
     expect(wifi.channel).toEqual({ status: 200 });
     expect(wifi.events).toEqual({ status: 201 });
   });

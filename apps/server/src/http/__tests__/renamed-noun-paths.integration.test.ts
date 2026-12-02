@@ -30,7 +30,7 @@ import { MainRequestAdmission } from '../../services/core/lifecycle/main-request
 import { getAuth, initAuth } from '../../services/core/auth/index.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
 import { markIngress, type RequestIngress } from '../../services/core/remote/ingress-mark.js';
-import { wifiSignInCookie } from '../../services/core/auth/__tests__/wifi-test-sign-in.js';
+import { networkSignInCookie } from '../../services/core/auth/__tests__/network-test-sign-in.js';
 import { createDevicesRoutes } from '../../routes/devices.js';
 import {
   createSessionRelayRoutes,
@@ -135,7 +135,7 @@ function buildApp(): RequestListener {
 
 let agentToken = '';
 let localCookie = '';
-let wifiCookie = '';
+let networkCookie = '';
 let apiKey = '';
 let home = '';
 
@@ -155,7 +155,7 @@ function headersOf(caller: Caller): Record<string, string> {
     case 'program':
       return { ...base, authorization: `Bearer ${apiKey}` };
     case 'wifi':
-      return { ...base, [INGRESS_HEADER]: 'wifi' satisfies RequestIngress, cookie: wifiCookie };
+      return { ...base, [INGRESS_HEADER]: 'wifi' satisfies RequestIngress, cookie: networkCookie };
     case 'no session':
       return base;
     case 'person, by tunnel':
@@ -201,7 +201,7 @@ beforeAll(async () => {
   localCookie = ((signUp.headers['set-cookie'] as unknown as string[] | undefined) ?? [])
     .map((value) => value.split(';')[0])
     .join('; ');
-  wifiCookie = await wifiSignInCookie(getAuth()!, LOCAL);
+  networkCookie = await networkSignInCookie(getAuth()!, LOCAL);
   const ownerId = db.select().from(user).get()!.id;
   apiKey = (await getAuth()!.api.createApiKey({ body: { userId: ownerId, name: 'parity' } })).key;
 });

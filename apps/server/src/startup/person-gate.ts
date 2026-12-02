@@ -24,7 +24,7 @@ import { gateAccessFor } from '../services/core/auth/gate-policy.js';
 import { checkPresentedKey, verifyRequestAuth } from '../services/core/auth/session-gate.js';
 import { registerLiveConnection } from '../services/core/auth/sessions/live-connections.js';
 import { sessionWorksOn } from '../services/core/auth/sessions/session-route.js';
-import { refuseUpgradeFromWifi } from '../services/core/auth/sessions/wifi-level.js';
+import { refuseUpgradeFromNetwork } from '../services/core/auth/sessions/network-level.js';
 import { setPersonGate, type PersonGate } from '../services/core/person-gate/person-gate.js';
 
 /** Where the gate reads Better Auth and its database; read per call. */
@@ -59,7 +59,8 @@ export function createPersonGate(sources: PersonGateSources = processAuth): Pers
     },
     registerLiveConnection: (sessionId, userId, close, kind) =>
       registerLiveConnection(sessionId, userId, close, kind),
-    refusesUpgradeFromWifi: (req, pathname) => refuseUpgradeFromWifi(req, pathname) !== undefined,
+    refusesUpgradeFromNetwork: (req, pathname) =>
+      refuseUpgradeFromNetwork(req, pathname) !== undefined,
     canExpose: () => canExpose(),
     ownerAccount: () => {
       const db = sources.db();

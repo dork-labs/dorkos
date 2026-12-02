@@ -6,8 +6,8 @@
  */
 import { createStepUpRoutes } from '../../../../routes/step-up.js';
 import { confirmAuthFixture } from './confirm-write.js';
-import { wifiSignInCookie } from './wifi-test-sign-in.js';
-import { NOT_FROM_WIFI } from '../sessions/wifi-level.js';
+import { networkSignInCookie } from './network-test-sign-in.js';
+import { NOT_FROM_WIFI } from '../sessions/network-level.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -20,7 +20,7 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { apikey, createDb, runMigrations, session, type Db } from '@dorkos/db';
 
 import { getAuth, initAuth } from '../index.js';
-import { WIFI_SESSION_MAX_SECONDS } from '../sessions/session-route.js';
+import { NETWORK_SESSION_MAX_SECONDS } from '../sessions/session-route.js';
 import { createApiApp } from '../../../../http/api-chain.js';
 import { mayWriteApiKeys, mountBetterAuth } from '../../../../http/better-auth.js';
 import { frontDoorListener } from '../../../../http/front-door.js';
@@ -61,7 +61,8 @@ function buildApp(): RequestListener {
 /** Sign in through one route; returns the cookie pairs it set. */
 async function signInVia(ingress: RequestIngress, body: Record<string, unknown> = {}) {
   // The network takes no password; a device signs in by code (DOR-4744).
-  if (ingress === 'wifi') return { status: 200, cookie: await wifiSignInCookie(getAuth()!, LOCAL) };
+  if (ingress === 'wifi')
+    return { status: 200, cookie: await networkSignInCookie(getAuth()!, LOCAL) };
   let req = request(target.server)
     .post('/api/auth/sign-in/email')
     .set('Host', LOCAL)
@@ -403,7 +404,7 @@ describe('a sign-in works only on the route it was made on', () => {
   it('holds a network sign-in to 7 days from when it was made', async () => {
     const { cookie } = await signInVia('wifi');
     const row = await rowOf(db, cookie);
-    const week = WIFI_SESSION_MAX_SECONDS * 1000;
+    const week = NETWORK_SESSION_MAX_SECONDS * 1000;
     expect(row.expiresAt.getTime() - Date.now()).toBeLessThanOrEqual(week);
     expect(row.expiresAt.getTime() - Date.now()).toBeGreaterThan(week - 60_000);
     // Renewed by use, but made 8 days ago.

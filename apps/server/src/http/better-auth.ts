@@ -51,7 +51,7 @@ import { isLoopbackHostHeader } from '../lib/trusted-origins.js';
 import { SETUP_CODE_HEADER, withSetupCodeAttempt } from '../services/core/auth/setup-code.js';
 import { annotateRemoteMcpKeyList } from '../services/core/auth/remote-mcp-audit.js';
 import { confirmAuthWrite } from './better-auth-step-up.js';
-import { wifiAuthPathAllowed } from '../services/core/auth/sessions/wifi-auth-paths.js';
+import { networkAuthPathAllowed } from '../services/core/auth/sessions/network-auth-paths.js';
 
 /** Options for {@link mountBetterAuth}. */
 export interface BetterAuthOptions {
@@ -89,8 +89,8 @@ export function mountBetterAuth(app: Hono<ApiEnv>, options: BetterAuthOptions): 
       .replace(/\/{2,}/g, '/')
       .replace(/\/$/, '');
     // Over the network a device signs in with a code from this computer, never a
-    // password (`sessions/wifi-auth-paths.ts`, DOR-4744). The listener's own mark decides.
-    if (ingressOf(c.env.incoming) === 'wifi' && !wifiAuthPathAllowed(authPath)) {
+    // password (`sessions/network-auth-paths.ts`, DOR-4744). The listener's own mark decides.
+    if (ingressOf(c.env.incoming) === 'wifi' && !networkAuthPathAllowed(authPath)) {
       return problem(c, 'not_from_wifi', {
         detail: 'On your network, sign in with a code from the computer DorkOS runs on.',
       });

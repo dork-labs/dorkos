@@ -29,7 +29,7 @@ import { MainRequestAdmission } from '../../services/core/lifecycle/main-request
 import { getAuth, initAuth } from '../../services/core/auth/index.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
 import { markIngress, type RequestIngress } from '../../services/core/remote/ingress-mark.js';
-import { wifiSignInCookie } from '../../services/core/auth/__tests__/wifi-test-sign-in.js';
+import { networkSignInCookie } from '../../services/core/auth/__tests__/network-test-sign-in.js';
 import { classifyRequest } from '../../lib/request-classifier.js';
 import { currentServerRole } from '../../lib/server-role.js';
 import { withRegistrationCaller } from '../../services/core/auth/registration-policy.js';
@@ -175,9 +175,9 @@ function buildApp(): RequestListener {
 
 let agentToken = '';
 let localCookie = '';
-let wifiCookie = '';
+let networkCookie = '';
 let strangerCookie = '';
-let strangerWifiCookie = '';
+let strangerNetworkCookie = '';
 let apiKey = '';
 let home = '';
 
@@ -193,7 +193,7 @@ function headersOf(caller: VmCaller): Record<string, string> {
     case 'program':
       return { ...base, authorization: `Bearer ${apiKey}` };
     case 'wifi':
-      return { ...base, ...wifi, cookie: wifiCookie };
+      return { ...base, ...wifi, cookie: networkCookie };
     case 'no session':
       return base;
     case 'wifi, no session':
@@ -201,7 +201,7 @@ function headersOf(caller: VmCaller): Record<string, string> {
     case 'not the owner':
       return { ...base, cookie: strangerCookie };
     case 'not the owner, on wifi':
-      return { ...base, ...wifi, cookie: strangerWifiCookie };
+      return { ...base, ...wifi, cookie: strangerNetworkCookie };
     case 'agent, on wifi':
       return { ...base, ...wifi, 'x-dorkos-agent': agentToken };
     case 'program, on wifi':
@@ -263,7 +263,7 @@ beforeAll(async () => {
   localCookie = ((signUp.headers['set-cookie'] as unknown as string[] | undefined) ?? [])
     .map((value) => value.split(';')[0])
     .join('; ');
-  wifiCookie = await wifiSignInCookie(getAuth()!, LOCAL);
+  networkCookie = await networkSignInCookie(getAuth()!, LOCAL);
   const ownerId = db.select().from(user).get()!.id;
   apiKey = (await getAuth()!.api.createApiKey({ body: { userId: ownerId, name: 'parity' } })).key;
   // A second account on this computer: signed in, but not its owner.
@@ -271,7 +271,7 @@ beforeAll(async () => {
     .values({ id: 'stranger', name: 'Stranger', email: 'stranger' + '@' + 'dork.test' })
     .run();
   strangerCookie = await signInAs('stranger', 'direct');
-  strangerWifiCookie = await signInAs('stranger', 'wifi');
+  strangerNetworkCookie = await signInAs('stranger', 'wifi');
 });
 
 afterAll(() => fs.rmSync(home, { recursive: true, force: true }));

@@ -182,7 +182,7 @@ describe('the ceiling a room entry puts on the turn it starts (DOR-3440)', () =>
   });
 
   it('holds a post a network sign-in wrote, and a burst holding one, to the runtime default', () => {
-    const held = fresh('e-wifi');
+    const held = fresh('e-network');
     noteEntryHeldToDefault(held);
     expect(ceilingForEntry(REGISTRY, { id: held, authorId: 'dorian' })).toEqual({
       permissionCeiling: 'runtime-default',
@@ -224,7 +224,7 @@ describe('a turn a continuation’s hold clamped (DOR-3203)', () => {
   });
 
   it('is unlike a network hold, which marks the turn and records it as held', async () => {
-    const chat = fresh('wifi-held');
+    const chat = fresh('network-held');
     const db = createTestDb();
     setContinuationHoldDb(db);
     noteTurnHold(chat, false);

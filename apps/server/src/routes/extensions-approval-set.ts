@@ -11,7 +11,7 @@
  */
 import { holdExtensionPowerChange } from './extension-decision-step-up.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
-import { refuseApprovalYesFromWifi } from '../services/core/approvals/model/approval-answer-policy.js';
+import { refuseApprovalYesFromNetwork } from '../services/core/approvals/model/approval-answer-policy.js';
 import type { RequestFacts } from '../http/request-facts.js';
 import type { Context, Hono } from 'hono';
 import {
@@ -80,7 +80,7 @@ export function registerExtensionApprovalSetRoutes(
       if (!checked.ok) return setRefused(c, checked);
 
       // The network may only deny, so it hears where to answer before any batch rule.
-      const wifi = refuseApprovalYesFromWifi(honoRequestFacts(c));
+      const wifi = refuseApprovalYesFromNetwork(honoRequestFacts(c));
       if (wifi) return problem(c, 'not_from_wifi', { detail: wifi.error });
       if (body.data.members.length > 1 && !isAtThisComputer(honoRequestFacts(c)))
         return problem(c, 'forbidden', {

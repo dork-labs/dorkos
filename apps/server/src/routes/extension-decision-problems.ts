@@ -96,7 +96,7 @@ export function decisionRefusal(refusal: {
  * @param refusal - The network bar's sentence.
  * @returns The document.
  */
-export function wifiRefusal(refusal: { error: string }): Problem {
+export function networkRefusal(refusal: { error: string }): Problem {
   return problemBody('not_from_wifi', { detail: refusal.error });
 }
 

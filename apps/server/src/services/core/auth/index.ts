@@ -269,10 +269,10 @@ function buildAuthOptions(db: Db, dorkHome: string, port: number): AuthOptions {
         // session-create hook below, never taken from a request.
         route: { type: 'string', required: false, input: false },
         // When a request last used a network sign-in, for its idle limit
-        // (`./sessions/wifi-activity.ts`). Server-only.
+        // (`./sessions/network-activity.ts`). Server-only.
         lastActiveAt: { type: 'date', required: false, input: false },
         // When the owner, at this computer, let this network sign-in run agents
-        // at their own level (`./sessions/wifi-agent-turns.ts`). Server-only,
+        // at their own level (`./sessions/network-agent-turns.ts`). Server-only,
         // and never set at sign-in.
         wifiAgentTurnsAt: { type: 'date', required: false, input: false },
       },

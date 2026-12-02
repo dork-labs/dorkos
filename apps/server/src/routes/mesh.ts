@@ -31,7 +31,7 @@ import { HeartbeatRequestSchema } from '@dorkos/shared/mesh-schemas';
 import type { ActivityService } from '../services/activity/activity-service.js';
 import {
   refuseAgentExecutionWrites,
-  refuseAgentSelfFilesFromWifi,
+  refuseAgentSelfFilesFromNetwork,
 } from '../middleware/agent-execution-gate.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { readJsonBody } from '@dorkos/http-kit';
@@ -147,7 +147,7 @@ export function createMeshRoutes(deps: MeshRouterDeps): Hono<ApiEnv> {
   // PATCH /agents/:id — Update agent fields
   // An agent's runtime, model and effort move every schedule that follows it,
   // so an agent changing them is sent to the tool that asks a person (DOR-2328).
-  router.patch('/agents/:id', refuseAgentExecutionWrites, refuseAgentSelfFilesFromWifi, (c) =>
+  router.patch('/agents/:id', refuseAgentExecutionWrites, refuseAgentSelfFilesFromNetwork, (c) =>
     patchMeshAgent(c, deps)
   );
 

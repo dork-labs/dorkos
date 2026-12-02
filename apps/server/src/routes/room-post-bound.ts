@@ -2,7 +2,7 @@
  * The bound a person's post into a room starts its turn at (DOR-3088, Security's G2 for to-do
  * turns in the Direct chat).
  *
- * - A network sign-in's post is held to the runtime's default, as before (`wifiTurnBound`).
+ * - A network sign-in's post is held to the runtime's default, as before (`networkTurnBound`).
  * - While to-dos are on (`DORKOS_TODOS_ENABLED`), on an install with an owner account, a post
  *   into a Direct chat that does not prove the owner (`personProof`: their own sign-in) is held to
  *   the stranger's bound too. A program at this computer can post as the person without their
@@ -15,7 +15,7 @@
  */
 import type { RequestFacts } from '../http/request-facts.js';
 import { ownerAccountExists } from '../services/core/auth/gate-policy.js';
-import { wifiTurnBound } from '../services/core/auth/sessions/wifi-turn-ceiling.js';
+import { networkTurnBound } from '../services/core/auth/sessions/network-turn-ceiling.js';
 import { personProof } from '../services/todos/caller.js';
 import { directChatHoldApplies } from '../services/rooms/limits/direct-chat-hold.js';
 import { env } from '../env.js';
@@ -34,7 +34,7 @@ export function roomPostBound(
   callerKind: string,
   ownerExists: () => boolean = ownerAccountExists
 ): 'runtime-default' | undefined {
-  const wifi = wifiTurnBound(facts);
+  const wifi = networkTurnBound(facts);
   if (wifi) return wifi;
   if (roomKind !== 'dm') return undefined;
   return unprovenDirectChatBound(facts, callerKind, ownerExists);
@@ -75,6 +75,6 @@ export function personTurnBound(
   directChat: boolean
 ): 'runtime-default' | undefined {
   return (
-    wifiTurnBound(facts) ?? (directChat ? unprovenDirectChatBound(facts, 'person') : undefined)
+    networkTurnBound(facts) ?? (directChat ? unprovenDirectChatBound(facts, 'person') : undefined)
   );
 }

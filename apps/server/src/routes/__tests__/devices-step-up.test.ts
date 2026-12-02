@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createDevicesRoutes } from '../devices.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 import { deviceIdOf } from '../../services/core/auth/sessions/signed-in-devices.js';
-import { wifiSignInCookie } from '../../services/core/auth/__tests__/wifi-test-sign-in.js';
+import { networkSignInCookie } from '../../services/core/auth/__tests__/network-test-sign-in.js';
 
 describe('signed-in device confirmation', () => {
   const owner = frontDoorStepUpHarness(() => [
@@ -13,7 +13,7 @@ describe('signed-in device confirmation', () => {
     'holds signing another device out from %s',
     async (via) => {
       // The network takes no password; a device signs in by code (DOR-4744).
-      const cookie = await wifiSignInCookie(owner.auth()!, 'localhost');
+      const cookie = await networkSignInCookie(owner.auth()!, 'localhost');
       const signedIn = await owner.auth()!.api.getSession({ headers: new Headers({ cookie }) });
       const before = await owner.call('get', '/api/devices/sessions', via);
       const other = before.body.sessions.find(

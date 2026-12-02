@@ -56,10 +56,10 @@ vi.mock('../../services/core/config-manager.js', () => ({
   configManager: { get: vi.fn().mockReturnValue(null), set: vi.fn() },
 }));
 
-vi.mock('../../services/core/auth/sessions/wifi-level.js', async (importOriginal) => {
+vi.mock('../../services/core/auth/sessions/network-level.js', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('../../services/core/auth/sessions/wifi-level.js')>();
-  return { ...actual, isFromWifi: vi.fn(() => via.wifi) };
+    await importOriginal<typeof import('../../services/core/auth/sessions/network-level.js')>();
+  return { ...actual, isFromNetwork: vi.fn(() => via.wifi) };
 });
 
 vi.mock('../../http/request-facts.js', async (importOriginal) => {

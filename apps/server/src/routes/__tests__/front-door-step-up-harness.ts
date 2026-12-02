@@ -20,11 +20,11 @@ import { resetHeldStepUpsForTests } from '../../services/core/auth/step-up/step-
 import { env } from '../../env.js';
 import { createStepUpRoutes } from '../step-up.js';
 import { createPersonSessionRoutes } from '../person-session.js';
-import { wifiSignInCookie } from '../../services/core/auth/__tests__/wifi-test-sign-in.js';
+import { networkSignInCookie } from '../../services/core/auth/__tests__/network-test-sign-in.js';
 import '../../__tests__/wire-member-directory.js';
 
 /** The `Host` a network sign-in is made under here; the listener's mark decides the route. */
-const HOST_FOR_WIFI = `localhost:${env.DORKOS_PORT}`;
+const HOST_FOR_NETWORK = `localhost:${env.DORKOS_PORT}`;
 
 const PASSWORD = 'made-up-correct-horse-battery';
 const EMAIL = 'owner@northwind.example.test';
@@ -103,7 +103,10 @@ export function frontDoorStepUpHarness(
       for (const suffix of ['', '-other']) {
         // The network takes no password; a device signs in by code (DOR-4744).
         if (ingress === 'wifi') {
-          cookies.set(`${ingress}${suffix}`, await wifiSignInCookie(getAuth()!, HOST_FOR_WIFI));
+          cookies.set(
+            `${ingress}${suffix}`,
+            await networkSignInCookie(getAuth()!, HOST_FOR_NETWORK)
+          );
           continue;
         }
         const signedIn = await call('post', '/api/auth/sign-in/email', ingress).send({
@@ -142,7 +145,7 @@ export function frontDoorStepUpHarness(
       if (ingress === 'wifi') {
         cookies.set(
           `${ingress}${otherSession ? '-other' : ''}`,
-          await wifiSignInCookie(getAuth()!, HOST_FOR_WIFI)
+          await networkSignInCookie(getAuth()!, HOST_FOR_NETWORK)
         );
         return;
       }

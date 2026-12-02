@@ -3,7 +3,7 @@
  * description and context block says exactly what the code does.
  *
  * Three things mark a turn in every boot: a message over the network from someone
- * other than the owner (`wifi-turn-ceiling.ts`); a relay message from a sender
+ * other than the owner (`network-turn-ceiling.ts`); a relay message from a sender
  * that may not shape the turn, such as another agent's `relay_send`, the A2A
  * gateway or an outside MCP client (its `runtime-default` ceiling reads as the
  * outsider mark, `turnPowerOptions`); and a hand-off or spin-off report that

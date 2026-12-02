@@ -17,7 +17,7 @@
  *    counts, never a per-user API key (DOR-474).
  *
  * From the network a write may lower permissions but never raise them, and an Undo is
- * refused (DOR-3037, `wifi-raise-guard.ts`). Anywhere else, a raise and an Undo
+ * refused (DOR-3037, `network-raise-guard.ts`). Anywhere else, a raise and an Undo
  * (which can put back a looser setting) wait for the owner to confirm it's them
  * (DOR-4355); lowering stays immediate.
  *
@@ -53,14 +53,14 @@ import {
 } from '../services/core/approvals/index.js';
 import { getUserById, readOwnerAccount } from '../services/core/auth/index.js';
 import { configManager } from '../services/core/config-manager.js';
-import { isFromWifi } from '../services/core/auth/sessions/wifi-level.js';
+import { isFromNetwork } from '../services/core/auth/sessions/network-level.js';
 import {
   agentPatchRaises,
   defaultsPatchRaises,
   presetRaises,
-  WIFI_UNDO_REFUSAL,
-  wifiRaiseRefusal,
-} from '../services/core/auth/sessions/wifi-raise-guard.js';
+  NETWORK_UNDO_REFUSAL,
+  networkRaiseRefusal,
+} from '../services/core/auth/sessions/network-raise-guard.js';
 import { resolveAnswererName } from '../services/identity/operator-profile.js';
 import type { RequestUser } from '../services/core/auth/session-gate.js';
 import {
@@ -73,10 +73,10 @@ import {
 
 /**
  * Whether the request came over the network, where a write may lower permissions but
- * never raise them (DOR-3037, `wifi-raise-guard.ts`).
+ * never raise them (DOR-3037, `network-raise-guard.ts`).
  */
-function fromWifi(c: Context<ApiEnv>): boolean {
-  return isFromWifi(honoRequestFacts(c));
+function fromNetwork(c: Context<ApiEnv>): boolean {
+  return isFromNetwork(honoRequestFacts(c));
 }
 
 /** The sentence every refused non-person caller reads. */
@@ -248,8 +248,8 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
     if (!body.success) return validationProblem(c, body.error);
     const now = await permissions.getOverview();
     const raises = presetRaises(body.data.preset, body.data.applyToAgents, now);
-    if (fromWifi(c) && raises) {
-      return problem(c, 'not_from_wifi', { detail: wifiRaiseRefusal().error });
+    if (fromNetwork(c) && raises) {
+      return problem(c, 'not_from_wifi', { detail: networkRaiseRefusal().error });
     }
     const run = async () => {
       try {
@@ -277,8 +277,8 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
     const body = PatchPermissionDefaultsBodySchema.safeParse(readJsonBody(c));
     if (!body.success) return validationProblem(c, body.error);
     const raises = defaultsPatchRaises(body.data, await permissions.getOverview());
-    if (fromWifi(c) && raises) {
-      return problem(c, 'not_from_wifi', { detail: wifiRaiseRefusal().error });
+    if (fromNetwork(c) && raises) {
+      return problem(c, 'not_from_wifi', { detail: networkRaiseRefusal().error });
     }
     const run = async () => {
       try {
@@ -306,7 +306,7 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
     if (!body.success) return validationProblem(c, body.error);
     // An Undo can put back a looser setting, and which way it goes is only
     // known once it runs, so from the network it is refused (DOR-3037).
-    if (fromWifi(c)) return problem(c, 'not_from_wifi', { detail: WIFI_UNDO_REFUSAL });
+    if (fromNetwork(c)) return problem(c, 'not_from_wifi', { detail: NETWORK_UNDO_REFUSAL });
     const eventId = c.req.param('eventId');
     const run = async () => {
       try {
@@ -335,8 +335,8 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
     } catch (err) {
       return sendPermissionError(c, err);
     }
-    if (fromWifi(c) && raises) {
-      return problem(c, 'not_from_wifi', { detail: wifiRaiseRefusal().error });
+    if (fromNetwork(c) && raises) {
+      return problem(c, 'not_from_wifi', { detail: networkRaiseRefusal().error });
     }
     const run = async () => {
       try {

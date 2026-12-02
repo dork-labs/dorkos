@@ -7,7 +7,7 @@ import type { ExtensionInboxService } from '../services/extensions/inbox/extensi
 import type { StepUpCommitResult } from '../services/core/auth/step-up/step-up-holds.js';
 import { problem, sendProblem } from '@dorkos/http-kit';
 import { assessPerson, type PersonBarCopy } from '../lib/http/person-bar.js';
-import { wifiRefusal } from './extension-decision-problems.js';
+import { networkRefusal } from './extension-decision-problems.js';
 
 /** What a caller away from this computer without a signed-in session is told. */
 const SIGN_IN_TO_DECIDE = 'Sign in to DorkOS to decide an approval.';
@@ -16,7 +16,7 @@ import { extensionSettingsHash } from '../services/extensions/inbox/extension-st
 import { hashApprovalInput } from '../services/core/approvals/approval-input-hash.js';
 import {
   grantsPower,
-  refuseApprovalYesFromWifi,
+  refuseApprovalYesFromNetwork,
 } from '../services/core/approvals/model/approval-answer-policy.js';
 
 /**
@@ -36,8 +36,8 @@ export function holdRemoteExtensionAnswer(
   run: (facts: RequestFacts) => Promise<StepUpCommitResult>
 ): Response | undefined {
   const facts = honoRequestFacts(c);
-  const wifi = refuseApprovalYesFromWifi(facts);
-  if (wifi) return sendProblem(c, wifiRefusal(wifi));
+  const wifi = refuseApprovalYesFromNetwork(facts);
+  if (wifi) return sendProblem(c, networkRefusal(wifi));
   const atDesk = isAtThisComputer(facts);
   if (atDesk && (action.kind !== 'offer' || deskGoesOnWithoutSheet(facts))) return undefined;
   if (!atDesk && (facts.user?.credential !== 'cookie' || !facts.user.sessionId)) {
@@ -63,8 +63,8 @@ export function holdRemoteExtensionAnswer(
     commit: async (confirming) => {
       const refused = assessPerson(confirming, action.copy);
       if (refused) return refused;
-      const wifi = refuseApprovalYesFromWifi(confirming);
-      if (wifi) return { status: 403, body: wifiRefusal(wifi) };
+      const wifi = refuseApprovalYesFromNetwork(confirming);
+      if (wifi) return { status: 403, body: networkRefusal(wifi) };
       if (
         action.inbox.stepUpView(action.id, action.kind, action.extensionId)?.identityHash !==
         view.identityHash
@@ -96,8 +96,8 @@ export async function holdRemoteExtensionSettings(
 ): Promise<Response | undefined> {
   const facts = honoRequestFacts(c);
   if (!grantsPower({ kind: 'extension-settings' }) || isAtThisComputer(facts)) return undefined;
-  const wifi = refuseApprovalYesFromWifi(facts);
-  if (wifi) return sendProblem(c, wifiRefusal(wifi));
+  const wifi = refuseApprovalYesFromNetwork(facts);
+  if (wifi) return sendProblem(c, networkRefusal(wifi));
   if (facts.user?.credential !== 'cookie' || !facts.user.sessionId)
     return problem(c, 'person_only', { detail: SIGN_IN_TO_DECIDE });
   const snapshot = action.read();
@@ -116,8 +116,8 @@ export async function holdRemoteExtensionSettings(
     commit: async (confirming) => {
       const refused = assessPerson(confirming, action.copy);
       if (refused) return refused;
-      const wifi = refuseApprovalYesFromWifi(confirming);
-      if (wifi) return { status: 403, body: wifiRefusal(wifi) };
+      const wifi = refuseApprovalYesFromNetwork(confirming);
+      if (wifi) return { status: 403, body: networkRefusal(wifi) };
       const response = await action.run(confirming);
       return {
         status: response.status,
@@ -141,8 +141,8 @@ export function holdExtensionPowerChange(
 ): Response | undefined {
   if (!grantsPower({ kind: action.effect })) return undefined;
   const facts = honoRequestFacts(c);
-  const wifi = refuseApprovalYesFromWifi(facts);
-  if (wifi) return sendProblem(c, wifiRefusal(wifi));
+  const wifi = refuseApprovalYesFromNetwork(facts);
+  if (wifi) return sendProblem(c, networkRefusal(wifi));
   if (deskGoesOnWithoutSheet(facts)) return undefined;
   if (!isAtThisComputer(facts) && (facts.user?.credential !== 'cookie' || !facts.user.sessionId))
     return problem(c, 'person_only', { detail: SIGN_IN_TO_DECIDE });
@@ -158,8 +158,8 @@ export function holdExtensionPowerChange(
     commit: async (facts) => {
       const refused = assessPerson(facts, action.copy);
       if (refused) return refused;
-      const wifi = refuseApprovalYesFromWifi(facts);
-      if (wifi) return { status: 403, body: wifiRefusal(wifi) };
+      const wifi = refuseApprovalYesFromNetwork(facts);
+      if (wifi) return { status: 403, body: networkRefusal(wifi) };
       const response = await action.run(facts);
       return {
         status: response.status,

@@ -20,7 +20,7 @@ const DEPTH_INDENT = ['pl-0', 'pl-3', 'pl-6', 'pl-9', 'pl-12', 'pl-15', 'pl-18',
  * 60-second cancel window: devices on the network are let in (DOR-3242). Without it, the extra
  * card at the desk reads as a bug.
  */
-export const WIFI_KEPT_CARD_LINE =
+export const NETWORK_KEPT_CARD_LINE =
   'Asks instead of waiting 60 seconds, because devices on your network are let in.';
 
 /** Why a card asks when the turn read words from outside the team (DOR-3969). */
@@ -245,7 +245,7 @@ export function ApprovalServiceAction({
       )}
       {action.keptCardBecause === 'wifi-open' && (
         <p data-slot="approval-kept-card" className="text-muted-foreground mt-0.5 text-xs">
-          {WIFI_KEPT_CARD_LINE}
+          {NETWORK_KEPT_CARD_LINE}
         </p>
       )}
       {action.keptCardBecause === 'outside-words' && (

@@ -7,7 +7,7 @@
  */
 import { createStepUpRoutes } from '../../../../routes/step-up.js';
 import { confirmAuthFixture } from './confirm-write.js';
-import { wifiSignInCookie } from './wifi-test-sign-in.js';
+import { networkSignInCookie } from './network-test-sign-in.js';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -133,7 +133,7 @@ async function signInVia(ingress: RequestIngress, browser = true): Promise<strin
   const userAgent = browser ? USER_AGENT[ingress] : undefined;
   // The network takes no password; a device signs in by code (DOR-4744).
   if (ingress === 'wifi') {
-    return wifiSignInCookie(getAuth()!, String(headersVia(ingress, '').host ?? ''), userAgent);
+    return networkSignInCookie(getAuth()!, String(headersVia(ingress, '').host ?? ''), userAgent);
   }
   const res = await request(target.server)
     .post('/api/auth/sign-in/email')

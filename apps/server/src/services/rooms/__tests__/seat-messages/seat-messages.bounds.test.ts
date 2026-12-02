@@ -275,7 +275,7 @@ it('M4: the actual Full turn record retains level while raise and destructive ga
         }),
         turnLevel: lastTurnLevelOf,
         strangerTurn: (session, agentPath) => marksOf(session, agentPath).outsider === true,
-        plainWifiOpen: () => false,
+        plainNetworkOpen: () => false,
         chosenFull: () => true,
       }
     );

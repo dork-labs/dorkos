@@ -12,7 +12,7 @@ import {
 import { motion, useReducedMotion } from 'motion/react';
 import { Check, Lock, X, Shield, ShieldCheck } from 'lucide-react';
 import { useTransport } from '@/layers/shared/model';
-import { useOnWifi, useConfig } from '@/layers/entities/config';
+import { useOnNetwork, useConfig } from '@/layers/entities/config';
 import { DENY_REASON_MAX_LENGTH } from '@dorkos/shared/schemas';
 import type { AlwaysAllowBreadth, AlwaysAllowScope } from '@dorkos/shared/types';
 import {
@@ -35,7 +35,7 @@ import { WRAPPING_ACTION_CLASS } from '../lib/wrapping-action';
 const ACTION_CLASS = cn('transition-opacity duration-150', WRAPPING_ACTION_CLASS);
 
 /** What a card on Wi-Fi says in place of Always allow (DOR-2969). */
-export const WIFI_ALWAYS_ALLOW_LINE = 'Answer at your computer or over Remote Access.';
+export const NETWORK_ALWAYS_ALLOW_LINE = 'Answer at your computer or over Remote Access.';
 
 // --- Animation constants (module-scope to avoid per-render allocation) ---
 
@@ -178,7 +178,7 @@ export function ApprovalPrompt({
   // From Wi-Fi an answer is Allow once or Deny, never a standing yes: the
   // server refuses one (DOR-2969), so the card neither offers it nor answers
   // its shortcut, and says once where it lives instead.
-  const onWifi = useOnWifi();
+  const onWifi = useOnNetwork();
   const answerContext = useConfig().data?.approvalAnswerContext;
   // A whole-server rule on offer: "Always allow…" asks which first (DOR-4101).
   const mcp = parseMcpToolName(toolName);
@@ -703,10 +703,10 @@ export function ApprovalPrompt({
         </AskCard.Actions>
         {onWifi && (
           <p
-            data-slot="approval-wifi-line"
+            data-slot="approval-network-line"
             className="text-muted-foreground text-2xs flex items-center gap-1"
           >
-            <Lock className="size-3" aria-hidden /> {WIFI_ALWAYS_ALLOW_LINE}
+            <Lock className="size-3" aria-hidden /> {NETWORK_ALWAYS_ALLOW_LINE}
           </p>
         )}
       </AskCard.Root>

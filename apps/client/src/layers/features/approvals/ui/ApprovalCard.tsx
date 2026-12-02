@@ -13,9 +13,9 @@ import {
   AskCard,
   askExitTransition,
   formatTimeLeft,
-  WIFI_ALWAYS_ALLOW_LINE,
+  NETWORK_ALWAYS_ALLOW_LINE,
 } from '@/layers/features/ask';
-import { useConfig, useOnWifi } from '@/layers/entities/config';
+import { useConfig, useOnNetwork } from '@/layers/entities/config';
 import { PaidActionMarker } from '@/layers/entities/connectors';
 import { agentLabelFrom } from '../lib/agent-label';
 import { useGrantApproval, useDenyApproval } from '../model/use-approval-decision';
@@ -291,7 +291,7 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
   const floor = approval.area !== null && isFloorArea(approval.area);
   // From the network an answer is Allow once or Deny (DOR-2969): Always allow is
   // neither offered nor suggested, and one line says where it lives.
-  const onWifi = useOnWifi();
+  const onWifi = useOnNetwork();
   const offersAlways = approval.alwaysOffered && !onWifi && !approval.cannotAllow && !spend;
   const suggest =
     offersAlways && approval.suggestAlways === true && !suggestionDismissed && !decision;
@@ -651,10 +651,10 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
               could never change it. */}
           {onWifi && approval.answerNeedsStepUp !== true && !decision && (
             <p
-              data-slot="approval-wifi-line"
+              data-slot="approval-network-line"
               className="text-muted-foreground text-2xs flex items-center gap-1"
             >
-              <Lock className="size-3" aria-hidden /> {WIFI_ALWAYS_ALLOW_LINE}
+              <Lock className="size-3" aria-hidden /> {NETWORK_ALWAYS_ALLOW_LINE}
             </p>
           )}
           {floor && !decision && !onWifi && (

@@ -1,6 +1,6 @@
 /** A remote answer's device, named only from the server's sign-in records. */
 import type { ApprovalAnswerContext } from '@dorkos/shared/step-up';
-import { isFromWifi } from './wifi-level.js';
+import { isFromNetwork } from './network-level.js';
 import type { RequestFacts } from '../../../../http/request-facts.js';
 import { getAuth } from '../index.js';
 import { isAtThisComputer } from '../gate-policy.js';
@@ -29,6 +29,6 @@ export async function approvalAnswerContext(facts: RequestFacts): Promise<Approv
   return {
     answerNeedsStepUp: !isAtThisComputer(facts),
     ...(device ? { answeringFrom: device.label } : {}),
-    onWifi: isFromWifi(facts),
+    onWifi: isFromNetwork(facts),
   };
 }

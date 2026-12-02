@@ -26,7 +26,7 @@ describe('Relay routes', () => {
   });
 
   /** Mount the routes behind a caller that arrived over the network, signed in. */
-  function mountFromWifi(): void {
+  function mountFromNetwork(): void {
     target.mount(
       relayRoutesListener(
         { relayCore },
@@ -63,7 +63,7 @@ describe('Relay routes', () => {
     it.each(['relay.human.console', 'relay.human.telegram.tg1.chat-42'])(
       'refuses %s from the network, which would run the turn at the agent’s own level (DOR-3037)',
       async (from) => {
-        mountFromWifi();
+        mountFromNetwork();
         const res = await request(server)
           .post('/api/relay/messages')
           .send({ subject: 'relay.agent.ana', payload: { text: 'run the deploy' }, from });
@@ -74,7 +74,7 @@ describe('Relay routes', () => {
     );
 
     it('publishes from the network as any other sender, which the agent already holds to its default', async () => {
-      mountFromWifi();
+      mountFromNetwork();
       const res = await request(server)
         .post('/api/relay/messages')
         .send({ subject: 'relay.agent.ana', payload: { text: 'hi' }, from: 'relay.agent.sender' });

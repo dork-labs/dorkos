@@ -8,7 +8,7 @@
 import type { TurnPermissionBound, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
 import { isPersonTurn } from '../lib/caller-authority.js';
-import { wifiTurnCeiling } from '../services/core/auth/sessions/wifi-turn-ceiling.js';
+import { networkTurnCeiling } from '../services/core/auth/sessions/network-turn-ceiling.js';
 import { carriedHoldOf, markedBoundOf } from '../services/core/turn-power/turn-levels.js';
 import type { MeshCore } from '@dorkos/mesh';
 import { problemBody } from '@dorkos/http-kit';
@@ -63,7 +63,7 @@ export function launcherTurnCeiling(
   const agentPath = launcher.kind === 'agent' ? launcher.agentPath : undefined;
   const carried = agentPath !== undefined ? carriedHoldOf(undefined, agentPath) : {};
   const bounds = [
-    wifiTurnCeiling(facts).permissionCeiling,
+    networkTurnCeiling(facts).permissionCeiling,
     agentPath !== undefined ? markedBoundOf(undefined, agentPath) : undefined,
   ].flatMap((ceiling): readonly TurnPermissionBound[] =>
     ceiling === undefined ? [] : Array.isArray(ceiling) ? ceiling : [ceiling as TurnPermissionBound]

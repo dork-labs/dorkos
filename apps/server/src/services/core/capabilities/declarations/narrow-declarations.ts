@@ -6,7 +6,7 @@
  * @module services/core/capabilities/declarations/narrow-declarations
  */
 import { assertRaisedHintsOnly } from './annotation-hints.js';
-import type { CapabilityDefinition, CapabilityWifiMode } from '../capability-definition.js';
+import type { CapabilityDefinition, CapabilityNetworkMode } from '../capability-definition.js';
 import type { ConfirmFirstBar } from './confirm-first.js';
 import { assertGateActionId } from './gate-action.js';
 import { assertRequires } from './requires.js';
@@ -36,9 +36,9 @@ export const CANCEL_WINDOW_CAPABILITY_IDS: ReadonlySet<string> = new Set([
  *   moves (DOR-4978). Each id joins here with its batch, and its route must be
  *   a `handler-rules` row of `http/hand-routes/wifi-reach.baseline.json`,
  *   which holds the one-line reason and the rules its handler keeps
- *   (`http/__tests__/wifi-reach-census.test.ts`).
+ *   (`http/__tests__/network-reach-census.test.ts`).
  */
-export const WIFI_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityWifiMode> = new Map([
+export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkMode> = new Map([
   ['agent.pause', 'lowers-power'],
   ['sessions.interrupt', 'lowers-power'],
   ['sessions.stop_task', 'lowers-power'],
@@ -162,7 +162,7 @@ export function assertNarrowDeclarations(
     }
   }
   if (capability.wifi === undefined) return;
-  if (WIFI_MODE_CAPABILITY_IDS.get(id) !== capability.wifi) {
+  if (NETWORK_MODE_CAPABILITY_IDS.get(id) !== capability.wifi) {
     throw new Error(`Capability registry: "${id}" may not run from a sign-in on your network.`);
   }
   if (capability.wifi === 'person-held' && capability.surfaces.http?.audience !== 'person') {
