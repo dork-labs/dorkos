@@ -7870,6 +7870,186 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/browser-viewers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Watch a chat’s browser page
+         * @description Only the owner, signed in to DorkOS on this computer, can call this route: no agent, API key or approval token. Opens a short-lived view of the page the chat already uses. It never opens or picks a page. Keep the `viewerId` and `nonce`: every other route in this group needs both.
+         */
+        post: operations["browserViewers.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/browser-viewers/{viewerId}/frame": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wait for the next frame of a watched page
+         * @description Only the owner, signed in to DorkOS on this computer, can call this route: no agent, API key or approval token. Waits a short while for a frame newer than the last one, then answers it as JPEG bytes, or 204 when none came. Send the last frame’s `receipt` once it is painted. One request per view at a time.
+         */
+        post: operations["browserViewers.createFrame"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/browser-viewers/{viewerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stop watching a page
+         * @description Only the owner, signed in to DorkOS on this computer, can call this route: no agent, API key or approval token. Closes this view only. The page and the chat carry on.
+         */
+        delete: operations["browserViewers.delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/browser-viewers/{viewerId}/take-over": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take control of a watched page
+         * @description Only the owner, signed in to DorkOS on this computer, can call this route: no agent, API key or approval token. Answers only while browser controls are on. Takes the page from the agent until the person hands it back. The answer’s `control` names the controller and epoch every control after this needs.
+         */
+        post: operations["browserViewers.createTakeOver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/browser-viewers/{viewerId}/input": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a pointer, wheel, key, touch or text input
+         * @description Only the owner, signed in to DorkOS on this computer, can call this route: no agent, API key or approval token. Answers only while browser controls are on. Runs one input on the page the person controls. A point outside the page is refused.
+         */
+        post: operations["browserViewers.createInput"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/browser-viewers/{viewerId}/hand-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand a page back to the agent
+         * @description Only the owner, signed in to DorkOS on this computer, can call this route: no agent, API key or approval token. Answers only while browser controls are on. Ends the person’s control. `resume` lets the agent carry on; `abandon` leaves it paused.
+         */
+        post: operations["browserViewers.createHandBack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/browser-viewers/{viewerId}/copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy the text selected on a page
+         * @description Only the owner, signed in to DorkOS on this computer, can call this route: no agent, API key or approval token. Answers only while browser controls are on. Answers the selected text as `text`. A password field’s text is never copied.
+         */
+        post: operations["browserViewers.createCopies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/browser-viewers/{viewerId}/paste": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Paste text into a page
+         * @description Only the owner, signed in to DorkOS on this computer, can call this route: no agent, API key or approval token. Answers only while browser controls are on. Types the text where the page’s cursor is.
+         */
+        post: operations["browserViewers.createPaste"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/browser-viewers/{viewerId}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give files to a page’s file picker, or cancel it
+         * @description Only the owner, signed in to DorkOS on this computer, can call this route: no agent, API key or approval token. Answers only while browser controls are on. Answers the file picker the page opened, named by its `ticketId`. To give files, send them as multipart (field `files`, at most 10, 25 MB in all) with the operation as JSON in the `X-Viewer-Control` header. To cancel, send JSON with `action: "cancel"`. Files are held in memory only.
+         */
+        post: operations["browserViewers.createFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/your-browser/profile-scans": {
         parameters: {
             query?: never;
@@ -16157,6 +16337,91 @@ export interface components {
         };
         AgentsMayPick: {
             agentsMayPick: boolean;
+        };
+        BrowserViewerMetadata: {
+            revision: number;
+            navigationGeneration: number;
+            controlEpoch: number;
+            viewport: {
+                generation: number;
+                width: number;
+                height: number;
+                offsetTop: number;
+                scale: number;
+            } | null;
+            control: {
+                id: string;
+                epoch: number;
+                ready: boolean;
+                nextSequence: number;
+            } | null;
+            chooser: {
+                id: string;
+                host: string;
+                multiple: boolean;
+                navigationGeneration: number;
+            } | null;
+        };
+        BrowserViewerControlAnswer: {
+            metadata: components["schemas"]["BrowserViewerMetadata"];
+            /** @description How the operation ended. A repeated sequence answers the first outcome again. */
+            outcome?: {
+                sequence: number;
+                /** @enum {string} */
+                status: "done" | "refused" | "uncertain";
+                /** @enum {string} */
+                code?: "viewer_denied" | "viewer_busy" | "viewer_limit" | "viewer_stale" | "viewer_uncertain" | "file_picker_stuck";
+            };
+            /** @description The text selected on the page, for a copy. Left out when nothing is selected. */
+            text?: string;
+        };
+        BrowserViewerInput: {
+            /** @enum {string} */
+            kind: "pointer";
+            /** @enum {string} */
+            type: "mouseMoved" | "mousePressed" | "mouseReleased";
+            x: number;
+            y: number;
+            /** @enum {string} */
+            button: "left" | "middle" | "right" | "none";
+            clickCount: number;
+            /** @description Defaults to `0`. */
+            modifiers?: number;
+        } | {
+            /** @enum {string} */
+            kind: "wheel";
+            x: number;
+            y: number;
+            deltaX: number;
+            deltaY: number;
+        } | {
+            /** @enum {string} */
+            kind: "key";
+            /** @enum {string} */
+            type: "keyDown" | "keyUp";
+            key: string;
+            code: string;
+            modifiers: number;
+        } | {
+            /** @enum {string} */
+            kind: "touch";
+            /** @enum {string} */
+            type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel";
+            points: {
+                x: number;
+                y: number;
+                id: number;
+            }[];
+        } | {
+            /** @enum {string} */
+            kind: "text";
+            text: string;
+        } | {
+            /** @enum {string} */
+            kind: "composition";
+            text: string;
+            selectionStart: number;
+            selectionEnd: number;
         };
         PasskeyCheckRequired: {
             code: string;
@@ -66810,6 +67075,715 @@ export interface operations {
             };
             /** @description The browser operation failed */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "browserViewers.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    chatId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The view is open */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        viewerId: string;
+                        nonce: string;
+                        /** @description The page this view shows. */
+                        binding: {
+                            chatId: string;
+                            profileId: string | null;
+                            connectionId: string;
+                            tabId: string;
+                        };
+                        metadata: components["schemas"]["BrowserViewerMetadata"];
+                    };
+                };
+            };
+            /** @description `invalid_request`: the body failed its checks, could not be read, or is over 16 KB */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `operator_only` (not at this computer), `person_only` (no signed-in owner, or an agent, API key or approval token came with the request), or `owner_only` (the chat’s page is not yours to watch) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: the page’s view is closing */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited`: too many views are open */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: browser viewing is off, or the page stopped or changed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "browserViewers.createFrame": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The view, as `POST /api/browser-viewers` answered it. */
+                viewerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    nonce: string;
+                    /** @description The last frame’s `X-Frame-Receipt`, once it is painted. */
+                    receipt?: string;
+                    paint?: {
+                        addressReceipt: string;
+                        viewportGeneration: number;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The next frame */
+            200: {
+                headers: {
+                    /** @description Send it back as `receipt` once this frame is painted. */
+                    "X-Frame-Receipt"?: string;
+                    /** @description JSON: `sequence`, `generation`, `width`, `height`, `byteLength`, and the view’s state as `view`. */
+                    "X-Frame-Metadata"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description No new frame yet */
+            204: {
+                headers: {
+                    /** @description JSON: the view’s state. */
+                    "X-Viewer-Metadata"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_request`: the body failed its checks, could not be read, or is over 16 KB */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `operator_only` (not at this computer), `person_only` (no signed-in owner, or an agent, API key or approval token came with the request), or `owner_only` (no such view, or it is not yours, or its nonce or receipt is wrong, or it ended) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: another frame request for this view is still waiting */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: browser viewing is off, or the page stopped or changed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "browserViewers.delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The view, as `POST /api/browser-viewers` answered it. */
+                viewerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    nonce: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Closed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_request`: the body failed its checks, could not be read, or is over 16 KB */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `operator_only` (not at this computer), `person_only` (no signed-in owner, or an agent, API key or approval token came with the request), or `owner_only` (no such view, or it is not yours, or its nonce or receipt is wrong, or it ended) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: browser viewing is off, or the page stopped or changed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "browserViewers.createTakeOver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The view, as `POST /api/browser-viewers` answered it. */
+                viewerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    nonce: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. The view’s state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        metadata: components["schemas"]["BrowserViewerMetadata"];
+                    };
+                };
+            };
+            /** @description `invalid_request`: the body failed its checks, could not be read, or is over 16 KB */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `operator_only` (not at this computer), `person_only` (no signed-in owner, or an agent, API key or approval token came with the request), or `owner_only` (no such view, or it is not yours, or its nonce or receipt is wrong, or it ended) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: another operation holds the view, the result is uncertain, or the file picker got stuck */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: the page, its size or the control changed since the app last read it, or the sequence is out of order */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: browser viewing or browser controls are off, or the page stopped or changed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "browserViewers.createInput": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The view, as `POST /api/browser-viewers` answered it. */
+                viewerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    nonce: string;
+                    controllerId: string;
+                    controlEpoch: number;
+                    navigationGeneration: number;
+                    viewportGeneration: number;
+                    sequence: number;
+                    input: components["schemas"]["BrowserViewerInput"];
+                };
+            };
+        };
+        responses: {
+            /** @description Done. The view’s state, and how the operation ended */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowserViewerControlAnswer"];
+                };
+            };
+            /** @description `invalid_request`: the body failed its checks, could not be read, or is over 16 KB */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `operator_only` (not at this computer), `person_only` (no signed-in owner, or an agent, API key or approval token came with the request), or `owner_only` (no such view, or it is not yours, or its nonce or receipt is wrong, or it ended) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: another operation holds the view, the result is uncertain, or the file picker got stuck */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: the page, its size or the control changed since the app last read it, or the sequence is out of order */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: browser viewing or browser controls are off, or the page stopped or changed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "browserViewers.createHandBack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The view, as `POST /api/browser-viewers` answered it. */
+                viewerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    nonce: string;
+                    controllerId: string;
+                    controlEpoch: number;
+                    /** @enum {string} */
+                    action: "resume" | "abandon";
+                };
+            };
+        };
+        responses: {
+            /** @description Done. The view’s state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        metadata: components["schemas"]["BrowserViewerMetadata"];
+                    };
+                };
+            };
+            /** @description `invalid_request`: the body failed its checks, could not be read, or is over 16 KB */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `operator_only` (not at this computer), `person_only` (no signed-in owner, or an agent, API key or approval token came with the request), or `owner_only` (no such view, or it is not yours, or its nonce or receipt is wrong, or it ended) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: another operation holds the view, the result is uncertain, or the file picker got stuck */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: the page, its size or the control changed since the app last read it, or the sequence is out of order */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: browser viewing or browser controls are off, or the page stopped or changed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "browserViewers.createCopies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The view, as `POST /api/browser-viewers` answered it. */
+                viewerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    nonce: string;
+                    controllerId: string;
+                    controlEpoch: number;
+                    navigationGeneration: number;
+                    viewportGeneration: number;
+                    sequence: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. The view’s state, and how the operation ended */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowserViewerControlAnswer"];
+                };
+            };
+            /** @description `invalid_request`: the body failed its checks, could not be read, or is over 16 KB */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `operator_only` (not at this computer), `person_only` (no signed-in owner, or an agent, API key or approval token came with the request), or `owner_only` (no such view, or it is not yours, or its nonce or receipt is wrong, or it ended) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: another operation holds the view, the result is uncertain, or the file picker got stuck */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: the page, its size or the control changed since the app last read it, or the sequence is out of order */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: browser viewing or browser controls are off, or the page stopped or changed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "browserViewers.createPaste": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The view, as `POST /api/browser-viewers` answered it. */
+                viewerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    nonce: string;
+                    controllerId: string;
+                    controlEpoch: number;
+                    navigationGeneration: number;
+                    viewportGeneration: number;
+                    sequence: number;
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. The view’s state, and how the operation ended */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowserViewerControlAnswer"];
+                };
+            };
+            /** @description `invalid_request`: the body failed its checks, could not be read, or is over 16 KB */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `operator_only` (not at this computer), `person_only` (no signed-in owner, or an agent, API key or approval token came with the request), or `owner_only` (no such view, or it is not yours, or its nonce or receipt is wrong, or it ended) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: another operation holds the view, the result is uncertain, or the file picker got stuck */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: the page, its size or the control changed since the app last read it, or the sequence is out of order */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: browser viewing or browser controls are off, or the page stopped or changed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "browserViewers.createFiles": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description For multipart only: the operation and `ticketId`, as JSON. */
+                "x-viewer-control"?: string;
+            };
+            path: {
+                /** @description The view, as `POST /api/browser-viewers` answered it. */
+                viewerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    files: string[];
+                };
+                "application/json": {
+                    nonce: string;
+                    controllerId: string;
+                    controlEpoch: number;
+                    /** @enum {string} */
+                    action: "cancel";
+                    ticketId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. The view’s state, and how the operation ended */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowserViewerControlAnswer"];
+                };
+            };
+            /** @description `invalid_request`: the body failed its checks, could not be read, or is over 16 KB */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `operator_only`, `person_only` or `owner_only`, as on every route here, and also `owner_only` when the `X-Viewer-Control` header is missing, too long or not JSON */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: another operation holds the view, the result is uncertain, or the file picker got stuck */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: the page, its size or the control changed since the app last read it, or the sequence is out of order */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited`: the files are over the size or count limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: browser viewing or browser controls are off, or the page stopped or changed */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

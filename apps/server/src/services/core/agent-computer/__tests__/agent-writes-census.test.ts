@@ -76,7 +76,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/browser-viewers/:viewerId/take-over',
       'POST /api/browser-viewers/:viewerId/input',
       'POST /api/browser-viewers/:viewerId/hand-back',
-      'POST /api/browser-viewers/:viewerId/copy',
+      'POST /api/browser-viewers/:viewerId/copies',
       'POST /api/browser-viewers/:viewerId/paste',
       'POST /api/browser-viewers/:viewerId/files',
       'DELETE /api/browser-viewers/:viewerId',

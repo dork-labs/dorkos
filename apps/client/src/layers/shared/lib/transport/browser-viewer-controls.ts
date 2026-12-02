@@ -57,7 +57,7 @@ export function createBrowserViewerControls(baseUrl: string, clientId: () => str
     endBrowserViewerControl: (v, controllerId, controlEpoch, action) =>
       request(v, 'hand-back', { nonce: v.nonce, controllerId, controlEpoch, action }),
     copyBrowserViewerSelection: (v, op, signal) =>
-      request(v, 'copy', { ...op, nonce: v.nonce }, signal),
+      request(v, 'copies', { ...op, nonce: v.nonce }, signal),
     pasteBrowserViewerText: (v, op, text, signal) =>
       request(v, 'paste', { ...op, nonce: v.nonce, text }, signal),
     uploadBrowserViewerFiles: (v, op, ticketId, files, signal) => {
