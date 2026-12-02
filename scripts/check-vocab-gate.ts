@@ -124,17 +124,10 @@
  * marker comment) without touching the mechanism this file already has.
  *
  * WHERE IT RUNS. The `typecheck` workflow, one step after
- * `check-banned-words.sh` — the two halves of the split above, side by side.
- * That is new as of DOR-1814. For its first four months this script's only CI
- * home was the real-repo canary inside `scripts/__tests__/check-vocab-gate.test.ts`,
- * run by `scripts-test.yml`'s `harness` job, which is scoped to `scripts/**` and
- * friends and does not run in the merge queue — so a PR touching nothing but
- * `apps/client/src` copy never ran the gate at all. The canary test stays: it
- * pins the mechanism, the workflow step enforces the result. The docs scan
- * (DOR-2508) rides the same step and the same canary — {@link runVocabGate}
- * runs both scans and returns one merged list, so a docs-only PR is checked by
- * the one `typecheck` step exactly like a source-only one, with no new
- * workflow step or job to keep required.
+ * `check-banned-words.sh` (since DOR-1814), and the real-repo canary in
+ * `scripts/__tests__/check-vocab-gate.test.ts`. {@link runVocabGate} merges every
+ * scan (source copy, docs prose from DOR-2508, comments and test titles from
+ * DOR-5598) into one list, so the one step checks a PR whatever it touches.
  *
  * DATA, NOT CODE, IS WHAT A NEW WAVE EXTENDS. `vocab-gate/banned-terms.json`
  * holds one wave per retired string (Wave 1: "connection"; Wave 2: "mission
@@ -186,6 +179,7 @@ import ts from 'typescript';
 import { readSpaceServer } from './lib/space-server.mjs';
 import { exitOnHelp } from './lib/gate-help.mjs';
 import { buttonLabel } from './vocab-gate/button-label.mjs';
+import { codeProseRoots, runCodeProseScan } from './vocab-gate/code-prose.ts';
 
 /** `relative()`'s output with OS separators normalized to `/`, for portable path matching. */
 function toPosixRelative(from: string, to: string): string {
@@ -945,11 +939,12 @@ export function scanMdx(filePath: string, text: string, terms: BannedTerm[]): Vi
  * deliberately, the same way a new wave object is added to
  * `banned-terms.json` — this is data, not a hardcoded exception.
  *
- * Wave 5 ("community"/"communities", DOR-2631) is the first such widening:
- * "Space" replaced "Community" in what people read, and the docs are where a
- * person learns the word, so a docs page saying "community" undoes the rename
- * exactly as a UI string would. A literal command or route that still says
- * community belongs in inline code, which {@link stripNonProse} blanks.
+ * Waves 5 ("community", DOR-2631) and 7 ("session"/"conversation", DOR-2789)
+ * widen it the same way: "space" and "chat" replaced those words in what people
+ * read, and the docs are where a person learns them, so a docs page saying the
+ * old word undoes the rename. A literal command, route or identifier that keeps
+ * it (`sessionId`, `/api/sessions`) belongs in inline code, which
+ * {@link stripNonProse} blanks.
  *
  * Wave 6 (the 2026-10 positioning lines, DOR-2736) is deliberately NOT here,
  * for the same reason wave 2 is not: `check-banned-words.sh` already sweeps
@@ -963,12 +958,6 @@ export function scanMdx(filePath: string, text: string, terms: BannedTerm[]): Vi
  * {@link MDX_ALLOW_MARKER_BAN} leaves a docs page no inline marker. Moving
  * wave 6 here instead would lose Discord invite links, which sit in link
  * targets that {@link stripNonProse} blanks.
- *
- * Wave 7 ("session"/"conversation", DOR-2789) is scanned in docs for the same
- * reason as wave 5: "chat" replaced both words in everything people read, and
- * the docs are where a person learns it. Identifiers that keep the word
- * (`sessionId`, `/api/sessions`, `session.started`) belong in inline code,
- * which {@link stripNonProse} blanks.
  *
  * Wave 8 ("Wi-Fi"/"wifi", DOR-5135) is scanned in docs too: the access switch
  * reaches wired computers and VPNs such as Tailscale, so a docs page that
@@ -986,16 +975,19 @@ const MDX_SCANNED_WAVES = new Set(['wave-4', 'wave-5', 'wave-7', 'wave-8', 'wave
  * Run the gate against a repo checkout: TypeScript/TSX source through
  * {@link scanSource} against every wave, and `.mdx` docs prose through
  * {@link scanMdx} (DOR-2508) against {@link MDX_SCANNED_WAVES} only, merged
- * into one violation list so one CI step covers both.
+ * into one violation list so one CI step covers both, plus comments and test
+ * titles through the code-prose scope (`vocab-gate/code-prose.ts`, DOR-5598).
  *
  * @param repoRoot - Repo root to scan from. Defaults to the current working directory.
  * @param scanRoots - Workspace-relative source roots to scan. Defaults to {@link DEFAULT_SCAN_ROOTS}.
  * @param docsRoots - Workspace-relative docs roots to scan. Defaults to {@link DEFAULT_MDX_SCAN_ROOTS}.
+ * @param codeRoots - Roots for the code-prose scope. Defaults to every app's and package's `src`.
  */
 export function runVocabGate(
   repoRoot: string = process.cwd(),
   scanRoots: string[] = DEFAULT_SCAN_ROOTS,
-  docsRoots: string[] = DEFAULT_MDX_SCAN_ROOTS
+  docsRoots: string[] = DEFAULT_MDX_SCAN_ROOTS,
+  codeRoots: string[] = codeProseRoots(repoRoot)
 ): Violation[] {
   const terms = loadBannedTerms();
   const docsTerms = terms.filter((t) => MDX_SCANNED_WAVES.has(t.wave));
@@ -1026,6 +1018,8 @@ export function runVocabGate(
     }
   }
 
+  const allowed = (v: Violation) => isAllowlisted(v.file, v.term, allowlist, v.snippet);
+  violations.push(...runCodeProseScan(repoRoot, codeRoots, terms, allowed));
   return violations;
 }
 
@@ -1061,6 +1055,12 @@ if (isMain) {
         '\nA wave-9, 10 or 11 hit is app-copy voice (DOR-4943): the app has no speaker, so ' +
           'no "we", "I", "please", "sorry" or "oops", and a button names its action, never ' +
           'OK, Yes, No, Submit or Confirm. See the writing-app-copy skill.'
+      );
+    }
+    if (violations.some((v) => v.wave === 'wave-8')) {
+      console.error(
+        '\nA wave-8 hit is "Wi-Fi" (DOR-5135): say "network". In a comment or test title, ' +
+          'put a name that holds the word in backticks (`allowFromWifi`).'
       );
     }
     if (violations.some((v) => v.wave === 'wave-12')) {

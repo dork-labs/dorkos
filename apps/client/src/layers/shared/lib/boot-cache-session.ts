@@ -43,7 +43,7 @@ function changeSession(
   queryClient: QueryClient,
   state: 'signed-out' | 'signed-in' | 'public'
 ): void {
-  // randomUUID is unavailable on plain-HTTP Wi-Fi; this is a version,
+  // randomUUID is unavailable on plain-HTTP network; this is a version,
   // not a credential, and getRandomValues works in that browser context too.
   const generation = `${state}:${crypto.getRandomValues(new Uint32Array(4)).join('-')}`;
   const mark = () => localStorage.setItem(BOOT_CACHE_SESSION_KEY, generation);

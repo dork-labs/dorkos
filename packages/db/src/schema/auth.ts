@@ -54,8 +54,8 @@ export const session = sqliteTable(
       .notNull(),
     ipAddress: text('ip_address'),
     userAgent: text('user_agent'),
-    // The way the sign-in that made this session came in: 'local', 'wifi',
-    // 'tunnel', 'managed', 'network' or 'hub'. A session works only on that
+    // The way the sign-in that made this session came in: `local`, `wifi`,
+    // `tunnel`, `managed`, `network` or `hub`. A session works only on that
     // route (DOR-2969). Null for a session made before it was recorded, which
     // works only on this computer.
     route: text('route'),
@@ -66,10 +66,10 @@ export const session = sqliteTable(
     // with the browser, the session cannot outlive a working day, and the app
     // signs it out when it sits idle.
     publicComputer: integer('public_computer', { mode: 'boolean' }).default(false).notNull(),
-    // When a request last used this sign-in (DOR-4744). Written for Wi-Fi
+    // When a request last used this sign-in (DOR-4744). Written for the network
     // sign-ins only, at most once a minute, and read for their 12-hour idle limit.
     lastActiveAt: integer('last_active_at', { mode: 'timestamp_ms' }),
-    // When the owner, at this computer, let this one Wi-Fi sign-in run agents at
+    // When the owner, at this computer, let this one network sign-in run agents at
     // their own level (DOR-4744). Null means off, which every sign-in starts as.
     // Ends with the sign-in.
     wifiAgentTurnsAt: integer('wifi_agent_turns_at', { mode: 'timestamp_ms' }),

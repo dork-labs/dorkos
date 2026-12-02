@@ -39,7 +39,7 @@ export function usePermissionPreview(
     // package does" nor "we could not find out". TanStack's default
     // `networkMode: 'online'` pauses whenever `navigator.onLine` is false, which
     // says nothing about the DorkOS server — it is this machine's own process,
-    // reached over localhost, and dropped wifi is not a reason to stop asking it
+    // reached over localhost, and a dropped network is not a reason to stop asking it
     // (the same reasoning `entities/config/model/use-config.ts` spells out). Let
     // the request run and let it FAIL, so a surface waiting on this gets a real
     // error to disclose instead of a silence it cannot tell from an answer.

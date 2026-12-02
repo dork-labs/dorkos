@@ -7,7 +7,7 @@ import { configKeys } from '@/layers/shared/model';
 const NONE: readonly string[] = [];
 
 /**
- * This server's own addresses beyond loopback (its tunnel, Wi-Fi and hub origins), read from the
+ * This server's own addresses beyond loopback (its tunnel, network and hub origins), read from the
  * config the app shell already loads, without another request (DOR-4132). Empty until that config
  * has arrived, and updated whenever it is read again.
  */

@@ -194,7 +194,7 @@ export function useSessionStartMode(
     // TanStack's default `networkMode: 'online'` PAUSES this the moment
     // `navigator.onLine` goes false, which on a desktop install means the dial
     // stops being able to read a row from a server three inches away because
-    // the wifi dropped (DOR-2103 round 3).
+    // the network dropped (DOR-2103 round 3).
     networkMode: 'always',
   });
   const { data: stored } = storedQuery;

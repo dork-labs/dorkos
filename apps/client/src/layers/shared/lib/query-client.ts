@@ -185,7 +185,7 @@ export function createQueryClientConfig(): QueryClientConfig {
         // em dash into one line, which put "ENOENT: no such file or directory"
         // in the same breath as the sentence written for a person, and the house
         // rule bans the dash anyway.
-        // Refused because of where this device is (Wi-Fi, or away from the
+        // Refused because of where this device is (the network, or away from the
         // computer DorkOS runs on): by design, not a fault, so said calmly
         // with no Report action.
         const away = awayFromTheComputerSentence(error);

@@ -2,7 +2,7 @@
  * Give `crypto.randomUUID` to pages served over plain `http` to another device.
  *
  * Browsers expose `crypto.randomUUID` only in a secure context: `https`, or
- * `localhost`. Wi-Fi access (DOR-2930) serves the app over plain `http` at this
+ * `localhost`. Network access (DOR-2930) serves the app over plain `http` at this
  * computer's `.local` name or network address, which is neither, so the
  * function is missing there and the app stopped at its first id. The rest of
  * the app calls it in many places, and must not have to know which kind of page

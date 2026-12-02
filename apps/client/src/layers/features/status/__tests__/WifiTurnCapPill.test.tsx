@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 describe('WifiTurnCapPill', () => {
-  it('says agents ask or only read on Wi-Fi, and why on focus', async () => {
+  it('says agents ask or only read on the network, and why on focus', async () => {
     onWifi.value = true;
     renderPill();
     const pill = screen.getByTestId('wifi-turn-cap');

@@ -1370,7 +1370,7 @@ export interface MessageOpts extends SessionSettings {
    */
   continuationHold?: true;
   /**
-   * A mark this turn carries, apart from any ceiling: a spin-off's Wi-Fi hold
+   * A mark this turn carries, apart from any ceiling: a spin-off's network hold
    * reaching the room seat it reports to (DOR-3561), or, with DOR-3858's boot
    * flag on, a message from someone other than the owner in a bound chat or a
    * room. Recorded on the turn's level, so every raise gate refuses the

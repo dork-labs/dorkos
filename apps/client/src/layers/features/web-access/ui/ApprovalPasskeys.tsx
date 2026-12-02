@@ -168,7 +168,7 @@ function PasskeyControls() {
  * from the owner's hub, with Remove, and "Add a passkey", which opens the
  * approve page in the browser. Shown on a linked computer, in the same switch
  * as the rest of chat from the web; managed only at this computer, and never
- * over Wi-Fi.
+ * over the network.
  */
 export function ApprovalPasskeys({ atThisComputer }: { atThisComputer: boolean }) {
   const onWifi = useOnWifi();
