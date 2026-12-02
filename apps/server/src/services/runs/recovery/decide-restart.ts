@@ -23,6 +23,16 @@ export interface RestartFacts {
    * task's run, or a room's aside or hand-off seat turn (§7.3, T10b-2).
    */
   settledElsewhere: (run: TurnRun) => boolean;
+  /**
+   * Whether a room chain already **answered** in the room. "Answered" is
+   * exactly one of the three stamps saved under the chain in
+   * `room_turn_answers` (`rooms/turn-answers/turn-answers.ts`): a post the
+   * agent made (`post`), a reaction it left (`reaction`), or a private message
+   * it sent (`private`). Read from those saved rows, never from memory, so it
+   * holds across the restart it is asked about. The frame's `settled` row is
+   * not an answer. Absent or unknown is no.
+   */
+  chainAnswered?: (chainId: string) => boolean;
 }
 
 /**
@@ -58,6 +68,12 @@ export function pastAgeBound(run: TurnRun, now: number): boolean {
  * Past the age bound a run that would be continued stops instead, with its
  * line.
  *
+ * The order, for a room's run (DOR-5537): a stop first (someone asked for it,
+ * so nothing follows, whatever else is true), then **already answered** (the
+ * room has its answer, so the run is history: no second turn and no line),
+ * then everything else. A run a restart caught after its reply was posted but
+ * before its end was saved is the second case, never a cut turn.
+ *
  * @param run - The run, `ended` with `process_died` or `shutdown`.
  * @param facts - What the boot knows.
  */
@@ -72,6 +88,10 @@ export function decideRestart(run: TurnRun, facts: RestartFacts): RestartDecisio
   // A private message whose outcome is unknown is never carried on: its
   // source's own `in_doubt` rule stands (§7.3, step 4; DOR-5218).
   if (run.endingDetail.outcomeUnknown) return 'quiet';
+  // A room turn that already answered is history, not owed: the room has its
+  // answer, so a restart that caught the run before its end was saved starts no
+  // second turn (the packaged Community proof, #4833). Its chain writes no line.
+  if (run.origin?.kind === 'room' && facts.chainAnswered?.(run.chainId)) return 'quiet';
   if (run.waitingOnPerson) return 'waited_on_you';
   // A turn nobody asked for: a lost-work wake covers what died with it.
   if (run.openedBy === 'runtime') return 'quiet';

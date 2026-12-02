@@ -41,6 +41,7 @@ import {
 } from '../../runs/index.js';
 import { setRoomTurnDoor } from '../turn-door/door.js';
 import { runRoomFilesStep } from '../turn-door/room-files.js';
+import { RoomTurnAnswers } from '../turn-answers/turn-answers.js';
 
 // What startup registers (DOR-4928): unregistered, the place rule refuses every folder.
 registerClaudeCodeFacts();
@@ -138,6 +139,7 @@ export function useRealRoomTurnDoor(): RealDoor {
                   continuesInterruptedTurn: true,
                   wakesForLostBackgroundWork: false,
                 }),
+                chainAnswered: (chainId: string) => new RoomTurnAnswers(world.db).answered(chainId),
               },
             }
           : {}),

@@ -10,7 +10,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RoomWithRoster } from '@dorkos/shared/room-schemas';
 import { RUN_LEASE_MS } from '../../runs/index.js';
-import { gatedRunner, outcomeRunner, settleUntil } from './room-test-harness.js';
+import { gatedRunner, outcomeRunner, settleUntil, viewerOf } from './room-test-harness.js';
 import type { ScriptedTurnRunner } from './room-test-harness.js';
 import { boot, hops, type World } from './room-waiting-runs.fixtures.js';
 
@@ -21,7 +21,7 @@ afterEach(() => {
 /** The room's lines about Ana. */
 function lines(w: World, room: RoomWithRoster): Array<string | undefined> {
   return w.h.service
-    .listEntries(room.id, w.h.human, { limit: 100 })
+    .listEntries(room.id, w.h.viewer, { limit: 100 })
     .filter((entry) => entry.kind === 'notice' && entry.body.subjectAuthorId === w.ana)
     .map((entry) => entry.body.notice);
 }
@@ -67,12 +67,20 @@ async function cutInA(opts: {
       responseMode: 'always',
       joinedAt: new Date().toISOString(),
     });
-    before.h.service.post(a.id, { authorId: miguel.id, text: '@ana is the build green?' });
+    before.h.service.post(a.id, viewerOf(before.h.service, miguel.id), {
+      authorId: miguel.id,
+      text: '@ana is the build green?',
+    });
   } else {
     before.ask(a, '@ana is the build green?');
   }
   await settleUntil(() => runner.holdsFor(before.ana) === 1, 'Ana mid-turn in A');
-  if (opts.posted) before.h.service.postFromTool(a.id, { authorId: before.ana, text: 'Green.' });
+  if (opts.posted) {
+    before.h.service.postFromTool(a.id, viewerOf(before.h.service, before.ana), {
+      authorId: before.ana,
+      text: 'Green.',
+    });
+  }
   before.ask(b, '@ana and the docs?');
   await hops();
   const first = before.runOf(a)!;
@@ -147,32 +155,33 @@ describe('K12, the continuation leg', () => {
 });
 
 describe('a chain’s one line', () => {
-  it('a post in the first attempt counts for the continuation: no line at all', async () => {
-    const { a, after } = await cutInA({
-      next: outcomeRunner(() => ({ text: null })),
-      posted: true,
-    });
+  it('a chain its first attempt already answered is history: never carried on, and no line', async () => {
+    // The packaged Community proof (#4833 reverted): the agent posted its reply,
+    // the restart caught its run before the run's end was saved, and the next
+    // boot carried the answered entry on into a second turn.
+    const next = outcomeRunner(() => ({ text: null }));
+    const { a, after, first } = await cutInA({ next, posted: true });
     await passes(after);
+    const chain = after.h.record.store.runsInChain(first.chainId);
+    expect(chain.map((run) => run.endingDetail.restart)).toEqual(['quiet']);
+    expect(next.turns.filter((turn) => turn.roomId === a.id)).toEqual([]);
     expect(lines(after, a)).toEqual([]);
   });
 
-  it('a continuation that never starts ends its chain: one restart line, none if the first posted', async () => {
-    for (const posted of [false, true]) {
-      const { a, after, first } = await cutInA({
-        next: gatedRunner(),
-        posted,
-        beforeWork: (w) => w.h.computer!.refuseAsBusy(1),
-      });
-      const continuation = after.h.record.store.runsInChain(first.chainId)[1]!;
-      after.h.record.starts.cancel(continuation.id, 'start_failed');
-      await passes(after);
-      expect(lines(after, a)).toEqual(posted ? [] : ['turn_failed']);
-    }
+  it('a continuation that never starts ends its chain: one restart line', async () => {
+    const { a, after, first } = await cutInA({
+      next: gatedRunner(),
+      beforeWork: (w) => w.h.computer!.refuseAsBusy(1),
+    });
+    const continuation = after.h.record.store.runsInChain(first.chainId)[1]!;
+    after.h.record.starts.cancel(continuation.id, 'start_failed');
+    await passes(after);
+    expect(lines(after, a)).toEqual(['turn_failed']);
   });
 
   it('a continuation is the same turn for the room’s budget: it takes no second count', async () => {
     const next = outcomeRunner(() => ({ text: null }));
-    const { a, after } = await cutInA({ next, posted: true, perRoomBudget: 2 });
+    const { a, after } = await cutInA({ next, perRoomBudget: 2 });
     // The first attempt took one of two; the continuation takes none, so the next question runs.
     after.ask(a, '@ana and the tests?');
     await passes(after, 6);
@@ -229,6 +238,22 @@ describe('what a restart never carries on', () => {
     expect(after.h.record.store.runsInChain(first.chainId)).toHaveLength(1);
     expect(next.turns.filter((turn) => turn.roomId === a.id)).toEqual([]);
     expect(lines(after, a)).toEqual(['turn_failed']);
+  });
+
+  it('a run Stop reached after it answered: never carried on, and no line', async () => {
+    const next = gatedRunner();
+    const { a, after, first } = await cutInA({
+      next,
+      posted: true,
+      beforeKill: (before, run) =>
+        before.h.record.store.annotate(run.id, {
+          endingDetail: { stopRequests: [{ at: new Date().toISOString(), via: 'stop' }] },
+        }),
+    });
+    const chain = after.h.record.store.runsInChain(first.chainId);
+    expect(chain.map((run) => run.endingDetail.restart)).toEqual(['quiet']);
+    expect(next.turns.filter((turn) => turn.roomId === a.id)).toEqual([]);
+    expect(lines(after, a)).toEqual([]);
   });
 
   it('a run Stop reached, its stop unconfirmed, is never carried on or built again', async () => {

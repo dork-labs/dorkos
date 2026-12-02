@@ -49,7 +49,7 @@ import { saveWake, WAKE_SOURCE, wakeWords } from './effects/wakes.js';
 import { admit } from './admission.js';
 import { SpaceTurnPort, type SpaceTurnPortDeps } from './turn-port.js';
 import { chatRunsOf, RunAnnouncer } from './run-view.js';
-import { RunRecovery, type BootFacts, type RunRecoveryDeps } from './recovery/run-recovery.js';
+import { RunRecovery, type BootFacts, type RecoveryReads } from './recovery/run-recovery.js';
 import { RESTART_SOURCE, restartWordSource } from './recovery/continue-after-restart.js';
 import { restartHandlers } from './recovery/restart-handlers.js';
 import { RoomOutcomes } from './effects/handlers/room-outcome.js';
@@ -165,7 +165,6 @@ export interface RunRecordOptions {
   admission?: Partial<Pick<StartTurnDeps, 'admission' | 'admit'>>;
   /** A lifted pause, heard so the runs it held go at once (`AgentPauseService.onResumed`). */
   onResumed?: (listener: () => void) => () => void;
-  /** What recovery reads of runtimes and chats (§7.2, §7.3); startup passes the registry's answers. */
   /**
    * The rooms domain's slots (T10b, §3.10), read when admission asks about a
    * room run. Absent where no rooms domain is wired.
@@ -175,10 +174,8 @@ export interface RunRecordOptions {
   takeSeed?: SpaceTurnPortDeps['takeSeed'];
   /** A cancelled first message's seed, put back (`SpaceTurnPortDeps.returnSeed`). */
   returnSeed?: SpaceTurnPortDeps['returnSeed'];
-  recovery?: Pick<
-    RunRecoveryDeps,
-    'capabilitiesOf' | 'runtimeOf' | 'settledElsewhere' | 'ceilingOf' | 'cwdOf' | 'reportLost'
-  >;
+  /** What recovery reads of runtimes, chats and rooms (§7.2, §7.3); startup passes the answers. */
+  recovery?: RecoveryReads;
 }
 
 /**

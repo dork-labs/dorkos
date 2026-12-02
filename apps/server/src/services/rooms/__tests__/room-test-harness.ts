@@ -58,6 +58,7 @@ import { createHarnessRecord, type HarnessComputer } from './room-test-record.js
 import '../../../__tests__/wire-member-directory.js';
 import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 import { viewerOf } from './room-viewers.js';
+import { RoomTurnAnswers } from '../turn-answers/turn-answers.js';
 
 export * from './room-test-runners.js';
 export * from './room-viewers.js';
@@ -540,6 +541,7 @@ export function createRoomHarness(opts: {
                   continuesInterruptedTurn: true,
                   wakesForLostBackgroundWork: false,
                 }),
+                chainAnswered: (chainId: string) => new RoomTurnAnswers(db).answered(chainId),
               },
             }
           : {}),

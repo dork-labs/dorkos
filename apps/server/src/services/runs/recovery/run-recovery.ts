@@ -113,6 +113,11 @@ export interface RunRecoveryDeps {
    * and a task's run is settled by recovery itself before it decides.
    */
   settledElsewhere?: (run: TurnRun) => boolean;
+  /**
+   * Whether a room chain already answered in the room (`room_turn_answers`):
+   * such a cut run is never carried on. Absent, nothing has.
+   */
+  chainAnswered?: (chainId: string) => boolean;
   /** The bound a continuation carries, as `continue-after-restart.ts` reads it. */
   ceilingOf?: (sessionId: string) => TurnPermissionCeiling | undefined;
   /** The folder a chat runs in, where its continuation runs. */
@@ -134,6 +139,18 @@ export interface RunRecoveryDeps {
    */
   onDecided?: (run: TurnRun, decision: RestartDecision) => void;
 }
+
+/** What recovery reads of runtimes, chats and rooms (§7.2, §7.3); startup passes the answers. */
+export type RecoveryReads = Pick<
+  RunRecoveryDeps,
+  | 'capabilitiesOf'
+  | 'runtimeOf'
+  | 'settledElsewhere'
+  | 'chainAnswered'
+  | 'ceilingOf'
+  | 'cwdOf'
+  | 'reportLost'
+>;
 
 /** What the boot found beside the record (§7.3, step 2). */
 export interface BootFacts {
@@ -351,6 +368,7 @@ export class RunRecovery {
       continues: (runtime) => this.capabilities(runtime)?.continuesInterruptedTurn === true,
       continuationsInChain: (chainId) => store.continuationsInChain(chainId),
       settledElsewhere: this.deps.settledElsewhere ?? settledElsewhereByDefault,
+      chainAnswered: this.deps.chainAnswered ?? (() => false),
     });
     const fromStarted = run.endingDetail.delivery === 'unknown';
     const lost = fromStarted ? [] : this.lostWith(run);

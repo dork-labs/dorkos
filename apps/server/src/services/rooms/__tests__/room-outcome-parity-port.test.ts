@@ -343,7 +343,10 @@ describe('the parity table, through the real turn port (T10a)', () => {
   it('a cut turn carried on through the real port answers, and the room adds no line', async () => {
     const { w, next } = await cutByRestart();
     world.script = async function* () {
-      next.h.service.postFromTool(w.room.id, { authorId: w.ana, text: 'green' });
+      next.h.service.postFromTool(w.room.id, viewerOf(next.h.service, w.ana), {
+        authorId: w.ana,
+        text: 'green',
+      });
       yield done;
     };
     await settleAfterRestart(next);
@@ -352,6 +355,34 @@ describe('the parity table, through the real turn port (T10a)', () => {
       world.record.line.latestFor(w.room.id, w.ana)!.chainId
     );
     expect(chain.map((run) => run.attempt)).toEqual([1, 2]);
+    expect(next.lines()).toEqual([]);
+  });
+
+  it('a reply posted, then a restart before the run’s end is saved: one answer, no second turn, no line', async () => {
+    // The packaged Community proof that turned #4833 red, through the real port.
+    const w = open();
+    world.script = async function* () {
+      w.h.service.postFromTool(w.room.id, viewerOf(w.h.service, w.ana), {
+        authorId: w.ana,
+        text: 'Green.',
+      });
+      yield { type: 'text_delta', data: { text: 'posted' } } as StreamEvent;
+      await new Promise<never>(() => undefined);
+    };
+    w.ask();
+    await idle(w.h);
+    world.restart({ continuesCut: true });
+    const next = open(undefined, w.room);
+    await settleAfterRestart(next);
+    expect(world.runtime.sendMessage).toHaveBeenCalledTimes(1);
+    const chain = world.record.store.runsInChain(
+      world.record.line.latestFor(w.room.id, w.ana)!.chainId
+    );
+    expect(chain.map((run) => run.endingDetail.restart)).toEqual(['quiet']);
+    const answers = next.h.service
+      .listEntries(w.room.id, viewerOf(next.h.service, w.h.human), { limit: 100 })
+      .filter((entry) => entry.kind === 'post' && entry.authorId === w.ana);
+    expect(answers.map((entry) => entry.body.text)).toEqual(['Green.']);
     expect(next.lines()).toEqual([]);
   });
 
