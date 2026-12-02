@@ -301,7 +301,7 @@
     "marketplace-mcp -> core/approvals": 4,
     "marketplace-mcp -> core/capabilities": 3,
     "marketplace-mcp -> core/turn-power": 1,
-    "marketplace-mcp -> marketplace": 18,
+    "marketplace-mcp -> marketplace": 17,
     "memory -> core": 1,
     "memory -> core/capabilities": 1,
     "memory -> core/turn-power": 2,
