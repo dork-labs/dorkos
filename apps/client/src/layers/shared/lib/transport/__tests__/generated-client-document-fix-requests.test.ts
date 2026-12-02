@@ -6,18 +6,26 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createConnectorMethods } from '../connector-methods';
+import { createGlobalMcpMethods } from '../global-mcp-methods';
 import { createLocalBrowserMethods } from '../local-browser-methods';
 import { createMarketplaceMethods } from '../marketplace-methods';
 import { createMeshMethods } from '../mesh-methods';
 import { createRelayMethods } from '../relay-methods';
+import { createRemoteAccessMethods } from '../remote-access-methods';
 import { createSessionMethods } from '../session-methods';
+import { createSignInLandingMethods } from '../sign-in-landing-methods';
 import { createSystemMethods } from '../system-methods';
 import { createTasksMethods } from '../task-methods';
+import { createWorkspaceMethods } from '../workspace-methods';
 import { answer } from './request-stub';
 
 afterEach(() => vi.unstubAllGlobals());
 
 const conn = createConnectorMethods('/api');
+const globalMcp = createGlobalMcpMethods('/api');
+const remote = createRemoteAccessMethods('/api');
+const landings = createSignInLandingMethods('/api');
+const workspaces = createWorkspaceMethods('/api');
 const browser = createLocalBrowserMethods('/api', () => 'window-1');
 const market = createMarketplaceMethods('/api');
 const mesh = createMeshMethods('/api');
@@ -82,6 +90,20 @@ const sent: Record<string, () => Promise<unknown>> = {
   'POST /api/connectors/connections/c%2F1/resume': () => conn.resumeConnectorConnection('c/1'),
   'DELETE /api/connectors/connections/c%2F1/listing': () => conn.removeConnectorConnection('c/1'),
   'POST /api/connectors/access-changes/x%2F1/reversal': () => conn.undoAccessChange('x/1'),
+  // Host settings and sign-in (DOR-4978 B11). Three paths name a thing now, not an action.
+  'GET /api/config': () => system.getConfig(),
+  'DELETE /api/tunnel': () => system.stopTunnel(),
+  'GET /api/mcp-config?path=%2Fmy+repo': () => system.getMcpConfig('/my repo'),
+  'GET /api/mcp-config?path=%2Fp&runtime=codex': () =>
+    system.getMcpConfig('/p', { runtime: 'codex' }),
+  'PATCH /api/mcp-servers/a%2Fb {"enabled":false}': () =>
+    globalMcp.patchGlobalMcpServer('a/b', { enabled: false }),
+  'POST /api/remote-access/closures': () => remote.closeRemoteAccess(),
+  'POST /api/remote-access/withdraw': () => remote.withdrawRemoteAccess(),
+  'GET /api/sign-in-landings/l%2F1': () => landings.getSignInLanding('l/1'),
+  // The route reads no body, so this no longer sends a `{}` one.
+  'POST /api/sign-in-landings/l%2F1/retries': () => landings.retrySignIn('l/1'),
+  'GET /api/workspaces/lookup?path=%2Fmy+repo': () => workspaces.resolveWorkspace('/my repo'),
 };
 
 describe('calls the API document now describes', () => {

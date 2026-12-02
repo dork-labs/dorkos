@@ -152,7 +152,7 @@ const ALLOWED_ON_WIFI: Readonly<Record<string, readonly string[]>> = {
     'POST /api/cloud/credits/notices/dismiss',
     'DELETE /api/cloud/link-flows/current',
     'POST /api/cloud/account-link/checks',
-    'POST /api/sign-in-landings/:id/retry',
+    'POST /api/sign-in-landings/:id/retries',
     'POST /api/errors',
     'POST /api/feedback',
     'DELETE /api/relay/dead-letters',

@@ -3933,7 +3933,11 @@ export interface paths {
         delete: operations["mcp.remove_global_server"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Turn an MCP server every agent gets on or off
+         * @description Changes one or both switches of a server every agent gets: `enabled`, and the agents it skips. Only the install’s owner, using the app at this computer or over an encrypted link, may change them: never an agent or an API key. Once there is an owner, a change that lets more agents run the server waits for "Confirm it’s you" (428); turning it off or keeping an agent from it answers at once. Secret values never come back. A request over plain `http` from another device on your network is refused (`not_from_wifi`).
+         */
+        patch: operations["mcpServers.update"];
         trace?: never;
     };
     "/api/mcp-servers/{name}/tools": {
@@ -6957,7 +6961,11 @@ export interface paths {
          */
         get: operations["templates.list"];
         put?: never;
-        post?: never;
+        /**
+         * Add an agent template
+         * @description Adds a template of your own to the catalog `GET /api/templates` lists. Its id may not be a built-in template’s or one already added. Any caller the login gate lets in may add one. A request over plain `http` from another device on your network is refused (`not_from_wifi`).
+         */
+        post: operations["templates.create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7078,6 +7086,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tunnel/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read your own tunnel’s status
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Whether your own tunnel is on, connected or reconnecting, its public address, and which kind of forwarding runs. The person, or a program holding one of their keys, may read it; a caller presenting an agent identity may not. Live changes arrive on `GET /api/events` as `tunnel_status`, to the same callers.
+         */
+        get: operations["tunnel.getStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tunnel": {
         parameters: {
             query?: never;
@@ -7094,7 +7124,13 @@ export interface paths {
          */
         put: operations["tunnel.open_tunnel"];
         post?: never;
-        delete?: never;
+        /**
+         * Turn off your own tunnel
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Stops your own tunnel and saves it as off. Any caller the login gate lets in may turn it off, agents included: turning it off only narrows who can reach this computer. It never touches DorkOS managed remote access, which has its own close. A request over plain `http` from another device on your network is refused (`not_from_wifi`).
+         */
+        delete: operations["tunnel.delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7107,7 +7143,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Read this computer’s settings
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The settings the app shows, with this server’s version and what is running. A few fields describe the caller rather than the server (`isLocalCaller`, `onTrustedConnection`, `callerRoute`), so the answer is never cached. The MCP token is never in it: only `POST /api/config/mcp/reveal-token` shows it. Any caller the login gate lets in may read it.
+         */
+        get: operations["config.get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7120,6 +7162,70 @@ export interface paths {
          *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
          */
         patch: operations["config.update"];
+        trace?: never;
+    };
+    "/api/templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an agent template
+         * @description Removes a template you added. Built-in templates stay. Any caller the login gate lets in may remove one. A request over plain `http` from another device on your network is refused (`not_from_wifi`).
+         */
+        delete: operations["templates.delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find the workspace that holds a path
+         * @description The workspace whose folder holds an absolute path, such as a chat’s folder, or `null` when none does. Any caller the login gate lets in may read it.
+         */
+        get: operations["workspaces.getLookup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one workspace
+         * @description One workspace by its id. Any caller the login gate lets in may read it.
+         */
+        get: operations["workspaces.get"];
+        put?: never;
+        post?: never;
+        /**
+         * Confirm a lasting access or account change
+         * @description The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
+         */
+        delete: operations["workspaces.delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/config/mcp/reveal-token": {
@@ -7269,26 +7375,6 @@ export interface paths {
          */
         post: operations["connectors.createMiniAppAccessDecision"];
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/workspaces/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Confirm a lasting access or account change
-         * @description The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
-         */
-        delete: operations["workspaces.delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -10685,6 +10771,126 @@ export interface paths {
         put?: never;
         /** Download an Ollama model (SSE) */
         post: operations["runtimes.createOpencodeOllamaPull"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/remote-access/closures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close managed remote access now
+         * @description Closes DorkOS managed remote access at once: new requests are refused, and requests already running get a short time to finish. It changes no choice and no consent, so it may be opened again later. Any caller the login gate lets in may close it, agents included: closing only narrows who can reach this computer. A request over plain `http` from another device on your network is refused (`not_from_wifi`). Answers the full remote access report.
+         */
+        post: operations["remoteAccess.createClosures"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/remote-access/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw managed remote access
+         * @description Turns managed remote access off here and asks DorkOS Cloud to forget this computer. Only the install’s owner, using the app at this computer or over an encrypted link, may withdraw it: never an agent, an approval token or an API key. It works with login or Cloud down. Answers once the local part is done; Cloud’s answer arrives on `GET /api/events` as `tunnel_status`. A request over plain `http` from another device on your network is refused (`not_from_wifi`).
+         */
+        post: operations["remoteAccess.createWithdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List an agent folder’s MCP servers
+         * @description The MCP servers one runtime has for a folder: live from the runtime when it reports them, otherwise from the folder’s `.mcp.json` for Claude Code, and none for any other runtime. Any caller the login gate lets in may read it, for a folder inside the ones DorkOS may use.
+         */
+        get: operations["mcpConfig.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sign-in-landings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read how a sign-in to a service ended
+         * @description The record a sign-in to an MCP server or OpenRouter left when it finished: which service, whether it connected, and where to go back to. The record lives a short while. Only a request from the computer DorkOS runs on may call it; any other is refused (`operator_only`).
+         */
+        get: operations["signInLandings.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sign-in-landings/{id}/retries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a sign-in to a service again
+         * @description Starts the same sign-in once more from its landing page. Answers the new sign-in link to open, or `connected` when it is already signed in. Only a request from the computer DorkOS runs on may call it; any other is refused (`operator_only`).
+         */
+        post: operations["signInLandings.createRetries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/person-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm it’s you at this computer
+         * @description The owner’s password, asked once when the app at this computer has no sign-in and an action needs the person (`person_session_required`). A match sets a long-lived sign-in cookie that works only at this computer, and answers the person proof the app sends beside it in `x-dorkos-person`. Only a request from this computer, from the app’s own page or no page, naming no agent and carrying no key or approval token, may ask. Wrong passwords are limited for every caller at once.
+         */
+        post: operations["personSession.create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16612,6 +16818,675 @@ export interface components {
             /** @description A write is in progress next to it, so it cannot be acted on now. */
             busy: boolean;
         };
+        ServerConfig: {
+            /** @description Current server version */
+            version: string;
+            /** @description Latest available version from npm, or null if dev mode or unknown */
+            latestVersion: string | null;
+            /** @description Whether the server is running a development build */
+            isDevMode: boolean;
+            /**
+             * @description What this server is: a person`s own computer, a hub (their own DorkOS in the cloud), where the settings that only make sense on a computer do not apply, or an agent computer (a sealed machine where a hub`s agents work, which serves no person). Absent from an older server, which is a computer
+             * @enum {string}
+             */
+            serverRole?: "computer" | "hub" | "agent-computer";
+            /** @description Whether THIS request reached DorkOS from the machine it runs on. The one field here that describes the caller rather than the server: it is answered per request by the same predicate that guards the loopback-only connect endpoints (`lib/caller-authority.ts`), so a client can be told in advance what those endpoints would do instead of discovering it from a 403. False for a phone or any browser arriving over the tunnel, over the LAN, or through a reverse proxy. True whenever `DORKOS_ALLOW_INSECURE_BIND` is set, because under that flag those endpoints accept */
+            isLocalCaller: boolean;
+            /** @description Whether THIS request reached DorkOS at the machine it runs on or over an encrypted connection (the own tunnel or managed remote access; DorkOS`s own https listener counts only on a test home for now. Decided by the listener, never a header). Where it is true, the owner may change the front-door settings and the session relay, as at the desk. False over a plain-`http` network sign-in and a bare network bind. Absent from an older server */
+            onTrustedConnection?: boolean;
+            approvalAnswerContext?: {
+                answerNeedsStepUp: boolean;
+                answeringFrom?: string;
+                onWifi: boolean;
+            };
+            /**
+             * @description The way THIS request reached DorkOS, as the server classified it: `local` at the computer DorkOS runs on, `wifi` over the network listener (any network this computer is on, wired or wireless, or a VPN such as Tailscale), and so on. Read only. A network request answers approvals with Allow once or Deny, never Always allow, so the app hides that choice there. Null for the relay; absent from an older server
+             * @enum {string|null}
+             */
+            callerRoute?: "local" | "wifi" | "tunnel" | "managed" | "network" | "hub" | null;
+            /** @description How much room this computer has right now, for the Team view: the cap on chats agents may run at once, the one-minute load average (null where the system reports none) and the free bytes on the DorkOS data disk (null when it cannot be read). Absent from an older server */
+            capacity?: {
+                maxAgentChats: number;
+                loadAverage: number | null;
+                freeDiskBytes: number | null;
+            };
+            /** @description Whether an automatic account move may put agent work on a runtime's main sign-in (`runtimes.agentsUseMainSignIn`, DOR-5190). Off by default: the main sign-in is kept for the person's own work. Only a person changes it, through PATCH. Absent from an older server */
+            agentsUseMainSignIn?: boolean;
+            /** @description Versions the user has dismissed upgrade notifications for */
+            dismissedUpgradeVersions: string[];
+            /** @description Feature-promo ids the user has waved away. Server-held rather than per-browser, so dismissing a card on one device settles it on all of them */
+            dismissedPromoIds: string[];
+            notifications: {
+                /**
+                 * @default {
+                 *       "phoneAfterMinutes": 2
+                 *     }
+                 */
+                escalation: {
+                    /** @default 2 */
+                    phoneAfterMinutes: 1 | 2 | 5 | 15 | "never";
+                };
+                /**
+                 * @default {
+                 *       "knock": true,
+                 *       "allClear": true,
+                 *       "turnEnd": false
+                 *     }
+                 */
+                sounds: {
+                    /** @default true */
+                    knock: boolean;
+                    /** @default true */
+                    allClear: boolean;
+                    /** @default false */
+                    turnEnd: boolean;
+                };
+                /** @default true */
+                notifyOnTurnCompleteWhileAway: boolean;
+                /** @default false */
+                browserPermissionPrimerDismissed: boolean;
+            };
+            port: number;
+            /** @description This server`s own addresses beyond loopback, right now: its live tunnel origins, its network origins while network access is open, and a serving hub`s own address. The canvas browser reads them so a frame naming this server by one of them gets no same-origin powers. Absent from an older server */
+            ownOrigins?: string[];
+            uptime: number;
+            workingDirectory: string;
+            nodeVersion: string;
+            /** @description Host operating system and architecture, e.g. "darwin-arm64" */
+            platform: string;
+            /** @description Agent runtimes configured on the host, e.g. ["claude-code", "codex"] */
+            runtimes: string[];
+            /** @description Which Claude Code account new work runs on, and the accounts registered here (spec claude-code-accounts) */
+            claudeCode?: {
+                /** @description The Claude config directory a NEW session will run and bill on, already resolved. The client cannot compute this: it is the configured account, else the server process's inherited $CLAUDE_CONFIG_DIR, else ~/.claude */
+                resolvedAccount: string;
+                /** @description True when resolvedAccount was INHERITED (from $CLAUDE_CONFIG_DIR, else ~/.claude) because no account is configured; false when a person chose it. Lets the UI show the resolved default instead of an empty field */
+                inherited: boolean;
+                /** @description The Claude accounts the operator has registered */
+                accounts: {
+                    /** @description The registry id agents and session launch hints reference this account by, or null for a row DorkOS synthesized to describe an unregistered root (the inherited $CLAUDE_CONFIG_DIR, ~/.claude). A null row is display-only — nothing can point at it until the operator registers it */
+                    id: string | null;
+                    /** @description Absolute path of the account's Claude config directory */
+                    path: string;
+                    /** @description What the operator calls this account, or null if unnamed */
+                    label: string | null;
+                    /** @description The color DorkOS draws this account's dot and badge in, as lowercase #rrggbb: the stored color, else the default for the account's position in the list */
+                    color: string;
+                    /** @description True when `color` is the default for its position rather than a color the operator stored. A write sends `color: null` for such a row so it keeps following the palette */
+                    colorIsDefault: boolean;
+                    /** @description Whether DorkOS can currently find a Claude account here — the directory exists AND holds a `projects/` directory (the structural check, spec claude-code-accounts D4). Deliberately not named `exists`: a directory that exists without `projects/` reports false. False means it contributes no sessions */
+                    isAccountRoot: boolean;
+                    /** @description The projects this account may work in ("Only for client-app"), or null for any project (spec flow-multiproject §8). Change it with PUT /api/runtimes/claude-code/accounts/:id/only-projects, never by writing it back through PATCH /api/config. Absent on a server too old to report it */
+                    onlyProjects?: components["schemas"]["ProjectRef"][] | null;
+                    /** @description True when DorkOS never moves a room agent to this account on its own (a person still may). Absent otherwise, and on a server too old to report it. Change it with PUT /api/runtimes/claude-code/accounts/:id/no-auto-move */
+                    noAutoMove?: boolean;
+                    /** @description True when a person let agents start chats on this account by naming it, while no mini app such as Flow decides (DOR-5033). Absent otherwise, and on a server too old to report it. Change it with PUT /api/runtimes/claude-code/accounts/:id/agents-may-pick */
+                    agentsMayPick?: boolean;
+                    /** @description True for this computer's main sign-in: the row `default` names, or another row on its folder. Agents never pick it, whatever `agentsMayPick` says (DOR-5033). Absent otherwise */
+                    isDefault?: boolean;
+                }[];
+                /** @description The color the operator chose for the standalone default account (this computer's own Claude sign-in when no registered account has its folder), as lowercase #rrggbb, or null when it shows the default for its position. Ignored while a registered account has the default folder: that account's own color wins. Absent on a server too old to report it */
+                defaultAccountColor?: string | null;
+                /** @description The color the default account is drawn in, as lowercase #rrggbb, decided by the server: the registered account that has the default folder's own color, else defaultAccountColor, else the default for its position. Draw this rather than re-deriving it. Absent when the config could not be read, or on a server too old to report it */
+                defaultAccountResolvedColor?: string;
+                /** @description Which row new sessions run on, decided by the server: the id of the registered account whose folder resolvedAccount is (compared by real path, so a trailing slash, a symlink or a ~ spelling still matches), or 'default' when no registered account has that folder and it is the standalone default's own folder. Mark this row as in use rather than comparing paths. Absent when the config could not be read, when an inherited $CLAUDE_CONFIG_DIR names a folder nobody registered (no row stands for it), or on a server too old to report it */
+                resolvedAccountId?: string;
+                /** @description Present only when the server process's own $CLAUDE_CONFIG_DIR decides where new sessions run (no default account is chosen) AND no row stands for that folder, so resolvedAccountId is absent: the variable and the folder it names. A launch-only override: the default account (Main) never follows it (shared account contract rev 6d) */
+                launchOverride?: {
+                    /** @enum {string} */
+                    env: "CLAUDE_CONFIG_DIR";
+                    path: string;
+                };
+                /** @description The projects Main (this computer's own Claude sign-in, id `default`) may work in, or null for any project (spec flow-multiproject §8). Absent on a server too old to report it */
+                defaultAccountOnlyProjects?: components["schemas"]["ProjectRef"][] | null;
+                /** @description Each project that limits which accounts may work in it, by project name (spec flow-multiproject §8). A project that is not listed allows every account. Change it with PUT /api/runtimes/claude-code/project-accounts. Absent on a server too old to report it */
+                projectAccounts?: {
+                    project: components["schemas"]["ProjectRef"];
+                    /** @description The account ids that may work in this project; `default` is Main */
+                    allow: string[];
+                }[];
+                /** @description True when the account registry could NOT be read (the config store threw, or was consulted before it was initialized), so `accounts` is empty because nothing could be learned rather than because nothing is registered. Absent means the list is an answer. A client must not judge an agent or session account reference against an unavailable registry — an override that cannot be verified is unknown, never wrong */
+                accountsUnavailable?: boolean;
+                /** @description Whether Claude Code agents stay warm between messages (`runtimes.claudeCode.persistentSession`). Read here because the setting graduated out of Settings → Experiments and its switch now lives in the Control Center, which needs the current value to show it — the value is written through PATCH /api/config as before. */
+                persistentSession?: boolean;
+                /** @description The DorkOS credits entry in the Runs on list (ADR 261001-000811). Present only while Claude Code declares credits support */
+                credits?: {
+                    /**
+                     * @description The id an agent, a project rule or a session launch hint names DorkOS credits by. Never a registry row
+                     * @enum {string}
+                     */
+                    id: "dorkos-credits";
+                    /** @description The DorkOS-owned folder a credits session's transcript lives in, so a session's account root can be named. Never launched without the credits token */
+                    path: string;
+                    /** @description Whether credits can be chosen right now: this computer is linked to a DorkOS account and credits are not switched off. A session already set to credits is refused while this is false, never moved */
+                    available: boolean;
+                    /** @description Whether new Claude Code work runs on credits when nothing more specific names an account. `resolvedAccountId` is `dorkos-credits` then */
+                    isDefault: boolean;
+                    /**
+                     * @description Who made credits the default: `default` when DorkOS filled a gap on a new link, `user` when a person chose it. Absent when credits are not the default
+                     * @enum {string}
+                     */
+                    chosenBy?: "default" | "user";
+                    /** @description The ids of agents a person allowed onto credits in the app. An agent whose own file names `dorkos-credits` runs on credits only when its id is here; otherwise the file's pick is ignored and the agent runs on the next rule */
+                    allowedAgents: string[];
+                };
+            };
+            executionDefaults?: components["schemas"]["ExecutionDefaults"];
+            claudeCliPath: string | null;
+            tunnel: components["schemas"]["TunnelStatus"] & {
+                /** @description What the user's setting says (`tunnel.enabled`), which is not always what is running: `enabled` only moves when a tunnel is actually opened or closed */
+                enabledInConfig?: boolean;
+            };
+            /** @description The Remote Access switch (DOR-3650). Absent from an older server, which a client reads as on */
+            remoteAccess?: {
+                /** @description The `remoteAccess.enabled` setting. Off refuses every request from another device at the server, on its next request; this computer is never refused */
+                enabled: boolean;
+            };
+            /** @description Tasks scheduler feature state */
+            tasks?: {
+                /** @description Whether the Tasks scheduler is enabled */
+                enabled: boolean;
+                /** @description What the user's setting says (`scheduler.enabled`), which is not always what is running. The subsystem is only started once, at boot, so a change here shows up in `enabled` at the next restart — or never, while `lockedByEnv` is true */
+                enabledInConfig?: boolean;
+                /** @description True when `DORKOS_TASKS_ENABLED` is set in the server environment. That variable wins over the setting, so a client should not offer to change it */
+                lockedByEnv?: boolean;
+                /** @description Initialization error message, if scheduler failed to start */
+                initError?: string;
+            };
+            /** @description Relay message bus feature state */
+            relay?: {
+                /** @description Whether the Relay message bus is enabled */
+                enabled: boolean;
+                /** @description What the user's setting says (`relay.enabled`), which is not always what is running. The subsystem is only started once, at boot, so a change here shows up in `enabled` at the next restart — or never, while `lockedByEnv` is true */
+                enabledInConfig?: boolean;
+                /** @description True when `DORKOS_RELAY_ENABLED` is set in the server environment. That variable wins over the setting, so a client should not offer to change it */
+                lockedByEnv?: boolean;
+                /** @description Initialization error message, if relay failed to start */
+                initError?: string;
+            };
+            /** @description To-dos feature state. Absent from an older server, which a client reads as off */
+            todos?: {
+                /** @description Whether the to-do routes are mounted (`DORKOS_TODOS_ENABLED`). Read once, at boot */
+                enabled: boolean;
+            };
+            /** @description Browser discovery feature state. Absent means off */
+            yourBrowser?: {
+                /** @description Whether browser discovery is enabled (`DORKOS_YOUR_BROWSER_ENABLED`). Read once at boot */
+                enabled: boolean;
+            };
+            /** @description Task scheduler configuration */
+            scheduler?: {
+                /** @description Maximum concurrent task runs (1-10) */
+                maxConcurrentRuns: number;
+                /** @description Number of task run history records to retain */
+                retentionCount: number;
+            };
+            /** @description Logging configuration */
+            logging?: {
+                /** @description Log verbosity level (fatal, error, warn, info, debug, trace) */
+                level: string;
+                /** @description Maximum log file size in KB before rotation */
+                maxLogSizeKb: number;
+                /** @description Number of rotated log files to retain */
+                maxLogFiles: number;
+            };
+            /** @description Server boundary path (home directory or configured boundary) */
+            boundary: string;
+            /** @description Data directory path (~/.dork or configured DORK_HOME) */
+            dorkHome: string;
+            /** @description Mesh agent discovery feature state */
+            mesh?: {
+                /** @description Whether the Mesh agent discovery subsystem is enabled */
+                enabled: boolean;
+                /** @description User-configured scan roots for agent discovery */
+                scanRoots?: string[];
+                /** @description Initialization error message, if mesh failed to start */
+                initError?: string;
+            };
+            /** @description First-time user onboarding state */
+            onboarding?: {
+                /** @description Steps the user has completed */
+                completedSteps: string[];
+                /** @description Steps the user has skipped */
+                skippedSteps: string[];
+                /** @description ISO timestamp when onboarding was started */
+                startedAt: string | null;
+                /** @description ISO timestamp when onboarding was dismissed */
+                dismissedAt: string | null;
+                /** @description ISO timestamp when onboarding was completed (finish line reached) */
+                completedAt: string | null;
+                /** @description ISO timestamp when first-run setup decided the default runtime. Non-null means that decision is closed and is never made again. */
+                runtimeDefaultSetAt: string | null;
+                /**
+                 * @description The first-run path the person picked: their DorkOS account, their own AI, or no account yet. Null until they pick.
+                 * @enum {string|null}
+                 */
+                firstRunPath: "dorkos" | "own" | "none" | null;
+                /** @description The #team entry DorkBot's first-run welcome was posted as, or null. */
+                welcomeEntryId: string | null;
+                /** @description The default runtime before the first-run path was picked, kept so another pick can undo it. */
+                priorRuntime: string | null;
+            };
+            /** @description DorkBot living-tour state (DOR-419) */
+            tours?: {
+                /** @description Tours the user has run */
+                seen: string[];
+                /** @description Occasion tours the user declined */
+                declined: string[];
+            };
+            /** @description What the user told DorkOS about themselves (spec user-profile-onboarding). Local-only; never included in any telemetry payload. */
+            profile?: {
+                /** @description What kind of work the user does (free-form; canon suggested) */
+                roles: string[];
+                /** @description Tools/services the user works with (e.g. "Gmail") */
+                tools: string[];
+                /** @description What the user likes to be called, or null */
+                displayName: string | null;
+                /** @description ISO timestamp when the one-time existing-user role prompt was dismissed, or null */
+                rolePromptDismissedAt: string | null;
+                /** @description ISO timestamp when the one-time name-and-handle question was closed (saved or skipped), or null */
+                identityPromptDismissedAt: string | null;
+                /** @description The person's IANA time zone, or null until the app has told the server one */
+                timezone?: string | null;
+                /** @description Working hours, or null for Monday to Friday, 09:00 to 17:00 */
+                workingHours?: {
+                    /** @description Working days, 0 = Sunday */
+                    days: number[];
+                    /** @description Start of the working day, HH:MM */
+                    start: string;
+                    /** @description End of the working day, HH:MM */
+                    end: string;
+                } | null;
+                /** @description That the person is away, or null */
+                away?: {
+                    /** @description ISO timestamp they are back */
+                    until: string | null;
+                    /** @description A short note */
+                    note?: string;
+                } | null;
+            };
+            /** @description Agent creation and defaults configuration */
+            agents?: {
+                /** @description Default directory for agent workspaces */
+                defaultDirectory: string;
+                /** @description Slug of the default agent to launch after onboarding */
+                defaultAgent: string;
+            };
+            /** @description External MCP server access control status */
+            mcp?: {
+                /** @description Whether the external MCP server accepts requests */
+                enabled: boolean;
+                /** @description True when MCP access is gated (MCP_API_KEY env var or per-user API keys) */
+                authConfigured: boolean;
+                /**
+                 * @description How MCP access is secured: 'env' (MCP_API_KEY override), 'user-keys' (per-user Better Auth API keys), 'local-token' (login off, no MCP_API_KEY — gated by the per-instance local token), or 'none' (the degenerate can't-generate fallback)
+                 * @enum {string}
+                 */
+                authSource: "env" | "user-keys" | "none" | "local-token";
+                /** @description Full URL of the external MCP endpoint */
+                endpoint: string;
+                rateLimit: {
+                    enabled: boolean;
+                    maxPerWindow: number;
+                    windowSecs: number;
+                };
+            };
+            /** @description Telemetry consent state (shared per-channel namespace) */
+            telemetry?: {
+                /** @description True once the user has explicitly chosen (banner stops appearing) */
+                userHasDecided: boolean;
+                /** @description Whether the marketplace install-events channel is on (Tier 1, anonymous, opt-out, default true) */
+                install: boolean;
+                /** @description Whether the daily anonymous heartbeat channel is on (Tier 1, anonymous, opt-out, default true) */
+                heartbeat: boolean;
+                /** @description Whether the crash/error-report channel is opted in */
+                errorReporting: boolean;
+                /** @description DorkOS version whose consent notice this install last saw, or null */
+                lastPromptedVersion?: string | null;
+                /** @description Whether the anonymous feature-usage events channel is on (Tier 1, anonymous, opt-out, default true) */
+                usage?: boolean;
+                /** @description Whether linking this install to a DorkOS account also merges its anonymous usage history onto the account person (Tier 2, opt-in, default false; set in the account-link flow) */
+                linkAnalyticsToAccount?: boolean;
+                /** @description Whether the AI-run metadata bridge is on (Tier 2, opt-in, default false): per-turn model/token/timing/cost, never content */
+                aiMetadata?: boolean;
+            };
+            /** @description Local login (Better Auth) state */
+            auth?: {
+                /** @description "Ask for a password on this computer too": whether a request from this computer needs a sign-in. Another device always needs one, whatever this says */
+                enabled: boolean;
+                /** @description The owner account's email, or `null` when nobody has registered yet. Turning login on asks the owner to sign in as this address when an owner exists, and offers to create one when it is `null` */
+                ownerEmail?: string | null;
+            };
+            /** @description The two engaged-window ceilings, so the cockpit can describe the `engaged` response mode with the numbers actually in force (spec `rooms` §9.2), plus the five automatic-reply limits Settings offers (DOR-1430). The five are optional so a client can tell an older server that has no such panel from a server reporting a limit of zero */
+            rooms?: {
+                /** @description How long an agent on the `engaged` response mode keeps answering after it was @mentioned, in minutes. Read-only here: the cockpit states this number in the words it uses to describe the mode, and an operator who changed it would otherwise be shown a sentence that is false. `0` means the window never opens and `engaged` behaves like `mention-only` */
+                engagedWindowMinutes: number;
+                /** @description How many messages by other members close that same window, whichever ceiling runs out first. Read-only here, for the same reason. `0` means the window never opens */
+                engagedWindowPosts: number;
+                /** @description Whether automatic replies are limited at all. `false` means agents may answer each other until a person presses Stop. Writable from Settings */
+                turnLimitsEnabled?: boolean;
+                /** @description How many replies in a row agents may send each other before the room stops them. Writable from Settings */
+                maxAgentDepth?: number;
+                /** @description How many TURNS any ONE agent may take in a single back-and-forth. Progress notes it posts mid-turn belong to that turn and do not count extra; posts with no turn behind them count one each. Writable from Settings */
+                maxTurnsPerAgentPerCascade?: number;
+                /** @description The most automatic replies any one room may run in an hour */
+                maxAutomaticTurnsPerRoomPerHour?: number;
+                /** @description The most automatic replies this DorkOS may run in an hour, across every room. The one limit no room may override */
+                maxAutomaticTurnsTotalPerHour?: number;
+                /** @description How many conversations one agent may work in at the same time. A message that finds the agent at this limit waits for one of its turns to finish. Never more than one turn per room, whatever this says. Writable from Settings */
+                maxConcurrentTurnsPerAgent?: number;
+            };
+            /** @description What agents may say when you come back after an absence (spec `team-room-home` D5.2). A server that does not report this block has no such setting, and a client must not offer the switch */
+            welcomeBack?: {
+                /** @description Whether agents may post to your team channel when you come back after being away. One of the two fields of this block the cockpit may write */
+                enabled: boolean;
+                /** @description Whether a greeting may also carry a next-step offer. Writable from the cockpit, and on by default: an offer is the one part of a return that costs a model turn, because asking the agent is the only honest way to learn whether it has one, so the switch states that cost and turning it off is never undone by an upgrade or a reset */
+                offersEnabled: boolean;
+                /** @description How long you have to be away before coming back counts as a return, in minutes. Read-only here: the cockpit states this number in the sentence describing the switch, and an operator who changed it would otherwise be shown something false about their own install */
+                absenceThresholdMinutes: number;
+                /** @description The most posts one return may produce, however many agents qualify. Read-only here, for the same reason. `0` silences the posts while leaving the feature on */
+                maxPosts: number;
+            };
+            /** @description Right-panel workbench configuration */
+            workbench?: {
+                /** @description Extension → canvas-viewer overrides for the mime→viewer registry (workbench D7) */
+                defaultViewers: {
+                    [key: string]: string;
+                };
+                /** @description Auto-open a diff review when the attached agent edits a file (DOR-212) */
+                autoOpenDiff?: boolean;
+            };
+            /** @description Cockpit UI preferences surfaced to the client */
+            ui?: {
+                sidebar: {
+                    /** @default [] */
+                    pinned: ({
+                        /** @enum {string} */
+                        kind: "agent";
+                        path: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "room";
+                        roomId: string;
+                    })[];
+                    /** @default [] */
+                    groups: {
+                        id: string;
+                        name: string;
+                        /** @default [] */
+                        items: ({
+                            /** @enum {string} */
+                            kind: "agent";
+                            path: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "room";
+                            roomId: string;
+                        })[];
+                        /**
+                         * @default manual
+                         * @enum {string}
+                         */
+                        sortMode: "manual" | "recent" | "name";
+                        /** @default false */
+                        collapsed: boolean;
+                        /**
+                         * @default all
+                         * @enum {string}
+                         */
+                        displayFilter: "all" | "active" | "attention";
+                        /** @default false */
+                        muted: boolean;
+                        /**
+                         * @default manual
+                         * @enum {string}
+                         */
+                        kind: "manual" | "smart";
+                        rules?: {
+                            runtimes?: string[];
+                            namespaces?: string[];
+                            statuses?: ("needs-attention" | "active" | "idle" | "fresh" | "inactive")[];
+                            lastActiveWithinMs?: number;
+                            pathPrefix?: string;
+                        };
+                    }[];
+                    /** @default {} */
+                    sections: {
+                        now?: {
+                            /** @default false */
+                            collapsed: boolean;
+                            /** @enum {string} */
+                            sortMode?: "manual" | "name" | "recent";
+                            /** @enum {string} */
+                            displayFilter?: "all" | "active" | "attention";
+                        };
+                        today?: {
+                            /** @default false */
+                            collapsed: boolean;
+                            /** @enum {string} */
+                            sortMode?: "manual" | "name" | "recent";
+                            /** @enum {string} */
+                            displayFilter?: "all" | "active" | "attention";
+                        };
+                        "getting-started"?: {
+                            /** @default false */
+                            collapsed: boolean;
+                            /** @enum {string} */
+                            sortMode?: "manual" | "name" | "recent";
+                            /** @enum {string} */
+                            displayFilter?: "all" | "active" | "attention";
+                        };
+                        pins?: {
+                            /** @default false */
+                            collapsed: boolean;
+                            /** @enum {string} */
+                            sortMode?: "manual" | "name" | "recent";
+                            /** @enum {string} */
+                            displayFilter?: "all" | "active" | "attention";
+                        };
+                        channels?: {
+                            /** @default false */
+                            collapsed: boolean;
+                            /** @enum {string} */
+                            sortMode?: "manual" | "name" | "recent";
+                            /** @enum {string} */
+                            displayFilter?: "all" | "active" | "attention";
+                        };
+                        dms?: {
+                            /** @default false */
+                            collapsed: boolean;
+                            /** @enum {string} */
+                            sortMode?: "manual" | "name" | "recent";
+                            /** @enum {string} */
+                            displayFilter?: "all" | "active" | "attention";
+                        };
+                        agents?: {
+                            /** @default false */
+                            collapsed: boolean;
+                            /** @enum {string} */
+                            sortMode?: "manual" | "name" | "recent";
+                            /** @enum {string} */
+                            displayFilter?: "all" | "active" | "attention";
+                        };
+                        addons?: {
+                            /** @default false */
+                            collapsed: boolean;
+                            /** @enum {string} */
+                            sortMode?: "manual" | "name" | "recent";
+                            /** @enum {string} */
+                            displayFilter?: "all" | "active" | "attention";
+                        };
+                        threads?: {
+                            /** @default false */
+                            collapsed: boolean;
+                            /** @enum {string} */
+                            sortMode?: "manual" | "name" | "recent";
+                            /** @enum {string} */
+                            displayFilter?: "all" | "active" | "attention";
+                        };
+                        recents?: {
+                            /** @default false */
+                            collapsed: boolean;
+                            /** @enum {string} */
+                            sortMode?: "manual" | "name" | "recent";
+                            /** @enum {string} */
+                            displayFilter?: "all" | "active" | "attention";
+                        };
+                    };
+                    /** @default [] */
+                    muted: ({
+                        /** @enum {string} */
+                        kind: "agent";
+                        path: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "room";
+                        roomId: string;
+                    })[];
+                    pinnedApps?: string[];
+                    /**
+                     * @default {
+                     *       "retired": []
+                     *     }
+                     */
+                    gettingStarted: {
+                        /** @default [] */
+                        retired: string[];
+                    };
+                    /** @default {} */
+                    digest: {
+                        lastShownDate?: string;
+                    };
+                };
+                shapes: {
+                    /** @default null */
+                    active: string | null;
+                    /** @default {} */
+                    agentDefaults: {
+                        [key: string]: string;
+                    };
+                    /** @default false */
+                    autoFollowAgent: boolean;
+                };
+                statusBar: {
+                    /** @default [] */
+                    pins: ("cwd" | "git" | "runtime" | "model" | "context" | "usage" | "permission" | "plan")[];
+                };
+                composer: {
+                    /** @default true */
+                    richText: boolean;
+                };
+                panelTabs: {
+                    /**
+                     * @default {
+                     *       "agents": [],
+                     *       "rooms": [],
+                     *       "pages": []
+                     *     }
+                     */
+                    show: {
+                        /** @default [] */
+                        agents: string[];
+                        /** @default [] */
+                        rooms: string[];
+                        /** @default [] */
+                        pages: string[];
+                    };
+                    /**
+                     * @default {
+                     *       "agents": [],
+                     *       "rooms": [],
+                     *       "pages": []
+                     *     }
+                     */
+                    hide: {
+                        /** @default [] */
+                        agents: string[];
+                        /** @default [] */
+                        rooms: string[];
+                        /** @default [] */
+                        pages: string[];
+                    };
+                    tab: string;
+                }[];
+                /** @description When this person saw the notice that agents work without asking (ISO 8601), or null when they have not. Gates the notice only; it grants nothing */
+                trustNoticeSeenAt: string | null;
+                /** @description Whether a chat with one agent reads like a direct message, for everyone using this DorkOS. On by default */
+                dmView?: boolean;
+                /** @description Whether the working session behind a chat can be opened, for everyone using this DorkOS: its model, account and context. Off by default */
+                showSessions?: boolean;
+            };
+            /** @description Company certificates the desktop app trusts */
+            network?: {
+                /** @description The `network.extraCaCertsPath` setting: the company certificate bundle the desktop app trusts, or null. Applies after a restart */
+                extraCaCertsPath: string | null;
+                companyCertificates: components["schemas"]["CompanyCertificatesStatus"];
+            };
+            /** @description The official DorkOS space this install offers to join, even with the spaces experiment off (spec official-community-space D4). Null while no usable link is configured, which hides every official-space prompt */
+            officialSpace?: {
+                url: string;
+            } | null;
+            /** @description The permission preset; the full picture is GET /api/permissions */
+            permissions?: {
+                /**
+                 * @description The permission preset every area starts from: 'trusted' or 'careful' ('balanced' and 'full' are older choices still read). null reads as 'trusted'
+                 * @enum {string|null}
+                 */
+                preset: "careful" | "balanced" | "full" | "trusted" | null;
+                /** @description Connection ids the once-per-install Trusted step shared with every agent because nobody held access to them. The one-time trust notice names them */
+                sharedAtUpgrade?: string[];
+            };
+            /** @description The staged opt-ins Settings → Experiments offers, already resolved, in the order to show them. An EMPTY array is a normal answer — it means every experiment has graduated or been withdrawn. A server that omits the block has no Experiments section at all */
+            experiments?: components["schemas"]["ExperimentState"][];
+        };
+        /** @description What a new session starts with — the runtime, and the model and effort per runtime (spec execution-defaults) */
+        ExecutionDefaults: {
+            /** @description Runtime a new session starts on when nothing else picks one (runtimes.default) */
+            runtime: string;
+            /** @description How much a new session may do without asking, on every runtime with no answer of its own (runtimes.defaultTrustStop). Null = the runtime decides */
+            trustStop: components["schemas"]["PermissionStop"] | null;
+            /** @description One entry per runtime that has a config section */
+            perRuntime: {
+                /** @description Runtime type id, e.g. "claude-code" */
+                runtime: string;
+                /** @description Model a new session on this runtime starts on, in the runtime's own id space. Null = the runtime chooses */
+                model: string | null;
+                /** @description Reasoning effort a new session on this runtime starts at. Null = the runtime chooses, and always null for a runtime with no effort at its API */
+                effort: components["schemas"]["EffortLevel"] | null;
+                /** @description Whether this runtime can honor a reasoning effort at all */
+                supportsEffort: boolean;
+                /** @description Trust stop a new session on this runtime starts at, overriding the global one. Null = use the global setting */
+                trustStop: components["schemas"]["PermissionStop"] | null;
+            }[];
+        };
+        /** @description What the desktop app loaded when this server started (DOR-3361). Null when the desktop app does not run this server, which is the only place the setting applies */
+        CompanyCertificatesStatus: {
+            /**
+             * @description `added` when the file loaded; `unreadable` or `empty` when it was skipped; `ignored-env` when NODE_EXTRA_CA_CERTS is set but no file was chosen; `not-set` otherwise
+             * @enum {string}
+             */
+            outcome: "not-set" | "native" | "ignored-env" | "added" | "unreadable" | "empty";
+            /** @description Certificates added at start-up */
+            added: number;
+            /** @description The file the setting named at start-up, or null when none was set */
+            path: string | null;
+        } | null;
+        ExperimentState: {
+            /** @description Dot-path of the boolean setting this switch writes, e.g. "runtimes.claudeCode.persistentSession". Also the entry identity: the client splits it into the nested PATCH /api/config body */
+            key: string;
+            /** @description What the experiment is called, in plain words */
+            title: string;
+            /** @description What turning it on does for the person. Benefit first */
+            description: string;
+            /** @description What it costs them — memory, spend, exposure — when there is a real cost worth stating. Absent when there is not */
+            costNote?: string;
+            /** @description Whether it is on right now. When `lockedByEnv` is true this is the environment variable's answer, not the setting's, so the switch reports reality instead of an inert preference */
+            enabled: boolean;
+            /** @description True when an environment variable on this machine decides the experiment instead of the setting. The client shows the position and disables the switch */
+            lockedByEnv: boolean;
+            /** @description The variable doing the deciding, present only while `lockedByEnv` is true — so the disabled switch can name what to unset instead of leaving a dead end */
+            envOverride?: string;
+        };
         AdapterTestRequest: {
             type: string;
             config: {
@@ -17698,8 +18573,42 @@ export interface components {
             /** @description The path below the app, e.g. `/videos/intro.mp4`. No query, no empty, `.` or `..` part, and no `%`, `\`, `#` or control character. */
             path: string;
         };
+        SignInLanding: {
+            id: string;
+            /** @enum {string} */
+            service: "mcp" | "openrouter";
+            serviceName: string;
+            /** @enum {string} */
+            status: "connected" | "failed";
+            /** @enum {string} */
+            reason?: "cancelled" | "expired" | "failed";
+            agentId?: string;
+            resumesConversation: boolean;
+            returnPath?: string;
+            /** @enum {string} */
+            returnSurface: "desktop" | "browser";
+            canRetry: boolean;
+        };
+        SignInRetryResult: {
+            /** @enum {string} */
+            kind: "authorize";
+            /** Format: uri */
+            authorizeUrl: string;
+        } | {
+            /** @enum {string} */
+            kind: "connected";
+        };
     };
     responses: {
+        /** @description 400 `invalid_request`: the input failed its schema. `detail` names the first field; `issues` lists them all. */
+        ValidationProblem: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description 400 `malformed_request`: the body could not be read (broken JSON, a cut-off form). */
         MalformedRequestProblem: {
             headers: {
@@ -17729,15 +18638,6 @@ export interface components {
         };
         /** @description 500 `internal_error`: the server failed; nothing the caller sent was wrong. */
         InternalErrorProblem: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        /** @description 400 `invalid_request`: the input failed its schema. `detail` names the first field; `issues` lists them all. */
-        ValidationProblem: {
             headers: {
                 [name: string]: unknown;
             };
@@ -41701,6 +42601,117 @@ export interface operations {
             };
         };
     };
+    "mcpServers.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The server’s name. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled?: boolean;
+                    excludedAgents?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The server as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        enabled: boolean;
+                        /** @enum {string} */
+                        transport: "stdio" | "http" | "sse";
+                        command?: string;
+                        args?: string[];
+                        url?: string;
+                        env: {
+                            name: string;
+                            secret: boolean;
+                        }[];
+                        headers: {
+                            name: string;
+                            secret: boolean;
+                        }[];
+                        excludedAgents: string[];
+                        addedAt: string;
+                        skippedOn: ("codex" | "opencode")[];
+                        warnings: {
+                            name: string;
+                            note: string;
+                        }[];
+                        reservedName: boolean;
+                    };
+                };
+            };
+            /** @description Nothing to change, or anything besides the two switches (`invalid_request`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Login is on and the request carries no sign-in or key (the login gate’s body); or the app at this computer has no sign-in yet and must confirm it’s you first (`person_session_required`, a problem document) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthRequired"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not the owner using the app at this computer or over an encrypted link (`operator_only`); a change that waits for confirming from a caller with no browser sign-in (`person_only`); or from another device on your network over plain `http` (`not_from_wifi`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No server by that name (`not_found`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description The saved servers could not be read, so nothing changed (`temporarily_unavailable`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "mcp.check_global_tools": {
         parameters: {
             query?: never;
@@ -63523,6 +64534,88 @@ export interface operations {
             };
         };
     };
+    "templates.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                    name: string;
+                    description: string;
+                    source: string;
+                    /** @enum {string} */
+                    category: "general" | "frontend" | "backend" | "library" | "tooling" | "custom";
+                    /** @default [] */
+                    tags?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The template as saved */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        description: string;
+                        source: string;
+                        /** @enum {string} */
+                        category: "general" | "frontend" | "backend" | "library" | "tooling" | "custom";
+                        /** @default false */
+                        builtin: boolean;
+                        /** @default [] */
+                        tags: string[];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            /** @description Login is on and the request carries no sign-in or key (the login gate’s body); or the app at this computer has no sign-in yet and must confirm it’s you first (`person_session_required`, a problem document) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthRequired"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description From another device on your network over plain `http` (`not_from_wifi`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A built-in or added template already has that id (`conflict`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The template could not be saved (`internal_error`) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "shapes.list": {
         parameters: {
             query?: {
@@ -64598,6 +65691,44 @@ export interface operations {
             };
         };
     };
+    "tunnel.getStatus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tunnel’s status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TunnelStatus"];
+                };
+            };
+            /** @description Login is on and the request carries no sign-in or key: the login gate’s body */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthRequired"];
+                };
+            };
+            /** @description The caller presents an agent identity (`person_only`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "tunnel.open_tunnel": {
         parameters: {
             query?: never;
@@ -64642,6 +65773,88 @@ export interface operations {
             };
         };
     };
+    "tunnel.delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tunnel is off */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description Login is on and the request carries no sign-in or key (the login gate’s body); or the app at this computer has no sign-in yet and must confirm it’s you first (`person_session_required`, a problem document) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthRequired"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description From another device on your network over plain `http` (`not_from_wifi`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The tunnel did not stop cleanly, so DorkOS can’t tell whether it is still on (`internal_error`) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "config.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    /** @description Always `no-store`: part of the answer is about this caller. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerConfig"];
+                };
+            };
+            /** @description Login is on and the request carries no sign-in or key: the login gate’s body */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthRequired"];
+                };
+            };
+        };
+    };
     "config.update": {
         parameters: {
             query?: never;
@@ -64654,6 +65867,209 @@ export interface operations {
                 "application/json": {
                     [key: string]: unknown;
                 };
+            };
+        };
+        responses: {
+            /** @description The action completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description This caller cannot change access here */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+        };
+    };
+    "templates.delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The template’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The removed template’s id. */
+                        deleted: string;
+                    };
+                };
+            };
+            /** @description Login is on and the request carries no sign-in or key (the login gate’s body); or the app at this computer has no sign-in yet and must confirm it’s you first (`person_session_required`, a problem document) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthRequired"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A built-in template (`forbidden`), or from another device on your network over plain `http` (`not_from_wifi`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No template you added has that id (`not_found`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The template could not be removed (`internal_error`) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "workspaces.getLookup": {
+        parameters: {
+            query: {
+                /** @description An absolute path. */
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workspace, or `null` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        workspace: components["schemas"]["Workspace"] | null;
+                    };
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            /** @description Login is on and the request carries no sign-in or key: the login gate’s body */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthRequired"];
+                };
+            };
+            /** @description The workspaces could not be read (`internal_error`) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "workspaces.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The workspace’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workspace */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workspace"];
+                };
+            };
+            /** @description Login is on and the request carries no sign-in or key: the login gate’s body */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthRequired"];
+                };
+            };
+            /** @description No workspace has that id (`not_found`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The workspaces could not be read (`internal_error`) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "workspaces.delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
             };
         };
         responses: {
@@ -64998,52 +66414,6 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": Record<string, never>;
-            };
-        };
-        responses: {
-            /** @description The action completed */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description This caller cannot change access here */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "workspaces.delete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
             cookie?: never;
         };
         requestBody?: {
@@ -81034,6 +82404,359 @@ export interface operations {
             };
             /** @description `operator_only`: only the person at this computer can install or download here. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "remoteAccess.createClosures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The remote access report after closing */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoteAccessReport"];
+                };
+            };
+            /** @description Login is on and the request carries no sign-in or key (the login gate’s body); or the app at this computer has no sign-in yet and must confirm it’s you first (`person_session_required`, a problem document) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthRequired"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description From another device on your network over plain `http` (`not_from_wifi`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "remoteAccess.createWithdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The remote access report after withdrawing */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoteAccessReport"];
+                };
+            };
+            /** @description Login is on and the request carries no sign-in or key (the login gate’s body); or the app at this computer has no sign-in yet and must confirm it’s you first (`person_session_required`, a problem document) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthRequired"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: no signed-in person while login is on, or an agent or approval token (`person_only`); not at this computer and not on an encrypted link, or not the owner using the app (`operator_only`); or from another device on your network over plain `http` (`not_from_wifi`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "mcpConfig.get": {
+        parameters: {
+            query: {
+                /** @description The agent folder, an absolute path. */
+                path: string;
+                /** @description The runtime to ask, such as `claude-code`. The default runtime when left out. */
+                runtime?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The folder’s MCP servers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        servers: {
+                            name: string;
+                            /** @enum {string} */
+                            type: "stdio" | "sse" | "http";
+                            /**
+                             * @description Left out when the list comes from `.mcp.json`.
+                             * @enum {string}
+                             */
+                            status?: "connected" | "failed" | "needs-auth" | "pending" | "disabled";
+                            /** @description Why it failed, when it did. */
+                            error?: string;
+                            /** @description Where it is set up, such as `project` or `user`. */
+                            scope?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description No `path`, or no runtime by that name (`invalid_request`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Login is on and the request carries no sign-in or key: the login gate’s body */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthRequired"];
+                };
+            };
+            /** @description The folder is outside the ones DorkOS may use (`outside_boundary`) or can’t be read (`forbidden`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The folder’s MCP servers could not be read (`internal_error`) */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "signInLandings.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The record’s id, from `/signed-in?landing=<id>`. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The record */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInLanding"];
+                };
+            };
+            /** @description Login is on, the request carries no sign-in, and a password is asked for at this computer too: the login gate’s body */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthRequired"];
+                };
+            };
+            /** @description Not from the computer DorkOS runs on (`operator_only`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The record expired or never existed (`expired`, answered as `404`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "signInLandings.createRetries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The record’s id, from `/signed-in?landing=<id>`. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new sign-in link, or already signed in */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInRetryResult"];
+                };
+            };
+            /** @description Login is on, the request carries no sign-in, and a password is asked for at this computer too: the login gate’s body */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthRequired"];
+                };
+            };
+            /** @description Not from the computer DorkOS runs on (`operator_only`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The record expired or never existed (`expired`, answered as `404`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This sign-in can’t start again here (`signin_no_retry`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The service could not start the sign-in (`upstream_unavailable`) */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "personSession.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The password matched */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    /** @description The sign-in, for this computer only. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                        proof: string;
+                    };
+                };
+            };
+            /** @description No password sent (`invalid_request`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Login is on, the request carries no sign-in, and a password is asked for at this computer too: the login gate’s body */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthRequired"];
+                };
+            };
+            /** @description A wrong password (`wrong_password`); not from this computer (`operator_only`); or a program, an agent, or a page that isn’t the app’s own (`person_only`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No owner account yet (`no_owner`), or the owner has no password (`no_password`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many wrong passwords lately; `retryAfterMs` and `Retry-After` say when to try again (`rate_limited`) */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

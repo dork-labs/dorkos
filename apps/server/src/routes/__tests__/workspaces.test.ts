@@ -105,10 +105,10 @@ describe('workspaces routes', () => {
     expect(person.body.pinned).toBe(true);
   });
 
-  it('GET /resolve maps a nested path to its workspace', async () => {
+  it('GET /lookup maps a nested path to its workspace', async () => {
     const app = mountWith({ resolveByPath: vi.fn().mockResolvedValue(sampleWorkspace) });
     const res = await request(fixtureTarget.mount(app))
-      .get('/api/workspaces/resolve')
+      .get('/api/workspaces/lookup')
       .query({ path: '/root/core/DOR-84/x' });
     expect(res.status).toBe(200);
     expect(res.body.workspace.id).toBe('w1');

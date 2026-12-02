@@ -29,7 +29,7 @@
  * down. The unlink step withdraws through the coordinator directly, never
  * through this route.
  *
- * Closing (`POST /close`) runs no bar, like `DELETE /api/tunnel`: it only
+ * Closing (`POST /closures`) runs no bar, like `DELETE /api/tunnel`: it only
  * narrows exposure, changes no consent, and gating it once stranded an open
  * tunnel (DOR-574).
  *
@@ -209,8 +209,8 @@ export function createRemoteAccessRoutes(
     });
   });
 
-  /** POST /api/remote-access/close — close managed access now. Unguarded: it only narrows. */
-  router.post('/close', (c) => {
+  /** POST /api/remote-access/closures — close managed access now. Unguarded: it only narrows. */
+  router.post('/closures', (c) => {
     deps.coordinator.close();
     return answer(c);
   });

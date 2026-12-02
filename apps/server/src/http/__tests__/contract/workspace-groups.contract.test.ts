@@ -372,13 +372,13 @@ contractSuite('workspace, project, git, directory, template, shape and harness g
     expect: { status: 200, headers: JSON_TYPE, schema: WorktreeScanResultSchema },
   },
   {
-    name: 'GET /api/workspaces/resolve answers no workspace for a folder outside every one',
-    path: `/api/workspaces/resolve?path=${q(REPO_ROOT)}`,
+    name: 'GET /api/workspaces/lookup answers no workspace for a folder outside every one',
+    path: `/api/workspaces/lookup?path=${q(REPO_ROOT)}`,
     expect: { status: 200, body: { workspace: null } },
   },
   {
-    name: 'GET /api/workspaces/resolve refuses a missing path',
-    path: '/api/workspaces/resolve',
+    name: 'GET /api/workspaces/lookup refuses a missing path',
+    path: '/api/workspaces/lookup',
     expect: {
       status: 400,
       body: validationProblemBody({

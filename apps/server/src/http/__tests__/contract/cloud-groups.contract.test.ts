@@ -602,9 +602,9 @@ contractSuite(
       expect: { status: 200, schema: REPORT },
     },
     {
-      name: 'POST /api/remote-access/close runs no bar, even for an agent',
+      name: 'POST /api/remote-access/closures runs no bar, even for an agent',
       method: 'POST',
-      path: '/api/remote-access/close',
+      path: '/api/remote-access/closures',
       headers: AGENT,
       expect: { status: 200, schema: REPORT },
     },
@@ -968,7 +968,7 @@ describe('contract: remote access, reached by a name that is not this computer',
       ['POST', '/api/remote-access/enrolment'],
       ['POST', '/api/remote-access/mode'],
       ['POST', '/api/remote-access/withdraw'],
-      ['POST', '/api/remote-access/close'],
+      ['POST', '/api/remote-access/closures'],
       ['GET', '/api/remote-access/report'],
       ['GET', '/api/tunnel/status'],
       ['GET', '/api/cloud/status'],
@@ -997,7 +997,7 @@ describe('contract: remote access, reached by a name that is not this computer',
     }
     await check(server, {
       method: 'POST',
-      path: '/api/remote-access/close',
+      path: '/api/remote-access/closures',
       headers: signedInRemote(),
       expect: { status: 200, schema: REPORT },
     });
@@ -1086,7 +1086,7 @@ describe('contract: the same groups with login on', () => {
       ['GET', '/api/tunnel/status'],
       ['DELETE', '/api/tunnel'],
       ['GET', '/api/remote-access/report'],
-      ['POST', '/api/remote-access/close'],
+      ['POST', '/api/remote-access/closures'],
     ] as const) {
       await check(server, { method, path: url, expect: { status: 401, schema: AUTH_REQUIRED } });
     }
@@ -1144,7 +1144,7 @@ describe('contract: the same groups with login on', () => {
     }
     await check(server, {
       method: 'POST',
-      path: '/api/remote-access/close',
+      path: '/api/remote-access/closures',
       headers: apiKey,
       expect: { status: 200, schema: REPORT },
     });
