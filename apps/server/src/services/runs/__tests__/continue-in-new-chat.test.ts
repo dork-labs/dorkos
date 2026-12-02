@@ -169,6 +169,40 @@ describe('an agent’s run whose chat’s account is out', () => {
     expect(heardNew).toContain(NEW_CHAT);
   });
 
+  it('is carried on now for a caller that hands its run over now, and the answer says where it went', async () => {
+    const answer = await getRunRecord()!.handOver(message());
+
+    expect(answer).toMatchObject({
+      kind: 'handed',
+      continued: {
+        fromChat: OLD_CHAT,
+        toChat: '5a5a5a5a-0000-4000-8000-000000000001',
+        from: { id: 'meadow' },
+        to: { id: 'orchard' },
+        why: 'out',
+      },
+    });
+    expect(handed).toHaveLength(1);
+    expect(handed[0]).toMatchObject({
+      sessionId: '5a5a5a5a-0000-4000-8000-000000000001',
+      accountRef: 'orchard',
+      seedContext: 'SUMMARY OF THE OLD CHAT',
+    });
+  });
+
+  it('carries a chat on only once in one hand-over', async () => {
+    // The new chat reads as out too: the run goes on there, never into a third chat.
+    face.accountFacts = async () => OUT_OPEN;
+    try {
+      const answer = await getRunRecord()!.handOver(message());
+      expect(made).toBe(1);
+      expect(answer).toMatchObject({ kind: 'handed' });
+    } finally {
+      face.accountFacts = async (question) =>
+        question.sessionId === OLD_CHAT ? facts : { ...facts, chatOpen: false };
+    }
+  });
+
   it('waits for an account when the computer makes no new chat, and stays in its chat', async () => {
     refuseNew = true;
     const { runId } = turnPort()!.start(message());
@@ -181,14 +215,6 @@ describe('an agent’s run whose chat’s account is out', () => {
       waitReason: 'account_out',
       accountRef: null,
     });
-  });
-
-  it('makes no second chat for a move that has not started: a retry goes on in the same one', async () => {
-    refuseNew = false;
-    const first = makeNewChat(OLD_CHAT);
-    const answer = await face.continueChat!({ sessionId: OLD_CHAT, why: 'out', resetsAt: null });
-    expect(answer).toEqual({ sessionId: first });
-    expect(made).toBe(1);
   });
 });
 
@@ -237,7 +263,7 @@ describe('what may move (the architect’s conditions)', () => {
         target,
         MOVE
       )
-    ).toMatchObject({ sessionId: OLD_CHAT });
+    ).toMatchObject({ run: { sessionId: OLD_CHAT }, seedContext: 'SUMMARY OF THE OLD CHAT' });
     expect(record.store.get(runId)).toMatchObject({ sessionId: target, accountRef: 'orchard' });
     expect(record.effects.openStartOf(runId)).toMatchObject({
       sessionId: target,

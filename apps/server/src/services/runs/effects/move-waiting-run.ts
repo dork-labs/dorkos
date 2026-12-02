@@ -84,7 +84,8 @@ export interface ContinuedRun {
  * @param runId - The run.
  * @param chatKey - The new chat.
  * @param move - The accounts and why.
- * @returns The run as it was, or `undefined` when it did not move.
+ * @returns The run as it was, with the seed its start now carries, or
+ *   `undefined` when it did not move.
  */
 export function continueRunInChat(
   deps: {
@@ -96,7 +97,7 @@ export function continueRunInChat(
   runId: string,
   chatKey: string,
   move: ContinuedRun
-): TurnRun | undefined {
+): { run: TurnRun; seedContext?: string } | undefined {
   return deps.runs.transaction(() => {
     const moved = moveWaitingRun(
       deps.runs,
@@ -109,10 +110,23 @@ export function continueRunInChat(
     if (!moved) return undefined;
     const taken = deps.takeSeed?.(chatKey, runId);
     const payload = deps.effects.openStartOf(runId)?.payload;
+    let seedContext: string | undefined;
     if (taken && payload !== null && typeof payload === 'object') {
-      deps.effects.rewriteStartOf(runId, { ...payload, seedContext: taken.seedContext });
+      // A note the caller's own start carries (a room's re-run) follows the summary.
+      const own = (payload as { seedContext?: unknown }).seedContext;
+      seedContext =
+        typeof own === 'string' && own !== ''
+          ? `${taken.seedContext}\n\n${own}`
+          : taken.seedContext;
+      deps.effects.rewriteStartOf(runId, { ...payload, seedContext });
     }
-    deps.runs.annotate(runId, { accountRef: move.to.id });
-    return moved;
+    deps.runs.annotate(runId, {
+      accountRef: move.to.id,
+      endingDetail: {
+        ...moved.endingDetail,
+        continuedFrom: { chat: moved.sessionId, from: move.from, to: move.to, why: move.why },
+      },
+    });
+    return { run: moved, ...(seedContext !== undefined ? { seedContext } : {}) };
   });
 }

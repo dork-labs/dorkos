@@ -99,8 +99,12 @@ export function open(setup: Setup) {
   /** Sessions a turn has run on: only those have a transcript, as in production. */
   const ran = new Set<string>(['old-seat']);
   let moved = 0;
+  /** The account each chat the turn port carried on runs on. */
+  const carried = new Map<string, string>();
   const accountOfSession = (sessionId: string): string =>
-    activity.find((a) => a.toSessionId === sessionId)?.toAccountId ?? setup.accounts[0]!.id;
+    carried.get(sessionId) ??
+    activity.find((a) => a.toSessionId === sessionId)?.toAccountId ??
+    setup.accounts[0]!.id;
   let calls = 0;
   const runner: ScriptedTurnRunner = outcomeRunner((request) => {
     calls += 1;
@@ -126,6 +130,50 @@ export function open(setup: Setup) {
     },
     ranking: async () => setup.accounts.map((a) => ranked(a, hit.has(a.id))),
   };
+  // The turn port's admission, as the space face decides it (DOR-5190): a seat
+  // whose open chat's account cannot take the turn goes on in a new chat on the
+  // account the rule picks, with the old chat's summary, and the answer says so.
+  const play = runner.run.bind(runner);
+  const outlook = ruleOutlook(accounts);
+  runner.run = async (request) => {
+    const from = request.sessionId;
+    if ((setup.runtime ?? 'claude-code') !== 'claude-code' || from === null || !ran.has(from)) {
+      return play(request);
+    }
+    const account = accountOfSession(from);
+    const answer = await outlook(
+      {
+        roomId: request.room.id,
+        authorId: request.authorId,
+        agentPath: request.agentPath,
+        sessionId: from,
+      },
+      { afterLimit: hit.has(account) }
+    );
+    if (answer.kind !== 'move') return play(request);
+    const to = `moved-${(moved += 1)}`;
+    carried.set(to, answer.to.id);
+    // The computer's new chat starts with the old one's settings (`continueOnAccount`).
+    const old = settings.get(from);
+    if (old) settings.set(to, old);
+    const label = account[0]!.toUpperCase() + account.slice(1);
+    const result = await play({
+      ...request,
+      sessionId: to,
+      accountHint: answer.to.id,
+      seedContext: ['SUMMARY OF THE OLD SESSION', request.seedContext].filter(Boolean).join('\n\n'),
+    });
+    return {
+      ...result,
+      continued: {
+        fromChat: from,
+        toChat: to,
+        from: { id: account, label },
+        to: answer.to,
+        why: answer.why,
+      },
+    };
+  };
   // eslint-disable-next-line prefer-const
   let harness: ReturnType<typeof createRoomHarness>;
   const mover = new RoomSeatMover({
@@ -140,7 +188,11 @@ export function open(setup: Setup) {
     declaredModes: () => CLAUDE_CODE_CAPABILITIES.permissionModes,
     effectiveModeOf: async () => undefined,
     ...accounts,
-    accountOutlook: ruleOutlook(accounts),
+    // Held by `summaryGate`, to act while the room decides what follows a limit.
+    accountOutlook: async (seat, o) => {
+      await setup.summaryGate;
+      return ruleOutlook(accounts)(seat, o);
+    },
     transcriptState: async (seat) =>
       seat.sessionId === null
         ? 'unknown'
