@@ -32,9 +32,7 @@ import {
   eq,
   inArray,
   isNotNull,
-  lt,
   max,
-  ne,
   notInArray,
   or,
   sql,
@@ -45,6 +43,12 @@ import {
 import { canTransition, type RunStatus } from '@dorkos/shared/turn-port';
 import { chatKeyOf } from '../session/turn-port/index.js';
 import { patchColumns, toRun } from './run-rows.js';
+import {
+  selectForeignExpired,
+  selectLiveRuns,
+  selectOwnTurnsRunning,
+  selectRowlessWithoutStart,
+} from './run-queries.js';
 import {
   IllegalRunTransitionError,
   type NewRun,
@@ -266,13 +270,7 @@ export class RunStore {
   liveRuns(): TurnRun[] {
     return this.transaction(() => {
       this.retireDeadRuns();
-      return this.db
-        .select()
-        .from(turnRuns)
-        .where(inArray(turnRuns.status, [...LIVE_TURN_RUN_STATUSES]))
-        .orderBy(turnRuns.createdAt)
-        .all()
-        .map(toRun);
+      return selectLiveRuns(this.db);
     });
   }
 
@@ -333,23 +331,7 @@ export class RunStore {
 
   /** Rowless `queued` runs whose words this process does not hold. */
   private lostRowlessRuns(chatKey?: string): TurnRun[] {
-    return this.db
-      .select()
-      .from(turnRuns)
-      .where(
-        and(
-          eq(turnRuns.status, 'queued'),
-          isNull(turnRuns.queueMessageId),
-          // Handed over through the turn port: the space side holds its words
-          // (§4.7). A run with a source but no open start is stranded: cancelled.
-          sql`NOT EXISTS (SELECT 1 FROM "turn_effects" AS "start" WHERE "start"."run_id" =
-            ${turnRuns.id} AND "start"."kind" = 'start_turn' AND "start"."state" IN ('pending', 'leased'))`,
-          ...(chatKey !== undefined ? [eq(turnRuns.sessionId, chatKey)] : [])
-        )
-      )
-      .all()
-      .map(toRun)
-      .filter((run) => !this.heldWords.has(run.id));
+    return selectRowlessWithoutStart(this.db, chatKey).filter((run) => !this.heldWords.has(run.id));
   }
 
   /**
@@ -734,19 +716,7 @@ export class RunStore {
    * @param chatKey - Only this chat's, when given.
    */
   deadLiveRuns(chatKey?: string): TurnRun[] {
-    const foreign = this.db
-      .select()
-      .from(turnRuns)
-      .where(
-        and(
-          inArray(turnRuns.status, [...LIVE_TURN_RUN_STATUSES]),
-          ne(turnRuns.ownerEpoch, this.opts.epoch),
-          lt(turnRuns.leaseUntil, this.now()),
-          ...(chatKey !== undefined ? [eq(turnRuns.sessionId, chatKey)] : [])
-        )
-      )
-      .all()
-      .map(toRun);
+    const foreign = selectForeignExpired(this.db, this.opts.epoch, this.now(), chatKey);
     return [...foreign, ...this.ownLiveRuns(chatKey).filter((run) => !this.holds(run.id))];
   }
 
@@ -755,18 +725,7 @@ export class RunStore {
    * shutdown ends.
    */
   ownTurnsRunning(): TurnRun[] {
-    return this.db
-      .select()
-      .from(turnRuns)
-      .where(
-        and(
-          eq(turnRuns.ownerEpoch, this.opts.epoch),
-          inArray(turnRuns.status, ['started', 'running']),
-          isNotNull(turnRuns.ownerEpoch)
-        )
-      )
-      .all()
-      .map(toRun);
+    return selectOwnTurnsRunning(this.db, this.opts.epoch);
   }
 
   /**

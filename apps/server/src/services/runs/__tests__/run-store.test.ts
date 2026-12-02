@@ -299,7 +299,9 @@ describe('only the run store touches turn_runs (§4.2)', () => {
           const rel = relative(src, full);
           if (rel === 'services/runs/run-store.ts') continue;
           const text = readFileSync(full, 'utf8');
-          if (/\bturnRuns\b|['"`]turn_runs['"`]/.test(text)) offenders.push(rel);
+          // The store's own plain reads, split out of it for the size rule: nothing else calls them.
+          if (rel === 'services/runs/run-queries.ts') continue;
+          if (/\bturnRuns\b|['"`]turn_runs['"`]|run-queries\.js/.test(text)) offenders.push(rel);
         }
       }
     };
