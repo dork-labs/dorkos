@@ -6,8 +6,8 @@
  */
 import type { SpaceInCall } from '@dorkos/shared/permissions';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { resolveCaller } from '../../../../../routes/room-caller.js';
-import { callerAuthor } from '../../../../rooms/service/room-caller-author.js';
+import { resolveCallerViewer } from '../../../../../routes/room-caller.js';
+import { callerViewer } from '../../../../rooms/service/room-caller-author.js';
 import type { RoomVisibility } from '../../../../rooms/service/room-visibility.js';
 import { createRoomSubsystem, RoomError, setRoomService } from '../../../../rooms/index.js';
 import { memberGateRuns } from '../../../agent-computer/hub-owned.js';
@@ -18,9 +18,8 @@ import type { Refusal } from './g7-answers.js';
 import { routeMemberMay } from './g7-sites.js';
 import type { Door } from './g8a-answers.js';
 import { enterPosture, type ParityWorld } from './posture.js';
-import { viewerOf } from '../../../../rooms/__tests__/room-viewers.js';
 
-/** The door: a route reading (`resolveCaller`), or a capability (`callerAuthor`). */
+/** The door: a route reading (`resolveCallerViewer`), or a capability (`callerViewer`). */
 export type G8aDoor = 'route' | 'capability';
 /** The four rooms, in the literal's order. */
 export const G8A_ROOMS = ['joined', 'other', 'mirror-open', 'mirror-shut'];
@@ -46,10 +45,12 @@ export function enterG8a(world: ParityWorld, cell: ParityCell, door: G8aDoor) {
   const mirrorAccess = { canRead, hasMirrors: () => on, isRevokedMirrorOf: () => false };
   const { service, store } = createRoomSubsystem({ db: createTestDb(), mirrorAccess });
   setRoomService(service);
-  const author =
+  // Each cell's viewer through its own door's maker (Security S-5): the route door's, or the
+  // capability door's over the member its gate handed on, as `registry.invoke` hands it.
+  const { author, viewer } =
     door === 'route'
-      ? resolveCaller(requestFactsOf(cell, 'GET'), 'read', 'room-route')
-      : callerAuthor(service, capabilityContextOf(cell, 'GET'));
+      ? routeViewer(cell)
+      : callerViewer(service, capabilityDoorContext(cell), 'read');
   const room = (id: string, members: string[]) =>
     store.createRoom(
       { id, kind: 'channel', slug: id, title: id, topic: null, createdAt: AT },
@@ -61,26 +62,41 @@ export function enterG8a(world: ParityWorld, cell: ParityCell, door: G8aDoor) {
     ['mirror-open', 'mirror-shut'].forEach((id) => room(id, [author.id]));
     on = true;
   };
-  return { service, author, mirror };
+  return { service, author, viewer, mirror };
+}
+
+/** The route door's caller and viewer, made the way a room route makes them. */
+function routeViewer(cell: ParityCell) {
+  const { author, viewer } = resolveCallerViewer(requestFactsOf(cell, 'GET'), 'read', 'room-route');
+  return { author, viewer: viewer() };
+}
+
+/** A capability context as the registry hands it on: the caller's facts, the gate's member. */
+function capabilityDoorContext(cell: ParityCell) {
+  const context = capabilityContextOf(cell, 'GET');
+  const space = spaceInCall() as SpaceInCall;
+  if (!memberGateRuns()) return { ...context, space }; // no member on an agent computer
+  const gate = memberGate(namedRouteAction(NAME), {}, capabilityCaller(context), space, () => {});
+  return gate.allowed ? { ...context, member: gate.member, space } : { ...context, space };
 }
 
 /** Today's answer at a door: the ladder's refusal, or what G8a's sites give the caller. */
 export function todayG8a(world: ParityWorld, cell: ParityCell, door: G8aDoor): Door {
   return refusing(() => {
-    const { service, author, mirror } = enterG8a(world, cell, door);
+    const { service, viewer, mirror } = enterG8a(world, cell, door);
     const { visibility } = (service as unknown as { parts: { visibility: RoomVisibility } }).parts;
-    const ids = () => service.listRooms(viewerOf(service, author.id)).map((room) => room.id);
+    const ids = () => service.listRooms(viewer).map((room) => room.id);
     const listed = () => G8A_ROOMS.map((id) => ids().includes(id));
     const scope = () => {
-      const asked = service.searchScope(viewerOf(service, author.id));
+      const asked = service.searchScope(viewer);
       return asked === 'all' ? asked : Object.fromEntries(asked);
     };
     const before = [listed(), scope()] as const;
     mirror();
     return [
-      visibility.seesEveryRoom(author.id),
-      G8A_ROOMS.map((id) => visibility.canSee(id, author.id)),
-      G8A_ROOMS.map((id) => visibility.canList(id, author.id)),
+      viewer.seesEveryRoom,
+      G8A_ROOMS.map((id) => visibility.canSee(id, viewer)),
+      G8A_ROOMS.map((id) => visibility.canList(id, viewer)),
       [before[0], listed()],
       [before[1], scope()],
     ];

@@ -36,6 +36,7 @@ import type { RoomTriggerDispatcher } from '../room-trigger.js';
 import type { RoomVisibility } from '../service/room-visibility.js';
 import { countAwaitingByRoom } from '../awaiting/room-awaiting.js';
 import { agentFacingRoomName } from '../agent-facing-room-name.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 
 /** Every read that answers "what rooms are there, and where am I in them". */
 export class RoomDirectory {
@@ -117,16 +118,16 @@ export class RoomDirectory {
    * So `null` on a listed room now means "not bridged" rather than "not carried",
    * which is the honest answer and the one every other reader already assumed.
    *
-   * @param viewerAuthorId - Whose rooms to list, and whose unread counts to compute.
+   * @param viewer - Whose rooms to list, and whose unread counts to compute.
    * @param filter.kind - Restrict to one room kind.
    * @param filter.includeArchived - Include archived rooms.
    */
   listRooms(
-    viewerAuthorId: string,
+    viewer: RoomViewer,
     filter: { kind?: RoomKind; includeArchived?: boolean } = {}
   ): RoomSummary[] {
-    const cursors = this.cursorsFor(viewerAuthorId);
-    const seesEveryRoom = this.visibility.seesEveryRoom(viewerAuthorId);
+    const cursors = this.cursorsFor(viewer.authorId);
+    const seesEveryRoom = viewer.seesEveryRoom;
     const visible = seesEveryRoom
       ? this.store
           .listRooms(filter)
@@ -135,16 +136,15 @@ export class RoomDirectory {
           // mirror exists, then ask the one list predicate per row.
           .filter(
             (room) =>
-              !this.visibility.hasRestrictedMirrors() ||
-              this.visibility.canList(room.id, viewerAuthorId)
+              !this.visibility.hasRestrictedMirrors() || this.visibility.canList(room.id, viewer)
           )
       : this.store
-          .listRoomsForMember(viewerAuthorId, filter)
+          .listRoomsForMember(viewer.authorId, filter)
           // A revoked remote mirror retains its normal room-members row so its
           // cache can be reconciled without recreating a local room. Membership
           // alone is therefore insufficient here. Cached remote rooms belong
           // to their qualified community list, never this local directory.
-          .filter((room) => this.visibility.canList(room.id, viewerAuthorId));
+          .filter((room) => this.visibility.canList(room.id, viewer));
     // Only the DMs are asked about, so a room of any other kind is simply
     // absent from the map and reads as `null` below — "not carried" rather
     // than "empty", which is the distinction the schema promises.
@@ -155,7 +155,7 @@ export class RoomDirectory {
     // `RoomListReads.roomsPostedInBy`. A room absent from the set is one this viewer
     // has never written in, which is a real `false` and not a missing answer:
     // the log is right here and it has been read.
-    const postedIn = this.store.listReads.roomsPostedInBy(viewerAuthorId);
+    const postedIn = this.store.listReads.roomsPostedInBy(viewer.authorId);
     const bridges = this.bridges.findBridgesByRooms(visible.map((room) => room.id));
     // What a non-owner may be shown starts where they joined: the same floor
     // the room's history reads hold them to (`RoomVisibility.requireHistoryFloor`),
@@ -163,7 +163,7 @@ export class RoomDirectory {
     // The owner reads the whole log of every room on their own machine.
     const joinedAt = seesEveryRoom
       ? new Map<string, number>()
-      : new Map(this.store.listMembershipsFor(viewerAuthorId).map((m) => [m.roomId, m.joinedSeq]));
+      : new Map(this.store.listMembershipsFor(viewer.authorId).map((m) => [m.roomId, m.joinedSeq]));
     const lastLines = this.store.listReads.lastLines(
       visible.map((room) => ({ roomId: room.id, floor: joinedAt.get(room.id) ?? 0 }))
     );
@@ -182,7 +182,7 @@ export class RoomDirectory {
               mentionCount:
                 unreadCount === 0
                   ? 0
-                  : this.store.listReads.countUnreadMentions(room.id, cursor, viewerAuthorId),
+                  : this.store.listReads.countUnreadMentions(room.id, cursor, viewer.authorId),
             }),
         lastLine: lastLines.get(room.id) ?? null,
         participants: participants.get(room.id) ?? null,
@@ -247,17 +247,17 @@ export class RoomDirectory {
    * cursor narrowed to the thread, so it is the same number the room badge is
    * measured from and it clears when the room does.
    *
-   * @param viewerAuthorId - Whose threads to list.
+   * @param viewer - Whose threads to list.
    * @param limit - Most threads to return.
    */
-  listThreads(viewerAuthorId: string, limit: number): ThreadSummary[] {
+  listThreads(viewer: RoomViewer, limit: number): ThreadSummary[] {
     // Anyone this install cannot name is measured against the membership
     // column: it is the one cursor that certainly exists for a member, and a
     // caller with no author row has no rows to list anyway.
-    const cursor = this.authors.getById(viewerAuthorId)?.kind === 'human' ? 'user' : 'membership';
+    const cursor = this.authors.getById(viewer.authorId)?.kind === 'human' ? 'user' : 'membership';
     return this.store
-      .listThreadsForMember(viewerAuthorId, limit, cursor)
-      .filter((row) => this.visibility.canSee(row.roomId, viewerAuthorId))
+      .listThreadsForMember(viewer.authorId, limit, cursor)
+      .filter((row) => this.visibility.canSee(row.roomId, viewer))
       .map((row) => ({
         roomId: row.roomId,
         roomKind: row.roomKind as RoomKind,
@@ -280,14 +280,14 @@ export class RoomDirectory {
    * One room with its roster, as this viewer may see it.
    *
    * @param roomId - The room id.
-   * @param viewerAuthorId - The caller. The owner sees any room; everybody else
+   * @param viewer - The caller. The owner sees any room; everybody else
    *   only the ones they belong to.
    * @returns The room, or `null` when it does not exist or the viewer may not see it.
    */
-  getRoom(roomId: string, viewerAuthorId: string): RoomWithRoster | null {
+  getRoom(roomId: string, viewer: RoomViewer): RoomWithRoster | null {
     const room = this.store.getRoom(roomId);
-    if (!room || !this.visibility.canSee(roomId, viewerAuthorId)) return null;
-    return this.projection.withRoster(room, viewerAuthorId);
+    if (!room || !this.visibility.canSee(roomId, viewer)) return null;
+    return this.projection.withRoster(room, viewer.authorId);
   }
 
   /**
@@ -306,11 +306,11 @@ export class RoomDirectory {
    * is a statement about HTTP callers rather than about room state.
    *
    * @param roomId - The room to list bindings for.
-   * @param viewerAuthorId - The caller, for the visibility check.
+   * @param viewer - The caller, for the visibility check.
    * @returns One binding per agent that has answered here, room-scoped.
    */
-  listRoomSessions(roomId: string, viewerAuthorId: string): RoomSessionBinding[] {
-    this.visibility.requireVisibleRoom(roomId, viewerAuthorId);
+  listRoomSessions(roomId: string, viewer: RoomViewer): RoomSessionBinding[] {
+    this.visibility.requireVisibleRoom(roomId, viewer);
     return this.store.sessionLedger
       .list()
       .filter((binding) => binding.roomId === roomId)
@@ -375,40 +375,41 @@ export class RoomDirectory {
    * also why `PUT /api/read-cursors/:kind/:id` refuses an agent outright.
    *
    * @param roomId - The room.
-   * @param authorId - The member.
+   * @param viewer - The member.
    * @param lastReadSeq - The seq they have read up to.
    * @returns The membership, reporting the cursor that answers for this
    *   member — see {@link RoomRoster.list}.
    */
-  setReadCursor(roomId: string, authorId: string, lastReadSeq: number): RoomMember {
-    this.visibility.requireVisibleRoom(roomId, authorId);
+  setReadCursor(roomId: string, viewer: RoomViewer, lastReadSeq: number): RoomMember {
+    this.visibility.requireVisibleRoom(roomId, viewer);
     // A membership references its author by foreign key, so a member without an
     // author row cannot happen. Resolved BEFORE the write because it is what
     // decides which cursor is being written, not a decoration on the
     // announcement: with no author row there is nobody to call a person, and the
     // membership column is the safe answer — it is where this cursor lived
     // before the split, and it is what RP3 would read back.
-    const author = this.authors.getById(authorId);
+    const author = this.authors.getById(viewer.authorId);
     if (!author) {
       logger.warn('[rooms] a read cursor moved for a member with no author row', {
         roomId,
-        authorId,
+        authorId: viewer.authorId,
       });
-      return this.roster.setReadCursor(roomId, authorId, lastReadSeq);
+      return this.roster.setReadCursor(roomId, viewer.authorId, lastReadSeq);
     }
-    if (author.kind !== 'human') return this.roster.setReadCursor(roomId, authorId, lastReadSeq);
+    if (author.kind !== 'human')
+      return this.roster.setReadCursor(roomId, viewer.authorId, lastReadSeq);
 
     // Membership is what makes a cursor meaningful, and the check is the same
     // one the agent path gets from `RoomRoster.setReadCursor` — stated here
     // because the person's cursor is not stored on the membership row and so
     // cannot be refused by its absence.
-    const member = this.store.getMember(roomId, authorId);
+    const member = this.store.getMember(roomId, viewer.authorId);
     if (!member) throw new RoomError('MEMBER_NOT_FOUND', 'Not a member of this room');
 
     // The broadcast, the monotonic guard and the "did it move" comparison all
     // live in `ReadCursorService.advance` — one write path for every kind of
     // thread a person reads, so a room cannot drift from a session.
-    const cursor = this.readCursors.advance(authorId, 'room', roomId, lastReadSeq, {
+    const cursor = this.readCursors.advance(viewer.authorId, 'room', roomId, lastReadSeq, {
       unreadCount: (seq) => this.store.countUnread(roomId, seq),
     });
     // Read-cursor auto-read (spec `notification-system` task T11): reading a
@@ -418,7 +419,7 @@ export class RoomDirectory {
     // a second human account's cursor moving is not a fact about what the
     // operator has seen. Never lets a notification-store problem fail a read
     // cursor that already moved.
-    if (this.isOwnerAuthor(authorId)) {
+    if (this.isOwnerAuthor(viewer.authorId)) {
       try {
         markRoomNotificationsRead(roomId, cursor.lastReadSeq);
       } catch (err) {

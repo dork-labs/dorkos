@@ -30,14 +30,11 @@ import {
 export class RoomVisibility {
   private readonly store: RoomStore;
   private readonly authors: AuthorRegistry;
-  /** Whether an author is the install's owner. Read per check, never captured. */
-  private readonly isOwnerAuthor: (authorId: string) => boolean;
   private readonly mirrorAccess: RoomMirrorAccess | undefined;
 
   constructor(core: RoomCore) {
     this.store = core.store;
     this.authors = core.authors;
-    this.isOwnerAuthor = core.isOwnerAuthor;
     this.mirrorAccess = core.mirrorAccess;
   }
 
@@ -65,39 +62,42 @@ export class RoomVisibility {
    * another agent exists by probing for a different error code.
    *
    * @param roomId - The room id.
-   * @param viewerAuthorId - The caller's author id.
+   * @param viewer - Who is asking, as their room viewer, or a mirror stop's (which
+   *   {@link requireMirrorScope} has already held to a mirror, so the mirror store answers).
    */
-  requireVisibleRoom(roomId: string, viewerAuthorId: string): Room {
+  requireVisibleRoom(roomId: string, viewer: RoomViewer | MirrorOwnerRoomViewer): Room {
     const room = this.store.getRoom(roomId);
-    if (!room || !this.canSee(roomId, viewerAuthorId)) {
+    if (!room || !this.canSee(roomId, viewer)) {
       throw new RoomError('ROOM_NOT_FOUND', 'No such room');
     }
     return room;
   }
 
   /**
-   * Whether this caller may see a room at all: the owner may see every room,
-   * everybody else only the ones they belong to.
+   * Whether this caller may see a room at all: a viewer the member checks let see every room
+   * (`viewer.seesEveryRoom`, `rooms.see_every_room`) sees every room on this install;
+   * everybody else only the ones they belong to. The grant never reaches past this install: a
+   * room whose truth lives in a remote community answers from the mirror store first.
    */
-  canSee(roomId: string, viewerAuthorId: string): boolean {
+  canSee(roomId: string, viewer: RoomViewer | MirrorOwnerRoomViewer): boolean {
     // A mirror is still a local row, but never a local-authority grant. This
-    // check has to precede the owner-wide branch below or a guessed cached id
+    // check has to precede the every-room branch below or a guessed cached id
     // would expose remote history through every ordinary room read surface.
-    const mirrored = this.mirrorAccess?.canRead(roomId, viewerAuthorId);
+    const mirrored = this.mirrorAccess?.canRead(roomId, viewer.authorId);
     if (mirrored !== undefined && mirrored !== null) return mirrored;
-    if (this.seesEveryRoom(viewerAuthorId)) return true;
-    return this.store.getMember(roomId, viewerAuthorId) !== null;
+    if (viewer.seesEveryRoom) return true;
+    return this.store.getMember(roomId, viewer.authorId) !== null;
   }
 
   /** Whether this is an ordinary local room that may appear in generic room lists. */
-  canList(roomId: string, viewerAuthorId: string): boolean {
+  canList(roomId: string, viewer: RoomViewer): boolean {
     // A mirror is an implementation cache for a connected community. Its local
     // id must stay readable by native delivery code, but generic room lists have
     // no community coordinate and must not offer an unopenable duplicate.
-    const mirrored = this.mirrorAccess?.canRead(roomId, viewerAuthorId);
+    const mirrored = this.mirrorAccess?.canRead(roomId, viewer.authorId);
     if (mirrored !== undefined && mirrored !== null) return false;
-    if (this.seesEveryRoom(viewerAuthorId)) return true;
-    return this.store.getMember(roomId, viewerAuthorId) !== null;
+    if (viewer.seesEveryRoom) return true;
+    return this.store.getMember(roomId, viewer.authorId) !== null;
   }
 
   /**
@@ -127,33 +127,6 @@ export class RoomVisibility {
   /** Whether owner-wide list/search calls must enumerate through `canSee`. */
   hasRestrictedMirrors(): boolean {
     return this.mirrorAccess?.hasMirrors() ?? false;
-  }
-
-  /**
-   * The owner sees every room; nothing on their own machine hides from them.
-   *
-   * This used to read `kind === 'human'`, which was only ever the same question
-   * while an install minted exactly one human author. A second one — an invited
-   * person — would have passed it and read every room on the install, the
-   * owner's DMs with agents included.
-   *
-   * The grant is by OWNERSHIP of the install, not by membership in a room: it
-   * covers every room the agents she manages hold, agent-to-agent DMs
-   * included, whether or not she is on the roster — `listRooms` and `canSee`
-   * both read it before checking `room_members` at all. A second human never
-   * inherits this: `requireOperator` and this method answer the same author id
-   * and no other, so an invited person sees exactly the rooms she is in, same
-   * as an agent.
-   *
-   * It also does not reach past this install. When a room's truth lives in a
-   * remote community, that community lists its own rooms per-caller through
-   * the `CommunityAdapter` port (`GET /api/rooms` aggregates every OTHER
-   * configured community alongside this one) — this machine's owner power is
-   * scoped to the rooms `RoomService` itself owns, and grants nothing on a
-   * community that answers for itself.
-   */
-  seesEveryRoom(viewerAuthorId: string): boolean {
-    return this.isOwnerAuthor(viewerAuthorId);
   }
 
   /**
@@ -215,16 +188,24 @@ export class RoomVisibility {
    * capability, and a distinct code here would let a caller holding an id tell
    * "exists, not yours" from "does not exist".
    *
+   * Membership is a fact about an author, not a power of a viewer, so this takes the author id
+   * (member checks G8a): `requireVisibleRoom ∧ member` is `room ∧ (mirrored ?? true) ∧ member`
+   * for every caller, since being seen through `seesEveryRoom` and being on the roster meet
+   * only where the roster already answers. A row calls the real {@link canSee} and this over
+   * every parity cell; a change to `canSee`'s rule turns it red, and whoever makes it decides
+   * whether membership follows.
+   *
    * @param roomId - The room.
-   * @param viewerAuthorId - The caller.
+   * @param viewerAuthorId - The caller: always a viewer's `authorId`, as a census row holds.
    * @returns The room and the caller's own membership row.
    * @throws {RoomError} `ROOM_NOT_FOUND` for a missing room and for a room the
    *   caller is not a member of, alike.
    */
   requireMemberRoom(roomId: string, viewerAuthorId: string): { room: Room; member: RoomMember } {
-    const room = this.requireVisibleRoom(roomId, viewerAuthorId);
-    const member = this.store.getMember(roomId, viewerAuthorId);
-    if (!member) throw new RoomError('ROOM_NOT_FOUND', 'No such room');
+    const room = this.store.getRoom(roomId);
+    const mirrored = this.mirrorAccess?.canRead(roomId, viewerAuthorId);
+    const member = room && mirrored !== false ? this.store.getMember(roomId, viewerAuthorId) : null;
+    if (!room || !member) throw new RoomError('ROOM_NOT_FOUND', 'No such room');
     return { room, member };
   }
 
@@ -279,13 +260,13 @@ export class RoomVisibility {
    *
    * @param slug - The slug that is already held.
    * @param holderRoomId - The room holding it.
-   * @param viewerAuthorId - The caller.
+   * @param viewer - The caller, as their room viewer.
    * @throws {RoomError} Always — `SLUG_TAKEN`.
    */
-  refuseSlugTaken(slug: string, holderRoomId: string, viewerAuthorId: string): never {
+  refuseSlugTaken(slug: string, holderRoomId: string, viewer: RoomViewer): never {
     throw new RoomError(
       'SLUG_TAKEN',
-      this.canSee(holderRoomId, viewerAuthorId)
+      this.canSee(holderRoomId, viewer)
         ? `A channel called #${slug} already exists`
         : 'That name is already taken. Choose a different one.'
     );
@@ -303,12 +284,12 @@ export class RoomVisibility {
    * upload route cannot become the one place that leaks existence.
    *
    * @param roomId - The room the file is being uploaded into.
-   * @param authorId - Who is uploading.
+   * @param viewer - Who is uploading, as their room viewer.
    */
-  assertCanAttach(roomId: string, authorId: string): void {
-    const room = this.requireVisibleRoom(roomId, authorId);
+  assertCanAttach(roomId: string, viewer: RoomViewer): void {
+    const room = this.requireVisibleRoom(roomId, viewer);
     if (room.archived) throw new RoomError('ROOM_ARCHIVED', 'This room is archived');
-    if (!this.store.getMember(roomId, authorId)) {
+    if (!this.store.getMember(roomId, viewer.authorId)) {
       throw new RoomError('MEMBER_NOT_FOUND', 'Not a member of this room');
     }
   }
@@ -396,16 +377,16 @@ export class RoomVisibility {
    *   staging area.
    *
    * @param roomId - The room.
-   * @param authorId - The caller.
+   * @param viewer - The caller, as their room viewer.
    * @param attachment - The row, as the route read it.
    * @returns `true` when the bytes may be served.
    */
   canReadAttachment(
     roomId: string,
-    authorId: string,
+    viewer: RoomViewer,
     attachment: { entryId: string | null; authorId: string }
   ): boolean {
-    if (attachment.entryId === null) return attachment.authorId === authorId;
-    return this.canSee(roomId, authorId);
+    if (attachment.entryId === null) return attachment.authorId === viewer.authorId;
+    return this.canSee(roomId, viewer);
   }
 }

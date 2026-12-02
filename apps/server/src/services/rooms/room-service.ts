@@ -265,20 +265,20 @@ export class RoomService {
   }
   /** Stop everything running in one room. See {@link RoomTurnControl.haltRoom}. */
   haltRoom(roomId: string, viewer: RoomViewer): Promise<number> {
-    return this.parts.turnControl.haltRoom(roomId, viewer.authorId);
+    return this.parts.turnControl.haltRoom(roomId, viewer);
   }
   /** Move an agent's seat to another account. See {@link RoomTurnControl.reseatAgent}. */
   reseatAgent(...[roomId, agentId, viewer, opts]: ReseatAgentArgs): Promise<{ sessionId: string }> {
-    return this.parts.turnControl.reseatAgent(roomId, agentId, viewer.authorId, opts);
+    return this.parts.turnControl.reseatAgent(roomId, agentId, viewer, opts);
   }
   /** The accounts an agent's seat may move to. See {@link RoomTurnControl.reseatOptions}. */
   reseatOptions(...[roomId, agentId, viewer, opts]: ReseatOptionsArgs): Promise<ReseatOptions> {
-    return this.parts.turnControl.reseatOptions(roomId, agentId, viewer.authorId, opts);
+    return this.parts.turnControl.reseatOptions(roomId, agentId, viewer, opts);
   }
   /** Stop one agent; a mirror owner's viewer only in a mirror. See {@link RoomTurnControl.haltAgent}. */
   async haltAgent(roomId: string, authorId: string, viewer: StopViewer): Promise<number> {
     this.parts.visibility.requireMirrorScope(roomId, viewer);
-    return this.parts.turnControl.haltAgent(roomId, authorId, viewer.authorId);
+    return this.parts.turnControl.haltAgent(roomId, authorId, viewer);
   }
   /** Stop an agent in a revoked mirror. See {@link RoomTurnControl.haltAgentInRevokedMirror}. */
   haltAgentInRevokedMirror(roomId: string, authorId: string, viewer: MirrorOwnerRoomViewer) {
@@ -286,7 +286,7 @@ export class RoomService {
   }
   /** Ask to be answered first. See {@link RoomTurnControl.promoteHold}. */
   promoteHold(roomId: string, authorId: string, viewer: RoomViewer): boolean {
-    return this.parts.turnControl.promoteHold(roomId, authorId, viewer.authorId);
+    return this.parts.turnControl.promoteHold(roomId, authorId, viewer);
   }
   /** Ask one agent something the room never posted. See {@link RoomTurnControl.askAside}. */
   askAside(input: Parameters<RoomTurnControl['askAside']>[0]): Promise<void> {
@@ -294,11 +294,11 @@ export class RoomService {
   }
   /** Open a channel or a DM. See {@link RoomLifecycle.createRoom}. */
   createRoom(request: CreateRoomRequest, viewer: RoomViewer): OpenedRoom {
-    return this.parts.lifecycle.createRoom(request, viewer.authorId);
+    return this.parts.lifecycle.createRoom(request, viewer);
   }
   /** Record #team's lead, its default agent. See {@link RoomLifecycle.setLead}. */
   setLead(roomId: string, viewer: RoomViewer, authorId: string | null): Room {
-    return this.parts.lifecycle.setLead(roomId, viewer.authorId, authorId);
+    return this.parts.lifecycle.setLead(roomId, viewer, authorId);
   }
   /** Get — or open, once — a well-known channel. See {@link RoomLifecycle.ensureSystemChannel}. */
   ensureSystemChannel(
@@ -314,7 +314,7 @@ export class RoomService {
   }
   /** Disconnect a bridged room. See {@link RoomBridgeLifecycle.archiveBridgedRoom}. */
   archiveBridgedRoom(roomId: string, viewer: RoomViewer, opts: { reason?: string } = {}): void {
-    this.parts.bridgeLifecycle.archiveBridgedRoom(roomId, viewer.authorId, opts);
+    this.parts.bridgeLifecycle.archiveBridgedRoom(roomId, viewer, opts);
   }
   /** Re-bridge a surviving chat. See {@link RoomBridgeLifecycle.rebridge}. */
   rebridge(request: Bridged<RebridgeRequest>, viewer: RoomViewer): OpenedRoom {
@@ -333,19 +333,19 @@ export class RoomService {
     viewer: RoomViewer,
     filter: { kind?: RoomKind; includeArchived?: boolean } = {}
   ): RoomSummary[] {
-    return this.parts.directory.listRooms(viewer.authorId, filter);
+    return this.parts.directory.listRooms(viewer, filter);
   }
   /** Every thread this reader takes part in. See {@link RoomDirectory.listThreads}. */
   listThreads(viewer: RoomViewer, limit: number): ThreadSummary[] {
-    return this.parts.directory.listThreads(viewer.authorId, limit);
+    return this.parts.directory.listThreads(viewer, limit);
   }
   /** One room with its roster. See {@link RoomDirectory.getRoom}. */
   getRoom(roomId: string, viewer: RoomViewer): RoomWithRoster | null {
-    return this.parts.directory.getRoom(roomId, viewer.authorId);
+    return this.parts.directory.getRoom(roomId, viewer);
   }
   /** Which session each of a room's agents answers in. See {@link RoomDirectory.listRoomSessions}. */
   listRoomSessions(roomId: string, viewer: RoomViewer): RoomSessionBinding[] {
-    return this.parts.directory.listRoomSessions(roomId, viewer.authorId);
+    return this.parts.directory.listRoomSessions(roomId, viewer);
   }
   /**
    * The space the rooms' server work acts in, for a viewer a caller outside the rooms makes for
@@ -360,7 +360,7 @@ export class RoomService {
   }
   /** Patch a room, operator-only. See {@link RoomUpdates.updateRoom}. */
   updateRoom(roomId: string, viewer: RoomViewer, patch: UpdateRoomRequest): RoomWithRoster {
-    return this.parts.updates.updateRoom(roomId, viewer.authorId, patch);
+    return this.parts.updates.updateRoom(roomId, viewer, patch);
   }
   /** Rename or re-topic a room as an agent. See {@link RoomUpdates.updateRoomFromTool}. */
   updateRoomFromTool(
@@ -368,19 +368,19 @@ export class RoomService {
     viewer: RoomViewer,
     patch: { title?: string; topic?: string | null; leadAuthorId?: string | null }
   ): RoomWithRoster {
-    return this.parts.updates.updateRoomFromTool(roomId, viewer.authorId, patch);
+    return this.parts.updates.updateRoomFromTool(roomId, viewer, patch);
   }
   /** Put a channel away as an agent. See {@link RoomUpdates.archiveRoomFromTool}. */
   archiveRoomFromTool(roomId: string, viewer: RoomViewer): RoomWithRoster {
-    return this.parts.updates.archiveRoomFromTool(roomId, viewer.authorId);
+    return this.parts.updates.archiveRoomFromTool(roomId, viewer);
   }
   /** Add a member, operator-only. See {@link RoomMembership.addMember}. */
   addMember(roomId: string, viewer: RoomViewer, input: AddMemberInput): RoomRosterEntry {
-    return this.parts.membership.addMember(roomId, viewer.authorId, input);
+    return this.parts.membership.addMember(roomId, viewer, input);
   }
   /** Add a member because an agent asked. See {@link RoomMembership.addMemberFromTool}. */
   addMemberFromTool(roomId: string, viewer: RoomViewer, input: AddMemberInput): RoomRosterEntry {
-    return this.parts.membership.addMemberFromTool(roomId, viewer.authorId, input);
+    return this.parts.membership.addMemberFromTool(roomId, viewer, input);
   }
   /** Change one membership's response mode. See {@link RoomMembership.updateMembership}. */
   updateMembership(
@@ -389,11 +389,11 @@ export class RoomService {
     authorId: string,
     responseMode: ResponseMode
   ): RoomRosterEntry {
-    return this.parts.membership.updateMembership(roomId, viewer.authorId, authorId, responseMode);
+    return this.parts.membership.updateMembership(roomId, viewer, authorId, responseMode);
   }
   /** Remove a member, operator-only. See {@link RoomMembership.removeMember}. */
   removeMember(roomId: string, viewer: RoomViewer, authorId: string): void {
-    this.parts.membership.removeMember(roomId, viewer.authorId, authorId);
+    this.parts.membership.removeMember(roomId, viewer, authorId);
   }
 
   /**
@@ -443,15 +443,15 @@ export class RoomService {
 
   /** Remove a member because an agent asked. See {@link RoomMembership.removeMemberFromTool}. */
   removeMemberFromTool(roomId: string, viewer: RoomViewer, authorId: string): void {
-    this.parts.membership.removeMemberFromTool(roomId, viewer.authorId, authorId);
+    this.parts.membership.removeMemberFromTool(roomId, viewer, authorId);
   }
   /** Step out of a channel you are in. See {@link RoomMembership.leaveRoom}. */
   leaveRoom(roomId: string, viewer: RoomViewer): void {
-    this.parts.membership.leaveRoom(roomId, viewer.authorId);
+    this.parts.membership.leaveRoom(roomId, viewer);
   }
   /** Advance a member's read cursor. See {@link RoomDirectory.setReadCursor}. */
   setReadCursor(roomId: string, viewer: RoomViewer, lastReadSeq: number): RoomMember {
-    return this.parts.directory.setReadCursor(roomId, viewer.authorId, lastReadSeq);
+    return this.parts.directory.setReadCursor(roomId, viewer, lastReadSeq);
   }
   /** Where one member has read up to. See {@link RoomDirectory.readCursorFor}. */
   readCursorFor(roomId: string, authorId: string): number | null {
@@ -463,7 +463,7 @@ export class RoomService {
     viewer: RoomViewer,
     opts: { before?: number; limit: number }
   ): RoomEntry[] {
-    return this.parts.reads.listEntries(roomId, viewer.authorId, opts);
+    return this.parts.reads.listEntries(roomId, viewer, opts);
   }
   /** A page plus the thread roots it points outside itself. See {@link RoomReads.listEntryPage}. */
   listEntryPage(
@@ -471,7 +471,7 @@ export class RoomService {
     viewer: RoomViewer,
     opts: { before?: number; limit: number }
   ): RoomEntryListResponse {
-    return this.parts.reads.listEntryPage(roomId, viewer.authorId, opts);
+    return this.parts.reads.listEntryPage(roomId, viewer, opts);
   }
   /**
    * Dispatch one already-imported remote entry through this service's sole dispatcher.
@@ -537,11 +537,11 @@ export class RoomService {
   }
   /** How much of the room log one caller may search. See {@link RoomSearch.searchScope}. */
   searchScope(viewer: RoomViewer): RoomSearchScope {
-    return this.parts.search.searchScope(viewer.authorId);
+    return this.parts.search.searchScope(viewer);
   }
   /** The rooms one member belongs to. See {@link RoomMemberDirectory.listMemberRooms}. */
   listMemberRooms(viewer: RoomViewer): MemberRoomSummary[] {
-    return this.parts.memberDirectory.listMemberRooms(viewer.authorId);
+    return this.parts.memberDirectory.listMemberRooms(viewer);
   }
   /** One room in full, roster included. See {@link RoomMemberDirectory.describeRoom}. */
   describeRoom(roomId: string, viewer: RoomViewer): RoomDetail {
@@ -549,7 +549,7 @@ export class RoomService {
   }
   /** The caller's member rooms that match a filter. See {@link RoomMemberDirectory.findMemberRooms}. */
   findMemberRooms(viewer: RoomViewer, filter: FindMemberRoomsFilter): RoomDetail[] {
-    return this.parts.memberDirectory.findMemberRooms(viewer.authorId, filter);
+    return this.parts.memberDirectory.findMemberRooms(viewer, filter);
   }
   /** Turn a `@handle` into an author. See {@link RoomMemberDirectory.findAuthorByHandle}. */
   findAuthorByHandle(token: string): AuthorRecord | null {
@@ -557,7 +557,7 @@ export class RoomService {
   }
   /** Search across every room a member belongs to. See {@link RoomSearch.searchMemberRooms}. */
   searchMemberRooms(viewer: RoomViewer, opts: { query: string; limit: number }): MemberRoomMatch[] {
-    return this.parts.search.searchMemberRooms(viewer.authorId, opts);
+    return this.parts.search.searchMemberRooms(viewer, opts);
   }
   /** Refuse anyone not on a room's roster. See {@link RoomVisibility.requireMembership}. */
   requireMembership(roomId: string, viewer: RoomViewer): Room {
@@ -573,7 +573,7 @@ export class RoomService {
   }
   /** Refuse anyone who may not attach a file. See {@link RoomVisibility.assertCanAttach}. */
   assertCanAttach(roomId: string, viewer: RoomViewer): void {
-    this.parts.visibility.assertCanAttach(roomId, viewer.authorId);
+    this.parts.visibility.assertCanAttach(roomId, viewer);
   }
   /** Refuse anyone who may not read a room's files. See {@link RoomVisibility.assertCanReadFiles}. */
   assertCanReadFiles(roomId: string, viewer: RoomViewer): void {
@@ -589,7 +589,7 @@ export class RoomService {
     viewer: RoomViewer,
     attachment: { entryId: string | null; authorId: string }
   ): boolean {
-    return this.parts.visibility.canReadAttachment(roomId, viewer.authorId, attachment);
+    return this.parts.visibility.canReadAttachment(roomId, viewer, attachment);
   }
   /** Write a message from outside this machine. See {@link RoomEntryWriter.postExternal}. */
   postExternal(
@@ -671,7 +671,7 @@ export class RoomService {
     emoji: string,
     on?: boolean
   ): { reacted: boolean; frequents: string[] } {
-    return this.parts.reactions.toggleReaction(roomId, entryId, viewer.authorId, emoji, on);
+    return this.parts.reactions.toggleReaction(roomId, entryId, viewer, emoji, on);
   }
   /** One entry's reactions right now. See {@link RoomReactions.reactionsFor}. */
   reactionsFor(roomId: string, entryId: string): RoomEntryReaction[] {
@@ -703,7 +703,7 @@ export class RoomService {
     viewer: RoomViewer,
     historyLimit: number
   ): { room: RoomWithRoster; entries: RoomEntry[]; cursor: number; canvas: CanvasDocument[] } {
-    return this.parts.reads.snapshot(roomId, viewer.authorId, historyLimit);
+    return this.parts.reads.snapshot(roomId, viewer, historyLimit);
   }
   /**
    * Every live canvas document as its own frame — the resync a stream resume
