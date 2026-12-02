@@ -34,8 +34,10 @@
  * `interaction.respond` (invariant N1).
  *
  * The reads (step W8) go to the computer's read server, each only once both
- * sides named it. With `session.snapshot` agreed, `session.stream` goes there
- * too and carries the raw stream: a computer names the reads only while it
+ * sides named it. With `session.snapshot` agreed, a `session.stream` that names
+ * its runtime (a forwarding runtime's) goes there too and carries the raw
+ * stream; one without (the hub's chat view) keeps the computer's own durable
+ * stream: a computer names the reads only while it
  * serves that stream, so the two always come together.
  *
  * @module services/core/session-relay/wire-clients/hub-features
@@ -258,8 +260,13 @@ export class HubFeatureLink {
             ? { kind: 'read', frame: frame as AgentComputerReadFrame }
             : this.replyError(frame.id, wireFeatureRefusal(READ_FEATURES[op]));
         }
-        if (op === 'session.stream' && this.agreedSet.includes('session.snapshot')) {
-          return { kind: 'read', frame: frame as AgentComputerReadFrame };
+        // Only a forwarding runtime's stream names its runtime: that one is raw.
+        // The hub's chat view opens one without, which keeps the computer's own
+        // durable stream, snapshot first, exactly as before.
+        if (op === 'session.stream' && 'runtime' in frame.request) {
+          return this.agreedSet.includes('session.snapshot')
+            ? { kind: 'read', frame: frame as AgentComputerReadFrame }
+            : this.replyError(frame.id, wireFeatureRefusal('session.snapshot'));
         }
         if (!(AGENT_COMPUTER_RELAY_FEATURES as readonly string[]).includes(op)) {
           return { kind: 'web', frame: frame as RelayWebFrame };

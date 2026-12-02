@@ -12,10 +12,13 @@
  * out. A folder (`cwd`) is kept only so the home can name it back to the same
  * computer; it is never opened on the home.
  *
- * A raw stream event is taken only when its type is in
- * {@link REMOTE_EVENT_TYPES}: the runtime's own output. Asks, cards, commands to
- * the home's screen or browser, and everything the home's own records say
- * (runs, the queue, the canvas, activity) never come from a computer.
+ * Every nested value is taken the same way: a message part only of a listed
+ * kind and only its listed fields, a tool call with no ask or approval on it,
+ * and a raw stream event only of a listed type with its listed fields. Asks,
+ * cards, sign-ins, elicitations, images the home would fetch, commands to the
+ * home's screen or browser, run and dispatch ids, app references, and
+ * everything the home's own records say (runs, the queue, the canvas,
+ * activity) never come from a computer.
  *
  * @module shared/wire/read-answers
  */
@@ -23,6 +26,8 @@ import { z } from 'zod';
 import {
   CommandRegistrySchema,
   HistoryMessageSchema,
+  HistoryToolCallSchema,
+  MessagePartSchema,
   ModelOptionSchema,
   SessionSchema,
   SubagentInfoSchema,
@@ -60,64 +65,170 @@ export const RemoteSessionSchema = SessionSchema.pick({
 /** See {@link RemoteSessionSchema}. */
 export type RemoteSession = z.infer<typeof RemoteSessionSchema>;
 
-/** A message of a chat's history, with no claim about who sent it. */
+/**
+ * Keep only `keys` of an object, or `null` when it is not one. The one way a
+ * computer's nested value is taken: every field is named, nothing else passes.
+ *
+ * @param raw - The value as the computer sent it.
+ * @param keys - The fields taken.
+ */
+function only(raw: unknown, keys: readonly string[]): Record<string, unknown> | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+  const from = raw as Record<string, unknown>;
+  const kept: Record<string, unknown> = {};
+  for (const key of keys) if (from[key] !== undefined) kept[key] = from[key];
+  return kept;
+}
+
+const TOOL_CALL_FIELDS = [
+  'toolCallId',
+  'toolName',
+  'input',
+  'result',
+  'progressOutput',
+  'startedAt',
+  'endedAt',
+  'status',
+] as const;
+
+/**
+ * The message parts a home takes, by kind, and the fields of each. Every
+ * other kind (an ask, an approval, a sign-in, an elicitation, an image the
+ * home would fetch, a denial, work left running, project add-ons) is dropped:
+ * a card on the home is the home's own record, never a computer's.
+ */
+const PART_FIELDS: Record<string, readonly string[]> = {
+  text: ['type', 'text'],
+  thinking: ['type', 'text', 'isStreaming', 'elapsedMs'],
+  tool_call: ['type', ...TOOL_CALL_FIELDS, 'completedAt'],
+  background_task: [
+    'type',
+    'taskId',
+    'taskType',
+    'status',
+    'startedAt',
+    'description',
+    'toolUses',
+    'lastToolName',
+    'summary',
+    'toolUseId',
+    'subagentText',
+    'command',
+    'durationMs',
+    'ambient',
+  ],
+  error: ['type', 'message', 'category', 'details', 'code', 'reason'],
+  compact_boundary: ['type', 'trigger', 'preTokens', 'postTokens', 'durationMs', 'failed', 'error'],
+};
+
+/** Each taken kind of a message part, by the allow list, in order; the rest are dropped. */
+const RemotePartsSchema = z.array(z.unknown()).transform((parts) =>
+  parts.flatMap((raw) => {
+    const type = (raw as { type?: unknown } | null)?.type;
+    const fields = typeof type === 'string' ? PART_FIELDS[type] : undefined;
+    const parsed = fields ? MessagePartSchema.safeParse(only(raw, fields)) : null;
+    return parsed?.success ? [parsed.data] : [];
+  })
+);
+
+/** Each tool call of a message, with no ask, answer or approval on it. */
+const RemoteToolCallsSchema = z.array(z.unknown()).transform((calls) =>
+  calls.flatMap((raw) => {
+    const parsed = HistoryToolCallSchema.safeParse(only(raw, TOOL_CALL_FIELDS));
+    return parsed.success ? [parsed.data] : [];
+  })
+);
+
+/**
+ * A message of a chat's history, as the home takes it: its words and the
+ * runtime's own parts, with no claim about who sent it.
+ */
 export const RemoteHistoryMessageSchema = HistoryMessageSchema.pick({
   id: true,
   role: true,
   content: true,
-  toolCalls: true,
-  parts: true,
   timestamp: true,
   messageType: true,
-  compactMetadata: true,
   commandName: true,
   commandArgs: true,
+}).extend({
+  toolCalls: RemoteToolCallsSchema.optional(),
+  parts: RemotePartsSchema.optional(),
 });
 
 /** See {@link RemoteHistoryMessageSchema}. */
 export type RemoteHistoryMessage = z.infer<typeof RemoteHistoryMessageSchema>;
 
-/** The event types a home takes from a computer's raw stream: the runtime's own output. */
-export const REMOTE_EVENT_TYPES = [
-  'text_delta',
-  'thinking_delta',
-  'tool_call',
-  'tool_result',
-  'tool_progress',
-  'model_request',
-  'todo_update',
-  'subagent_update',
-  'hook_update',
-  'memory_recall',
-  'image_attachment',
-  'compact_boundary',
-  'model_substituted',
-  'error',
-  'turn_start',
-  'turn_end',
-  'turn_input',
-  'system_status',
-  'operation_progress',
-] as const satisfies readonly SessionEvent['type'][];
+/**
+ * The event types a home takes from a computer's raw stream, and the fields
+ * of each: the runtime's own output. A turn's start carries no words and no
+ * claim about who started it (the transcript carries the words, labelled as
+ * the computer's), and nothing names a run, a dispatch, an app or a URL the
+ * home would open. A person's input into a turn (`turn_input`) is the home's
+ * own record and never comes from a computer.
+ */
+const EVENT_FIELDS = {
+  text_delta: ['text'],
+  thinking_delta: ['text'],
+  tool_call: TOOL_CALL_FIELDS,
+  tool_result: TOOL_CALL_FIELDS,
+  tool_progress: ['toolCallId', 'content'],
+  model_request: [
+    'requestId',
+    'phase',
+    'startedAt',
+    'endedAt',
+    'firstTokenAt',
+    'inputTokens',
+    'outputTokens',
+    'model',
+  ],
+  todo_update: ['action', 'task', 'tasks', 'previousId'],
+  subagent_update: [
+    'taskId',
+    'status',
+    'description',
+    'toolUses',
+    'lastToolName',
+    'summary',
+    'ambient',
+    'taskType',
+    'command',
+    'startedAt',
+  ],
+  hook_update: [
+    'hookId',
+    'status',
+    'hookName',
+    'hookEvent',
+    'toolCallId',
+    'stdout',
+    'stderr',
+    'exitCode',
+  ],
+  compact_boundary: ['startedAt', 'endedAt', 'trigger', 'preTokens', 'postTokens', 'durationMs'],
+  model_substituted: ['from', 'fromName', 'to', 'toName', 'reason'],
+  error: ['message', 'code', 'category', 'details', 'reason'],
+  turn_start: [],
+  turn_end: ['terminalReason', 'stopWasRequested'],
+  system_status: ['message', 'status'],
+  operation_progress: ['operation', 'state', 'determinate', 'percent', 'message', 'error'],
+} as const satisfies Partial<Record<SessionEvent['type'], readonly string[]>>;
 
-const REMOTE_EVENT_SET: ReadonlySet<string> = new Set(REMOTE_EVENT_TYPES);
-
-/** What an event may say about who started or wrote it; dropped from a computer's. */
-const CLAIMS = ['origin', 'chatMessages', 'roomMessage'] as const;
+/** The event types a home takes from a computer. See {@link EVENT_FIELDS}. */
+export const REMOTE_EVENT_TYPES = Object.keys(EVENT_FIELDS) as (keyof typeof EVENT_FIELDS)[];
 
 /**
- * A computer's event as the home takes it, or `null` when its type is not
- * taken or it does not parse. Claims about who started or wrote it are dropped.
+ * A computer's event as the home takes it, by the allow list, or `null` when
+ * its type is not taken or what is left does not parse.
  *
  * @param raw - The event as the computer sent it.
  */
 export function remoteEvent(raw: unknown): SessionEvent | null {
-  if (typeof raw !== 'object' || raw === null) return null;
-  const event = { ...(raw as Record<string, unknown>) };
-  if (typeof event.type !== 'string' || !REMOTE_EVENT_SET.has(event.type)) return null;
-  // Dropped before parsing, so a claim never decides whether the event is taken.
-  for (const claim of CLAIMS) delete event[claim];
-  const parsed = SessionEventSchema.safeParse(event);
+  const type = (raw as { type?: unknown } | null)?.type;
+  if (typeof type !== 'string' || !Object.hasOwn(EVENT_FIELDS, type)) return null;
+  const fields = EVENT_FIELDS[type as keyof typeof EVENT_FIELDS];
+  const parsed = SessionEventSchema.safeParse(only(raw, ['seq', 'type', ...fields]));
   return parsed.success ? parsed.data : null;
 }
 

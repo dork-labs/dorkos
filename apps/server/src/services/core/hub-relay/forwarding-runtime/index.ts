@@ -11,7 +11,6 @@ import { computerConnection } from '../hub-relay-registry.js';
 import { ForwardingRuntimes } from './forwarding-runtimes.js';
 
 export {
-  FORWARDING_TYPE_PREFIX,
   ForwardingRuntime,
   forwardingType,
   type ForwardingRuntimeDeps,

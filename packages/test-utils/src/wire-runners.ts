@@ -103,10 +103,8 @@ class InProcessConnection {
     this.reads = options.reads ? parts.readServer(options.reads) : null;
     // The hello the real dialer would send, read by both ends.
     const hello = parts.computerHello(options.computer, pinRole, report, this.reads?.features());
-    this.streams = new InProcessStreams(
-      this.toComputer,
-      () => (this.homeUp ? this.link.agreed : []),
-      () => hello
+    this.streams = new InProcessStreams(this.toComputer, () =>
+      this.homeUp ? this.link.agreed : []
     );
     this.computer = parts.computerLink(hello, pinRole, this.toHome, report);
     this.link =

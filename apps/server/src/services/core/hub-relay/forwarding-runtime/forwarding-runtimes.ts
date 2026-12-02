@@ -7,9 +7,8 @@
  *   ({@link ForwardingRuntimes.know}); an unlinked one is let go with all its
  *   runtimes ({@link ForwardingRuntimes.forget}).
  * - **Which runtimes**: each type a computer's latest report names, made as the
- *   report is applied; and, on demand, the type a chat is bound to, so a chat
- *   read after a home restart and before its computer reports finds its runtime
- *   (it reads as away until then).
+ *   report is applied, or on demand for a type that report names; never for a
+ *   type nobody reported.
  * - **They stay while the computer is away**, so a chat bound to one keeps its
  *   binding; their reads then answer `REMOTE_COMPUTER_AWAY`.
  * - Each computer has one set of read places, shared by its runtimes, whose
@@ -25,12 +24,8 @@ import { logger } from '../../../../lib/logger.js';
 import { RELAY_COMPUTER_OFFLINE } from '../relay-call-errors.js';
 import type { HubComputerConnection } from '../computer-connection.js';
 import type { HomeComputers } from '../computer-status/home-computers.js';
-import {
-  FORWARDING_TYPE_PREFIX,
-  ForwardingRuntime,
-  forwardingType,
-  type LockBook,
-} from './forwarding-runtime.js';
+import { forwardedRuntimeOf } from '@dorkos/shared/wire/reads';
+import { ForwardingRuntime, forwardingType, type LockBook } from './forwarding-runtime.js';
 import type { ReadChannel } from './read-channel.js';
 import { ReadSlots } from './read-slots.js';
 
@@ -74,10 +69,7 @@ function hostUlid(hostRef: string | undefined): string | null {
 export function connectionChannel(connection: HubComputerConnection): ReadChannel {
   return {
     agreed: () => connection.agreedFeatures,
-    open: (ask, onFrame, onEnd) =>
-      ask.op === 'session.stream'
-        ? connection.openStream(ask.sessionId, ask.resume, onFrame, onEnd)
-        : connection.openRead(ask, onFrame, onEnd),
+    open: (ask, onFrame, onEnd) => connection.openRead(ask, onFrame, onEnd),
   };
 }
 
@@ -156,17 +148,21 @@ export class ForwardingRuntimes {
   }
 
   /**
-   * Make the forwarding runtime for `type` when its computer is known: the
-   * registry's resolver for a chat bound to it.
+   * Make the forwarding runtime for `type`, the registry's resolver: only for
+   * a well-formed type whose computer is known and whose latest report names
+   * that runtime, so a type a caller made up never makes one. (A chat bound to
+   * a runtime its computer has not reported since the home started waits for
+   * that report; W15, which binds chats, decides how such a chat reads.)
    *
    * @param type - `remote:<hostId>:<runtimeType>`.
    */
   resolve(type: string): void {
-    if (!type.startsWith(FORWARDING_TYPE_PREFIX)) return;
-    const [hostId, runtimeType] = type.slice(FORWARDING_TYPE_PREFIX.length).split(':');
-    if (!hostId || !runtimeType) return;
-    const host = [...this.hosts.values()].find((one) => one.hostId === hostId);
-    if (host) this.ensure(host, runtimeType);
+    const named = forwardedRuntimeOf(type);
+    if (!named) return;
+    const host = [...this.hosts.values()].find((one) => one.hostId === named.hostId);
+    const report = host ? this.home.reports.latest(host.computerId) : null;
+    if (!host || !report?.runs.runtimes.some((one) => one.type === named.runtimeType)) return;
+    this.ensure(host, named.runtimeType);
   }
 
   /** A report was applied: make a runtime for each type it names. */

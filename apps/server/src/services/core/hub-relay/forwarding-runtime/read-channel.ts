@@ -21,6 +21,7 @@ import {
   readBroken,
   readTooLarge,
   type AnsweredReadOp,
+  type RawStreamAsk,
   type ReadAsk,
   type ReadAskOf,
 } from '@dorkos/shared/wire/reads';
@@ -29,12 +30,7 @@ import type { RelayStreamFrame } from '../connection-types.js';
 import { readFailed } from './remote-errors.js';
 import type { ReadSlots } from './read-slots.js';
 
-/** A raw stream, as the forwarding runtime opens one. */
-export interface RawStreamAsk {
-  op: 'session.stream';
-  sessionId: string;
-  resume?: string;
-}
+export type { RawStreamAsk };
 
 /** The channel to one computer, as a forwarding runtime reads through it. */
 export interface ReadChannel {
@@ -55,6 +51,9 @@ export interface ReadChannel {
 
 /** How long a read may go without a part before it is given up. */
 export const READ_IDLE_MS = 30_000;
+
+/** How long one read may take in all, however steadily its parts come. */
+export const READ_DEADLINE_MS = 5 * 60_000;
 
 /** The joined parts of one answer, held only until the last arrives. */
 export class ReadJoiner {
@@ -134,10 +133,14 @@ export async function readAnswer<Op extends AnsweredReadOp>(
       let settled = false;
       let timer: ReturnType<typeof setTimeout> | undefined;
       let close: () => void = () => undefined;
+      // However steadily its parts come, a read ends by its deadline.
+      const deadline = setTimeout(() => finish(readBroken(ask.op)), READ_DEADLINE_MS);
+      (deadline as { unref?: () => void }).unref?.();
       const finish = (error: RelayError | null) => {
         if (settled) return;
         settled = true;
         if (timer) clearTimeout(timer);
+        clearTimeout(deadline);
         close();
         if (error) return reject(readFailed(error));
         const whole = joiner.answer();

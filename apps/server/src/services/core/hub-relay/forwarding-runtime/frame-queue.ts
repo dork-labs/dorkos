@@ -12,7 +12,21 @@ import type { RelayStreamFrame } from '../connection-types.js';
 export type QueuedFrame =
   { kind: 'frame'; frame: RelayStreamFrame } | { kind: 'end'; error?: RelayError };
 
-/** One stream's frames, in arrival order. */
+/**
+ * Most frames one stream holds unread. Past it the stream ends with
+ * {@link STREAM_BACKLOGGED}, as the computer ends one its home stopped
+ * reading: the window reopens it from its cursor.
+ */
+export const FRAME_QUEUE_MAX = 4_096;
+
+/** A stream whose reader fell too far behind. */
+export const STREAM_BACKLOGGED: RelayError = {
+  status: 429,
+  code: 'stream_backlogged',
+  message: 'This chat fell behind. Reopen it to catch up.',
+};
+
+/** One stream's frames, in arrival order, at most {@link FRAME_QUEUE_MAX} unread. */
 export class FrameQueue {
   private readonly items: QueuedFrame[] = [];
   private ended = false;
@@ -24,7 +38,9 @@ export class FrameQueue {
    * @param frame - The frame.
    */
   push(frame: RelayStreamFrame): void {
-    if (!this.ended) this.offer({ kind: 'frame', frame });
+    if (this.ended) return;
+    if (this.items.length >= FRAME_QUEUE_MAX) return this.end(STREAM_BACKLOGGED);
+    this.offer({ kind: 'frame', frame });
   }
 
   /**

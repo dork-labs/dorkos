@@ -12,8 +12,8 @@
  *
  * @module services/tasks/agent-mode/file-cap/ordinary-turns
  */
-import type { Session } from '@dorkos/shared/types';
 import type { TaskStore } from '../../task-store.js';
+import type { RecentChats } from '../../../rooms/welcome-back/work-source.js';
 import { liveRunOriginSources, startedByScheduledRun } from '../agent-mode-run-origin.js';
 import { beatSessionsOf } from '../agent-mode-beats.js';
 
@@ -25,9 +25,6 @@ export const ORDINARY_TURN_WINDOW_DAYS = 7;
 
 /** How many of the agent's newest chats are looked at. */
 const CHATS_READ = 50;
-
-/** The newest chats in some agents' folders, newest first, at most `limit`. */
-export type RecentChats = (agentPaths: string[], limit: number) => Promise<Session[]>;
 
 /** Where the agent's chats are read; none until startup hands it in, so none reads. */
 let recentChats: RecentChats | null = null;

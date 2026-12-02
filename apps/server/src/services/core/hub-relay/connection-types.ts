@@ -78,4 +78,6 @@ export interface OpenStream {
   requestId: string;
   onFrame: (frame: RelayStreamFrame) => void;
   onEnd: (error?: RelayError) => void;
+  /** Whether it is a read answered in parts, which has places of its own. */
+  answered?: boolean;
 }

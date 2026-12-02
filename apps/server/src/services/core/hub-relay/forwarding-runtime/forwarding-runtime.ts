@@ -55,6 +55,7 @@ import type {
   TaskItem,
 } from '@dorkos/shared/types';
 import {
+  FORWARDING_RUNTIME_PREFIX,
   READ_FEATURES,
   STALE_STREAM_CURSOR,
   type AnsweredReadOp,
@@ -92,9 +93,6 @@ import {
 } from './stream-generations.js';
 import { FrameQueue } from './frame-queue.js';
 
-/** The prefix every forwarding runtime's type starts with, and no local runtime's may. */
-export const FORWARDING_TYPE_PREFIX = 'remote:';
-
 /**
  * A forwarding runtime's type.
  *
@@ -102,7 +100,7 @@ export const FORWARDING_TYPE_PREFIX = 'remote:';
  * @param runtimeType - The runtime's type on the computer.
  */
 export function forwardingType(hostId: string, runtimeType: string): string {
-  return `${FORWARDING_TYPE_PREFIX}${hostId}:${runtimeType}`;
+  return `${FORWARDING_RUNTIME_PREFIX}${hostId}:${runtimeType}`;
 }
 
 /** The home's lock book: `SessionLockManager`'s members a forwarding runtime uses. */
@@ -146,7 +144,7 @@ export class ForwardingRuntime implements AgentRuntime {
   /** Folders the computer reported in an answer: the only ones a list may name. */
   private readonly folders = new Set<string>();
   /** Chats this runtime holds a lock on, released when the computer is gone. */
-  private readonly locked = new Set<string>();
+  private readonly locked = new Map<string, LockHolder>();
   private described: ReadAnswer<'runtime.describe'> | null = null;
 
   /**
@@ -260,17 +258,20 @@ export class ForwardingRuntime implements AgentRuntime {
       runtime: this.deps.runtimeType,
       cwd: projectDir,
     });
-    return sessions.map((session) => {
-      if (session.cwd !== undefined) this.folders.add(session.cwd);
-      return homeSession(session, this.source);
-    });
+    return sessions
+      .filter((session) => this.mayList(session.id))
+      .map((session) => {
+        this.noteFolder(session.cwd);
+        return homeSession(session, this.source);
+      });
   }
 
   async getSession(_projectDir: string, sessionId: string): Promise<Session | null> {
     if (!isChatId(sessionId)) return null;
     const { session } = await this.read({ ...this.ofChat(sessionId), op: 'session.get' });
-    if (session?.cwd !== undefined) this.folders.add(session.cwd);
-    return session ? homeSession(session, this.source) : null;
+    if (!session || !this.mayList(session.id)) return null;
+    this.noteFolder(session.cwd);
+    return homeSession(session, this.source);
   }
 
   async getMessageHistory(_projectDir: string, sessionId: string): Promise<HistoryMessage[]> {
@@ -376,8 +377,11 @@ export class ForwardingRuntime implements AgentRuntime {
     this.releaseIfGone();
     const taken = this.deps.locks.acquireLock(sessionId, clientId, holder, token);
     if (taken) {
-      this.locked.add(sessionId);
-      holder.on('close', () => this.locked.delete(sessionId));
+      this.locked.set(sessionId, holder);
+      // Only this holder's own end lets go of it: a later holder of the chat keeps its place.
+      holder.on('close', () => {
+        if (this.locked.get(sessionId) === holder) this.locked.delete(sessionId);
+      });
     }
     return taken;
   }
@@ -402,8 +406,28 @@ export class ForwardingRuntime implements AgentRuntime {
   /** Once the computer has been away past its lease, it holds no chat. */
   private releaseIfGone(): void {
     if (this.locked.size === 0 || this.deps.present()) return;
-    this.deps.locks.cleanup([...this.locked]);
+    this.deps.locks.cleanup([...this.locked.keys()]);
     this.locked.clear();
+  }
+
+  /**
+   * Whether a chat the computer lists may reach a caller: never one whose id
+   * the home has bound to another runtime, so a computer can never stand a
+   * row in for a chat of this home (§6.2). Who may see what is each list
+   * route's own filter, as for any chat.
+   */
+  private mayList(sessionId: string): boolean {
+    const bound = this.deps.boundTo(sessionId);
+    return bound === null || bound === this.type;
+  }
+
+  /** Remember a folder the computer reported, so a list may name it; at most {@link MAX_FOLDERS}. */
+  private noteFolder(cwd: string | undefined): void {
+    if (cwd === undefined || this.folders.has(cwd)) return;
+    if (this.folders.size >= MAX_FOLDERS) {
+      this.folders.delete(this.folders.values().next().value!);
+    }
+    this.folders.add(cwd);
   }
 
   private knownFolder(cwd: string): boolean {
@@ -416,7 +440,8 @@ export class ForwardingRuntime implements AgentRuntime {
 
   /** The live channel with `feature` agreed, or the refusal before anything is sent. */
   private channelFor(feature: AgentComputerFeature): ReadChannel {
-    const channel = this.deps.present() ? this.deps.channel() : null;
+    // A computer that has not reported its boot yet has no seq space to read in.
+    const channel = this.deps.present() && this.deps.bootId() !== null ? this.deps.channel() : null;
     if (!channel) throw computerAway();
     if (!channel.agreed().includes(feature)) {
       throw readFailed(wireFeatureRefusal(feature));
@@ -447,7 +472,12 @@ export class ForwardingRuntime implements AgentRuntime {
   ): AsyncGenerator<SessionEvent> {
     const frames = new FrameQueue();
     const close = channel.open(
-      { op: 'session.stream', sessionId, ...(resume !== undefined ? { resume } : {}) },
+      {
+        op: 'session.stream',
+        runtime: this.deps.runtimeType,
+        sessionId,
+        ...(resume !== undefined ? { resume } : {}),
+      },
       (frame) => frames.push(frame),
       (error) => frames.end(error)
     );
@@ -458,10 +488,10 @@ export class ForwardingRuntime implements AgentRuntime {
       for (;;) {
         const next = await frames.next();
         if (next.kind === 'end') {
-          if (next.error?.code === STALE_STREAM_CURSOR.code) {
-            this.generations.forget(sessionId);
-            throw new StaleResumeCursorError(sessionId, last);
-          }
+          // A seq space the computer no longer serves (it restarted before its
+          // report reached the home): let it go and end cleanly, so the
+          // window's reconnect meets `g0` and gets one fresh snapshot.
+          if (next.error?.code === STALE_STREAM_CURSOR.code) this.generations.forget(sessionId);
           return;
         }
         const id = readFrameId(sessionId, next.frame.id);
@@ -496,6 +526,8 @@ export class ForwardingRuntime implements AgentRuntime {
         const parsed = RemoteListEventSchema.safeParse(next.frame.data);
         if (!parsed.success) continue;
         const event = parsed.data;
+        const id = event.type === 'session_removed' ? event.sessionId : event.session.id;
+        if (!this.mayList(id)) continue;
         yield event.type === 'session_removed'
           ? event
           : { type: 'session_upserted', session: homeSession(event.session, this.source) };
@@ -505,6 +537,9 @@ export class ForwardingRuntime implements AgentRuntime {
     }
   }
 }
+
+/** Most folders a forwarding runtime remembers from the computer's answers. */
+const MAX_FOLDERS = 4_096;
 
 /** A chat id the wire cannot carry names no chat there. */
 const NO_SUCH_CHAT: RelayError = { status: 404, code: 'not_found', message: 'No such chat.' };

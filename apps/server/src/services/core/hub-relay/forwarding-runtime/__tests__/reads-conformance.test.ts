@@ -166,10 +166,20 @@ describe('forwarding runtime reads conformance (O5)', () => {
     }
   });
 
-  it('answers its capabilities while the computer is away', async () => {
-    const { forwarding, state } = forwardingFixture(new FakeAgentRuntime('test'));
+  it('answers its capabilities while the computer is away, from what the computer said', async () => {
+    const runtime = new FakeAgentRuntime('test');
+    runtime.getCapabilities.mockReturnValue({
+      ...runtime.getCapabilities(),
+      supportsResume: true,
+      supportsCostTracking: true,
+    });
+    const { forwarding, state } = forwardingFixture(runtime);
     await forwarding.describe();
     state.present = false;
-    expect(forwarding.getCapabilities().type).toBe(forwarding.type);
+    expect(forwarding.getCapabilities()).toMatchObject({
+      type: forwarding.type,
+      supportsResume: true,
+      supportsCostTracking: true,
+    });
   });
 });

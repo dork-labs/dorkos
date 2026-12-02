@@ -73,7 +73,10 @@ import type { RelayFeaturesFrame } from '@dorkos/shared/session-relay-agent-comp
 import { wireFeatureRefusal, type AgentComputerFeature } from '@dorkos/shared/wire/features';
 import {
   READ_FEATURES,
+  REMOTE_MAX_OPEN_READS,
   encodeReadRequestFrame,
+  isReadOp,
+  type RawStreamAsk,
   type ReadAsk,
   type ReadRequest,
 } from '@dorkos/shared/wire/reads';
@@ -233,7 +236,7 @@ export class HubComputerConnection {
     };
     const requestId = this.mintId('r');
     const refused =
-      this.refusal(request, this.streams.size >= SESSION_RELAY_MAX_OPEN_STREAMS) ??
+      this.refusal(request, !this.roomFor(false)) ??
       (this.sendInner(this.requestFrame(requestId, request, device))
         ? null
         : RELAY_REQUEST_TOO_LARGE);
@@ -253,26 +256,27 @@ export class HubComputerConnection {
    * come as stream frames, and `onEnd` is called exactly once. Refused before
    * anything is sent when the read was not agreed on this connection.
    *
-   * @param ask - The read, without the stream it opens.
+   * @param ask - The read, or a chat's raw stream, without the stream it opens.
    * @param onFrame - Each frame, in order.
    * @param onEnd - The read ended; `error` says why when it failed.
    * @returns Close the read from this side.
    */
   openRead(
-    ask: ReadAsk,
+    ask: ReadAsk | RawStreamAsk,
     onFrame: (frame: RelayStreamFrame) => void,
     onEnd: (error?: RelayError) => void
   ): () => void {
     const streamId = this.mintId('s');
     const requestId = this.mintId('r');
-    const feature = READ_FEATURES[ask.op];
+    const answered = isReadOp(ask.op) && ask.op !== 'sessions.watch';
+    const feature = isReadOp(ask.op) ? READ_FEATURES[ask.op] : 'session.snapshot';
     const encoded = encodeReadRequestFrame(requestId, { ...ask, streamId } as ReadRequest);
     const refused =
       this.current.state !== 'open'
         ? RELAY_COMPUTER_OFFLINE
         : !this.agreedFeatures.includes(feature)
           ? wireFeatureRefusal(feature)
-          : this.streams.size >= SESSION_RELAY_MAX_OPEN_STREAMS
+          : !this.roomFor(answered)
             ? RELAY_HUB_BUSY
             : encoded !== null && this.sendText(encoded)
               ? null
@@ -281,11 +285,28 @@ export class HubComputerConnection {
       queueMicrotask(() => onEnd(refused));
       return () => undefined;
     }
-    this.streams.set(streamId, { requestId, onFrame, onEnd });
+    this.streams.set(streamId, { requestId, onFrame, onEnd, answered });
     this.streamByRequest.set(requestId, streamId);
     return () => {
       if (this.forgetStream(streamId)) this.sendInner({ type: 'stream.close', streamId });
     };
+  }
+
+  /**
+   * Whether another stream may open. Reads answered in parts have
+   * {@link REMOTE_MAX_OPEN_READS} places of their own; every other stream (a
+   * chat's, raw or not, and a list watch) shares the rest, so streams never
+   * starve the reads and reads never starve the streams.
+   *
+   * @param answered - Whether it is a read answered in parts.
+   */
+  private roomFor(answered: boolean): boolean {
+    const reads = [...this.streams.values()].filter((stream) => stream.answered).length;
+    if (answered) return reads < REMOTE_MAX_OPEN_READS;
+    const room = this.agreedFeatures.includes('session.snapshot')
+      ? SESSION_RELAY_MAX_OPEN_STREAMS - REMOTE_MAX_OPEN_READS
+      : SESSION_RELAY_MAX_OPEN_STREAMS;
+    return this.streams.size - reads < room;
   }
 
   /**

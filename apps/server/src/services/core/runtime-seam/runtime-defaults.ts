@@ -6,6 +6,7 @@
  * @module services/core/runtime-seam/runtime-defaults
  */
 import { logger } from '../../../lib/logger.js';
+import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
 import type { RuntimeRegistry } from '../runtime-registry.js';
 
 /**
@@ -37,7 +38,12 @@ export function applyConfiguredDefaultRuntime(
   registry: RuntimeRegistry,
   configured: string
 ): boolean {
-  if (configured !== 'computer-local' && registry.has(configured)) {
+  // Never a runtime on another computer: the default runs on this one.
+  if (
+    configured !== 'computer-local' &&
+    !configured.startsWith(FORWARDING_RUNTIME_PREFIX) &&
+    registry.has(configured)
+  ) {
     registry.setDefault(configured);
     return true;
   }

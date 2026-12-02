@@ -39,6 +39,7 @@ import {
   type RelayError,
 } from '../session-relay.js';
 import { AgentComputerWebFrameSchema } from '../session-relay-agent-computer.js';
+import { RuntimeTypeSchema } from './status.js';
 import type { AgentComputerFeature } from './features.js';
 
 /** Every read the home sends, by op, and the feature each is agreed under. */
@@ -91,12 +92,28 @@ export const REMOTE_MAX_OPEN_READS = 8;
 /** Most reads waiting for a place against one computer; past it a read is refused. */
 export const REMOTE_MAX_WAITING_READS = 32;
 
-/** A runtime's type on the computer, such as `claude-code`, as `computer.status` names it. */
-export const ComputerRuntimeTypeSchema = z
-  .string()
-  .min(1)
-  .max(32)
-  .regex(/^[a-z0-9][a-z0-9-]*$/);
+/**
+ * The prefix of every forwarding runtime's type on a home,
+ * `remote:<hostId>:<runtimeType>`: declared once, read by the home's runtime
+ * registry, its forwarding runtimes, and a computer refusing to read one.
+ */
+export const FORWARDING_RUNTIME_PREFIX = 'remote:';
+
+/**
+ * The runtime type a forwarding runtime's type names on its computer, or
+ * `null` when the type is not a forwarding runtime's.
+ *
+ * @param type - A runtime type on the home.
+ */
+export function forwardedRuntimeOf(type: string): { hostId: string; runtimeType: string } | null {
+  if (!type.startsWith(FORWARDING_RUNTIME_PREFIX)) return null;
+  const [hostId, runtimeType, ...rest] = type.slice(FORWARDING_RUNTIME_PREFIX.length).split(':');
+  if (!hostId || !runtimeType || rest.length > 0) return null;
+  return ComputerRuntimeTypeSchema.safeParse(runtimeType).success ? { hostId, runtimeType } : null;
+}
+
+/** A runtime's type on the computer, as `computer.status` names it. */
+export const ComputerRuntimeTypeSchema = RuntimeTypeSchema;
 
 /** A folder on the computer, as the computer named it: a label on the home, never opened there. */
 export const ComputerFolderSchema = z.string().min(1).max(1_024);
@@ -144,11 +161,36 @@ export type ReadAskOf<Op extends ReadOp> = Omit<Extract<ReadRequest, { op: Op }>
 /** Any read as its caller builds it. See {@link ReadAskOf}. */
 export type ReadAsk = { [Op in ReadOp]: ReadAskOf<Op> }[ReadOp];
 
-/** A read inside a request frame, as the home sends it. */
+/**
+ * A chat's raw stream, as only a forwarding runtime opens it: the chat
+ * operation `session.stream` with the runtime type the chat is on. The
+ * runtime type is what tells it apart: a `session.stream` without one (the
+ * hub's chat view) keeps the computer's own durable stream, snapshot first.
+ * Sent only with `session.snapshot` agreed.
+ */
+export const RawStreamRequestSchema = z.strictObject({
+  op: z.literal('session.stream'),
+  streamId: RelayRequestIdSchema,
+  runtime: ComputerRuntimeTypeSchema,
+  sessionId: RelaySessionIdSchema,
+  resume: z
+    .string()
+    .max(256)
+    .regex(/^[0-9a-f-]+-\d+-g\d+-\d+$/)
+    .optional(),
+});
+
+/** See {@link RawStreamRequestSchema}. */
+export type RawStreamRequest = z.infer<typeof RawStreamRequestSchema>;
+
+/** A raw stream as its caller builds it: everything but the stream it opens. */
+export type RawStreamAsk = Omit<RawStreamRequest, 'streamId'>;
+
+/** A read, or a raw stream, inside a request frame, as the home sends it. */
 export const ReadRequestFrameSchema = z.strictObject({
   type: z.literal('request'),
   id: RelayRequestIdSchema,
-  request: ReadRequestSchema,
+  request: z.union([ReadRequestSchema, RawStreamRequestSchema]),
 });
 
 /** See {@link ReadRequestFrameSchema}. */
@@ -169,9 +211,12 @@ export const HomeToAgentComputerFrameSchema = z.union([
  * frame cap, or `null` when it cannot go out.
  *
  * @param id - The request id.
- * @param request - The read, with its stream id.
+ * @param request - The read or raw stream, with its stream id.
  */
-export function encodeReadRequestFrame(id: string, request: ReadRequest): string | null {
+export function encodeReadRequestFrame(
+  id: string,
+  request: ReadRequest | RawStreamRequest
+): string | null {
   const parsed = ReadRequestFrameSchema.safeParse({ type: 'request', id, request });
   if (!parsed.success) return null;
   const text = JSON.stringify(parsed.data);

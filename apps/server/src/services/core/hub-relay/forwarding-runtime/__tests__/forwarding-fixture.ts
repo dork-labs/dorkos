@@ -40,8 +40,13 @@ export interface ComputerState {
  *
  * @param runtime - The computer's runtime.
  * @param features - What the two agreed; every read by default.
+ * @param boundTo - The runtime type each chat is bound to on the home; none by default.
  */
-export function forwardingFixture(runtime: AgentRuntime, features?: readonly string[]) {
+export function forwardingFixture(
+  runtime: AgentRuntime,
+  features?: readonly string[],
+  boundTo: (sessionId: string) => string | null = () => null
+) {
   const server = new AgentComputerReadServer({
     runtime: (type) => (type === 'test' ? runtime : null),
     locate: async (sessionId) =>
@@ -68,7 +73,7 @@ export function forwardingFixture(runtime: AgentRuntime, features?: readonly str
     reportedFolders: () => state.folders,
     slots,
     locks: new SessionLockManager(),
-    boundTo: () => null,
+    boundTo,
   });
   return {
     forwarding,

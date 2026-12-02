@@ -37,6 +37,7 @@ import type { RelayRequestServerDeps } from './relay-request-server.js';
 import type { RelayAgent, RelaySessionFacts } from './relay-serves.js';
 import type { ComputerReportSource } from './wire-clients/status-reporter.js';
 import type { AgentComputerReadDeps } from './agent-computer-server.js';
+import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
 
 /** What the server hands the relay once its startup pieces exist. */
 export interface SessionRelayWiring {
@@ -248,7 +249,9 @@ async function inBoundaryOf(cwd: string | null): Promise<string | null> {
 export function liveReadDeps(): AgentComputerReadDeps {
   return {
     runtime: (type) =>
-      !type.startsWith('remote:') && runtimeRegistry.has(type) ? runtimeRegistry.get(type) : null,
+      !type.startsWith(FORWARDING_RUNTIME_PREFIX) && runtimeRegistry.has(type)
+        ? runtimeRegistry.get(type)
+        : null,
     locate: async (sessionId) => {
       if (!(await sessionExists(sessionId))) return null;
       const runtime = await runtimeRegistry.resolveForSession(sessionId, { allowUnbound: true });

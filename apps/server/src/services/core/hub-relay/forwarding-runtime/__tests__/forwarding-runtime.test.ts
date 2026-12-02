@@ -9,6 +9,7 @@ import { FakeAgentRuntime } from '@dorkos/test-utils';
 import type { LockHolder } from '@dorkos/shared/agent-runtime';
 import type { HistoryMessage, Session } from '@dorkos/shared/types';
 import type { SessionEvent, SessionSnapshot } from '@dorkos/shared/session-stream';
+import { FRAME_QUEUE_MAX, FrameQueue, STREAM_BACKLOGGED } from '../frame-queue.js';
 import { CHAT, COMPUTER_FOLDER, HOME_FOLDER, forwardingFixture } from './forwarding-fixture.js';
 
 const CTX = { permissionMode: 'default' } as const;
@@ -31,6 +32,46 @@ describe('a forwarding runtime whose computer is away', () => {
     });
     expect(await forwarding.endSessionsWhere()).toEqual([]);
     expect(channel().sent).toEqual([]);
+  });
+});
+
+describe('a computer that has not reported its boot yet (S1)', () => {
+  it('is away: nothing is read in a seq space the home cannot name', async () => {
+    const { forwarding, state, channel } = forwardingFixture(new FakeAgentRuntime('test'));
+    state.bootId = null;
+    await expect(forwarding.getSessionSnapshot(CTX, CHAT)).rejects.toMatchObject({
+      code: 'REMOTE_COMPUTER_AWAY',
+    });
+    expect(channel().sent).toEqual([]);
+  });
+});
+
+describe('a list a computer answers (S6)', () => {
+  it('never names a chat the home has bound to another runtime', async () => {
+    const runtime = new FakeAgentRuntime('test');
+    const theirs: Session = {
+      id: CHAT,
+      title: 'Not yours',
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+      permissionMode: 'default',
+      runtime: 'test',
+    };
+    runtime.listSessions.mockResolvedValue([theirs]);
+    runtime.getSession.mockResolvedValue(theirs);
+    runtime.subscribeSessionList.mockImplementation(async function* () {
+      yield { type: 'session_upserted', session: theirs };
+      yield { type: 'session_removed', sessionId: CHAT };
+    });
+    const { forwarding } = forwardingFixture(runtime, undefined, (id) =>
+      id === CHAT ? 'claude-code' : null
+    );
+
+    expect(await forwarding.listSessions(COMPUTER_FOLDER)).toEqual([]);
+    expect(await forwarding.getSession(COMPUTER_FOLDER, CHAT)).toBeNull();
+    const events = [];
+    for await (const event of forwarding.subscribeSessionList()) events.push(event);
+    expect(events).toEqual([]);
   });
 });
 
@@ -217,8 +258,9 @@ describe('what a computer answers is its claim', () => {
 
     const { inProgressTurn } = await forwarding.getSessionSnapshot(CTX, CHAT);
 
+    // The person's words come back through the transcript, labelled as the computer's.
     expect(inProgressTurn).toEqual([
-      { seq: 1, type: 'turn_start', userMessage: 'go' },
+      { seq: 1, type: 'turn_start' },
       { seq: 4, type: 'text_delta', text: 'working' },
     ]);
   });
@@ -244,17 +286,34 @@ describe('the raw stream', () => {
     });
     const later: number[] = [];
     // The computer's counter was replaced under the home's cursor.
-    await expect(
-      (async () => {
-        for await (const event of forwarding.subscribeSession(CTX, CHAT, 3)) later.push(event.seq);
-      })()
-    ).rejects.toMatchObject({ name: 'StaleResumeCursorError' });
+    // It ends cleanly, so the window's reconnect meets `g0` and gets one fresh snapshot.
+    for await (const event of forwarding.subscribeSession(CTX, CHAT, 3)) later.push(event.seq);
     expect(later).toEqual([]);
     expect(forwarding.streamGeneration(CTX, CHAT)).toBe('g0');
   });
 });
 
+describe('a stream whose window falls behind (S7)', () => {
+  it('ends past the queue’s bound, so the window reopens it from its cursor', async () => {
+    const queue = new FrameQueue();
+    for (let n = 0; n <= FRAME_QUEUE_MAX; n += 1) queue.push({ event: 'text_delta', data: n });
+    for (let n = 0; n < FRAME_QUEUE_MAX; n += 1) expect((await queue.next()).kind).toBe('frame');
+    expect(await queue.next()).toEqual({ kind: 'end', error: STREAM_BACKLOGGED });
+  });
+});
+
 describe('locks are the home’s (DOR-2346, R6)', () => {
+  it('lets an old holder’s end touch only its own lock (N1)', () => {
+    const { forwarding, state } = forwardingFixture(new FakeAgentRuntime('test'));
+    const old = holder();
+    expect(forwarding.acquireLock(CHAT, 'window-1', old)).toBe(true);
+    forwarding.releaseLock(CHAT, 'window-1');
+    expect(forwarding.acquireLock(CHAT, 'window-2', holder())).toBe(true);
+    old.close();
+    state.present = false;
+    expect(forwarding.isLocked(CHAT)).toBe(false);
+  });
+
   it('releases a lock when its holder closes, and every lock once the computer is gone', () => {
     const { forwarding, state } = forwardingFixture(new FakeAgentRuntime('test'));
     const first = holder();

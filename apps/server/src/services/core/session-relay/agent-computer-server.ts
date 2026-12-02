@@ -43,7 +43,10 @@ import {
   SERVED_READ_FEATURES,
   readParts,
   readTooLarge,
+  REMOTE_MAX_OPEN_READS,
+  RawStreamRequestSchema,
   type AnsweredReadOp,
+  type RawStreamRequest,
   type ReadRequest,
 } from '@dorkos/shared/wire/reads';
 import { WATCH_EVENT } from '@dorkos/shared/wire/read-answers';
@@ -73,14 +76,6 @@ export interface AgentComputerReadDeps {
   folder(cwd: string): Promise<string | null>;
 }
 
-/** A request the read server takes: a read, or opening a raw stream. */
-export interface RawStreamRequest {
-  op: 'session.stream';
-  streamId: string;
-  sessionId: string;
-  resume?: string;
-}
-
 /** One frame the read server takes from its home. */
 export type AgentComputerReadFrame =
   | { type: 'request'; id: string; request: ReadRequest | RawStreamRequest }
@@ -94,6 +89,8 @@ const settled: Pace = () => Promise.resolve(true);
 /** The reads and raw streams of an agent computer's connection to its home. */
 export class AgentComputerReadServer {
   private readonly open = new Map<string, AbortController>();
+  /** The open reads answered in parts, apart from the streams. */
+  private readonly answering = new Set<string>();
 
   /**
    * Hold this computer's own readers.
@@ -130,9 +127,11 @@ export class AgentComputerReadServer {
       emit({ type: 'error', id: frame.id, ok: false, error: RELAY_INTERNAL });
       return;
     }
-    if (this.open.size >= SESSION_RELAY_MAX_OPEN_STREAMS) return end(RELAY_RATE_LIMITED);
+    const answered = request.op !== 'session.stream' && request.op !== 'sessions.watch';
+    if (!this.roomFor(answered)) return end(RELAY_RATE_LIMITED);
     const stop = new AbortController();
     this.open.set(request.streamId, stop);
+    if (answered) this.answering.add(request.streamId);
     const run =
       request.op === 'session.stream'
         ? this.stream(request, stop.signal, emit)
@@ -150,6 +149,7 @@ export class AgentComputerReadServer {
       .then((error) => {
         if (this.open.get(request.streamId) !== stop) return;
         this.open.delete(request.streamId);
+        this.answering.delete(request.streamId);
         if (!stop.signal.aborted) end(error ?? undefined);
       });
   }
@@ -168,11 +168,25 @@ export class AgentComputerReadServer {
   closeAll(): void {
     for (const stop of this.open.values()) stop.abort();
     this.open.clear();
+    this.answering.clear();
   }
 
   private close(streamId: string): void {
     this.open.get(streamId)?.abort();
     this.open.delete(streamId);
+    this.answering.delete(streamId);
+  }
+
+  /**
+   * Whether another read or stream may open: reads answered in parts have
+   * {@link REMOTE_MAX_OPEN_READS} places of their own, and the raw streams and
+   * list watches share the rest of {@link SESSION_RELAY_MAX_OPEN_STREAMS}.
+   */
+  private roomFor(answered: boolean): boolean {
+    const reads = this.answering.size;
+    return answered
+      ? reads < REMOTE_MAX_OPEN_READS
+      : this.open.size - reads < SESSION_RELAY_MAX_OPEN_STREAMS - REMOTE_MAX_OPEN_READS;
   }
 
   /** One read: its answer in parts, or why there is none. */
@@ -295,8 +309,9 @@ export class AgentComputerReadServer {
     signal: AbortSignal,
     emit: (frame: RelayComputerFrame) => void
   ): Promise<RelayError | null> {
+    if (!RawStreamRequestSchema.safeParse(request).success) return RELAY_NOT_FOUND;
     const chat = await this.deps.locate(request.sessionId);
-    if (!chat) return RELAY_NOT_FOUND;
+    if (!chat || chat.runtime !== this.deps.runtime(request.runtime)) return RELAY_NOT_FOUND;
     const { runtime, ctx } = chat;
     const id = request.sessionId;
     const generation = runtime.streamGeneration(ctx, id);

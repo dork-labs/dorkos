@@ -32,12 +32,10 @@ export class InProcessStreams {
    *
    * @param send - Send one frame's text to the computer; `false` when the connection is down.
    * @param agreed - What the two agreed.
-   * @param named - What the computer named in its `hello`.
    */
   constructor(
     private readonly send: (text: string) => boolean,
-    private readonly agreed: () => readonly string[],
-    private readonly named: () => readonly string[]
+    private readonly agreed: () => readonly string[]
   ) {}
 
   /** The channel a forwarding runtime reads through. */
@@ -81,9 +79,9 @@ export class InProcessStreams {
     onFrame: (frame: WireStreamFrame) => void,
     onEnd: (error?: RelayError) => void
   ): () => void {
-    const needs = ask.op === 'session.stream' ? this.named() : this.agreed();
-    const feature = isReadOp(ask.op) ? READ_FEATURES[ask.op] : ask.op;
-    const refused = !needs.includes(feature)
+    // A raw stream rides `session.snapshot`'s agreement, as the real connection's does.
+    const feature = isReadOp(ask.op) ? READ_FEATURES[ask.op] : 'session.snapshot';
+    const refused = !this.agreed().includes(feature)
       ? ({ status: 501, code: 'needs_update', feature, message: 'Needs an update.' } as RelayError)
       : null;
     this.next += 1;

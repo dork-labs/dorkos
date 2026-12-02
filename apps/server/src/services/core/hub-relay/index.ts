@@ -93,7 +93,6 @@ export {
 } from './computer-waker.js';
 export { HubViewerTracker, type ViewerCountTarget } from './viewer-tracker.js';
 export {
-  FORWARDING_TYPE_PREFIX,
   ForwardingRuntime,
   RemoteRuntimeError,
   forwardingRuntimes,

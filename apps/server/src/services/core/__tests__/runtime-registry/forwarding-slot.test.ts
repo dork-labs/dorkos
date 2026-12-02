@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { sessionMetadata } from '@dorkos/db';
 import { RuntimeRegistry } from '../../runtime-registry.js';
+import { applyConfiguredDefaultRuntime } from '../../runtime-seam/runtime-defaults.js';
 import { createMockRuntime } from './runtime-registry.fixtures.js';
 
 const REMOTE = 'remote:01KJXYKJYW4N8QGQ5W4GB6YH05:claude-code';
@@ -46,6 +47,12 @@ describe('the forwarding slot', () => {
   it('never makes a forwarding runtime the default', () => {
     registry.registerForwarding(createMockRuntime(REMOTE));
     expect(() => registry.setDefault(REMOTE)).toThrow();
+    expect(registry.getDefaultType()).toBe('claude-code');
+  });
+
+  it('keeps the built-in default when the setting names one, at boot and on a settings write (S2)', () => {
+    registry.registerForwarding(createMockRuntime(REMOTE));
+    expect(applyConfiguredDefaultRuntime(registry, REMOTE)).toBe(false);
     expect(registry.getDefaultType()).toBe('claude-code');
   });
 

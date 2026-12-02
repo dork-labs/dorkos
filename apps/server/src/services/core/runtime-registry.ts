@@ -57,6 +57,7 @@ import {
   type TurnOrigin,
 } from '../session/origin/turn-origin.js';
 import { sessionMetadata, sessionNativeBindings, eq, inArray, sql, type Db } from '@dorkos/db';
+import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
 import { logger } from '../../lib/logger.js';
 import { withSessionLimitStore } from '../session/fleet/session-limit-store.js';
 import { getSessionStartedByStore } from '../session/origin/session-started-by-store.js';
@@ -111,9 +112,6 @@ export class RuntimeNotRegisteredError extends Error {
   }
 }
 
-/** The prefix every forwarding runtime's type starts with, and no local runtime's may (W8). */
-export const FORWARDING_PREFIX = 'remote:';
-
 /** A type that would put a runtime in the wrong slot: the `remote:` prefix is reserved both ways. */
 export class ForwardingSlotError extends Error {
   /**
@@ -123,9 +121,9 @@ export class ForwardingSlotError extends Error {
    */
   constructor(readonly type: string) {
     super(
-      type.startsWith(FORWARDING_PREFIX)
+      type.startsWith(FORWARDING_RUNTIME_PREFIX)
         ? `'${type}' is reserved for a runtime on another computer.`
-        : `A runtime on another computer must have a type starting '${FORWARDING_PREFIX}', not '${type}'.`
+        : `A runtime on another computer must have a type starting '${FORWARDING_RUNTIME_PREFIX}', not '${type}'.`
     );
     this.name = 'ForwardingSlotError';
   }
@@ -168,7 +166,8 @@ export class RuntimeRegistry {
    * @param runtime - The runtime to register. Replaces any existing registration for the same type.
    */
   register(runtime: AgentRuntime): void {
-    if (runtime.type.startsWith(FORWARDING_PREFIX)) throw new ForwardingSlotError(runtime.type);
+    if (runtime.type.startsWith(FORWARDING_RUNTIME_PREFIX))
+      throw new ForwardingSlotError(runtime.type);
     // Every decorator at this one seam, in its order and with its reasons, is
     // `decorateRuntime`'s to state (`runtime-seam/decorate-runtime.ts`).
     this.runtimes.set(runtime.type, decorateRuntime(runtime, this));
@@ -220,7 +219,8 @@ export class RuntimeRegistry {
    * @param runtime - The forwarding runtime.
    */
   registerForwarding(runtime: AgentRuntime): void {
-    if (!runtime.type.startsWith(FORWARDING_PREFIX)) throw new ForwardingSlotError(runtime.type);
+    if (!runtime.type.startsWith(FORWARDING_RUNTIME_PREFIX))
+      throw new ForwardingSlotError(runtime.type);
     this.forwarding.set(runtime.type, runtime);
   }
 
@@ -244,7 +244,7 @@ export class RuntimeRegistry {
 
   /** The forwarding runtime of `type`, made on demand; never one without the prefix. */
   private forwardingRuntime(type: string): AgentRuntime | undefined {
-    if (!type.startsWith(FORWARDING_PREFIX)) return undefined;
+    if (!type.startsWith(FORWARDING_RUNTIME_PREFIX)) return undefined;
     if (!this.forwarding.has(type)) this.forwardingResolver?.(type);
     return this.forwarding.get(type);
   }

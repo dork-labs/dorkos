@@ -21,6 +21,7 @@ import {
   type RawSessionEvent,
 } from '../../../../session/session-state-projector.js';
 import { STREAM_EPOCH, parseResumeCursor } from '../../../../../lib/stream-cursor.js';
+import { logger } from '../../../../../lib/logger.js';
 import type { DurableStreamSink } from '../../../streams/durable-stream-sink.js';
 import { deliverSessionStream } from '../../../streams/screen/session-stream-delivery.js';
 import { __resetSessionStreamWatchForTests } from '../../../streams/session-stream-watch.js';
@@ -82,6 +83,7 @@ function turn(text: string): void {
 
 describe('a chat on another computer, through the home’s durable stream', () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     disposeProjector(CHAT);
     __resetSessionStreamWatchForTests();
   });
@@ -136,6 +138,34 @@ describe('a chat on another computer, through the home’s durable stream', () =
     expect(second.frames.filter((frame) => frame.event === 'snapshot')).toHaveLength(1);
     second.leave();
     await secondDone;
+  });
+
+  it('gives one fresh snapshot when the computer restarted and its report has not come yet (S1)', async () => {
+    const { forwarding } = forwardingFixture(computerRuntime);
+    const first = new WindowSink();
+    const firstDone = open(forwarding, first);
+    await vi.waitFor(() => expect(first.frames[0]?.event).toBe('snapshot'));
+    turn('one');
+    await vi.waitFor(() => expect(first.texts()).toEqual(['one']));
+    first.leave();
+    await firstDone;
+
+    // The computer's counter is replaced; the home still names the old boot.
+    disposeProjector(CHAT);
+    turn('two');
+    const warned = vi.spyOn(logger, 'warn');
+    const second = new WindowSink();
+    await open(forwarding, second, first.lastId());
+    // It ends as a retired feed, never as an error, so the window simply reconnects.
+    expect(second.frames).toEqual([]);
+    expect(warned).not.toHaveBeenCalledWith('[session stream] error', expect.anything());
+
+    const third = new WindowSink();
+    const thirdDone = open(forwarding, third, first.lastId());
+    await vi.waitFor(() => expect(third.frames[0]?.event).toBe('snapshot'));
+    expect(third.frames.filter((frame) => frame.event === 'snapshot')).toHaveLength(1);
+    third.leave();
+    await thirdDone;
   });
 
   it('answers g0 before it has seen the chat, so a first resume gets one snapshot (O17)', async () => {

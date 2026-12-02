@@ -7,9 +7,16 @@
  */
 import { describe, expect, it } from 'vitest';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
-import type { RelayComputerFrame } from '@dorkos/shared/session-relay';
+import {
+  SESSION_RELAY_MAX_OPEN_STREAMS,
+  type RelayComputerFrame,
+} from '@dorkos/shared/session-relay';
 import type { SessionEvent } from '@dorkos/shared/session-stream';
-import { READ_ANSWER_MAX_BYTES, SERVED_READ_FEATURES } from '@dorkos/shared/wire/reads';
+import {
+  READ_ANSWER_MAX_BYTES,
+  REMOTE_MAX_OPEN_READS,
+  SERVED_READ_FEATURES,
+} from '@dorkos/shared/wire/reads';
 import { AgentComputerReadServer } from '../agent-computer-server.js';
 import { HubFeatureLink, helloFeatures } from '../wire-clients/hub-features.js';
 import { STREAM_EPOCH } from '../../../../lib/stream-cursor.js';
@@ -47,7 +54,7 @@ describe('the raw stream', () => {
   ])('never resumes a cursor from %s', async (_why, resume) => {
     const { runtime, send, ended } = computer();
     runtime.streamGeneration.mockReturnValue('g7');
-    send({ op: 'session.stream', streamId: 's1', sessionId: CHAT, resume });
+    send({ op: 'session.stream', streamId: 's1', runtime: 'test', sessionId: CHAT, resume });
     expect((await ended()).error).toMatchObject({ code: 'stale_cursor' });
     expect(runtime.subscribeSession).not.toHaveBeenCalled();
   });
@@ -61,6 +68,7 @@ describe('the raw stream', () => {
     send({
       op: 'session.stream',
       streamId: 's1',
+      runtime: 'test',
       sessionId: CHAT,
       resume: `${CHAT}-${STREAM_EPOCH}-g7-3`,
     });
@@ -108,22 +116,75 @@ describe('the reads and the raw stream come together (the API lead’s row)', ()
     ).toEqual(expect.arrayContaining(['session.stream', 'session.snapshot']));
   });
 
-  it('serves `session.stream` raw only once `session.snapshot` is agreed', () => {
-    const request = JSON.stringify({
+  /** A `session.stream` request frame, naming its runtime or not. */
+  const streamRequest = (runtime?: string) =>
+    JSON.stringify({
       type: 'request',
       id: 'r1',
-      request: { op: 'session.stream', streamId: 's1', sessionId: CHAT },
+      request: {
+        op: 'session.stream',
+        streamId: 's1',
+        sessionId: CHAT,
+        ...(runtime ? { runtime } : {}),
+      },
     });
-    const agree = (link: HubFeatureLink, features: string[]) =>
-      link.read(JSON.stringify({ type: 'features', features }));
-    const named = ['session.stream', 'session.snapshot', 'session.history'];
+  const named = ['session.stream', 'session.snapshot', 'session.history'];
+  const agreed = (features: string[]) => {
+    const link = new HubFeatureLink(named, 'agent-computer');
+    link.read(JSON.stringify({ type: 'features', features }));
+    return link;
+  };
 
-    const raw = new HubFeatureLink(named, 'agent-computer');
-    agree(raw, ['session.snapshot', 'session.history']);
-    expect(raw.read(request).kind).toBe('read');
+  it('serves a forwarding runtime’s stream raw only once `session.snapshot` is agreed', () => {
+    expect(agreed(['session.snapshot', 'session.history']).read(streamRequest('test')).kind).toBe(
+      'read'
+    );
+    expect(agreed(['session.history']).read(streamRequest('test'))).toMatchObject({
+      kind: 'reply',
+      frame: { error: { code: 'needs_update', feature: 'session.snapshot' } },
+    });
+  });
 
-    const decorated = new HubFeatureLink(named, 'agent-computer');
-    agree(decorated, ['session.history']);
-    expect(decorated.read(request).kind).toBe('web');
+  it('keeps the hub chat view’s stream the computer’s own, snapshot first, with the reads agreed (M3)', () => {
+    // `GET /api/hub/computers/{id}/sessions/{sid}/events` opens a stream that names no runtime.
+    expect(agreed(['session.snapshot', 'session.history']).read(streamRequest()).kind).toBe('web');
+  });
+});
+
+describe('reads have room of their own (S5)', () => {
+  it('serves a read while every stream place is taken, and refuses one stream past them', async () => {
+    const { runtime, server, frames, send } = computer();
+    runtime.streamGeneration.mockReturnValue('g7');
+    runtime.subscribeSession.mockImplementation(async function* (_c, _i, _s, signal) {
+      await new Promise((resolve) => signal?.addEventListener('abort', resolve, { once: true }));
+    });
+    const streams = SESSION_RELAY_MAX_OPEN_STREAMS - REMOTE_MAX_OPEN_READS;
+    for (let n = 0; n <= streams; n += 1) {
+      server.handle(
+        {
+          type: 'request',
+          id: `r${n}`,
+          request: { op: 'session.stream', streamId: `s${n}`, runtime: 'test', sessionId: CHAT },
+        } as never,
+        (frame) => frames.push(frame)
+      );
+    }
+    await expect
+      .poll(() => frames.filter((frame) => frame.type === 'stream.end'))
+      .toEqual([
+        {
+          type: 'stream.end',
+          streamId: `s${streams}`,
+          error: expect.objectContaining({ code: 'rate_limited' }),
+        },
+      ]);
+    runtime.getSessionETag.mockResolvedValue('"v1"');
+    send({ op: 'session.etag', streamId: 'read', runtime: 'test', sessionId: CHAT });
+    await expect
+      .poll(() =>
+        frames.some((frame) => frame.type === 'stream.frame' && frame.streamId === 'read')
+      )
+      .toBe(true);
+    server.closeAll();
   });
 });
