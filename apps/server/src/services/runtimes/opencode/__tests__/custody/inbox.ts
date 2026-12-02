@@ -2,10 +2,13 @@
 import { constants, type BigIntStats, type Dir } from 'node:fs';
 import { lstat, mkdtemp, open, opendir, realpath, rename, rm, unlink } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
+import {
+  inboxFilename,
+  parseInboxRecord,
+  type CustodyInboxes,
+  type InboxRecordKind,
+} from './inbox-backend.js';
 import { MAX_METADATA_BYTES } from './metadata.js';
-
-type Kind = 'request' | 'cancel' | 'reply';
-const NAME = /^(request|cancel|reply)-([a-f0-9]{32})\.json$/;
 
 function isMissing(error: unknown): boolean {
   return Boolean(error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT');
@@ -19,12 +22,6 @@ function ownerUid(): number {
 
 function isPrivate(stat: BigIntStats, uid: number): boolean {
   return stat.uid === BigInt(uid) && (stat.mode & 0o077n) === 0n;
-}
-
-function filename(kind: Kind, id: string): string {
-  const name = `${kind}-${id}.json`;
-  if (!NAME.test(name)) throw new Error('Invalid custody metadata filename');
-  return name;
 }
 
 async function unlinkIfPresent(file: string): Promise<void> {
@@ -98,13 +95,13 @@ export async function openOwnedInbox(path: string) {
 
   /** Stage a complete private record and publish it within the same directory. */
   async function publish(
-    kind: Kind,
+    kind: InboxRecordKind,
     id: string,
     input: Uint8Array,
     signal: AbortSignal,
     expected?: Uint8Array
   ): Promise<boolean> {
-    const name = filename(kind, id);
+    const name = inboxFilename(kind, id);
     if (!input.byteLength || input.byteLength > MAX_METADATA_BYTES)
       throw new RangeError('Invalid custody metadata size');
     if (signal.aborted) return false;
@@ -166,7 +163,7 @@ export async function openOwnedInbox(path: string) {
 
   return {
     path,
-    write(kind: Kind, id: string, input: Uint8Array, signal: AbortSignal) {
+    write(kind: InboxRecordKind, id: string, input: Uint8Array, signal: AbortSignal) {
       return publish(kind, id, input, signal);
     },
     replaceReadyReply(id: string, expected: Uint8Array, input: Uint8Array, signal: AbortSignal) {
@@ -176,11 +173,11 @@ export async function openOwnedInbox(path: string) {
     },
     async readReply(id: string): Promise<Uint8Array | undefined> {
       await validate();
-      return (await readRecord(filename('reply', id)))?.bytes;
+      return (await readRecord(inboxFilename('reply', id)))?.bytes;
     },
     async removeReply(id: string): Promise<void> {
       await validate();
-      await unlinkIfPresent(join(path, filename('reply', id)));
+      await unlinkIfPresent(join(path, inboxFilename('reply', id)));
     },
     /** Count every directory entry against the budget and carry the cursor forward. */
     async take(
@@ -199,14 +196,12 @@ export async function openOwnedInbox(path: string) {
             await closeCursor();
             break;
           }
-          const match = NAME.exec(entry.name);
-          const kind = match?.[1];
-          const id = match?.[2];
-          if ((kind !== 'request' && kind !== 'cancel') || !id) continue;
+          const leaf = parseInboxRecord(entry.name);
+          if (!leaf || leaf.kind === 'reply') continue;
           const record = await readRecord(entry.name);
           await validate();
           await unlinkIfPresent(join(path, entry.name));
-          if (record) receive(kind, id, record.bytes);
+          if (record) receive(leaf.kind, leaf.id, record.bytes);
         }
       } finally {
         scanning = false;
@@ -219,6 +214,7 @@ export async function openOwnedInbox(path: string) {
       await validate();
       await rm(path, { recursive: true });
     },
+    close: closeCursor,
   };
 }
 
@@ -228,3 +224,9 @@ export async function createOwnedInbox(parent: string) {
   const canonical = await realpath(parent);
   return openOwnedInbox(await mkdtemp(join(canonical, 'dorkos-custody-')));
 }
+
+/** Stock POSIX participants keep using the same owner-private directory implementation. */
+export const posixInboxes: CustodyInboxes = {
+  create: createOwnedInbox,
+  open: openOwnedInbox,
+};
