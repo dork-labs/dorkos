@@ -580,7 +580,9 @@ export class RunStore {
         .run();
       if (input.status === 'queued' && input.queueMessageId === undefined) this.heldWords.add(id);
       this.opts.onChanged?.(chatKey);
-      return this.get(id)!;
+      const created = this.get(id)!;
+      this.opts.onCreated?.(created);
+      return created;
     });
   }
 

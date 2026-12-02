@@ -260,7 +260,12 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
       announcer.changed(run.sessionId);
     },
     onChanged: (chatKey) => announcer.changed(chatKey),
-    onWaitingChanged: (runId) => port.waitingChanged(runId),
+    onWaitingChanged: (runId) => port.readingChanged(runId),
+    // A run the runtime opened is born `running` (transition 2) and no move tells
+    // of it, so its creation is told; a queued run is told at its first move.
+    onCreated: (run) => {
+      if (run.openedBy === 'runtime') port.readingChanged(run.id);
+    },
   });
   const outcomes = new RoomOutcomes({ runs: store, effects, now });
   const line = new RoomLine({ runs: store, effects, now, port: () => port, outcomes });

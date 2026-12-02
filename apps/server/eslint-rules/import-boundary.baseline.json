@@ -350,7 +350,7 @@
     "relay -> observability": 2,
     "relay -> rooms": 4,
     "relay -> runtimes": 2,
-    "relay -> session": 6,
+    "relay -> session": 5,
     "relay -> workspace": 2,
     "rooms -> audit": 4,
     "rooms -> canvas": 6,

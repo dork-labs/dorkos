@@ -76,10 +76,10 @@ import { getOrCreateProjector } from '../session-state-projector.js';
 import { withStallGuard } from '../stall-guard.js';
 import { DetachedTurnLifecycle, guardTurnErrors } from '../trigger-turn.js';
 import { tapEachEvent, warnOnRuntimeError } from '../turn-stream/tap-each-event.js';
-import { noteDispatchedTurn, noteRuntimeTurnSettled } from './late-turns.js';
 import { reportRun } from '../message-dispatcher/run-feed.js';
 import { watchPersonWaits } from '../message-dispatcher/person-wait.js';
 import { folderAgentField, holdRun, releaseRun } from '../turn-port/facts.js';
+import { runEventTeller } from '../turn-port/run-events.js';
 import { failureLine } from '../turn-port/failure-line.js';
 import { queueKeyOf } from '../resolution/session-key-registry.js';
 
@@ -136,16 +136,10 @@ export function subscribeRuntimeTurns(runtime: AgentRuntime): (() => void) | und
   const gates = runtime.onDispatchGateChange?.((sessionId) => {
     noteTurnBoundary(sessionId);
   });
-  // New work on the session ends every follow of its later turns, whoever
-  // dispatched it — the one place that sees every kind of dispatch (DOR-2717).
-  const dispatched = runtime.onDispatchedTurn?.((sessionId) => {
-    noteDispatchedTurn(runtime, sessionId);
-  });
-  if (turns === undefined && gates === undefined && dispatched === undefined) return undefined;
+  if (turns === undefined && gates === undefined) return undefined;
   return () => {
     turns?.();
     gates?.();
-    dispatched?.();
   };
 }
 
@@ -168,10 +162,10 @@ async function projectRuntimeTurn(
   sessionId: string,
   turnEvents: AsyncIterable<StreamEvent>
 ): Promise<void> {
-  // What the agent said, kept as it streams past, so whoever started the work
-  // this turn finishes can be told once it ends (`late-turns.ts`, DOR-2717).
-  // Read on every path, the drained one included: the turn happened either way.
-  const said = { text: '', error: undefined as string | undefined };
+  // The turn's first error, kept as it streams past: it decides the run's
+  // ending and its failure line (spec `turns-survive-restarts` §3.4.1). A
+  // follower of later turns reads the words from the run's events.
+  const said = { error: undefined as string | undefined };
   const events = recordWhatWasSaid(turnEvents, said);
   // **Everything that can throw belongs INSIDE the try below.** The subscriber
   // already claimed this session's in-flight slot, synchronously, before this
@@ -243,8 +237,14 @@ async function projectRuntimeTurn(
       await drain(events);
       return;
     }
+    // The run's watchers hear its events, as a dispatched run's do (`turn-deps.ts`):
+    // a follower of later turns reads the words from them (§3.4.1, T17b part 2c).
+    const tellRun = runEventTeller(runId);
     const tapped = tapEachEvent(events, (event) => {
-      if (event) warnOnRuntimeError(event, sessionId, runtime.type);
+      if (event) {
+        warnOnRuntimeError(event, sessionId, runtime.type);
+        tellRun(event);
+      }
       // Proof of life for the write-lock: a turn visibly producing events must
       // never be declared abandoned and stolen mid-flight (DOR-782).
       turnLifecycle.touch();
@@ -316,32 +316,22 @@ async function projectRuntimeTurn(
     }
     releaseRun(runId);
     releaseOnce();
-    // After the session is handed back, so a follower that dispatches more
-    // work in answer finds it free.
-    noteRuntimeTurnSettled({
-      runtime,
-      sessionId,
-      text: said.text,
-      ...(said.error !== undefined ? { error: said.error } : {}),
-    });
   }
 }
 
 /**
- * Pass a turn's events through unchanged, noting its text and its first error.
+ * Pass a turn's events through unchanged, noting its first error.
  *
  * @param source - The turn's events
- * @param said - Where the text and the first error are written
+ * @param said - Where the first error is written
  */
 async function* recordWhatWasSaid(
   source: AsyncIterable<StreamEvent>,
-  said: { text: string; error: string | undefined }
+  said: { error: string | undefined }
 ): AsyncIterable<StreamEvent> {
   try {
     for await (const event of source) {
-      if (event.type === 'text_delta') {
-        said.text += (event.data as { text?: string } | undefined)?.text ?? '';
-      } else if (event.type === 'error') {
+      if (event.type === 'error') {
         const data = event.data as { message?: string; code?: string } | undefined;
         // A warning the turn carried on from is not the turn failing.
         if (!isNonFatalErrorCode(data?.code)) {

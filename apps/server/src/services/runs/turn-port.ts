@@ -38,6 +38,7 @@
  *
  * @module services/runs/turn-port
  */
+import { followLateRuns, lateRunsMark, type FollowLateRunsOptions } from './late-runs.js';
 import {
   RunIdSchema,
   StartTurnInputSchema,
@@ -658,6 +659,44 @@ export class SpaceTurnPort {
   }
 
   /**
+   * Whether a chat's runtime still holds background work that may bring a later
+   * turn, as the computer face answers it (§3.4.1, T17b part 2c). No computer
+   * face, or a read that fails, answers no.
+   *
+   * @param chatId - The chat.
+   */
+  async holdsBackgroundWork(chatId: string): Promise<boolean> {
+    return (
+      (await this.deps
+        .computer?.()
+        ?.holdsBackgroundWork(chatId)
+        .catch(() => false)) ?? false
+    );
+  }
+
+  /**
+   * Follow a chat's later turns the agent opens on its own (`late-runs.ts`,
+   * §3.4.1, T17b part 2c), until it holds no more work, the window closes,
+   * other work reaches the chat, or the caller stops.
+   *
+   * @param opts - What to follow, for how long, and who to tell.
+   * @returns Stops following.
+   */
+  followLateRuns(opts: FollowLateRunsOptions): () => void {
+    return followLateRuns(this, opts);
+  }
+
+  /**
+   * A chat's mark for {@link followLateRuns}' `sinceMark`: the newest place
+   * among the runs somebody other than the agent opened.
+   *
+   * @param chatId - The chat.
+   */
+  lateRunsMark(chatId: string): number {
+    return lateRunsMark(this, chatId);
+  }
+
+  /**
    * Hear every event of a run's turn from now on: what its runtime says, as
    * the chat's stream shows it. Nothing before the call is replayed.
    *
@@ -710,7 +749,8 @@ export class SpaceTurnPort {
 
   /**
    * Hear every committed status change of the runs `filter` names (all, when
-   * absent), and every change of a run's `waitingOnPerson`, as the run reads
+   * absent), the creation of a run the runtime opened included, and every
+   * change of a run's `waitingOnPerson`, as the run reads
    * after the transaction that changed it. One run may be heard more than once
    * in one status. A
    * listener that throws is logged and never stops the others.
@@ -1088,12 +1128,13 @@ export class SpaceTurnPort {
   }
 
   /**
-   * A run's `waitingOnPerson` changed though its status did not (§3.4.1):
-   * tell the watchers after the transaction commits, as {@link moved} does.
+   * A run the runtime opened was created, or a run's `waitingOnPerson`
+   * changed, though no transition moved it (§3.4.1): tell the watchers after
+   * the transaction commits, as {@link moved} does.
    *
    * @param runId - The run.
    */
-  waitingChanged(runId: string): void {
+  readingChanged(runId: string): void {
     if (this.watchers.size === 0) return;
     queueMicrotask(() => this.tell(runId));
   }

@@ -302,6 +302,12 @@ export interface RunStoreOptions {
    * transaction.
    */
   onWaitingChanged?: (runId: string) => void;
+  /**
+   * A run was created: transitions 1 (`queued`) and 2 (`running`, a turn the
+   * runtime opened). Inside the write's transaction; the port tells its
+   * watchers after it commits.
+   */
+  onCreated?: (run: TurnRun) => void;
 }
 
 /**

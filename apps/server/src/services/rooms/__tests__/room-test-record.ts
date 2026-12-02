@@ -153,6 +153,11 @@ export class HarnessComputer implements ComputerTurnPort, RunEnder {
   async stopBackgroundWork(): Promise<'unsupported'> {
     return 'unsupported';
   }
+
+  /** No runtime holds background work here. */
+  async holdsBackgroundWork(): Promise<boolean> {
+    return false;
+  }
 }
 
 /** A harness's record and the computer face it hands its runs to. */
