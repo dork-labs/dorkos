@@ -75,7 +75,8 @@ import { personTurnBound } from './room-post-bound.js';
 import { readJsonBody } from '@dorkos/http-kit';
 import { readQuery } from '../http/request-query.js';
 import { logger } from '../lib/logger.js';
-import { resolveCaller } from './room-caller.js';
+import { resolveCallerViewer } from './room-caller.js';
+import type { RoomViewer } from '../services/core/member-checks/member-gate.js';
 import { isOwnerCaller } from './room-error-response.js';
 import { refuseRoomWrite, type RoomWriteRefusal } from './extensions-rooms-bar.js';
 import { refusedNotAPerson } from './extensions-person-bar.js';
@@ -241,11 +242,18 @@ export function registerExtensionForwardRoutes(
     return { extensionId, extensionName: record.manifest.name };
   };
 
-  /** The install's owner, as a room author, or undefined. */
-  const ownerOf = (c: Context<ApiEnv>): AuthorRecord | undefined => {
+  /** What a gated call may act for: the mini app, the owner, and their room viewer (when asked). */
+  type ForwardCaller = {
+    app: { extensionId: string; extensionName: string };
+    viewer: AuthorRecord;
+    seen: () => RoomViewer;
+  };
+
+  /** The install's owner, as a room author with their room viewer (made when asked), or undefined. */
+  const ownerOf = (c: Context<ApiEnv>) => {
     try {
-      const viewer = resolveCaller(honoRequestFacts(c));
-      return viewer.kind === 'human' && isOwnerCaller(viewer) ? viewer : undefined;
+      const { author, viewer } = resolveCallerViewer(honoRequestFacts(c));
+      return author.kind === 'human' && isOwnerCaller(author) ? { author, viewer } : undefined;
     } catch {
       return undefined;
     }
@@ -266,9 +274,7 @@ export function registerExtensionForwardRoutes(
    * The forward bar, the mini app and the owner, in that order, each refusal
    * audited; or what the call may act for.
    */
-  const gate = (
-    c: Context<ApiEnv>
-  ): { app: { extensionId: string; extensionName: string }; viewer: AuthorRecord } | Response => {
+  const gate = (c: Context<ApiEnv>): ForwardCaller | Response => {
     // The bar runs first, so a refused attempt is recorded whoever made it.
     const auditRefused = (why: string) => {
       const extensionId = c.req.param('id') ?? '';
@@ -286,12 +292,12 @@ export function registerExtensionForwardRoutes(
       auditRefused('app');
       return app;
     }
-    const viewer = ownerOf(c);
-    if (!viewer) {
+    const owner = ownerOf(c);
+    if (!owner) {
       auditRefused('not-the-owner');
       return sdkRefusal(c, 'person_required', REFUSAL_MESSAGE['not-the-owner']);
     }
-    return { app, viewer };
+    return { app, viewer: owner.author, seen: owner.viewer };
   };
 
   /** Send, audit and answer; a refusal is audited and answered too. */
@@ -352,7 +358,7 @@ export function registerExtensionForwardRoutes(
       c,
       app,
       body.data.itemId,
-      () => forwards.forward(request),
+      () => forwards.forward(request, caller.seen()),
       (err) => {
         if (err.code !== 'no_agent' || err.suggestedAgentId === undefined) return undefined;
         // Kept here, so the Allow sends exactly these words and nothing the
@@ -385,7 +391,8 @@ export function registerExtensionForwardRoutes(
             app.extensionId,
             viewer,
             c.req.param('pendingId'),
-            c.req.header('x-client-id') ?? ''
+            c.req.header('x-client-id') ?? '',
+            caller.seen()
           );
           itemId = sent.itemId;
           const { itemId: _item, ...receipt } = sent;
@@ -431,8 +438,8 @@ export function registerExtensionForwardRoutes(
     if (refusal) return sdkRefusal(c, 'person_required', REFUSAL_MESSAGE[refusal]);
     const app = appFor(c);
     if (app instanceof Response) return app;
-    const viewer = ownerOf(c);
-    if (!viewer) return sdkRefusal(c, 'person_required', REFUSAL_MESSAGE['not-the-owner']);
+    const owner = ownerOf(c);
+    if (!owner) return sdkRefusal(c, 'person_required', REFUSAL_MESSAGE['not-the-owner']);
     const raw = readQuery(c).ids;
     const ids = (Array.isArray(raw) ? raw.join(',') : (raw ?? ''))
       .split(',')
@@ -445,7 +452,9 @@ export function registerExtensionForwardRoutes(
         `Ask about at most ${FORWARD_STAMPS_MAX} forwards at once.`
       );
     }
-    return answer(c, () => c.json({ stamps: forwards.stamps(app.extensionId, viewer, ids) }));
+    return answer(c, () =>
+      c.json({ stamps: forwards.stamps(app.extensionId, owner.author, owner.viewer(), ids) })
+    );
   });
 
   router.get('/:id/forward/:forwardId/replies', (c) => {
@@ -455,10 +464,12 @@ export function registerExtensionForwardRoutes(
     if (refusal) return sdkRefusal(c, 'person_required', REFUSAL_MESSAGE[refusal]);
     const app = appFor(c);
     if (app instanceof Response) return app;
-    const viewer = ownerOf(c);
-    if (!viewer) return sdkRefusal(c, 'person_required', REFUSAL_MESSAGE['not-the-owner']);
+    const owner = ownerOf(c);
+    if (!owner) return sdkRefusal(c, 'person_required', REFUSAL_MESSAGE['not-the-owner']);
     return answer(c, () =>
-      c.json({ replies: forwards.replies(app.extensionId, viewer, c.req.param('forwardId')) })
+      c.json({
+        replies: forwards.replies(app.extensionId, owner.viewer(), c.req.param('forwardId')),
+      })
     );
   });
 

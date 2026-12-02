@@ -31,6 +31,7 @@ import { randomUUID } from 'node:crypto';
 import type { DirectNote, DirectNotesData } from '@dorkos/shared/additional-context';
 import type { CreateRoomRequest } from '@dorkos/shared/room-schemas';
 import type { AuthorRecord, AuthorRegistry } from '../author-registry.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 import type { RoomStore } from '../room-store.js';
 
 /** An agent's Direct chat: the room underneath it and the session it opens. */
@@ -53,7 +54,7 @@ export interface DirectChat {
 
 /** The rooms surface this needs: opening a DM, narrowed to that one verb. */
 export interface DirectChatRooms {
-  createRoom(request: CreateRoomRequest, creatorAuthorId: string): { id: string };
+  createRoom(request: CreateRoomRequest, viewer: RoomViewer): { id: string };
 }
 
 /** Dependencies for {@link DirectChats}. */
@@ -74,6 +75,8 @@ export interface DirectChatsDeps {
   rooms: DirectChatRooms;
   /** The person's author id, read per call: an install can gain an owner. */
   operator: () => AuthorRecord;
+  /** The owner's room viewer, read per call; it refuses while the owner account cannot be read. */
+  ownerViewer: () => RoomViewer;
   /** Mints a session id. A test pins it. */
   mintSessionId?: () => string;
   /** The clock a binding is stamped with. */
@@ -102,13 +105,15 @@ export class DirectChats {
    * @param displayName - Its name, for a DM opened for the first time.
    */
   ensureForAgent(agentPath: string, displayName: string): DirectChat {
+    // A Direct chat is the owner's: while the owner account cannot be read, the one named
+    // refusal (`ownerRoomViewerOrRefuse`), before anything is minted.
+    const owner = this.deps.ownerViewer();
     const agent = this.deps.authors.resolveAgent(agentPath, displayName);
-    const operator = this.deps.operator();
     // Find-or-create on the exact member set, which also un-archives one the
     // person tidied away: a standing chat is never archived for good.
     const room = this.deps.rooms.createRoom(
       { kind: 'dm', title: displayName, members: [], agentPaths: [agentPath] },
-      operator.id
+      owner
     );
     return this.seat(room.id, agent);
   }

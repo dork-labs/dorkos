@@ -6,6 +6,7 @@ import { LOCAL_COMMUNITY, type CommunityRef } from '@dorkos/shared/community-ada
 import type { RoomSummary } from '@dorkos/shared/room-schemas';
 import { FakeCommunityAdapter } from '@dorkos/test-utils/fake-community-adapter';
 import type { RoomService } from '../../rooms/room-service.js';
+import { viewerOf } from '../../rooms/__tests__/room-viewers.js';
 import { listRoomsAcrossCommunities } from '../list-rooms-across-communities.js';
 import { CommunityRegistry } from '../registry.js';
 
@@ -43,6 +44,9 @@ function roomService(rooms: RoomSummary[]): Pick<RoomService, 'listRooms'> {
   return { listRooms: vi.fn(() => rooms) };
 }
 
+/** Whose rooms are listed: a reader the stub service has no registry for. */
+const VIEWER = viewerOf({} as Pick<RoomService, 'authorRegistry'>, 'author-1');
+
 /** A registry holding the local community, plus whatever else a test registers. */
 function registryWithLocal(): { registry: CommunityRegistry; local: FakeCommunityAdapter } {
   const registry = new CommunityRegistry();
@@ -58,7 +62,7 @@ describe('listRoomsAcrossCommunities', () => {
 
     const result = await listRoomsAcrossCommunities({
       service: roomService(rooms),
-      callerAuthorId: 'author-1',
+      viewer: VIEWER,
       query: {},
       registry,
     });
@@ -73,7 +77,7 @@ describe('listRoomsAcrossCommunities', () => {
 
     const result = await listRoomsAcrossCommunities({
       service: roomService([localRoom('general', '2026-08-10T00:00:00.000Z')]),
-      callerAuthorId: 'author-1',
+      viewer: VIEWER,
       query: {},
       registry,
     });
@@ -92,7 +96,7 @@ describe('listRoomsAcrossCommunities', () => {
     const rooms = [localRoom('general', '2026-08-10T00:00:00.000Z')];
     const result = await listRoomsAcrossCommunities({
       service: roomService(rooms),
-      callerAuthorId: 'author-1',
+      viewer: VIEWER,
       query: {},
       registry,
     });
@@ -119,7 +123,7 @@ describe('listRoomsAcrossCommunities', () => {
     const rooms = [localRoom('general', '2026-08-10T00:00:00.000Z')];
     const result = await listRoomsAcrossCommunities({
       service: roomService(rooms),
-      callerAuthorId: 'author-1',
+      viewer: VIEWER,
       query: {},
       registry,
     });

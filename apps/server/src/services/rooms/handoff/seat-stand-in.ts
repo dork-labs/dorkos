@@ -34,6 +34,8 @@ import type { RoomPosting } from '../messages/room-posting.js';
 import { RoomError } from '../room-errors.js';
 import type { AsideCarry } from '../room-trigger/aside.js';
 import type { RoomCore } from '../service/room-core.js';
+import { authorRoomViewer } from '../../core/member-checks/member-gate.js';
+import { roomAuthorFactsById, roomWorkSpace } from '../service/room-author-facts.js';
 import {
   renderPostedHandoff,
   type HandoffOutcome,
@@ -182,8 +184,14 @@ export function postForBusySeat(
     }
     outbox.markRunning(handoff.id, dispatchId, now);
     const rendered = renderPostedHandoff(handoff, { text: handoff.draft });
+    // The agent the hand-off was for is the post's author and the viewer (G8a, a named author).
+    const viewer = authorRoomViewer(
+      roomAuthorFactsById(core.authors, handoff.authorId),
+      roomWorkSpace()
+    );
     const entry = port.post(
       handoff.roomId,
+      viewer,
       {
         authorId: handoff.authorId,
         text: rendered.text,

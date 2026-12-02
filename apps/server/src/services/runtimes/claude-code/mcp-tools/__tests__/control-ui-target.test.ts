@@ -87,15 +87,15 @@ describe('control_ui target through the real MCP layer', () => {
     setRoomService(harness.service);
     backend = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA] },
-      harness.human
+      harness.viewer
     ).id;
     design = harness.service.createRoom(
       { kind: 'channel', title: 'Design', members: [], agentPaths: [ANA] },
-      harness.human
+      harness.viewer
     ).id;
     secret = harness.service.createRoom(
       { kind: 'channel', title: 'Secret', members: [], agentPaths: [BEN] },
-      harness.human
+      harness.viewer
     ).id;
     ana = harness.authors.resolveAgent(ANA, 'Ana').id;
 
@@ -175,7 +175,7 @@ describe('control_ui target through the real MCP layer', () => {
   /** The canvas lines in one room's log. */
   function canvasLines(roomId: string) {
     return harness.service
-      .listEntries(roomId, harness.human, { limit: 100 })
+      .listEntries(roomId, harness.viewer, { limit: 100 })
       .filter((entry) => entry.body.canvas !== undefined);
   }
 

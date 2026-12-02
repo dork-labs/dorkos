@@ -3,7 +3,7 @@
  * The suite's full rationale is on `room-collect.fixtures.ts`.
  */
 import { describe, it, expect } from 'vitest';
-import { scriptedRunner, settleUntil } from '../room-test-harness.js';
+import { scriptedRunner, settleUntil, viewerOf } from '../room-test-harness.js';
 
 import {
   ana,
@@ -46,7 +46,10 @@ describe('a room gathers a burst into one turn', () => {
       // ancestry rule can see it. That gap between the two verdicts is exactly
       // what re-asking the guard exists for, and it is what made a batch-level
       // verdict swallow the person's question.
-      service.post(room.id, { authorId: human, text: '@ana @bo what broke the build?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana @bo what broke the build?',
+      });
       await settleUntil(
         () => held.holdsFor(ana) === 1 && held.holdsFor(bo) === 1,
         'both agents mid-turn'
@@ -54,7 +57,10 @@ describe('a room gathers a burst into one turn', () => {
 
       // The person asks Ana something else. Parked behind her claim, on its own
       // fresh root at depth 0.
-      service.post(room.id, { authorId: human, text: '@ana can you also check the cache?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana can you also check the cache?',
+      });
 
       // Bo answers, naming Ana. Ana has still said nothing in that exchange, so
       // the guard lets this into her batch — on top of the person's question.
@@ -112,7 +118,7 @@ describe('a room gathers a burst into one turn', () => {
       open(held, { debounceMs: DEBOUNCE_MS, maxEntries: 20 }, ['/agents/ana', '/agents/bo'], 2);
       const bo = authors.resolveAgent('/agents/bo', 'Bo').id;
 
-      const seed = service.post(room.id, {
+      const seed = service.post(room.id, viewerOf(service, human), {
         authorId: human,
         text: '@ana @bo what broke the build?',
       });
@@ -131,7 +137,7 @@ describe('a room gathers a burst into one turn', () => {
 
       // A third message names her while that turn is still running, so it is
       // collected behind her claim. At collect time she is at one of two.
-      service.post(room.id, {
+      service.post(room.id, viewerOf(service, bo), {
         authorId: bo,
         text: '@ana and the cache too?',
         trigger: { root: seed.cascadeRoot, depth: 1 },
@@ -164,7 +170,7 @@ describe('a room gathers a burst into one turn', () => {
       open(held, { debounceMs: DEBOUNCE_MS, maxEntries: 20 }, ['/agents/ana', '/agents/bo'], 3);
       const bo = authors.resolveAgent('/agents/bo', 'Bo').id;
 
-      const seed = service.post(room.id, {
+      const seed = service.post(room.id, viewerOf(service, human), {
         authorId: human,
         text: '@ana @bo what broke the build?',
       });
@@ -177,7 +183,7 @@ describe('a room gathers a burst into one turn', () => {
       await settleUntil(() => postsBy(ana).length === 1, 'Ana answered once');
       held.release(bo);
       await settleUntil(() => held.holdsFor(ana) === 1, 'Ana mid-turn on Bo reply');
-      service.post(room.id, {
+      service.post(room.id, viewerOf(service, bo), {
         authorId: bo,
         text: '@ana and the cache too?',
         trigger: { root: seed.cascadeRoot, depth: 1 },
@@ -205,7 +211,10 @@ describe('a room gathers a burst into one turn', () => {
       open(held, { debounceMs: DEBOUNCE_MS, maxEntries: 20 }, ['/agents/ana', '/agents/bo']);
       const bo = authors.resolveAgent('/agents/bo', 'Bo').id;
 
-      service.post(room.id, { authorId: human, text: '@ana @bo what broke the build?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana @bo what broke the build?',
+      });
       await settleUntil(
         () => held.holdsFor(ana) === 1 && held.holdsFor(bo) === 1,
         'both agents mid-turn'
@@ -233,10 +242,16 @@ describe('a room gathers a burst into one turn', () => {
       const held = heldRunner();
       open(held, { debounceMs: DEBOUNCE_MS, maxEntries: 20 });
 
-      service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana can you check the deploy?',
+      });
       await settleUntil(() => held.holdsFor(ana) === 1, 'Ana mid-turn');
 
-      service.post(room.id, { authorId: human, text: '@ana and the migration?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana and the migration?',
+      });
       // The running turn was never interrupted, and no second turn was started
       // beside it.
       expect(held.interrupted).toEqual([]);
@@ -257,11 +272,20 @@ describe('a room gathers a burst into one turn', () => {
       const held = heldRunner();
       open(held, { debounceMs: DEBOUNCE_MS, maxEntries: 20 });
 
-      service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana can you check the deploy?',
+      });
       await settleUntil(() => held.holdsFor(ana) === 1, 'Ana mid-turn');
 
-      service.post(room.id, { authorId: human, text: '@ana the logs are in the ticket' });
-      service.post(room.id, { authorId: human, text: '@ana what do you think?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana the logs are in the ticket',
+      });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana what do you think?',
+      });
       held.release(ana);
       await settleUntil(() => runner.turns.length === 2, 'the held messages to become a turn');
 
@@ -286,8 +310,14 @@ describe('a room gathers a burst into one turn', () => {
       // reads: only the ones that really did land mid-turn are marked.
       open(scriptedRunner(), { debounceMs: DEBOUNCE_MS, maxEntries: 20 });
 
-      service.post(room.id, { authorId: human, text: '@ana the build is red' });
-      service.post(room.id, { authorId: human, text: '@ana can you look?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana the build is red',
+      });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana can you look?',
+      });
       await service.triggersIdle();
 
       expect(runner.turns[0].roomContext.gathered?.[0]).toEqual(
@@ -304,9 +334,15 @@ describe('a room gathers a burst into one turn', () => {
       open(held, { debounceMs: DEBOUNCE_MS, maxEntries: 20 }, ['/agents/ana', '/agents/bo']);
       const bo = authors.resolveAgent('/agents/bo', 'Bo').id;
 
-      service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana can you check the deploy?',
+      });
       await settleUntil(() => held.holdsFor(ana) === 1, 'Ana mid-turn');
-      service.post(room.id, { authorId: human, text: '@bo anything from you?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@bo anything from you?',
+      });
       await settleUntil(
         () => runner.turns.some((turn) => turn.authorId === bo),
         'Bo handed a turn of his own'

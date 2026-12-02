@@ -22,6 +22,9 @@
 import type { ActivityService } from '../../activity/activity-service.js';
 import type { AuthorRecord } from '../author-registry.js';
 import type { RoomService } from '../room-service.js';
+import { authorRoomViewer } from '../../core/member-checks/member-gate.js';
+import { roomAuthorFacts } from '../service/room-author-facts.js';
+import { roomWorkSpace } from '../service/room-work-space.js';
 import { buildHandleChangedNotice } from '../notices/notice-copy.js';
 import { RoomError } from '../room-errors.js';
 import { logger } from '../../../lib/logger.js';
@@ -94,7 +97,8 @@ function announceHandleChange(
   before: string | null
 ): void {
   const body = buildHandleChangedNotice(by, agent.displayName, agent.id, before, agent.handle);
-  for (const { roomId } of service.listMemberRooms(agent.id)) {
+  const viewer = authorRoomViewer(roomAuthorFacts(agent), roomWorkSpace());
+  for (const { roomId } of service.listMemberRooms(viewer)) {
     // A mirrored room's log belongs to the community that owns it.
     if (service.isMirroredRoom(roomId)) continue;
     try {

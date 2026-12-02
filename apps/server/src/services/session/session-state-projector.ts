@@ -635,6 +635,7 @@ export class SessionStateProjector {
     // The turn this event belongs to, read before a `turn_end` closes it.
     const turnRef = this.inProgressTurn?.[0]?.seq;
     const activityBefore = this.status.activity;
+    const jobsBefore = this.status.runningSubagentCount;
     const limitSinceBefore = this.status.limit?.since;
     // Capture the completing turn BEFORE project() clears inProgressTurn, so a
     // persistence-enabled projector can flush the whole turn (turn_start … the
@@ -674,6 +675,10 @@ export class SessionStateProjector {
       this.announceNow(turnRef);
     } else if (activityBefore !== undefined && this.status.activity === undefined) {
       this.announceActivityNow();
+    } else if (this.status.runningSubagentCount !== jobsBefore) {
+      // 4. A background job started or ended with nothing else moving: the
+      //    "working in the background" mark must follow it (DOR-3844).
+      this.announceNow();
     } else if (this.status.activity !== activityBefore) {
       this.scheduleActivityFanOut();
     }
@@ -1274,10 +1279,9 @@ export class SessionStateProjector {
         ...(wasAmbient.has(taskId) ? { ambient: true } : {}),
       } as RawSessionEvent);
     }
-    // The count moved without the lifecycle moving, so nothing else would tell
-    // the fleet. A sidebar row reading "waiting on 3" for work that ended is the
-    // whole bug; announcing here is what corrects it everywhere at once.
-    this.announceNow();
+    // Each `subagent_update` above moved the count, and `ingest` announces a
+    // moved count (case 4), so a sidebar row never reads "waiting on 3" for work
+    // that ended.
   }
 
   /**
@@ -1656,12 +1660,8 @@ export class SessionStateProjector {
     if (isInterruptedTerminalReason(terminalReason)) {
       return isUnrequestedAbortFailure(stopWasRequested, fatalFrame) ? 'error' : 'interrupted';
     }
-    if (isAbsolvingTerminalReason(terminalReason)) {
-      return this.deriveIdleLifecycle();
-    }
-    if (fatalFrame) {
-      return 'error';
-    }
+    if (isAbsolvingTerminalReason(terminalReason)) return this.deriveIdleLifecycle();
+    if (fatalFrame) return 'error';
     return this.deriveIdleLifecycle();
   }
 

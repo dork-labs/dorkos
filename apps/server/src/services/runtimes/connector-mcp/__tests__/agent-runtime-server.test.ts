@@ -168,14 +168,20 @@ describe('createAgentRuntimeMcpServer', () => {
     });
     const mine = harness.service.createRoom(
       { kind: 'channel', title: 'Mine', members: [], agentPaths: ['/agents/a'] },
-      harness.human
+      harness.viewer
     );
     const outside = harness.service.createRoom(
       { kind: 'channel', title: 'Outside', members: [], agentPaths: [] },
-      harness.human
+      harness.viewer
     );
-    harness.service.post(mine.id, { authorId: harness.human, text: 'visible after joining' });
-    harness.service.post(outside.id, { authorId: harness.human, text: 'must stay private' });
+    harness.service.post(mine.id, harness.viewer, {
+      authorId: harness.human,
+      text: 'visible after joining',
+    });
+    harness.service.post(outside.id, harness.viewer, {
+      authorId: harness.human,
+      text: 'must stay private',
+    });
     const registry = composeRegistry([roomsDomain], {
       logger: noopLogger,
       roomDeps: { rooms: harness.service },

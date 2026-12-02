@@ -30,6 +30,7 @@ import { createRoomSubsystem, type RoomSubsystem } from '../../rooms/index.js';
 import { SearchIndexer } from '../indexer.js';
 import { roomsSource } from '../registry.js';
 import { searchForCaller, type SearchScope } from '../search-service.js';
+import { viewerOf } from '../../rooms/__tests__/room-viewers.js';
 
 let db: Db;
 let subsystem: RoomSubsystem;
@@ -126,7 +127,7 @@ function transcribe(
 
 /** What this caller may search, as the route composes it. */
 function scopeFor(authorId: string, sessions: SearchScope['sessions']): SearchScope {
-  return { rooms: subsystem.service.searchScope(authorId), sessions };
+  return { rooms: subsystem.service.searchScope(viewerOf(subsystem.service, authorId)), sessions };
 }
 
 /** Search as somebody, with the same defaults the route uses. */

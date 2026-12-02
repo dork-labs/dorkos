@@ -8,7 +8,8 @@
  * | `extensions.list_approval_sets` | `GET /api/extensions/approval-sets` |
  * | `extensions.list_trusted_sources` | `GET /api/extensions/trusted-sources` |
  *
- * Its domain also carries the two rescans (`extension-folder-capabilities.ts`).
+ * Its domain also carries the two rescans (`extension-folder-capabilities.ts`) and the
+ * approval and step-up lists (`extension-approval-list-capabilities.ts`).
  *
  * ## Who may read them: the hand routes' readers
  *
@@ -48,6 +49,7 @@ import {
   followFolderCapability,
   rescanExtensionsCapability,
 } from './extension-folder-capabilities.js';
+import { extensionApprovalListCapabilities } from './extension-approval-list-capabilities.js';
 
 /** Why these reads need no permission area. */
 const AREA_NOTE = 'reading which mini apps the team installed';
@@ -175,8 +177,8 @@ export const listTrustedSourcesCapability = defineCapability({
 });
 
 /**
- * The mini app lists, the trusted sources and the two rescans, served on
- * `/api/extensions` by the mount.
+ * The mini app lists, the trusted sources, the two rescans and the approval
+ * and step-up lists, served on `/api/extensions` by the mount.
  */
 export const extensionListDomain: CapabilityDomain = {
   name: 'extensions',
@@ -187,5 +189,6 @@ export const extensionListDomain: CapabilityDomain = {
     listTrustedSourcesCapability,
     rescanExtensionsCapability,
     followFolderCapability,
+    ...extensionApprovalListCapabilities,
   ],
 };

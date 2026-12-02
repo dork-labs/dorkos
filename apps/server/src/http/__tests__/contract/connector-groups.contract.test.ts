@@ -363,10 +363,9 @@ contractSuite('the connector groups, login off, nothing set up', [
     expect: { status: 400, schema: VALIDATION_FAILED },
   },
   {
-    name: 'POST /connections/:id/remove with an unknown key is a validation failure',
-    method: 'POST',
-    path: '/api/connectors/connections/not-a-connection/remove',
-    body: { extra: true },
+    name: 'DELETE /connections/:id/listing with an unknown key is a validation failure',
+    method: 'DELETE',
+    path: '/api/connectors/connections/not-a-connection/listing?extra=true',
     expect: { status: 400, schema: VALIDATION_FAILED },
   },
   {
@@ -1558,9 +1557,8 @@ describe('contract: the connector groups, driven by hand (login off)', () => {
       .loose()
       .parse(reconnecting.json);
     await check(server, {
-      method: 'POST',
-      path: `/api/connectors/connections/${connectionId}/remove`,
-      body: {},
+      method: 'DELETE',
+      path: `/api/connectors/connections/${connectionId}/listing`,
       expect: {
         status: 409,
         body: problemBody('still_connected', {
@@ -1579,9 +1577,8 @@ describe('contract: the connector groups, driven by hand (login off)', () => {
       expect: { status: 200, schema: LIFECYCLE('disconnected') },
     });
     await check(server, {
-      method: 'POST',
-      path: `/api/connectors/connections/${connectionId}/remove`,
-      body: {},
+      method: 'DELETE',
+      path: `/api/connectors/connections/${connectionId}/listing`,
       expect: { status: 204, body: '' },
     });
     await check(server, {

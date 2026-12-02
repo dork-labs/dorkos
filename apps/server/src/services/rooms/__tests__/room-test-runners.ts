@@ -23,6 +23,7 @@ import { turnInputOf } from '../room-turn-runner.js';
 import type { RunEnder } from './room-test-record.js';
 import type { RoomService } from '../room-service.js';
 import type { RoomTurnRequest, RoomTurnResult, RoomTurnRunner } from '../room-trigger.js';
+import { viewerOf } from './room-viewers.js';
 
 /** What a scripted turn answers: its result (a session id optional), or an error to throw. */
 type ScriptedOutcome =
@@ -312,7 +313,7 @@ export function roomVoice(): Pick<ScriptedTurnRunner, 'refusals' | 'speaksThroug
         );
       }
       try {
-        service.postFromTool(request.room.id, {
+        service.postFromTool(request.room.id, viewerOf(service, request.authorId), {
           authorId: request.authorId,
           text,
           // Answer where you were asked. The room used to do this on the agent's

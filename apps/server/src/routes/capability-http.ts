@@ -63,7 +63,8 @@ import { readQuery } from '../http/request-query.js';
 export const HAND_SERVED_CAPABILITIES: Readonly<Record<string, string>> = Object.freeze({
   'rooms.reseat_options': 'routes/room-reseat.ts; moves onto the mount with the rooms domain',
   'rooms.reseat': 'routes/room-reseat.ts; moves onto the mount with the rooms domain',
-  'capabilities.list': 'routes/capabilities-catalog.ts; moves onto the mount with its page shape',
+  'capabilities.list':
+    'routes/capabilities-catalog.ts; a health-docs hand route (A1 ruling R14): its member view differs on the mount',
 });
 
 /** Why a connection capability may skip the connector group's migration gate. */
@@ -109,7 +110,9 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   // The turn controls fold the guard in too (`runtime-doors/turn-control-capabilities.ts`).
   'POST /api/sessions/:sessionId/interrupt skips ALL /api/sessions/:id/*':
     SESSION_READS_FOLD_THE_GUARD,
-  'POST /api/sessions/:sessionId/tasks/:taskId/stop skips ALL /api/sessions/:id/*':
+  'DELETE /api/sessions/:sessionId/tasks/:taskId skips ALL /api/sessions/:id/*':
+    SESSION_READS_FOLD_THE_GUARD,
+  'POST /api/sessions/:sessionId/background-stops skips ALL /api/sessions/:id/*':
     SESSION_READS_FOLD_THE_GUARD,
   'GET /api/sessions/:sessionId/queue skips ALL /api/sessions/:id/*': SESSION_READS_FOLD_THE_GUARD,
   // A chat continued on another runtime folds it in too (`runtime-doors/runtime-move-capabilities.ts`).
@@ -133,7 +136,7 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
     CONNECTOR_GATE_FOLDED_IN,
   'PATCH /api/connectors/connections/:connectionId skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
-  'POST /api/connectors/connections/:connectionId/remove skips ALL /api/connectors/*':
+  'DELETE /api/connectors/connections/:connectionId/listing skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
   'GET /api/connectors/authentication-flows/:flowId skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
@@ -146,6 +149,7 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   'PUT /api/connectors/connections/:connectionId/exclusions/:agentId skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
   'GET /api/connectors/usage/operator skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
+  'GET /api/connectors/spending skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
   'DELETE /api/connectors/connections/:connectionId/exclusions/:agentId skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
   'POST /api/connectors/agent-requests/:requestId/decision skips ALL /api/connectors/*':
@@ -184,6 +188,18 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   // The hosted-space gate and the no-store header are folded in (`cloud-read-capabilities.ts`).
   'GET /api/cloud/communities/name-check skips ALL /api/cloud/communities/*':
     '`cloud.check_community_name` answers `spaces_disabled` while spaces are off, and `noStore`.',
+  // The hosted-space account doors fold the same gate in as their `hosted-spaces` precheck.
+  ...Object.fromEntries(
+    [
+      'POST /api/cloud/communities',
+      'POST /api/cloud/communities/:communityId/claim-link',
+      'POST /api/cloud/communities/:communityId/keep',
+      'POST /api/cloud/communities/:communityId/restorations',
+    ].map((door) => [
+      `${door} skips ALL /api/cloud/communities/*`,
+      'Its `hosted-spaces` precheck answers `spaces_disabled` first while spaces are off, and `noStore`.',
+    ])
+  ),
   'GET /api/tasks skips ALL /api/tasks': TASK_STEP_UP_WRITES_ONLY,
   'GET /api/tasks skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
   'GET /api/tasks/runs skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,

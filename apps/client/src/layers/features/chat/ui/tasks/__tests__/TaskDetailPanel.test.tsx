@@ -203,4 +203,26 @@ describe('TaskDetailPanel', () => {
 
     expect(screen.queryByText(/housekeeping/)).not.toBeInTheDocument();
   });
+
+  it('offers Stop all with what it reaches, and the runtime’s note beside it', async () => {
+    const onStopAll = vi.fn();
+    render(
+      <TaskDetailPanel
+        tasks={[makeTask()]}
+        onStopTask={vi.fn()}
+        onStopAll={onStopAll}
+        stopAllNote="Work started in a reply that is still open is reached by that reply’s own Stop."
+      />
+    );
+    expect(screen.getByText(/Stops what it can see was started by this chat\./)).toHaveTextContent(
+      'reached by that reply’s own Stop.'
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Stop all' }));
+    expect(onStopAll).toHaveBeenCalledOnce();
+  });
+
+  it('offers no Stop all where the composer gives none', () => {
+    render(<TaskDetailPanel tasks={[makeTask()]} onStopTask={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Stop all' })).toBeNull();
+  });
 });

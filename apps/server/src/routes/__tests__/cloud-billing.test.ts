@@ -68,7 +68,7 @@ vi.mock('../../services/core/auth/index.js', async (importOriginal) => ({
   readOwnerAccount: () => ({ id: 'user_cockpit', name: 'Owner' }),
 }));
 
-import cloudRouter from '../cloud.js';
+import { cloudGroups } from './cloud-account-doors.js';
 // After the route: the chain imports the auth module, which must load after
 // the mocks above have replaced who owns this install.
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
@@ -88,7 +88,7 @@ const OWNER_PASSWORD = 'made-up-owner-password';
 const server = listeningServer(
   honoGroupListener(
     [
-      { path: '/api/cloud', routes: cloudRouter },
+      ...cloudGroups(),
       stepUpFixtureRoutes({
         ownerId: () => 'user_cockpit',
         checkPassword: async (password) => (password === OWNER_PASSWORD ? 'ok' : 'wrong'),

@@ -13,7 +13,8 @@ import { upgradeCaller } from '../services/core/streams/stream-upgrade-auth.js';
 import { STREAM_RESUME_PARAM } from '@dorkos/shared/stream-socket';
 import { getRoomService, RoomError } from '../services/rooms/index.js';
 import { deliverRoomStream } from '../services/core/streams/screen/room-stream-delivery.js';
-import { resolveCaller } from './room-caller.js';
+import type { RoomViewer } from '../services/core/member-checks/member-gate.js';
+import { resolveCallerViewer } from './room-caller.js';
 import { roomErrorStatus } from './room-error-response.js';
 import { DurableStreamSocket } from '../services/core/streams/stream-socket.js';
 import type { UpgradeDecision, UpgradeRoute } from '../services/core/streams/upgrade-router.js';
@@ -46,18 +47,18 @@ export const roomEventsRoute: UpgradeRoute = {
       deliver: 'close-frame',
     });
 
-    let viewerAuthorId: string;
+    let viewer: RoomViewer;
     let service: ReturnType<typeof getRoomService>;
     try {
       service = getRoomService();
       // The identity the chain's session gate and agent-identity step resolve
       // for a request was resolved by `authorizeStreamUpgrade` instead, because
       // no chain runs for an upgrade.
-      viewerAuthorId = resolveCaller(upgradeCaller(headers, locals), 'read').id;
+      viewer = resolveCallerViewer(upgradeCaller(headers, locals), 'read').viewer();
       // Refuse BEFORE any frame is sent. `getRoom` is membership-scoped, so this
       // refuses an unknown room and a room the caller is not in identically —
       // subscribing to somebody else's DM by id is the same leak as reading it.
-      if (!service.getRoom(roomId, viewerAuthorId)) return refuse(404, 'No such room');
+      if (!service.getRoom(roomId, viewer)) return refuse(404, 'No such room');
     } catch (err) {
       // Statused from the shared table rather than pinned to 404: a room the
       // caller may not see is 404, but an agent token the server could not
@@ -103,7 +104,7 @@ export const roomEventsRoute: UpgradeRoute = {
       open: (ws) => {
         void deliverRoomStream(new DurableStreamSocket(ws), {
           roomId,
-          viewerAuthorId,
+          viewer,
           sinceCursor,
           documentNotifications: docScopeNotifications(
             `room:${roomId}`,

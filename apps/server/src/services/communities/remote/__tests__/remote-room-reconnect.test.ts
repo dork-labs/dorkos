@@ -18,6 +18,7 @@ import {
   agentLookupFor,
   createRoomHarness,
   settleUntil,
+  viewerOf,
 } from '../../../rooms/__tests__/room-test-harness.js';
 import { CommunityAgentEnrollmentStore } from '../agent-enrollment-store.js';
 import { RemoteMirrorStore } from '../mirror-store.js';
@@ -271,7 +272,10 @@ describe('a dropped link to a space', () => {
     await settleUntil(() => t.observation()?.generation === 2, 'the link reconnects');
     expect(t.markStale).not.toHaveBeenCalled();
     expect(() =>
-      t.harness.service.postFromTool(t.localRoomId(), { authorId: t.agent.id, text: 'On it.' })
+      t.harness.service.postFromTool(t.localRoomId(), viewerOf(t.harness.service, t.agent.id), {
+        authorId: t.agent.id,
+        text: 'On it.',
+      })
     ).not.toThrow();
     t.stop();
   });

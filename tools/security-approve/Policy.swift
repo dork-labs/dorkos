@@ -75,11 +75,12 @@ let gatePathEntries = #"""
 ^packages/cli/scripts/(release-gate|release-branch)/
 ^packages/cli/scripts/release-cli\.ts$
 ^scripts/test-release-(gate|record)\.sh$
+^scripts/test-release-window-(check|backmerge)\.sh$
 ^ci/required-checks\.json$
 ^scripts/security-paths-check
 ^scripts/(arm-door|qa-real-data|design-ok|queue-repeat-guard|queue-reentry|queue-supersede|pr-gates-check|security-findings)\.sh$
 ^scripts/(daily-release|classify-review-failure|review-gh|review-mode|security-verdict-check)\.sh$
-^scripts/test-daily-release(-rehearse|-rebackmerge|-cut)?\.sh$
+^scripts/test-daily-release(-rehearse|-rebackmerge|-cut|-inputs)?\.sh$
 ^scripts/ci/(tag-is-on-main|release-branch-contents)\.sh$
 ^ci/security/
 ^scripts/check-design-tokens\.ts$
@@ -119,6 +120,10 @@ let gatePathEntries = #"""
 ^apps/server/src/services/session/browser-seat/ui-control\.ts$
 ^apps/server/src/startup/steps/rooms\.ts$
 ^apps/server/src/startup/steps/connector-services\.ts$
+^apps/server/src/services/rooms/manage/room-turn-control\.ts$
+^apps/server/src/startup/steps/team-room-relay-adapters\.ts$
+^apps/server/src/startup/steps/connector-events-approvals\.ts$
+^apps/server/src/startup/relay-adapters\.ts$
 ^apps/server/src/services/runtimes/(claude-code/(tool-gate/|turn-permission\.ts$|messaging/(interactive-handlers|launch-resolver|permission-mode-guard)\.ts$|mcp-tools/(session-start-permission\.ts$|session-tools\.ts$|tasks/))|shared/(permission-tool-filter|approval-verdict-block)\.ts$|opencode/messaging/approvals\.ts$|doe/approvals\.ts$)
 ^apps/server/src/services/(spaces|identity|computers|memory|marketplace|marketplace-mcp|terminal|core-extensions|mcp-apps)/
 ^apps/server/src/services/space-computers/

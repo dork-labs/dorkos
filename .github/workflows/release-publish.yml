@@ -476,12 +476,14 @@ jobs:
   record:
     # After npm (DOR-5574, Security R4): one closed, public release-record issue per publish,
     # assigned to Dorian so GitHub notifies him. P is RELEASE_BASE, which gate held to prove's P.
+    # actions: read finds the daily-release cut record: the dispatcher and inputs (Q7).
     needs: publish
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
+      actions: read
       issues: write
     steps:
       - name: Check out main's record script only

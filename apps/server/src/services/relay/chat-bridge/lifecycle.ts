@@ -31,6 +31,7 @@ import type { ChatNoticeSender } from '@dorkos/relay';
 import { logger } from '../../../lib/logger.js';
 import type { BridgeStore } from './bridge-store.js';
 import type { BridgeSessionAdopter } from './adopt-session.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 
 /**
  * The room-domain half of a lifecycle event, as the coordinator needs it.
@@ -41,6 +42,14 @@ import type { BridgeSessionAdopter } from './adopt-session.js';
  * shape — the two methods it needs are public — so the wiring passes the real
  * service and nothing here knows the concrete class.
  */
+/** The install owner's room viewer, two ways: see {@link BridgeLifecycleDeps.ownerViewer}. */
+export interface BridgeOwnerViewer {
+  /** The owner's viewer, or the one named refusal while the owner account cannot be read. */
+  orRefuse(): RoomViewer;
+  /** The owner's viewer, or `undefined` while the owner account cannot be read. */
+  orWait(): RoomViewer | undefined;
+}
+
 export interface BridgeRoomOps {
   /**
    * Mint a bridged room by bridge-row identity (spec §3.2–§3.4): room, roster
@@ -50,21 +59,23 @@ export interface BridgeRoomOps {
    * doc). `chatType` is widened to `string` here because `RoomService` is what
    * validates it against the closed union at the trust boundary.
    *
-   * @param request - The resolved create request; `operatorAuthorId` is the
-   *   install owner the coordinator supplies.
+   * @param request - The resolved create request.
+   * @param viewer - The install owner's viewer, which the coordinator supplies.
    * @returns The room's id, its roster (to find the bound agent's author id for
    *   adoption), and whether it was freshly created or an idempotent replay.
    */
-  createBridgedRoom(request: {
-    adapterId: string;
-    chatId: string;
-    bindingId: string;
-    chatType: string;
-    channelType: string | null;
-    title: string;
-    agentPath: string;
-    operatorAuthorId: string;
-  }): {
+  createBridgedRoom(
+    request: {
+      adapterId: string;
+      chatId: string;
+      bindingId: string;
+      chatType: string;
+      channelType: string | null;
+      title: string;
+      agentPath: string;
+    },
+    viewer: RoomViewer
+  ): {
     id: string;
     created: boolean;
     members: ReadonlyArray<{ authorId: string; author: { kind: string } }>;
@@ -75,25 +86,23 @@ export interface BridgeRoomOps {
    * band — it then only stamps the row.
    *
    * @param roomId - The bridged room.
-   * @param operatorAuthorId - The install owner; the bridge acts as them.
+   * @param viewer - The install owner's viewer; the bridge acts as them.
    * @param opts.reason - The platform's own words, when the disconnect was
    *   forced (bot blocked or kicked, §10.3).
    */
-  archiveBridgedRoom(roomId: string, operatorAuthorId: string, opts?: { reason?: string }): void;
+  archiveBridgedRoom(roomId: string, viewer: RoomViewer, opts?: { reason?: string }): void;
   /**
    * Re-bridge a chat with a surviving bridge row (spec §3.5): reuse it for the
    * same agent, or adopt it and swap the roster for a different one.
    *
-   * @param request - Which chat, which binding, which agent, and the operator.
+   * @param request - Which chat, which binding and which agent.
+   * @param viewer - The install owner's viewer, which the coordinator supplies.
    * @returns The re-bridged room; only its `id` is read here.
    */
-  rebridge(request: {
-    adapterId: string;
-    chatId: string;
-    bindingId: string;
-    agentPath: string;
-    operatorAuthorId: string;
-  }): { id: string };
+  rebridge(
+    request: { adapterId: string; chatId: string; bindingId: string; agentPath: string },
+    viewer: RoomViewer
+  ): { id: string };
 }
 
 /** The binding fields this coordinator reads. */
@@ -150,11 +159,14 @@ export interface BridgeLifecycleDeps {
    */
   chatNotice: ChatNoticeSender;
   /**
-   * The install owner's author id. Read per call rather than captured, so a test
-   * (or an install that gains an account partway through its life) resolves the
-   * owner the wiring actually holds at the moment of the flip.
+   * The install owner's room viewer, read per call rather than captured, so an install that
+   * gains an account partway through its life acts as the owner it holds at the moment of the
+   * flip (member checks G8a). While the owner account cannot be read there is none:
+   * `orRefuse` answers a person's bridge or re-bridge with the one named refusal, and `orWait`
+   * answers `undefined`, so an unbridge or an archive stamp does not run and the one log line
+   * says why. Neither keeps a job: each would capture a chat.
    */
-  operatorAuthorId: () => string;
+  ownerViewer: BridgeOwnerViewer;
   /**
    * Adopts an existing chat session into a freshly bridged room, gated on a real
    * transcript probe (spec §7.3). Required only by {@link BridgeLifecycle.bridge};
@@ -177,8 +189,8 @@ export interface BridgeLifecycleDeps {
 
 /**
  * The bridged-room create request, as {@link BridgeLifecycle.bridge} builds it —
- * every field the room half needs except `operatorAuthorId` (the coordinator
- * supplies the install owner), plus `agentId` for the adopter's transcript probe
+ * every field the room half needs (the coordinator supplies the install owner's
+ * viewer beside it), plus `agentId` for the adopter's transcript probe
  * root. Mirrors `RoomService.CreateBridgedRoomRequest` structurally to keep this
  * coordinator free of a rooms import.
  */
@@ -273,16 +285,18 @@ export class BridgeLifecycle {
     if (!adopter) {
       throw new Error('BridgeLifecycle.bridge requires a session adopter; none was wired');
     }
-    const room = this.deps.rooms.createBridgedRoom({
-      adapterId: input.adapterId,
-      chatId: input.chatId,
-      bindingId: input.bindingId,
-      chatType: input.chatType,
-      channelType: input.channelType,
-      title: input.title,
-      agentPath: input.agentPath,
-      operatorAuthorId: this.deps.operatorAuthorId(),
-    });
+    const room = this.deps.rooms.createBridgedRoom(
+      {
+        adapterId: input.adapterId,
+        chatId: input.chatId,
+        bindingId: input.bindingId,
+        chatType: input.chatType,
+        channelType: input.channelType,
+        title: input.title,
+        agentPath: input.agentPath,
+      },
+      this.deps.ownerViewer.orRefuse()
+    );
     // The bridge-create half of §8's visibility refresh (task 1.13). Runs
     // before the created/replay branch below so both paths get it — a replay
     // is idempotent here exactly like the binding flip is. Best-effort: a
@@ -364,14 +378,26 @@ export class BridgeLifecycle {
    * @param opts.reason - The platform's own words, when the disconnect was forced
    *   rather than chosen (bot blocked or kicked, §10.3) — written into the room
    *   notice.
+   * @param opts.requested - A person asked for it (the bindings route): while the owner
+   *   account cannot be read it answers the one named refusal. Otherwise it does not run, and
+   *   a forced disconnect runs again at its next delivery or catch-up scan.
    */
-  async unbridge(bindingId: string, opts: { reason?: string } = {}): Promise<void> {
+  async unbridge(
+    bindingId: string,
+    opts: { reason?: string; requested?: boolean } = {}
+  ): Promise<void> {
     const binding = this.deps.bindings.getById(bindingId);
     // Nothing to do for a binding that is not bridged: the flag is already off,
     // or it never named a room. Idempotent on purpose — an unbridge that lost
     // its response and retried must not throw the second time.
     if (!binding || binding.bridge !== 'room' || !binding.roomId) return;
-    this.deps.rooms.archiveBridgedRoom(binding.roomId, this.deps.operatorAuthorId(), opts);
+    // While the owner account cannot be read, nothing changes: the binding stays bridged, so
+    // the next catch-up scan (restart, reconnect) or post re-runs a forced unbridge from it.
+    const owner = this.deps.ownerViewer;
+    const viewer = opts.requested ? owner.orRefuse() : owner.orWait();
+    if (!viewer) return;
+    const reason = opts.reason !== undefined ? { reason: opts.reason } : {};
+    this.deps.rooms.archiveBridgedRoom(binding.roomId, viewer, reason);
     await this.deps.bindings.update(bindingId, { bridge: 'off', roomId: null });
   }
 
@@ -388,10 +414,7 @@ export class BridgeLifecycle {
    * @returns The re-bridged room's id.
    */
   async rebridge(request: RebridgeInput): Promise<{ id: string }> {
-    const room = this.deps.rooms.rebridge({
-      ...request,
-      operatorAuthorId: this.deps.operatorAuthorId(),
-    });
+    const room = this.deps.rooms.rebridge(request, this.deps.ownerViewer.orRefuse());
     await this.deps.bindings.update(request.bindingId, { bridge: 'room', roomId: room.id });
     return room;
   }
@@ -432,8 +455,12 @@ export class BridgeLifecycle {
     // call is a no-op. Left un-stamped by a throw here, the row self-heals on
     // the next `rebridge`/`archiveBridgedRoom`, and the room is already archived
     // regardless.
-    if (roomId) {
-      this.deps.rooms.archiveBridgedRoom(roomId, this.deps.operatorAuthorId());
+    // While the owner account cannot be read the stamp does not run (the one log line says
+    // why) and nothing re-runs it: the row stays live until the room is archived or
+    // re-bridged by hand (member checks G8a; DOR-5589 finishes it).
+    const viewer = roomId ? this.deps.ownerViewer.orWait() : undefined;
+    if (roomId && viewer) {
+      this.deps.rooms.archiveBridgedRoom(roomId, viewer);
     }
   }
 }

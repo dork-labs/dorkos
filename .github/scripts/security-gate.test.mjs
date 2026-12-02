@@ -729,6 +729,12 @@ test('workflow path list covers Security’s complete list and both sides of ren
     ].map((p) => `apps/server/src/services/${p}`),
     'apps/server/src/startup/steps/rooms.ts',
     'apps/server/src/startup/steps/connector-services.ts',
+    // The files that pick the owner's viewer through the one helper, or stop a turn for it
+    // (member checks G8a PR 4, DOR-5150).
+    'apps/server/src/services/rooms/manage/room-turn-control.ts',
+    'apps/server/src/startup/steps/team-room-relay-adapters.ts',
+    'apps/server/src/startup/steps/connector-events-approvals.ts',
+    'apps/server/src/startup/relay-adapters.ts',
     'apps/server/src/services/core/protected-paths/protected-paths.ts',
     'apps/server/src/services/runtimes/claude-code/shell-guard/shell-check.ts',
     'apps/server/src/services/runtimes/claude-code/secret-files/secret-read-deny.ts',
@@ -939,6 +945,11 @@ test("Security's 07:13 paths are security paths, and their look-alikes are not",
     ].map((p) => `apps/server/src/services/${p}`),
     'apps/server/src/startup/steps/room.ts',
     'apps/server/src/startup/steps/connector-service.ts',
+    // Look-alikes of the G8a PR 4 entries (member checks G8a, DOR-5150).
+    'apps/server/src/services/rooms/manage/room-turn-controls.ts',
+    'apps/server/src/startup/steps/team-room-relay-adapter.ts',
+    'apps/server/src/startup/steps/connector-events-approval.ts',
+    'apps/server/src/startup/relay-adapter.ts',
   ]) {
     assert.equal(touchesSecurity([{ filename }], pattern), false, filename);
   }

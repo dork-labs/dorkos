@@ -250,7 +250,7 @@ describe('a held trigger is a waiting run', () => {
     await settleUntil(
       () =>
         w.h.service
-          .listEntries(b!.id, w.h.human, { limit: 50 })
+          .listEntries(b!.id, w.h.viewer, { limit: 50 })
           .some((entry) => entry.body.notice === 'agent_paused'),
       'the paused line in room B'
     );

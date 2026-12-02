@@ -28,7 +28,8 @@ import { honoRequestFacts } from '../http/request-facts.js';
 import { readQuery } from '../http/request-query.js';
 import { problem } from '@dorkos/http-kit';
 import { cursorMatchesGeneration, parseResumeCursor } from '../lib/stream-cursor.js';
-import { resolveCaller } from './room-caller.js';
+import type { RoomViewer } from '../services/core/member-checks/member-gate.js';
+import { resolveCallerViewer } from './room-caller.js';
 import { sendRoomError } from './room-error-response.js';
 
 /**
@@ -47,16 +48,16 @@ export async function roomEventsHandler(c: Context<ApiEnv>): Promise<Response> {
   const facts = honoRequestFacts(c);
 
   let service: ReturnType<typeof getRoomService>;
-  let viewerAuthorId: string;
+  let viewer: RoomViewer;
   try {
     service = getRoomService();
-    viewerAuthorId = resolveCaller(facts, 'read').id;
+    viewer = resolveCallerViewer(facts, 'read').viewer();
     // Fail BEFORE headers flush, so it is a plain 404 the client can read
     // rather than a socket that opens and immediately dies. `getRoom` is
     // membership-scoped, so this refuses an unknown room and a room the caller
     // is not in identically — subscribing to somebody else's DM by id is the
     // same leak as reading it.
-    if (!service.getRoom(roomId, viewerAuthorId)) {
+    if (!service.getRoom(roomId, viewer)) {
       return problem(c, 'room_not_found', { detail: 'No such room.' });
     }
   } catch (err) {
@@ -106,7 +107,7 @@ export async function roomEventsHandler(c: Context<ApiEnv>): Promise<Response> {
     sink.flushHeaders();
     const plan: RoomStreamPlan = {
       roomId,
-      viewerAuthorId,
+      viewer,
       sinceCursor,
       documentNotifications: docScopeNotifications(`room:${roomId}`, facts),
     };

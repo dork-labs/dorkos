@@ -98,7 +98,7 @@ describe('the `ui.control` handler, inside a room turn', () => {
     setRoomService(harness.service);
     roomId = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA] },
-      harness.human
+      harness.viewer
     ).id;
     ana = harness.authors.resolveAgent(ANA, 'Ana').id;
     uiTurnFacts.bindTurn(SESSION, { roomTurn: { roomId, authorId: ana, turnId: 'turn-1' } });
@@ -265,7 +265,7 @@ describe('the fifteen window actions', () => {
     setRoomService(harness.service);
     roomId = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [ANA] },
-      harness.human
+      harness.viewer
     ).id;
     const ana = harness.authors.resolveAgent(ANA, 'Ana').id;
     uiTurnFacts.bindTurn(SESSION, { roomTurn: { roomId, authorId: ana, turnId: 'turn-1' } });

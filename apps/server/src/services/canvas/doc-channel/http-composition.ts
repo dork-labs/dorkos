@@ -31,6 +31,9 @@ import type {
 } from '../../core/connections-lease/index.js';
 import { queueKeyOf } from '../../session/resolution/session-key-registry.js';
 import type { RoomService } from '../../rooms/room-service.js';
+import type { AuthorRecord } from '../../rooms/author-registry.js';
+import type { SpaceInCall } from '@dorkos/shared/permissions';
+import { authorRoomViewer, type RoomAuthorFacts } from '../../core/member-checks/member-gate.js';
 import type { RoomStore } from '../../rooms/room-store.js';
 import type { RoomRepoStore } from '../../rooms/repo/room-repo-store.js';
 import type { CanvasDocumentStore } from '../canvas-document-store.js';
@@ -93,6 +96,14 @@ export function createDocChannelHttpComposition(deps: {
   db: Db;
   documents: CanvasDocumentStore;
   rooms: RoomService;
+  /**
+   * What a room viewer maker takes for the claim-built author: the rooms' own `roomAuthorFacts`
+   * (an author's facts) and `roomWorkSpace` (the space this server's work acts in).
+   */
+  roomViewerFacts: {
+    authorFacts: (author: Pick<AuthorRecord, 'id' | 'kind' | 'naturalKey'>) => RoomAuthorFacts;
+    workSpace: () => SpaceInCall;
+  };
   roomStore: RoomStore;
   roomRepos: RoomRepoStore;
   approvals: ApprovalService;
@@ -165,8 +176,10 @@ export function createDocChannelHttpComposition(deps: {
       author.mintedForManifestId !== claims.agentId
     )
       return undefined;
+    const { authorFacts, workSpace } = deps.roomViewerFacts;
+    const viewer = authorRoomViewer(authorFacts({ ...author, kind }), workSpace());
     try {
-      return deps.rooms.requireMembership(roomId, author.id);
+      return deps.rooms.requireMembership(roomId, viewer);
     } catch {
       return undefined;
     }

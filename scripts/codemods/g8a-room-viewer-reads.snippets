@@ -1,0 +1,1908 @@
+# The text edits of g8a-room-viewer-reads.ts (format: g8a-room-viewer-reads.edits.ts).
+# Lines outside a snippet are notes.
+
+## The facade: the type, and reseatOptions (a rest-argument method).
+
+@@@ apps/server/src/services/rooms/room-service.ts
+<<<
+import type { RoomTriggerDispatcher } from './room-trigger.js';
+===
+import type { RoomTriggerDispatcher } from './room-trigger.js';
+import type { RoomViewer } from '../core/member-checks/member-gate.js';
+
+/** What `reseatOptions` takes: the room, the agent whose seat would move, who asks, and how. */
+type ReseatOptionsArgs = [string, string, RoomViewer, { markedTurn?: boolean }?];
+>>>
+
+@@@ apps/server/src/services/rooms/room-service.ts
+<<<
+  reseatOptions(...args: Parameters<RoomTurnControl['reseatOptions']>): Promise<ReseatOptions> {
+    return this.parts.turnControl.reseatOptions(...args);
+  }
+===
+  reseatOptions(...[roomId, agentId, viewer, opts]: ReseatOptionsArgs): Promise<ReseatOptions> {
+    return this.parts.turnControl.reseatOptions(roomId, agentId, viewer.authorId, opts);
+  }
+>>>
+
+## The route door: resolveCaller's ladder hands on the caller it built; the viewer is made over it.
+
+@@@ apps/server/src/routes/room-caller.ts
+<<<
+import type { RequestFacts } from '../http/request-facts.js';
+===
+import type { RequestFacts } from '../http/request-facts.js';
+import { memberGateRuns } from '../services/core/agent-computer/hub-owned.js';
+import { spaceInCall } from '../services/core/capabilities/index.js';
+import { roomViewerFor, type RoomViewer } from '../services/core/member-checks/member-gate.js';
+>>>
+
+@@@ apps/server/src/routes/room-caller.ts
+<<<
+import { memberDirectory } from '../services/core/member-checks/member-directory.js';
+===
+import { memberDirectory, type MemberCaller } from '../services/core/member-checks/member-directory.js';
+>>>
+
+@@@ apps/server/src/routes/room-caller.ts
+<<<
+/** What {@link resolveCaller} reads: the raw agent header and what the chain resolved. */
+type CallerFacts = Pick<RequestFacts, 'headers' | 'agentIdentity' | 'user'>;
+===
+/** What {@link resolveCaller} reads: the raw agent header and what the chain resolved. */
+type CallerFacts = Pick<RequestFacts, 'headers' | 'agentIdentity' | 'user'>;
+/** The route door's caller, as the ladder builds it from the request's facts. */
+type RouteCaller = MemberCaller & { readonly door: 'route' };
+>>>
+
+@@@ apps/server/src/routes/room-caller.ts
+<<<
+export function resolveCaller(facts: CallerFacts, access: CallerAccess = 'write'): AuthorRecord {
+  return ladderAnswer(facts, access).author;
+}
+===
+export function resolveCaller(facts: CallerFacts, access: CallerAccess = 'write'): AuthorRecord {
+  return ladderAnswer(facts, access).author;
+}
+
+/**
+ * {@link resolveCaller}, with the caller's room viewer (spec `member-checks` §8.4): the route
+ * door's maker over the same caller the ladder resolved, at the same access, made the first
+ * time it is asked for. The ladder runs once; the maker asks the directory for the member. On
+ * an agent computer, where the member gate does not run, the viewer has no member and so no
+ * powers.
+ *
+ * @param facts - As for {@link resolveCaller}.
+ * @param access - As for {@link resolveCaller}.
+ * @throws {RoomError} As {@link resolveCaller} does.
+ */
+export function resolveCallerViewer(
+  facts: CallerFacts,
+  access: CallerAccess = 'write'
+): { author: AuthorRecord; viewer: () => RoomViewer } {
+  const { author, caller } = ladderAnswer(facts, access);
+  const space = memberGateRuns() ? (spaceInCall() ?? undefined) : undefined;
+  const door = { door: 'route', caller, space } as const;
+  let made: RoomViewer | undefined;
+  return { author, viewer: () => (made ??= roomViewerFor(door, access, { authorId: author.id })) };
+}
+>>>
+
+@@@ apps/server/src/routes/room-caller.ts
+<<<
+): { author: AuthorRecord; operatorRung: boolean } {
+===
+): { author: AuthorRecord; operatorRung: boolean; caller: RouteCaller } {
+>>>
+
+@@@ apps/server/src/routes/room-caller.ts
+<<<
+  const answer = memberDirectory().resolveMember(
+    {
+      door: 'route',
+===
+  const caller: RouteCaller = {
+      door: 'route',
+>>>
+
+@@@ apps/server/src/routes/room-caller.ts
+<<<
+    },
+    access
+  );
+  // The directory only reads;
+===
+  };
+  const answer = memberDirectory().resolveMember(caller, access);
+  // The directory only reads;
+>>>
+
+@@@ apps/server/src/routes/room-caller.ts
+<<<
+    return { author: resolveOperatorAuthor(registry), operatorRung: true };
+  }
+  return { author: authorOf(registry, answer, verified?.author), operatorRung: false };
+===
+    return { author: resolveOperatorAuthor(registry), operatorRung: true, caller };
+  }
+  return { author: authorOf(registry, answer, verified?.author), operatorRung: false, caller };
+>>>
+
+## roomRoute: the caller thunk also answers the same caller's viewer.
+
+@@@ apps/server/src/routes/room-route.ts
+<<<
+import { resolveCaller } from './room-caller.js';
+===
+import type { RoomViewer } from '../services/core/member-checks/member-gate.js';
+import { resolveCaller, resolveCallerViewer } from './room-caller.js';
+>>>
+
+@@@ apps/server/src/routes/room-route.ts
+<<<
+/** The caller of one room request, resolved the first time it is asked for. */
+export type RoomCaller = () => AuthorRecord;
+===
+/**
+ * The caller of one room request, resolved the first time it is asked for; `viewer()` is the
+ * same caller's room viewer (spec `member-checks` §8.4), made the first time it is asked for.
+ */
+export type RoomCaller = (() => AuthorRecord) & { readonly viewer: () => RoomViewer };
+>>>
+
+@@@ apps/server/src/routes/room-route.ts
+<<<
+  let resolved: AuthorRecord | undefined;
+  const caller: RoomCaller = () => (resolved ??= resolveRoomCaller(c));
+  try {
+    return await run(caller);
+  } catch (err) {
+    return roomErrorResponse(c, err, context, resolved);
+  }
+===
+  let resolved: ReturnType<typeof resolveCallerViewer> | undefined;
+  const resolve = () =>
+    (resolved ??= resolveCallerViewer(honoRequestFacts(c), callerAccessOf(c.req.method)));
+  const caller: RoomCaller = Object.assign(() => resolve().author, {
+    viewer: () => resolve().viewer(),
+  });
+  try {
+    return await run(caller);
+  } catch (err) {
+    return roomErrorResponse(c, err, context, resolved?.author);
+  }
+>>>
+
+## The capability door: callerAuthor, with the caller's viewer.
+
+@@@ apps/server/src/services/rooms/service/room-caller-author.ts
+<<<
+import { resolveOperatorAuthor } from '../operator-author.js';
+===
+import { roomViewerFor, type RoomViewer } from '../../core/member-checks/member-gate.js';
+import { resolveOperatorAuthor } from '../operator-author.js';
+>>>
+
+@@@ apps/server/src/services/rooms/service/room-caller-author.ts
+<<<
+/**
+ * A live verified agent, for the member directory:
+===
+/**
+ * {@link callerAuthor}, with the caller's room viewer (spec `member-checks` §8.4): the
+ * capability door's maker over the member the gate handed on. The author is resolved once.
+ *
+ * @param rooms - The rooms service, for its author registry.
+ * @param context - What the registry resolved about this call.
+ * @throws {RoomError} As {@link callerAuthor} does.
+ */
+export function callerViewer(
+  rooms: RoomService,
+  context: CapabilityHandlerContext
+): { author: AuthorRecord; viewer: RoomViewer } {
+  const author = callerAuthor(rooms, context);
+  const viewer = roomViewerFor({ door: 'capability', context }, 'read', { authorId: author.id });
+  return { author, viewer };
+}
+
+/**
+ * A live verified agent, for the member directory:
+>>>
+
+## Facts and the space for server work's makers.
+
+@@@ apps/server/src/services/rooms/service/room-author-facts.ts
+<<<
+export function roomAuthorFacts(author: AuthorRecord): RoomAuthorFacts {
+===
+export function roomAuthorFacts(
+  author: Pick<AuthorRecord, 'id' | 'kind' | 'naturalKey'>
+): RoomAuthorFacts {
+>>>
+
+@@@ apps/server/src/services/rooms/service/room-author-facts.ts
+<<<
+    : { authorId, kind: 'external', account: null };
+}
+===
+    : { authorId, kind: 'external', account: null };
+}
+
+/** The space a maker takes for server work in the rooms: see `room-work-space.ts`. */
+export { roomWorkSpace } from './room-work-space.js';
+
+/**
+ * The facts for an author id, read from the registry. An id the registry does not hold reads
+ * as the system's, which no maker makes a member.
+ *
+ * @param registry - The rooms' author registry.
+ * @param authorId - The author.
+ */
+export function roomAuthorFactsById(
+  registry: Pick<AuthorRegistry, 'getById'>,
+  authorId: string
+): RoomAuthorFacts {
+  const author = registry.getById(authorId);
+  return author ? roomAuthorFacts(author) : { authorId, kind: 'system', account: null };
+}
+>>>
+
+@@@ apps/server/src/services/rooms/service/room-author-facts.ts
+<<<
+  type AuthorRecord,
+} from '../author-registry.js';
+===
+  type AuthorRecord,
+  type AuthorRegistry,
+} from '../author-registry.js';
+>>>
+
+@@@ apps/server/src/services/rooms/service/room-work-space.ts NEW
+<<<
+/**
+ * The space server work in the rooms acts in, for a room viewer maker (spec `member-checks`
+ * §8.4). A file of its own, so a maker's caller does not load the capability answers, which
+ * read the rooms' half of the capability bag and so need the whole rooms capability set
+ * beside them; the space server's check loads some of these callers without it.
+ *
+ * It is also the rooms service's one value import of the capabilities barrel: the answers take
+ * the tool error from here, so moving the space out added no import to the services boundary.
+ *
+ * @module server/services/rooms/service/room-work-space
+ */
+import type { SpaceInCall } from '@dorkos/shared/permissions';
+import { CapabilityToolError, spaceInCall } from '../../core/capabilities/index.js';
+
+export { CapabilityToolError };
+
+/**
+ * The space server work in the rooms acts in: the one builder's (`spaceInCall`), which on a Mac
+ * is always this computer's private space.
+ *
+ * @throws {Error} When the builder resolves no space, which it never does today.
+ */
+export function roomWorkSpace(): SpaceInCall {
+  const space = spaceInCall();
+  if (!space) throw new Error('The rooms have no space to act in.');
+  return space;
+}
+>>>
+
+@@@ apps/server/src/services/rooms/service/room-capability-answers.ts
+<<<
+import { CapabilityToolError } from '../../core/capabilities/index.js';
+===
+import { CapabilityToolError } from './room-work-space.js';
+>>>
+
+## The operator's viewer, for server work that reads the rooms as the owner today.
+
+@@@ apps/server/src/services/rooms/operator-author.ts
+<<<
+import type { AuthorRegistry, AuthorRecord } from './author-registry.js';
+===
+import type { AuthorRegistry, AuthorRecord } from './author-registry.js';
+import { authorRoomViewer, type RoomViewer } from '../core/member-checks/member-gate.js';
+import { roomAuthorFacts } from './service/room-author-facts.js';
+import { roomWorkSpace } from './service/room-work-space.js';
+>>>
+
+@@@ apps/server/src/services/rooms/operator-author.ts
+<<<
+export function resolveOperatorAuthor(registry: AuthorRegistry): AuthorRecord {
+  const owner = readOwnerAccount();
+  return owner ? registry.bindOwner(owner.id) : registry.localHuman();
+}
+===
+export function resolveOperatorAuthor(registry: AuthorRegistry): AuthorRecord {
+  const owner = readOwnerAccount();
+  return owner ? registry.bindOwner(owner.id) : registry.localHuman();
+}
+
+/**
+ * The operator's room viewer, for server work that reads the rooms as the owner today (spec
+ * `member-checks` §8.4): the named-author maker over the operator's author, so it never
+ * throws. It is the Owner member's viewer whenever the operator is the Owner member.
+ *
+ * @param registry - The rooms' author registry.
+ */
+export function operatorRoomViewer(registry: AuthorRegistry): RoomViewer {
+  // G8a PR 4: moves to services/rooms/service/owner-room-viewer-or-wait.ts with the writes.
+  return authorRoomViewer(roomAuthorFacts(resolveOperatorAuthor(registry)), roomWorkSpace());
+}
+>>>
+
+## The rooms barrel: what callers outside the rooms reach these through.
+
+@@@ apps/server/src/services/rooms/index.ts
+<<<
+export { resolveOperatorAuthor } from './operator-author.js';
+export { agentCaller, authorOf } from './service/room-caller-author.js';
+===
+export { operatorRoomViewer, resolveOperatorAuthor } from './operator-author.js';
+export { agentCaller, authorOf, callerViewer } from './service/room-caller-author.js';
+export { roomAuthorFactsById, roomWorkSpace } from './service/room-author-facts.js';
+export { shareRoomCanvasMedia } from './canvas/room-canvas-media.js';
+>>>
+
+## The test helper.
+
+@@@ apps/server/src/services/rooms/__tests__/room-viewers.ts NEW
+<<<
+/**
+ * A room viewer for a test (spec `member-checks` §8.4), made the way server work makes one for
+ * a named author (`authorRoomViewer`): from the author's own facts, so the owner's author gets
+ * the Owner member's viewer and anyone else one that is not a member. An id the service's
+ * registry does not hold (a stub service) gets a viewer that is not a member, with that id.
+ *
+ * @module server/services/rooms/__tests__/room-viewers
+ */
+import type { SpaceInCall } from '@dorkos/shared/permissions';
+import { authorRoomViewer, type RoomViewer } from '../../core/member-checks/member-gate.js';
+import type { AuthorRecord, AuthorRegistry } from '../author-registry.js';
+import type { RoomService } from '../room-service.js';
+import { roomAuthorFacts } from '../service/room-author-facts.js';
+
+/** The space a test's rooms act in: this computer's private space. */
+const SPACE: SpaceInCall = { private: true };
+
+/**
+ * The viewer for an author id, read from the service's own registry.
+ *
+ * @param rooms - The rooms service the test calls (its registry is read; a stub may have none).
+ * @param authorId - The author.
+ */
+export function viewerOf(rooms: Pick<RoomService, 'authorRegistry'>, authorId: string): RoomViewer {
+  const registry = rooms.authorRegistry as AuthorRegistry | undefined;
+  const author = registry?.getById(authorId);
+  const facts = author
+    ? roomAuthorFacts(author)
+    : { authorId, kind: 'system' as const, account: null };
+  return authorRoomViewer(facts, SPACE);
+}
+/**
+ * The viewer for an author row a test already holds (a stubbed route caller, say).
+ *
+ * @param author - The author.
+ */
+export function viewerOfAuthor(author: AuthorRecord): RoomViewer {
+  return authorRoomViewer(roomAuthorFacts(author), SPACE);
+}
+>>>
+
+## routes/rooms.ts: the room list hands its viewer to every community; a post's bound reads the room as its caller.
+
+@@@ apps/server/src/routes/rooms.ts
+<<<
+        callerAuthorId: caller().id,
+===
+        viewer: caller.viewer(),
+>>>
+
+@@@ apps/server/src/routes/rooms.ts
+<<<
+  caller: { id: string; kind: string }
+): 'runtime-default' | undefined {
+  return roomPostBound(facts, getRoomService().getRoom(roomId, caller.id)?.kind, caller.kind);
+===
+  caller: RoomCaller
+): 'runtime-default' | undefined {
+  return roomPostBound(facts, getRoomService().getRoom(roomId, caller.viewer())?.kind, caller().kind);
+>>>
+
+@@@ apps/server/src/routes/rooms.ts ALL
+<<<
+      postBound(c.req.param('id'), honoRequestFacts(c), caller())
+===
+      postBound(c.req.param('id'), honoRequestFacts(c), caller)
+>>>
+
+@@@ apps/server/src/routes/rooms.ts
+<<<
+import { parseOrRefuse, roomRoute } from './room-route.js';
+===
+import { parseOrRefuse, roomRoute, type RoomCaller } from './room-route.js';
+>>>
+
+@@@ apps/server/src/services/communities/list-rooms-across-communities.ts
+<<<
+ * @param opts.callerAuthorId - Whose rooms to list — the author `resolveCaller` resolved.
+===
+ * @param opts.viewer - Whose rooms to list: the room viewer the route made for its caller.
+>>>
+
+@@@ apps/server/src/services/communities/list-rooms-across-communities.ts
+<<<
+  callerAuthorId: string;
+  query: ListRoomsQuery;
+===
+  viewer: RoomViewer;
+  query: ListRoomsQuery;
+>>>
+
+@@@ apps/server/src/services/communities/list-rooms-across-communities.ts
+<<<
+  const { service, callerAuthorId, query, registry = communityRegistry, timeoutMs } = opts;
+===
+  const { service, viewer, query, registry = communityRegistry, timeoutMs } = opts;
+>>>
+
+@@@ apps/server/src/services/communities/list-rooms-across-communities.ts
+<<<
+  const rooms = service.listRooms(callerAuthorId, query);
+===
+  const rooms = service.listRooms(viewer, query);
+>>>
+
+@@@ apps/server/src/services/communities/list-rooms-across-communities.ts
+<<<
+import type { RoomService } from '../rooms/room-service.js';
+===
+import type { RoomViewer } from '../core/member-checks/member-gate.js';
+import type { RoomService } from '../rooms/room-service.js';
+>>>
+
+## routes/search.ts: the room search scope is the caller's viewer's.
+
+@@@ apps/server/src/routes/search.ts
+<<<
+import { resolveCaller } from './room-caller.js';
+===
+import { resolveCallerViewer } from './room-caller.js';
+>>>
+
+@@@ apps/server/src/routes/search.ts
+<<<
+      const caller = resolveCaller(facts, 'read');
+===
+      const caller = resolveCallerViewer(facts, 'read');
+>>>
+
+@@@ apps/server/src/routes/search.ts
+<<<
+rooms.searchScope(caller.id)
+===
+rooms.searchScope(caller.viewer())
+>>>
+
+## The room stream: the plan carries the viewer the stream resolved at its door.
+
+@@@ apps/server/src/routes/room-events-handler.ts
+<<<
+import { resolveCaller } from './room-caller.js';
+===
+import type { RoomViewer } from '../services/core/member-checks/member-gate.js';
+import { resolveCallerViewer } from './room-caller.js';
+>>>
+
+@@@ apps/server/src/routes/room-events-handler.ts
+<<<
+  let viewerAuthorId: string;
+  try {
+    service = getRoomService();
+    viewerAuthorId = resolveCaller(facts, 'read').id;
+===
+  let viewer: RoomViewer;
+  try {
+    service = getRoomService();
+    viewer = resolveCallerViewer(facts, 'read').viewer();
+>>>
+
+@@@ apps/server/src/routes/room-events-handler.ts
+<<<
+    if (!service.getRoom(roomId, viewerAuthorId)) {
+===
+    if (!service.getRoom(roomId, viewer)) {
+>>>
+
+@@@ apps/server/src/routes/room-events-handler.ts
+<<<
+      roomId,
+      viewerAuthorId,
+      sinceCursor,
+===
+      roomId,
+      viewer,
+      sinceCursor,
+>>>
+
+@@@ apps/server/src/routes/room-events-socket.ts
+<<<
+import { resolveCaller } from './room-caller.js';
+===
+import type { RoomViewer } from '../services/core/member-checks/member-gate.js';
+import { resolveCallerViewer } from './room-caller.js';
+>>>
+
+@@@ apps/server/src/routes/room-events-socket.ts
+<<<
+    let viewerAuthorId: string;
+===
+    let viewer: RoomViewer;
+>>>
+
+@@@ apps/server/src/routes/room-events-socket.ts
+<<<
+      viewerAuthorId = resolveCaller(upgradeCaller(headers, locals), 'read').id;
+===
+      viewer = resolveCallerViewer(upgradeCaller(headers, locals), 'read').viewer();
+>>>
+
+@@@ apps/server/src/routes/room-events-socket.ts
+<<<
+      if (!service.getRoom(roomId, viewerAuthorId)) return refuse(404, 'No such room');
+===
+      if (!service.getRoom(roomId, viewer)) return refuse(404, 'No such room');
+>>>
+
+@@@ apps/server/src/routes/room-events-socket.ts
+<<<
+          roomId,
+          viewerAuthorId,
+          sinceCursor,
+===
+          roomId,
+          viewer,
+          sinceCursor,
+>>>
+
+@@@ apps/server/src/services/core/streams/screen/room-stream-delivery.ts
+<<<
+  /** The author id the snapshot is scoped to (membership, unread cursor). */
+  viewerAuthorId: string;
+===
+  /** Who the snapshot is scoped to (membership, unread cursor): the viewer the stream's door made. */
+  viewer: RoomViewer;
+>>>
+
+@@@ apps/server/src/services/core/streams/screen/room-stream-delivery.ts
+<<<
+  const { roomId, viewerAuthorId, sinceCursor } = plan;
+===
+  const { roomId, viewer, sinceCursor } = plan;
+  const viewerAuthorId = viewer.authorId;
+>>>
+
+@@@ apps/server/src/services/core/streams/screen/room-stream-delivery.ts
+<<<
+service.snapshot(roomId, viewerAuthorId, ROOMS.SNAPSHOT_HISTORY_LIMIT)
+===
+service.snapshot(roomId, viewer, ROOMS.SNAPSHOT_HISTORY_LIMIT)
+>>>
+
+## Mini app rooms and forwards: the route makes the viewer and hands it down.
+
+@@@ apps/server/src/routes/extensions-rooms.ts
+<<<
+import { resolveCaller } from './room-caller.js';
+===
+import type { RoomViewer } from '../services/core/member-checks/member-gate.js';
+import { resolveCallerViewer } from './room-caller.js';
+>>>
+
+@@@ apps/server/src/routes/extensions-rooms.ts
+<<<
+  ): { viewer: AuthorRecord; extensionId: string; extensionName: string } | Response => {
+===
+  ): { viewer: RoomViewer; extensionId: string; extensionName: string } | Response => {
+>>>
+
+@@@ apps/server/src/routes/extensions-rooms.ts
+<<<
+    let viewer: AuthorRecord;
+    try {
+      viewer = resolveCaller(facts, callerAccessOf(c.req.method));
+    } catch {
+      return sdkRefusal(c, 'person_required', 'Only the person can use a mini app’s rooms.');
+    }
+    if (viewer.kind !== 'human') {
+      return sdkRefusal(c, 'person_required', 'Only the person can use a mini app’s rooms.');
+    }
+    return { viewer, extensionId, extensionName: record.manifest.name };
+===
+    let resolved: ReturnType<typeof resolveCallerViewer>;
+    try {
+      resolved = resolveCallerViewer(facts, callerAccessOf(c.req.method));
+    } catch {
+      return sdkRefusal(c, 'person_required', 'Only the person can use a mini app’s rooms.');
+    }
+    if (resolved.author.kind !== 'human') {
+      return sdkRefusal(c, 'person_required', 'Only the person can use a mini app’s rooms.');
+    }
+    return { viewer: resolved.viewer(), extensionId, extensionName: record.manifest.name };
+>>>
+
+@@@ apps/server/src/routes/extensions-rooms.ts
+<<<
+    const viewer = resolveCaller(honoRequestFacts(c));
+===
+    const viewer = resolveCallerViewer(honoRequestFacts(c)).viewer();
+>>>
+
+@@@ apps/server/src/routes/extensions-rooms.ts
+<<<
+  caller: { viewer: AuthorRecord; extensionId: string; stillOn: () => boolean },
+===
+  caller: { viewer: RoomViewer; extensionId: string; stillOn: () => boolean },
+>>>
+
+@@@ apps/server/src/routes/extensions-rooms.ts
+<<<
+    const view = threads.liveReply(entry, rootEntryId, caller.viewer.id);
+===
+    const view = threads.liveReply(entry, rootEntryId, caller.viewer.authorId);
+>>>
+
+@@@ apps/server/src/services/extensions/rooms/extension-room-threads.ts ALL
+<<<
+viewer: AuthorRecord
+===
+viewer: RoomViewer
+>>>
+
+@@@ apps/server/src/services/extensions/rooms/extension-room-threads.ts ALL
+<<<
+viewer.id
+===
+viewer.authorId
+>>>
+
+@@@ apps/server/src/services/extensions/rooms/extension-room-threads.ts
+<<<
+import type { AuthorRecord, RoomService } from '../../rooms/index.js';
+===
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
+import type { AuthorRecord, RoomService } from '../../rooms/index.js';
+>>>
+
+@@@ apps/server/src/services/extensions/forward/person-forward.ts
+<<<
+        readEntry(roomId: string, viewerAuthorId: string, entryId: string): RoomEntry | null;
+===
+        readEntry(roomId: string, viewer: RoomViewer, entryId: string): RoomEntry | null;
+>>>
+
+@@@ apps/server/src/services/extensions/forward/person-forward.ts
+<<<
+  replies(extensionId: string, viewer: AuthorRecord, forwardId: string): ForwardReply[] {
+===
+  replies(extensionId: string, viewer: RoomViewer, forwardId: string): ForwardReply[] {
+>>>
+
+@@@ apps/server/src/services/extensions/forward/person-forward.ts
+<<<
+      const forward = rooms.readEntry(agent.roomId, viewer.id, forwardId);
+===
+      const forward = rooms.readEntry(agent.roomId, viewer, forwardId);
+>>>
+
+@@@ apps/server/src/services/extensions/forward/person-forward.ts
+<<<
+   * @param viewer - The person.
+   * @param forwardIds - The ids to look up.
+   */
+  stamps(
+    extensionId: string,
+    viewer: AuthorRecord,
+    forwardIds: readonly string[]
+===
+   * @param viewer - The person.
+   * @param seen - The person's room viewer, made by the route.
+   * @param forwardIds - The ids to look up.
+   */
+  stamps(
+    extensionId: string,
+    viewer: AuthorRecord,
+    seen: RoomViewer,
+    forwardIds: readonly string[]
+>>>
+
+@@@ apps/server/src/services/extensions/forward/person-forward.ts
+<<<
+        const entry = rooms.readEntry(agent.roomId, viewer.id, id);
+===
+        const entry = rooms.readEntry(agent.roomId, seen, id);
+>>>
+
+@@@ apps/server/src/services/extensions/forward/person-forward.ts
+<<<
+import type { AuthorRecord } from '../../rooms/index.js';
+===
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
+import type { AuthorRecord } from '../../rooms/index.js';
+>>>
+
+@@@ apps/server/src/routes/extensions-forward.ts
+<<<
+import { resolveCaller } from './room-caller.js';
+===
+import { resolveCallerViewer } from './room-caller.js';
+>>>
+
+@@@ apps/server/src/routes/extensions-forward.ts
+<<<
+  /** The install's owner, as a room author, or undefined. */
+  const ownerOf = (c: Context<ApiEnv>): AuthorRecord | undefined => {
+    try {
+      const viewer = resolveCaller(honoRequestFacts(c));
+      return viewer.kind === 'human' && isOwnerCaller(viewer) ? viewer : undefined;
+===
+  /** The install's owner, as a room author with their room viewer (made when asked), or undefined. */
+  const ownerOf = (c: Context<ApiEnv>) => {
+    try {
+      const { author, viewer } = resolveCallerViewer(honoRequestFacts(c));
+      return author.kind === 'human' && isOwnerCaller(author) ? { author, viewer } : undefined;
+>>>
+
+@@@ apps/server/src/routes/extensions-forward.ts
+<<<
+    const viewer = ownerOf(c);
+    if (!viewer) {
+      auditRefused('not-the-owner');
+      return sdkRefusal(c, 'person_required', REFUSAL_MESSAGE['not-the-owner']);
+    }
+    return { app, viewer };
+===
+    const owner = ownerOf(c);
+    if (!owner) {
+      auditRefused('not-the-owner');
+      return sdkRefusal(c, 'person_required', REFUSAL_MESSAGE['not-the-owner']);
+    }
+    return { app, viewer: owner.author };
+>>>
+
+@@@ apps/server/src/routes/extensions-forward.ts
+<<<
+    const viewer = ownerOf(c);
+    if (!viewer) return sdkRefusal(c, 'person_required', REFUSAL_MESSAGE['not-the-owner']);
+    const raw = readQuery(c).ids;
+===
+    const owner = ownerOf(c);
+    if (!owner) return sdkRefusal(c, 'person_required', REFUSAL_MESSAGE['not-the-owner']);
+    const raw = readQuery(c).ids;
+>>>
+
+@@@ apps/server/src/routes/extensions-forward.ts
+<<<
+forwards.stamps(app.extensionId, viewer, ids)
+===
+forwards.stamps(app.extensionId, owner.author, owner.viewer(), ids)
+>>>
+
+@@@ apps/server/src/routes/extensions-forward.ts
+<<<
+    const viewer = ownerOf(c);
+    if (!viewer) return sdkRefusal(c, 'person_required', REFUSAL_MESSAGE['not-the-owner']);
+    return answer(c, () =>
+      c.json({ replies: forwards.replies(app.extensionId, viewer, c.req.param('forwardId')) })
+===
+    const owner = ownerOf(c);
+    if (!owner) return sdkRefusal(c, 'person_required', REFUSAL_MESSAGE['not-the-owner']);
+    return answer(c, () =>
+      c.json({ replies: forwards.replies(app.extensionId, owner.viewer(), c.req.param('forwardId')) })
+>>>
+
+## Read cursors: the capability door makes the viewer for the person the mount resolved.
+
+@@@ apps/server/src/routes/read-cursors.ts
+<<<
+  setRoomCursor: (roomId, authorId, seq) => {
+    getRoomService().setReadCursor(roomId, authorId, seq);
+  },
+===
+  setRoomCursor: (roomId, viewer, seq) => {
+    getRoomService().setReadCursor(roomId, viewer, seq);
+  },
+>>>
+
+@@@ apps/server/src/services/identity/doors/read-state-capability.ts
+<<<
+  readonly setRoomCursor: (roomId: string, authorId: string, lastReadSeq: number) => void;
+===
+  readonly setRoomCursor: (roomId: string, viewer: RoomViewer, lastReadSeq: number) => void;
+>>>
+
+@@@ apps/server/src/services/identity/doors/read-state-capability.ts
+<<<
+    roomCursorWrite(() => doors.setRoomCursor(id, reader.id, lastReadSeq));
+===
+    const viewer = roomViewerFor({ door: 'capability', context }, 'read', { authorId: reader.id });
+    roomCursorWrite(() => doors.setRoomCursor(id, viewer, lastReadSeq));
+>>>
+
+@@@ apps/server/src/services/identity/doors/read-state-capability.ts
+<<<
+import { PERSON_DOOR_SENTENCES, roomRefusalCode } from './person-door-refusals.js';
+===
+import { roomViewerFor, type RoomViewer } from '../../core/member-checks/member-gate.js';
+import { PERSON_DOOR_SENTENCES, roomRefusalCode } from './person-door-refusals.js';
+>>>
+
+## A feedback report reads the room as its reporter.
+
+@@@ apps/server/src/routes/feedback.ts
+<<<
+import { resolveCaller } from './room-caller.js';
+===
+import type { RoomViewer } from '../services/core/member-checks/member-gate.js';
+import { resolveCallerViewer } from './room-caller.js';
+>>>
+
+@@@ apps/server/src/routes/feedback.ts
+<<<
+function reporterAuthorId(c: Context<ApiEnv>): string | undefined {
+  try {
+    return resolveCaller(honoRequestFacts(c), 'read').id;
+===
+function reporterViewer(c: Context<ApiEnv>): RoomViewer | undefined {
+  try {
+    return resolveCallerViewer(honoRequestFacts(c), 'read').viewer();
+>>>
+
+@@@ apps/server/src/routes/feedback.ts
+<<<
+  const viewer = reporterAuthorId(c);
+===
+  const viewer = reporterViewer(c);
+>>>
+
+@@@ apps/server/src/services/rooms/messages/room-transcript-excerpt.ts
+<<<
+ * @param viewerAuthorId - The reporter's own room author id.
+===
+ * @param viewer - The reporter's own room viewer.
+>>>
+
+@@@ apps/server/src/services/rooms/messages/room-transcript-excerpt.ts
+<<<
+  viewerAuthorId: string,
+  throughSeq?: number
+===
+  viewer: RoomViewer,
+  throughSeq?: number
+>>>
+
+@@@ apps/server/src/services/rooms/messages/room-transcript-excerpt.ts
+<<<
+    const page = rooms.listEntries(roomId, viewerAuthorId, {
+===
+    const page = rooms.listEntries(roomId, viewer, {
+>>>
+
+@@@ apps/server/src/services/rooms/messages/room-transcript-excerpt.ts
+<<<
+import { getRoomService } from '../index.js';
+===
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
+import { getRoomService } from '../index.js';
+>>>
+
+## Dork links: the room caller comes with its viewer.
+
+@@@ apps/server/src/services/core/links/link-lookups.ts
+<<<
+  roomCaller: (context: CapabilityHandlerContext) => AuthorRecord;
+===
+  roomCaller: (context: CapabilityHandlerContext) => { author: AuthorRecord; viewer: RoomViewer };
+>>>
+
+@@@ apps/server/src/services/core/links/link-lookups.ts
+<<<
+   * Who the caller is, as a room author: `callerAuthor`, the ladder every room
+   * capability asks. Throws a `RoomError` for a caller rooms refuse.
+===
+   * Who the caller is, as a room author with its room viewer: `callerViewer`, the ladder every
+   * room capability asks. Throws a `RoomError` for a caller rooms refuse.
+>>>
+
+@@@ apps/server/src/services/core/links/link-lookups.ts
+<<<
+): AuthorRecord | null {
+  try {
+    return deps.roomCaller(context);
+===
+): { author: AuthorRecord; viewer: RoomViewer } | null {
+  try {
+    return deps.roomCaller(context);
+>>>
+
+@@@ apps/server/src/services/core/links/link-lookups.ts
+<<<
+  caller: AuthorRecord,
+  entryId: string,
+  location: LinkedEntry
+): LinkedEntry | null {
+  if (caller.kind !== 'agent') {
+    return deps.rooms.getRoom(location.roomId, caller.id) ? location : null;
+  }
+  try {
+    return deps.rooms.readEntry(location.roomId, caller.id, entryId) ? location : null;
+===
+  caller: { author: AuthorRecord; viewer: RoomViewer },
+  entryId: string,
+  location: LinkedEntry
+): LinkedEntry | null {
+  if (caller.author.kind !== 'agent') {
+    return deps.rooms.getRoom(location.roomId, caller.viewer) ? location : null;
+  }
+  try {
+    return deps.rooms.readEntry(location.roomId, caller.viewer, entryId) ? location : null;
+>>>
+
+@@@ apps/server/src/services/core/links/link-lookups.ts
+<<<
+      return caller !== null && deps.rooms.getRoom(roomId, caller.id) !== null;
+===
+      return caller !== null && deps.rooms.getRoom(roomId, caller.viewer) !== null;
+>>>
+
+@@@ apps/server/src/services/core/links/link-lookups.ts
+<<<
+import type { AuthorRecord } from '../../rooms/author-registry.js';
+===
+import type { RoomViewer } from '../member-checks/member-gate.js';
+import type { AuthorRecord } from '../../rooms/author-registry.js';
+>>>
+
+@@@ apps/server/src/startup/steps/capabilities.ts
+<<<
+          roomCaller: (context) => callerAuthor(roomService, context),
+===
+          roomCaller: (context) => callerViewer(roomService, context),
+>>>
+
+@@@ apps/server/src/startup/steps/capabilities.ts
+<<<
+import { callerAuthor } from '../../services/rooms/service/room-caller-author.js';
+===
+import { callerViewer } from '../../services/rooms/service/room-caller-author.js';
+>>>
+
+## room-capabilities.ts (over 500 lines: every edit here keeps the line count). The author now comes
+## from callerViewer, so the file imports one name in place of another.
+
+@@@ apps/server/src/services/rooms/room-capabilities.ts
+<<<
+import { callerAuthor, requireAgentCwd, toolCallerOf } from './service/room-caller-author.js';
+===
+import { callerViewer, requireAgentCwd, toolCallerOf } from './service/room-caller-author.js';
+>>>
+
+@@@ apps/server/src/services/rooms/room-capabilities.ts
+<<<
+export { callerAuthor };
+===
+export { callerAuthor } from './service/room-caller-author.js';
+>>>
+
+@@@ apps/server/src/services/rooms/room-capabilities.ts
+<<<
+        const readerId = answering(() => callerAuthor(rooms, context).id);
+===
+        const reader = answering(() => callerViewer(rooms, context));
+>>>
+
+@@@ apps/server/src/services/rooms/room-capabilities.ts
+<<<
+          rooms.readHistory(input.roomId, readerId, {
+===
+          rooms.readHistory(input.roomId, reader.viewer, {
+>>>
+
+@@@ apps/server/src/services/rooms/room-capabilities.ts
+<<<
+        noteHistoryRead(input.roomId, readerId, input, entries, context.sessionId);
+===
+        noteHistoryRead(input.roomId, reader.author.id, input, entries, context.sessionId);
+>>>
+
+@@@ apps/server/src/services/rooms/room-capabilities.ts
+<<<
+        const viewer = answering(() => callerAuthor(rooms, context).id);
+===
+        const viewer = answering(() => callerViewer(rooms, context).viewer);
+>>>
+
+@@@ apps/server/src/services/rooms/room-capabilities.ts
+<<<
+        const caller = callerAuthor(rooms, context);
+        // **A handle that names nobody refuses the whole call**
+===
+        const { author: caller, viewer } = callerViewer(rooms, context);
+        // **A handle that names nobody refuses the whole call**
+>>>
+
+@@@ apps/server/src/services/rooms/room-capabilities.ts
+<<<
+        const caller = callerAuthor(rooms, context);
+        if (input.title === undefined && input.topic === undefined && input.lead === undefined) {
+===
+        const { author: caller, viewer } = callerViewer(rooms, context);
+        if (input.title === undefined && input.topic === undefined && input.lead === undefined) {
+>>>
+
+@@@ apps/server/src/services/rooms/room-capabilities.ts
+<<<
+        const caller = callerAuthor(rooms, context);
+        return Promise.resolve(
+          applyPerMember(rooms, input.roomId, caller.id, input.members, (authorId) => {
+            rooms.addMemberFromTool(
+===
+        const { author: caller, viewer } = callerViewer(rooms, context);
+        return Promise.resolve(
+          applyPerMember(rooms, input.roomId, viewer, input.members, (authorId) => {
+            rooms.addMemberFromTool(
+>>>
+
+@@@ apps/server/src/services/rooms/room-capabilities.ts
+<<<
+        const caller = callerAuthor(rooms, context);
+        return Promise.resolve(
+          applyPerMember(rooms, input.roomId, caller.id, input.members, (authorId) => {
+            rooms.removeMemberFromTool(
+===
+        const { author: caller, viewer } = callerViewer(rooms, context);
+        return Promise.resolve(
+          applyPerMember(rooms, input.roomId, viewer, input.members, (authorId) => {
+            rooms.removeMemberFromTool(
+>>>
+
+@@@ apps/server/src/services/rooms/room-capabilities.ts
+<<<
+        const caller = callerAuthor(rooms, context);
+        return answeringAsync(() => readRoomCanvas(rooms, input, caller.id, context.cwd));
+===
+        const called = callerViewer(rooms, context);
+        return answeringAsync(() => readRoomCanvas(rooms, input, called, context.cwd));
+>>>
+
+@@@ apps/server/src/services/rooms/room-capabilities.ts
+<<<
+ * @param callerAuthorId - Who is asking, resolved server-side.
+ * @param callerCwd - Where they are working, when the surface carries it.
+===
+ * @param called - Who is asking, resolved server-side, with their room viewer.
+ * @param callerCwd - Where they are working, when the surface carries it.
+>>>
+
+@@@ apps/server/src/services/rooms/room-capabilities.ts
+<<<
+  callerAuthorId: string,
+  callerCwd: string | undefined
+): Promise<unknown> {
+  // Membership, asked the same way every other read here asks it.
+  rooms.requireMembership(input.roomId, callerAuthorId);
+===
+  called: ReturnType<typeof callerViewer>,
+  callerCwd: string | undefined
+): Promise<unknown> {
+  // Membership, asked the same way every other read here asks it.
+  rooms.requireMembership(input.roomId, called.viewer);
+>>>
+
+@@@ apps/server/src/services/rooms/room-capabilities.ts
+<<<
+  if (rooms.activeTurn(input.roomId, callerAuthorId)) {
+    canvas.noteAgentRead(input.roomId, callerAuthorId, document.id);
+===
+  if (rooms.activeTurn(input.roomId, called.author.id)) {
+    canvas.noteAgentRead(input.roomId, called.author.id, document.id);
+>>>
+
+@@@ apps/server/src/services/rooms/room-capabilities.ts ALL
+<<<
+callerAuthor(rooms, context)
+===
+callerViewer(rooms, context).author
+>>>
+
+@@@ apps/server/src/services/rooms/service/room-capability-answers.ts
+<<<
+ * @param callerAuthorId - Who is asking.
+ * @param handles - The members to apply, by handle.
+===
+ * @param viewer - Who is asking, as their room viewer.
+ * @param handles - The members to apply, by handle.
+>>>
+
+@@@ apps/server/src/services/rooms/service/room-capability-answers.ts
+<<<
+  callerAuthorId: string,
+  handles: readonly string[],
+===
+  viewer: RoomViewer,
+  handles: readonly string[],
+>>>
+
+@@@ apps/server/src/services/rooms/service/room-capability-answers.ts
+<<<
+  answering(() => rooms.describeRoom(roomId, callerAuthorId));
+===
+  answering(() => rooms.describeRoom(roomId, viewer));
+>>>
+
+@@@ apps/server/src/services/rooms/service/room-capability-answers.ts
+<<<
+import type { AuthorRecord } from '../author-registry.js';
+===
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
+import type { AuthorRecord } from '../author-registry.js';
+>>>
+
+@@@ apps/server/src/services/rooms/service/room-read-marks.ts
+<<<
+ * @param viewer - The caller's author id.
+===
+ * @param viewer - The caller's room viewer.
+>>>
+
+@@@ apps/server/src/services/rooms/service/room-read-marks.ts
+<<<
+  caller: CallerTurn,
+  viewer: string,
+  listed: readonly MemberRoomSummary[]
+===
+  caller: CallerTurn,
+  viewer: RoomViewer,
+  listed: readonly MemberRoomSummary[]
+>>>
+
+@@@ apps/server/src/services/rooms/service/room-read-marks.ts
+<<<
+import type { RoomEntry } from '@dorkos/shared/room-schemas';
+===
+import type { RoomEntry } from '@dorkos/shared/room-schemas';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
+>>>
+
+@@@ apps/server/src/services/rooms/reseat/reseat-capabilities.ts
+<<<
+          caller = callerAuthor(rooms, context);
+          return rooms.reseatOptions(input.roomId, input.agentId, caller.id, {
+===
+          const called = callerViewer(rooms, context);
+          caller = called.author;
+          return rooms.reseatOptions(input.roomId, input.agentId, called.viewer, {
+>>>
+
+@@@ apps/server/src/services/rooms/reseat/reseat-capabilities.ts
+<<<
+import { callerAuthor } from '../service/room-caller-author.js';
+===
+import { callerAuthor, callerViewer } from '../service/room-caller-author.js';
+>>>
+
+@@@ apps/server/src/services/rooms/visible-rooms-for-caller.ts
+<<<
+import { callerAuthor } from './room-capabilities.js';
+===
+import { callerViewer } from './service/room-caller-author.js';
+>>>
+
+## The local space reads as the operator, through one viewer handed in beside its identity.
+
+@@@ apps/server/src/services/communities/local/local-community-adapter.ts
+<<<
+  resolveIdentity: () => string;
+}
+===
+  resolveIdentity: () => string;
+  /**
+   * The connected identity's room viewer, for the reads (spec `member-checks` §8.4): the
+   * operator's, made by `register-local-community.ts`. Resolved per call, like the identity.
+   */
+  resolveViewer: () => RoomViewer;
+}
+>>>
+
+@@@ apps/server/src/services/communities/local/local-community-adapter.ts
+<<<
+  private identity(): string {
+    return this.deps.resolveIdentity();
+  }
+===
+  private identity(): string {
+    return this.deps.resolveIdentity();
+  }
+
+  /** The connected identity's room viewer, for the reads. */
+  private viewer(): RoomViewer {
+    // G8a PR 4: moves to services/rooms/service/owner-room-viewer-or-wait.ts with the writes.
+    return this.deps.resolveViewer();
+  }
+>>>
+
+@@@ apps/server/src/services/communities/local/local-community-adapter.ts
+<<<
+import type { RoomService } from '../../rooms/room-service.js';
+===
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
+import type { RoomService } from '../../rooms/room-service.js';
+>>>
+
+@@@ apps/server/src/services/communities/local/register-local-community.ts
+<<<
+import { resolveOperatorAuthor } from '../../rooms/operator-author.js';
+===
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
+import { operatorRoomViewer, resolveOperatorAuthor } from '../../rooms/operator-author.js';
+>>>
+
+@@@ apps/server/src/services/communities/local/register-local-community.ts
+<<<
+export function localCommunityIdentity(authors: AuthorRegistry): () => string {
+  return () => resolveOperatorAuthor(authors).id;
+}
+===
+export function localCommunityIdentity(authors: AuthorRegistry): () => string {
+  return () => resolveOperatorAuthor(authors).id;
+}
+
+/**
+ * The local space's room viewer, for its reads: the operator's (spec `member-checks` §8.4),
+ * resolved per call for the reason {@link localCommunityIdentity} gives.
+ *
+ * @param authors - The author registry to resolve through.
+ */
+export function localCommunityViewer(authors: AuthorRegistry): () => RoomViewer {
+  // G8a PR 4: moves to services/rooms/service/owner-room-viewer-or-wait.ts with the writes.
+  return () => operatorRoomViewer(authors);
+}
+>>>
+
+@@@ apps/server/src/services/communities/local/register-local-community.ts
+<<<
+    resolveIdentity: localCommunityIdentity(deps.authors),
+===
+    resolveIdentity: localCommunityIdentity(deps.authors),
+    resolveViewer: localCommunityViewer(deps.authors),
+>>>
+
+@@@ apps/server/src/services/communities/local/__tests__/conformance.test.ts
+<<<
+    resolveIdentity: localCommunityIdentity(harness.authors),
+===
+    resolveIdentity: localCommunityIdentity(harness.authors),
+    resolveViewer: localCommunityViewer(harness.authors),
+>>>
+
+@@@ apps/server/src/services/communities/local/__tests__/conformance.test.ts
+<<<
+import { localCommunityIdentity } from '../register-local-community.js';
+===
+import { localCommunityIdentity, localCommunityViewer } from '../register-local-community.js';
+>>>
+
+@@@ apps/server/src/services/communities/local/__tests__/local-community-adapter.fixtures.ts
+<<<
+    resolveIdentity: localCommunityIdentity(harness.authors),
+===
+    resolveIdentity: localCommunityIdentity(harness.authors),
+    resolveViewer: localCommunityViewer(harness.authors),
+>>>
+
+@@@ apps/server/src/services/communities/local/__tests__/local-community-adapter.fixtures.ts
+<<<
+import { localCommunityIdentity } from '../register-local-community.js';
+===
+import { localCommunityIdentity, localCommunityViewer } from '../register-local-community.js';
+>>>
+
+@@@ apps/server/src/services/communities/local/__tests__/local-community-adapter.localcommunityadapter-cursors.test.ts
+<<<
+      resolveIdentity: () => stranger,
+===
+      resolveIdentity: () => stranger,
+      resolveViewer: () => viewerOf(harness.service, stranger),
+>>>
+
+@@@ apps/server/src/services/communities/local/__tests__/local-community-adapter.localcommunityadapter-mentions.test.ts
+<<<
+      resolveIdentity: () => agentId,
+===
+      resolveIdentity: () => agentId,
+      resolveViewer: () => viewerOf(harness.service, agentId),
+>>>
+
+## Server work that reads the rooms as the owner today: the operator's viewer.
+
+@@@ apps/server/src/services/rooms/ensure-team-room.ts
+<<<
+    roster = deps.service.getRoom(room.id, deps.operatorAuthorId())?.members ?? [];
+===
+    // G8a PR 4: moves to services/rooms/service/owner-room-viewer-or-wait.ts with the writes.
+    const viewer = authorRoomViewer(
+      roomAuthorFactsById(deps.service.authorRegistry, deps.operatorAuthorId()),
+      roomWorkSpace()
+    );
+    roster = deps.service.getRoom(room.id, viewer)?.members ?? [];
+>>>
+
+@@@ apps/server/src/services/rooms/ensure-team-room.ts
+<<<
+import type { RoomService } from './room-service.js';
+===
+import type { RoomService } from './room-service.js';
+import { authorRoomViewer } from '../core/member-checks/member-gate.js';
+import { roomAuthorFactsById } from './service/room-author-facts.js';
+import { roomWorkSpace } from './service/room-work-space.js';
+>>>
+
+@@@ apps/server/src/startup/steps/connector-services.ts
+<<<
+        const room = roomService.getRoom(destination.id, resolveOperatorAuthorId());
+===
+        // G8a PR 4: moves to services/rooms/service/owner-room-viewer-or-wait.ts with the writes.
+        const viewer = authorRoomViewer(
+          roomAuthorFactsById(roomService.authorRegistry, resolveOperatorAuthorId()),
+          roomWorkSpace()
+        );
+        const room = roomService.getRoom(destination.id, viewer);
+>>>
+
+@@@ apps/server/src/startup/steps/connector-services.ts
+<<<
+import { HandoffTerminalSource } from '../../services/rooms/handoff/handoff-terminal-source.js';
+===
+import { HandoffTerminalSource } from '../../services/rooms/handoff/handoff-terminal-source.js';
+import { authorRoomViewer } from '../../services/core/member-checks/member-gate.js';
+import { roomAuthorFactsById, roomWorkSpace } from '../../services/rooms/index.js';
+>>>
+
+## Server work that reads the rooms as a named author today: that author's viewer.
+
+@@@ apps/server/src/services/rooms/messages/post-reach.ts
+<<<
+  if (rooms.getRoom(entry.roomId, entry.authorId)?.kind !== 'channel') return {};
+===
+  const viewer = authorRoomViewer(
+    roomAuthorFactsById(rooms.authorRegistry, entry.authorId),
+    roomWorkSpace()
+  );
+  if (rooms.getRoom(entry.roomId, viewer)?.kind !== 'channel') return {};
+>>>
+
+@@@ apps/server/src/services/rooms/messages/post-reach.ts
+<<<
+import type { RoomService } from '../room-service.js';
+===
+import type { RoomService } from '../room-service.js';
+import { authorRoomViewer } from '../../core/member-checks/member-gate.js';
+import { roomAuthorFactsById } from '../service/room-author-facts.js';
+import { roomWorkSpace } from '../service/room-work-space.js';
+>>>
+
+@@@ apps/server/src/services/rooms/messages/room-freshness.ts
+<<<
+  return rooms
+    .readHistory(roomId, authorId, { limit: STALE_POST_SHOWN_MAX })
+===
+  const viewer = authorRoomViewer(roomAuthorFactsById(rooms.authorRegistry, authorId), roomWorkSpace());
+  return rooms
+    .readHistory(roomId, viewer, { limit: STALE_POST_SHOWN_MAX })
+>>>
+
+@@@ apps/server/src/services/rooms/messages/room-freshness.ts
+<<<
+import type { RoomService } from '../room-service.js';
+===
+import type { RoomService } from '../room-service.js';
+import { authorRoomViewer } from '../../core/member-checks/member-gate.js';
+import { roomAuthorFactsById } from '../service/room-author-facts.js';
+import { roomWorkSpace } from '../service/room-work-space.js';
+>>>
+
+@@@ apps/server/src/services/rooms/handles/rename-author-handle.ts
+<<<
+  for (const { roomId } of service.listMemberRooms(agent.id)) {
+===
+  const viewer = authorRoomViewer(roomAuthorFacts(agent), roomWorkSpace());
+  for (const { roomId } of service.listMemberRooms(viewer)) {
+>>>
+
+@@@ apps/server/src/services/rooms/handles/rename-author-handle.ts
+<<<
+import type { RoomService } from '../room-service.js';
+===
+import type { RoomService } from '../room-service.js';
+import { authorRoomViewer } from '../../core/member-checks/member-gate.js';
+import { roomAuthorFacts } from '../service/room-author-facts.js';
+import { roomWorkSpace } from '../service/room-work-space.js';
+>>>
+
+@@@ apps/server/src/services/rooms/service/room-audience.ts
+<<<
+  requireMembership(roomId: string, authorId: string): unknown;
+===
+  requireMembership(roomId: string, viewer: RoomViewer): unknown;
+>>>
+
+@@@ apps/server/src/services/rooms/service/room-audience.ts
+<<<
+      rooms.requireMembership(roomId, author.id);
+===
+      rooms.requireMembership(roomId, authorRoomViewer(roomAuthorFacts(author), roomWorkSpace()));
+>>>
+
+@@@ apps/server/src/services/rooms/service/room-audience.ts
+<<<
+import type { RoomService } from '../room-service.js';
+===
+import type { RoomService } from '../room-service.js';
+import { authorRoomViewer, type RoomViewer } from '../../core/member-checks/member-gate.js';
+import { roomAuthorFacts } from './room-author-facts.js';
+import { roomWorkSpace } from './room-work-space.js';
+>>>
+
+@@@ apps/server/src/services/rooms/attachments/protected-file-checks.ts
+<<<
+        rooms.requireMembership(roomId, author.id);
+===
+        rooms.requireMembership(roomId, authorRoomViewer(roomAuthorFacts(author), roomWorkSpace()));
+>>>
+
+@@@ apps/server/src/services/rooms/attachments/protected-file-checks.ts
+<<<
+import { getRoomService } from '../index.js';
+===
+import { getRoomService } from '../index.js';
+import { authorRoomViewer } from '../../core/member-checks/member-gate.js';
+import { roomAuthorFacts } from '../service/room-author-facts.js';
+import { roomWorkSpace } from '../service/room-work-space.js';
+>>>
+
+@@@ apps/server/src/services/session/browser-seat/ui-control.ts
+<<<
+    archived = rooms.requireMembership(roomId, authorId).archived;
+===
+    const viewer = authorRoomViewer(roomAuthorFactsById(rooms.authorRegistry, authorId), roomWorkSpace());
+    archived = rooms.requireMembership(roomId, viewer).archived;
+>>>
+
+@@@ apps/server/src/services/session/browser-seat/ui-control.ts
+<<<
+import {
+  getRoomService,
+  RoomError,
+  tryGetRoomRepoService,
+  type RoomService,
+} from '../../rooms/index.js';
+===
+import {
+  getRoomService,
+  RoomError,
+  roomAuthorFactsById,
+  roomWorkSpace,
+  shareRoomCanvasMedia,
+  tryGetRoomRepoService,
+  type RoomService,
+} from '../../rooms/index.js';
+import { authorRoomViewer } from '../../core/member-checks/member-gate.js';
+>>>
+
+@@@ apps/server/src/services/session/browser-seat/ui-control.ts
+<<<
+import { shareRoomCanvasMedia } from '../../rooms/canvas/room-canvas-media.js';
+
+===
+>>>
+
+## The doc channel: its author is built from the server principal's claims; the maker takes that
+## author's facts (Security S5). The facts and the space are handed in by its composition.
+
+@@@ apps/server/src/services/canvas/doc-channel/http-composition.ts
+<<<
+    try {
+      return deps.rooms.requireMembership(roomId, author.id);
+===
+    const { authorFacts, workSpace } = deps.roomViewerFacts;
+    const viewer = authorRoomViewer(authorFacts({ ...author, kind }), workSpace());
+    try {
+      return deps.rooms.requireMembership(roomId, viewer);
+>>>
+
+@@@ apps/server/src/services/canvas/doc-channel/http-composition.ts
+<<<
+  rooms: RoomService;
+===
+  rooms: RoomService;
+  /**
+   * What a room viewer maker takes for the claim-built author: the rooms' own `roomAuthorFacts`
+   * (an author's facts) and `roomWorkSpace` (the space this server's work acts in).
+   */
+  roomViewerFacts: {
+    authorFacts: (author: Pick<AuthorRecord, 'id' | 'kind' | 'naturalKey'>) => RoomAuthorFacts;
+    workSpace: () => SpaceInCall;
+  };
+>>>
+
+@@@ apps/server/src/services/canvas/doc-channel/http-composition.ts
+<<<
+import type { RoomService } from '../../rooms/room-service.js';
+===
+import type { RoomService } from '../../rooms/room-service.js';
+import type { AuthorRecord } from '../../rooms/author-registry.js';
+import type { SpaceInCall } from '@dorkos/shared/permissions';
+import {
+  authorRoomViewer,
+  type RoomAuthorFacts,
+} from '../../core/member-checks/member-gate.js';
+>>>
+
+@@@ apps/server/src/startup/steps/connector-events-approvals.ts
+<<<
+    rooms: roomService,
+    roomStore,
+    roomRepos: roomRepoStore,
+===
+    rooms: roomService,
+    roomViewerFacts: { authorFacts: roomAuthorFacts, workSpace: roomWorkSpace },
+    roomStore,
+    roomRepos: roomRepoStore,
+>>>
+
+@@@ apps/server/src/startup/steps/connector-events-approvals.ts
+<<<
+import { createDocChannelHttpComposition } from '../../services/canvas/doc-channel/http-composition.js';
+===
+import { createDocChannelHttpComposition } from '../../services/canvas/doc-channel/http-composition.js';
+import {
+  roomAuthorFacts,
+  roomWorkSpace,
+} from '../../services/rooms/service/room-author-facts.js';
+>>>
+
+## Reached only through the repo and merge services, which take the caller's viewer in PR 4: until
+## then their wiring makes it for the author id they hand in.
+
+@@@ apps/server/src/startup/steps/rooms.ts
+<<<
+    getRoom: (roomId, viewerAuthorId) => roomService.getRoom(roomId, viewerAuthorId),
+===
+    // G8a PR 4: the repo service takes the caller's viewer, and this hands it on.
+    getRoom: (roomId, viewerAuthorId) =>
+      roomService.getRoom(
+        roomId,
+        authorRoomViewer(roomAuthorFactsById(roomAuthors, viewerAuthorId), roomWorkSpace())
+      ),
+>>>
+
+@@@ apps/server/src/startup/steps/rooms.ts
+<<<
+    requireMembership: (roomId, authorId) => roomService.requireMembership(roomId, authorId),
+===
+    // G8a PR 4: the merge service takes the caller's viewer, and this hands it on.
+    requireMembership: (roomId, authorId) =>
+      roomService.requireMembership(
+        roomId,
+        authorRoomViewer(roomAuthorFactsById(roomAuthors, authorId), roomWorkSpace())
+      ),
+>>>
+
+@@@ apps/server/src/startup/steps/rooms.ts
+<<<
+import { roomAudience, roomReadCursors } from '../../services/rooms/service/room-audience.js';
+===
+import { roomAudience, roomReadCursors } from '../../services/rooms/service/room-audience.js';
+import { authorRoomViewer } from '../../services/core/member-checks/member-gate.js';
+import { roomAuthorFactsById } from '../../services/rooms/service/room-author-facts.js';
+import { roomWorkSpace } from '../../services/rooms/service/room-work-space.js';
+>>>
+
+## The room test harness hands tests the helper with everything else it exports.
+
+@@@ apps/server/src/services/rooms/__tests__/room-test-harness.ts
+<<<
+export * from './room-test-runners.js';
+===
+export * from './room-test-runners.js';
+export * from './room-viewers.js';
+>>>
+
+## The files that make a room viewer, by name (t1m Q4 condition 2; Security S2): each is let past
+## ROOM_VIEWER_MAKER_BAN in a block that keeps every other ban, and each is on Security's path list.
+
+@@@ apps/server/eslint.config.js
+<<<
+// may make one. Today none does; G8a's later steps add each caller here by name, in a block
+// that restates the other bans, and on Security's path list (`__tests__/room-viewer-makers.test.ts`
+// pins both). Tests may call them. Rides `@typescript-eslint/no-restricted-imports`, so every
+// block below that sets that rule restates it.
+const ROOM_VIEWER_MAKER_BAN = {
+===
+// may make one: the files in `ROOM_VIEWER_MAKERS`, each let past the ban in a block that restates
+// the other bans, and each on Security's path list (`__tests__/room-viewer-makers.test.ts` pins
+// both). Tests may call them. Rides `@typescript-eslint/no-restricted-imports`, so every block
+// below that sets that rule restates it.
+const ROOM_VIEWER_MAKER_BAN = {
+>>>
+
+@@@ apps/server/eslint.config.js
+<<<
+    "Only the files named beside ROOM_VIEWER_MAKER_BAN make a room viewer (member checks G8a). Add the file there, and to Security's path list.",
+};
+===
+    "Only the files named beside ROOM_VIEWER_MAKER_BAN make a room viewer (member checks G8a). Add the file there, and to Security's path list.",
+};
+/**
+ * The files that make a room viewer (G8a PR 3): the route door (`room-caller.ts`), the
+ * capability door (`room-caller-author.ts`, and the read-state door for the person its mount
+ * resolved), the operator's viewer (`operator-author.ts`), and server work that reads the rooms
+ * as the owner or a named author today.
+ */
+const ROOM_VIEWER_MAKERS = [
+  'src/routes/room-caller.ts',
+  'src/services/canvas/doc-channel/http-composition.ts',
+  'src/services/identity/doors/read-state-capability.ts',
+  'src/services/rooms/attachments/protected-file-checks.ts',
+  'src/services/rooms/ensure-team-room.ts',
+  'src/services/rooms/handles/rename-author-handle.ts',
+  'src/services/rooms/messages/post-reach.ts',
+  'src/services/rooms/messages/room-freshness.ts',
+  'src/services/rooms/operator-author.ts',
+  'src/services/rooms/service/room-audience.ts',
+  'src/services/rooms/service/room-caller-author.ts',
+  'src/services/session/browser-seat/ui-control.ts',
+  'src/startup/steps/connector-services.ts',
+  'src/startup/steps/rooms.ts',
+];
+>>>
+
+@@@ apps/server/eslint.config.js
+<<<
+  // Every error answer is a problem document (ADR 261123-170831): no hand-built `{ error }`
+===
+  // The files that make a room viewer (`ROOM_VIEWER_MAKERS`) keep every other ban: the services
+  // block's for a service, the rest of the server's for a route or a startup step.
+  {
+    files: ROOM_VIEWER_MAKERS.filter((path) => path.startsWith('src/services/')),
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            MIDDLEWARE_BAN,
+            PERSON_GATE_SLOT_BAN,
+            OUTBOX_LEASES_SLOT_BAN,
+            ...REGISTRY_BIND_BANS,
+            MEMBER_DIRECTORY_SLOT_BAN,
+            CALLER_OWNER_READER_SLOT_BAN,
+            COMPUTER_OWNER_SLOT_BAN,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ROOM_VIEWER_MAKERS.filter((path) => !path.startsWith('src/services/')),
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            PERSON_GATE_SLOT_BAN,
+            OUTBOX_LEASES_SLOT_BAN,
+            ...REGISTRY_BIND_BANS,
+            MEMBER_DIRECTORY_SLOT_BAN,
+            CALLER_OWNER_READER_SLOT_BAN,
+            COMPUTER_OWNER_SLOT_BAN,
+          ],
+        },
+      ],
+    },
+  },
+
+  // Every error answer is a problem document (ADR 261123-170831): no hand-built `{ error }`
+>>>
+
+@@@ apps/server/src/__tests__/room-viewer-makers.test.ts
+<<<
+ * lint ban `ROOM_VIEWER_MAKER_BAN` refuses the makers outside the files it names (none yet)
+ * in every block that sets the rule, and every server file that calls one is on Security's
+ * path list, so a maker call outside the list fails CI rather than waiting on a read.
+===
+ * lint ban `ROOM_VIEWER_MAKER_BAN` refuses the makers outside the files it names
+ * (`ROOM_VIEWER_MAKERS`) in every block that sets the rule, lets those files make one, and
+ * every server file that calls one is on Security's path list, so a maker call outside the list
+ * fails CI rather than waiting on a read.
+>>>
+
+@@@ apps/server/src/__tests__/room-viewer-makers.test.ts
+<<<
+import { join } from 'node:path';
+===
+import { dirname, join, relative } from 'node:path';
+>>>
+
+@@@ apps/server/src/__tests__/room-viewer-makers.test.ts
+<<<
+  it('lets tests call them', async () => {
+===
+  it.each([
+    'src/routes/room-caller.ts',
+    'src/services/canvas/doc-channel/http-composition.ts',
+    'src/services/identity/doors/read-state-capability.ts',
+    'src/services/rooms/attachments/protected-file-checks.ts',
+    'src/services/rooms/ensure-team-room.ts',
+    'src/services/rooms/handles/rename-author-handle.ts',
+    'src/services/rooms/messages/post-reach.ts',
+    'src/services/rooms/messages/room-freshness.ts',
+    'src/services/rooms/operator-author.ts',
+    'src/services/rooms/service/room-audience.ts',
+    'src/services/rooms/service/room-caller-author.ts',
+    'src/services/session/browser-seat/ui-control.ts',
+    'src/startup/steps/connector-services.ts',
+    'src/startup/steps/rooms.ts',
+  ])('the ban lets %s make one', async (path) => {
+    // Purpose: fails if a file named beside the ban loses its block, or the list changes unseen.
+    const from = relative(dirname(`src/${path.slice(4)}`), `src/${GATE}`);
+    expect(await refused(path, from.startsWith('.') ? from : `./${from}`)).toBe(false);
+  });
+
+  it('lets tests call them', async () => {
+>>>
+
+## One row: a read method refuses an author id where its viewer goes.
+
+@@@ apps/server/src/services/rooms/__tests__/room-viewer-reads.test.ts NEW
+<<<
+/**
+ * The rooms read methods take a viewer (spec `member-checks` §8.4, G8a): an author id where the
+ * viewer goes does not compile, so no caller can ask a read without saying who is viewing.
+ */
+import { describe, expect, it } from 'vitest';
+import type { RoomService } from '../room-service.js';
+
+describe('a rooms read method', () => {
+  it('refuses an author id where its viewer goes', () => {
+    // Purpose: fails to compile if a read method takes a plain author id again.
+    const asks = (service: RoomService) =>
+      // @ts-expect-error -- an author id is not a viewer; only the makers build one.
+      service.listRooms('an-author-id');
+    expect(asks).toBeTypeOf('function');
+  });
+});
+>>>
+
+## Fixes the type check found.
+
+@@@ apps/server/src/routes/extensions-rooms.ts ALL
+<<<
+service.requireMembership(roomId, viewer.id);
+===
+service.requireMembership(roomId, viewer);
+>>>
+
+@@@ apps/server/src/services/core/streams/screen/room-stream-delivery.ts
+<<<
+import { ROOMS } from '../../../../config/constants.js';
+===
+import { ROOMS } from '../../../../config/constants.js';
+import type { RoomViewer } from '../../member-checks/member-gate.js';
+>>>
+
+@@@ apps/server/src/services/rooms/service/room-core.ts
+<<<
+        authorRegistry: deps.authors,
+        requireMembership,
+===
+        authorRegistry: deps.authors,
+        // The audience asks as a viewer; the visibility part still takes its author (PR 5).
+        requireMembership: (roomId, viewer) => requireMembership(roomId, viewer.authorId),
+>>>
+
+@@@ apps/server/src/services/rooms/visible-rooms-for-caller.ts
+<<<
+      .listRooms(callerAuthor(rooms, caller).id, { includeArchived: false })
+===
+      .listRooms(callerViewer(rooms, caller).viewer, { includeArchived: false })
+>>>
+
+@@@ apps/server/src/services/communities/local/__tests__/local-community-adapter.localcommunityadapter-mentions.test.ts
+<<<
+import { type RoomHarness } from '../../../rooms/__tests__/room-test-harness.js';
+===
+import { type RoomHarness, viewerOf } from '../../../rooms/__tests__/room-test-harness.js';
+>>>
+
+@@@ apps/server/src/services/communities/local/__tests__/local-community-adapter.localcommunityadapter-cursors.test.ts
+<<<
+import { LocalCommunityAdapter } from '../local-community-adapter.js';
+===
+import { LocalCommunityAdapter } from '../local-community-adapter.js';
+import { viewerOf } from '../../../rooms/__tests__/room-viewers.js';
+>>>
+
+## The harness's owner viewer, so a test reads as the owner with a call of the same length.
+
+@@@ apps/server/src/services/rooms/__tests__/room-test-harness.ts
+<<<
+  /** The owner's human author id — the `'local'` sentinel, or the bound account. */
+  human: string;
+===
+  /** The owner's human author id — the `'local'` sentinel, or the bound account. */
+  human: string;
+  /** The owner's room viewer (spec `member-checks` §8.4), made for {@link human} when read. */
+  readonly viewer: RoomViewer;
+>>>
+
+@@@ apps/server/src/services/rooms/__tests__/room-test-harness.ts
+<<<
+    human: human.id,
+    setOwner(userId) {
+===
+    human: human.id,
+    get viewer() {
+      return viewerOf(service, human.id);
+    },
+    setOwner(userId) {
+>>>
+
+@@@ apps/server/src/services/rooms/__tests__/room-test-harness.ts
+<<<
+import '../../../__tests__/wire-member-directory.js';
+===
+import '../../../__tests__/wire-member-directory.js';
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
+import { viewerOf } from './room-viewers.js';
+>>>
+
+## The follow service names its leader in a member check, never as a viewer (Security S6).
+
+@@@ apps/server/src/services/rooms/follow/room-follow-service.ts
+<<<
+    // The leader's membership is asked with the FOLLOWER as the viewer, so a
+    // stranger learns nothing about who is in a room they cannot see: the call
+    // above already refused them.
+===
+    // The leader is a person the request names, so their membership is a fact about the
+    // room, asked of the leader alone: no room viewer is made for them. A stranger learns
+    // nothing about who is in a room they cannot see: the call above already refused them.
+>>>
+
+## The doc channel's test composition hands it the rooms' facts reader and space, as boot does.
+
+@@@ apps/server/src/services/canvas/doc-channel/__tests__/doc-channel-http.ts
+<<<
+import { createDocChannelHttpComposition } from '../http-composition.js';
+
+/** Everything the composition takes but the caller check boot passes in. */
+type ComposeDeps = Omit<Parameters<typeof createDocChannelHttpComposition>[0], 'resolveRoomCaller'>;
+===
+import { createDocChannelHttpComposition } from '../http-composition.js';
+import { roomAuthorFacts, roomWorkSpace } from '../../../rooms/service/room-author-facts.js';
+
+/** Everything the composition takes but what boot passes in itself. */
+type ComposeDeps = Omit<
+  Parameters<typeof createDocChannelHttpComposition>[0],
+  'resolveRoomCaller' | 'roomViewerFacts'
+>;
+>>>
+
+@@@ apps/server/src/services/canvas/doc-channel/__tests__/doc-channel-http.ts
+<<<
+  return createDocChannelHttpComposition({ ...deps, resolveRoomCaller: resolveCaller });
+===
+  const roomViewerFacts = { authorFacts: roomAuthorFacts, workSpace: roomWorkSpace };
+  return createDocChannelHttpComposition({ ...deps, resolveRoomCaller: resolveCaller, roomViewerFacts });
+>>>

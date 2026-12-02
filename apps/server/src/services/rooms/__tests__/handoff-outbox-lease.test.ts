@@ -171,7 +171,7 @@ async function deadBoot(seat = true) {
   const a = bootOf(BOOT_A, true, seat);
   room = a.harness.service.createRoom(
     { kind: 'channel', title: 'ops', members: [], agentPaths: ['/agents/ash'] },
-    a.harness.human
+    a.harness.viewer
   );
   ash = a.harness.authors.resolveAgent('/agents/ash', 'Ash').id;
   a.harness.store.bindRoomSession(room.id, ash, 'ash-seat', new Date().toISOString());

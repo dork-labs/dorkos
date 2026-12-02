@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import type { SessionActivity } from '@dorkos/shared/session-stream';
-import { settleUntil } from '../room-test-harness.js';
+import { settleUntil, viewerOf } from '../room-test-harness.js';
 
 import {
   ana,
@@ -31,12 +31,18 @@ describe('a claim lives until its turn is done', () => {
       // deadline. Ana kept working; the room stopped saying so.
       open(drivenRunner({ plan: (request) => (request.authorId === ana ? 'hold' : 'answer') }));
 
-      service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana can you check the deploy?',
+      });
       await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana past the wait deadline');
       expect(turnsBy(ana)).toHaveLength(1);
 
       // A second person's question, answered by a second agent, mid-window.
-      service.post(room.id, { authorId: human, text: '@bo what do you think?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@bo what do you think?',
+      });
       await settleUntil(() => turnsBy(bo).length === 1, 'Bo handed a turn');
 
       expect(workingSeenBy(turnsBy(bo)[0])).toEqual(['Ana']);
@@ -52,7 +58,10 @@ describe('a claim lives until its turn is done', () => {
     it('lets go the moment the late answer lands', async () => {
       open(drivenRunner({ plan: (request) => (request.authorId === ana ? 'hold' : 'answer') }));
 
-      service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana can you check the deploy?',
+      });
       await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana past the wait deadline');
 
       runner.land(ana, { text: 'green', waitedMs: 12 * 60_000 });
@@ -65,7 +74,10 @@ describe('a claim lives until its turn is done', () => {
       expect(postsBy(ana)[0].body.text).toBe('green');
 
       // And the room no longer claims Ana is on anything.
-      service.post(room.id, { authorId: human, text: '@bo anything else?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@bo anything else?',
+      });
       await service.triggersIdle();
       expect(workingSeenBy(turnsBy(bo)[0])).toEqual([]);
     });
@@ -76,7 +88,10 @@ describe('a claim lives until its turn is done', () => {
       // explanation — the person watching the room cannot read it.
       open(drivenRunner({ plan: (request) => (request.authorId === ana ? 'hold' : 'answer') }));
 
-      service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana can you check the deploy?',
+      });
       await settleUntil(() => runner.holdsFor(ana) === 1, 'Ana past the wait deadline');
 
       runner.fail(ana, new Error('the session stream went away'));
@@ -94,7 +109,10 @@ describe('a claim lives until its turn is done', () => {
 
       // The claim is gone too. A failure that released the notice but not the
       // claim would leave the room contradicting itself.
-      service.post(room.id, { authorId: human, text: '@bo anything else?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@bo anything else?',
+      });
       await service.triggersIdle();
       expect(workingSeenBy(turnsBy(bo)[0])).toEqual([]);
     });
@@ -112,7 +130,10 @@ describe('a claim lives until its turn is done', () => {
      */
     async function anaWorking(): Promise<void> {
       open(drivenRunner({ plan: () => 'gated' }));
-      service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana can you check the deploy?',
+      });
       await settleUntil(() => turnsBy(ana).length === 1, 'Ana handed a turn');
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
       vi.setSystemTime(new Date('2026-07-30T04:00:00.000Z'));
@@ -235,7 +256,10 @@ describe('a claim lives until its turn is done', () => {
       try {
         vi.setSystemTime(new Date('2026-07-30T04:00:00.000Z'));
         open(drivenRunner({ plan: () => 'gated' }));
-        service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+        service.post(room.id, viewerOf(service, human), {
+          authorId: human,
+          text: '@ana can you check the deploy?',
+        });
         await settleUntil(() => turnsBy(ana).length === 1, 'Ana handed a turn');
         runner.doing(ana, 'Grep', '{"pattern":"deriveLaneState"}');
         expect(readingsFor(ana).at(-1)).toEqual({ toolName: 'Grep', target: 'deriveLaneState' });
@@ -263,7 +287,7 @@ describe('a claim lives until its turn is done', () => {
         // A halt is the release that settles without the macrotask hops the
         // other terminals need, and it goes through the same `releaseClaim` they
         // all do.
-        await service.haltRoom(room.id, human);
+        await service.haltRoom(room.id, viewerOf(service, human));
         expect(statesFor(ana).at(-1)).toBe('done');
         // And the `done` says the turn is over rather than what it was doing:
         // a halt reaches the release without the runner ever having cleared, so
@@ -285,7 +309,7 @@ describe('a claim lives until its turn is done', () => {
     it('hears nothing from a halted turn that keeps calling tools', async () => {
       await anaWorking();
       try {
-        await service.haltRoom(room.id, human);
+        await service.haltRoom(room.id, viewerOf(service, human));
         const afterHalt = presenceFor(ana).length;
 
         // The turn's own stream does not stop the instant Stop is pressed, so

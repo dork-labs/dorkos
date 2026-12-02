@@ -460,7 +460,7 @@ The builder (`services/marketplace/preview/permission-preview.ts`) walks the sta
 
 It then delegates to the conflict detector (section 7) and attaches the result to `preview.conflicts`.
 
-The CLI renders the preview to the terminal and prompts for confirmation unless `--yes` is set. The HTTP API returns the preview verbatim via `POST /api/marketplace/packages/:name/preview`, and the marketplace extension UI (spec 03) will render it inside the dialog before the user approves.
+The CLI renders the preview to the terminal and prompts for confirmation unless `--yes` is set. The HTTP API returns the preview verbatim via `POST /api/marketplace/packages/:name/previews`, and the marketplace extension UI (spec 03) will render it inside the dialog before the user approves.
 
 ## 7. Conflict detection
 
@@ -677,7 +677,7 @@ All endpoints mount under `/api/marketplace/*`, served from the Hono `/api` app.
 | POST   | `/cache/prune`                  | — (no options)                                               | `{ removed: [{ packageName, commitSha, path, lastUsedAt }], freedBytes }`; 503 when it cannot read every install                                     |
 | GET    | `/packages`                     | —                                                            | `{ packages: AggregatedPackage[] }`                                                                                                                  |
 | GET    | `/packages/:name`               | `?marketplace=<name>`                                        | `{ manifest, packagePath, preview, disclosed }`                                                                                                      |
-| POST   | `/packages/:name/preview`       | `InstallRequestBody`                                         | `{ preview, manifest, packagePath, disclosed }` — `disclosed` is what an install is held to                                                          |
+| POST   | `/packages/:name/previews`      | `InstallRequestBody`                                         | `{ preview, manifest, packagePath, disclosed }` — `disclosed` is what an install is held to                                                          |
 | POST   | `/packages/:name/install`       | `InstallRequestBody`                                         | `InstallResult`                                                                                                                                      |
 | POST   | `/packages/:name/uninstall`     | `{ purge?, projectPath? }`                                   | `UninstallResult`                                                                                                                                    |
 | POST   | `/packages/:name/check-files`   | `{ projectPath?, installRoot? }`                             | `{ outcome, message }`: records an older install's files from its exact commit, sorts files an update kept unproven, or says why not (§5.3)          |

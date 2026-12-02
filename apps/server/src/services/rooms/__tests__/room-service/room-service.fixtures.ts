@@ -42,16 +42,16 @@ export function listingReads(kind: 'channel' | 'dm', count: number, sqlPart: str
   const harness = createRoomHarness({ agents: agentLookupFor(cast) });
   for (let i = 0; i < count; i++) {
     const agentPaths = kind === 'dm' ? [`/agents/extra-${i}`] : [];
-    harness.service.createRoom(roomSpec(kind, `Room ${i}`, agentPaths), harness.human);
+    harness.service.createRoom(roomSpec(kind, `Room ${i}`, agentPaths), harness.viewer);
   }
   const filter = kind === 'dm' ? { kind } : undefined;
   // The whole measurement is void if the seeding did not produce `count` rooms.
-  expect(harness.service.listRooms(harness.human, filter)).toHaveLength(count);
+  expect(harness.service.listRooms(harness.viewer, filter)).toHaveLength(count);
   // `$client` is the better-sqlite3 connection drizzle prepares against.
   const sqlite = (harness.db as unknown as { $client: { prepare: (sql: string) => unknown } })
     .$client;
   const prepare = vi.spyOn(sqlite, 'prepare');
-  harness.service.listRooms(harness.human, filter);
+  harness.service.listRooms(harness.viewer, filter);
   const reads = prepare.mock.calls.filter(([sql]) => String(sql).includes(sqlPart)).length;
   prepare.mockRestore();
   return reads;

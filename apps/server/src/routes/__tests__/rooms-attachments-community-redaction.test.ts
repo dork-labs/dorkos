@@ -18,6 +18,7 @@ import { communityOutbox, type Db } from '@dorkos/db';
 import type { CommunityEntry, CommunityRef } from '@dorkos/shared/community-adapter';
 import type { RoomEvent } from '@dorkos/shared/room-schemas';
 import type { AuthorRecord } from '../../services/rooms/author-registry.js';
+import { viewerOfAuthor, viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 
 const fixtureTarget = swappableServer();
 const fixtureServer = fixtureTarget.server;
@@ -27,6 +28,7 @@ let caller: AuthorRecord;
 
 vi.mock('../room-caller.js', () => ({
   resolveCaller: () => caller,
+  resolveCallerViewer: () => ({ author: caller, viewer: () => viewerOfAuthor(caller) }),
 }));
 
 vi.mock('../../services/core/config-manager.js', () => ({
@@ -175,7 +177,7 @@ describe('a Community removal drops the local files of a delivered post', () => 
 
   /** Post with these files and record the post as delivered to the Community as `remote-7`. */
   function postDelivered(attachmentIds: string[]) {
-    const posted = service.post(roomId, {
+    const posted = service.post(roomId, viewerOf(service, human.id), {
       authorId: human.id,
       text: 'zqxfilecanary the report',
       attachmentIds,

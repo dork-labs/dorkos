@@ -112,8 +112,8 @@ export function mountPackageActionRoutes(
   } = deps;
   const { authorize, gateResponse, confineProjectPath, askAboutAgentInstall } = ctx;
 
-  // POST /packages/:name/preview -- build a PermissionPreview without installing
-  app.post('/packages/:name/preview', async (c) => {
+  // POST /packages/:name/previews -- build a PermissionPreview without installing
+  app.post('/packages/:name/previews', async (c) => {
     const name = c.req.param('name');
     const parsed = InstallRequestBodySchema.safeParse(readJsonBody(c));
     if (!parsed.success) return validationFailed(c, parsed.error);

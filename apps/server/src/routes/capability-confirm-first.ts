@@ -176,9 +176,10 @@ export async function holdConfirmFirst(
   } else {
     answer = await runAccountWrite(c, {
       ...action,
-      target: hold.target,
+      target: typeof hold.target === 'function' ? hold.target(input) : hold.target,
       input,
       reason: hold.reason,
+      ...(hold.subject ? { subject: hold.subject } : {}),
     });
   }
   if (answer.status === 428) {

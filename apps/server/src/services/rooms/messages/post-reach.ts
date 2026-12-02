@@ -16,6 +16,9 @@ import type { RoomEntry } from '@dorkos/shared/room-schemas';
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import { addresseesOf, ccOf } from '../mentions.js';
 import type { RoomService } from '../room-service.js';
+import { authorRoomViewer } from '../../core/member-checks/member-gate.js';
+import { roomAuthorFactsById } from '../service/room-author-facts.js';
+import { roomWorkSpace } from '../service/room-work-space.js';
 
 /**
  * The `reached` field of a post's result, or nothing outside a channel.
@@ -28,7 +31,11 @@ export function reachOf(
   rooms: Pick<RoomService, 'getRoom' | 'authorRegistry' | 'nameForAgents'>,
   entry: Pick<RoomEntry, 'roomId' | 'authorId' | 'mentions' | 'mentionSpans'>
 ): { reached?: string } {
-  if (rooms.getRoom(entry.roomId, entry.authorId)?.kind !== 'channel') return {};
+  const viewer = authorRoomViewer(
+    roomAuthorFactsById(rooms.authorRegistry, entry.authorId),
+    roomWorkSpace()
+  );
+  if (rooms.getRoom(entry.roomId, viewer)?.kind !== 'channel') return {};
   const named = (ids: readonly string[]) =>
     ids.filter((id) => id !== entry.authorId).map((id) => `@${handleOf(rooms, id)}`);
   // Only an agent wakes: a person named is told, and takes no turn.

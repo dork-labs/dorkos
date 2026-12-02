@@ -30,7 +30,11 @@ import {
 } from '../../services/core/agent-identity/index.js';
 import { registerRemoteCommunityUnregisterCascade } from '../../services/communities/remote/mesh-unregister-cascade.js';
 import { registerRoomUnregisterCascade } from '../../services/rooms/manage/departed-agents.js';
-import { setAgentPathLookup } from '../../services/mesh/agent-path-lookup.js';
+import {
+  resolveAgentIdForPath,
+  setAgentPathLookup,
+} from '../../services/mesh/agent-path-lookup.js';
+import { setRunAgentResolver } from '../../services/session/turn-port/index.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { ensureDorkBot } from '../../services/mesh/ensure-dorkbot.js';
 import {
@@ -291,6 +295,8 @@ export async function startSearchRelayAndMesh(
     // singleton lazily rather than receiving MeshCore as a constructor
     // dependency. See `agent-path-lookup.ts`.
     setAgentPathLookup(refs.meshCore);
+    // A run the dispatcher launches records the agent its turn's tools are bound to.
+    setRunAgentResolver(resolveAgentIdForPath);
 
     // Provide MeshCore to every registered runtime that can use it: per-session
     // manifest lookup, peer-agents context, and the guard that decides whether a

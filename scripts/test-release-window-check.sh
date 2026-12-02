@@ -14,7 +14,9 @@ pass=0
 fail=0
 
 # gh stub:
-#   FAKE_FILES      the PR's files, one per line
+#   FAKE_FILES      the PR's files, one per line (served as "modified" @tsv)
+#   pulls/<n>       a person's PR from release/v1.3.0 (rule 2's hand release;
+#                   the back-merge proof is scripts/test-release-window-backmerge.sh)
 #   FAKE_VERSION    VERSION at any ref; FAKE_VERSION_<ref> overrides per ref
 #                   (refs here are `main` or the fake SHAs below)
 #   FAKE_COMMITS    the merge group's total_commits
@@ -28,7 +30,10 @@ printf 'gh %s\n' "$*" >>"$GH_LOG"
 case "$*" in
   *"/files"*)
     [ "${FAKE_FAIL:-}" = files ] && exit 1
-    printf '%s\n' "${FAKE_FILES:-src/a.ts}"
+    printf '%s\n' "${FAKE_FILES:-src/a.ts}" | awk '{ print "modified\t" $0 "\t" }'
+    ;;
+  *"/pulls/"*)
+    printf 'dorian\tUser\tmade-up/repo\trelease/v1.3.0\t%s\t1\n' "$(printf '3%.0s' {1..40})"
     ;;
   *"contents/VERSION?ref="*)
     [ "${FAKE_FAIL:-}" = version ] && exit 1
@@ -53,6 +58,7 @@ case " ${FAKE_NPM-1.2.3} " in *" $ver "*) printf 200 ;; *) printf 404 ;; esac
 EOF
 chmod +x "$tmp/gh" "$tmp/curl"
 export GH="$tmp/gh" CURL="$tmp/curl" GH_LOG="$tmp/gh.log" REPO=made-up/repo MERGE_FREEZE=
+export PR_BASE_REF=main PR_AUTHOR=dorian PR_AUTHOR_TYPE=User PR_HEAD_REPO=made-up/repo PR_HEAD_REF=release/v1.3.0
 
 B=1111111111111111111111111111111111111111
 H=2222222222222222222222222222222222222222
@@ -86,7 +92,10 @@ check 'main ahead of npm (a release being cut) fails' 1 "$rc"
 check 'it says a release is being cut' yes "$(has "$out" 'a release is being cut')"
 
 FAKE_FILES=$'VERSION\nCHANGELOG.md' FAKE_VERSION=1.3.0 FAKE_NPM=1.2.3 run pr 12
-check 'a release PR passes on the PR (the queue checks it is alone)' 0 "$rc"
+check 'a hand release no freeze names fails (rule 2)' 1 "$rc"
+check 'it says MERGE_FREEZE must name it' yes "$(has "$out" 'needs MERGE_FREEZE to name it')"
+MERGE_FREEZE='12 release 1.3.0' FAKE_FILES=$'VERSION\nCHANGELOG.md' FAKE_VERSION=1.3.0 FAKE_NPM=1.2.3 run pr 12
+check 'a hand release MERGE_FREEZE names passes on the PR (the queue checks it is alone)' 0 "$rc"
 
 MERGE_FREEZE='4200 cutting 1.3.0' run pr 12
 check 'a freeze stops other PRs' 1 "$rc"
@@ -126,21 +135,21 @@ check 'an entry queued behind an unpublished release fails' 1 "$rc"
 check 'it names the version it would land on' yes "$(has "$out" 'would land on 1.3.0')"
 unset "FAKE_VERSION_$H"
 
-FAKE_FILES=VERSION FAKE_COMMITS=1 run group 12 "$B" "$H"
-check 'a release alone in its group passes' 0 "$rc"
+MERGE_FREEZE='12 release' FAKE_FILES=VERSION FAKE_COMMITS=1 run group 12 "$B" "$H"
+check 'a hand release alone in its group passes' 0 "$rc"
 check 'it compares base...head' yes "$(has "$(cat "$GH_LOG")" "compare/$B...$H")"
 
-FAKE_FILES=VERSION FAKE_COMMITS=3 run group 12 "$B" "$H"
+MERGE_FREEZE='12 release' FAKE_FILES=VERSION FAKE_COMMITS=3 run group 12 "$B" "$H"
 check 'a release with PRs ahead of it fails' 1 "$rc"
 check 'it says how many commits the group holds' yes "$(has "$out" 'holds 3 commits')"
 
-FAKE_FILES=VERSION FAKE_VERSION=1.2.3 FAKE_NPM=1.2.2 run group 12 "$B" "$H"
+MERGE_FREEZE='12 release' FAKE_FILES=VERSION FAKE_VERSION=1.2.3 FAKE_NPM=1.2.2 run group 12 "$B" "$H"
 check 'a release whose previous release is not on npm fails' 1 "$rc"
 
 MERGE_FREEZE='4200 cutting' run group 12 "$B" "$H"
 check 'a freeze stops queue entries too' 1 "$rc"
 
-FAKE_FILES=VERSION FAKE_FAIL=compare run group 12 "$B" "$H"
+MERGE_FREEZE='12 release' FAKE_FILES=VERSION FAKE_FAIL=compare run group 12 "$B" "$H"
 check 'an unreadable compare is exit 2' 2 "$rc"
 run group 12 "$B" abc
 check 'a short SHA is a usage error' 2 "$rc"

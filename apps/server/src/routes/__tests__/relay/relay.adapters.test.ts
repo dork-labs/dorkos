@@ -393,15 +393,34 @@ describe('Adapter routes', () => {
       });
     });
 
-    it('returns 400 for built-in claude-code', async () => {
-      vi.mocked(adapterManager.removeAdapter).mockRejectedValue(
-        new AdapterError('Cannot remove the built-in claude-code adapter', 'REMOVE_BUILTIN_DENIED')
-      );
+    it('returns 400 for built-in claude-code, before anything is held', async () => {
+      vi.mocked(adapterManager.getAdapter).mockReturnValue({
+        config: { id: 'claude-code', type: 'claude-code', builtin: true },
+      } as never);
 
       const res = await request(server).delete('/api/relay/adapters/claude-code');
 
       expect(res.status).toBe(400);
       expect(res.body.code).toBe('invalid_request');
+      expect(vi.mocked(adapterManager.removeAdapter)).not.toHaveBeenCalled();
+    });
+
+    it('refuses an agent and a key: only a person removes a connection (A1 ruling R6)', async () => {
+      for (const headers of [
+        { 'x-dorkos-agent': 'agent-token-abc' },
+        { Authorization: 'Bearer made-up-key' },
+      ]) {
+        const res = await request(server).delete('/api/relay/adapters/wh-github').set(headers);
+        expect(res.status).toBeGreaterThanOrEqual(401);
+        expect(res.status).toBeLessThanOrEqual(403);
+      }
+      expect(vi.mocked(adapterManager.removeAdapter)).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 for a connection that isn’t there', async () => {
+      const res = await request(server).delete('/api/relay/adapters/nope');
+      expect(res.status).toBe(404);
+      expect(res.body.detail).toBe('That connection doesn’t exist.');
     });
   });
 

@@ -82,10 +82,10 @@ it('keeps an accepted waiting handoff readable after rebuilding the service over
       members: [],
       agentPaths: [AGENT_PATH],
     },
-    first.human
+    first.viewer
   );
   const author = first.authors.resolveAgent(AGENT_PATH, 'River');
-  first.service.post(room.id, { authorId: first.human, text: 'Room context' });
+  first.service.post(room.id, first.viewer, { authorId: first.human, text: 'Room context' });
   const input = {
     roomId: room.id,
     author,

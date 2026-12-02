@@ -86,6 +86,7 @@ function makeMockNotifyDm(overrides: Partial<AgentToolDeps['notifyDm']> = {}) {
     rooms: {
       createRoom: vi.fn().mockReturnValue({ id: 'room-dm-1' }),
       post: vi.fn().mockReturnValue({ id: 'entry-1' }),
+      workSpace: () => ({ private: true }),
     },
     authors: { resolveAgent: vi.fn().mockReturnValue({ id: 'author-ana' }) },
     mesh: {
@@ -293,13 +294,14 @@ describe('relay_notify_user', () => {
       // person — never a room per notification.
       expect(notifyDm.rooms.createRoom).toHaveBeenCalledWith(
         { kind: 'dm', title: 'Ana', members: ['author-human'], agentPaths: [] },
-        'author-ana'
+        expect.objectContaining({ authorId: 'author-ana', operates: false })
       );
       // An ordinary post in the agent's own name, carrying its words verbatim.
-      expect(notifyDm.rooms.post).toHaveBeenCalledWith('room-dm-1', {
-        authorId: 'author-ana',
-        text: 'Deploy finished.',
-      });
+      expect(notifyDm.rooms.post).toHaveBeenCalledWith(
+        'room-dm-1',
+        expect.objectContaining({ authorId: 'author-ana' }),
+        { authorId: 'author-ana', text: 'Deploy finished.' }
+      );
       // Nothing was published to the bus: there was no channel to publish to.
       expect(deps.relayCore!.publish).not.toHaveBeenCalled();
     });

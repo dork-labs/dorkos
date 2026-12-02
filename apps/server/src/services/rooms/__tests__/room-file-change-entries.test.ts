@@ -49,22 +49,22 @@ describe('file-change entries', () => {
   let authors: AuthorRegistry;
   let runner: ScriptedTurnRunner;
   let room: RoomWithRoster;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
 
   beforeEach(() => {
-    ({ service, authors, runner, human } = createRoomHarness({
+    ({ service, authors, runner, human, viewer } = createRoomHarness({
       agents,
       runner: scriptedRunner(() => 'on it'),
       maxAgentDepth: MAX_AGENT_DEPTH,
     }));
     room = service.createRoom(
       { kind: 'channel', title: 'Release train', members: [], agentPaths: [ANA, BEN] },
-      human
+      viewer
     );
     const ana = authors.resolveAgent(ANA, 'Ana').id;
     const ben = authors.resolveAgent(BEN, 'Ben').id;
-    service.updateMembership(room.id, human, ana, 'always');
-    service.updateMembership(room.id, human, ben, 'always');
+    service.updateMembership(room.id, viewer, ana, 'always');
+    service.updateMembership(room.id, viewer, ben, 'always');
   });
 
   function announce(text = 'Dorian edited ROOM.md'): RoomEntry {
@@ -84,7 +84,7 @@ describe('file-change entries', () => {
     expect(entry.body.text).toBe('Dorian edited ROOM.md');
     expect(entry.body.subjectAuthorId).toBe(human);
     expect(entry.body.fileChange).toEqual(CHANGE);
-    const log = service.listEntries(room.id, human, { limit: 200 });
+    const log = service.listEntries(room.id, viewer, { limit: 200 });
     expect(log.at(-1)?.id).toBe(entry.id);
   });
 
@@ -101,7 +101,7 @@ describe('file-change entries', () => {
   it('wakes nobody — a person’s edit is news about files, not a question', async () => {
     // The control: two agents on `always` live here, and a line from a person
     // wakes them.
-    service.post(room.id, { authorId: human, text: 'morning' });
+    service.post(room.id, viewer, { authorId: human, text: 'morning' });
     await service.triggersIdle();
     const woken = runner.turns.length;
     expect(woken).toBeGreaterThan(0);
@@ -113,7 +113,7 @@ describe('file-change entries', () => {
   });
 
   it('does not wake anybody even when a file name reads like an address', async () => {
-    service.post(room.id, { authorId: human, text: 'morning' });
+    service.post(room.id, viewer, { authorId: human, text: 'morning' });
     await service.triggersIdle();
     const woken = runner.turns.length;
 
@@ -125,7 +125,7 @@ describe('file-change entries', () => {
   });
 
   it('refuses to write into an archived room', () => {
-    service.updateRoom(room.id, human, { archived: true });
+    service.updateRoom(room.id, viewer, { archived: true });
     expect(() => announce()).toThrow(RoomError);
   });
 });

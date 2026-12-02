@@ -22,6 +22,7 @@ import { SearchIndexer } from '../indexer.js';
 import { roomsSource } from '../registry.js';
 import { searchMessages } from '../query.js';
 import * as rowFrontier from '../row-frontier.js';
+import { viewerOf } from '../../rooms/__tests__/room-viewers.js';
 
 let db: Db;
 let subsystem: RoomSubsystem;
@@ -56,7 +57,7 @@ beforeEach(() => {
   human = subsystem.authors.localHuman().id;
   roomId = subsystem.service.createRoom(
     { kind: 'channel', title: 'Backend', members: [], agentPaths: [] },
-    human
+    viewerOf(subsystem.service, human)
   ).id;
 });
 
@@ -66,7 +67,10 @@ afterEach(() => {
 
 describe('a message is findable the moment it is said', () => {
   it('indexes a post with no sweep at all', () => {
-    subsystem.service.post(roomId, { authorId: human, text: 'the kestrel migration is done' });
+    subsystem.service.post(roomId, viewerOf(subsystem.service, human), {
+      authorId: human,
+      text: 'the kestrel migration is done',
+    });
 
     // No `SearchIndexer` anywhere in this test. If the write-through is not
     // wired, nothing has read `room_entries` and this is empty.
@@ -87,12 +91,18 @@ describe('a room the index is far behind on', () => {
       throw new Error('the index must not be written inline for a backlogged room');
     });
     for (let i = 0; i < 400; i += 1) {
-      service.post(roomId, { authorId: human, text: `backlog entry ${i} about kestrels` });
+      service.post(roomId, viewerOf(service, human), {
+        authorId: human,
+        text: `backlog entry ${i} about kestrels`,
+      });
     }
     vi.restoreAllMocks();
 
     // The post that crosses the bound: it must not throw, and it must not index.
-    service.post(roomId, { authorId: human, text: 'the kestrel migration is done' });
+    service.post(roomId, viewerOf(service, human), {
+      authorId: human,
+      text: 'the kestrel migration is done',
+    });
     expect(find('kestrel')).toEqual([]);
     expect(watermark()).toBeNull();
 
@@ -116,7 +126,10 @@ describe('an index that cannot be written', () => {
 
   it('does not fail the post', () => {
     expect(() =>
-      subsystem.service.post(roomId, { authorId: human, text: 'the kestrel migration is done' })
+      subsystem.service.post(roomId, viewerOf(subsystem.service, human), {
+        authorId: human,
+        text: 'the kestrel migration is done',
+      })
     ).not.toThrow();
 
     // The room has it. The log is the truth, and the truth was written.
@@ -138,11 +151,14 @@ describe('a write-through port that throws', () => {
     });
     const room = harness.service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: [] },
-      harness.human
+      harness.viewer
     );
 
     expect(() =>
-      harness.service.post(room.id, { authorId: harness.human, text: 'still posted' })
+      harness.service.post(room.id, harness.viewer, {
+        authorId: harness.human,
+        text: 'still posted',
+      })
     ).not.toThrow();
     expect(harness.service.entriesAfter(room.id, 0)).toHaveLength(1);
   });

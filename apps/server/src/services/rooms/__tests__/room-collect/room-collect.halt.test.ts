@@ -3,7 +3,7 @@
  * The suite's full rationale is on `room-collect.fixtures.ts`.
  */
 import { describe, it, expect } from 'vitest';
-import { scriptedRunner, settleUntil } from '../room-test-harness.js';
+import { scriptedRunner, settleUntil, viewerOf } from '../room-test-harness.js';
 
 import {
   ana,
@@ -26,13 +26,19 @@ describe('a room gathers a burst into one turn', () => {
       const held = heldRunner();
       open(held, { debounceMs: DEBOUNCE_MS, maxEntries: 20 });
 
-      service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana can you check the deploy?',
+      });
       await settleUntil(() => held.holdsFor(ana) === 1, 'Ana mid-turn');
       // Held behind the claim — no window is counting for it at all — and it
       // would become Ana's next turn if the room were left alone.
-      service.post(room.id, { authorId: human, text: '@ana and the migration?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana and the migration?',
+      });
 
-      const stopped = await service.haltRoom(room.id, human);
+      const stopped = await service.haltRoom(room.id, viewerOf(service, human));
       expect(stopped).toBe(1);
       expect(held.interrupted).toHaveLength(1);
 
@@ -70,16 +76,25 @@ describe('a room gathers a burst into one turn', () => {
       open(slow, { debounceMs: DEBOUNCE_MS, maxEntries: 20 }, ['/agents/ana', '/agents/bo']);
       const bo = authors.resolveAgent('/agents/bo', 'Bo').id;
 
-      service.post(room.id, { authorId: human, text: '@ana @bo can you both look?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana @bo can you both look?',
+      });
       await settleUntil(
         () => held.holdsFor(ana) === 1 && held.holdsFor(bo) === 1,
         'both agents mid-turn'
       );
       // One held message apiece, so either agent's release could start a turn.
-      service.post(room.id, { authorId: human, text: '@ana and the migration?' });
-      service.post(room.id, { authorId: human, text: '@bo and the cache?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana and the migration?',
+      });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@bo and the cache?',
+      });
 
-      const stopped = await service.haltRoom(room.id, human);
+      const stopped = await service.haltRoom(room.id, viewerOf(service, human));
       expect(stopped).toBe(2);
 
       // **Asserted the instant the halt returns, before anything is awaited.**
@@ -104,8 +119,11 @@ describe('a room gathers a burst into one turn', () => {
       // over.
       open(scriptedRunner(), { debounceMs: 60_000, maxEntries: 20 });
 
-      service.post(room.id, { authorId: human, text: '@ana the build is red' });
-      const stopped = await service.haltRoom(room.id, human);
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana the build is red',
+      });
+      const stopped = await service.haltRoom(room.id, viewerOf(service, human));
 
       expect(stopped).toBe(0);
       await service.triggersIdle();
@@ -125,10 +143,13 @@ describe('a room gathers a burst into one turn', () => {
       const held = heldRunner();
       open(held, { debounceMs: DEBOUNCE_MS, maxEntries: 20 });
 
-      service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana can you check the deploy?',
+      });
       await settleUntil(() => held.holdsFor(ana) === 1, 'Ana mid-turn');
-      service.post(room.id, { authorId: human, text: 'stop' });
-      service.post(room.id, { authorId: human, text: '@ana stop' });
+      service.post(room.id, viewerOf(service, human), { authorId: human, text: 'stop' });
+      service.post(room.id, viewerOf(service, human), { authorId: human, text: '@ana stop' });
       held.release(ana);
       await settleUntil(() => runner.turns.length === 2, 'the ordinary next turn');
 
@@ -152,11 +173,20 @@ describe('a room gathers a burst into one turn', () => {
       // never resolve again. Its resolving here is half of this assertion.
       open(scriptedRunner(), { debounceMs: 60_000, maxEntries: 1 }, ['/agents/ana', '/agents/bo']);
       const bo = authors.resolveAgent('/agents/bo', 'Bo').id;
-      service.post(room.id, { authorId: human, text: '@ana the build is red' });
-      service.post(room.id, { authorId: human, text: '@ana and so is the deploy' });
-      service.post(room.id, { authorId: human, text: '@bo what about the cache?' });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana the build is red',
+      });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@ana and so is the deploy',
+      });
+      service.post(room.id, viewerOf(service, human), {
+        authorId: human,
+        text: '@bo what about the cache?',
+      });
 
-      expect(await service.haltAgent(room.id, ana, human)).toBe(0);
+      expect(await service.haltAgent(room.id, ana, viewerOf(service, human))).toBe(0);
 
       // Bo was never stopped, so Bo's batch is still owed a turn — which is what
       // makes `triggersIdle` a real wait rather than a formality. Landing it is

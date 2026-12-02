@@ -89,11 +89,11 @@ beforeEach(() => {
   const now = new Date().toISOString();
   build = harness.service.createRoom(
     { kind: 'channel', title: 'Build', members: [], agentPaths: [ana.agentPath, bo.agentPath] },
-    harness.human
+    harness.viewer
   ).id;
   ops = harness.service.createRoom(
     { kind: 'channel', title: 'Ops', members: [], agentPaths: [ana.agentPath] },
-    harness.human
+    harness.viewer
   ).id;
   harness.store.bindRoomSession(build, anaId, ana.sessionId, now);
   harness.store.bindRoomSession(build, boId, bo.sessionId, now);
@@ -175,7 +175,7 @@ function declines(roomId = build) {
 
 /** Ask Ana in a room, and wait until the room has settled her turn. */
 async function ask(roomId = build, text = '@ana answer privately') {
-  const entry = harness.service.post(roomId, { authorId: harness.human, text });
+  const entry = harness.service.post(roomId, harness.viewer, { authorId: harness.human, text });
   await harness.service.triggersIdle();
   return entry;
 }
@@ -303,7 +303,10 @@ describe('a private reply from a room turn', () => {
       nextRunning = true;
       await nextHeld.promise;
     };
-    harness.service.post(build, { authorId: harness.human, text: '@ana a new question' });
+    harness.service.post(build, harness.viewer, {
+      authorId: harness.human,
+      text: '@ana a new question',
+    });
     await settleUntil(() => nextRunning, 'the second turn is running');
     titleHeld.release();
     const receipt = await late;
@@ -327,7 +330,10 @@ describe('a private reply from a room turn', () => {
       running += 1;
       await held.promise;
     };
-    harness.service.post(build, { authorId: harness.human, text: '@ana @bo who has this?' });
+    harness.service.post(build, harness.viewer, {
+      authorId: harness.human,
+      text: '@ana @bo who has this?',
+    });
     await settleUntil(() => running === 2, 'Ana and Bo are both running');
     held.release();
     await harness.service.triggersIdle();
@@ -343,7 +349,10 @@ describe('a private reply from a room turn', () => {
       running = true;
       await held.promise;
     };
-    harness.service.post(build, { authorId: harness.human, text: '@ana answer privately' });
+    harness.service.post(build, harness.viewer, {
+      authorId: harness.human,
+      text: '@ana answer privately',
+    });
     await settleUntil(() => running, 'Ana is running');
     // Issued from the test's own chain, as a tool call over the runtime listener is.
     expect(await sendToBoSeat()).toMatchObject({ status: 'queued' });
@@ -366,7 +375,10 @@ describe('a private reply from a room turn', () => {
       // Bo's private aside sends its own accepted message while Ana's room turn is held.
       replied = await chats.send(bo, { to: BO_DM, message: 'PRIVATE_REPLY' });
     };
-    harness.service.post(build, { authorId: harness.human, text: '@ana stay quiet' });
+    harness.service.post(build, harness.viewer, {
+      authorId: harness.human,
+      text: '@ana stay quiet',
+    });
     await settleUntil(() => running, 'Ana is running');
     // Ana's Ops seat holds no turn, so this send answers nothing; it only wakes Bo.
     expect(await chats.send(anaInOps, { to: bo.sessionId, message: 'PRIVATE_BODY' })).toMatchObject(

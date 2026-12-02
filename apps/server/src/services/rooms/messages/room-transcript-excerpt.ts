@@ -33,6 +33,7 @@ import {
   ROOM_TRANSCRIPT_MAX_MESSAGES,
 } from '@dorkos/shared/telemetry-events';
 
+import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 import { getRoomService } from '../index.js';
 
 /** Format one room entry as a readable line. */
@@ -100,18 +101,18 @@ export interface RoomTranscriptExcerpt {
  * without it — best-effort, like the chat excerpt.
  *
  * @param roomId - The room the report was written in.
- * @param viewerAuthorId - The reporter's own room author id.
+ * @param viewer - The reporter's own room viewer.
  * @param throughSeq - The newest message the preview showed, when there was one.
  * @returns The excerpt and its newest `seq`, or `undefined`.
  */
 export async function getRoomTranscriptExcerpt(
   roomId: string,
-  viewerAuthorId: string,
+  viewer: RoomViewer,
   throughSeq?: number
 ): Promise<RoomTranscriptExcerpt | undefined> {
   try {
     const rooms = getRoomService();
-    const page = rooms.listEntries(roomId, viewerAuthorId, {
+    const page = rooms.listEntries(roomId, viewer, {
       limit: ROOM_TRANSCRIPT_MAX_MESSAGES + (throughSeq === undefined ? 0 : THROUGH_SEQ_SLACK),
     });
     const seen = throughSeq === undefined ? page : page.filter((entry) => entry.seq <= throughSeq);

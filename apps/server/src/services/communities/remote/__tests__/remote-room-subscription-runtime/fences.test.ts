@@ -25,8 +25,15 @@ import type { RemoteNativeRoomEvent } from '../../remote-community-adapter.js';
 
 describe('RemoteRoomSubscriptionRuntime', () => {
   it('does not restore a left room from a directory read that started before removal', async () => {
+    const state: { mirrors?: RemoteMirrorStore } = {};
     const harness = createRoomHarness({
       agents: agentLookupFor({ '/agents/ana': { name: 'Ana', responseMode: 'always' } }),
+      mirrorAccess: {
+        canRead: (roomId, authorId) => state.mirrors?.canRead(roomId, authorId) ?? null,
+        hasMirrors: () => state.mirrors?.hasMirrors() ?? false,
+        isRevokedMirrorOf: (roomId, ownerAuthorId) =>
+          state.mirrors?.isRevokedMirrorOf(roomId, ownerAuthorId) ?? false,
+      },
     });
     const ana = harness.authors.resolveAgent('/agents/ana', 'Ana');
     const enrollments = new CommunityAgentEnrollmentStore(harness.db);
@@ -37,6 +44,7 @@ describe('RemoteRoomSubscriptionRuntime', () => {
       ownerAuthorId: harness.human,
     });
     const mirrors = new RemoteMirrorStore(harness.db, harness.store, harness.authors);
+    state.mirrors = mirrors;
     const bridge = new RemoteRoomSubscriptionBridge(
       mirrors,
       harness.service,
@@ -100,11 +108,18 @@ describe('RemoteRoomSubscriptionRuntime', () => {
   });
 
   it('fences only the departed agent-room pair and preserves other qualified grants', async () => {
+    const state: { mirrors?: RemoteMirrorStore } = {};
     const harness = createRoomHarness({
       agents: agentLookupFor({
         '/agents/ana': { name: 'Ana', responseMode: 'always' },
         '/agents/bob': { name: 'Bob', responseMode: 'always' },
       }),
+      mirrorAccess: {
+        canRead: (roomId, authorId) => state.mirrors?.canRead(roomId, authorId) ?? null,
+        hasMirrors: () => state.mirrors?.hasMirrors() ?? false,
+        isRevokedMirrorOf: (roomId, ownerAuthorId) =>
+          state.mirrors?.isRevokedMirrorOf(roomId, ownerAuthorId) ?? false,
+      },
     });
     const ana = harness.authors.resolveAgent('/agents/ana', 'Ana');
     const bob = harness.authors.resolveAgent('/agents/bob', 'Bob');
@@ -122,6 +137,7 @@ describe('RemoteRoomSubscriptionRuntime', () => {
       ownerAuthorId: harness.human,
     });
     const mirrors = new RemoteMirrorStore(harness.db, harness.store, harness.authors);
+    state.mirrors = mirrors;
     const bridge = new RemoteRoomSubscriptionBridge(
       mirrors,
       harness.service,
@@ -265,11 +281,18 @@ describe('RemoteRoomSubscriptionRuntime', () => {
   });
 
   it('fences an ejected agent before a parked native stream can dispatch its next mention', async () => {
+    const state: { mirrors?: RemoteMirrorStore } = {};
     const harness = createRoomHarness({
       agents: agentLookupFor({
         '/agents/ana': { name: 'Ana', responseMode: 'always' },
         '/agents/bob': { name: 'Bob', responseMode: 'always' },
       }),
+      mirrorAccess: {
+        canRead: (roomId, authorId) => state.mirrors?.canRead(roomId, authorId) ?? null,
+        hasMirrors: () => state.mirrors?.hasMirrors() ?? false,
+        isRevokedMirrorOf: (roomId, ownerAuthorId) =>
+          state.mirrors?.isRevokedMirrorOf(roomId, ownerAuthorId) ?? false,
+      },
     });
     const agent = harness.authors.resolveAgent('/agents/ana', 'Ana');
     const bob = harness.authors.resolveAgent('/agents/bob', 'Bob');
@@ -287,6 +310,7 @@ describe('RemoteRoomSubscriptionRuntime', () => {
       ownerAuthorId: harness.human,
     });
     const mirrors = new RemoteMirrorStore(harness.db, harness.store, harness.authors);
+    state.mirrors = mirrors;
     const bridge = new RemoteRoomSubscriptionBridge(
       mirrors,
       harness.service,

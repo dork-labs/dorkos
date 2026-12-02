@@ -17,9 +17,10 @@
 #   RESUME <X.Y.Z>, the plan must come to X.Y.Z, or exit is 1. Once the plan
 #   passes, main's scripts/release-checks/chromium-age.ts (Security's DOR-3876
 #   condition, `/system:release` Check 8) measures the fallback Chromium pinned
-#   in P's playwright-backend.ts: its exit 1 (over the limit) is exit 4, and
-#   its exit 2 or anything else (could not measure) is exit 5. Both refuse the
-#   cut; a check that could not measure never passes.
+#   in P's playwright-backend.ts: its exit 1 with its `STOP.` verdict (over the
+#   limit) is exit 4, an exit 1 without it (a crash or a throw: the check
+#   failed) is exit 6, and its exit 2 or anything else (could not measure) is
+#   exit 5. Each refuses the cut; a check that gave no verdict never passes.
 # `cut` (job `cut`) writes, in this order, so a run that stops part way leaves
 #   nothing the next run cannot redo:
 #   1. Reads release/vX.Y.Z. It may exist only at P (a cut that stopped before
@@ -33,16 +34,27 @@
 #      is made only once the commit it waits for exists.
 #   5. Opens the release PR release-commit/vX.Y.Z -> release/vX.Y.Z and arms
 #      auto-merge (rebase) at exactly that commit.
+#   A dispatch's version (IN_VERSION) goes to release-commit.ts as --version,
+#   in `plan` on a CUT and in `cut` only when it is <X.Y.Z>; IN_VERSION or IN_P
+#   on a resumed cut stops it. Before step 2, a new cut writes CUT_RECORD,
+#   when set: who started the run and with which inputs (cut_record in
+#   scripts/release/daily-release-inputs.sh).
 #   A stop after 3 leaves only release-commit/vX.Y.Z: the next cut deletes it
 #   in step 2. A stop after 4 leaves release/vX.Y.Z at P with no PR: the next
-#   run (cut or advance) decides RESUME and redoes steps 2, 3 and 5.
+#   run (cut or advance) decides RESUME and redoes steps 2, 3 and 5; for a
+#   rollback's branch at P_prev it decides ROLLBACK again (DOR-5605), which
+#   redoes them with --rollback.
 # Exit 0: done. 2: usage, an unreadable state, or a step that failed.
 # Fixtures: scripts/test-daily-release-cut.sh.
 
 CHROMIUM_PIN=apps/server/src/services/session/local-browser/playwright-backend.ts
+# shellcheck source=daily-release-inputs.sh
+. "$(dirname "${BASH_SOURCE[0]}")/daily-release-inputs.sh"
 
 # chromium <checkout of P>: main's chromium-age.ts on P's pin. Prints its
-# verdict; returns 0 within the limit, 4 over it, 5 when it could not measure.
+# verdict; returns 0 within the limit, 4 over it (exit 1 and output that
+# starts with its `STOP.` verdict), 6 for any other exit 1 (the check failed),
+# 5 when it could not measure.
 chromium() {
   local out rc
   out=$("$NODE" "$TOOLS/scripts/release-checks/chromium-age.ts" --pin-file "$1/$CHROMIUM_PIN" 2>&1)
@@ -50,8 +62,12 @@ chromium() {
   case "$rc" in
     0) echo "$out" ;;
     1)
-      echo "chromium-age.ts exit 1: the fallback Chromium pinned at P is over the age limit, so no cut. $out"
-      return 4
+      if [[ "$out" == "STOP."* ]]; then
+        echo "chromium-age.ts exit 1: the fallback Chromium pinned at P is over the age limit, so no cut. $out"
+        return 4
+      fi
+      echo "chromium-age.ts exit 1 with no STOP. verdict: the Chromium age check failed, so no cut. $out"
+      return 6
       ;;
     *)
       echo "chromium-age.ts exit $rc: the fallback Chromium's age at P could not be measured, so no cut. $out"
@@ -61,7 +77,12 @@ chromium() {
 }
 
 plan_release() {
-  local dir=$1 p=$2 out=$3 previous=${PREVIOUS:-} want='' rc got rollback=()
+  local dir=$1 p=$2 out=$3 previous=${PREVIOUS:-} want='' rc got rollback=() chosen=()
+  # A dispatch's version (checked by `inputs` and `inputs-cut`): a CUT only.
+  if [ -n "${IN_VERSION:-}" ]; then
+    [ "${DECISION:-}" = CUT ] && [[ "$IN_VERSION" =~ $SEMVER ]] || err "version goes with a new cut only"
+    chosen=(--version "$IN_VERSION")
+  fi
   if [[ "${DECISION:-}" =~ ^ROLLBACK\ ([0-9]+\.[0-9]+\.[0-9]+)\  ]]; then
     # P_prev's VERSION is the release before the one rolled back to: the
     # release commit moves the version files on from there.
@@ -77,7 +98,7 @@ plan_release() {
     rc=2
   elif (commits "$dir" "$previous" "$p") >"$out/commits.txt" 2>"$out/plan.err"; then
     "$NODE" "$TOOLS/scripts/release/release-commit.ts" --repo "$dir" --previous "$previous" \
-      --date "$(date -u +%F)" --commits "$out/commits.txt" --json ${rollback[@]+"${rollback[@]}"} \
+      --date "$(date -u +%F)" --commits "$out/commits.txt" --json ${rollback[@]+"${rollback[@]}"} ${chosen[@]+"${chosen[@]}"} \
       >"$out/plan.json" 2>"$out/plan.err"
     rc=$?
   else
@@ -110,14 +131,27 @@ ref_sha() {
 }
 
 cut_release() {
-  local v=$1 p=$2 previous=$3 dir=$4 bad=${5:-} branch stale open work commit url rollback=()
+  local v=$1 p=$2 previous=$3 dir=$4 bad=${5:-} branch stale open work commit url rollback=() chosen=()
   [ -n "${GH_TOKEN:-}" ] || err "GH_TOKEN is not set"
   [ -z "$bad" ] || rollback=(--rollback "$bad")
+  # The plan job checked a dispatch's version; the release commit takes it.
+  if [ -n "${IN_VERSION:-}" ]; then
+    [ "$IN_VERSION" = "$v" ] && [ -z "$bad" ] || err "the dispatched version is not the planned v$v; nothing was written"
+    chosen=(--version "$v")
+  fi
   # 1. release/vX.Y.Z exists only when a cut stopped after making it: at P.
   branch=$(ref_sha "heads/release/v$v") || err "release/v$v could not be read"
   if [ -n "$branch" ] && [ "$branch" != "$p" ]; then
     err "release/v$v is at ${branch:0:12}, not at P (${p:0:12}); nothing was written"
   fi
+  # A dispatch's version and p go with a new cut only, never a resumed one.
+  if [ -n "$branch" ] && { [ -n "${IN_VERSION:-}" ] || [ -n "${IN_P:-}" ]; }; then
+    err "release/v$v is being resumed; a dispatch's version and p are not applied to it. Nothing was written"
+  fi
+  [ -z "${IN_P:-}" ] || [ "$IN_P" = "$p" ] || err "the dispatched p is not the planned P; nothing was written"
+  # Who started this cut, and with which inputs, for the release record. A
+  # RESUME (the branch is at P) keeps the record of the cut that made it.
+  [ -n "$branch" ] || [ -z "${CUT_RECORD:-}" ] || cut_record "$CUT_RECORD" "$v" "$p" || err "could not write the cut record"
   # 2. A release-commit/vX.Y.Z left by an earlier attempt, with no open PR.
   stale=$(ref_sha "heads/release-commit/v$v") || err "release-commit/v$v could not be read"
   if [ -n "$stale" ]; then
@@ -134,7 +168,8 @@ cut_release() {
   commits "$dir" "$previous" "$p" >"$work/commits.txt"
   commit=$(GITHUB_REPOSITORY="$REPO" "$NODE" "$TOOLS/scripts/release/release-commit.ts" --repo "$dir" \
     --previous "$previous" --date "$(date -u +%F)" --commits "$work/commits.txt" \
-    --out "$work/out" --target "release-commit/v$v" --parent "$p" --commit ${rollback[@]+"${rollback[@]}"}) ||
+    --out "$work/out" --target "release-commit/v$v" --parent "$p" --commit ${rollback[@]+"${rollback[@]}"} \
+    ${chosen[@]+"${chosen[@]}"}) ||
     err "release-commit.ts wrote no release commit; release/v$v was not created"
   [[ "$commit" =~ $SHA_RE ]] || err "release-commit.ts printed no commit"
   # 4. Only now the release branch, at P.
@@ -167,5 +202,6 @@ cut_command() {
         [[ "$2" =~ $SHA_RE ]] && [[ "$3" =~ $SEMVER ]] && [ -d "$4" ] || usage
       cut_release "$@"
       ;;
+    inputs*) inputs_command "$what" "$@" ;;
   esac
 }

@@ -286,7 +286,7 @@ contractSuite(
       path: '/api/cloud/billing/refunds',
       expect: {
         status: 404,
-        headers: { 'cache-control': null },
+        headers: NO_STORE,
         body: problemBody('not_found', { detail: 'That billing page doesn’t exist.' }),
       },
     },

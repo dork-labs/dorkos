@@ -334,7 +334,8 @@ export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
     mutex: roomRepoMutex,
     queueWaitMs: () => readRoomRepoConfig().mergeQueueWaitMs,
     enabled: () => readRoomRepoConfig().enabled,
-    getRoom: (roomId, viewerAuthorId) => roomService.getRoom(roomId, viewerAuthorId),
+    // The caller's own viewer, handed on as it came (member checks G8a).
+    getRoom: (roomId, viewer) => roomService.getRoom(roomId, viewer),
     isOwnerAuthor: (authorId) => roomAuthors.isOwner(authorId, readOwnerAccount()?.id ?? null),
     getAuthor: (authorId) => roomAuthors.getById(authorId),
     // The person's own name from their profile, which is the only place a
@@ -400,7 +401,7 @@ export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
       mutex: roomRepoMutex,
       enabled: () => readRoomRepoConfig().enabled,
       queueWaitMs: () => readRoomRepoConfig().mergeQueueWaitMs,
-      assertCanWriteFiles: (roomId, authorId) => roomService.assertCanWriteFiles(roomId, authorId),
+      assertCanWriteFiles: (roomId, viewer) => roomService.assertCanWriteFiles(roomId, viewer),
       operatorGitName: resolveOperatorDisplayName,
       // A signed-in person's own name (spec `agent-home-desk` §7.1). The owner's
       // is their profile name, never the registry's 'You'; anybody else's is the
@@ -461,7 +462,8 @@ export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
     mutex: roomRepoMutex,
     enabled: () => readRoomRepoConfig().enabled,
     mergeQueueWaitMs: () => readRoomRepoConfig().mergeQueueWaitMs,
-    requireMembership: (roomId, authorId) => roomService.requireMembership(roomId, authorId),
+    // The caller's own viewer, handed on as it came (member checks G8a).
+    requireMembership: (roomId, viewer) => roomService.requireMembership(roomId, viewer),
     listAgentMembers: (roomId) => roomService.listAgentMembers(roomId),
     listStrandedWorktrees: (roomId) => roomRepoService.listStrandedWorktrees(roomId),
     announce: (roomId, input) => roomService.postMergeEvent(roomId, input),

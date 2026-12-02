@@ -31,6 +31,7 @@ import {
   createRoomHarness,
   gatedRunner,
   type GatedRunner,
+  viewerOf,
 } from './room-test-harness.js';
 import { claimsWorkingIn, type ActiveClaim } from '../room-claims.js';
 
@@ -45,7 +46,7 @@ describe('the sidebar is told which rooms have an agent working', () => {
   let authors: AuthorRegistry;
   let runner: GatedRunner;
   let room: RoomWithRoster;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let ana: string;
   let bo: string;
   /** Every `room_presence` event the fan-out carried, in order. */
@@ -54,10 +55,10 @@ describe('the sidebar is told which rooms have an agent working', () => {
 
   beforeEach(() => {
     runner = gatedRunner();
-    ({ service, authors, human } = createRoomHarness({ agents, runner }));
+    ({ service, authors, human, viewer } = createRoomHarness({ agents, runner }));
     room = service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: ['/agents/ana', '/agents/bo'] },
-      human
+      viewer
     );
     ana = authors.resolveAgent('/agents/ana', 'Ana').id;
     bo = authors.resolveAgent('/agents/bo', 'Bo').id;
@@ -65,7 +66,7 @@ describe('the sidebar is told which rooms have an agent working', () => {
     // `engaged`, so a second message would re-trigger an agent whose turn is
     // still held and a scenario about one claim would measure two.
     for (const authorId of [ana, bo])
-      service.updateMembership(room.id, human, authorId, 'mention-only');
+      service.updateMembership(room.id, viewer, authorId, 'mention-only');
     counts = [];
     unsubscribe = eventFanOut.subscribe((name, data) => {
       if (name === 'room_presence') counts.push(data as { roomId: string; working: number });
@@ -88,14 +89,14 @@ describe('the sidebar is told which rooms have an agent working', () => {
   }
 
   it('says a room went busy, and says it once', async () => {
-    service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana can you check the deploy?' });
     await settleUntil(() => counts.length > 0, 'the room to report an agent working');
 
     expect(counts).toEqual([{ roomId: room.id, working: 1 }]);
   });
 
   it('counts the second agent, and counts them down again as each finishes', async () => {
-    service.post(room.id, { authorId: human, text: '@ana @bo can you two look at this?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana @bo can you two look at this?' });
     await settleUntil(() => counts.length === 2, 'both agents claimed');
     expect(counts.map((event) => event.working)).toEqual([1, 2]);
 
@@ -115,15 +116,15 @@ describe('the sidebar is told which rooms have an agent working', () => {
     // rides Ana's next turn — but either way there is no second claim while the
     // first is up, so there is nothing for the sidebar to redraw: the dot was
     // already there, and it means the same thing it meant a moment ago.
-    service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana can you check the deploy?' });
     await settleUntil(() => runner.turns.length === 1, 'Ana handed her first turn');
     expect(counts).toEqual([{ roomId: room.id, working: 1 }]);
 
-    service.post(room.id, { authorId: human, text: '@ana and the migration?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana and the migration?' });
     // Absence is never the condition. Bo is asked next and answers, and his turn
     // running is the proof that the room has finished deciding about Ana's
     // second message — whatever it decided.
-    service.post(room.id, { authorId: human, text: '@bo anything from you?' });
+    service.post(room.id, viewer, { authorId: human, text: '@bo anything from you?' });
     await settleUntil(() => runner.turns.length === 2, 'Bo handed a turn of his own');
 
     expect(runner.turns.filter((turn) => turn.authorId === ana)).toHaveLength(1);
@@ -155,7 +156,7 @@ describe('the sidebar is told which rooms have an agent working', () => {
     // one second after a turn started would show an idle sidebar for as long as
     // the turn ran — which is the whole hour, at the ceiling.
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    service.post(room.id, { authorId: human, text: '@ana @bo can you two look at this?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana @bo can you two look at this?' });
     await vi.waitFor(() => expect(counts).toHaveLength(2));
 
     counts = [];
@@ -171,7 +172,7 @@ describe('the sidebar is told which rooms have an agent working', () => {
 
   it('stops re-stating once the room is quiet', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana can you check the deploy?' });
     await vi.waitFor(() => expect(counts).toHaveLength(1));
     runner.release(ana);
     await vi.waitFor(() => expect(counts.at(-1)?.working).toBe(0));
@@ -183,19 +184,19 @@ describe('the sidebar is told which rooms have an agent working', () => {
   });
 
   it('carries the count on the room list, so a fresh page load draws its dots', async () => {
-    expect(service.listRooms(human).map((summary) => summary.working)).toEqual([0]);
+    expect(service.listRooms(viewer).map((summary) => summary.working)).toEqual([0]);
 
-    service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana can you check the deploy?' });
     // Waits on the TURN rather than on the event, so this reads the claim map
     // through the list even if nothing were ever broadcast.
     await settleUntil(() => runner.turns.length > 0, 'Ana handed a turn');
-    expect(service.listRooms(human).map((summary) => summary.working)).toEqual([1]);
+    expect(service.listRooms(viewer).map((summary) => summary.working)).toEqual([1]);
 
     runner.release(ana);
     await service.triggersIdle();
     // Back to a number, not to absent: "nobody is working" is something this
     // server always knows, so there is never a reason to omit it.
-    expect(service.listRooms(human).map((summary) => summary.working)).toEqual([0]);
+    expect(service.listRooms(viewer).map((summary) => summary.working)).toEqual([0]);
   });
 });
 
@@ -219,21 +220,21 @@ describe('a room read says who is working in it', () => {
   let authors: AuthorRegistry;
   let runner: GatedRunner;
   let room: RoomWithRoster;
-  let human: string;
+  let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
   let ana: string;
   let bo: string;
 
   beforeEach(() => {
     runner = gatedRunner();
-    ({ service, authors, human } = createRoomHarness({ agents, runner }));
+    ({ service, authors, human, viewer } = createRoomHarness({ agents, runner }));
     room = service.createRoom(
       { kind: 'channel', title: 'Backend', members: [], agentPaths: ['/agents/ana', '/agents/bo'] },
-      human
+      viewer
     );
     ana = authors.resolveAgent('/agents/ana', 'Ana').id;
     bo = authors.resolveAgent('/agents/bo', 'Bo').id;
     for (const authorId of [ana, bo])
-      service.updateMembership(room.id, human, authorId, 'mention-only');
+      service.updateMembership(room.id, viewer, authorId, 'mention-only');
   });
 
   afterEach(() => {
@@ -251,13 +252,13 @@ describe('a room read says who is working in it', () => {
   }
 
   it('names the agent mid-turn, and says when its turn started', async () => {
-    expect(service.getRoom(room.id, human)?.workingAgents).toEqual([]);
+    expect(service.getRoom(room.id, viewer)?.workingAgents).toEqual([]);
 
     const before = new Date().toISOString();
-    service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana can you check the deploy?' });
     await until(() => runner.turns.length === 1, 'Ana handed a turn');
 
-    const working = service.getRoom(room.id, human)?.workingAgents ?? [];
+    const working = service.getRoom(room.id, viewer)?.workingAgents ?? [];
     // The AGENT, not a count — this is what lets the sheet put a working dot on
     // the right roster row on its first paint.
     expect(working.map((claim) => claim.authorId)).toEqual([ana]);
@@ -271,28 +272,28 @@ describe('a room read says who is working in it', () => {
     await service.triggersIdle();
     // Back to `[]`, not to absent: "nobody is working" is something this server
     // always knows, so there is never a reason to omit it.
-    expect(service.getRoom(room.id, human)?.workingAgents).toEqual([]);
+    expect(service.getRoom(room.id, viewer)?.workingAgents).toEqual([]);
   });
 
   it('says the same thing on the SSE hydration snapshot a cold connect opens with', async () => {
-    service.post(room.id, { authorId: human, text: '@ana can you check the deploy?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana can you check the deploy?' });
     await until(() => runner.turns.length === 1, 'Ana handed a turn');
 
     // The other way a client arrives at a room, and the one the spec's resolved
     // question was actually about. Both are built by `withRoster`, and this is
     // what would go red if somebody moved the field onto the GET alone.
-    const snapshot = service.snapshot(room.id, human, 50);
+    const snapshot = service.snapshot(room.id, viewer, 50);
     expect(snapshot.room.workingAgents?.map((claim) => claim.authorId)).toEqual([ana]);
-    expect(snapshot.room.workingAgents).toEqual(service.getRoom(room.id, human)?.workingAgents);
+    expect(snapshot.room.workingAgents).toEqual(service.getRoom(room.id, viewer)?.workingAgents);
   });
 
   it('lists both agents oldest-claim-first when two are working', async () => {
-    service.post(room.id, { authorId: human, text: '@ana can you start?' });
+    service.post(room.id, viewer, { authorId: human, text: '@ana can you start?' });
     await until(() => runner.turns.length === 1, 'Ana handed a turn');
-    service.post(room.id, { authorId: human, text: '@bo you too?' });
+    service.post(room.id, viewer, { authorId: human, text: '@bo you too?' });
     await until(() => runner.turns.length === 2, 'Bo handed a turn');
 
-    const working = service.getRoom(room.id, human)?.workingAgents ?? [];
+    const working = service.getRoom(room.id, viewer)?.workingAgents ?? [];
     expect(working).toHaveLength(2);
     // Ana claimed first, so Ana is first — the order a reader scans, and the same
     // one the app's own presence line uses.
@@ -313,9 +314,9 @@ describe('a room read says who is working in it', () => {
     const outsider = authors.resolveAgent('/agents/bo', 'Bo').id;
     const priv = service.createRoom(
       { kind: 'channel', title: 'Private', members: [], agentPaths: ['/agents/ana'] },
-      human
+      viewer
     );
-    expect(service.getRoom(priv.id, outsider)).toBeNull();
+    expect(service.getRoom(priv.id, viewerOf(service, outsider))).toBeNull();
   });
 });
 

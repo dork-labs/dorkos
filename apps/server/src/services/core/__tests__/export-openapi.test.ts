@@ -318,8 +318,13 @@ describe('export-openapi', () => {
 it('documents the admitted computer routes without exposing private endpoints', () => {
   const paths = generateOpenAPISpec().paths ?? {};
   const operations = Object.entries(paths).filter(([path]) => path.startsWith('/api/computers'));
-  expect(operations).toHaveLength(8);
+  // Seven paths, ten operations: starting and stopping share `/running` (DOR-4982).
+  expect(operations).toHaveLength(7);
+  expect(operations.flatMap(([, item]) => Object.keys(item ?? {}))).toHaveLength(10);
   expect(paths['/api/computers']?.post).toBeDefined();
+  expect(paths['/api/computers/running']?.put).toBeDefined();
+  expect(paths['/api/computers/running']?.delete).toBeDefined();
+  expect(paths['/api/computers/sign-in-window']?.post).toBeDefined();
   expect(paths['/api/computers/control']?.delete).toBeDefined();
   const document = JSON.stringify(operations);
   expect(document).toContain('X-Client-Id');

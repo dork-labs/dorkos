@@ -28,7 +28,7 @@ import { permissionsDomain } from '../../../core/permissions/permission-capabili
 import { createServerPrincipal } from '../../../connectors/principal/server-principal.js';
 import { compactionToolsHiddenFor } from '../../../session/agent-compaction/compaction-capabilities.js';
 import { agentRuntimeCallerFacts } from '../agent-runtime-server.js';
-import { agentToolsTestServer } from './agent-tools-test-server.js';
+import { agentToolsTestServer, liveRunReads } from './agent-tools-test-server.js';
 
 const identity = {
   agentPath: '/agents/a',
@@ -36,7 +36,7 @@ const identity = {
   createdAt: '2026-09-08T00:00:00.000Z',
 } as unknown as AgentIdentity;
 
-function principalOn(runtime: 'codex' | 'opencode') {
+function principalOn(runtime: 'codex' | 'opencode' | 'doe') {
   return createServerPrincipal({
     kind: 'runtime',
     owner: { kind: 'local_install', installationId: 'install-a' },
@@ -83,11 +83,11 @@ async function connect(server: McpServer) {
   return client;
 }
 
-/** The facts a handler saw, without the per-call signal and the port's hidden set. */
+/** The facts a handler saw, without the per-call signal and the port's runtime-hidden set. */
 function factsOf(context: CapabilityInvocationContext) {
   const {
     signal: _signal,
-    hiddenToolNames: _hidden,
+    runtimeHiddenToolNames: _hidden,
     ...facts
   } = context as CapabilityInvocationContext & {
     signal?: unknown;
@@ -140,27 +140,63 @@ describe('a hidden tool called by name through the listener runs nothing (F2)', 
   });
 });
 
-describe('request_permission cannot reach a tool hidden from its caller (W1)', () => {
-  it.each(['hidden_probe', 'probe.hidden_probe', 'mcp__dorkos__hidden_probe'])(
-    'naming it as %s reads like an action that does not exist',
-    async (action) => {
+/** request_permission's answer, as the agent reads it. */
+async function askFor(
+  runtime: 'codex' | 'opencode' | 'doe',
+  action: string,
+  sets: { hidden: Set<string>; runtimeHidden: Set<string> },
+  ran = vi.fn()
+) {
+  const registry = registryOf([probe('hidden_probe', [], ran)]);
+  const principal = principalOn(runtime);
+  const client = await connect(
+    await agentToolsTestServer(
+      registry,
+      principal,
+      identity,
+      sets.hidden,
+      liveRunReads(principal),
+      sets.runtimeHidden
+    )
+  );
+  const result = await client.callTool({
+    name: 'request_permission',
+    arguments: { action, arguments: {}, reason: 'I need it.' },
+  });
+  return (result.content as Array<{ text: string }>)[0]!.text;
+}
+
+describe('request_permission cannot reach a tool its runtime is not shown (W1)', () => {
+  const runtimeHidden = {
+    hidden: new Set(['hidden_probe']),
+    runtimeHidden: new Set(['hidden_probe']),
+  };
+
+  it.each([
+    'hidden_probe',
+    'probe.hidden_probe',
+    'mcp__dorkos__hidden_probe',
+    'Hidden_Probe',
+    ' hidden_probe ',
+  ])('naming it as %j reads like an action that does not exist', async (action) => {
+    const ran = vi.fn();
+    const text = await askFor('codex', action, runtimeHidden, ran);
+    expect(JSON.parse(text)).toMatchObject({ code: 'UNKNOWN_ACTION' });
+    expect(ran).not.toHaveBeenCalled();
+  });
+});
+
+describe('request_permission still asks past Blocked (W1b)', () => {
+  const blocked = { hidden: new Set(['hidden_probe']), runtimeHidden: new Set<string>() };
+
+  it.each(['codex', 'opencode', 'doe'] as const)(
+    'on %s a Blocked name goes through its own decision, never "no such action"',
+    async (runtime) => {
       const ran = vi.fn();
-      const registry = registryOf([probe('hidden_probe', [], ran)]);
-      const client = await connect(
-        await agentToolsTestServer(
-          registry,
-          principalOn('codex'),
-          identity,
-          new Set(['hidden_probe'])
-        )
-      );
-      const result = await client.callTool({
-        name: 'request_permission',
-        arguments: { action, arguments: {}, reason: 'I need it.' },
-      });
-      const text = (result.content as Array<{ text: string }>)[0]!.text;
-      expect(JSON.parse(text)).toMatchObject({ code: 'UNKNOWN_ACTION' });
-      expect(ran).not.toHaveBeenCalled();
+      const text = await askFor(runtime, 'hidden_probe', blocked, ran);
+      expect(text).not.toContain('UNKNOWN_ACTION');
+      // Nothing blocks it in this registry, so the decision lets it run.
+      expect(ran).toHaveBeenCalledOnce();
     }
   );
 });

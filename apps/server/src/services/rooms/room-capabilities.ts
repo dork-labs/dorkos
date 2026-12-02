@@ -202,11 +202,10 @@ import {
   type CapabilityDomain,
 } from '../core/capabilities/capability-definition.js';
 import { configManager } from '../core/config-manager.js';
-import type { AuthorRecord } from './author-registry.js';
 import { RoomError } from './room-errors.js';
 import { POST_TO_ROOM_DESCRIPTION } from './handoff/room-post-description.js';
 import { registerRoomPreGateChecks } from './attachments/protected-file-checks.js';
-import { callerAuthor, requireAgentCwd, toolCallerOf } from './service/room-caller-author.js';
+import { callerViewer, requireAgentCwd, toolCallerOf } from './service/room-caller-author.js';
 import { defuseFile, defuseUntrusted, UNTRUSTED_NOTE } from './service/room-entry-projection.js';
 import {
   projectMemberMatches,
@@ -218,7 +217,7 @@ import { projectDetail } from './service/room-detail-projection.js';
 import { POST_REPLY_TO_INPUT, POST_VERBATIM_INPUT } from './service/room-post-reply-to.js';
 import { holdIfStale, noteHistoryRead, noteSeen } from './messages/room-freshness.js';
 
-export { callerAuthor };
+export { callerAuthor } from './service/room-caller-author.js';
 import {
   answering,
   answeringAsync,
@@ -355,7 +354,7 @@ export const roomsDomain: CapabilityDomain = {
         // Inside `answering`, because resolving WHO is calling can itself refuse
         // — a login-on install that could name nobody — and a refusal a model
         // gets as a stack trace is a refusal it cannot act on.
-        const author = answering(() => callerAuthor(rooms, context));
+        const { author, viewer } = answering(() => callerViewer(rooms, context, 'write'));
         const authorId = author.id;
         // One seat per agent per room (DOR-3397): another chat's post goes to the seat instead.
         const seat = await answeringAsync(() =>
@@ -419,6 +418,7 @@ export const roomsDomain: CapabilityDomain = {
           entry = answering(() =>
             rooms.postFromTool(
               input.roomId,
+              viewer,
               {
                 authorId,
                 text: seat.text,
@@ -517,7 +517,7 @@ export const roomsDomain: CapabilityDomain = {
           rooms.toggleReaction(
             input.roomId,
             input.entryId,
-            callerAuthor(rooms, context).id,
+            callerViewer(rooms, context, 'write').viewer,
             input.emoji,
             input.on
           )
@@ -584,13 +584,13 @@ export const roomsDomain: CapabilityDomain = {
         // Inside `answeringAsync` with the merge itself, because resolving WHO
         // is calling can refuse too — and every refusal in this contract is one
         // an agent is meant to read and act on.
-        let caller: AuthorRecord | undefined;
+        let called: ReturnType<typeof callerViewer> | undefined;
         const result = await answeringAsync(
           () => {
-            caller = callerAuthor(rooms, context);
-            return merges.merge(input.roomId, caller.id, { summary: input.summary });
+            called = callerViewer(rooms, context, 'write');
+            return merges.merge(input.roomId, called.viewer, { summary: input.summary });
           },
-          () => isOwnerCaller(caller)
+          () => isOwnerCaller(called?.author)
         );
         return { merged: true, ...result };
       },
@@ -624,13 +624,13 @@ export const roomsDomain: CapabilityDomain = {
       invoke: async (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
         const merges = requireMergeDeps(deps);
-        let caller: AuthorRecord | undefined;
+        let called: ReturnType<typeof callerViewer> | undefined;
         return answeringAsync(
           () => {
-            caller = callerAuthor(rooms, context);
-            return merges.status(input.roomId, caller.id);
+            called = callerViewer(rooms, context, 'read');
+            return merges.status(input.roomId, called.viewer);
           },
-          () => isOwnerCaller(caller)
+          () => isOwnerCaller(called?.author)
         );
       },
     }),
@@ -671,9 +671,9 @@ export const roomsDomain: CapabilityDomain = {
       },
       invoke: (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
-        const readerId = answering(() => callerAuthor(rooms, context).id);
+        const reader = answering(() => callerViewer(rooms, context, 'read'));
         const entries = answering(() =>
-          rooms.readHistory(input.roomId, readerId, {
+          rooms.readHistory(input.roomId, reader.viewer, {
             limit: input.limit,
             ...(input.before !== undefined ? { before: input.before } : {}),
             ...(input.threadRootEntryId !== undefined
@@ -681,7 +681,7 @@ export const roomsDomain: CapabilityDomain = {
               : {}),
           })
         );
-        noteHistoryRead(input.roomId, readerId, input, entries, context.sessionId);
+        noteHistoryRead(input.roomId, reader.author.id, input, entries, context.sessionId);
         return Promise.resolve({
           note: UNTRUSTED_NOTE,
           entries: projectRead(rooms, context, input.roomId, entries),
@@ -722,7 +722,7 @@ export const roomsDomain: CapabilityDomain = {
       invoke: (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
         const entries = answering(() =>
-          rooms.searchHistory(input.roomId, callerAuthor(rooms, context).id, {
+          rooms.searchHistory(input.roomId, callerViewer(rooms, context, 'read').viewer, {
             query: input.query,
             limit: input.limit,
             ...(input.threadRootEntryId !== undefined
@@ -760,7 +760,7 @@ export const roomsDomain: CapabilityDomain = {
       },
       invoke: (deps, _input, context) => {
         const rooms = requireRoomDeps(deps);
-        const viewer = answering(() => callerAuthor(rooms, context).id);
+        const viewer = answering(() => callerViewer(rooms, context, 'read').viewer);
         const listed = answering(() => rooms.listMemberRooms(viewer));
         return Promise.resolve({ rooms: projectMemberRoomList(rooms, context, viewer, listed) });
       },
@@ -807,7 +807,7 @@ export const roomsDomain: CapabilityDomain = {
       invoke: (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
         const matches = answering(() =>
-          rooms.searchMemberRooms(callerAuthor(rooms, context).id, {
+          rooms.searchMemberRooms(callerViewer(rooms, context, 'read').viewer, {
             query: input.query,
             limit: input.limit,
           })
@@ -852,7 +852,7 @@ export const roomsDomain: CapabilityDomain = {
       invoke: (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
         const detail = answering(() =>
-          rooms.describeRoom(input.roomId, callerAuthor(rooms, context).id)
+          rooms.describeRoom(input.roomId, callerViewer(rooms, context, 'read').viewer)
         );
         return Promise.resolve(projectRoomsRead(rooms, context, [detail])[0]);
       },
@@ -926,7 +926,7 @@ export const roomsDomain: CapabilityDomain = {
           });
         }
         const found = answering(() =>
-          rooms.findMemberRooms(callerAuthor(rooms, context).id, {
+          rooms.findMemberRooms(callerViewer(rooms, context, 'read').viewer, {
             ...(name ? { name } : {}),
             ...(members.length > 0 ? { memberHandles: members } : {}),
           })
@@ -992,7 +992,7 @@ export const roomsDomain: CapabilityDomain = {
       },
       invoke: (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
-        const caller = callerAuthor(rooms, context);
+        const { author: caller, viewer } = callerViewer(rooms, context, 'write');
         // **A handle that names nobody refuses the whole call**, unlike the two
         // member verbs beside it, and the asymmetry is deliberate. There, the
         // room already exists and a partial application is recoverable — the
@@ -1040,13 +1040,13 @@ export const roomsDomain: CapabilityDomain = {
               members: resolved.map((author) => author.id),
               agentPaths: [],
             },
-            caller.id
+            viewer
           )
         );
         // Described rather than projected from the create result, so the shape an
         // agent gets back from opening a room is byte-identical to the shape it
         // gets from looking one up. One projection, one set of sanitized labels.
-        const detail = answering(() => rooms.describeRoom(opened.id, caller.id));
+        const detail = answering(() => rooms.describeRoom(opened.id, viewer));
         return Promise.resolve({ ...projectDetail(rooms, detail), created: opened.created });
       },
     }),
@@ -1091,10 +1091,10 @@ export const roomsDomain: CapabilityDomain = {
       },
       invoke: (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
-        const caller = callerAuthor(rooms, context);
+        const { viewer } = callerViewer(rooms, context, 'write');
         return Promise.resolve(
-          applyPerMember(rooms, input.roomId, caller.id, input.members, (authorId) => {
-            rooms.addMemberFromTool(input.roomId, caller.id, { authorId });
+          applyPerMember(rooms, input.roomId, viewer, input.members, (authorId) => {
+            rooms.addMemberFromTool(input.roomId, viewer, { authorId });
           })
         );
       },
@@ -1142,10 +1142,10 @@ export const roomsDomain: CapabilityDomain = {
       },
       invoke: (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
-        const caller = callerAuthor(rooms, context);
+        const { viewer } = callerViewer(rooms, context, 'write');
         return Promise.resolve(
-          applyPerMember(rooms, input.roomId, caller.id, input.members, (authorId) => {
-            rooms.removeMemberFromTool(input.roomId, caller.id, authorId);
+          applyPerMember(rooms, input.roomId, viewer, input.members, (authorId) => {
+            rooms.removeMemberFromTool(input.roomId, viewer, authorId);
           })
         );
       },
@@ -1210,7 +1210,7 @@ export const roomsDomain: CapabilityDomain = {
       },
       invoke: (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
-        const caller = callerAuthor(rooms, context);
+        const { viewer } = callerViewer(rooms, context, 'write');
         if (input.title === undefined && input.topic === undefined && input.lead === undefined) {
           throw new CapabilityToolError({
             error: 'Give a title, a topic, a lead, or any of them together.',
@@ -1227,13 +1227,13 @@ export const roomsDomain: CapabilityDomain = {
           // calls (DOR-608): this verb's whole audience is an agent on the
           // room's roster, and the two field refusals it takes are what stand
           // between that agent and somebody else's room name.
-          rooms.updateRoomFromTool(input.roomId, caller.id, {
+          rooms.updateRoomFromTool(input.roomId, viewer, {
             ...(input.title !== undefined ? { title: input.title } : {}),
             ...(input.topic !== undefined ? { topic: input.topic } : {}),
             ...(leadAuthorId !== undefined ? { leadAuthorId } : {}),
           })
         );
-        const detail = answering(() => rooms.describeRoom(input.roomId, caller.id));
+        const detail = answering(() => rooms.describeRoom(input.roomId, viewer));
         return Promise.resolve(projectDetail(rooms, detail));
       },
     }),
@@ -1269,8 +1269,8 @@ export const roomsDomain: CapabilityDomain = {
       },
       invoke: (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
-        const caller = callerAuthor(rooms, context);
-        answering(() => rooms.leaveRoom(input.roomId, caller.id));
+        const { viewer } = callerViewer(rooms, context, 'write');
+        answering(() => rooms.leaveRoom(input.roomId, viewer));
         return Promise.resolve({ left: true, roomId: input.roomId });
       },
     }),
@@ -1306,8 +1306,8 @@ export const roomsDomain: CapabilityDomain = {
       },
       invoke: (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
-        const caller = callerAuthor(rooms, context);
-        answering(() => rooms.archiveRoomFromTool(input.roomId, caller.id));
+        const { viewer } = callerViewer(rooms, context, 'write');
+        answering(() => rooms.archiveRoomFromTool(input.roomId, viewer));
         return Promise.resolve({ archived: true, roomId: input.roomId });
       },
     }),
@@ -1351,8 +1351,8 @@ export const roomsDomain: CapabilityDomain = {
       },
       invoke: (deps, input, context) => {
         const rooms = requireRoomDeps(deps);
-        const caller = callerAuthor(rooms, context);
-        return answeringAsync(() => readRoomCanvas(rooms, input, caller.id, context.cwd));
+        const called = callerViewer(rooms, context, 'read');
+        return answeringAsync(() => readRoomCanvas(rooms, input, called, context.cwd));
       },
     }),
     ...seatCapabilities,
@@ -1376,18 +1376,18 @@ export const roomsDomain: CapabilityDomain = {
  *
  * @param rooms - The rooms service.
  * @param input - The room, and the document when one was named.
- * @param callerAuthorId - Who is asking, resolved server-side.
+ * @param called - Who is asking, resolved server-side, with their room viewer.
  * @param callerCwd - Where they are working, when the surface carries it.
  * @returns The list, or the document.
  */
 async function readRoomCanvas(
   rooms: RoomService,
   input: { roomId: string; documentId?: string },
-  callerAuthorId: string,
+  called: ReturnType<typeof callerViewer>,
   callerCwd: string | undefined
 ): Promise<unknown> {
   // Membership, asked the same way every other read here asks it.
-  rooms.requireMembership(input.roomId, callerAuthorId);
+  rooms.requireMembership(input.roomId, called.viewer);
   const canvas = rooms.canvas;
   if (input.documentId === undefined) {
     return {
@@ -1413,8 +1413,8 @@ async function readRoomCanvas(
   // claim, and it is taken off again when that turn ends. An agent reading the
   // canvas with no turn in hand (a person driving it from a shell, an external
   // MCP client) shows nothing, which is right: nobody is waiting on it.
-  if (rooms.activeTurn(input.roomId, callerAuthorId)) {
-    canvas.noteAgentRead(input.roomId, callerAuthorId, document.id);
+  if (rooms.activeTurn(input.roomId, called.author.id)) {
+    canvas.noteAgentRead(input.roomId, called.author.id, document.id);
   }
   const metadata = {
     note: UNTRUSTED_NOTE,

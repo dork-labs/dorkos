@@ -18,7 +18,7 @@ import { describe, it, expect } from 'vitest';
 import { agents, roomMembers, eq, and, type Db } from '@dorkos/db';
 import type { AuthorRef, RoomWithRoster } from '@dorkos/shared/room-schemas';
 import { createAgentLookup } from '../index.js';
-import { createRoomHarness, settleUntil, type RoomHarness } from './room-test-harness.js';
+import { createRoomHarness, settleUntil, type RoomHarness, viewerOf } from './room-test-harness.js';
 
 const ANA_PATH = '/agents/ana';
 const BO_PATH = '/agents/bo';
@@ -51,9 +51,9 @@ function liveHarness(): RoomHarness {
 function channelWith(harness: RoomHarness, agentPaths: string[]): RoomWithRoster {
   const room = harness.service.createRoom(
     { kind: 'channel', slug: 'general', title: '#general', members: [], agentPaths },
-    harness.human
+    harness.viewer
   );
-  return harness.service.getRoom(room.id, harness.human)!;
+  return harness.service.getRoom(room.id, harness.viewer)!;
 }
 
 /**
@@ -98,7 +98,7 @@ function memberById(room: RoomWithRoster, authorId: string): AuthorRef {
 /** Every notice code the room has written, oldest first. */
 function noticeCodes(harness: RoomHarness, roomId: string): string[] {
   return harness.service
-    .listEntries(roomId, harness.human, { limit: 100 })
+    .listEntries(roomId, harness.viewer, { limit: 100 })
     .filter((entry) => entry.kind === 'notice')
     .map((entry) => entry.body.notice ?? '')
     .reverse();
@@ -128,7 +128,7 @@ describe('a ghost author claims nothing', () => {
     harness.db.delete(agents).where(eq(agents.projectPath, ANA_PATH)).run();
     putFirst(harness, seeded.id, anaAuthor.id);
 
-    const room = harness.service.getRoom(seeded.id, harness.human)!;
+    const room = harness.service.getRoom(seeded.id, harness.viewer)!;
     // The ghost is still IN the roster — membership is a fact about the room —
     // and is offered no handle at all, even though its ROW still carries one. A
     // surface reading the column instead of the roster would offer a mention
@@ -137,7 +137,7 @@ describe('a ghost author claims nothing', () => {
     expect(memberById(room, boAuthor.id).handle).toBe(boHandle);
 
     // And the live agent's own handle resolves to it through the real write path.
-    const entry = harness.service.post(room.id, {
+    const entry = harness.service.post(room.id, harness.viewer, {
       authorId: harness.human,
       text: `@${boHandle} hi`,
     });
@@ -157,7 +157,10 @@ describe('a ghost author claims nothing', () => {
 
     harness.db.delete(agents).where(eq(agents.projectPath, ANA_PATH)).run();
 
-    harness.service.post(seeded.id, { authorId: harness.human, text: 'anyone about?' });
+    harness.service.post(seeded.id, harness.viewer, {
+      authorId: harness.human,
+      text: 'anyone about?',
+    });
     await settleUntil(
       () => noticeCodes(harness, seeded.id).includes('agent_gone'),
       'the room said the agent is gone'
@@ -185,9 +188,12 @@ describe('a ghost author claims nothing', () => {
     // name mid-conversation because a machine went to sleep is the failure this
     // narrowness prevents.
     expect(
-      memberById(harness.service.getRoom(seeded.id, harness.human)!, anaAuthor.id).handle
+      memberById(harness.service.getRoom(seeded.id, harness.viewer)!, anaAuthor.id).handle
     ).toBe('ana');
-    const entry = harness.service.post(seeded.id, { authorId: harness.human, text: '@ana hi' });
+    const entry = harness.service.post(seeded.id, harness.viewer, {
+      authorId: harness.human,
+      text: '@ana hi',
+    });
     expect(entry.mentions).toEqual([anaAuthor.id]);
 
     await harness.service.triggersIdle();
@@ -215,7 +221,7 @@ describe('typing a ghost’s name is answered, not swallowed', () => {
     const seeded = channelWith(harness, [ANA_PATH]);
     // No lead: this case is about what a ghost's NAME reaches, and a lead would
     // answer the unaddressed post (DOR-2823).
-    harness.service.updateRoom(seeded.id, harness.human, { leadAuthorId: null });
+    harness.service.updateRoom(seeded.id, harness.viewer, { leadAuthorId: null });
     const ghost = harness.authors.resolveAgent(ANA_PATH, 'ana');
     harness.db.delete(agents).where(eq(agents.projectPath, ANA_PATH)).run();
     return { harness, roomId: seeded.id, ghostId: ghost.id };
@@ -225,7 +231,7 @@ describe('typing a ghost’s name is answered, not swallowed', () => {
     const { harness, roomId } = channelWithGhost();
 
     for (const text of ['@ana are you there?', 'hey @ana', '@ana ping']) {
-      harness.service.post(roomId, { authorId: harness.human, text });
+      harness.service.post(roomId, harness.viewer, { authorId: harness.human, text });
       await harness.service.triggersIdle();
     }
 
@@ -240,7 +246,7 @@ describe('typing a ghost’s name is answered, not swallowed', () => {
     const { harness, roomId } = channelWithGhost();
 
     for (const text of ['morning all', 'shipping the thing today', 'anyone seen the build?']) {
-      harness.service.post(roomId, { authorId: harness.human, text });
+      harness.service.post(roomId, harness.viewer, { authorId: harness.human, text });
       await harness.service.triggersIdle();
     }
 
@@ -266,7 +272,7 @@ describe('typing a ghost’s name is answered, not swallowed', () => {
 
     // The ghost's own handle reaches nobody, and the room says why rather than
     // going quiet — the failure this whole area exists to prevent.
-    const missed = harness.service.post(seeded.id, {
+    const missed = harness.service.post(seeded.id, harness.viewer, {
       authorId: harness.human,
       text: `@${ghost.handle} can you look`,
     });
@@ -276,7 +282,7 @@ describe('typing a ghost’s name is answered, not swallowed', () => {
     expect(harness.runner.turns).toHaveLength(0);
 
     // The live agent is reached by its own, and answers.
-    const reached = harness.service.post(seeded.id, {
+    const reached = harness.service.post(seeded.id, harness.viewer, {
       authorId: harness.human,
       text: `@${live.handle} can you look`,
     });
@@ -292,7 +298,10 @@ describe('typing a ghost’s name is answered, not swallowed', () => {
     const { harness, roomId, ghostId } = channelWithGhost();
     answerAlways(harness, roomId, ghostId);
 
-    harness.service.post(roomId, { authorId: harness.human, text: '@ana are you there?' });
+    harness.service.post(roomId, harness.viewer, {
+      authorId: harness.human,
+      text: '@ana are you there?',
+    });
     await harness.service.triggersIdle();
 
     expect(noticeCodes(harness, roomId).filter((code) => code === 'agent_gone')).toHaveLength(1);
@@ -316,7 +325,7 @@ describe('how often the room says an agent is gone', () => {
     harness.db.delete(agents).where(eq(agents.projectPath, ANA_PATH)).run();
 
     for (const text of ['morning', 'still here', 'one more']) {
-      harness.service.post(seeded.id, { authorId: harness.human, text });
+      harness.service.post(seeded.id, harness.viewer, { authorId: harness.human, text });
       await harness.service.triggersIdle();
     }
 
@@ -341,7 +350,7 @@ describe('how often the room says an agent is gone', () => {
     // Bo posts five times, mid-cascade, naming the ghost every time. The
     // explicit trigger is what a reply carries — provenance follows the turn.
     for (let hop = 0; hop < 5; hop += 1) {
-      harness.service.post(seeded.id, {
+      harness.service.post(seeded.id, viewerOf(harness.service, bo.id), {
         authorId: bo.id,
         text: `@ana can you take this one`,
         trigger: { root: 'cascade-root', depth: 3 },
@@ -361,12 +370,12 @@ describe('how often the room says an agent is gone', () => {
     registerAgent(harness.db, { id: 'ULID_ANA', projectPath: ANA_PATH, name: 'ana' });
     const dm = harness.service.createRoom(
       { kind: 'dm', title: 'Ana', members: [], agentPaths: [ANA_PATH] },
-      harness.human
+      harness.viewer
     );
     harness.db.delete(agents).where(eq(agents.projectPath, ANA_PATH)).run();
 
     for (const text of ['hello?', 'you around?', 'ana?']) {
-      harness.service.post(dm.id, { authorId: harness.human, text });
+      harness.service.post(dm.id, harness.viewer, { authorId: harness.human, text });
       await harness.service.triggersIdle();
     }
 
@@ -384,13 +393,13 @@ describe('how often the room says an agent is gone', () => {
     registerAgent(harness.db, { id: 'ULID_ANA', projectPath: ANA_PATH, name: 'ana' });
     const dm = harness.service.createRoom(
       { kind: 'dm', title: 'Ana', members: [], agentPaths: [ANA_PATH] },
-      harness.human
+      harness.viewer
     );
     const ana = harness.authors.resolveAgent(ANA_PATH, 'ana');
     // While it is live, the list carries the address, so the assertion below is
     // about the ghost and not about the path being empty.
     const live = harness.service
-      .listRooms(harness.human)
+      .listRooms(harness.viewer)
       .find((room) => room.id === dm.id)!
       .participants!.find((author) => author.id === ana.id)!;
     expect(live.handle).toBe('ana');
@@ -398,7 +407,7 @@ describe('how often the room says an agent is gone', () => {
     harness.db.delete(agents).where(eq(agents.projectPath, ANA_PATH)).run();
 
     const gone = harness.service
-      .listRooms(harness.human)
+      .listRooms(harness.viewer)
       .find((room) => room.id === dm.id)!
       .participants!.find((author) => author.id === ana.id)!;
     expect(gone.handle).toBeNull();
@@ -430,10 +439,13 @@ describe('an author minted for a previous occupant is not the agent living there
     harness.db.delete(agents).where(eq(agents.projectPath, ANA_PATH)).run();
     registerAgent(harness.db, { id: 'ULID_BO', projectPath: ANA_PATH, name: 'ana' });
 
-    const stale = harness.service.getRoom(seeded.id, harness.human)!;
+    const stale = harness.service.getRoom(seeded.id, harness.viewer)!;
     expect(memberById(stale, anaAuthor.id).handle).toBeNull();
     expect(
-      harness.service.post(stale.id, { authorId: harness.human, text: '@ana hello' }).mentions
+      harness.service.post(stale.id, harness.viewer, {
+        authorId: harness.human,
+        text: '@ana hello',
+      }).mentions
     ).toEqual([]);
     await settleUntil(
       () => noticeCodes(harness, seeded.id).includes('agent_gone'),
@@ -443,15 +455,17 @@ describe('an author minted for a previous occupant is not the agent living there
 
     // The operator re-invites the agent that actually lives there. Resolving it
     // retires A's row and mints B's, and B is the only addressable one.
-    const bo = harness.service.addMember(seeded.id, harness.human, { agentPath: ANA_PATH });
+    const bo = harness.service.addMember(seeded.id, harness.viewer, { agentPath: ANA_PATH });
     expect(bo.author.id).not.toBe(anaAuthor.id);
 
-    const settled = harness.service.getRoom(seeded.id, harness.human)!;
+    const settled = harness.service.getRoom(seeded.id, harness.viewer)!;
     expect(memberById(settled, anaAuthor.id).handle).toBeNull();
     expect(memberById(settled, bo.author.id).handle).toBe('ana');
     expect(
-      harness.service.post(settled.id, { authorId: harness.human, text: '@ana hello again' })
-        .mentions
+      harness.service.post(settled.id, harness.viewer, {
+        authorId: harness.human,
+        text: '@ana hello again',
+      }).mentions
     ).toEqual([bo.author.id]);
 
     await harness.service.triggersIdle();

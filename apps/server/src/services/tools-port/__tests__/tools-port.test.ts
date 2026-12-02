@@ -71,6 +71,7 @@ function caller(over: Partial<{ agentId: string; sessionId: string }> = {}): Loo
     principal,
     identity: { agentId: AGENT } as unknown as AgentIdentity,
     hiddenToolNames: new Set(['demo_hidden']),
+    runtimeHiddenToolNames: new Set(['demo_hidden']),
   };
 }
 

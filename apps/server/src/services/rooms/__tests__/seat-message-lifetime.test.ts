@@ -32,7 +32,7 @@ function fixture(id: string) {
   const room = h.service.createRoom(
     // Ana, the sender, is a member: only members start private messages (DOR-4547).
     { kind: 'channel', title: id, members: [], agentPaths: ['/agents/bo', '/agents/ana'] },
-    h.human
+    h.viewer
   );
   const author = h.authors.resolveAgent('/agents/bo', 'Bo').id;
   h.store.bindRoomSession(room.id, author, id, new Date().toISOString());

@@ -12,6 +12,7 @@ import type { MeshCore } from '@dorkos/mesh';
 import { authors, rooms, sessionMetadata, type Db } from '@dorkos/db';
 import type { AuthorRegistry } from '../rooms/author-registry.js';
 import type { RoomService } from '../rooms/room-service.js';
+import { authorRoomViewer } from '../core/member-checks/member-gate.js';
 import { deliverNotifyDm, type NotifyDmDeps } from '../relay/notify-dm.js';
 import { deliverOverRelay, type RelayChannelDeps } from '../notifications/channels/relay.js';
 import { getChatMessageService } from '../session/chat-messages/chat-message-current.js';
@@ -32,7 +33,7 @@ export interface DeliveryDeps {
   /** The database. */
   db: Db;
   /** Rooms, for `room` raises, and the "nothing is running" notice (DOR-3675). */
-  rooms: Pick<RoomService, 'postFromTool' | 'postNotice' | 'findWellKnownRoom'>;
+  rooms: Pick<RoomService, 'postFromTool' | 'postNotice' | 'findWellKnownRoom' | 'workSpace'>;
   /** Room authors, to post as the agent. */
   roomAuthors: Pick<AuthorRegistry, 'resolveAgent'>;
   /** The in-app DM seam, when rooms and mesh run. */
@@ -84,7 +85,10 @@ export function createDeliveries(
     postToRoom: (agent, roomId, text, chatSessionId) => {
       try {
         const author = deps.roomAuthors.resolveAgent(agent.projectPath, agent.name);
-        const posted = deps.rooms.postFromTool(roomId, {
+        // The beat's agent, a named author: the post's author and the viewer that sees the room.
+        const facts = { authorId: author.id, kind: 'agent', account: null } as const;
+        const viewer = authorRoomViewer(facts, deps.rooms.workSpace());
+        const posted = deps.rooms.postFromTool(roomId, viewer, {
           authorId: author.id,
           text,
           ...(chatSessionId ? { callerSessionId: chatSessionId } : {}),
