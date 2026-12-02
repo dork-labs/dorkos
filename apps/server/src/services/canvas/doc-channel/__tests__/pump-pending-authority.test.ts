@@ -15,7 +15,7 @@ import { batchFixture, NOW } from './batch-fixtures.js';
 import { DocChannelAuthorization, DocChannelNotFoundError } from '../authorization.js';
 import { DocChannelIdentityBlockedError } from '../lifecycle.js';
 import { DocRouteGrantError } from '../grant-policy.js';
-import { PrivateSessionMessageRefusalError } from '../../../session/private-messages/refusal.js';
+import { PrivateSessionMessageRefusalError } from '../../../conversations/private-messages/refusal.js';
 import { DocBatchDeliveryPump } from '../delivery/pump.js';
 
 const databases: Db[] = [];

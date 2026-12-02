@@ -70,8 +70,8 @@ const pairs = [
   ],
   ['apps/server/src/services/session/origin/x.ts', 'apps/server/src/services/session/originx/x.ts'],
   [
-    'apps/server/src/services/session/chat-messages/x.ts',
-    'apps/server/src/services/session/chat-messagesx/x.ts',
+    'apps/server/src/services/conversations/chat-messages/x.ts',
+    'apps/server/src/services/conversationsx/x.ts',
   ],
   [
     'apps/server/src/services/session/turn-identity/x.ts',

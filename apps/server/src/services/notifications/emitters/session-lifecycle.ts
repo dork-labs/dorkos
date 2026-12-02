@@ -34,7 +34,7 @@
  *
  * @module services/notifications/emitters/session-lifecycle
  */
-import { isChatStartedTurn } from '../../session/chat-messages/chat-started-turns.js';
+import { isChatStartedTurn } from '../../conversations/chat-messages/chat-started-turns.js';
 import { isBeatTurn } from '../../heartbeats/beat-turns.js';
 import { wakeAgent } from '../../heartbeats/event-wakes.js';
 import { hasMarks } from '../../core/turn-power/turn-marks.js';

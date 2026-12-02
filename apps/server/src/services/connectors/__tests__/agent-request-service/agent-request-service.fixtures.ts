@@ -33,7 +33,7 @@ import { createServerPrincipal } from '../../principal/server-principal.js';
 import type { ServerPrincipalProof } from '../../../core/connections-lease/index.js';
 import { type ConnectorServiceDirectory } from '../../resources/operator-query-service.js';
 import { MessageQueueStore } from '../../../session/message-queue-store.js';
-import { PrivateSessionMessageAcceptanceService } from '../../../session/private-messages/acceptance.js';
+import { PrivateSessionMessageAcceptanceService } from '../../../conversations/private-messages/acceptance.js';
 
 export const OWNER = { kind: 'local_install', installationId: 'install-1' } as const;
 

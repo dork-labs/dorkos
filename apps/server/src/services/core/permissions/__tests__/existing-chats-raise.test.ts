@@ -35,7 +35,7 @@ import {
 import { personWriter } from '../permission-history.js';
 import { marksForTurn, withMarks } from '../../turn-power/turn-marks.js';
 import { chatLaunchMarks } from '../chat-launch-marks.js';
-import { senderCeilingJson } from '../../../session/chat-messages/chat-message-ceiling.js';
+import { senderCeilingJson } from '../../../conversations/chat-messages/chat-message-ceiling.js';
 import { createPermissionWorld } from './permission-fixtures.js';
 
 const MODES = CLAUDE_CODE_CAPABILITIES.permissionModes as DeclaredModes;

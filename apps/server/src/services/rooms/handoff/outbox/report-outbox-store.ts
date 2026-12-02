@@ -17,7 +17,7 @@ import { SessionStartedByStore } from '../../../session/origin/session-started-b
 import {
   reportStartedAtFromStore,
   reportTargetFromStore,
-} from '../../../session/chat-messages/report-back/report-target.js';
+} from '../../../conversations/chat-messages/report-back/report-target.js';
 import { reportSeatScope } from './report-seat-scope.js';
 import { OUTBOX_RETENTION_MS } from './outbox-retention.js';
 import { mergeMarks } from '../../../core/turn-power/turn-marks.js';

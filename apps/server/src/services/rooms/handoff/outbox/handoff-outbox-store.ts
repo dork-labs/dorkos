@@ -18,7 +18,7 @@ import {
   type Db,
   type DbTransaction,
 } from '@dorkos/db';
-import { requireSynchronous } from '../../../session/private-messages/synchronous-source.js';
+import { requireSynchronous } from '../../../conversations/private-messages/synchronous-source.js';
 import { decodeHandoffEnvelope, type HandoffEnvelope } from '../handoff-envelope.js';
 
 export type HandoffOutboxRow = typeof roomHandoffOutbox.$inferSelect;

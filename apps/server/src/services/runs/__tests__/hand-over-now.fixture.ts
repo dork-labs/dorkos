@@ -36,12 +36,12 @@ import { createComputerTurnPort } from '../../session/turn-port/computer-turn-po
 import { isAgentLaunchCapFull } from '../../session/turn-port/index.js';
 import { getRunRecord, installRunRecord, uninstallRunRecord, type RunRecord } from '../index.js';
 import { registerClaudeCodeFacts } from '../../../startup/register-claude-code-facts.js';
-import { ChatMessageStore } from '../../session/chat-messages/chat-message-store.js';
+import { ChatMessageStore } from '../../conversations/chat-messages/chat-message-store.js';
 import {
   ChatMessageService,
   type ChatCaller,
   type ChatMessageServiceDeps,
-} from '../../session/chat-messages/chat-message-service.js';
+} from '../../conversations/chat-messages/chat-message-service.js';
 
 // What startup registers (DOR-4928): unregistered, the place rule refuses every folder.
 registerClaudeCodeFacts();

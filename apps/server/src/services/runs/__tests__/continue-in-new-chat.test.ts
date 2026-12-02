@@ -34,12 +34,12 @@ import { continueRunInChat } from '../effects/move-waiting-run.js';
 import { followMovedChat } from '../effects/handlers/follow-moved-chat.js';
 import type { TurnRun } from '../run-store.js';
 import { getRunRecord, installRunRecord, turnPort, uninstallRunRecord } from '../index.js';
-import { ChatMessageStore } from '../../session/chat-messages/chat-message-store.js';
-import { attachChatRuns } from '../../session/chat-messages/sending/direct-chat-opening.js';
+import { ChatMessageStore } from '../../conversations/chat-messages/chat-message-store.js';
+import { attachChatRuns } from '../../conversations/chat-messages/sending/direct-chat-opening.js';
 import {
   CHAT_SENDABLE_ORIGINS,
   CHAT_UNATTENDED_ORIGINS,
-} from '../../session/chat-messages/chat-target.js';
+} from '../../conversations/chat-messages/chat-target.js';
 import { accountRuleDecides } from '../admission.js';
 import { accountMoveIn, accountMoveInto } from '../account-move-of.js';
 

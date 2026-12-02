@@ -19,7 +19,7 @@ import { todoTurnSeams } from './todo-turn-wiring.js';
 import { agentInRoom, readTodoSourceFacts } from './todo-source.js';
 import { logger } from '../../lib/logger.js';
 import { getNotificationService, notify } from '../notifications/notification-service.js';
-import { getChatMessageService } from '../session/chat-messages/chat-message-current.js';
+import { getChatMessageService } from '../conversations/chat-messages/chat-message-current.js';
 import { createTodoRecipientNotice } from './notice/todo-recipient-notice.js';
 import { TodoConfirm } from './notice/todo-confirm.js';
 import { readOperatorTimeZone } from '../core/config/operator-time-zone.js';

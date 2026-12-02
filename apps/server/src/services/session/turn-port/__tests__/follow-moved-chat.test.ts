@@ -9,7 +9,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { MOVED_CHAT_MAX_HOPS } from '@dorkos/shared/turn-account';
 import type { RoomSessionPlacePort } from '../../../workspace/room-session-place.js';
 import { ChatLinkStore } from '../../fleet/chat-link-store.js';
-import { isChatSendable } from '../../chat-messages/chat-target.js';
+import { isChatSendable } from '../../../conversations/chat-messages/chat-target.js';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { describeSessionFor } from '../../../extensions/agent-send/agent-send-defaults.js';
 import { followMovedChat, type AddressFacts } from '../follow-moved-chat.js';

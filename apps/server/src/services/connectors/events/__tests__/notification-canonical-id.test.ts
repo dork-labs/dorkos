@@ -35,7 +35,7 @@ import { SessionStore } from '../../../runtimes/claude-code/sessions/session-sto
 import { TranscriptReader } from '../../../runtimes/claude-code/sessions/transcript-reader.js';
 import { mapSdkMessage } from '../../../runtimes/claude-code/sdk/sdk-event-mapper.js';
 import { getMessageQueueStore } from '../../../session/message-queue-store.js';
-import { PrivateSessionMessageAcceptanceService } from '../../../session/private-messages/acceptance.js';
+import { PrivateSessionMessageAcceptanceService } from '../../../conversations/private-messages/acceptance.js';
 import { peekProjector } from '../../../session/session-state-projector.js';
 import { ConnectorEventInboxStore } from '../../event-inbox-store.js';
 import { ConnectorEventDeliveryService } from '../delivery-service.js';

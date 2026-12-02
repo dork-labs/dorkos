@@ -2,8 +2,8 @@
 import { getRoomService } from '../services/rooms/index.js';
 import { stopOwnerRoomWait } from '../services/rooms/service/owner-room-viewer-or-wait.js';
 import type { RoomService } from '../services/rooms/room-service.js';
-import { stopChatReports } from '../services/session/chat-messages/chat-message-current.js';
-import { getChatMessageService } from '../services/session/chat-messages/chat-message-current.js';
+import { stopChatReports } from '../services/conversations/chat-messages/chat-message-current.js';
+import { getChatMessageService } from '../services/conversations/chat-messages/chat-message-current.js';
 import { getAgentSendService } from '../services/extensions/agent-send/agent-send.js';
 import { markRunsShutdown } from '../services/runs/index.js';
 

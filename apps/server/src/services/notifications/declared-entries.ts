@@ -19,7 +19,7 @@
  *   start (DOR-3300).
  * - `connectors/spending/spending-notifications.ts`: the monthly spend limit on paid app actions
  *   (DOR-4204 PR 2).
- * - `session/chat-messages/report-undelivered-notice.ts`: a spin-off report
+ * - `conversations/chat-messages/report-undelivered-notice.ts`: a spin-off report
  *   never reached its parent chat (DOR-3561).
  * - `todos/notice/todo-change-notifications.ts`: an agent moved or dropped a promise it
  *   made to a person (DOR-3034).
@@ -69,7 +69,7 @@ import { SHELL_CHECK_ENTRIES, type ShellCheckPayloads } from './shell-check-noti
 import {
   REPORT_UNDELIVERED_ENTRIES,
   type ReportUndeliveredPayloads,
-} from '../session/chat-messages/report-undelivered-notice.js';
+} from '../conversations/chat-messages/report-undelivered-notice.js';
 
 import {
   TODO_CHANGE_ENTRIES,

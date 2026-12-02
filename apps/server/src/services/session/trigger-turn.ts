@@ -128,7 +128,7 @@ import type { AsideCarry } from '../rooms/room-trigger/aside.js';
 import { SESSIONS } from '../../config/constants.js';
 import { startSpan, SPAN, ATTR } from '../observability/index.js';
 import { logError, logger } from '../../lib/logger.js';
-import { watchSpinOffTurn } from './chat-messages/startup/spin-off-turn.js';
+import { watchSpinOffTurn } from '../conversations/chat-messages/startup/spin-off-turn.js';
 import { tapEachEvent, warnOnRuntimeError } from './turn-stream/tap-each-event.js';
 import { pausedErrorEvent } from './launch/paused-error-event.js';
 

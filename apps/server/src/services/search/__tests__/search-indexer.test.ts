@@ -1,4 +1,4 @@
-import { renderChatMessage } from '../../session/chat-messages/chat-message-fence.js';
+import { renderChatMessage } from '../../conversations/chat-messages/chat-message-fence.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { authors, roomEntries, rooms, messages, searchSources, eq, type Db } from '@dorkos/db';

@@ -107,7 +107,7 @@
       "supersedes": null,
       "amends": [],
       "affects": [
-        "apps/server/src/services/session/chat-messages/**",
+        "apps/server/src/services/conversations/chat-messages/**",
         "apps/server/src/services/rooms/handoff/**",
         "apps/server/src/services/rooms/room-trigger/aside.ts",
         "packages/db/src/schema/session/chat-messages.ts"

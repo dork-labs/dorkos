@@ -17,7 +17,7 @@ import {
   type Db,
 } from '@dorkos/db';
 import { MessageQueueStore } from '../../../session/message-queue-store.js';
-import { PrivateSessionMessageAcceptanceService } from '../../../session/private-messages/acceptance.js';
+import { PrivateSessionMessageAcceptanceService } from '../../../conversations/private-messages/acceptance.js';
 import { HandoffOutboxStore } from '../outbox/handoff-outbox-store.js';
 import { captureAdmissionRecipient } from '../outbox/admission-recipient.js';
 import { HandoffTerminalSource } from '../handoff-terminal-source.js';

@@ -38,7 +38,7 @@ import type { AuthorRegistry } from '../../../rooms/author-registry.js';
 import {
   parseCeiling,
   senderCeilingJson,
-} from '../../../session/chat-messages/chat-message-ceiling.js';
+} from '../../../conversations/chat-messages/chat-message-ceiling.js';
 import { WIFI_TURN_CEILING } from '../../auth/sessions/wifi-turn-ceiling.js';
 
 const created = vi.hoisted(() => [] as Array<{ callerIsOurAgent?: boolean }>);

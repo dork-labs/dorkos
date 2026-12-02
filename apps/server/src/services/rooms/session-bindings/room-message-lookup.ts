@@ -6,7 +6,7 @@
  *
  * @module services/rooms/room-message-lookup
  */
-import type { RoomMessageLookup } from '../../session/chat-messages/room-message-stamps.js';
+import type { RoomMessageLookup } from '../../conversations/chat-messages/room-message-stamps.js';
 import { readOwnerAccount } from '../../core/auth/index.js';
 import { isOwnerVoiceRecord, toAuthorRef, type AuthorRegistry } from '../author-registry.js';
 import type { RoomStore } from '../room-store.js';

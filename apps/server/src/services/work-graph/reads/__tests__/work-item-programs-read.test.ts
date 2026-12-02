@@ -8,8 +8,8 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { apikey, eq } from '@dorkos/db';
-import { ProgramClaimService } from '../../../session/claims/program-claim-service.js';
-import { WorkClaimService } from '../../../session/claims/work-claim-service.js';
+import { ProgramClaimService } from '../../../conversations/claims/program-claim-service.js';
+import { WorkClaimService } from '../../../conversations/claims/work-claim-service.js';
 import { recordChatClaim, recordProgramClaim } from '../../index.js';
 import { bind, get, invoke, SCOUT, stores, useWorkGraphReads } from './work-graph-reads-fixture.js';
 

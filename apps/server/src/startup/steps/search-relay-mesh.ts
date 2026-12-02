@@ -13,7 +13,7 @@ import { configManager } from '../../services/core/config-manager.js';
 import { resolveTasksFiring } from '../../services/tasks/resolve-firing.js';
 import { TaskStore } from '../../services/tasks/task-store.js';
 import { scheduledPromptsFor } from '../../services/tasks/history/scheduled-prompts.js';
-import { setScheduledPromptLookup } from '../../services/session/chat-messages/prompt-source.js';
+import { setScheduledPromptLookup } from '../../services/conversations/chat-messages/prompt-source.js';
 import { setTasksInitError } from '../../services/tasks/task-state.js';
 import { relayStartsEnabled, setRelayInitError } from '../../services/relay/relay-state.js';
 import path from 'path';

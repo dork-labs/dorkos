@@ -48,7 +48,7 @@ import { recordTurnLevels } from '../../../core/turn-power/turn-levels.js';
 import {
   noteChatTurnStarted,
   resetChatStartedTurns,
-} from '../../../session/chat-messages/chat-started-turns.js';
+} from '../../../conversations/chat-messages/chat-started-turns.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import {
   capModeAtAgentLevel,

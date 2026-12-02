@@ -183,7 +183,7 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
     const { setSessionEventStore, disposeProjector } =
       await import('../../../session/session-state-projector.js');
     const { setRoomSeatReports, disposeRoomSeatMessages } =
-      await import('../../../session/chat-messages/chat-message-current.js');
+      await import('../../../conversations/chat-messages/chat-message-current.js');
     const { latestClaudeRoomServerFailure } =
       await import('../../../session/history/latest-room-failure.js');
     const { claudeTranscriptPath } = await import('../sessions/project-slug.js');
@@ -194,7 +194,7 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
     const { HandoffTerminalNotices } =
       await import('../../../rooms/handoff/handoff-terminal-notices.js');
     const { PrivateSessionMessageAcceptanceService } =
-      await import('../../../session/private-messages/acceptance.js');
+      await import('../../../conversations/private-messages/acceptance.js');
     const { MessageQueueStore } = await import('../../../session/message-queue-store.js');
     const { initPermissionGate, resetPermissionGate } =
       await import('../../../core/capabilities/permission-enforcement.js');
