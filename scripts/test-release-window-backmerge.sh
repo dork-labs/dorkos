@@ -148,7 +148,7 @@ fresh() {
   export PR_BASE_REF=main PR_AUTHOR='dorkos-merge-tail[bot]' PR_AUTHOR_TYPE=Bot
   export PR_HEAD_REPO=made-up/repo PR_HEAD_REF=release-backmerge/v1.3.0 PR_HEAD_SHA=$HD
   unset FAKE_CHANGED FAKE_FAIL FAKE_NPM FAKE_COMMITS
-  MERGE_FREEZE=
+  export MERGE_FREEZE=
 }
 
 out=""
@@ -256,6 +256,22 @@ put "$HD" docs/api/openapi.json "$(api 1.3.0 '"/a": {}, "/b": {}')"
 run pr 31
 refused '(b) the API document with more than info.version' 'openapi.json changes more than .info.version'
 fresh
+put "$HD" docs/api/openapi.json "$(api 1.3.0 '"/a": {}' | sed 's/"DorkOS"/"DorkOS 2"/')"
+run pr 31
+refused '(b) the API document with another info field changed' 'openapi.json changes more than .info.version'
+fresh
+put "$HD" docs/api/openapi.json "$(api 1.3.0 '"/a": {}' | sed 's/^  "paths"/    "paths"/')"
+run pr 31
+refused '(b) the API document reformatted around the version' 'openapi.json changes more than its one "version": "1.2.3" line'
+fresh
+put "$HD" docs/api/openapi.json "$(api 1.3.0 '"/a": {}')"$'\n'
+run pr 31
+refused '(b) the API document that only gains a newline' 'openapi.json changes more than its version bytes'
+fresh
+put "$HD" docs/api/openapi.json "$(api 1.3.0 '"/a": {}' | tr -d '\n')"
+run pr 31
+refused '(b) the API document folded onto one line' 'changes more than its one "version": "1.2.3" line'
+fresh
 put "$HD" package.json '{"name": "root"} {"version": "1.3.0"}'
 run pr 31
 refused '(b) a manifest that is not one JSON object' 'is not one JSON object'
@@ -280,6 +296,22 @@ fresh
 put "$HD" "$NOTES" "$(printf '0.133.0 Old\n1.3.0 Shipped\nnext Later\n' | notes | sed "s/return { version: 'next' }/return { version: '1.3.0' }/")"
 run pr 31
 refused '(b) a version line outside the notes' 'changes more than version'
+fresh
+put "$HD" "$NOTES" "$(printf '0.133.0 Old\n1.3.0 Shipped\nnext Later\nnext Extra\n' | notes)"
+run pr 31
+refused '(b) a note added beside the stamp' 'the head has'
+fresh
+put "$HD" "$NOTES" "$(printf '0.133.0 Old\n1.3.0 Shipped\n' | notes)"
+run pr 31
+refused '(b) a note removed beside the stamp' 'the head has'
+fresh
+put "$HD" "$NOTES" "$(printf '0.133.0 Old\n1.3.0 Renamed\nnext Later\n' | notes)"
+run pr 31
+refused '(b) a stamped note renamed' 'changes more than version'
+fresh
+put "$HD" "$NOTES" "$(printf '0.133.0 Old\n1.3.0 Shipped\nnext Later\n' | notes | sed "s/version: '1.3.0'/version:  '1.3.0'/")"
+run pr 31
+refused '(b) a stamp that also changes spacing' 'changes more than version'
 fresh
 put "$HD" "$NOTES" "$(printf '0.133.0 Old\n1.2.0 Shipped\nnext Later\n' | notes)"
 run pr 31
@@ -378,11 +410,46 @@ fresh
 MERGE_FREEZE='31 release v1.3.0' FAKE_NPM=1.2.3 run pr 31
 refused 'a back-merge that fails the proof is not let through by the freeze' 'dorkos@1.3.0 is not on npm'
 
-# --- the queue ---
+# Security's conditions on the transitional path (#4966): MERGE_FREEZE is the
+# repository variable only, each pass leaves a notice and a summary line naming
+# the PR (not the freeze text), and nothing but a freeze naming this PR passes.
 qrun() { # group mode: the facts come from pulls/<n>, not the event
   PR_BASE_REF='' PR_AUTHOR='' PR_AUTHOR_TYPE='' PR_HEAD_REPO='' PR_HEAD_REF='' PR_HEAD_SHA='' \
     run group 31 "$GB" "$QH"
 }
+hand() { PR_AUTHOR=dorian PR_AUTHOR_TYPE=User PR_HEAD_REF=release/v1.3.0 "$@"; }
+fresh
+: >"$tmp/summary"
+MERGE_FREEZE='34 secret-reason' GITHUB_STEP_SUMMARY="$tmp/summary" hand run pr 34
+check 'the hand path prints a notice naming the PR' yes \
+  "$(has "$out" '::notice title=release-window::#34 passed rule 2 as a hand release under MERGE_FREEZE.')"
+check 'and writes a job summary line naming the PR' yes \
+  "$(has "$(cat "$tmp/summary")" '- release-window: #34 passed rule 2 as a hand release under MERGE_FREEZE.')"
+check 'the record leaves out the freeze text' no \
+  "$(grep -F secret-reason <<<"$(grep -F '::notice' <<<"$out")$(cat "$tmp/summary")" >/dev/null && echo yes || echo no)"
+fresh
+MERGE_FREEZE='35 release v1.3.0' hand run pr 34
+refused 'a freeze naming another PR passes nothing here' 'only #35 may merge'
+check 'and leaves no record' no "$(has "$out" '::notice')"
+fresh
+unset MERGE_FREEZE
+hand run pr 34
+refused 'an unset MERGE_FREEZE passes no hand release' 'needs MERGE_FREEZE to name it'
+fresh
+MERGE_FREEZE='   ' hand run pr 34
+refused 'a blank MERGE_FREEZE passes no hand release' 'needs MERGE_FREEZE to name it'
+fresh
+MERGE_FREEZE='- release v1.3.0' hand run pr 34
+refused 'the freeze-everything form passes no hand release' 'only nothing may merge'
+check 'and leaves no record' no "$(has "$out" '::notice')"
+fresh
+put "$GB" VERSION $'1.2.3\n'
+FAKE_AUTHOR=dorian FAKE_TYPE=User FAKE_HEAD_REF=release/v1.3.0 MERGE_FREEZE='31 release' qrun
+check 'the queue takes a hand release MERGE_FREEZE names, with a notice' yes \
+  "$(has "$out" '::notice title=release-window::#31 passed rule 2')"
+check 'and it still checks the group is alone' yes "$(has "$(cat "$GH_LOG")" "compare/$GB...$QH")"
+
+# --- the queue ---
 fresh
 put "$GB" VERSION $'1.2.3\n'
 FAKE_COMMITS=1 qrun

@@ -33,9 +33,17 @@ SHA and base ref as env; in the queue they come from pulls/N, and the alone rule
 `MERGE_FREEZE` names its PR (a separate path, kept until `release.md` stops bumping VERSION on main).
 Rule 3 is unchanged.
 
+**Security's ruling on #4966 (t2d).** The hand path is transitional: `MERGE_FREEZE` is only the
+repository variable (`vars.MERGE_FREEZE`, passed as env by main's copy of the workflow), and each
+pass prints a `::notice` and a job-summary line naming the PR, not the freeze text. The API document
+must change only its one `"version": "<old>"`, byte for byte, and the notes file only its stamped
+version lines. `scripts/test-release-window-(check|backmerge).sh` joined Security's path list in all
+three homes, with hit and near-miss rows in `.github/scripts/security-path-release-window.test.mjs`.
+
 **Target.** Rows in `scripts/test-release-window-backmerge.sh` for each refusal in (a)–(d), the
 accept, failed reads, a PR without a VERSION change, a PR into `release/v*`, the hand release, and
-the queue; each rule was broken by hand and a row failed. The first live back-merge passes
+the queue, plus a freeze naming another PR, an unset or blank one and the freeze-everything form
+passing no hand release; each rule was broken by hand and a row failed. The first live back-merge passes
 release-window on its PR and its queue entry.
 
 Revert if release-window passes a PR into main that changes VERSION and is neither the app's

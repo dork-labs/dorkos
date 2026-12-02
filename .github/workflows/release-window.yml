@@ -56,6 +56,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          # Rules 1 and 2's hand-release path read MERGE_FREEZE from the
+          # repository variable only, here in main's copy: nothing a PR controls
+          # sets it (Security, #4966).
           MERGE_FREEZE: ${{ vars.MERGE_FREEZE }}
           EVENT: ${{ github.event_name }}
           PR_NUMBER: ${{ github.event.pull_request.number }}

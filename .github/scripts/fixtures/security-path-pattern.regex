@@ -53,6 +53,7 @@
 ^packages/cli/scripts/(release-gate|release-branch)/
 ^packages/cli/scripts/release-cli\.ts$
 ^scripts/test-release-(gate|record)\.sh$
+^scripts/test-release-window-(check|backmerge)\.sh$
 ^ci/required-checks\.json$
 ^scripts/security-paths-check
 ^scripts/(arm-door|qa-real-data|design-ok|queue-repeat-guard|queue-reentry|queue-supersede|pr-gates-check|security-findings)\.sh$

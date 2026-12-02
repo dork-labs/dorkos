@@ -15,11 +15,8 @@
 #          scripts/release-window-check.sh rerun-list <runs.json> <open-heads.txt>
 # --help end
 #
-# The decision behind .github/workflows/release-window.yml (DOR-5102, under
-# DOR-5098: every merge gate in the cloud, then auto-merge at PR open). Until
-# now these rules lived only in the local arm script (.temp/coord/arm.sh), so
-# they held only while one laptop armed every PR. As a required check, GitHub
-# enforces them whoever or whatever turns on auto-merge.
+# The decision behind .github/workflows/release-window.yml (DOR-5102, DOR-5098),
+# a required check, so GitHub enforces it whoever turns on auto-merge.
 #
 # THE RULES
 #   1. Freeze. While the repository variable MERGE_FREEZE is set, only the PR
@@ -36,42 +33,36 @@
 #        (c) VERSION at its head is X.Y.Z from the branch name, and dorkos@X.Y.Z
 #            is on npm;
 #        (d) each release file matches the file at tag vX.Y.Z's commit.
-#      The release files are what the release commit (scripts/release/plan.ts)
-#      and the back-merge (scripts/release/backmerge-pick.ts) write:
+#      Release files (what scripts/release/plan.ts and backmerge-pick.ts write):
 #        - VERSION, CHANGELOG.md, docs/changelog.mdx, docs/changelog-archive.mdx:
 #          modified, each the same blob as at the tag;
 #        - the five package.json files (version-files.ts PACKAGE_FILES): only
-#          `version` changes (the JSON compared with it removed, against the
-#          merge base), and it is X.Y.Z at the head and at the tag;
-#        - docs/api/openapi.json: only `info.version` changes, the same way;
+#          `version` changes (the JSON against the merge base's, with it
+#          removed), and it is X.Y.Z at the head and at the tag;
+#        - docs/api/openapi.json: only `info.version`, the same way, and byte
+#          for byte the one `"version": "<old>"` becomes `"version": "X.Y.Z"`;
 #        - changelog/archive/CHANGELOG-v0.1.0-to-vA.B.C.md: added as the tag's
-#          blob, or removed and absent at the tag (the archive roll);
-#        - changelog/unreleased/<name>.md: removed, and absent at the tag;
+#          blob, or removed and absent at the tag; changelog/unreleased/*.md:
+#          removed, and absent at the tag;
 #        - agent-release-notes.ts (backmerge-checks.ts AGENT_NOTES_FILE): only
-#          `version: 'next',` lines become `version: 'X.Y.Z',`, and each note
-#          stamped is `next` at the tag.
-#      The changed files come from the API (pulls/N/files) and every file is
-#      read through the contents API as data; nothing from the PR is checked
-#      out. A PR into another branch (release/v*) that changes VERSION passes
-#      this rule: release-branch-contents judges it there.
-#      A hand release (.claude/commands/system/release.md) changes VERSION
-#      from a person's branch, so it passes rule 2 only while MERGE_FREEZE
-#      names it (rule 1's "<pr-number> <reason>"); a merge-tail back-merge is
-#      always proven, never let through that way.
-#      In the merge queue, a VERSION-changing entry also holds exactly one
-#      commit (its own), and the previous release (VERSION at the group's
-#      base) is on npm.
+#          `version: 'next',` lines become `version: 'X.Y.Z',`, each a note
+#          that is `next` at the tag.
+#      Files come from pulls/N/files and are read through the contents API as
+#      data. A PR into another branch (release/v*) passes this rule
+#      (release-branch-contents judges it). TRANSITIONAL (Security, #4966): a
+#      hand release (release.md) by any other author passes only while
+#      MERGE_FREEZE names its PR, and each pass prints a ::notice and a job
+#      summary line; the merge-tail app's PR is always proven. In the queue, a
+#      VERSION-changing entry is alone and VERSION at the base is on npm.
 #   3. A release is cut until it is on npm. Every other PR fails while the
 #      VERSION it would merge onto is not yet on the registry: main's VERSION on
 #      the PR, the merge group head's on a queue entry (so a PR queued behind a
 #      release waits too).
 #
-# `open` exits 0 when the window is open for an ordinary PR (no freeze, main's
-# VERSION on npm), 1 when not. `rerun-list` prints the ids of failed
-# release-window runs worth re-running: the latest run of each copy of the
-# workflow for a head that is still some open PR's head, when that run failed.
-# release-window-refresh.yml uses both, because nothing else re-runs the check
-# when a freeze lifts or a publish lands.
+# `open` exits 0 when the window is open for an ordinary PR, 1 when not.
+# `rerun-list` prints the ids of the latest failed run of each copy of the
+# workflow on a head that is still an open PR's. release-window-refresh.yml
+# uses both: nothing else re-runs the check when a freeze lifts or npm publishes.
 #
 # Reads only, through `gh api` (GH overrides the binary) and the public npm
 # registry (CURL overrides). REPO defaults to $GITHUB_REPOSITORY, then
@@ -80,10 +71,8 @@
 # PR_AUTHOR, PR_AUTHOR_TYPE, PR_HEAD_REPO, PR_HEAD_REF and PR_HEAD_SHA. In
 # `group` mode the same facts come from pulls/<pr>.
 #
-# Exit codes: 0 may merge; 1 may not (the reason is printed); 2 usage, or
-# GitHub or npm could not be read (the reason names the read). A gate that
-# cannot read fails closed, as arm.sh did (an npm outage blocks merges;
-# Security ruled that a PM call).
+# Exit codes: 0 may merge; 1 may not (the reason is printed); 2 usage, or a
+# GitHub or npm read failed (named). It fails closed (an npm outage blocks).
 #
 # Fixtures: scripts/test-release-window-check.sh (rules 1 and 3, the queue,
 # rerun-list) and scripts/test-release-window-backmerge.sh (rule 2's proof).
@@ -155,7 +144,9 @@ on_npm() {
   esac
 }
 
-# 0 when MERGE_FREEZE names PR $1 ("<pr-number> <reason>", "#" allowed).
+# 0 when MERGE_FREEZE names PR $1 ("<pr-number> <reason>", "#" allowed). It is
+# only ever the repository variable (`vars.MERGE_FREEZE`, passed as env by
+# main's copy of release-window.yml); nothing a PR controls sets it.
 freeze_names() {
   local freeze allowed
   freeze=$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' <<<"${MERGE_FREEZE:-}")
@@ -245,8 +236,8 @@ absent_at_tag() {
 one_field() {
   local file=$1 field=$2 ref sha
   local object="if length == 1 and (.[0] | type) == \"object\" then .[0] else error(\"not one JSON object\") end"
-  for ref in base head tag; do
-    case $ref in base) sha=$MERGE_BASE ;; head) sha=$HEAD ;; tag) sha=$TAG ;; esac
+  for ref in "base $MERGE_BASE" "head $HEAD" "tag $TAG"; do
+    read -r ref sha <<<"$ref"
     raw_at "$sha" "$file" "$work/$ref.json"
     jq -cs "$object | del($field)" "$work/$ref.json" >"$work/$ref.rest" 2>/dev/null ||
       no "(b) $file at ${sha:0:12} is not one JSON object."
@@ -254,8 +245,22 @@ one_field() {
       >"$work/$ref.field" 2>/dev/null || no "(b) $file at ${sha:0:12} has no $field."
   done
   cmp -s "$work/base.rest" "$work/head.rest" || no "(b) $file changes more than $field."
+  [ "$file" != docs/api/openapi.json ] || one_line_version "$file" "$(cat "$work/base.field")"
   [ "$(cat "$work/head.field")" = "$V" ] || no "(c) $file's $field at the PR head is not $V."
   [ "$(cat "$work/tag.field")" = "$V" ] || no "(d) $file's $field at tag v$V's commit is not $V."
+}
+
+# one_line_version <path> <old>: byte for byte, the head is the merge base's
+# with exactly one `"version": "<old>"` written `"version": "X.Y.Z"`.
+one_line_version() {
+  local old="\"version\": \"$2\"" new="\"version\": \"$V\"" before after
+  awk -v old="$old" -v new="$new" 'FNR == NR { b[FNR] = $0; nb = FNR; next }
+    { nh = FNR; if ($0 == b[FNR]) next; p = index(b[FNR], old)
+      if (d++ || !p || $0 != substr(b[FNR], 1, p - 1) new substr(b[FNR], p + length(old))) bad = 1 }
+    END { exit bad || nb != nh || d != 1 }' "$work/base.json" "$work/head.json" ||
+    no "(b) $1 changes more than its one \"version\": \"$2\" line."
+  before=$(($(wc -c <"$work/base.json"))) after=$(($(wc -c <"$work/head.json")))
+  [ "$after" -eq $((before + ${#V} - ${#2})) ] || no "(b) $1 changes more than its version bytes."
 }
 
 # The notes check, over three files: the merge base's, the head's and the
@@ -334,12 +339,10 @@ only_stamped_notes() {
 # merge-tail app's proven back-merge, or a hand release MERGE_FREEZE names;
 # refuses otherwise. $2 is pr or group.
 check_release() {
-  local pr=$1 mode=$2 author type head_repo head_ref head_sha changed facts
-  local status file prev kind kind_sha listed raw rc=0
-  if [ "$mode" = pr ]; then
-    author=${PR_AUTHOR:-} type=${PR_AUTHOR_TYPE:-} head_repo=${PR_HEAD_REPO:-}
-    head_ref=${PR_HEAD_REF:-} head_sha=${PR_HEAD_SHA:-}
-  fi
+  local pr=$1 mode=$2 facts status file prev kind kind_sha listed raw rc=0
+  # The event's facts (pr mode); the queue's come from pulls/<pr> below.
+  local author=${PR_AUTHOR:-} type=${PR_AUTHOR_TYPE:-} head_repo=${PR_HEAD_REPO:-}
+  local head_ref=${PR_HEAD_REF:-} head_sha=${PR_HEAD_SHA:-}
   gh_read "$work/pull" "repos/$REPO/pulls/$pr" \
     --jq '[.user.login, .user.type, (.head.repo.full_name // ""), .head.ref, .head.sha, (.changed_files | tostring)] | @tsv' ||
     err "could not read #$pr (pulls API)"
@@ -348,11 +351,14 @@ check_release() {
   if [ "$mode" = group ]; then
     author=${facts[0]} type=${facts[1]} head_repo=${facts[2]} head_ref=${facts[3]} head_sha=${facts[4]}
   fi
-  changed=${facts[5]}
 
   # (a) The author and the head. A hand release is any other author's PR.
   if [ "$author" != "$MERGE_TAIL_APP" ] || [ "$type" != Bot ]; then
     if freeze_names "$pr"; then
+      # The record of each use (Security, #4966): the PR number only.
+      echo "::notice title=release-window::#$pr passed rule 2 as a hand release under MERGE_FREEZE."
+      [ -z "${GITHUB_STEP_SUMMARY:-}" ] ||
+        echo "- release-window: #$pr passed rule 2 as a hand release under MERGE_FREEZE." >>"$GITHUB_STEP_SUMMARY"
       echo "OK: #$pr changes VERSION as a hand release, and MERGE_FREEZE names it."
       return 0
     fi
@@ -367,7 +373,7 @@ check_release() {
 
   # (b) The names and statuses: only release files, every file listed.
   listed=$(wc -l <"$work/files" | tr -d ' ')
-  [ "$listed" = "$changed" ] || no "(b) GitHub lists $listed of #$pr's $changed changed files, so they cannot all be checked."
+  [ "$listed" = "${facts[5]}" ] || no "(b) GitHub lists $listed of #$pr's ${facts[5]} changed files, so they cannot all be checked."
   while IFS=$'\t' read -r status file prev; do
     case "$status:$file" in
       modified:VERSION | modified:CHANGELOG.md | modified:docs/changelog.mdx | modified:docs/changelog-archive.mdx) ;;
@@ -400,9 +406,8 @@ check_release() {
   TAG=$kind_sha
   gh_read "$work/base" "repos/$REPO/compare/main...$HEAD" --jq .merge_base_commit.sha ||
     err "could not read #$pr's merge base with main (compare API)"
-  raw=$(cat "$work/base")
-  [[ "$raw" =~ $SHA_RE ]] || err "could not read #$pr's merge base with main (compare API)"
-  MERGE_BASE=$raw
+  MERGE_BASE=$(cat "$work/base")
+  [[ "$MERGE_BASE" =~ $SHA_RE ]] || err "could not read #$pr's merge base with main (compare API)"
 
   while IFS=$'\t' read -r status file prev; do
     case "$status:$file" in
