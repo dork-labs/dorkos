@@ -21,6 +21,7 @@ import { beginSessionNavigation, useLiveLocation } from '@/layers/entities/sessi
 import { OpenMeshNotice } from '@/layers/entities/mesh';
 import { EveryAgentAccessNotice, useEveryAgentConnectorGrants } from '@/layers/entities/connectors';
 import { useConfig, useIsHub } from '@/layers/entities/config';
+import { SELECTABLE_RUNTIME_TYPES } from '@/layers/entities/runtime';
 import { useAgentCreationStore } from '../model/store';
 import { useCreateAgent } from '../model/use-create-agent';
 import { useConfigureForm } from '../model/use-configure-form';
@@ -81,7 +82,12 @@ export function CreateAgentDialog() {
   // server seeds from its id (DOR-949).
   const faceSeed =
     template?.icon && isSingleEmoji(template.icon) ? template.icon : (seedIcon ?? null);
-  const runtimeSeed = seed?.template.runtime ?? 'claude-code';
+  const { data: config, isPending: configPending } = useConfig();
+  const inheritsRuntime = seed?.origin === 'shape-offer' && seed.template.runtime === undefined;
+  const runtimePending = inheritsRuntime && configPending;
+  const runtimeFallback = inheritsRuntime
+    ? SELECTABLE_RUNTIME_TYPES.find((type) => type === config?.executionDefaults?.runtime)
+    : undefined;
 
   // What the offered package will run on its own. An agent package never sees
   // the install confirmation dialog, so this dialog is where that gets said
@@ -99,7 +105,6 @@ export function CreateAgentDialog() {
         ? { packageName: template.packageName, marketplace: template.marketplace }
         : null;
   const offerSchedules = useOfferSchedules(offerPackage);
-  const { data: config } = useConfig();
   // A hub holds none of the person's projects, so the wizard offers no import there.
   const importHere = useIsHub() ? undefined : handleImport;
   // Where a marketplace agent lives: its package's own folder, so updates find
@@ -117,8 +122,10 @@ export function CreateAgentDialog() {
     templateName: template?.displayName ?? null,
     seedDisplayName: seed?.template.displayName ?? null,
     faceSeed,
-    runtimeSeed,
+    runtimeSeed: seed?.template.runtime,
+    runtimeFallback,
   });
+  const canCreate = form.canSubmit && !runtimePending;
 
   // Preview + suggestion inputs for the naming step.
   const suggestionPool = resolveSuggestionPool(
@@ -180,7 +187,7 @@ export function CreateAgentDialog() {
   }
 
   function handleCreate(approvedTemplateHash?: string) {
-    if (!form.canSubmit || createAgent.isPending) return;
+    if (!canCreate || createAgent.isPending) return;
     // A marketplace agent (a gallery pick or a seeded offer) is created through
     // the marketplace installer, held to what its preview showed (DOR-2325).
     // Anything else with a source is a template: cloned, and shown first when
@@ -326,6 +333,7 @@ export function CreateAgentDialog() {
                 {step === 'arrival' && seed && (
                   <ArrivalConfirm
                     seed={seed}
+                    runtime={runtimePending ? undefined : form.runtime}
                     packageSchedules={offerSchedules.schedules}
                     isCheckingOffer={offerSchedules.isChecking}
                     offerCheckFailed={offerSchedules.failed}
@@ -342,7 +350,7 @@ export function CreateAgentDialog() {
                 )}
                 {step === 'naming' && (
                   <NamingStep
-                    form={form}
+                    form={{ ...form, canSubmit: canCreate }}
                     suggestionPool={suggestionPool}
                     jobLine={jobLine}
                     previewCapabilities={previewCapabilities}
