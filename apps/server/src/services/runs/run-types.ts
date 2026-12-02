@@ -297,17 +297,12 @@ export interface RunStoreOptions {
    */
   onChanged?: (chatKey: string) => void;
   /**
-   * A run's `waitingOnPerson` changed (§3.4.1, T17b): no status moved, but a
-   * reader that counts waiting chats must hear it. Inside the write's
-   * transaction.
+   * A run reads differently though no transition moved it (§3.4.1, T17b): its
+   * `waitingOnPerson` changed, or it is a run the runtime opened, born
+   * `running` (transition 2). Inside the write's transaction; the port tells
+   * its watchers after it commits. A queued run is told at its first move.
    */
-  onWaitingChanged?: (runId: string) => void;
-  /**
-   * A run was created: transitions 1 (`queued`) and 2 (`running`, a turn the
-   * runtime opened). Inside the write's transaction; the port tells its
-   * watchers after it commits.
-   */
-  onCreated?: (run: TurnRun) => void;
+  onReadingChanged?: (runId: string) => void;
 }
 
 /**

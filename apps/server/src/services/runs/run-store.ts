@@ -580,9 +580,8 @@ export class RunStore {
         .run();
       if (input.status === 'queued' && input.queueMessageId === undefined) this.heldWords.add(id);
       this.opts.onChanged?.(chatKey);
-      const created = this.get(id)!;
-      this.opts.onCreated?.(created);
-      return created;
+      if (input.openedBy === 'runtime') this.opts.onReadingChanged?.(id);
+      return this.get(id)!;
     });
   }
 
@@ -657,7 +656,7 @@ export class RunStore {
     const chatKey = this.opts.onChanged && this.get(runId)?.sessionId;
     if (chatKey) this.opts.onChanged?.(chatKey);
     if (wasWaiting !== undefined && wasWaiting !== patch.waitingOnPerson) {
-      this.opts.onWaitingChanged?.(runId);
+      this.opts.onReadingChanged?.(runId);
     }
   }
 

@@ -38,6 +38,7 @@
  *
  * @module services/runs/turn-port
  */
+import { RunWatchers, type RunWatchFilter } from './run-watchers.js';
 import { followLateRuns, lateRunsMark, type FollowLateRunsOptions } from './late-runs.js';
 import {
   RunIdSchema,
@@ -277,7 +278,7 @@ export type BuiltTurn =
   | { kind: 'busy'; retryAt?: number; wait?: WaitReason };
 
 /** Which runs a watcher hears. */
-export type RunWatchFilter = { runId: string } | { sessionId: string } | undefined;
+export type { RunWatchFilter } from './run-watchers.js';
 
 /** What {@link SpaceTurnPort} needs. */
 export interface SpaceTurnPortDeps {
@@ -357,7 +358,7 @@ export class SpaceTurnPort {
   /** A room turn's context, by run id, kept like its words (`RoomTurnSchema`). */
   private readonly roomContexts = new Map<string, RoomTurn['context']>();
   private readonly sources = new Map<string, WordSource>();
-  private readonly watchers = new Set<{ filter: RunWatchFilter; hear: (run: TurnRun) => void }>();
+  private readonly watchers = new RunWatchers((runId) => this.deps.runs.get(runId), chatKeyOf);
 
   /**
    * Build the space face over the run record and its outbox.
@@ -760,12 +761,7 @@ export class SpaceTurnPort {
    * @returns A function that stops listening.
    */
   watch(hear: (run: TurnRun) => void, filter?: RunWatchFilter): () => void {
-    const watcher = {
-      filter: filter && 'sessionId' in filter ? { sessionId: chatKeyOf(filter.sessionId) } : filter,
-      hear,
-    };
-    this.watchers.add(watcher);
-    return () => this.watchers.delete(watcher);
+    return this.watchers.add(hear, filter);
   }
 
   /**
@@ -1121,10 +1117,7 @@ export class SpaceTurnPort {
       }
       this.roomContexts.delete(run.id);
     }
-    if (this.watchers.size === 0) return;
-    // After the synchronous transaction it was called inside: a rolled-back
-    // move is then read as it really stands, never as it was asked for.
-    queueMicrotask(() => this.tell(run.id));
+    this.watchers.tellAfterCommit(run.id);
   }
 
   /**
@@ -1135,8 +1128,7 @@ export class SpaceTurnPort {
    * @param runId - The run.
    */
   readingChanged(runId: string): void {
-    if (this.watchers.size === 0) return;
-    queueMicrotask(() => this.tell(runId));
+    this.watchers.tellAfterCommit(runId);
   }
 
   /**
@@ -1148,27 +1140,7 @@ export class SpaceTurnPort {
    * @param fromChat - The chat it left.
    */
   changedChat(runId: string, fromChat: string): void {
-    if (this.watchers.size === 0) return;
-    queueMicrotask(() => this.tell(runId, fromChat));
-  }
-
-  /** Tell the watchers how a run reads now, and those of a chat it left. */
-  private tell(runId: string, leftChat?: string): void {
-    const run = this.deps.runs.get(runId);
-    if (!run) return;
-    for (const { filter, hear } of [...this.watchers]) {
-      if (filter && 'runId' in filter && filter.runId !== run.id) continue;
-      if (filter && 'sessionId' in filter && ![run.sessionId, leftChat].includes(filter.sessionId))
-        continue;
-      try {
-        hear(run);
-      } catch (err) {
-        logger.warn('[runs] a run watcher threw', {
-          runId,
-          error: err instanceof Error ? err.message : String(err),
-        });
-      }
-    }
+    this.watchers.tellAfterCommit(runId, fromChat);
   }
 
   /**
