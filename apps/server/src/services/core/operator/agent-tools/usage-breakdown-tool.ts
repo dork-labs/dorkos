@@ -70,7 +70,7 @@ export const USAGE_BREAKDOWN_INPUT = z.object({
     ),
   window: z
     .enum(['five_hour', 'seven_day'])
-    .default('five_hour')
+    .optional()
     .describe('The 5-hour window (`five_hour`, the default) or the weekly one (`seven_day`).'),
 });
 
@@ -223,7 +223,8 @@ export async function runAccountsUsageBreakdown(
     });
   }
 
-  const span = windowOf(usage, input.window, now);
+  const windowKey = input.window ?? 'five_hour';
+  const span = windowOf(usage, windowKey, now);
   const tokens = await reach.transcriptTokens(usage.path, span.from, now);
   const starterOf = startersUpChains(reach, [...tokens.keys()]);
   const tops = [...new Set([...tokens.keys()].map((id) => topOfChain(id, starterOf)))];
@@ -246,7 +247,7 @@ export async function runAccountsUsageBreakdown(
   return {
     account: { id: usage.accountId, label: usage.label },
     window: {
-      key: input.window,
+      key: windowKey,
       from: span.from.toISOString(),
       to: now.toISOString(),
       usedPct: span.usedPct,

@@ -72,7 +72,7 @@ describe('accounts_usage_breakdown', () => {
 
     const answer = await runAccountsUsageBreakdown(
       tools,
-      { account: 'side-account', window: 'five_hour' },
+      { account: 'side-account' },
       AGENT_CALL,
       undefined,
       NOW
