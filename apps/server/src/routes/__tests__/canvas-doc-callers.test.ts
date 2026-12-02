@@ -127,6 +127,14 @@ async function routes(caller: Caller): Promise<Record<string, Answer>> {
   };
 }
 
+/** The channel read through `/invoke`, which sets no agent binding (amendment 16). */
+async function invokeChannel(caller: Caller): Promise<Answer> {
+  const res = await send('post', '/api/capabilities/canvas.read_doc_channel/invoke', caller, {
+    id: documentId,
+  });
+  return res.status < 400 ? { status: res.status } : { status: res.status, code: res.body.code };
+}
+
 /** Refused as the caller it is, before anything about the document is read. */
 const REFUSED = { status: 404, code: 'not_found' };
 const SAVES_REFUSED = { ...REFUSED, reason: 'not_operator' };
@@ -315,6 +323,11 @@ describe('canvas document callers, before anyone owns this install', () => {
       recover: SAVES_REFUSED,
     });
   });
+
+  it('reads through /invoke as the person at this computer, and refuses a revoked token', async () => {
+    expect(await invokeChannel({})).toEqual({ status: 200 });
+    expect(await invokeChannel({ agent: tokens.revoked })).toEqual(UNVERIFIED);
+  });
 });
 
 describe('canvas document callers, once an owner exists', () => {
@@ -422,5 +435,12 @@ describe('canvas document callers, once an owner exists', () => {
       fileSaves: SAVES_REFUSED,
       recover: SAVES_REFUSED,
     });
+  });
+
+  it('answers /invoke with no session and with a revoked token', async () => {
+    // `/invoke` is a POST: with an owner and no session the person rule names nobody there
+    // (DOR-3330), so the read is refused, where its own GET reads.
+    expect(await invokeChannel({})).toEqual(REFUSED);
+    expect(await invokeChannel({ agent: tokens.revoked })).toEqual(UNVERIFIED);
   });
 });
